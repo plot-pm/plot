@@ -327,5 +327,7 @@ describe('the automatic hold file', () => {
     expect(await store.read()).toEqual(answered(null));
     writeFileSync(path, JSON.stringify({ ...held(), holds: true }));
     expect(await store.read()).toEqual(answered(null));
+    writeFileSync(path, '  \n');
+    expect(await store.read()).toEqual(answered(null));
   });
 });
