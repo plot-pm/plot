@@ -142,6 +142,13 @@ export {
   type PrIndexFileOptions,
 } from './pr-index/pr-index-file.js';
 
+// THE FOREIGN PR STORE'S FILE ADAPTER. One file beside the PR store, holding
+// the MERGED answers of PRs in other repositories that live plans name.
+export {
+  foreignPrIndexFile,
+  type ForeignPrIndexFileOptions,
+} from './foreign-pr-index/foreign-pr-index-file.js';
+
 // THE READER LOCK'S FILE ADAPTER. One generation-numbered claim file per
 // connector, beside the PR store under the same COMMON git dir's
 // `.plot/state/index/`, so the lock and the file it protects share one

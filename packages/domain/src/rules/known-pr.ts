@@ -87,6 +87,55 @@ export const indexSettledMergedHeads = (rows: readonly PrIndexRow[]): ReadonlySe
 };
 
 /**
+ * The head commits of every merged row the PR index settles, by head branch.
+ *
+ * A head {@link indexSettledMergedHeads} names maps to the `headSha` of each of
+ * its merged, non-draft rows; a row with no `headSha` adds no commit, so a
+ * settled head whose rows carry none maps to an empty list. A head the index
+ * does not settle is absent.
+ *
+ * @param rows - the index's rows; empty where there is no index.
+ * @returns each settled head to its merged rows' head commits.
+ */
+export const indexSettledMergedTips = (rows: readonly PrIndexRow[]): ReadonlyMap<string, readonly string[]> => {
+  const settled = indexSettledMergedHeads(rows);
+  const tips = new Map<string, string[]>();
+  for (const row of rows) {
+    if (!settled.has(row.head) || !isMergedRow(row)) continue;
+    const held = tips.get(row.head) ?? [];
+    if (row.headSha !== undefined && row.headSha !== '') held.push(row.headSha);
+    tips.set(row.head, held);
+  }
+  return tips;
+};
+
+/** Whether two commit names agree, one a prefix of the other: Bitbucket answers a 12-character hash. */
+const sameCommit = (a: string, b: string): boolean => {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return /^[0-9a-f]{7,}$/.test(x) && /^[0-9a-f]{7,}$/.test(y) && (x.startsWith(y) || y.startsWith(x));
+};
+
+/**
+ * Whether the PR index settles one branch as merged.
+ *
+ * A branch with no remote ref is settled by any settled merged row. A branch
+ * whose remote ref exists is settled only where a merged row's `headSha` names
+ * the ref's tip, so a recreated branch name inherits no earlier merge; a row
+ * with no `headSha` settles no branch that has a ref. A head the index does
+ * not settle answers false, which means *ask the host* and never *not merged*.
+ *
+ * @param tips - the branch's entry from {@link indexSettledMergedTips}, or undefined.
+ * @param refTip - the branch's remote ref tip, or null where it has no ref.
+ * @returns true where the index answers `MERGED` for the branch.
+ */
+export const indexSettlesBranch = (tips: readonly string[] | undefined, refTip: string | null): boolean => {
+  if (tips === undefined) return false;
+  if (refTip === null) return true;
+  return tips.some((sha) => sameCommit(sha, refTip));
+};
+
+/**
  * How much overlap a merged-set delta asks for, beyond the stored watermark.
  *
  * `updated:>` is exclusive on both hosts, so a PR updated in the same second

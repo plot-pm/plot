@@ -11,6 +11,8 @@ import { branchState } from '../src/rules/branch-state.js';
 import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.js';
 import { FleetReadingSchema } from '../src/entities/fleet.js';
 import { readCarriedPrStates } from '../src/rules/scan-listing.js';
+import { indexSettledMergedTips } from '../src/rules/known-pr.js';
+import type { PrIndexRow } from '../src/entities/pr-index.js';
 import { foreignPrMemo } from '../src/workflows/plan-walk-cache.js';
 import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
 import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
@@ -18,6 +20,11 @@ import type { Estate } from '../src/workflows/plan-walk-estate.js';
 import { planReport } from '../src/workflows/plan-walk-report.js';
 
 const INPUT: BranchStageInput = { mainBranch: 'main', planDir: 'docs/plans/' };
+
+const indexRow = (head: string, state: string, over: Partial<PrIndexRow> = {}): PrIndexRow =>
+  ({ number: 7, head, state, draft: false, checks: 'none', review: 'none', url: '', ...over });
+/** The index settles every named head, each with no head commit recorded. */
+const settled = (...heads: string[]) => indexSettledMergedTips(heads.map((head) => indexRow(head, 'MERGED')));
 const PLAN = 'docs/plans/2026-10-01-a-plan.md';
 
 const line = (branch: string, over: Partial<PlanRecordBranch> = {}): PlanRecordBranch => ({
@@ -578,7 +585,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('reads MERGED from the PR index where the listing lacks the row, and the plan reads deliverable', async () => {
     const { host, asked } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/gone']) });
+    const { estate, stage: out } = await stage(host, { indexSettled: settled('feature/gone') });
     expect(asked).toEqual([]);
     expect(out.branches[0]!.readings).toMatchObject({ mergeSubjectFound: true, pr: 'MERGED' });
     const pulse = pulseOf(estate, out);
@@ -596,7 +603,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('keeps the subject evidence where neither the index nor the host confirms the merge', async () => {
     const { host, asked } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/other']) });
+    const { estate, stage: out } = await stage(host, { indexSettled: settled('feature/other') });
     expect(asked).toEqual([]);
     expect(out.branches[0]!.readings.pr).toBe('none');
     const pulse = pulseOf(estate, out);
@@ -609,14 +616,51 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
     expect(pulseOf(unasked.estate, unasked.stage).plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
   });
 
-  it('never reads the index for a branch with a ref, one no subject proves, or one with an open row', async () => {
-    const { host } = asking();
-    const index = new Set(['feature/here', 'feature/gone', 'feature/quiet']);
-    const withRef = await readBranchReadings(world(), host, estateOf(line('feature/here'), line('feature/quiet')), { ...INPUT, prs: { kind: 'listed', listing: lacking() }, indexMerged: index });
-    if (!isAnswered(withRef)) throw new Error('readBranchReadings should answer');
-    expect(withRef.value.branches.map((b) => b.readings.pr)).toEqual(['none', 'none']);
+  // THE STORE IS READ FIRST FOR EVERY BRANCH (#3769). After a board restart
+  // under a throttled Bitbucket, merged slices with a ref read `unknown`
+  // because the walk read the index only for a refless, proven branch.
+  const TIP = 'abcdef1234567890abcdef1234567890abcdef12';
+  const withRef = async (index: ReadonlyMap<string, readonly string[]>, branch = 'feature/here') => {
+    const { host, asked } = asking();
+    const refs = world({
+      tips: { [branch]: TIP },
+      commitSubjects: { [`m1..${TIP}`]: [{ at: 1, subject: 'real work', tree: 'b', parentTree: 'a' }] },
+      merges: [],
+    });
+    const answer = await readBranchReadings(refs, host, estateOf(line(branch)), { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: index, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return { asked, reading: answer.value.branches[0]!.readings };
+  };
+
+  it('reads MERGED with no host call for a branch with a ref whose tip is a settled merged row\'s head', async () => {
+    const full = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: TIP })]));
+    expect(full.asked).toEqual([]);
+    expect(full.reading.pr).toBe('MERGED');
+    expect(branchState(full.reading)).toBe('merged');
+    // Bitbucket records a 12-character head commit.
+    const short = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: TIP.slice(0, 12) })]));
+    expect(short.asked).toEqual([]);
+    expect(short.reading.pr).toBe('MERGED');
+  });
+
+  it('asks rather than settles a branch with a ref beside an OPEN row, another head commit, or no head commit', async () => {
+    const open = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: TIP }), indexRow('feature/here', 'OPEN', { number: 8 })]));
+    expect(open.reading.pr).not.toBe('MERGED');
+    const moved = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: '1234567890ab' })]));
+    expect(moved.reading.pr).not.toBe('MERGED');
+    const unrecorded = await withRef(settled('feature/here'));
+    expect(unrecorded.reading.pr).not.toBe('MERGED');
+  });
+
+  it('reads MERGED with no host call for a refless branch no subject proves, and keeps the listing\'s word beside an index OPEN row', async () => {
+    const { host, asked } = asking();
+    const quiet = await readBranchReadings(world({ merges: [] }), host, estateOf(line('feature/quiet')), { ...INPUT, prs: { kind: 'listed', listing: lacking() }, indexSettled: settled('feature/quiet'), askAbsent: true });
+    if (!isAnswered(quiet)) throw new Error('readBranchReadings should answer');
+    expect(quiet.value.branches[0]!.readings.pr).toBe('MERGED');
+    expect(asked).toEqual([]);
     const open = readCarriedPrStates('feature_gone\tOPEN\t-\t-\n.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n')!;
-    const reopened = await stage(host, { indexMerged: index, prs: { kind: 'listed', listing: open } });
+    const beside = indexSettledMergedTips([indexRow('feature/gone', 'MERGED'), indexRow('feature/gone', 'OPEN', { number: 8 })]);
+    const reopened = await stage(host, { indexSettled: beside, prs: { kind: 'listed', listing: open } });
     expect(reopened.stage.branches[0]!.readings.pr).toBe('OPEN');
   });
 
@@ -627,7 +671,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
   it('reads MERGED from the index over a stale OPEN listing row where the index holds no OPEN row', async () => {
     const { host, asked } = asking();
     const open = readCarriedPrStates('feature_gone\tOPEN\t-\t-\n.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n')!;
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/gone']), indexOpen: new Set(), prs: { kind: 'listed', listing: open } });
+    const { estate, stage: out } = await stage(host, { indexSettled: settled('feature/gone'), prs: { kind: 'listed', listing: open } });
     expect(asked).toEqual([]);
     expect(out.branches[0]!.readings.pr).toBe('MERGED');
     const pulse = pulseOf(estate, out);
@@ -637,7 +681,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('keeps the subject evidence where the index holds an OPEN row for the head beside its merged row', async () => {
     const { host } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/gone']), indexOpen: new Set(['feature/gone']) });
+    const { estate, stage: out } = await stage(host, { indexSettled: indexSettledMergedTips([indexRow('feature/gone', 'MERGED'), indexRow('feature/gone', 'OPEN', { number: 8 })]) });
     expect(out.branches[0]!.readings.pr).toBe('none');
     const pulse = pulseOf(estate, out);
     expect(pulse.plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
@@ -646,7 +690,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('refuses as merge-unconfirmed where neither the index nor the host confirms the merge', async () => {
     const { host } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(), indexOpen: new Set() });
+    const { estate, stage: out } = await stage(host, { indexSettled: new Map() });
     const pulse = pulseOf(estate, out);
     expect(deliveryLanding({ file: PLAN }, pulse, true)).toBe('merge-unconfirmed');
     expect(deliveryLanding({ file: PLAN }, null, true)).toBe('scan-incomplete');
@@ -681,22 +725,23 @@ describe('readBranchReadings — a waits: prerequisite reads the PR index', () =
   };
 
   it('reads MERGED for a merged, refless prerequisite of another plan that the listing lacks', async () => {
-    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_other\tMERGED\t-\t-\n') }, indexMerged: new Set(['feature/gone']), indexOpen: new Set() }))
+    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_other\tMERGED\t-\t-\n') }, indexSettled: settled('feature/gone') }))
       .toEqual({ pr: 'MERGED', state: 'open' });
   });
 
   it('reads MERGED over a stale OPEN listing row where the index holds no OPEN row', async () => {
-    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_gone\tOPEN\t-\t-\n') }, indexMerged: new Set(['feature/gone']), indexOpen: new Set() }))
+    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_gone\tOPEN\t-\t-\n') }, indexSettled: settled('feature/gone') }))
       .toEqual({ pr: 'MERGED', state: 'open' });
   });
 
   it('keeps the wait while the prerequisite is open, unmerged, or still has a ref', async () => {
     const open = { kind: 'listed' as const, listing: listing('feature_gone\tOPEN\t-\t-\n') };
-    expect(await waiter({ prs: open, indexMerged: new Set(['feature/gone']), indexOpen: new Set(['feature/gone']) })).toEqual({ pr: 'OPEN', state: 'waiting' });
-    expect(await waiter({ prs: open, indexMerged: new Set(['feature/gone']) })).toEqual({ pr: 'OPEN', state: 'waiting' });
-    expect(await waiter({ prs: open, indexMerged: new Set(), indexOpen: new Set() })).toEqual({ pr: 'OPEN', state: 'waiting' });
+    const beside = indexSettledMergedTips([indexRow('feature/gone', 'MERGED'), indexRow('feature/gone', 'OPEN', { number: 8 })]);
+    expect(await waiter({ prs: open, indexSettled: beside })).toEqual({ pr: 'OPEN', state: 'waiting' });
+    expect(await waiter({ prs: open, indexSettled: new Map() })).toEqual({ pr: 'OPEN', state: 'waiting' });
+    expect(await waiter({ prs: open })).toEqual({ pr: 'OPEN', state: 'waiting' });
     const withRef = world({ tips: { 'feature/here': 't1', 'feature/gone': 'g1' }, additions: { [PLAN]: 'add1', [OTHER]: 'add2' } });
-    expect(await waiter({ prs: open, indexMerged: new Set(['feature/gone']), indexOpen: new Set() }, withRef)).toEqual({ pr: 'OPEN', state: 'waiting' });
+    expect(await waiter({ prs: open, indexSettled: settled('feature/gone') }, withRef)).toEqual({ pr: 'OPEN', state: 'waiting' });
   });
 });
 
