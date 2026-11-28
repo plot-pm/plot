@@ -213,6 +213,29 @@ describe('repairStartTick — the re-run bound', () => {
   });
 });
 
+describe('repairStartTick — a later red in other jobs', () => {
+  const LATER = 'l'.repeat(40);
+  const laterRed = (failingJobs: readonly string[]): Rig => {
+    const r = rig(record({ state: 'rerun', rerun: 'asked', firstRedFailing: ['board-integration', 'validate'] }), T0 + 1);
+    r.world.reading = async () => ({ ...reading(), headSha: LATER, settled: { sha: LATER, state: 'red' } });
+    r.world.build.runsForSha = async (_branch, sha) =>
+      answered(sha === LATER ? [{ ...run('failure'), sha: LATER, failingJobs }] : [run(null)]);
+    return r;
+  };
+
+  it('starts the repair while the first red SHA\'s re-run is still pending', async () => {
+    const r = laterRed(['ports-real-state', 'validate']);
+    expect(await repairStartTick(r.world)).toBe('role-started');
+    expect(r.calls).toEqual(['write', 'claim', 'role']);
+  });
+
+  it('keeps waiting on the re-run where the later red fails in the same jobs', async () => {
+    const r = laterRed(['validate', 'board-integration']);
+    expect(await repairStartTick(r.world)).toBe('awaiting-rerun');
+    expect(r.calls).toEqual([]);
+  });
+});
+
 describe('repairStartTick — the claim', () => {
   const settledRed = (): RepairRecord => record({ state: 'rerun', rerun: 'asked' });
   const later = T0 + RERUN_GRACE_MS + 1;
