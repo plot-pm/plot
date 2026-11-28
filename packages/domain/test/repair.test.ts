@@ -4,6 +4,8 @@ import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entiti
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
 import {
   episodeOpen,
+  failingJobsOf,
+  failsInOtherJobs,
   mergedRevertStep,
   redMainPicker,
   redMainStep,
@@ -262,6 +264,79 @@ const candidate = (over: Partial<RedMainCandidate> = {}): RedMainCandidate => ({
   touchesState: false,
   plotDataOnly: false,
   ...over,
+});
+
+describe('redMainStep — a later red that fails in other jobs', () => {
+  const FIRST_RED = '35539a20c'.padEnd(40, '0');
+  const LATER_RED = '501d32861'.padEnd(40, '0');
+  const later = reading({ headSha: LATER_RED, settled: { sha: LATER_RED, state: 'red' } });
+  const first = reading({ headSha: FIRST_RED, settled: { sha: FIRST_RED, state: 'red' } });
+  const opened = (over: Partial<RepairRecord> = {}): RepairRecord =>
+    record({ firstRedSha: FIRST_RED, firstRedFailing: ['board-integration', 'validate'], ...over });
+  const elsewhere = ['ports-real-state', 'validate'];
+
+  it('answers start-repair for the 2026-11-06 job names while the re-run is pending', () => {
+    expect(redMainStep(later, opened({ state: 'rerun', rerun: 'asked' }), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('start-repair');
+  });
+
+  it.each(['pending', 'none', 'green', 'red', 'overdue'] as const)('answers start-repair with rerunSettled %s', (rerunSettled) => {
+    expect(redMainStep(later, opened(), input({ rerunSettled, settledFailing: elsewhere }))).toBe('start-repair');
+    expect(redMainStep(later, opened({ state: 'rerun', rerun: 'asked' }), input({ rerunSettled, settledFailing: elsewhere }))).toBe('start-repair');
+  });
+
+  it('answers await-rerun where the later red fails in the same jobs', () => {
+    expect(redMainStep(later, opened(), input({ rerunSettled: 'pending', settledFailing: ['board-integration', 'validate'] }))).toBe('await-rerun');
+  });
+
+  it('compares the names without regard to their order', () => {
+    expect(redMainStep(later, opened(), input({ rerunSettled: 'pending', settledFailing: ['validate', 'board-integration'] }))).toBe('await-rerun');
+  });
+
+  it('compares nothing for a record without firstRedFailing', () => {
+    expect(redMainStep(later, record({ firstRedSha: FIRST_RED }), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('await-rerun');
+  });
+
+  it('compares nothing where the settled commit has no failing job names read', () => {
+    expect(redMainStep(later, opened(), input({ rerunSettled: 'pending' }))).toBe('await-rerun');
+  });
+
+  it('reads an empty first-red list as a measured fact, not as absent', () => {
+    expect(redMainStep(later, opened({ firstRedFailing: [] }), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('start-repair');
+  });
+
+  it('answers await-rerun where the settled commit is the first red SHA itself', () => {
+    expect(redMainStep(first, opened(), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('await-rerun');
+  });
+});
+
+describe('failsInOtherJobs', () => {
+  it.each([
+    [undefined, ['a'], false],
+    [['a'], undefined, false],
+    [['a', 'b'], ['b', 'a'], false],
+    [['a'], ['a', 'b'], true],
+    [[], ['a'], true],
+    [[], [], false],
+  ] as const)('first %j against settled %j is %s', (firstRed, settled, answer) => {
+    expect(failsInOtherJobs(firstRed, settled)).toBe(answer);
+  });
+});
+
+describe('failingJobsOf', () => {
+  const run = (workflow: string, failingJobs?: readonly string[]) =>
+    ({ sha: 's', workflow, status: 'completed', conclusion: 'failure', url: 'u', startedAt: '', ...(failingJobs ? { failingJobs } : {}) });
+
+  it('is absent where no run carries failing job names', () => {
+    expect(failingJobsOf([run('CI'), run('CI/validate')])).toBeUndefined();
+  });
+
+  it('is the sorted, distinct union of the runs that carry them', () => {
+    expect(failingJobsOf([run('CI', ['validate', 'checks']), run('Other', ['checks']), run('CI/validate')])).toEqual(['checks', 'validate']);
+  });
+
+  it('keeps an empty list as a measured answer', () => {
+    expect(failingJobsOf([run('CI', [])])).toEqual([]);
+  });
 });
 
 describe('repairBoundReached', () => {

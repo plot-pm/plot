@@ -99,6 +99,14 @@ export const RepairRecordSchema = z
     /** The first commit this episode settled red. */
     firstRedSha: z.string(),
     /**
+     * The sorted failing job names of `firstRedSha`, as its runs reported them
+     * when the episode opened. `[]` where they were read and no job failed;
+     * absent where they were not read.
+     */
+    // plot-state: reading — the first red SHA's failing jobs, written once where
+    //                       fleetd opens the episode; read on every pass.
+    firstRedFailing: z.array(z.string()).optional(),
+    /**
      * When fleetd first observed the settled red, ISO-8601, this machine's
      * clock — not a CI completion time.
      */

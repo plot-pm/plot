@@ -45,6 +45,17 @@ describe('the repair record file', () => {
     expect(decodeRepairRecord(encodeRepairRecord(original))).toEqual(original);
   });
 
+  it('round-trips the first red SHA\'s failing job names, an empty list included', () => {
+    const named = record({ firstRedFailing: ['board-integration', 'validate'] });
+    expect(decodeRepairRecord(encodeRepairRecord(named))).toEqual(named);
+    const none = record({ firstRedFailing: [] });
+    expect(decodeRepairRecord(encodeRepairRecord(none))?.firstRedFailing).toEqual([]);
+  });
+
+  it('parses a record without firstRedFailing', () => {
+    expect(decodeRepairRecord(encodeRepairRecord(record()))?.firstRedFailing).toBeUndefined();
+  });
+
   it('terminates the rendered text with a newline', () => {
     expect(encodeRepairRecord(record()).endsWith('}\n')).toBe(true);
   });
