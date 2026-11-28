@@ -45,8 +45,8 @@ export const foreignMergedOf = (host: Host, store: ForeignPrIndexStore) => async
 export interface NamedForeignPrsPorts {
   /** Reads `## Plot Config`. */
   scripts: Pick<Scripts, 'config'>;
-  /** Resolves the default branch and the origin URL. */
-  refs: Pick<Refs, 'defaultBranch' | 'remoteUrl'>;
+  /** Resolves the default branch, the `origin/<main>` tip and the origin URL. */
+  refs: Pick<Refs, 'defaultBranch' | 'resolve' | 'remoteUrl'>;
   /** Builds the plan store over a ref and the plan directory. */
   plans: (ref: string, planDir: string) => PlanStore;
 }
@@ -56,25 +56,37 @@ export interface NamedForeignPrsPorts {
  * `namedForeignReferences` collects them.
  *
  * `<main>` is the `Main branch` config key, else the default branch. An
- * unreadable origin URL reads as no repository of its own.
+ * unreadable origin URL reads as no repository of its own. The reader holds
+ * its last answer with the `origin/<main>` tip and plan directory it was read
+ * at, and answers it again with no plan read while both are unchanged; a tip
+ * that cannot be resolved reads the plans.
  *
  * @param ports - the config, refs and plan store.
  * @returns a reader that answers the references, or null where the plans
  *   cannot be listed or read.
  */
-export const namedForeignPrsOf = (ports: NamedForeignPrsPorts) => async (): Promise<readonly CrossRepoReference[] | null> => {
-  const configured = await ports.scripts.config('Main branch', '');
-  let main = configured.ok ? configured.value.trim() : '';
-  if (main === '') {
-    const found = await ports.refs.defaultBranch();
-    main = found.ok && found.value !== '' ? found.value : 'main';
-  }
-  const planDir = await ports.scripts.config('Plan directory', 'docs/plans/');
-  const store = ports.plans(`origin/${main}`, planDir.ok && planDir.value.trim() !== '' ? planDir.value.trim() : 'docs/plans/');
-  const files = await store.listPlans();
-  if (!files.ok) return null;
-  const records = await store.readPlans(files.value);
-  if (!records.ok) return null;
-  const origin = await ports.refs.remoteUrl('origin');
-  return namedForeignReferences(records.value, origin.ok ? repoOfRemote(origin.value) : null);
+export const namedForeignPrsOf = (ports: NamedForeignPrsPorts) => {
+  let held: { key: string; value: readonly CrossRepoReference[] } | null = null;
+  return async (): Promise<readonly CrossRepoReference[] | null> => {
+    const configured = await ports.scripts.config('Main branch', '');
+    let main = configured.ok ? configured.value.trim() : '';
+    if (main === '') {
+      const found = await ports.refs.defaultBranch();
+      main = found.ok && found.value !== '' ? found.value : 'main';
+    }
+    const configuredDir = await ports.scripts.config('Plan directory', 'docs/plans/');
+    const planDir = configuredDir.ok && configuredDir.value.trim() !== '' ? configuredDir.value.trim() : 'docs/plans/';
+    const tip = await ports.refs.resolve(`origin/${main}`);
+    const key = tip.ok && tip.value !== '' ? `${tip.value}\0${planDir}` : null;
+    if (key !== null && held !== null && held.key === key) return held.value;
+    const store = ports.plans(`origin/${main}`, planDir);
+    const files = await store.listPlans();
+    if (!files.ok) return null;
+    const records = await store.readPlans(files.value);
+    if (!records.ok) return null;
+    const origin = await ports.refs.remoteUrl('origin');
+    const value = namedForeignReferences(records.value, origin.ok ? repoOfRemote(origin.value) : null);
+    held = key === null ? null : { key, value };
+    return value;
+  };
 };

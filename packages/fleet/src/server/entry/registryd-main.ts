@@ -17,6 +17,7 @@ import {
   removeBaseBranch,
   removeBaseRepair,
   scriptsShell,
+  scriptsConfigCached,
   stateHomeAt,
   treesGit,
   machineSystem,
@@ -3493,7 +3494,8 @@ export const run = async (
       foreign: foreignPrWorld(
         foreignPrIndexFile({ cwd: repoRoot }),
         namedForeignPrsOf({
-          scripts,
+          // HELD CONFIG ANSWERS: the pass reads its keys from the cache, not from a `plot-config.sh` start.
+          scripts: scriptsConfigCached(scripts, repoRoot),
           refs: refsGit({ repoRoot, scriptDir: scriptsDir }),
           plans: (ref, planDir) => planStoreRef(refsGit({ repoRoot, scriptDir: scriptsDir }), { repoRoot, scriptDir: scriptsDir }, ref, planDir),
         }),

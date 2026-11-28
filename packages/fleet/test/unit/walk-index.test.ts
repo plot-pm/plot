@@ -35,11 +35,28 @@ describe('the walk index readers', () => {
     };
     const ports = (listOk: boolean) => ({
       scripts: { config: async (key: string, fallback: string) => answered(key === 'Main branch' ? 'trunk' : fallback) },
-      refs: { defaultBranch: async () => answered('main'), remoteUrl: async () => answered('git@bitbucket.org:acme/repo.git') },
+      refs: { defaultBranch: async () => answered('main'), resolve: async () => failed(), remoteUrl: async () => answered('git@bitbucket.org:acme/repo.git') },
       plans: plans(listOk),
     }) as never;
     expect(await namedForeignPrsOf(ports(true))()).toEqual([{ repo: 'ws/portal', number: 31 }]);
     expect(asked).toEqual(['origin/trunk docs/plans/']);
     expect(await namedForeignPrsOf(ports(false))()).toBeNull();
+  });
+
+  it('answers its held list again while the origin/<main> tip holds, and reads the plans once the tip moves', async () => {
+    let reads = 0;
+    let tip = 'a'.repeat(40);
+    const record = planRecord({ phase: 'approved', slices: [{ name: 's', branches: [{ branch: 'feature/p', deferred: false, deferredReason: '', claimed: '', waitsOn: [], line: '- `feature/p` — x → ws/portal#31' }] }] });
+    const read = namedForeignPrsOf({
+      scripts: { config: async (_key: string, fallback: string) => answered(fallback) },
+      refs: { defaultBranch: async () => answered('main'), resolve: async () => answered(tip), remoteUrl: async () => answered('git@bitbucket.org:acme/repo.git') },
+      plans: () => ({ listPlans: async () => { reads += 1; return answered(['a.md']); }, readPlans: async () => answered([record]) }) as unknown as PlanStore,
+    } as never);
+    expect(await read()).toEqual([{ repo: 'ws/portal', number: 31 }]);
+    expect(await read()).toEqual([{ repo: 'ws/portal', number: 31 }]);
+    expect(reads).toBe(1);
+    tip = 'b'.repeat(40);
+    await read();
+    expect(reads).toBe(2);
   });
 });
