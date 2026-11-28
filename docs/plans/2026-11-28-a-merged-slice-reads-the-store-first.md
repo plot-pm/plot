@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-11-28, jwloka, plan-PR #3772 merged
+- **Started:** 2026-11-28, Jan Wloka, `bug/a-merged-slice-reads-the-store-first`
 
 ## Changelog
 
