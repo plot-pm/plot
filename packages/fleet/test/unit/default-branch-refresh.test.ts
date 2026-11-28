@@ -567,6 +567,34 @@ describe('refreshDefaultBranch — the repair record', () => {
     expect(r.repair()).toMatchObject({ branch: 'main', state: 'idle', lastGreenSha: 'g1', firstRedSha: 'r1' });
   });
 
+  const failed = (failingJobs: readonly string[]): WorkflowShaRun => ({ ...run('CI', 'failure'), failingJobs });
+
+  it("writes the settled commit's sorted failing job names as firstRedFailing (advanceSettled arm)", async () => {
+    const r = rig(green('g1'), ['CI/validate']);
+    r.tip('r1');
+    r.runs('r1', [failed(['validate', 'board-integration']), run('CI/validate', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()?.firstRedFailing).toEqual(['board-integration', 'validate']);
+  });
+
+  it('writes firstRedFailing for a change to red found behind a pending head (settleBehindHead arm)', async () => {
+    const r = rig(green('g1'), ['CI/validate']);
+    r.line(['h', 'r1', 'g1']);
+    r.tip('h');
+    r.runs('h', [run('CI', null, 'in_progress')]);
+    r.runs('r1', [failed(['board-integration']), run('CI/validate', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()).toMatchObject({ firstRedSha: 'r1', firstRedFailing: ['board-integration'] });
+  });
+
+  it('writes no firstRedFailing where no run names its failing jobs', async () => {
+    const r = rig(green('g1'));
+    r.tip('r1');
+    r.runs('r1', [run('ci', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()).not.toHaveProperty('firstRedFailing');
+  });
+
   it('writes a record with no lastGreenSha where there was no previous reading, and warns', async () => {
     const r = rig(null);
     r.tip('r1');
@@ -648,6 +676,14 @@ describe('refreshDefaultBranch — the repair record', () => {
     const r = rig(green('g1'), [], named());
     r.tip('r1');
     r.runs('r1', [run('ci', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()).toEqual(named());
+  });
+
+  it('rewrites nothing for a kept record, even where the runs now name failing jobs', async () => {
+    const r = rig(green('g1'), [], named());
+    r.tip('r1');
+    r.runs('r1', [{ ...run('ci', 'failure'), failingJobs: ['board-integration'] }]);
     await refreshDefaultBranch(r.world);
     expect(r.repair()).toEqual(named());
   });
