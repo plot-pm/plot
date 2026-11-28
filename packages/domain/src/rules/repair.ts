@@ -190,9 +190,9 @@ export interface RedMainStepInput {
  * @returns the union of the runs' `failingJobs`; absent where no run carries the field.
  */
 export const failingJobsOf = (runs: readonly WorkflowShaRun[]): string[] | undefined => {
-  const named = runs.filter((run) => run.failingJobs !== undefined);
+  const named = runs.flatMap((run) => (run.failingJobs === undefined ? [] : [run.failingJobs]));
   if (named.length === 0) return undefined;
-  return [...new Set(named.flatMap((run) => run.failingJobs ?? []))].sort();
+  return [...new Set(named.flat())].sort();
 };
 
 /**
