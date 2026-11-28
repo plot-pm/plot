@@ -277,11 +277,11 @@ const settleBehindHead = async (
  * through `plot-ask.mjs repair-pr` survives a second change to red on the same
  * commit. A failed read writes nothing, for the same reason.
  *
- * @param world - the reads and the repair record's file.
- * @param branch - the default branch's name.
  * `firstRedFailing` holds `failingJobs`, the settled commit's failing job
  * names, where the refresh read them.
  *
+ * @param world - the reads and the repair record's file.
+ * @param branch - the default branch's name.
  * @param settled - the new, red settled reading.
  * @param failingJobs - the settled commit's sorted failing job names; absent where none were read.
  * @param carried - the settled reading held before this refresh, if any.
