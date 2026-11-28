@@ -20,6 +20,7 @@ import {
   defaultBranchFile,
   mergerAppHeld,
   prIndexFile,
+  releaseHoldFile,
   releaseHoldPersonFile,
   repairRecordFile,
   type MergerAppReader,
@@ -27,7 +28,14 @@ import {
 import { apiForReads, hostForReads } from '@plot-pm/domain/adapters/host/process-host-reads';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
-import { liveReviewRuns } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { liveReviewRuns, readReviewStarts } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { advanceReleaseHold, releaseHoldModeOf, RELEASE_HOLD_PASS_MS, type ReleaseHoldMode } from '@plot-pm/domain/rules/release-hold';
+import { releaseRowOf } from '@plot-pm/domain/rules/release-hold-person';
+import { releaseHoldable } from '@plot-pm/domain/rules/release-prepare';
+import { REVIEW_START_BUDGET, reviewStartAllowed, type ReviewStart } from '@plot-pm/domain/rules/review-run';
+import type { ReleaseHoldRecord } from '@plot-pm/domain/entities/release-hold';
+import type { ReleaseHoldPersonRecord } from '@plot-pm/domain/entities/release-hold-person';
+import type { ReleaseHoldStore } from '@plot-pm/domain/ports/release-hold';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
 import { baseBranchRed } from '@plot-pm/domain/rules/default-branch';
 import { shippedPathsOf } from '@plot-pm/domain/rules/bundle-commit';
@@ -330,6 +338,67 @@ export const plotPathSetOf = (opts: ActOptions): readonly string[] => {
   return [...syncPathSet(dirs), ...shipped];
 };
 
+/** The `## Plot Config` key that turns fleetd's automatic release hold on. */
+export const RELEASE_HOLD_KEY = 'Release hold';
+
+/** What one merge pass reads to advance the automatic release hold. */
+export interface ReleaseHoldPassInputs {
+  readonly mode: ReleaseHoldMode;
+  /** Every PR index row, OPEN or not. */
+  readonly rows: readonly PrIndexRow[];
+  readonly defaultBranchName: string | undefined;
+  readonly autoReview: boolean;
+  /** The review start records, or `null` where unread. */
+  readonly starts: readonly ReviewStart[] | null;
+  /** The person hold file's record, or `null`. */
+  readonly person: ReleaseHoldPersonRecord | null;
+  readonly now: number;
+  /** `Checks wait`, the budget per release PR. */
+  readonly boundMs: number;
+}
+
+/**
+ * Advances fleetd's automatic release hold for one merge pass and writes the
+ * record `advanceReleaseHold` answers, where it answers a new one.
+ *
+ * @param store - the automatic hold file.
+ * @param inputs - the pass's readings.
+ * @returns the record the merge arm reads: the written or unchanged record, or
+ *   `null` where the read or the write failed, which holds nothing.
+ */
+export const releaseHoldPass = async (
+  store: ReleaseHoldStore,
+  inputs: ReleaseHoldPassInputs,
+): Promise<ReleaseHoldRecord | null> => {
+  const read = await store.read();
+  if (!read.ok) return null;
+  const record = read.value;
+  const row =
+    releaseRowOf(inputs.rows, inputs.defaultBranchName) ??
+    (record === null ? undefined : inputs.rows.find((r) => r.number === record.pr)) ??
+    null;
+  const head = row?.headSha ?? '';
+  const start = inputs.starts?.find((s) => s.pr === row?.number) ?? null;
+  const next = advanceReleaseHold(
+    record,
+    {
+      mode: inputs.mode,
+      row,
+      holdable: row === null ? 'not-open' : releaseHoldable(row, null, inputs.defaultBranchName),
+      autoReview: inputs.autoReview,
+      // An unread start record allows the start, as the review pass reads it.
+      reviewStart: head === '' ? 'ok' : reviewStartAllowed(start, head, REVIEW_START_BUDGET, inputs.now),
+      person: inputs.person,
+      passMs: RELEASE_HOLD_PASS_MS,
+    },
+    inputs.now,
+    inputs.boundMs,
+  );
+  if (next.record === record || next.record === null) return next.record;
+  const wrote = await store.write(next.record);
+  return wrote.ok ? next.record : null;
+};
+
 /**
  * Runs the merge tick on the daemon's loop.
  *
@@ -389,6 +458,20 @@ export const runAutoMergePass = async (
   const plotPaths = plotPathSetOf(opts);
   const releaseHoldPerson = releaseHoldPersonFile(home);
   const releaseRecord = await releaseHoldPerson.read();
+  const personRecord = releaseRecord.ok ? releaseRecord.value : null;
+  const autoReview = readAutoReview(opts).autoReview;
+  // fleetd is the one writer of the automatic hold file, and decides nothing beyond `advanceReleaseHold`.
+  const releaseHoldAuto = releaseHoldFile(home);
+  const autoRecord = await releaseHoldPass(releaseHoldAuto, {
+    mode: releaseHoldModeOf(readConfig(opts, RELEASE_HOLD_KEY, 'off')),
+    rows: store.value.rows,
+    defaultBranchName: defaultBranch.branch,
+    autoReview,
+    starts: readReviewStarts(opts.repoRoot),
+    person: personRecord,
+    now,
+    boundMs: checksWaitMs,
+  });
   const ports: MergePorts = {
     host,
     scripts,
@@ -407,9 +490,10 @@ export const runAutoMergePass = async (
     checks: checkNamesOf(readConfig(opts, 'Default branch checks', '')),
     mergeChecks: checkNamesOf(readConfig(opts, 'Merge checks', '')),
     plotPaths,
-    // fleetd reads the person hold and never writes it.
+    // fleetd reads the person hold and never writes it; it writes the automatic hold above.
     releaseHold: {
       record: releaseHoldPerson,
+      auto: releaseHoldAuto,
       rows: async () => {
         const fresh = await prIndexFile({ cwd: opts.repoRoot }).read(backend.value);
         return fresh.ok ? { ok: true, value: fresh.value?.rows ?? [] } : fresh;
@@ -438,14 +522,14 @@ export const runAutoMergePass = async (
       scope,
       verdict: { read: 'absent' },
       defaultBranch,
-      ...(releaseRecord.ok && releaseRecord.value !== null
-        ? { release: { rows: store.value.rows, record: releaseRecord.value } }
+      ...(personRecord !== null || autoRecord !== null
+        ? { release: { rows: store.value.rows, record: personRecord, auto: autoRecord } }
         : {}),
       desk: { dead: false, why: 'live' },
       backend: backend.value,
       mergerApp: backend.value === 'github' ? mergerApp.held(context) : undefined,
       config: {
-        autoReview: readAutoReview(opts).autoReview,
+        autoReview,
         reviewBoundMs: 0,
         startBudget: 0,
         checksWaitMs,
