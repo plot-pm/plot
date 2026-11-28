@@ -24,6 +24,7 @@ import {
   planStoreRef,
   planParserPath,
   prIndexFile,
+  foreignPrIndexFile,
   readerLockFile,
   issueIndexFile,
   issueWriteSpoolOver,
@@ -136,6 +137,8 @@ import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
 
 import { parseManifest, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type AgentEntry } from '../../shared/registry.js';
 import { fleetPrs, fleetScan, startFleetClock } from '../../shared/fleet-clock.js';
+import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf } from '../../shared/walk-index.js';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
 import { fleetAutoWrites } from '../../shared/auto-writes.js';
@@ -1175,14 +1178,9 @@ export const queueWorldForRepo = (
       if (!held.ok) return false;
       return defaultBranchRed(held.value, Date.now(), await checksWaitMs());
     },
-    prIndexRows: async () => {
-      // THE STORE IS KEYED BY THE BACKEND WORD, as the board writes it. Reading
-      // it costs a file read and no host request.
-      const backend = await host.backend();
-      if (!backend.ok) return [];
-      const held = await index.read(backend.value);
-      return held.ok && held.value !== null ? held.value.rows : [];
-    },
+    // THE STORE IS KEYED BY THE BACKEND WORD, as the board writes it. Reading
+    // it costs a file read and no host request.
+    prIndexRows: prIndexRowsOf(host, index),
     viewLanded: async (number) => {
       tally.calls += 1;
       const answer = await host.prState(number);
@@ -3491,6 +3489,15 @@ export const run = async (
       store: prIndexFile({ cwd: repoRoot }),
       issueGate: issueGateOf(issueStore),
       record: recordSnapshot,
+      // THE FOREIGN PR STORE'S ONE WRITER runs in this pass, under the reader lock.
+      foreign: foreignPrWorld(
+        foreignPrIndexFile({ cwd: repoRoot }),
+        namedForeignPrsOf({
+          scripts,
+          refs: refsGit({ repoRoot, scriptDir: scriptsDir }),
+          plans: (ref, planDir) => planStoreRef(refsGit({ repoRoot, scriptDir: scriptsDir }), { repoRoot, scriptDir: scriptsDir }, ref, planDir),
+        }),
+      ),
     },
     prState,
     { lock: prReaderLock },
@@ -3717,13 +3724,9 @@ export const run = async (
                 { log: (line) => warn(`plot-fleetd: ${line}\n`), recordRelease: true },
               ),
               parser: planParserPath({ repoRoot, scriptDir: scriptsDir }),
-              // THE STORE IS KEYED BY THE BACKEND WORD; a file read, no host request.
-              prIndexRows: async () => {
-                const backend = await hostShell({ repoRoot, scriptDir: scriptsDir }).backend();
-                if (!backend.ok) return [];
-                const held = await prIndexFile({ cwd: repoRoot }).read(backend.value);
-                return held.ok && held.value !== null ? held.value.rows : [];
-              },
+              // THE STORES ARE KEYED BY THE BACKEND WORD; file reads, no host request.
+              prIndexRows: prIndexRowsOf(hostShell({ repoRoot, scriptDir: scriptsDir }), prIndexFile({ cwd: repoRoot })),
+              foreignMerged: foreignMergedOf(hostShell({ repoRoot, scriptDir: scriptsDir }), foreignPrIndexFile({ cwd: repoRoot })),
             },
           },
           bridge.state,

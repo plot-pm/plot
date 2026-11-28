@@ -14,6 +14,7 @@ import { readCarriedPrStates } from '../src/rules/scan-listing.js';
 import { indexSettledMergedTips } from '../src/rules/known-pr.js';
 import type { PrIndexRow } from '../src/entities/pr-index.js';
 import { foreignPrMemo } from '../src/workflows/plan-walk-cache.js';
+import { foreignPrKey } from '../src/rules/foreign-pr-store.js';
 import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
 import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
 import type { Estate } from '../src/workflows/plan-walk-estate.js';
@@ -1140,6 +1141,38 @@ describe('readBranchReadings — a slice placed in another repository reads fore
     const unlicensed = asking([12]);
     expect((await stageOf(unlicensed.host, {})).foreignPr).toBeUndefined();
     expect(unlicensed.asked).toEqual([]);
+  });
+
+  // A FOREIGN MERGE SURVIVES A RESTART IN THE STORE (#3769). The memo dies
+  // with the process; under a throttled host every foreign slice read unknown.
+  it('reads a foreign slice merged from the store after a restart, with a throttled host and no host call', async () => {
+    const portal = `- \`${FOREIGN}\` — ship the portal → ws/portal#31`;
+    const estate = twoSlices(line(FOREIGN, { line: portal }), line('feature/next', { waitsOn: [FOREIGN] }));
+    const throttled = asking([], { failing: true });
+    const answer = await readBranchReadings(world({ merges: [] }), throttled.host, estate, {
+      ...INPUT, askAbsent: true, foreignPrs: foreignPrMemo(), foreignMerged: new Set([foreignPrKey({ repo: 'WS/Portal', number: 31 })]),
+    });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(throttled.asked).toEqual([]);
+    expect(answer.value.branches[0]!.readings.foreignPr).toBe('MERGED');
+    expect(answer.value.branches[1]!.readings.waits[0]!.pr).toBe('MERGED');
+    const offline = await readBranchReadings(world({ merges: [] }), throttled.host, estate, {
+      ...INPUT, offline: true, foreignMerged: new Set(['ws/portal#31']),
+    });
+    if (!isAnswered(offline)) throw new Error('readBranchReadings should answer');
+    expect(offline.value.branches[0]!.readings.foreignPr).toBe('MERGED');
+    expect(throttled.asked).toEqual([]);
+  });
+
+  it('asks the foreign host where the store holds another PR of the repository', async () => {
+    const portal = `- \`${FOREIGN}\` — ship the portal → ws/portal#31`;
+    const { host, asked } = asking([31]);
+    const answer = await readBranchReadings(world({ merges: [] }), host, twoSlices(line(FOREIGN, { line: portal }), line('feature/next')), {
+      ...INPUT, askAbsent: true, foreignMerged: new Set(['ws/portal#30', 'ws/other#31']),
+    });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(asked).toEqual([{ ref: 31, repo: 'ws/portal' }]);
+    expect(answer.value.branches[0]!.readings.foreignPr).toBe('MERGED');
   });
 
   it('asks the foreign host once per scan for a branch and the waiter that names it (#3762)', async () => {

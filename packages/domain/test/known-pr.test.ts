@@ -7,6 +7,8 @@ import {
   indexMergedHeads,
   indexOpenHeads,
   indexSettledMergedHeads,
+  indexSettledMergedTips,
+  indexSettlesBranch,
   knownPrFor,
   landedSource,
   mergedSetWindowFor,
@@ -232,3 +234,25 @@ describe('indexSettledMergedHeads', () => {
   });
 });
 
+
+describe('indexSettledMergedTips and indexSettlesBranch', () => {
+  const sha = 'abcdef1234567890abcdef1234567890abcdef12';
+  const merged = (number: number, head: string, headSha?: string): PrIndexRow =>
+    ({ ...row(number, head, 'MERGED'), ...(headSha === undefined ? {} : { headSha }) });
+
+  it('maps a settled head to its merged rows\' head commits, and leaves out a head beside an OPEN row', () => {
+    const tips = indexSettledMergedTips([merged(1, 'feature/a', sha), merged(2, 'feature/b'), merged(3, 'feature/c', sha), row(4, 'feature/c', 'OPEN')]);
+    expect([...tips.entries()]).toEqual([['feature/a', [sha]], ['feature/b', []]]);
+  });
+
+  it('settles a refless branch on any settled row, and a branch with a ref only where a head commit is its tip', () => {
+    expect(indexSettlesBranch(undefined, null)).toBe(false);
+    expect(indexSettlesBranch([], null)).toBe(true);
+    expect(indexSettlesBranch([], sha)).toBe(false);
+    expect(indexSettlesBranch([sha], sha)).toBe(true);
+    expect(indexSettlesBranch([sha.slice(0, 12)], sha)).toBe(true);
+    expect(indexSettlesBranch([sha], sha.slice(0, 12).toUpperCase())).toBe(true);
+    expect(indexSettlesBranch(['1234567890ab'], sha)).toBe(false);
+    expect(indexSettlesBranch(['abc'], sha)).toBe(false);
+  });
+});

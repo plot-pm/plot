@@ -116,7 +116,7 @@ import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
 import type { PortResult } from '@plot-pm/domain';
 import type { Worktree } from '@plot-pm/domain/entities/worktree';
-import { fleetdHeartbeatIn, agentsFs, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, processesFiles, issueIndexFile, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
+import { fleetdHeartbeatIn, agentsFs, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, processesFiles, issueIndexFile, foreignPrIndexFile, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
 import { stateHomeFor } from './state-home.js';
 import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 import type { CarriedListing } from '@plot-pm/domain/rules/scan-listing';
@@ -166,7 +166,8 @@ export {
 } from '@plot-pm/fleet/shared/pr-refresh';
 
 export { branchUrlBase, listedBranchCount, scanListingCost } from '@plot-pm/fleet/shared/fleet-scan';
-import { scanOnce, branchAges, planDirectory, type ScanResult } from '@plot-pm/fleet/shared/fleet-scan';
+import { scanOnce, branchAges, planDirectory, type ScanResult, type WalkPorts } from '@plot-pm/fleet/shared/fleet-scan';
+import { foreignMergedOf, prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
 import { readFleetSettings } from './fleet-settings.js';
 import { machineReaderFor } from './machine-reading.js';
 import { readSupervisor } from './supervisor-reading.js';
@@ -3532,6 +3533,25 @@ const serveHeld = async (
   entry.viewSource = 'held';
 };
 
+/**
+ * The ports the board's display scan walks through. The walk reads the PR
+ * index and the foreign PR store from their files, as fleetd's does, and the
+ * board writes neither.
+ *
+ * @param opts - the board's options.
+ * @returns the walk ports.
+ */
+export const boardScanWalk = (opts: BuildBoardOptions): WalkPorts => ({
+  host: hostFor(opts),
+  plans: (ref, planDir) => planStoreRef(refsFor(opts), { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, ref, planDir),
+  worktree: planStoreShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+  trees: treesFor(opts),
+  agents: agentsFs({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+  processes: processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+  prIndexRows: prIndexRowsOf(hostFor(opts), prStoreFor(opts.repoRoot)),
+  foreignMerged: foreignMergedOf(hostFor(opts), foreignPrIndexFile({ cwd: opts.repoRoot })),
+});
+
 export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promise<void> {
   if (entry.running) return;
   entry.running = true;
@@ -3714,14 +3734,7 @@ export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promi
     if (!owned) {
       scanned = await scanOnce(
         { repoRoot: opts.repoRoot, scripts: scriptsFor(opts), refs: refsFor(opts), backend: () => resolveBackend(entry, hostFor(opts)),
-          walk: {
-            host: hostFor(opts),
-            plans: (ref, planDir) => planStoreRef(refsFor(opts), { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, ref, planDir),
-            worktree: planStoreShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
-            trees: treesFor(opts),
-            agents: agentsFs({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
-            processes: processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
-          } },
+          walk: boardScanWalk(opts) },
         entry,
         {
           record: false,
