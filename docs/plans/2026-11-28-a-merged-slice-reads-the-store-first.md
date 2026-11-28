@@ -52,7 +52,7 @@ What main does:
 
 ### Store first
 
-- `bug/a-merged-slice-reads-the-store-first` — the walk reads a settled `MERGED` index row for every slice branch and a durable foreign store before it asks the host <!-- builds: foreign-prs.json, a durable store of merged foreign PR answers --> <!-- tests: a branch with a remote ref and a settled MERGED row reads merged with no host call; the same branch with an OPEN row beside it asks the host; a foreign slice naming ws/portal PR 31 reads merged from the store after a restart with a throttled host and no host call; a missing, unparseable and other-version store each ask the host; the board's scan passes the PR index rows to the walk; one function writes foreign-prs.json and the walk writes nothing -->
+- `bug/a-merged-slice-reads-the-store-first` — the walk reads a settled `MERGED` index row for every slice branch and a durable foreign store before it asks the host <!-- builds: foreign-prs.json, a durable store of merged foreign PR answers --> <!-- tests: a branch with a remote ref and a settled MERGED row reads merged with no host call; the same branch with an OPEN row beside it asks the host; a foreign slice naming ws/portal PR 31 reads merged from the store after a restart with a throttled host and no host call; a missing, unparseable and other-version store each ask the host; the board's scan passes the PR index rows to the walk; one function writes foreign-prs.json and the walk writes nothing --> → #3773
 
 ### Stale age
 
