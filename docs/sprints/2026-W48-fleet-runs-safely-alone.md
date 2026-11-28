@@ -44,6 +44,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 <!-- add items here -->
 - [ ] [#3750](https://github.com/plot-pm/plot/issues/3750) A release can be approved on a board reached through its tailnet origin, or the button says why not
 - [x] [a-foreign-slice-reads-its-own-pr] A foreign slice reads its own PR (#3762) <!-- pr: #3763, branch: bug/a-foreign-slice-reads-its-own-pr -->
+- [ ] [a-merged-slice-reads-the-store-first] A merged slice reads the store first (#3769) <!-- pr: #3772, branch: bug/a-merged-slice-reads-the-store-first -->
 
 ### Could Have
 
@@ -69,6 +70,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - 2026-11-27: added the five Must Haves of Max Albrecht (#3631, #3633, #3634, #3635, #3637) from plot-describes-itself.
 - 2026-11-27: added issue #3745 as a Should Have: the status read three working agents as quiet for 2 h.
 - 2026-11-28: Added [a-foreign-slice-reads-its-own-pr] to Should — the plan for issue #3762
+- 2026-11-28: Added [a-merged-slice-reads-the-store-first] to Should — the plan for issue #3769
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
