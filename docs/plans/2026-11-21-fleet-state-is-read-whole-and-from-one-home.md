@@ -187,7 +187,7 @@ The layering rule holds in every slice: a controller or an entry calls the domai
 
 ### New main failure
 
-- `bug/a-new-failure-on-main-starts-a-repair` — `firstRedFailing` from job names, and `redMainStep` starting a repair where a later settled red fails in other jobs <!-- builds: firstRedFailing, the first red commit's failing jobs -->
+- `bug/a-new-failure-on-main-starts-a-repair` — `firstRedFailing` from job names, and `redMainStep` starting a repair where a later settled red fails in other jobs <!-- builds: firstRedFailing, the first red commit's failing jobs --> → #3770
 
 ## Notes
 
