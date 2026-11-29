@@ -58,7 +58,24 @@ The sprint delivers two plans. One plan makes the documents describe the automat
 
 ## Retrospective
 
-<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+### What went well
+
+- Two releases shipped from this sprint: 2.37.0 (PR 3719, `a55df0f41`, 2026-11-27) and 2.38.0 (PR 3755, `08f9f1faa`, 2026-11-29). 12 of the 13 remaining items are Released; the bitbucket access-token plan stays deferred.
+- The 2.38.0 finish booked its plans itself: the release-approve pass recorded 11, and the finish booked the twelfth from the tag (`a-foreign-slice-reads-its-own-pr`). For 2.37.0 all 11 were booked by hand.
+- Panels caught design defects before code: two rounds on `a-release-holds-merges-while-it-waits` found that the hold would not fire in `waiting-scope`, which led to issue 3752 and its plan.
+
+### What could improve
+
+- The sprint goal depended on five Must Haves that did not move after 2026-11-23 (PRs 3631, 3633, 3634, 3635, 3637). They moved to `fleet-runs-safely-alone` on 2026-11-27, where they now stand as Shoulds.
+- A merge outside the fleet merged a pre-panel design (PR 3746, 2026-11-28 08:46 UTC) and needed a revert (PR 3766) and a new branch name, because the wave gate reads a merged branch as merged after a revert.
+- `Helper contract tests` timed out at 16 minutes with every test passing, on main (`4b7756f97`) and on release PR 3755 (issue 3778).
+- The release head moved with every fleet merge, so the operator stopped the fleet for hours to approve 2.37.0, and a remote board could not take a passkey approval (issues 3750 and 3752).
+
+### Action items
+
+- Merge through the fleet or `plot-ask.mjs merge` while a plan is in a panel round; a hand merge on GitHub skips the round. Owner: jwloka.
+- Ship `the-helper-contracts-fit-their-limit` in `fleet-runs-safely-alone`. Owner: the fleet.
+- Ask Max Albrecht for a date on his five items, or move them to Deferred, before `fleet-runs-safely-alone` closes on 2026-12-11. Owner: jwloka.
 
 ## Notes
 
