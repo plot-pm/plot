@@ -2147,6 +2147,14 @@ jobs:
       - name: A state declares its lifecycle
         run: ./scripts/check-state-declarations.sh
 
+      # A STEP LIMIT COVERS ITS BOUND (#3778). The `Helper contract tests` step
+      # once had `timeout-minutes: 16` over `bounded.sh 1500`, so the runner
+      # ended the step 9 minutes before the suite's own bound. The gate refuses
+      # a step whose own `timeout-minutes` times 60 is below the `bounded.sh`
+      # bound it calls, directly or through a root `package.json` script.
+      - name: A step limit covers its bound
+        run: ./scripts/check-step-bounds.sh
+
       # EVERY GENERATED BUNDLE IS MARKED `-merge`. Measured 2026-09-05 on one
       # rebase: `board-server.mjs` was marked and took 0 conflict markers,
       # `plot-ask.mjs` took 5 and `plot-fleetd.mjs` took 3. A spliced marker
