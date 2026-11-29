@@ -38,6 +38,10 @@ const WalkBranchSchema = z.object({
   branch: z.string(),
   readings: z.object({
     deferredByPlan: z.boolean(),
+    /** The repository the slice line places the branch in, where that is not this one; `null` or absent for a branch of this one. */
+    foreignRepo: z.string().nullable().optional(),
+    /** What the foreign repository's host said about the PR the slice line's arrow names; absent where no question was put. */
+    foreignPr: PrReadingSchema.optional(),
     refTip: z.string().nullable(),
     mainTip: z.string().nullable(),
     mergeSubjectFound: z.boolean(),
@@ -46,7 +50,9 @@ const WalkBranchSchema = z.object({
     prListComplete: z.boolean(),
     commitsAhead: z.number(),
     realCommitsAhead: z.number(),
-    waits: z.array(z.object({ branch: z.string(), pr: PrReadingSchema, namedSlice: z.boolean() })).readonly(),
+    waits: z
+      .array(z.object({ branch: z.string(), pr: PrReadingSchema, namedSlice: z.boolean(), foreignRepo: z.string().optional() }))
+      .readonly(),
   }),
   landed: z.array(z.object({ commit: z.string(), contained: ContainmentSchema })).readonly(),
   changedPaths: z.array(z.string()).readonly(),
@@ -104,6 +110,9 @@ export const WalkValueSchema = z.object({
     backend: z.string(),
     origin: z.string(),
     hostReach: HostReachSchema,
+    // plot-state: reading — why the host refused during ONE walk; the next
+    //                       walk reads it again.
+    hostCause: z.enum(['ceiling', 'paused', 'host']).optional().catch(undefined),
     merges: z.array(z.object({ sha: z.string(), subject: z.string() })).readonly(),
     /** Plan file → the commit that first added it. */
     added: z.record(z.string(), z.string()),

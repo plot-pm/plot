@@ -441,8 +441,9 @@ test('--status prints the board state beside the shell state of each desk, and d
     assert.match(r.out, /^  desk-agree  none  board: none$/m, r.out);
     assert.match(r.out, /^  desk-differ  none  board: running \(differs\)$/m, r.out);
     const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
-    assert.equal(calls.length, 1, 'the bundle is asked once per command, not once per desk');
+    assert.deepEqual(calls.map((c) => c.split(' ')[0]), ['desk-states', 'desk-quiet'], 'each question is asked once per command, not once per desk');
     assert.match(calls[0], /^desk-states .*desk-agree .*desk-differ$/);
+    assert.match(calls[1], /^desk-quiet .*desk-agree .*desk-differ$/);
   } finally {
     fs.rmSync(agree, { recursive: true, force: true });
     fs.rmSync(differ, { recursive: true, force: true });
@@ -489,6 +490,84 @@ test('--status names a usage-limit wait only for a numeric reset that lies ahead
   } finally {
     for (const sleeper of sleepers) signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
     for (const desk of desks) fs.rmSync(desk, { recursive: true, force: true });
+  }
+});
+
+// ── --status reads each running desk's quiet through the domain ──────────────
+
+/** Copies the built `plot-ask.mjs` into the sandbox, so `--status` asks the real rule. */
+const realAsk = (root) => fs.copyFileSync(path.join(scripts, 'board', 'plot-ask.mjs'), path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-ask.mjs'));
+
+/** Writes `name` in `dir` with an mtime `seconds` in the past. */
+const aged = (dir, name, seconds) => {
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, 'x\n');
+  const at = new Date(Date.now() - seconds * 1000);
+  fs.utimesSync(file, at, at);
+};
+
+/** A desk under `.worktrees` whose worker is a live sleeper; `worktree: false` makes a plain directory with no HEAD. */
+const runningDesk = (root, name, { worktree = true } = {}) => {
+  const desk = path.join(root, '.worktrees', name);
+  if (worktree) {
+    git(root, 'worktree', 'add', '-q', '-b', name, desk);
+    const old = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'old'], { cwd: desk, env: { ...process.env, GIT_AUTHOR_DATE: old, GIT_COMMITTER_DATE: old } });
+  } else {
+    fs.mkdirSync(desk, { recursive: true });
+  }
+  const sleeper = record(execFileSync('bash', ['-c', 'sleep 30 >/dev/null 2>&1 & echo $!'], { encoding: 'utf8' }).trim());
+  fs.writeFileSync(path.join(desk, '.plot-worker.pid'), `${sleeper}\n`);
+  return { desk, sleeper };
+};
+
+const lineOf = (out, name) => out.split('\n').find((l) => l.includes(` ${name}  running`)) ?? '';
+
+test('--status reads quiet from the newest live signal, not from the log alone', () => {
+  const { root, ctl, guardBin } = sandbox('status-quiet');
+  realAsk(root);
+  const { desk, sleeper } = runningDesk(root, 'desk-quiet');
+  try {
+    aged(desk, '.plot-worker.log', 7200);
+    aged(desk, '.plot-worker.pass', 60);
+    const r = run(ctl, ['--status'], root, guardBin);
+    const quiet = Number(/ — quiet (\d+)s/.exec(lineOf(r.out, 'desk-quiet'))?.[1]);
+    assert.ok(quiet >= 60 && quiet < 300, r.out);
+  } finally {
+    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    fs.rmSync(desk, { recursive: true, force: true });
+  }
+});
+
+test('--status names a future usage-limit wait in place of the quiet reading', () => {
+  const { root, ctl, guardBin } = sandbox('status-quiet-limited');
+  realAsk(root);
+  const { desk, sleeper } = runningDesk(root, 'desk-limited');
+  try {
+    aged(desk, '.plot-worker.pass', 60);
+    fs.writeFileSync(path.join(desk, '.plot-worker.limited'), `${Math.floor(Date.now() / 1000) + 3600}\t2099-01-01T00:00:00Z\n`);
+    const line = lineOf(run(ctl, ['--status'], root, guardBin).out, 'desk-limited');
+    assert.match(line, /waiting on a usage limit until 2099-01-01T00:00:00Z/, line);
+    assert.doesNotMatch(line, /quiet/, line);
+  } finally {
+    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    fs.rmSync(desk, { recursive: true, force: true });
+  }
+});
+
+test('--status prints no quiet for a desk with none of the four signals', () => {
+  const { root, ctl, guardBin } = sandbox('status-quiet-none');
+  realAsk(root);
+  const { desk, sleeper } = runningDesk(root, 'desk-silent', { worktree: false });
+  try {
+    // The ceiling keeps `git -C <desk>` from reading the sandbox's own HEAD.
+    const r = run(ctl, ['--status'], root, guardBin, { GIT_CEILING_DIRECTORIES: path.join(root, '.worktrees') });
+    const line = lineOf(r.out, 'desk-silent');
+    assert.match(line, /running \(pid \d+\)/, r.out);
+    assert.doesNotMatch(line, /quiet/, line);
+  } finally {
+    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    fs.rmSync(desk, { recursive: true, force: true });
   }
 });
 
@@ -3814,6 +3893,23 @@ test('--status from a desk under the estate own desk root is not refused', () =>
   assert.doesNotMatch(r.out, /not part of the estate/);
 });
 
+test('--status in a submodule checkout exits as a normal checkout does (#3043)', () => {
+  // The submodule's common dir is `<ws>/.git/modules/app/web`; its parent is
+  // not the checkout, so the estate check refused the checkout itself.
+  const { root, box, guardBin } = sandbox('submodule');
+  const ws = path.join(box, 'ws');
+  fs.mkdirSync(ws);
+  git(ws, 'init', '-q', '-b', 'main');
+  git(ws, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', root, 'app/web');
+  const sub = path.join(ws, 'app', 'web');
+  const subCtl = path.join(sub, 'skills', 'plot', 'scripts', 'plot-fleetctl.sh');
+  const normal = run(path.join(root, 'skills', 'plot', 'scripts', 'plot-fleetctl.sh'), ['--status'], root, guardBin);
+  const r = run(subCtl, ['--status'], sub, guardBin);
+  assert.doesNotMatch(r.out, /not part of the estate/, r.out);
+  assert.notEqual(r.status, 3, r.out);
+  assert.equal(r.status, normal.status, `submodule: ${r.out}\nnormal: ${normal.out}`);
+});
+
 // ── The desk root is compared as a physical path (#1586) ──────────────────────
 
 const symlinkedDeskRoot = (label) => {
@@ -3848,9 +3944,11 @@ test('--status from a linked worktree outside a symlinked desk root is still ref
 // A `launchctl` that logs every call and answers `print` from a counter file:
 // the pid before the first `kickstart` and the pid after it, or the same pid
 // forever with `stuck`. `workdir` names this checkout so `--start`'s label
-// check passes.
+// check passes, and `arguments` names the bundle the unit runs — by default
+// this checkout's, the way `--start` fills it — so the reported commit is read
+// from the bundle's checkout (#3367).
 
-const stubRestartLaunchctl = (box, root, fleetLabel, { loaded = true, stuck = false, kickExit = 0 } = {}) => {
+const stubRestartLaunchctl = (box, root, fleetLabel, { loaded = true, stuck = false, kickExit = 0, bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs') } = {}) => {
   const bin = path.join(box, 'restart-bin');
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(box, 'launchctl.log');
@@ -3869,6 +3967,7 @@ const stubRestartLaunchctl = (box, root, fleetLabel, { loaded = true, stuck = fa
     'if [ "$1" = print ]; then',
     `  if [ -f '${kicked}' ] && [ ${stuck ? 0 : 1} = 1 ]; then pid=5555; else pid=4242; fi`,
     `  printf '\\tworking directory = ${root}\\n\\tpid = %s\\n' "$pid"`,
+    `  printf '\\targuments = {\\n\\t\\t/usr/bin/node\\n\\t\\t${bundle}\\n\\t}\\n'`,
     'fi',
     'exit 0',
   ].join('\n'));
@@ -3972,6 +4071,92 @@ test('--restart --dry-run prints the unit, the pid and the commit, and reloads n
   assert.match(r.out, /supervisor pid: 4242/);
   assert.match(r.out, /bundle commit: /);
   assert.equal(calls().some((l) => l.startsWith('kickstart')), false);
+});
+
+// ── --restart reports the bundle's commit and asks from the main checkout ────
+//
+// `sandbox()` puts the scripts inside the sandbox root, so the repository, the
+// script's checkout and the bundle's checkout are one directory there. These
+// fixtures separate them: a plugin outside the consumer, a plugin with no
+// `.git`, and a linked worktree ahead of main (#3367).
+
+const commitOnce = (dir) => {
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.email', 'test@example.invalid');
+  git(dir, 'config', 'user.name', 'Plot Test');
+  git(dir, 'config', 'commit.gpgsign', 'false');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'seed');
+  return git(dir, 'rev-parse', '--short', 'HEAD').trim();
+};
+
+const restartConsumer = (label, { pluginGit = false, parentGit = false } = {}) => {
+  const c = consumerSandbox(label);
+  const pluginHead = pluginGit ? commitOnce(c.plugin) : '';
+  if (parentGit) commitOnce(path.dirname(c.plugin));
+  const consumerHead = git(c.consumer, 'rev-parse', '--short', 'HEAD').trim();
+  const restart = (args) => {
+    const { bin } = stubRestartLaunchctl(c.box, c.consumer, c.fleetLabel, { bundle: c.bundle });
+    return run(c.ctl, args, c.consumer, c.guardBin, restartEnv(c.box, bin, c.fleetLabel));
+  };
+  return { ...c, pluginHead, consumerHead, restart };
+};
+
+test("--restart reports the plugin checkout's commit, not the consumer's", () => {
+  const { pluginHead, consumerHead, restart } = restartConsumer('restart-plugin-git', { pluginGit: true });
+  assert.notEqual(pluginHead, consumerHead);
+  const r = restart(['--restart', '--wait', '10']);
+  assert.equal(r.status, 0, r.out);
+  assert.ok(r.out.includes(`bundle commit: ${pluginHead}\n`), r.out);
+  assert.equal(r.out.includes(consumerHead), false, r.out);
+  const d = restart(['--restart', '--dry-run']);
+  assert.equal(d.status, 0, d.out);
+  assert.ok(d.out.includes(`bundle commit:  ${pluginHead}\n`), d.out);
+  assert.equal(d.out.includes(consumerHead), false, d.out);
+});
+
+test('--restart reports an unknown commit for a plugin with no .git, even inside a git parent', () => {
+  for (const parentGit of [false, true]) {
+    const { consumerHead, restart } = restartConsumer(`restart-plugin-nogit-${parentGit}`, { parentGit });
+    const r = restart(['--restart', '--wait', '10']);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.out.includes('bundle commit: unknown\n'), r.out);
+    assert.equal(r.out.includes(consumerHead), false, r.out);
+    const d = restart(['--restart', '--dry-run']);
+    assert.equal(d.status, 0, d.out);
+    assert.ok(d.out.includes('bundle commit:  unknown\n'), d.out);
+  }
+});
+
+const aheadWorktree = (label) => {
+  const s = sandbox(label);
+  git(s.root, 'commit', '-q', '--allow-empty', '-m', 'seed');
+  const mainHead = git(s.root, 'rev-parse', '--short', 'HEAD').trim();
+  const wt = path.join(s.box, 'ahead');
+  git(s.root, 'worktree', 'add', '-q', '-b', 'feature/ahead', wt);
+  git(wt, 'commit', '-q', '--allow-empty', '-m', 'ahead of main');
+  const wtHead = git(wt, 'rev-parse', '--short', 'HEAD').trim();
+  const { bin, calls } = stubRestartLaunchctl(s.box, s.root, s.fleetLabel);
+  return { ...s, wt, mainHead, wtHead, bin, calls };
+};
+
+test("--restart from a worktree ahead of main restarts the main checkout's supervisor and reports its commit", () => {
+  const { box, ctl, fleetLabel, guardBin, wt, mainHead, wtHead, bin } = aheadWorktree('restart-worktree');
+  assert.notEqual(mainHead, wtHead);
+  const r = run(ctl, ['--restart', '--wait', '10'], wt, guardBin, restartEnv(box, bin, fleetLabel));
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /serves ANOTHER checkout/);
+  assert.match(r.out, /old pid: 4242/);
+  assert.match(r.out, /new pid: 5555/);
+  assert.ok(r.out.includes(`bundle commit: ${mainHead}\n`), r.out);
+  assert.equal(r.out.includes(wtHead), false, r.out);
+});
+
+test('--start from a worktree refuses a loaded unit as serving THIS repository', () => {
+  const { box, ctl, fleetLabel, guardBin, wt, bin, calls } = aheadWorktree('start-worktree');
+  const r = run(ctl, ['--start'], wt, guardBin, restartEnv(box, bin, fleetLabel));
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /is already loaded, serving THIS repository/);
+  assert.equal(calls().some((l) => l.startsWith('bootstrap') || l.startsWith('kickstart')), false);
 });
 
 test('--stop --dry-run, --once --dry-run and --status --dry-run still refuse', () => {

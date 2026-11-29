@@ -34,7 +34,9 @@ import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
 import { mapsOfRows, prOutranks, type PrMaps, type PrRecord } from '@plot-pm/domain/rules/pr-maps';
+import { answerMovesPrAt } from '@plot-pm/domain/rules/pr-answered-at';
 import { PR_REFRESH_MS } from './fleet-scan.js';
+import { refreshForeignPrStore, type ForeignPrWorld } from './foreign-pr-refresh.js';
 import type { SpendReader } from './spend-reader.js';
 import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
 
@@ -188,6 +190,12 @@ export interface PrWorld {
    * not answer. A pass the gates skip records nothing. It adds no read.
    */
   record?: RecordReading;
+  /**
+   * The foreign PR store's world. Where present, a pass that wrote the PR
+   * index then runs `refreshForeignPrStore`, the store's one writer. Absent,
+   * no foreign PR store is written.
+   */
+  foreign?: ForeignPrWorld;
 }
 
 /**
@@ -1763,7 +1771,11 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       // what it read — only the WRITE is skipped, the same shape a fold that
       // found no store to write already falls back to below.
       await judgeReviews(world.host, rows);
-      const folded = (await world.fenceFold?.()) === false ? null : await writePrStore(backend, rows, kind, prStore, world.conversationHolds?.());
+      const fenced = (await world.fenceFold?.()) === false;
+      const folded = fenced ? null : await writePrStore(backend, rows, kind, prStore, world.conversationHolds?.());
+      // THE FOREIGN PR STORE IS WRITTEN ON THE SAME PATH, by the same holder of
+      // the reader lock, and never where the fence refused.
+      if (!fenced && world.foreign !== undefined) await refreshForeignPrStore(world.foreign, host, backend, askListing, clock());
       // THE ROWS THE PASS HOLDS WHOLE: a full read's own, or the fold's. A delta
       // whose fold is absent holds only the window, and a window is not the set.
       // A PARTIAL ANSWER IS A FAILED READING: a host state did not answer, so the set is not whole.
@@ -1798,7 +1810,9 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       // to ask about what CHANGED — handing it every open PR in the store would
       // undo the saving on the connector this slice never set out to narrow.
       await world.afterAnswer?.(map);
-      entry.prAt = Date.now();
+      // A DELTA WITH NO FOLD RECORDED NO READING: the snapshot keeps older rows,
+      // and `prAt` keeps naming them.
+      if (answerMovesPrAt(kind, folded !== null)) entry.prAt = clock();
       // A THROTTLED STATE BEHIND A PARTIAL FULL READ GETS THE SAME TREATMENT
       // A THROWN REFUSAL WOULD: the concurrency bound falls, and the next
       // refresh waits the time the host named rather than rejoining the

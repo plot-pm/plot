@@ -1,4 +1,4 @@
-import type { PasskeyRecord } from '../entities/passkey.js';
+import type { PasskeyCredential, PasskeyStore } from '../entities/passkey.js';
 import type { PortResult } from '../port-result.js';
 import type { PasskeyCheck } from '../rules/passkey-verdict.js';
 
@@ -14,9 +14,9 @@ export interface PasskeyAssertion {
 export interface PasskeyExpected {
   /** The challenge the server issued, base64url. */
   readonly challenge: string;
-  /** The exact origin the board is served from, `http://localhost:<port>`. */
+  /** The exact origin the request came from: `http://localhost:<port>`, or a declared `https://` origin. */
   readonly origin: string;
-  /** The relying party id, `localhost`. */
+  /** The relying party id of that origin: `localhost`, or the declared origin's host. */
   readonly rpId: string;
 }
 
@@ -30,41 +30,45 @@ export type PasskeyOutcome =
 export type PasskeyRegistered = 'registered' | 'exists';
 
 /**
- * Keeps the one registered passkey and verifies assertions against it — one
- * file per repository, local to the machine that wrote it.
+ * Keeps one registered passkey per relying party id and verifies assertions
+ * against them — one file per repository, local to the machine that wrote it.
  */
 export interface Passkey {
   /**
-   * Reads the registered credential.
+   * Reads the registered credentials.
    *
-   * @returns `null` where none is registered or the file is not one this Plot
-   *   knows; `failed` where the read itself broke.
+   * @returns the store; a first-format file reads as its `localhost` entry. `null` where no file
+   *   exists or the file is not one this Plot knows; `failed` where the read itself broke.
    */
-  read(): Promise<PortResult<PasskeyRecord | null>>;
+  read(): Promise<PortResult<PasskeyStore | null>>;
 
   /**
-   * Stores a credential where none is registered. The first registration wins:
-   * a second call changes nothing and answers `exists`.
+   * Stores a credential for a relying party id that has none. The first
+   * registration wins: a second call changes nothing and answers `exists`, and
+   * so does a file that exists and does not parse.
    *
-   * @param record - the credential to store.
+   * @param rpId - the relying party id the credential binds to.
+   * @param credential - the credential to store.
    */
-  register(record: PasskeyRecord): Promise<PortResult<PasskeyRegistered>>;
+  register(rpId: string, credential: PasskeyCredential): Promise<PortResult<PasskeyRegistered>>;
 
   /**
-   * Replaces the registered credential. The caller has verified an assertion
-   * from the credential being replaced.
+   * Replaces the credential of one relying party id and keeps every other. The
+   * caller has verified an assertion from the credential being replaced.
    *
-   * @param record - the credential to store.
+   * @param rpId - the relying party id the credential binds to.
+   * @param credential - the credential to store.
    */
-  replace(record: PasskeyRecord): Promise<PortResult<void>>;
+  replace(rpId: string, credential: PasskeyCredential): Promise<PortResult<void>>;
 
   /**
-   * Verifies an assertion against the registered credential and, on a pass,
-   * stores the new sign count.
+   * Verifies an assertion against the credential the assertion names and, on a
+   * pass, stores the new sign count.
    *
    * @param assertion - the browser's assertion.
-   * @param expected - the challenge, origin and RP id the server asked for.
-   * @returns the outcome; an absent store is `unregistered`, never a pass.
+   * @param expected - the challenge, and the origin and RP id of the request.
+   * @returns the outcome. No credential for `expected.rpId` is `unregistered`, never a pass. A
+   *   credential registered for another RP id or another origin refuses `origin`.
    */
   verify(assertion: PasskeyAssertion, expected: PasskeyExpected): Promise<PortResult<PasskeyOutcome>>;
 }

@@ -5,12 +5,19 @@ import type { BuildPort, BuildSystem } from '../../ports/build.js';
 import type { HostRefusal } from '../../ports/host.js';
 import { runsForShaOf } from '../../rules/runs-for-sha.js';
 import type { GithubApi } from '../host/github-api.js';
-import { githubRuns, type GithubRuns } from '../host/github-runs.js';
+import { githubRuns, type GhJob, type GithubRuns } from '../host/github-runs.js';
 import type { ShellContext } from '../scripts.js';
 import { buildReads, workflowShaRunOf } from './build-shell.js';
 
 /** The system word `plot-host.sh` knows this connector by, and tags its limit with. */
 const SYSTEM = 'github-actions';
+
+/** The job conclusions a failed run's job is counted failing by. */
+const FAILING_JOB_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'timed_out']);
+
+/** The sorted, distinct names of the jobs that concluded `failure` or `timed_out`. */
+const failingJobNamesOf = (jobs: readonly GhJob[]): string[] =>
+  [...new Set(jobs.filter((job) => FAILING_JOB_CONCLUSIONS.has(job.conclusion ?? '')).map((job) => job.name))].sort();
 
 /** A GitHub Actions build port, with the whole refusal of its last in-process read. */
 export interface GithubActionsBuild extends BuildPort {
@@ -54,8 +61,10 @@ export interface GithubActionsBuild extends BuildPort {
  * add an entry per matching job. The entry carries the job's status,
  * conclusion and end, and its run's start (the job's own start where the run
  * reports none), so a duration measured over it covers the whole run and not
- * only a job that waits on the others. The shell route reads no jobs, so a job
- * name has no entry there and folds as `unknown`.
+ * only a job that waits on the others. The same jobs read gives the run's own
+ * entry its `failingJobs` where the run concluded `failure`; a run whose jobs
+ * are not read carries none. The shell route reads no jobs, so a job name has
+ * no entry there and folds as `unknown`.
  *
  * @param context - where the scripts and the repository are.
  * @param api - the in-process GitHub client; absent, every read runs the script.
@@ -80,9 +89,10 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
       inProcessRefusal = asked.refusal.said;
       return unaskable(asked.refusal.said);
     }
-    const rows = runsForShaOf(asked.runs, sha).map(workflowShaRunOf);
+    const rows: WorkflowShaRun[] = runsForShaOf(asked.runs, sha).map(workflowShaRunOf);
     const jobRows: WorkflowShaRun[] = [];
-    for (const run of asked.runs.filter((one) => one.headSha === sha)) {
+    const ofSha = asked.runs.filter((one) => one.headSha === sha);
+    for (const [index, run] of ofSha.entries()) {
       const flow = run.workflowName ?? '';
       if (flow === '' || run.databaseId === undefined) continue;
       const wanted = declared.filter((name) => name.startsWith(`${flow}/`) && !rows.some((row) => row.workflow === name));
@@ -92,6 +102,10 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
         hostRefusal = jobs.refusal;
         inProcessRefusal = jobs.refusal.said;
         return unaskable(jobs.refusal.said);
+      }
+      const row = rows[index];
+      if (row !== undefined && row.conclusion === 'failure') {
+        row.failingJobs = failingJobNamesOf(jobs.jobs);
       }
       for (const name of wanted) {
         const job = jobs.jobs.find((one) => `${flow}/${one.name}` === name);

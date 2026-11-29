@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { Detached } from '@plot-pm/domain/ports/detached';
-import { readReviewStarts } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { readReviewStarts, reviewInFlightPath, reviewStartsPath } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { REVIEW_START_GRACE_MS } from '@plot-pm/domain/rules/review-run';
 import { runLogFixture } from '@plot-pm/domain/adapters';
 import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
@@ -15,14 +16,24 @@ import {
   AUTO_REVIEW_KEY,
   autoReview,
   readRepairReview,
+  readReviewPass,
   reviewTick,
   runAutoReviewPass,
+  type ReviewOwnerPorts,
+  type ReviewOwnerReading,
   type ReviewPassReading,
+  type ReviewPassReadings,
   type ReviewPassWorld,
   type ReviewTickReadings,
 } from '../../src/shared/auto-review.js';
+import { prIndexFile } from '@plot-pm/domain/adapters';
+import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
+import type { Refs } from '@plot-pm/domain/ports/refs';
+import type { Scripts } from '@plot-pm/domain/ports/scripts';
+import type { Host } from '@plot-pm/domain/ports/host';
 
 const HEAD = 'a'.repeat(40);
+const BOUND = 3_600_000;
 const NOW = 5_000_000_000;
 let root: string;
 let starts: number;
@@ -37,6 +48,7 @@ afterEach(() => {
 const row: PrIndexRow = {
   number: 7,
   head: 'feature/x',
+  base: 'main',
   state: 'OPEN',
   draft: false,
   checks: 'green',
@@ -48,14 +60,23 @@ const row: PrIndexRow = {
   plotReview: 'absent',
 };
 
-const readings = (now: number): ReviewTickReadings => ({
+const NO_FIXER: ReviewOwnerReading['fixer'] = { read: 'record', inFlight: false, highExhausted: false, ciExhausted: false, conflictExhausted: false, conflictTried: false, pushedHead: false };
+const deskOwned = (rows: readonly PrIndexRow[]): ReadonlyMap<number, ReviewOwnerReading> =>
+  new Map(rows.map((r) => [r.number, { owner: 'desk', fixer: NO_FIXER }]));
+
+const passReadings = (now: number): ReviewPassReadings => ({
   newestMerged: null,
-  scope: { read: 'scope', sprint: {} as never, slugs: ['x'], branches: ['feature/x'] },
+  defaultBranchName: 'main',
   verdict: { read: 'absent' },
   defaultBranch: null,
   desk: { dead: false, why: 'live' },
   config: { autoReview: true, reviewBoundMs: 3_600_000, startBudget: 3, checksWaitMs: 3_600_000 },
   now,
+});
+
+const readings = (now: number, owners: ReadonlyMap<number, ReviewOwnerReading> = deskOwned([row])): ReviewTickReadings => ({
+  ...passReadings(now),
+  owners,
 });
 
 const start = () => ({
@@ -71,6 +92,7 @@ const start = () => ({
   } as Detached,
   pidAlive: () => true,
   limit: 4,
+  boundMs: 3_600_000,
 });
 
 describe('reviewTick', () => {
@@ -96,14 +118,20 @@ describe('reviewTick', () => {
   });
 
   it('starts nothing for a row out of scope', () => {
-    const out = reviewTick([{ ...row, head: 'feature/y' }], readings(NOW), start());
-    expect(out[0]!.step).toMatchObject({ step: 'none', why: 'out-of-scope' });
+    const out = reviewTick([{ ...row, base: 'release/1' }], readings(NOW), start());
+    expect(out[0]!.step).toMatchObject({ step: 'none', why: 'base-out-of-scope' });
+    expect(starts).toBe(0);
+  });
+
+  it('starts nothing for a row with no owner reading', () => {
+    const out = reviewTick([row], readings(NOW, new Map()), start());
+    expect(out[0]!.step).toEqual({ step: 'none', why: 'owner-unread' });
     expect(starts).toBe(0);
   });
 });
 
 describe('the fix PR of a red default branch', () => {
-  const GREEN = 'g'.repeat(40);
+  const GREEN = 'c'.repeat(40);
   const RED = 'r'.repeat(40);
   const FIX = `bug/main-repair-${GREEN.slice(0, 12)}`;
   const fixRow: PrIndexRow = { ...row, number: 9, head: FIX };
@@ -171,7 +199,7 @@ describe('the fix PR of a red default branch', () => {
 
   it('starts nothing on a machine whose record names no fix PR', async () => {
     const out = await tick([fixRow], record({ attempt: { branch: FIX, outcome: 'lost' } }));
-    expect(out[0]!.step).toMatchObject({ step: 'none', why: 'out-of-scope' });
+    expect(out[0]!.step).toMatchObject({ step: 'none', why: 'repair-owned' });
     expect(starts).toBe(0);
   });
 
@@ -191,14 +219,43 @@ describe('autoReview', () => {
 
 describe('runAutoReviewPass', () => {
   const opts = () => ({ repoRoot: root, scriptsDir: root, runLog: runLogFixture() });
+  let subjectCalls: string[];
+  let ended: number[];
+  beforeEach(() => {
+    subjectCalls = [];
+    ended = [];
+  });
+  const owned = (over: Partial<ReviewOwnerPorts> = {}): ReviewOwnerPorts => ({
+    trees: { forBranch: async () => ({ ok: true as const, value: null }) },
+    agents: { declared: async () => ({ ok: true as const, value: [] }) },
+    refs: {
+      commitSubjects: async (range: string) => {
+        subjectCalls.push(range);
+        return { ok: true as const, value: [] };
+      },
+    },
+    attempts: { read: async () => ({ ok: true as const, value: 'none' as const }) },
+    ...over,
+  });
   const world = (over: Partial<ReviewPassWorld> = {}): ReviewPassWorld => ({
     autoReview: () => true,
     detached: start().detached,
     pidAlive: () => true,
     readLock: () => null,
+    lockTime: () => NOW - 1000,
+    endRun: (pid) => {
+      ended.push(pid);
+      return true;
+    },
+    owners: () => owned(),
     ...over,
   });
-  const reading = (rows: readonly PrIndexRow[]): ReviewPassReading => ({ rows, readings: readings(NOW) });
+  const OLD_HEAD = new Date(NOW - 2 * 3_600_000).toISOString();
+  const reading = (rows: readonly PrIndexRow[]): ReviewPassReading => ({
+    rows: rows.map((r) => ({ headSince: OLD_HEAD, ...r })),
+    readings: passReadings(NOW),
+    claimStaleMs: 24 * 3_600_000,
+  });
 
   it('starts one review on an in-scope green head with no plot/review, and logs the start', async () => {
     const o = opts();
@@ -214,8 +271,8 @@ describe('runAutoReviewPass', () => {
     const o = opts();
     const reviewed = { ...row, plotReview: 'success' as const, plotReviewSha: HEAD, plotReviewJudged: 'success' as const, plotReviewCheckedSha: HEAD };
     const out = await runAutoReviewPass(o, new Set(), NOW, world(), async () => reading([reviewed]));
-    // The merge arm answers on a reviewed head; with no default-branch reading it holds.
-    expect(out?.[0]?.step).toEqual({ step: 'hold', reason: 'default-branch-unread' });
+    // The review walk has no merge arm: a reviewed head answers reviewed.
+    expect(out?.[0]?.step).toEqual({ step: 'none', why: 'reviewed' });
     expect(out?.[0]?.started).toBeUndefined();
     expect(starts).toBe(0);
     expect(o.runLog.lines).toEqual([]);
@@ -245,6 +302,95 @@ describe('runAutoReviewPass', () => {
     expect(starts).toBe(0);
   });
 
+  it('starts a review and ends the holder where a lock whose time cannot be read was first seen past the bound', async () => {
+    const seen = new Map();
+    const locked = world({ readLock: () => '4242\trun-1\n', lockTime: () => null });
+    const first = await runAutoReviewPass(opts(), new Set(), NOW, locked, async () => reading([row]), seen);
+    expect(first?.[0]?.step).toEqual({ step: 'hold', reason: 'review-in-flight' });
+    const later = NOW + BOUND + REVIEW_START_GRACE_MS;
+    const out = await runAutoReviewPass(opts(), new Set(), later, locked, async () => ({ ...reading([row]), readings: passReadings(later) }), seen);
+    expect(out?.[0]?.started).toMatchObject({ started: true });
+    expect(ended).toEqual([4242]);
+    expect(fs.readFileSync(path.join(root, '.plot', 'state', 'slice-review.log'), 'utf8')).toBe(
+      'plot-review: run 4242 on PR #7 passed the 3600s bound; ended\n',
+    );
+  });
+
+  it('holds a lock whose time cannot be read inside the bound of the pass that first saw it', async () => {
+    const seen = new Map();
+    const locked = world({ readLock: () => '4242\trun-1\n', lockTime: () => null });
+    await runAutoReviewPass(opts(), new Set(), NOW, locked, async () => reading([row]), seen);
+    const later = NOW + BOUND + REVIEW_START_GRACE_MS - 1;
+    const out = await runAutoReviewPass(opts(), new Set(), later, locked, async () => ({ ...reading([row]), readings: passReadings(later) }), seen);
+    expect(out?.[0]?.step).toEqual({ step: 'hold', reason: 'review-in-flight' });
+    expect(ended).toEqual([]);
+    expect(starts).toBe(0);
+  });
+
+  it('yields no review-in-flight hold for a lock written 3631 s ago', async () => {
+    const out = await runAutoReviewPass(
+      opts(),
+      new Set(),
+      NOW,
+      world({ readLock: () => '4242\trun-1\n', lockTime: () => NOW - BOUND - REVIEW_START_GRACE_MS - 1000 }),
+      async () => reading([row]),
+    );
+    expect(out?.[0]?.started).toMatchObject({ started: true });
+    expect(ended).toEqual([4242]);
+  });
+
+  describe('the #3658 fixture: pending on the head for 9 h with a live pid', () => {
+    const NINE_HOURS = 9 * 3_600_000;
+    const pending: PrIndexRow = {
+      ...row,
+      number: 3658,
+      plotReview: 'pending',
+      plotReviewSha: HEAD,
+      plotReviewAt: new Date(NOW - NINE_HOURS).toISOString(),
+      plotReviewJudged: 'pending',
+      plotReviewCheckedSha: HEAD,
+    };
+    const seed = (count: number): void => {
+      fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
+      const at = NOW - NINE_HOURS;
+      fs.writeFileSync(reviewInFlightPath(root), JSON.stringify([{ pr: 3658, head: HEAD, pid: 4242, startedAt: at, mode: 'review' }]));
+      fs.writeFileSync(reviewStartsPath(root), JSON.stringify([{ pr: 3658, head: HEAD, count, lastAt: at }]));
+    };
+    const hung = () => world({
+      readLock: (_o, pr, head) => (pr === 3658 && head === HEAD ? '4242\trun-1\n' : null),
+      lockTime: () => NOW - NINE_HOURS,
+    });
+    const pass = (now: number) =>
+      runAutoReviewPass(opts(), new Set(), now, hung(), async () => ({ ...reading([pending]), readings: passReadings(now) }));
+
+    it('ends the hung run once and starts exactly one review over two passes', async () => {
+      seed(1);
+      const first = await pass(NOW);
+      expect(first?.[0]?.started).toEqual({ started: true, pid: 9001 });
+      const second = await pass(NOW + 60_000);
+      expect(second?.[0]?.step).toEqual({ step: 'hold', reason: 'review-in-flight' });
+      expect(starts).toBe(1);
+      expect(ended).toEqual([4242]);
+      expect(readReviewStarts(root)).toEqual([{ pr: 3658, head: HEAD, count: 2, lastAt: NOW }]);
+    });
+
+    it('answers budget-spent for a fourth start on the same head and ends nothing', async () => {
+      seed(3);
+      const out = await pass(NOW);
+      expect(out?.[0]?.step).toEqual({ step: 'none', why: 'budget-spent' });
+      expect(starts).toBe(0);
+      expect(ended).toEqual([]);
+    });
+  });
+
+  it('ends no run inside the bound', async () => {
+    fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
+    fs.writeFileSync(reviewInFlightPath(root), JSON.stringify([{ pr: 7, head: HEAD, pid: 4242, startedAt: NOW - BOUND, mode: 'review' }]));
+    const out = await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([row]));
+    expect(out?.[0]?.step).toEqual({ step: 'hold', reason: 'review-in-flight' });
+    expect(ended).toEqual([]);
+  });
+
   it('starts a review where the lock names a dead pid', async () => {
     const out = await runAutoReviewPass(
       opts(),
@@ -261,12 +407,8 @@ describe('runAutoReviewPass', () => {
     const o = opts();
     const logged = new Set<string>();
     const second: PrIndexRow = { ...row, number: 8, head: 'feature/z', url: 'u8' };
-    const scoped = (): ReviewPassReading => ({
-      rows: [row, second],
-      readings: { ...readings(NOW), scope: { read: 'scope', sprint: {} as never, slugs: ['x'], branches: ['feature/x', 'feature/z'] } },
-    });
-    await runAutoReviewPass(o, logged, NOW, world(), async () => scoped());
-    await runAutoReviewPass(o, logged, NOW + 1000, world(), async () => scoped());
+    await runAutoReviewPass(o, logged, NOW, world(), async () => reading([row, second]));
+    await runAutoReviewPass(o, logged, NOW + 1000, world(), async () => reading([row, second]));
     expect(starts).toBe(1);
     expect(o.runLog.lines.map((l) => [l.pr, l.outcome])).toEqual([
       ['7', 'moved'],
@@ -274,8 +416,215 @@ describe('runAutoReviewPass', () => {
     ]);
   });
 
+  describe('a stale pending review that gets no start', () => {
+    const logPath = () => path.join(root, '.plot', 'state', 'slice-review.log');
+    const logText = () => (fs.existsSync(logPath()) ? fs.readFileSync(logPath(), 'utf8') : '');
+    const pendingFor = (ageMs: number, over: Partial<PrIndexRow> = {}): PrIndexRow => ({
+      ...row,
+      plotReview: 'pending',
+      plotReviewSha: HEAD,
+      plotReviewAt: new Date(NOW - ageMs).toISOString(),
+      plotReviewJudged: 'pending',
+      plotReviewCheckedSha: HEAD,
+      ...over,
+    });
+    const outOfScope = (ageMs: number, over: Partial<PrIndexRow> = {}) => pendingFor(ageMs, { base: 'release/1', ...over });
+    const seedStarts = (count: number, lastAt: number): void => {
+      fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
+      fs.writeFileSync(reviewStartsPath(root), JSON.stringify([{ pr: 7, head: HEAD, count, lastAt }]));
+    };
+
+    it('writes one line naming the reason and the pending time', async () => {
+      const stale = outOfScope(BOUND + 1);
+      await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([stale]));
+      expect(logText()).toBe(`plot-review: PR #7 pending since ${stale.plotReviewAt}; held: base-out-of-scope\n`);
+    });
+
+    it('writes no second line on a second pass over the same head', async () => {
+      const logged = new Set<string>();
+      const stale = outOfScope(BOUND + 1);
+      await runAutoReviewPass(opts(), logged, NOW, world(), async () => reading([stale]));
+      await runAutoReviewPass(opts(), logged, NOW + 5000, world(), async () => ({ ...reading([stale]), readings: passReadings(NOW + 5000) }));
+      expect(logText().split('\n').filter(Boolean)).toHaveLength(1);
+    });
+
+    it('writes a new line for a new head on the same PR', async () => {
+      const logged = new Set<string>();
+      const NEW = 'c'.repeat(40);
+      await runAutoReviewPass(opts(), logged, NOW, world(), async () => reading([outOfScope(BOUND + 1)]));
+      const moved = outOfScope(BOUND + 1, { headSha: NEW, checksSha: NEW, plotReviewSha: NEW, plotReviewCheckedSha: NEW });
+      await runAutoReviewPass(opts(), logged, NOW, world(), async () => reading([moved]));
+      expect(logText().split('\n').filter(Boolean)).toHaveLength(2);
+    });
+
+    it('writes nothing for a pending exactly at the bound, and one line one millisecond past it', async () => {
+      await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([outOfScope(BOUND)]));
+      expect(logText()).toBe('');
+      await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([outOfScope(BOUND + 1)]));
+      expect(logText()).toContain('held: base-out-of-scope');
+    });
+
+    it('writes nothing for a pending with no time, or a time that does not parse', async () => {
+      const { plotReviewAt: _drop, ...untimed } = outOfScope(BOUND + 1);
+      await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([untimed, { ...outOfScope(BOUND + 1), number: 8, plotReviewAt: 'never' }]));
+      expect(logText()).toBe('');
+    });
+
+    it('names budget-spent from a none step of the review arm', async () => {
+      seedStarts(3, NOW - BOUND - 1);
+      const stale = pendingFor(BOUND + 1);
+      const out = await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([stale]));
+      expect(out?.[0]?.step).toEqual({ step: 'none', why: 'budget-spent' });
+      expect(logText()).toBe(`plot-review: PR #7 pending since ${stale.plotReviewAt}; held: budget-spent\n`);
+    });
+
+    it('names review-in-flight from a hold step', async () => {
+      const stale = pendingFor(BOUND + 1);
+      const out = await runAutoReviewPass(
+        opts(),
+        new Set(),
+        NOW,
+        world({ readLock: (_o, pr, head) => (pr === 7 && head === HEAD ? '4242\trun-1\n' : null) }),
+        async () => reading([stale]),
+      );
+      expect(out?.[0]?.step).toEqual({ step: 'hold', reason: 'review-in-flight' });
+      expect(logText()).toBe(`plot-review: PR #7 pending since ${stale.plotReviewAt}; held: review-in-flight\n`);
+    });
+
+    it('writes no held line where the stale pending starts a review', async () => {
+      const out = await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([pendingFor(BOUND + 1)]));
+      expect(out?.[0]?.started).toMatchObject({ started: true });
+      expect(logText()).toBe('');
+    });
+  });
+
   it('acts on nothing where the reading gives nothing', async () => {
     expect(await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => null)).toBeNull();
     expect(starts).toBe(0);
+  });
+
+  it('starts a review for a deskless PR outside the sprint', async () => {
+    const outside: PrIndexRow = { ...row, head: 'feature/outside-the-sprint' };
+    const out = await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([outside]));
+    expect(out?.[0]?.started).toEqual({ started: true, pid: 9001 });
+    expect(subjectCalls).toEqual(['origin/main..origin/feature/outside-the-sprint']);
+  });
+
+  it('starts no review where the owner reading fails', async () => {
+    const failing = world({
+      owners: () => owned({ agents: { declared: async () => ({ ok: false as const, error: 'failed' as const, detail: 'x' }) } as never }),
+    });
+    const out = await runAutoReviewPass(opts(), new Set(), NOW, failing, async () => reading([row]));
+    expect(out?.[0]?.step).toEqual({ step: 'none', why: 'owner-unread' });
+    expect(starts).toBe(0);
+  });
+
+  it('holds a person head for the quiet hour and reviews a fixer-pushed head at once', async () => {
+    const fresh: PrIndexRow = { ...row, headSince: new Date(NOW - 5 * 60_000).toISOString() };
+    const held = await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading([fresh]));
+    expect(held?.[0]?.step).toEqual({ step: 'none', why: 'person-pushed-recently', leftMs: 55 * 60_000 });
+    const record = {
+      v: 1,
+      pr: 7,
+      attempts: [{ finding: { kind: 'ci', runId: 'o' }, headSha: 'o'.repeat(40), startedAt: NOW - 20 * 60_000, pushedSha: HEAD }],
+    };
+    const pushed = world({ owners: () => owned({ attempts: { read: async () => ({ ok: true as const, value: record as never }) } }) });
+    const out = await runAutoReviewPass(opts(), new Set(), NOW, pushed, async () => reading([fresh]));
+    expect(out?.[0]?.started).toMatchObject({ started: true });
+  });
+
+  it('keeps the start budget over the wider set', async () => {
+    const outside: PrIndexRow = { ...row, head: 'feature/outside-the-sprint' };
+    const dead = world({ pidAlive: () => false });
+    for (let minute = 0; minute < 6 * 60; minute += 30) {
+      await runAutoReviewPass(opts(), new Set(), NOW + minute * 60_000, dead, async () => ({
+        ...reading([outside]),
+        readings: passReadings(NOW + minute * 60_000),
+      }));
+    }
+    expect(starts).toBe(3);
+    expect(readReviewStarts(root)![0]!.count).toBe(3);
+  });
+
+  it('costs no Refs call for a PR out of scope', async () => {
+    const rows: PrIndexRow[] = [
+      { ...row, number: 1, head: 'changeset-release/main' },
+      { ...row, number: 2, head: 'idea/x' },
+      { ...row, number: 3, base: 'release/1' },
+      { ...row, number: 4, base: undefined },
+      { ...row, number: 5, draft: true },
+    ];
+    const out = await runAutoReviewPass(opts(), new Set(), NOW, world(), async () => reading(rows));
+    expect(out?.map((r) => r.step)).toEqual([
+      { step: 'none', why: 'release-pr' },
+      { step: 'none', why: 'plan-pr' },
+      { step: 'none', why: 'base-out-of-scope' },
+      { step: 'none', why: 'base-unread' },
+      { step: 'none', why: 'draft' },
+    ]);
+    expect(subjectCalls).toEqual([]);
+  });
+});
+
+describe('readReviewPass', () => {
+  const ENV = 'PLOT_PR_INDEX_HOME';
+  let saved: string | undefined;
+  beforeEach(() => {
+    saved = process.env[ENV];
+    process.env[ENV] = path.join(root, 'index');
+  });
+  afterEach(() => {
+    if (saved === undefined) delete process.env[ENV];
+    else process.env[ENV] = saved;
+  });
+
+  /** A port whose every method throws, except the ones named. */
+  const only = <T extends object>(allowed: Partial<T>): T =>
+    new Proxy(allowed, {
+      get: (target, key) => {
+        if (key in target) return (target as Record<string | symbol, unknown>)[key];
+        if (key === 'then') return undefined;
+        return () => {
+          throw new Error(`unexpected read: ${String(key)}`);
+        };
+      },
+    }) as T;
+
+  const passOpts = (name: { ok: true; value: string } | { ok: false; error: 'failed'; detail: string }) => ({
+    repoRoot: root,
+    scriptsDir: root,
+    runLog: runLogFixture(),
+    stateHome: { home: root as never },
+    hostAdapter: only<Host>({ backend: async () => ({ ok: true as const, value: 'github' }) }),
+    refs: only<Refs>({ defaultBranch: async () => name as never }),
+    scripts: only<Scripts>({ config: async (_key: string, fallback: string) => ({ ok: true as const, value: fallback }) } as never),
+  });
+
+  const writeIndex = async (): Promise<void> => {
+    const now = new Date(NOW).toISOString();
+    const written = await prIndexFile({ cwd: root }).write('github', {
+      v: PR_INDEX_VERSION,
+      connector: 'github',
+      watermark: null,
+      complete: true,
+      at: now,
+      rows: [{ ...row, updatedAt: now }],
+    } as never);
+    expect(written.ok).toBe(true);
+  };
+
+  it('reads no sprint scope, the default branch name and Claim stale after', async () => {
+    await writeIndex();
+    const out = await readReviewPass(passOpts({ ok: true, value: 'trunk' }) as never, NOW);
+    expect(out?.rows.map((r) => r.number)).toEqual([7]);
+    expect(out?.readings.defaultBranchName).toBe('trunk');
+    expect(out?.claimStaleMs).toBe(24 * 3_600_000);
+    expect(out?.readings).not.toHaveProperty('scope');
+  });
+
+  it('leaves the default branch name absent where its read fails, never main', async () => {
+    await writeIndex();
+    const out = await readReviewPass(passOpts({ ok: false, error: 'failed', detail: 'x' }) as never, NOW);
+    expect(out?.readings).not.toHaveProperty('defaultBranchName');
   });
 });

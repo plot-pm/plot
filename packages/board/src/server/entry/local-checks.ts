@@ -20,17 +20,26 @@ import {
   candidateTests,
   ciSelection,
   corpusGlobs,
+  entryInputs,
   globRoot,
   globToRegExp,
+  launcherBundles,
   localChecks,
   parseList,
+  parseBundleInputs,
   parseLocalChecks,
   testsNaming,
+  type BundleInputs,
+  type LauncherMap,
   type LocalChecksAnswer,
+  type ScriptFile,
   type TestFile,
 } from '@plot-pm/domain/rules/local-checks';
 import { ciSuiteRefusal } from '@plot-pm/domain/rules/ci-suite';
+import { pushSelectionBase } from '@plot-pm/domain/rules/push-selection-base';
+import { DEFAULT_RELEASE_DIR } from '@plot-pm/domain/rules/state-sync';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import { BOARD_BUNDLE_ENTRIES } from '../../contract/bundles.generated.js';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,8 +71,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * naming the accepted forms where it resolves to none; else the `base` the desk manifest
  * records, where `origin` holds it; else whichever of `origin/<default>` and
  * every `origin/sprint/*` HEAD sits the fewest commits past, a tie going to
- * the default branch. The first output line names the base and the reason.
+ * the default branch. The first output line names the base and the reason,
+ * unless the fallback line below precedes it.
  * No host is asked.
+ *
+ * A changed path selects the tests that name every bundle holding it, as the
+ * bundle input map `packages/board/dist/bundle-inputs.json` lists them; the
+ * board build writes the map. Where the map is missing or does not parse, the
+ * selection reads the bundle entry pairs instead, and a `# bundle inputs:`
+ * line naming that fallback comes first, before the base line; with `--ci` it
+ * goes to stderr, so standard output stays one line of JSON.
  *
  * `--run` runs each printed command through `bash -c`, in order, and stops at
  * the first failure: it prints the command and the last 80 lines of its output
@@ -74,14 +91,78 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *
  * `--ci` prints the `ciSelection` answer as one line of JSON instead, for a CI
  * job to write as its outputs: `suites`, `checks` (each `suite`, `command`,
- * `tests`, `always`), `tests`, `corpus` and `untested`. It reads the
- * `Plan directory` and `Sprint directory` keys for the corpus globs. It
+ * `tests`, `always`), `tests`, `corpus`, `untested` and `estateTests`. It reads the
+ * `Plan directory` and `Sprint directory` keys for the corpus globs, and
+ * those two with `Active index` and `Delivered index` for `planDataOnly`. It
  * combines with `--files`.
  *
  * `--corpus <glob>`, with `--ci`, names the corpus tier's files, such as
  * `packages/domain/corpus/**`. A changed path one of them names selects the
  * tier. Without it, only plan data selects the tier. Any other argument exits 2.
+ *
+ * `--push-base <green.json> <first-parent.txt>` asks `pushSelectionBase` and
+ * prints `base=<sha>` or `every=<reason>`. `green.json` holds the Actions API
+ * answer for the newest successful `CI` push run on `main`
+ * (`{"workflow_runs":[{"head_sha":…}]}`); a missing or unparseable file reads
+ * as a failed call, and an empty `workflow_runs` as no green run.
+ * `first-parent.txt` holds `git rev-list --first-parent -n 50 HEAD`, one SHA
+ * per line; an unreadable file reads as an empty line. It reads no repository
+ * and exits 0.
  */
+
+/** The bundle input map the board build writes, relative to the repository root. */
+export const BUNDLE_INPUTS_FILE = 'packages/board/dist/bundle-inputs.json';
+
+/**
+ * Reads the bundle input map, or falls back to the bundle entry pairs.
+ *
+ * @param repoRoot - the repository root.
+ * @returns the map, and `null` as `fallback`; or the entry pairs as a map, and
+ *   the line naming the fallback, where the file is missing or does not parse.
+ */
+export const readBundleInputs = (repoRoot: string): { bundles: readonly BundleInputs[]; fallback: string | null } => {
+  const text = readOrNull(path.join(repoRoot, BUNDLE_INPUTS_FILE));
+  const rows = parseBundleInputs(text);
+  if (rows !== null) return { bundles: rows, fallback: null };
+  const reason = text === null ? 'missing' : 'unparseable';
+  return {
+    bundles: entryInputs(BOARD_BUNDLE_ENTRIES),
+    fallback: `# bundle inputs: ${BUNDLE_INPUTS_FILE} is ${reason}; selecting by bundle entry sources (BOARD_BUNDLE_ENTRIES) — run pnpm build:board for the full map`,
+  };
+};
+
+/** The directory whose shell files are read as launchers, relative to the repository root. */
+export const LAUNCHER_ROOT = 'skills';
+
+/**
+ * Reads the launchers of each bundle from the shell files tracked at `HEAD`
+ * under {@link LAUNCHER_ROOT}, plus the changed `.sh` paths under it. A file
+ * that cannot be read is left out, and a listing that fails reads no file, so
+ * the map holds fewer launchers and the selection continues.
+ *
+ * @param refs - the git adapter.
+ * @param repoRoot - the repository root.
+ * @param changed - the changed paths.
+ * @returns the launcher map.
+ */
+export const readLaunchers = async (
+  refs: Pick<ReturnType<typeof refsGit>, 'listBlobs'>,
+  repoRoot: string,
+  changed: readonly string[],
+): Promise<LauncherMap> => {
+  const blobs = await refs.listBlobs('HEAD', LAUNCHER_ROOT);
+  const paths = [...(blobs.ok ? blobs.value.map((blob) => blob.path) : []), ...changed].filter(
+    (file) => file.startsWith(`${LAUNCHER_ROOT}/`) && file.endsWith('.sh'),
+  );
+  const scripts = [...new Set(paths)].flatMap((file): ScriptFile[] => {
+    try {
+      return [{ path: file, text: readFileSync(path.join(repoRoot, file), 'utf8') }];
+    } catch {
+      return [];
+    }
+  });
+  return launcherBundles(scripts);
+};
 
 /** The exit codes the caller reads. */
 export const EXIT = {
@@ -255,6 +336,9 @@ export const run = async (
     scripts.config('Plan directory', 'docs/plans/'),
     scripts.config('Sprint directory', 'docs/sprints/'),
   ]);
+  const [rawActive, rawDelivered] = ci
+    ? await Promise.all([scripts.config('Active index', 'docs/plans/active/'), scripts.config('Delivered index', 'docs/plans/delivered/')])
+    : [null, null];
   if (listed === null && !committed.ok) warn(`plot-local-checks: could not read the branch against ${against ?? 'its base'}; reading the working tree only\n`);
 
   const changed = listed ?? [...new Set([...(committed.ok ? committed.value : []), ...(working.ok ? working.value : [])])];
@@ -266,22 +350,37 @@ export const run = async (
   const generatedSet = new Set(generated);
   const tests = await readTests(refs, repoRoot, checks, changed);
 
+  const corpus = corpusGlobs(rawPlans.ok ? rawPlans.value : '', rawSprints.ok ? rawSprints.value : '');
+  const { bundles, fallback } = readBundleInputs(repoRoot);
+  const launchers = await readLaunchers(refs, repoRoot, changed);
+
   if (ci) {
     const selection = ciSelection({
       changed,
       generated,
       checks,
       tests,
-      corpus: corpusGlobs(rawPlans.ok ? rawPlans.value : '', rawSprints.ok ? rawSprints.value : ''),
+      corpus,
       corpusFiles: corpusGlob === null ? [] : await readCorpus(refs, repoRoot, corpusGlob, changed),
+      sync: {
+        planDir: rawPlans.ok ? rawPlans.value : 'docs/plans/',
+        activeIndex: rawActive?.ok ? rawActive.value : 'docs/plans/active/',
+        deliveredIndex: rawDelivered?.ok ? rawDelivered.value : 'docs/plans/delivered/',
+        sprintDir: rawSprints.ok ? rawSprints.value : 'docs/sprints/',
+        releaseDir: DEFAULT_RELEASE_DIR,
+      },
       root: repoRoot,
+      bundles,
+      launchers,
     });
+    if (fallback !== null) warn(`${fallback}\n`);
     write(`${JSON.stringify(selection)}\n`);
     return EXIT.ok;
   }
 
+  const data = corpus.map(globToRegExp);
   const references = testsNaming(
-    changed.filter((file) => !generatedSet.has(file)),
+    changed.filter((file) => !generatedSet.has(file) && !data.some((pattern) => pattern.test(file))),
     tests,
   );
 
@@ -290,13 +389,18 @@ export const run = async (
         changed,
         generated,
         references,
+        corpus,
+        tests,
+        bundles,
+        launchers,
         checks,
         limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
         root: repoRoot,
       }),
       parseList(rawSuites.ok ? rawSuites.value.trim() : ''),
     );
-  write(chosen === null ? output : `${baseLine(chosen.base, chosen.candidates)}\n${output}`);
+  const head = [...(fallback === null ? [] : [fallback]), ...(chosen === null ? [] : [baseLine(chosen.base, chosen.candidates)])];
+  write(`${head.map((line) => `${line}\n`).join('')}${output}`);
   return runChecks ? runPrinted(context, printedCommands(output), write) : EXIT.ok;
 };
 
@@ -404,6 +508,52 @@ export const refuse = async (
   return EXIT.refused;
 };
 
+/**
+ * Reads the green head from the Actions API answer.
+ *
+ * @param text - the file's text, or `null` where it could not be read.
+ * @returns the head SHA, `''` for an empty run list, `null` for a failed call.
+ */
+export const greenHeadOf = (text: string | null): string | null => {
+  if (text === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const runs = (parsed as { workflow_runs?: unknown }).workflow_runs;
+    if (!Array.isArray(runs)) return null;
+    if (runs.length === 0) return '';
+    const head = (runs[0] as { head_sha?: unknown }).head_sha;
+    return typeof head === 'string' ? head : null;
+  } catch {
+    return null;
+  }
+};
+
+const readOrNull = (file: string): string | null => {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Answers `--push-base`: the base a `main` push run's selection diffs from.
+ *
+ * @param greenFile - the Actions API answer for the newest successful `CI` push run.
+ * @param firstParentFile - the head's first-parent line, one SHA per line.
+ * @param write - where the answer goes.
+ * @returns {@link EXIT.ok}.
+ */
+export const pushBase = (greenFile: string, firstParentFile: string, write: (s: string) => void = (s) => process.stdout.write(s)): number => {
+  const firstParent = (readOrNull(firstParentFile) ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+  const answer = pushSelectionBase({ greenHead: greenHeadOf(readOrNull(greenFile)), firstParent });
+  write('base' in answer ? `base=${answer.base}\n` : `every=${answer.every}\n`);
+  return EXIT.ok;
+};
+
 /** The arguments {@link run} takes from the command line. */
 export interface Args {
   readonly ci: boolean;
@@ -463,11 +613,19 @@ if (
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
     void endEntry(await refuse(process.cwd(), scriptDir, Buffer.concat(chunks).toString('utf8')));
+  } else if (process.argv[2] === '--push-base') {
+    const [green, firstParent, ...rest] = process.argv.slice(3);
+    if (green === undefined || firstParent === undefined || rest.length > 0) {
+      process.stderr.write('usage: plot-local-checks.mjs --push-base <green.json> <first-parent.txt>\n');
+      void endEntry(EXIT.usage);
+    } else {
+      void endEntry(pushBase(green, firstParent));
+    }
   } else {
     const parsed = parseArgs(process.argv.slice(2));
     if ('unknown' in parsed) {
       process.stderr.write(
-        `plot-local-checks: unknown argument ${parsed.unknown}\nusage: plot-local-checks.mjs [--ci [--corpus <glob>]] [--files <path>] [--base <branch>] [--run]\n`,
+        `plot-local-checks: unknown argument ${parsed.unknown}\nusage: plot-local-checks.mjs [--ci [--corpus <glob>]] [--files <path>] [--base <branch>] [--run]\n       plot-local-checks.mjs --push-base <green.json> <first-parent.txt>\n`,
       );
       void endEntry(EXIT.usage);
     } else {

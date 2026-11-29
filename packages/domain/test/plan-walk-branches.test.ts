@@ -11,11 +11,21 @@ import { branchState } from '../src/rules/branch-state.js';
 import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.js';
 import { FleetReadingSchema } from '../src/entities/fleet.js';
 import { readCarriedPrStates } from '../src/rules/scan-listing.js';
+import { indexSettledMergedTips } from '../src/rules/known-pr.js';
+import type { PrIndexRow } from '../src/entities/pr-index.js';
+import { foreignPrMemo } from '../src/workflows/plan-walk-cache.js';
+import { foreignPrKey } from '../src/rules/foreign-pr-store.js';
 import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
 import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
 import type { Estate } from '../src/workflows/plan-walk-estate.js';
+import { planReport } from '../src/workflows/plan-walk-report.js';
 
 const INPUT: BranchStageInput = { mainBranch: 'main', planDir: 'docs/plans/' };
+
+const indexRow = (head: string, state: string, over: Partial<PrIndexRow> = {}): PrIndexRow =>
+  ({ number: 7, head, state, draft: false, checks: 'none', review: 'none', url: '', ...over });
+/** The index settles every named head, each with no head commit recorded. */
+const settled = (...heads: string[]) => indexSettledMergedTips(heads.map((head) => indexRow(head, 'MERGED')));
 const PLAN = 'docs/plans/2026-10-01-a-plan.md';
 
 const line = (branch: string, over: Partial<PlanRecordBranch> = {}): PlanRecordBranch => ({
@@ -576,7 +586,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('reads MERGED from the PR index where the listing lacks the row, and the plan reads deliverable', async () => {
     const { host, asked } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/gone']) });
+    const { estate, stage: out } = await stage(host, { indexSettled: settled('feature/gone') });
     expect(asked).toEqual([]);
     expect(out.branches[0]!.readings).toMatchObject({ mergeSubjectFound: true, pr: 'MERGED' });
     const pulse = pulseOf(estate, out);
@@ -594,7 +604,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('keeps the subject evidence where neither the index nor the host confirms the merge', async () => {
     const { host, asked } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/other']) });
+    const { estate, stage: out } = await stage(host, { indexSettled: settled('feature/other') });
     expect(asked).toEqual([]);
     expect(out.branches[0]!.readings.pr).toBe('none');
     const pulse = pulseOf(estate, out);
@@ -607,14 +617,51 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
     expect(pulseOf(unasked.estate, unasked.stage).plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
   });
 
-  it('never reads the index for a branch with a ref, one no subject proves, or one with an open row', async () => {
-    const { host } = asking();
-    const index = new Set(['feature/here', 'feature/gone', 'feature/quiet']);
-    const withRef = await readBranchReadings(world(), host, estateOf(line('feature/here'), line('feature/quiet')), { ...INPUT, prs: { kind: 'listed', listing: lacking() }, indexMerged: index });
-    if (!isAnswered(withRef)) throw new Error('readBranchReadings should answer');
-    expect(withRef.value.branches.map((b) => b.readings.pr)).toEqual(['none', 'none']);
+  // THE STORE IS READ FIRST FOR EVERY BRANCH (#3769). After a board restart
+  // under a throttled Bitbucket, merged slices with a ref read `unknown`
+  // because the walk read the index only for a refless, proven branch.
+  const TIP = 'abcdef1234567890abcdef1234567890abcdef12';
+  const withRef = async (index: ReadonlyMap<string, readonly string[]>, branch = 'feature/here') => {
+    const { host, asked } = asking();
+    const refs = world({
+      tips: { [branch]: TIP },
+      commitSubjects: { [`m1..${TIP}`]: [{ at: 1, subject: 'real work', tree: 'b', parentTree: 'a' }] },
+      merges: [],
+    });
+    const answer = await readBranchReadings(refs, host, estateOf(line(branch)), { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: index, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return { asked, reading: answer.value.branches[0]!.readings };
+  };
+
+  it('reads MERGED with no host call for a branch with a ref whose tip is a settled merged row\'s head', async () => {
+    const full = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: TIP })]));
+    expect(full.asked).toEqual([]);
+    expect(full.reading.pr).toBe('MERGED');
+    expect(branchState(full.reading)).toBe('merged');
+    // Bitbucket records a 12-character head commit.
+    const short = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: TIP.slice(0, 12) })]));
+    expect(short.asked).toEqual([]);
+    expect(short.reading.pr).toBe('MERGED');
+  });
+
+  it('asks rather than settles a branch with a ref beside an OPEN row, another head commit, or no head commit', async () => {
+    const open = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: TIP }), indexRow('feature/here', 'OPEN', { number: 8 })]));
+    expect(open.reading.pr).not.toBe('MERGED');
+    const moved = await withRef(indexSettledMergedTips([indexRow('feature/here', 'MERGED', { headSha: '1234567890ab' })]));
+    expect(moved.reading.pr).not.toBe('MERGED');
+    const unrecorded = await withRef(settled('feature/here'));
+    expect(unrecorded.reading.pr).not.toBe('MERGED');
+  });
+
+  it('reads MERGED with no host call for a refless branch no subject proves, and keeps the listing\'s word beside an index OPEN row', async () => {
+    const { host, asked } = asking();
+    const quiet = await readBranchReadings(world({ merges: [] }), host, estateOf(line('feature/quiet')), { ...INPUT, prs: { kind: 'listed', listing: lacking() }, indexSettled: settled('feature/quiet'), askAbsent: true });
+    if (!isAnswered(quiet)) throw new Error('readBranchReadings should answer');
+    expect(quiet.value.branches[0]!.readings.pr).toBe('MERGED');
+    expect(asked).toEqual([]);
     const open = readCarriedPrStates('feature_gone\tOPEN\t-\t-\n.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n')!;
-    const reopened = await stage(host, { indexMerged: index, prs: { kind: 'listed', listing: open } });
+    const beside = indexSettledMergedTips([indexRow('feature/gone', 'MERGED'), indexRow('feature/gone', 'OPEN', { number: 8 })]);
+    const reopened = await stage(host, { indexSettled: beside, prs: { kind: 'listed', listing: open } });
     expect(reopened.stage.branches[0]!.readings.pr).toBe('OPEN');
   });
 
@@ -625,7 +672,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
   it('reads MERGED from the index over a stale OPEN listing row where the index holds no OPEN row', async () => {
     const { host, asked } = asking();
     const open = readCarriedPrStates('feature_gone\tOPEN\t-\t-\n.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n')!;
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/gone']), indexOpen: new Set(), prs: { kind: 'listed', listing: open } });
+    const { estate, stage: out } = await stage(host, { indexSettled: settled('feature/gone'), prs: { kind: 'listed', listing: open } });
     expect(asked).toEqual([]);
     expect(out.branches[0]!.readings.pr).toBe('MERGED');
     const pulse = pulseOf(estate, out);
@@ -635,7 +682,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('keeps the subject evidence where the index holds an OPEN row for the head beside its merged row', async () => {
     const { host } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(['feature/gone']), indexOpen: new Set(['feature/gone']) });
+    const { estate, stage: out } = await stage(host, { indexSettled: indexSettledMergedTips([indexRow('feature/gone', 'MERGED'), indexRow('feature/gone', 'OPEN', { number: 8 })]) });
     expect(out.branches[0]!.readings.pr).toBe('none');
     const pulse = pulseOf(estate, out);
     expect(pulse.plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
@@ -644,7 +691,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
 
   it('refuses as merge-unconfirmed where neither the index nor the host confirms the merge', async () => {
     const { host } = asking();
-    const { estate, stage: out } = await stage(host, { indexMerged: new Set(), indexOpen: new Set() });
+    const { estate, stage: out } = await stage(host, { indexSettled: new Map() });
     const pulse = pulseOf(estate, out);
     expect(deliveryLanding({ file: PLAN }, pulse, true)).toBe('merge-unconfirmed');
     expect(deliveryLanding({ file: PLAN }, null, true)).toBe('scan-incomplete');
@@ -679,22 +726,23 @@ describe('readBranchReadings — a waits: prerequisite reads the PR index', () =
   };
 
   it('reads MERGED for a merged, refless prerequisite of another plan that the listing lacks', async () => {
-    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_other\tMERGED\t-\t-\n') }, indexMerged: new Set(['feature/gone']), indexOpen: new Set() }))
+    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_other\tMERGED\t-\t-\n') }, indexSettled: settled('feature/gone') }))
       .toEqual({ pr: 'MERGED', state: 'open' });
   });
 
   it('reads MERGED over a stale OPEN listing row where the index holds no OPEN row', async () => {
-    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_gone\tOPEN\t-\t-\n') }, indexMerged: new Set(['feature/gone']), indexOpen: new Set() }))
+    expect(await waiter({ prs: { kind: 'listed', listing: listing('feature_gone\tOPEN\t-\t-\n') }, indexSettled: settled('feature/gone') }))
       .toEqual({ pr: 'MERGED', state: 'open' });
   });
 
   it('keeps the wait while the prerequisite is open, unmerged, or still has a ref', async () => {
     const open = { kind: 'listed' as const, listing: listing('feature_gone\tOPEN\t-\t-\n') };
-    expect(await waiter({ prs: open, indexMerged: new Set(['feature/gone']), indexOpen: new Set(['feature/gone']) })).toEqual({ pr: 'OPEN', state: 'waiting' });
-    expect(await waiter({ prs: open, indexMerged: new Set(['feature/gone']) })).toEqual({ pr: 'OPEN', state: 'waiting' });
-    expect(await waiter({ prs: open, indexMerged: new Set(), indexOpen: new Set() })).toEqual({ pr: 'OPEN', state: 'waiting' });
+    const beside = indexSettledMergedTips([indexRow('feature/gone', 'MERGED'), indexRow('feature/gone', 'OPEN', { number: 8 })]);
+    expect(await waiter({ prs: open, indexSettled: beside })).toEqual({ pr: 'OPEN', state: 'waiting' });
+    expect(await waiter({ prs: open, indexSettled: new Map() })).toEqual({ pr: 'OPEN', state: 'waiting' });
+    expect(await waiter({ prs: open })).toEqual({ pr: 'OPEN', state: 'waiting' });
     const withRef = world({ tips: { 'feature/here': 't1', 'feature/gone': 'g1' }, additions: { [PLAN]: 'add1', [OTHER]: 'add2' } });
-    expect(await waiter({ prs: open, indexMerged: new Set(['feature/gone']), indexOpen: new Set() }, withRef)).toEqual({ pr: 'OPEN', state: 'waiting' });
+    expect(await waiter({ prs: open, indexSettled: settled('feature/gone') }, withRef)).toEqual({ pr: 'OPEN', state: 'waiting' });
   });
 });
 
@@ -752,6 +800,20 @@ describe('readBranchReadings — the stage carries its host reach', () => {
     expect(await stage(base, { kind: 'listed', listing: { states: new Map(), complete: true, rows: [] } })).toBe('ok');
     expect(await stage(base, { kind: 'unread' })).toBe('failed');
     expect(await stage({ ...base, prList: async () => failed(), lastRefusal: () => ({ kind: 'throttled', said: '' }) as never }, undefined)).toBe('throttled');
+  });
+
+  it("names the cause of a throttle from the refusal's words, and no cause where the host was not throttled", async () => {
+    const cause = async (said: string | null, prs?: BranchStageInput['prs']) => {
+      const base = hostFixture({ backend: 'bitbucket' });
+      const host: Host = said === null ? base : { ...base, prList: async () => failed(), lastRefusal: () => ({ kind: 'throttled', said }) as never };
+      const answer = await readBranchReadings(world(), host, estateOf(line('feature/here')), { ...INPUT, prs });
+      if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+      return answer.value.hostCause;
+    };
+    expect(await cause('rate limited — 800 requests in the last hour from this machine; next request at 11:41:53Z (in 3590 s)')).toBe('ceiling');
+    expect(await cause('rate limited — bb paused until 11:41:53Z after Bitbucket refused a request (in 300 s)')).toBe('paused');
+    expect(await cause('HTTP 429: Too Many Requests')).toBe('host');
+    expect(await cause(null, { kind: 'listed', listing: { states: new Map(), complete: true, rows: [] } })).toBeUndefined();
   });
 });
 
@@ -893,4 +955,338 @@ describe('readBranchReadings — the stage reports its PR listing', () => {
     expect(await listingOf({ ...hostFixture({ backend: 'github' }), prList: async () => failed() })).toBeUndefined();
     expect(await listingOf(hostFixture({ backend: 'github' }), { kind: 'unread' })).toBeUndefined();
   });
+});
+
+describe('readBranchReadings — a slice placed in another repository reads foreign (#3735)', () => {
+  const FOREIGN = 'feature/foreign';
+  const prefixed = `- \`${FOREIGN}\` — quatico-solutions/agent-skills: ship the skill`;
+  const arrowed = `- \`${FOREIGN}\` — ship the skill → other/repo#12`;
+  const twoSlices = (first: PlanRecordBranch, second: PlanRecordBranch): Estate => ({
+    mainSha: 'm1',
+    plans: [
+      {
+        blob: { source: 'main', path: PLAN, sha: 'p1' } as Estate['plans'][number]['blob'],
+        record: planRecord({
+          file: PLAN,
+          phase: 'approved',
+          slices: [
+            { name: 'wave 1', branches: [first] },
+            { name: 'wave 2', branches: [second] },
+          ],
+        }),
+      },
+    ],
+    indexes: [],
+    dangling: [],
+  });
+  const foreignPr = (number: number, state: 'OPEN' | 'MERGED' | 'CLOSED') =>
+    ({
+      number, repo: 'other/repo', head: 'some/other-name', base: 'main', state, mergedAt: state === 'MERGED' ? '2026-11-27T10:00:00Z' : null,
+      mergeCommit: '', draft: false, mergeable: 'unknown', review: 'none', checks: 'none', failingChecks: [], url: '', author: '',
+    }) as never;
+  // The foreign host answers by the NUMBER the arrow names, in the repository it names;
+  // `merged` lists the arrowed numbers whose PR merged, `open` the ones still open, and
+  // `failing` makes every foreign question fail. Any other number has no PR.
+  const asking = (merged: number[] = [], over: { open?: number[]; failing?: boolean } = {}) => {
+    const asked: Array<{ ref: string | number; repo: string | undefined }> = [];
+    const inner = hostFixture({ backend: 'github' });
+    const host: Host = {
+      ...inner,
+      prState: async (ref, opts) => {
+        if (opts?.repo === undefined) return inner.prState(ref, opts);
+        asked.push({ ref, repo: opts.repo });
+        if (over.failing === true) return failed();
+        if (merged.includes(Number(ref))) return answered(foreignPr(Number(ref), 'MERGED'));
+        if ((over.open ?? []).includes(Number(ref))) return answered(foreignPr(Number(ref), 'OPEN'));
+        return answered(null);
+      },
+      prMerged: async (branch, opts) => {
+        if (opts?.repo !== undefined) throw new Error(`a foreign branch is asked by the PR its arrow names, not by ${branch}`);
+        return inner.prMerged(branch, opts);
+      },
+    };
+    return { host, asked };
+  };
+  const walk = async (refs: Refs, host: Host, estate: Estate) => {
+    const answer = await readBranchReadings(refs, host, estate, { ...INPUT, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const assembled = assemblePlanWalk(
+      { estate: answered(estate), branches: answered(answer.value), desks: answered({ mainSha: 'm1', desks: [] }) },
+      { slug: '', offer: false },
+    );
+    if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
+    const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
+    return { stage: answer.value, assembled: assembled.value, pulse: FleetReadingSchema.parse(fleetReading(assembled.value, header as never)) };
+  };
+
+  it('reads a prefixed line foreign over a claim commit on its ref', async () => {
+    const refs = world({
+      tips: { [FOREIGN]: 't1' },
+      commitSubjects: { 'm1..t1': [{ at: 1, subject: `plot: claim ${FOREIGN}`, tree: 'a', parentTree: 'a' }] },
+    });
+    const { stage, pulse } = await walk(refs, asking().host, twoSlices(line(FOREIGN, { line: prefixed }), line('feature/next')));
+    expect(stage.branches[0]!.readings.foreignRepo).toBe('quatico-solutions/agent-skills');
+    expect(branchState(stage.branches[0]!.readings)).toBe('foreign');
+    expect(pulse.plans[0]!.slices[0]!.branches[0]).toMatchObject({ state: 'foreign', foreign_repo: 'quatico-solutions/agent-skills' });
+  });
+
+  it('reads an arrowed line foreign over an open ref, and never asks this host for its PR', async () => {
+    const { host, asked } = asking();
+    const refs = world({
+      tips: { [FOREIGN]: 't1' },
+      commitSubjects: { 'm1..t1': [{ at: 1, subject: 'real work', tree: 'b', parentTree: 'a' }] },
+    });
+    const { stage } = await walk(refs, host, twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next')));
+    expect(stage.branches[0]!.readings.foreignRepo).toBe('other/repo');
+    expect(branchState(stage.branches[0]!.readings)).toBe('foreign');
+    expect(asked).toEqual([{ ref: 12, repo: 'other/repo' }]);
+  });
+
+  it('reads a line that names this repository as its own state', async () => {
+    const own = `- \`${FOREIGN}\` — acme/repo: ship the skill → acme/repo#12`;
+    const { stage } = await walk(world(), asking().host, twoSlices(line(FOREIGN, { line: own }), line('feature/next')));
+    expect(stage.branches[0]!.readings.foreignRepo).toBeNull();
+    expect(branchState(stage.branches[0]!.readings)).not.toBe('foreign');
+  });
+
+  it('opens the next wave where the foreign PR merged, and holds it where it did not', async () => {
+    const estate = () => twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next', { waitsOn: [FOREIGN] }));
+    const done = await walk(world({ merges: [] }), asking([12]).host, estate());
+    expect(done.pulse.plans[0]!.slices.map((s) => s.verdict)).toEqual(['complete', 'eligible']);
+    expect(done.pulse.plans[0]!.slices[1]!.branches[0]!.state).toBe('open');
+    const open = await walk(world({ merges: [] }), asking().host, estate());
+    expect(open.pulse.plans[0]!.slices[1]!.verdict).not.toBe('eligible');
+    expect(open.pulse.plans[0]!.slices[1]!.branches[0]!.state).toBe('waiting');
+  });
+
+  it('keeps a waiter on a foreign branch with no arrow waiting, and names the repository', async () => {
+    const { host, asked } = asking([12]);
+    const { stage, assembled, pulse } = await walk(
+      world({ merges: [] }),
+      host,
+      twoSlices(line(FOREIGN, { line: prefixed }), line('feature/next', { waitsOn: [FOREIGN] })),
+    );
+    expect(asked).toEqual([]);
+    expect(stage.branches[1]!.readings.waits).toEqual([
+      { branch: FOREIGN, pr: 'unreadable', namedSlice: true, foreignRepo: 'quatico-solutions/agent-skills' },
+    ]);
+    const waiter = pulse.plans[0]!.slices[1]!.branches[0]!;
+    expect(waiter).toMatchObject({ state: 'waiting', waits_foreign: { [FOREIGN]: 'quatico-solutions/agent-skills' } });
+    const header = { planDir: 'docs/plans/', host: 'ok' } as never;
+    expect(planReport(assembled.plans[0]!, header, false)).toContain(
+      `feature/next — waiting on ${FOREIGN} (in quatico-solutions/agent-skills)`,
+    );
+  });
+
+  it('reads a foreign branch merged where its own host merged the PR the arrow names, and completes its wave (#3762)', async () => {
+    const { host, asked } = asking([12]);
+    const estate = twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next'));
+    const { stage, assembled, pulse } = await walk(world({ merges: [] }), host, estate);
+    expect(stage.branches[0]!.readings.foreignPr).toBe('MERGED');
+    expect(pulse.plans[0]!.slices[0]!.branches[0]).toMatchObject({ state: 'merged', foreign_repo: 'other/repo' });
+    expect(pulse.plans[0]!.slices.map((s) => s.verdict)).toEqual(['complete', 'eligible']);
+    expect(assembled.claimable).toEqual(['feature/next']);
+    expect(asked).toEqual([{ ref: 12, repo: 'other/repo' }]);
+    const header = { planDir: 'docs/plans/', host: 'ok' } as never;
+    expect(planReport(assembled.plans[0]!, header, false)).toContain(`${FOREIGN} — merged\n`);
+  });
+
+  it('keeps a foreign branch whose PR is open foreign and unclaimable, and its wave eligible (#3762)', async () => {
+    const estate = twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next'));
+    const { stage, assembled, pulse } = await walk(world({ merges: [] }), asking([], { open: [12] }).host, estate);
+    expect(stage.branches[0]!.readings.foreignPr).toBe('OPEN');
+    expect(pulse.plans[0]!.slices[0]!.branches[0]).toMatchObject({ state: 'foreign', foreign_repo: 'other/repo' });
+    expect(assembled.plans[0]!.slices[0]!.branches[0]!.claimable).toBe(false);
+    expect(pulse.plans[0]!.slices.map((s) => s.verdict)).toEqual(['eligible', 'blocked']);
+    expect(assembled.claimable).toEqual([]);
+  });
+
+  it('reads a foreign branch unknown where its own host cannot answer, never merged and never claimable (#3762)', async () => {
+    const estate = twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next'));
+    const { stage, assembled, pulse } = await walk(world({ merges: [] }), asking([], { failing: true }).host, estate);
+    expect(stage.branches[0]!.readings.foreignPr).toBe('unreadable');
+    expect(pulse.plans[0]!.slices[0]!.branches[0]).toMatchObject({ state: 'unknown', foreign_repo: 'other/repo' });
+    expect(assembled.plans[0]!.slices[0]!.branches[0]!.claimable).toBe(false);
+    expect(pulse.plans[0]!.slices.map((s) => s.verdict)).toEqual(['eligible', 'blocked']);
+    expect(assembled.claimable).toEqual([]);
+    const header = { planDir: 'docs/plans/', host: 'ok' } as never;
+    expect(planReport(assembled.plans[0]!, header, false)).toContain(`${FOREIGN} — unknown — its PR in other/repo could not be read`);
+  });
+
+  it('asks no foreign host for a line with no arrow, and keeps it foreign (#3762)', async () => {
+    const { host, asked } = asking([12]);
+    const { stage, pulse } = await walk(world({ merges: [] }), host, twoSlices(line(FOREIGN, { line: prefixed }), line('feature/next')));
+    expect(asked).toEqual([]);
+    expect(stage.branches[0]!.readings.foreignPr).toBeUndefined();
+    expect(pulse.plans[0]!.slices[0]!.branches[0]!.state).toBe('foreign');
+  });
+
+  it('asks a foreign host through a held memo without askAbsent, and never offline or with no host (#3762)', async () => {
+    const estate = twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next'));
+    const stageOf = async (host: Host, over: Partial<BranchStageInput>) => {
+      const answer = await readBranchReadings(world({ merges: [] }), host, estate, { ...INPUT, ...over });
+      if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+      return answer.value.branches[0]!.readings;
+    };
+    const held = asking([12]);
+    const memo = foreignPrMemo();
+    expect((await stageOf(held.host, { foreignPrs: memo, nowMs: 1 })).foreignPr).toBe('MERGED');
+    expect((await stageOf(held.host, { foreignPrs: memo, nowMs: 2 })).foreignPr).toBe('MERGED');
+    expect(held.asked).toEqual([{ ref: 12, repo: 'other/repo' }]);
+    const offline = asking([12]);
+    expect((await stageOf(offline.host, { foreignPrs: foreignPrMemo(), offline: true })).foreignPr).toBeUndefined();
+    const none = asking([12]);
+    expect((await stageOf({ ...none.host, backend: async () => answered('none' as never) }, { foreignPrs: foreignPrMemo() })).foreignPr).toBeUndefined();
+    expect([...offline.asked, ...none.asked]).toEqual([]);
+    const unlicensed = asking([12]);
+    expect((await stageOf(unlicensed.host, {})).foreignPr).toBeUndefined();
+    expect(unlicensed.asked).toEqual([]);
+  });
+
+  // A FOREIGN MERGE SURVIVES A RESTART IN THE STORE (#3769). The memo dies
+  // with the process; under a throttled host every foreign slice read unknown.
+  it('reads a foreign slice merged from the store after a restart, with a throttled host and no host call', async () => {
+    const portal = `- \`${FOREIGN}\` — ship the portal → ws/portal#31`;
+    const estate = twoSlices(line(FOREIGN, { line: portal }), line('feature/next', { waitsOn: [FOREIGN] }));
+    const throttled = asking([], { failing: true });
+    const answer = await readBranchReadings(world({ merges: [] }), throttled.host, estate, {
+      ...INPUT, askAbsent: true, foreignPrs: foreignPrMemo(), foreignMerged: new Set([foreignPrKey({ repo: 'WS/Portal', number: 31 })]),
+    });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(throttled.asked).toEqual([]);
+    expect(answer.value.branches[0]!.readings.foreignPr).toBe('MERGED');
+    expect(answer.value.branches[1]!.readings.waits[0]!.pr).toBe('MERGED');
+    const offline = await readBranchReadings(world({ merges: [] }), throttled.host, estate, {
+      ...INPUT, offline: true, foreignMerged: new Set(['ws/portal#31']),
+    });
+    if (!isAnswered(offline)) throw new Error('readBranchReadings should answer');
+    expect(offline.value.branches[0]!.readings.foreignPr).toBe('MERGED');
+    expect(throttled.asked).toEqual([]);
+  });
+
+  it('asks the foreign host where the store holds another PR of the repository', async () => {
+    const portal = `- \`${FOREIGN}\` — ship the portal → ws/portal#31`;
+    const { host, asked } = asking([31]);
+    const answer = await readBranchReadings(world({ merges: [] }), host, twoSlices(line(FOREIGN, { line: portal }), line('feature/next')), {
+      ...INPUT, askAbsent: true, foreignMerged: new Set(['ws/portal#30', 'ws/other#31']),
+    });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(asked).toEqual([{ ref: 31, repo: 'ws/portal' }]);
+    expect(answer.value.branches[0]!.readings.foreignPr).toBe('MERGED');
+  });
+
+  it('asks the foreign host once per scan for a branch and the waiter that names it (#3762)', async () => {
+    const { host, asked } = asking([12]);
+    const estate = twoSlices(line(FOREIGN, { line: arrowed }), line('feature/next', { waitsOn: [FOREIGN] }));
+    const { pulse } = await walk(world({ merges: [] }), host, estate);
+    expect(asked).toEqual([{ ref: 12, repo: 'other/repo' }]);
+    expect(pulse.plans[0]!.slices[1]!.branches[0]!.state).toBe('open');
+  });
+});
+
+// A STALE READING NAMES ITS AGE (#3769). A branch whose MERGED reading came
+// from a store while the host refused to refresh it carries the store's read
+// time; a throttled `unknown` never reopens the slice that stored merge settled.
+describe('readBranchReadings — a stored answer the host could not refresh carries its read time', () => {
+  const READ_AT = '2026-11-28T10:05:00.000Z';
+  const FOREIGN_AT = '2026-11-27T08:30:00.000Z';
+  const TIP = 'abcdef1234567890abcdef1234567890abcdef12';
+  const PORTAL = `- \`feature/portal\` — ship the portal → ws/portal#31`;
+  const twoSlices = (first: PlanRecordBranch, second: PlanRecordBranch): Estate => ({
+    mainSha: 'm1',
+    plans: [
+      {
+        blob: { source: 'main', path: PLAN, sha: 'p1' } as Estate['plans'][number]['blob'],
+        record: planRecord({ file: PLAN, phase: 'approved', slices: [{ name: 'first', branches: [first] }, { name: 'second', branches: [second] }] }),
+      },
+    ],
+    indexes: [],
+    dangling: [],
+  });
+  const silent = () => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github' });
+    const host: Host = { ...inner, prState: async (ref, opts) => (asked.push(String(ref)), inner.prState(ref, opts)) };
+    return { host, asked };
+  };
+  const stageOf = async (estate: Estate, input: Partial<BranchStageInput>, refs: Refs = world({ merges: [] })) => {
+    const answer = await readBranchReadings(refs, silent().host, estate, { ...INPUT, ...input });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return answer.value;
+  };
+  const pulseOf = (estate: Estate, stage: BranchStageReadings) => {
+    const assembled = assemblePlanWalk(
+      { estate: answered(estate), branches: answered(stage), desks: answered({ mainSha: 'm1', desks: [] }) },
+      { slug: '', offer: false },
+    );
+    if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
+    const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: stage.hostReach, mergeDetect: 'unaskable', nowSeconds: 1000 };
+    return FleetReadingSchema.parse(fleetReading(assembled.value, header as never));
+  };
+  const refused = (reach: 'throttled' | 'secondary' | 'failed') => ({ kind: 'unread' as const, said: reach, reach });
+  const withRef = world({
+    tips: { 'feature/done': TIP },
+    commitSubjects: { [`m1..${TIP}`]: [{ at: 1, subject: 'real work', tree: 'b', parentTree: 'a' }] },
+    merges: [],
+  });
+  const settledAt = indexSettledMergedTips([indexRow('feature/done', 'MERGED', { headSha: TIP })]);
+  const foreignMerged = new Set([foreignPrKey({ repo: 'ws/portal', number: 31 })]);
+  const storeReadAt = { index: READ_AT, foreign: new Map([[foreignPrKey({ repo: 'ws/portal', number: 31 }), FOREIGN_AT]]) };
+
+  it('carries the index read time on a branch with no ref and on one with a ref, and the foreign row\'s time on a foreign slice', async () => {
+    const refless = await stageOf(estateOf(line('feature/done')), { prs: refused('throttled'), indexSettled: settled('feature/done'), storeReadAt });
+    expect(refless.branches[0]!.readings.pr).toBe('MERGED');
+    expect(refless.branches[0]!.readingAge).toBe(READ_AT);
+    const held = await stageOf(estateOf(line('feature/done')), { prs: refused('failed'), indexSettled: settledAt, storeReadAt }, withRef);
+    expect(held.branches[0]!.readingAge).toBe(READ_AT);
+    const foreign = await stageOf(estateOf(line('feature/portal', { line: PORTAL })), { prs: refused('secondary'), foreignMerged, storeReadAt });
+    expect(foreign.branches[0]!.readings.foreignPr).toBe('MERGED');
+    expect(foreign.branches[0]!.readingAge).toBe(FOREIGN_AT);
+    const estate = estateOf(line('feature/done'));
+    expect(pulseOf(estate, refless).plans[0]!.slices[0]!.branches[0]!.reading_age).toBe(READ_AT);
+  });
+
+  it('carries none on a fresh answer, on an answer no store gave, and where the read time is missing or does not parse', async () => {
+    const listed = readCarriedPrStates('feature_done\tMERGED\t-\t-\n.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n')!;
+    const fresh = await stageOf(estateOf(line('feature/done')), { prs: { kind: 'listed', listing: listed }, indexSettled: settled('feature/done'), storeReadAt });
+    expect(fresh.hostReach).toBe('ok');
+    expect(fresh.branches[0]!.readings.pr).toBe('MERGED');
+    expect(fresh.branches[0]).not.toHaveProperty('readingAge');
+    const foreignFresh = await stageOf(estateOf(line('feature/portal', { line: PORTAL })), { foreignMerged, storeReadAt });
+    expect(foreignFresh.hostReach).toBe('ok');
+    expect(foreignFresh.branches[0]).not.toHaveProperty('readingAge');
+    const unasked = await stageOf(estateOf(line('feature/done')), { offline: true, indexSettled: settled('feature/done'), storeReadAt });
+    expect(unasked.branches[0]).not.toHaveProperty('readingAge');
+    const notStored = await stageOf(estateOf(line('feature/done')), { prs: refused('throttled'), storeReadAt });
+    expect(notStored.branches[0]!.readings.pr).not.toBe('MERGED');
+    expect(notStored.branches[0]).not.toHaveProperty('readingAge');
+    for (const index of [undefined, 'not a time']) {
+      const timeless = await stageOf(estateOf(line('feature/done')), { prs: refused('throttled'), indexSettled: settled('feature/done'), storeReadAt: index === undefined ? {} : { index } });
+      expect(timeless.branches[0]).not.toHaveProperty('readingAge');
+    }
+    const estate = estateOf(line('feature/done'));
+    expect(pulseOf(estate, fresh).plans[0]!.slices[0]!.branches[0]).not.toHaveProperty('reading_age');
+  });
+
+  for (const reach of ['throttled', 'secondary', 'failed'] as const) {
+    it(`leaves the next slice eligible where a stored merge settles the first and the host read ${reach}`, async () => {
+      const cases: Array<{ estate: Estate; input: Partial<BranchStageInput>; refs: Refs }> = [
+        { estate: twoSlices(line('feature/done'), line('feature/next')), input: { indexSettled: settled('feature/done') }, refs: world({ merges: [] }) },
+        { estate: twoSlices(line('feature/done'), line('feature/next')), input: { indexSettled: settledAt }, refs: withRef },
+        { estate: twoSlices(line('feature/portal', { line: PORTAL }), line('feature/next')), input: { foreignMerged }, refs: world({ merges: [] }) },
+      ];
+      for (const { estate, input, refs } of cases) {
+        const stage = await stageOf(estate, { prs: refused(reach), storeReadAt, ...input }, refs);
+        expect(stage.hostReach).toBe(reach);
+        const pulse = pulseOf(estate, stage);
+        expect(pulse.plans[0]!.slices[0]!.branches[0]!.state).toBe('merged');
+        expect(pulse.plans[0]!.slices.map((s) => s.verdict)).toEqual(['complete', 'eligible']);
+      }
+      // Without the store the same host reading reopens nothing it did not settle: the first slice stays outstanding.
+      const bare = await stageOf(twoSlices(line('feature/done'), line('feature/next')), { prs: refused(reach) });
+      const reopened = pulseOf(twoSlices(line('feature/done'), line('feature/next')), bare);
+      expect(reopened.plans[0]!.slices[0]!.branches[0]!.state).toBe('unknown');
+      expect(reopened.plans[0]!.slices[1]!.verdict).not.toBe('eligible');
+    });
+  }
 });
