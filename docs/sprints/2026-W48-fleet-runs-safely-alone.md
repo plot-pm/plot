@@ -42,9 +42,9 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [x] [a-desk-reads-quiet-from-its-live-signals] A desk reads quiet from its live signals (#3745) <!-- pr: #3747, branch: bug/a-desk-reads-quiet-from-its-live-signals -->
 
 <!-- add items here -->
-- [ ] [#3750](https://github.com/plot-pm/plot/issues/3750) A release can be approved on a board reached through its tailnet origin, or the button says why not
 - [x] [a-foreign-slice-reads-its-own-pr] A foreign slice reads its own PR (#3762) <!-- pr: #3763, branch: bug/a-foreign-slice-reads-its-own-pr -->
 - [ ] [a-merged-slice-reads-the-store-first] A merged slice reads the store first (#3769) <!-- pr: #3772, branch: bug/a-merged-slice-reads-the-store-first -->
+- [ ] [a-remote-board-names-its-passkey-limit] A remote board names its passkey limit (#3750) <!-- pr: #3774, branch: bug/the-approve-button-names-its-origin -->
 
 ### Could Have
 
@@ -71,6 +71,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - 2026-11-27: added issue #3745 as a Should Have: the status read three working agents as quiet for 2 h.
 - 2026-11-28: Added [a-foreign-slice-reads-its-own-pr] to Should — the plan for issue #3762
 - 2026-11-28: Added [a-merged-slice-reads-the-store-first] to Should — the plan for issue #3769
+- 2026-11-29: Added [a-remote-board-names-its-passkey-limit] to Should — the plan for issue #3750 replaces its issue item
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
