@@ -51,7 +51,7 @@ The 2026-10-26 raise of the limits (ci.yml:1237-1243) already names sharding as 
 
 ### Halves
 
-- `infra/the-helper-contracts-run-in-two-halves` — the helper contract suite runs as two jobs of about equal measured duration, each with its own step limit, and `validate` requires both with one reuse rule <!-- builds: contract-half.sh, a stable partition of test/reconcile into two halves --> <!-- tests: a contract test that every test/reconcile file falls in exactly one half; that a new file name lands in a half with no list edit; that a selected subset splits into the two halves with nothing lost; that validate fails when either half fails and passes when both are reused; the PR states each half's measured duration from one full CI run -->
+- `infra/the-helper-contracts-run-in-two-halves` — the helper contract suite runs as two jobs of about equal measured duration, each with its own step limit, and `validate` requires both with one reuse rule <!-- builds: contract-half.sh, a stable partition of test/reconcile into two halves --> <!-- tests: a contract test that every test/reconcile file falls in exactly one half; that a new file name lands in a half with no list edit; that a selected subset splits into the two halves with nothing lost; that validate fails when either half fails and passes when both are reused; the PR states each half's measured duration from one full CI run --> → #3780
 
 ### Gate
 
