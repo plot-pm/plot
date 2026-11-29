@@ -20,7 +20,7 @@ import { agentLogDir, isUnderAgentLogDir, migrateAgentLogs, primeWorktreeRoot } 
 import { handleContinue } from './continue.js';
 import { handleRestart } from './restart.js';
 import { handleLooseDelete } from './loose-delete.js';
-import { handlePasskeyChallenge, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.js';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.js';
 import { handleClaim } from './claim.js';
 import { handleFleetSettings } from './fleet-settings.js';
 import { handleTransition } from './transition.js';
@@ -332,6 +332,10 @@ async function handleRequest(
     // bound to one subject; registration keeps the first credential.
     { path: '/api/passkey/challenge', verb: 'asking for a passkey challenge', handle: handlePasskeyChallenge },
     { path: '/api/passkey/register', verb: 'registering a passkey', handle: handlePasskeyRegister },
+    // POST /api/passkey/enrol — the single-use code that lets a declared
+    // https:// origin register its own passkey. Issued only to a request from
+    // http://localhost:<port> with no forwarding header.
+    { path: '/api/passkey/enrol', verb: 'issuing a passkey enrolment code', handle: handlePasskeyEnrol },
     // POST /api/continue — a NEW worker in an answered branch's worktree.
     //
     // Allow-listed here beside /api/dispatch and /api/approve because it is the

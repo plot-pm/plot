@@ -10,6 +10,9 @@ export const refusalWording = (reason: string, detail?: string): string => {
     'challenge-expired': 'Not approved: the challenge expired or was already used. Try again.',
     'passkey-exists': 'A passkey is already registered. Replacing it needs the registered passkey.',
     'origin-not-local': 'Refused: the passkey works only on http://localhost on the board\'s machine.',
+    'enrolment-refused': 'Not registered: the enrolment code is missing, spent, expired or for another origin.',
+    'enrolment-not-local': 'Refused: an enrolment code is issued only on http://localhost on the board\'s machine.',
+    'enrolment-origin': 'Refused: that origin carries no passkey of its own.',
   };
   const head = base[reason] ?? `Not approved: ${reason}.`;
   return detail ? `${head} ${detail}` : head;

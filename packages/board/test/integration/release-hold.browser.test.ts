@@ -44,7 +44,7 @@ describe('the Release group shows a person hold', () => {
         },
       },
       route: {
-        '**/api/passkey': (route) =>
+        '**/api/passkey?origin=*': (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: true, credentialId: 'cred', port: Number(new URL(route.request().url()).port) }) }),
       },
     });

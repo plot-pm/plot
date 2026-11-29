@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import { readRegistration, registerPasskey } from '../lib/passkey-client.js';
+import { issueEnrolment, readRegistration, registerPasskey } from '../lib/passkey-client.js';
 
 /**
  * The board's settings: passkey registration, its state and its one action.
  *
  * The domain decides every word and the action label (`passkeySettings`); this
- * component renders the answer and runs the registration flow. A page not on
- * `http://localhost:<port>` shows the notice and no controls.
+ * component renders the answer and runs the registration flow. A page on an
+ * origin that carries no passkey shows the notice and no controls.
  */
 export const SettingsView = ({ held, onRegistration, onClose }: {
   held: PasskeyRegistration | null;
@@ -17,22 +17,37 @@ export const SettingsView = ({ held, onRegistration, onClose }: {
   const shown = passkeySettings(held, typeof window === 'undefined' ? '' : window.location.origin);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
 
   useEffect(() => {
     void readRegistration().then(onRegistration);
   }, [onRegistration]);
 
   const run = async () => {
-    if (busy) return;
+    if (busy || held === null) return;
     setBusy(true);
     setMessage('');
     try {
-      setMessage(await registerPasskey(held?.registered === true));
+      setMessage(await registerPasskey(held, shown.code?.state === 'enabled' ? code : undefined));
+      setCode('');
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
       onRegistration(await readRegistration());
+    }
+  };
+
+  const enrol = async (origin: string) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      setMessage(await issueEnrolment(origin));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -51,11 +66,37 @@ export const SettingsView = ({ held, onRegistration, onClose }: {
         <>
           <p data-testid="passkey-registration">{shown.line}</p>
           {shown.credential && <p className="font-mono text-xs">Credential {shown.credential}</p>}
+          {shown.code && (
+            <label className="flex items-center gap-2" title={shown.code.reason}>
+              Enrolment code
+              <input
+                data-testid="passkey-enrolment-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                disabled={shown.code.state === 'disabled'}
+                title={shown.code.reason}
+                className="rounded border px-2 py-1 font-mono text-xs"
+              />
+            </label>
+          )}
           {shown.action && (
             <button type="button" disabled={busy} onClick={() => void run()} className="rounded border px-2 py-1">
               {shown.action}
             </button>
           )}
+          {shown.enrol.map((b) => (
+            <button
+              key={b.origin}
+              type="button"
+              data-testid="passkey-enrol"
+              disabled={busy || b.state === 'disabled'}
+              title={b.reason}
+              onClick={() => void enrol(b.origin)}
+              className="block rounded border px-2 py-1"
+            >
+              Issue an enrolment code for {b.origin}
+            </button>
+          ))}
         </>
       )}
       {message && <p data-testid="passkey-message">{message}</p>}

@@ -23,7 +23,7 @@ describe('the settings view', () => {
     cat.open('an-empty-estate', {
       tab,
       route: {
-        '**/api/passkey': (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false, port: Number(new URL(route.request().url()).port) }) }),
+        '**/api/passkey?origin=*': (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false, port: Number(new URL(route.request().url()).port) }) }),
       },
     });
 

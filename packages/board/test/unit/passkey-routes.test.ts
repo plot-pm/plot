@@ -2,7 +2,7 @@
 // bound to its (pr, sha), and a verified assertion reads `person` on the two
 // routes that otherwise read the board's own environment.
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
@@ -12,9 +12,9 @@ import type { FleetReading } from '@plot-pm/domain';
 import { actionReceiptPath } from '../../src/server/action-receipt.js';
 import { challengeStore } from '../../src/server/passkey-challenges.js';
 import { mergePortsFor } from '../../src/server/entry/merge-ports.js';
-import { handlePasskeyChallenge, handlePasskeyRegister, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.js';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.js';
 import { handleRestart } from '../../src/server/restart.js';
-import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
+import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
 vi.mock('../../src/server/entry/merge-ports.js', async (importOriginal) => {
@@ -24,12 +24,16 @@ vi.mock('../../src/server/entry/merge-ports.js', async (importOriginal) => {
 
 const PORT = 4399;
 const TAILNET = 'https://zio.taile33394.ts.net';
+const TAILNET_RP = 'zio.taile33394.ts.net';
+/** A declared origin that keeps the localhost limit: WebAuthn needs a secure context off localhost. */
+const PLAIN = 'http://zio.taile33394.ts.net:7777';
+const LOCAL = `http://localhost:${PORT}`;
 const SHA = 'a'.repeat(40);
 const OTHER_SHA = 'b'.repeat(40);
 
-const request = (body: unknown, origin?: string): http.IncomingMessage => {
+const request = (body: unknown, origin?: string, headers: Record<string, string> = {}): http.IncomingMessage => {
   const req = Readable.from([JSON.stringify(body)]) as unknown as http.IncomingMessage;
-  req.headers = origin === undefined ? {} : { origin };
+  req.headers = { ...(origin === undefined ? {} : { origin }), ...headers };
   req.method = 'POST';
   return req;
 };
@@ -52,15 +56,15 @@ const response = () => {
 const spki = (key: KeyObject): string => key.export({ type: 'spki', format: 'der' }).toString('base64url');
 
 /** A user-verified assertion over the given challenge, signed as the platform authenticator would. */
-const assertionFor = (privateKey: KeyObject, challenge: string, signCount: number) => {
-  const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge, origin: `http://localhost:${PORT}` }));
+const assertionFor = (privateKey: KeyObject, challenge: string, signCount: number, at = { origin: LOCAL, rpId: 'localhost', credentialId: 'cred-1' }) => {
+  const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge, origin: at.origin }));
   const authData = Buffer.alloc(37);
-  createHash('sha256').update('localhost').digest().copy(authData, 0);
+  createHash('sha256').update(at.rpId).digest().copy(authData, 0);
   authData[32] = 0x05;
   authData.writeUInt32BE(signCount, 33);
   const signature = sign('sha256', Buffer.concat([authData, createHash('sha256').update(clientDataJSON).digest()]), privateKey);
   return {
-    credentialId: 'cred-1',
+    credentialId: at.credentialId,
     authenticatorData: authData.toString('base64url'),
     clientDataJSON: clientDataJSON.toString('base64url'),
     signature: signature.toString('base64url'),
@@ -82,9 +86,9 @@ describe('the passkey routes', () => {
     counter = 0;
     const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     privateKey = pair.privateKey;
-    deps = { passkey: passkeyFile(root), challenges: challengeStore(() => now), now: () => now, finish: () => undefined };
+    deps = { passkey: passkeyFile(root), challenges: challengeStore(() => now), enrolments: challengeStore(() => now), now: () => now, finish: () => undefined };
     opts = { host: '127.0.0.1', port: PORT, repoRoot: root, scriptsDir: '/nonexistent' } as never;
-    await passkeyFile(root).register({ v: 1, credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: 'then' });
+    await passkeyFile(root).register('localhost', { credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: 'then' });
   });
   afterEach(() => {
     if (saved === undefined) delete process.env.PLOT_UNATTENDED;
@@ -163,10 +167,10 @@ describe('the passkey routes', () => {
     });
   });
 
-  describe('a declared remote origin', () => {
+  describe('a declared http:// origin', () => {
     const savedOrigins = process.env.PLOT_BOARD_ORIGINS;
     beforeEach(() => {
-      process.env.PLOT_BOARD_ORIGINS = TAILNET;
+      process.env.PLOT_BOARD_ORIGINS = PLAIN;
       vi.mocked(mergePortsFor).mockClear();
     });
     afterEach(() => {
@@ -187,7 +191,7 @@ describe('the passkey routes', () => {
     it('POST /api/passkey/challenge answers origin-not-local and issues no challenge', async () => {
       const calls = counted();
       const { res, out } = response();
-      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, TAILNET), res, opts, deps);
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, PLAIN), res, opts, deps);
       expect(out).toMatchObject({ status: 403, body: { ok: false, reason: 'origin-not-local' } });
       expect(String(out.body.detail)).toContain(`ssh -L ${PORT}:localhost:${PORT}`);
       expect(calls).toEqual({ issue: 0, consume: 0 });
@@ -200,7 +204,7 @@ describe('the passkey routes', () => {
       deps = { ...deps, finish: (_o, pr) => { finished.push(pr); } };
       const assertion = signed(challenge);
       const { res, out } = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion }, TAILNET), res, opts, deps);
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion }, PLAIN), res, opts, deps);
       expect(out).toMatchObject({ status: 403, body: { approved: false, reason: 'origin-not-local' } });
       expect(calls).toEqual({ issue: 0, consume: 0 });
       expect(vi.mocked(mergePortsFor)).not.toHaveBeenCalled();
@@ -217,7 +221,7 @@ describe('the passkey routes', () => {
       try {
         const store = passkeyFile(empty);
         const { res, out } = response();
-        await handlePasskeyRegister(request({ credentialId: 'cred-2', publicKey: 'key', alg: -7 }, TAILNET), res, opts, { ...deps, passkey: store });
+        await handlePasskeyRegister(request({ credentialId: 'cred-2', publicKey: 'key', alg: -7 }, PLAIN), res, opts, { ...deps, passkey: store });
         expect(out).toMatchObject({ status: 403, body: { reason: 'origin-not-local' } });
         expect(await store.read()).toEqual({ ok: true, value: null });
       } finally {
@@ -251,7 +255,7 @@ describe('the passkey routes', () => {
       await handlePasskeyRegister(request({ credentialId: 'cred-2', publicKey: 'AAAA', alg: -7 }), res, opts, deps);
       expect(out).toMatchObject({ status: 409, body: { reason: 'passkey-exists' } });
       const held = await passkeyFile(root).read();
-      expect(held.ok && held.value?.credentialId).toBe('cred-1');
+      expect(held.ok && held.value?.credentials.localhost?.credentialId).toBe('cred-1');
     });
 
     it('refuses an algorithm other than ES256', async () => {
@@ -267,8 +271,190 @@ describe('the passkey routes', () => {
       await handlePasskeyRegister(request({ credentialId: 'cred-2', publicKey: 'AAAA', alg: -7, assertion: signed(challenge) }), res, opts, deps);
       expect(out.status).toBe(200);
       const held = await passkeyFile(root).read();
-      expect(held.ok && held.value?.credentialId).toBe('cred-2');
+      expect(held.ok && held.value?.credentials.localhost?.credentialId).toBe('cred-2');
     });
+  });
+
+  describe('a declared https:// origin with its own passkey', () => {
+    const savedOrigins = process.env.PLOT_BOARD_ORIGINS;
+    let zio: KeyObject;
+    let zioKey: string;
+    const there = { origin: TAILNET, rpId: TAILNET_RP, credentialId: 'cred-zio' };
+    beforeEach(() => {
+      process.env.PLOT_BOARD_ORIGINS = `${TAILNET},${PLAIN}`;
+      const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+      zio = pair.privateKey;
+      zioKey = spki(pair.publicKey);
+    });
+    afterEach(() => {
+      if (savedOrigins === undefined) delete process.env.PLOT_BOARD_ORIGINS;
+      else process.env.PLOT_BOARD_ORIGINS = savedOrigins;
+    });
+    const localEnrol = (origin: string) => request({ origin }, LOCAL, { host: `localhost:${PORT}` });
+    const codeFor = async (origin = TAILNET): Promise<string> => {
+      const { res, out } = response();
+      await handlePasskeyEnrol(localEnrol(origin), res, opts, deps);
+      expect(out.status).toBe(200);
+      return out.body.code as string;
+    };
+    const registerThere = async (enrolment?: string) => {
+      const { res, out } = response();
+      await handlePasskeyRegister(request({ credentialId: 'cred-zio', publicKey: zioKey, alg: -7, enrolment }, TAILNET), res, opts, deps);
+      return out;
+    };
+    const zioEntry = async () => {
+      const held = await passkeyFile(root).read();
+      return held.ok ? held.value?.credentials[TAILNET_RP] : 'failed';
+    };
+
+    it('refuses a registration with no enrolment code and stores nothing', async () => {
+      expect(await registerThere()).toMatchObject({ status: 403, body: { reason: 'enrolment-refused' } });
+      expect(await zioEntry()).toBeUndefined();
+    });
+
+    it('refuses a registration with a code no one issued and stores nothing', async () => {
+      expect(await registerThere('made-up')).toMatchObject({ status: 403, body: { reason: 'enrolment-refused' } });
+      expect(await zioEntry()).toBeUndefined();
+    });
+
+    it('registers with a valid code, beside the localhost credential', async () => {
+      expect(await registerThere(await codeFor())).toMatchObject({ status: 200, body: { ok: true, credentialId: 'cred-zio' } });
+      expect(await zioEntry()).toMatchObject({ credentialId: 'cred-zio', origin: TAILNET });
+      const held = await passkeyFile(root).read();
+      expect(held.ok && held.value?.credentials.localhost?.credentialId).toBe('cred-1');
+    });
+
+    it('spends a code once: a second registration with it refuses', async () => {
+      const code = await codeFor();
+      await registerThere(code);
+      const empty = mkdtempSync(path.join(tmpdir(), 'passkey-empty-'));
+      try {
+        const { res, out } = response();
+        await handlePasskeyRegister(request({ credentialId: 'cred-z2', publicKey: zioKey, alg: -7, enrolment: code }, TAILNET), res, opts, { ...deps, passkey: passkeyFile(empty) });
+        expect(out).toMatchObject({ status: 403, body: { reason: 'enrolment-refused' } });
+      } finally {
+        rmSync(empty, { recursive: true, force: true });
+      }
+    });
+
+    it('expires a code after 120 s on the injected clock, and accepts one 120 s old', async () => {
+      const stale = await codeFor();
+      now += 121_000;
+      expect(await registerThere(stale)).toMatchObject({ status: 403, body: { reason: 'enrolment-refused' } });
+      const edge = await codeFor();
+      now += 120_000;
+      expect(await registerThere(edge)).toMatchObject({ status: 200 });
+    });
+
+    it('refuses a code issued for another declared origin', async () => {
+      const other = `${TAILNET}:7778`;
+      process.env.PLOT_BOARD_ORIGINS = `${TAILNET},${other}`;
+      expect(await registerThere(await codeFor(other))).toMatchObject({ status: 403, body: { reason: 'enrolment-refused' } });
+    });
+
+    it('a credential registered there verifies there and refuses on http://localhost:<port>', async () => {
+      await registerThere(await codeFor());
+      const ask = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, TAILNET), ask.res, opts, deps);
+      expect(ask.out).toMatchObject({ status: 200, body: { rpId: TAILNET_RP, origin: TAILNET, credentialId: 'cred-zio' } });
+      const challenge = ask.out.body.challenge as string;
+
+      const away = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion: assertionFor(zio, challenge, 1, there) }, LOCAL), away.res, opts, deps);
+      expect(away.out).toMatchObject({ status: 403, body: { reason: 'passkey-refused' } });
+      expect(String(away.out.body.detail)).toContain('origin');
+
+      const again = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, TAILNET), again.res, opts, deps);
+      const home = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion: assertionFor(zio, again.out.body.challenge as string, 2, there) }, TAILNET), home.res, opts, deps);
+      // The host is unreachable here, so the approval refuses later than the proof.
+      expect(home.out.body.reason).not.toBe('passkey-refused');
+      expect(home.out.body.reason).not.toBe('person-unproven');
+      expect(readFileSync(actionReceiptPath(root, 'release-approve'), 'utf8')).toContain('passkey:cred-zio');
+    });
+
+    it('the localhost credential refuses on the tailnet origin', async () => {
+      await registerThere(await codeFor());
+      const ask = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, TAILNET), ask.res, opts, deps);
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion: signed(ask.out.body.challenge as string) }, TAILNET), res, opts, deps);
+      expect(out).toMatchObject({ status: 403, body: { reason: 'passkey-refused' } });
+      expect(String(out.body.detail)).toContain('origin');
+    });
+
+    it('answers passkey-unregistered on the tailnet origin while only localhost holds a credential', async () => {
+      const { res, out } = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, TAILNET), res, opts, deps);
+      expect(out).toMatchObject({ status: 409, body: { reason: 'passkey-unregistered' } });
+    });
+
+    it('an http:// declared origin keeps the localhost limit and issues no code', async () => {
+      const ask = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, PLAIN), ask.res, opts, deps);
+      expect(ask.out).toMatchObject({ status: 403, body: { reason: 'origin-not-local' } });
+      const enrol = response();
+      await handlePasskeyEnrol(localEnrol(PLAIN), enrol.res, opts, deps);
+      expect(enrol.out).toMatchObject({ status: 400, body: { reason: 'enrolment-origin' } });
+    });
+
+    describe('POST /api/passkey/enrol', () => {
+      it.each([
+        ['no Origin header', request({ origin: TAILNET }, undefined, { host: `localhost:${PORT}` })],
+        ['the tailnet Origin', request({ origin: TAILNET }, TAILNET, { host: TAILNET_RP })],
+        ['a forged local Origin with the tailnet Host', request({ origin: TAILNET }, LOCAL, { host: TAILNET_RP })],
+        ['a forged local Origin and Host through tailscale serve', request({ origin: TAILNET }, LOCAL, {
+          host: `localhost:${PORT}`, 'x-forwarded-for': '100.78.92.75', 'tailscale-user-login': 'someone@github',
+        })],
+      ])('refuses %s and issues nothing', async (_name, req) => {
+        const issued: string[] = [];
+        const store = deps.enrolments!;
+        const counting = { ...deps, enrolments: { issue: (b: string) => { issued.push(b); return store.issue(b); }, consume: store.consume } };
+        const { res, out } = response();
+        await handlePasskeyEnrol(req, res, opts, counting);
+        expect(out).toMatchObject({ status: 403, body: { reason: 'enrolment-not-local' } });
+        expect(issued).toEqual([]);
+      });
+
+      it('refuses http://localhost:<port> as the origin to enrol', async () => {
+        const { res, out } = response();
+        await handlePasskeyEnrol(localEnrol(LOCAL), res, opts, deps);
+        expect(out).toMatchObject({ status: 400, body: { reason: 'enrolment-origin' } });
+      });
+    });
+
+    it('GET /api/passkey answers the asked origin\'s RP id, its credential and the passkey origins', async () => {
+      await registerThere(await codeFor());
+      const ask = async (url: string) => {
+        const req = { url, headers: {}, method: 'GET' } as unknown as http.IncomingMessage;
+        const { res, out } = response();
+        await handlePasskeyState(req, res, opts, deps);
+        return out.body;
+      };
+      expect(await ask(`/api/passkey?origin=${encodeURIComponent(TAILNET)}`)).toMatchObject({ registered: true, rpId: TAILNET_RP, credentialId: 'cred-zio', origins: [TAILNET], port: PORT });
+      expect(await ask('/api/passkey')).toMatchObject({ registered: true, rpId: 'localhost', credentialId: 'cred-1' });
+      expect(await ask(`/api/passkey?origin=${encodeURIComponent(PLAIN)}`)).toMatchObject({ registered: false, rpId: null });
+    });
+  });
+
+  it('reads a first-format store as the localhost credential: a challenge issues and the assertion verifies', async () => {
+    const old = mkdtempSync(path.join(tmpdir(), 'passkey-v1-'));
+    try {
+      const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+      mkdirSync(path.join(old, '.plot', 'state'), { recursive: true });
+      writeFileSync(passkeyPath(old), JSON.stringify({ v: 1, credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: 'then' }));
+      const oldDeps = { ...deps, passkey: passkeyFile(old) };
+      const ask = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }), ask.res, opts, oldDeps);
+      expect(ask.out).toMatchObject({ status: 200, body: { rpId: 'localhost', credentialId: 'cred-1' } });
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion: assertionFor(pair.privateKey, ask.out.body.challenge as string, 1) }), res, opts, oldDeps);
+      expect(out.body.reason).not.toBe('passkey-unregistered');
+      expect(out.body.reason).not.toBe('passkey-refused');
+    } finally {
+      rmSync(old, { recursive: true, force: true });
+    }
   });
 
   describe('POST /api/restart', () => {
