@@ -1485,6 +1485,8 @@ export function SliceRow({
               `soleRow` (its slice row states the slice's verdict) and that
               section is where a missing brief is the common case. */}
           {briefRow ? <BriefLine row={briefRow} /> : null}
+          {/* The sole branch's stored read time, for the same reason. */}
+          {soleRow ? <ReadingAgeLine readingAge={soleRow.readingAge} /> : null}
         </>
       }
       // ONE MENU PER SLICE ROW. A slice with one branch renders that branch's menu with the slice's own acts

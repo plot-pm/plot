@@ -5,7 +5,7 @@ import { planRecord } from '@plot-pm/domain/adapters/plan-store/plan-store-fixtu
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 
-import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf } from '../../src/shared/walk-index.js';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, storeReadTimesOf } from '../../src/shared/walk-index.js';
 
 const host = (backend: string | null) => ({ backend: async () => (backend === null ? failed() : answered(backend)) }) as unknown as Host;
 
@@ -24,6 +24,19 @@ describe('the walk index readers', () => {
     expect([...(await foreignMergedOf(host('bitbucket'), store)())]).toEqual(['ws/portal#31']);
     expect((await foreignMergedOf(host('github'), store)()).size).toBe(0);
     expect((await foreignMergedOf(host('bitbucket'), { read: async () => failed() } as never)()).size).toBe(0);
+  });
+
+  it('read when each store read its answers, and nothing from a store or backend that is unread', async () => {
+    const index = { read: async (backend: string) => answered(backend === 'bitbucket' ? { at: '2026-11-28T10:05:00Z', rows: [] } : null) } as never;
+    const foreign = { read: async () => answered({ v: 1, at: '', rows: [{ backend: 'bitbucket', repo: 'ws/portal', number: 31, at: '2026-11-27T08:30:00Z' }] }) } as never;
+    const both = await storeReadTimesOf(host('bitbucket'), index, foreign)();
+    expect(both.index).toBe('2026-11-28T10:05:00Z');
+    expect([...both.foreign!]).toEqual([['ws/portal#31', '2026-11-27T08:30:00Z']]);
+    const other = await storeReadTimesOf(host('github'), index, foreign)();
+    expect(other.index).toBeUndefined();
+    expect(other.foreign!.size).toBe(0);
+    expect(await storeReadTimesOf(host(null), index, foreign)()).toEqual({});
+    expect(await storeReadTimesOf(host('bitbucket'), { read: async () => failed() } as never, { read: async () => failed() } as never)()).toEqual({});
   });
 
   it('names the live plans\' foreign PRs on origin/<main>, and null where the plans cannot be read', async () => {
