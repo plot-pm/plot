@@ -10,6 +10,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-11-29, jwloka, plan-PR #3631 merged
+- **Started:** 2026-11-29, Jan Wloka, `docs/automation-spectrum-page`
 
 ## Changelog
 
