@@ -1,4 +1,5 @@
 import type { Containment, FirstParentCommit } from '../ports/refs.js';
+import type { WorkflowShaRun } from '../entities/build.js';
 import type { DefaultBranchReading } from '../entities/default-branch.js';
 import type { CandidateCommit, RepairRecord } from '../entities/repair-record.js';
 import { type CandidateRuns, defaultBranchRed } from './default-branch.js';
@@ -175,7 +176,44 @@ export interface RedMainStepInput {
   repairInFlight: boolean;
   /** Whether the record's last-green re-run (before a revert) settled, and how. */
   lastGreenRerunSettled: 'pending' | 'green' | 'red' | 'none';
+  /**
+   * The sorted failing job names of the reading's settled commit
+   * ({@link failingJobsOf}); absent where they were not read.
+   */
+  settledFailing?: readonly string[];
 }
+
+/**
+ * The sorted, distinct failing job names of one commit's runs.
+ *
+ * @param runs - every run of the commit, as `runsForSha` lists them.
+ * @returns the union of the runs' `failingJobs`; absent where no run carries the field.
+ */
+export const failingJobsOf = (runs: readonly WorkflowShaRun[]): string[] | undefined => {
+  const named = runs.flatMap((run) => (run.failingJobs === undefined ? [] : [run.failingJobs]));
+  if (named.length === 0) return undefined;
+  return [...new Set(named.flat())].sort();
+};
+
+/**
+ * Whether a commit fails in other jobs than the first red commit did.
+ *
+ * Order-free: both lists are compared as sets of names.
+ *
+ * @param firstRedFailing - the record's `firstRedFailing`.
+ * @param settledFailing - the failing job names of the later settled commit.
+ * @returns true where both lists are present and name different jobs; false
+ *   where either is absent.
+ */
+export const failsInOtherJobs = (
+  firstRedFailing: readonly string[] | undefined,
+  settledFailing: readonly string[] | undefined,
+): boolean => {
+  if (firstRedFailing === undefined || settledFailing === undefined) return false;
+  const first = new Set(firstRedFailing);
+  const settled = new Set(settledFailing);
+  return first.size !== settled.size || [...settled].some((name) => !first.has(name));
+};
 
 /**
  * An episode is open while no green has settled since the record was written
@@ -223,7 +261,11 @@ export const episodeOpen = (
  *   after the first red SHA answers `start-repair` (a flake on the first red
  *   SHA does not clear a later red); the first red SHA itself answers
  *   `await-rerun`, because two readings of one commit disagree for one beat
- *   and neither starts an agent nor closes the episode.
+ *   and neither starts an agent nor closes the episode. A settled commit
+ *   after the first red SHA whose failing job names differ from the record's
+ *   `firstRedFailing` ({@link failsInOtherJobs} over
+ *   {@link RedMainStepInput.settledFailing}) answers `start-repair` whatever
+ *   `rerunSettled` reads; where either list is absent, nothing is compared.
  * - `repairing`: `await-repair` while the attempt is in flight and the bound
  *   has not passed; `start-repair` if no attempt is recorded yet.
  * - `reverting`: `exhausted` once a revert PR is already recorded (one
@@ -258,6 +300,9 @@ export const redMainStep = (
   }
 
   if (record.state === 'idle' || record.state === 'rerun') {
+    if (reading.settled.sha !== record.firstRedSha && failsInOtherJobs(record.firstRedFailing, input.settledFailing)) {
+      return 'start-repair';
+    }
     if (input.rerunSettled === 'green') {
       return reading.settled.sha === record.firstRedSha ? 'await-rerun' : 'start-repair';
     }

@@ -5,7 +5,7 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import type { Containment, Refs } from '@plot-pm/domain/ports/refs';
 import { mainRepairBranchOf } from '@plot-pm/domain/rules/repair-pr';
-import { redMainStep } from '@plot-pm/domain/rules/repair';
+import { failingJobsOf, redMainStep } from '@plot-pm/domain/rules/repair';
 import {
   repairAttemptStep,
   repairStartAction,
@@ -39,7 +39,7 @@ export interface RepairStartWorld {
   repair: RepairRecordStore;
   /** Ancestry of the record's first red SHA. */
   refs: Pick<Refs, 'contains'>;
-  /** The CI connector: the first red SHA's runs, and the re-run. */
+  /** The CI connector: the first red SHA's and a later settled red's runs, and the re-run. */
   build: Pick<BuildPort, 'runsForSha' | 'rerunFailed'>;
   /** The host: the fix branch's PR, asked per branch. */
   host: Pick<Host, 'prState'>;
@@ -74,6 +74,11 @@ export interface RepairStartWorld {
  * callers. A held host answer (`unaskable` or `failed`) ends the pass with
  * `held` and writes nothing. A record whose state is `done` or `exhausted`
  * answers `none` before any host, CI or ref read.
+ *
+ * In `idle` or `rerun`, where the record holds `firstRedFailing` and the
+ * reading's settled red is a later commit, it asks that commit's runs for
+ * their failing job names, which `redMainStep` compares; a failed ask
+ * compares nothing.
  *
  * - `await-rerun`: re-runs the first red SHA's failed jobs once, then records
  *   `rerun: 'asked'`. While the re-run is asked, it writes one
@@ -116,6 +121,22 @@ export const repairStartTick = async (
     rerun = rerunSettledOf(record, asked.ok ? asked.value : null, world.checks, now, world.checksWaitMs);
   }
 
+  // The settled commit's failing job names, which `redMainStep` compares
+  // against the first red SHA's. Asked only where the record holds names to
+  // compare and the settled red is a later commit.
+  let settledFailing: readonly string[] | undefined;
+  const settled = reading?.settled;
+  if (
+    reading !== null &&
+    settled?.state === 'red' &&
+    settled.sha !== record.firstRedSha &&
+    record.firstRedFailing !== undefined &&
+    (record.state === 'idle' || record.state === 'rerun')
+  ) {
+    const asked = await world.slot(() => world.build.runsForSha(reading.branch, settled.sha, world.checks));
+    settledFailing = asked.ok ? failingJobsOf(asked.value) : undefined;
+  }
+
   const attempt = record.attempt?.branch;
   const since = Date.parse(record.redSince);
   let pr: Awaited<ReturnType<Host['prState']>> | null = null;
@@ -137,6 +158,7 @@ export const repairStartTick = async (
     rerunSettled: rerun.settled,
     repairInFlight,
     lastGreenRerunSettled: 'none',
+    ...(settledFailing ? { settledFailing } : {}),
   });
 
   const action = repairStartAction({ step, record, hasReading: reading !== null, openPr: prOpen?.number ?? null, rerun });
