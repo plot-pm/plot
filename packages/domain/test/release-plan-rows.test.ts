@@ -182,6 +182,13 @@ describe('the fields of a plan line', () => {
       slice('c', 'being-built'),
     ]);
     expect(lines.map((l) => l.pr)).toEqual([9, 12, undefined]);
+  });  it("carries a slice's stored read time, and none where the slice carries none", () => {
+    const lines = planLines([
+      slice('a', 'delivered', { merged: { pr: 9 }, readingAge: '2026-11-28T10:05:00.000Z' }),
+      slice('b', 'delivered', { merged: { pr: 10 } }),
+    ]);
+    expect(lines.map((l) => l.readingAge)).toEqual(['2026-11-28T10:05:00.000Z', undefined]);
+    expect('readingAge' in lines[1]!).toBe(false);
   });
 });
 

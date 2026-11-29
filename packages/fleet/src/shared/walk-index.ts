@@ -8,6 +8,7 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { CrossRepoReference } from '@plot-pm/domain/rules/cross-repo-reference';
 import { foreignStoreMerged, namedForeignReferences } from '@plot-pm/domain/rules/foreign-pr-store';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
+import { foreignStoreReadTimes, type StoreReadTimes } from '@plot-pm/domain/rules/stale-reading';
 
 /**
  * Reads the PR index's rows for the host's backend, from the file and never
@@ -40,6 +41,28 @@ export const foreignMergedOf = (host: Host, store: ForeignPrIndexStore) => async
   const held = await store.read();
   return held.ok ? foreignStoreMerged(held.value, backend.value) : new Set();
 };
+
+/**
+ * Reads when the PR index and the foreign PR store last read their answers,
+ * from the files and never from the host.
+ *
+ * @param host - names the backend both stores are keyed by.
+ * @param prStore - the PR index.
+ * @param foreignStore - the foreign PR store.
+ * @returns a reader that answers the index's `at` and each foreign row's `at`;
+ *   a store that cannot be read, or a backend that cannot be named, adds nothing.
+ */
+export const storeReadTimesOf = (host: Host, prStore: PrIndexStore, foreignStore: ForeignPrIndexStore) =>
+  async (): Promise<StoreReadTimes> => {
+    const backend = await host.backend();
+    if (!backend.ok) return {};
+    const index = await prStore.read(backend.value);
+    const foreign = await foreignStore.read();
+    return {
+      ...(index.ok && index.value !== null ? { index: index.value.at } : {}),
+      ...(foreign.ok ? { foreign: foreignStoreReadTimes(foreign.value, backend.value) } : {}),
+    };
+  };
 
 /** What {@link namedForeignPrsOf} reads the plans through. */
 export interface NamedForeignPrsPorts {

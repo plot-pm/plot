@@ -139,7 +139,7 @@ import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
 import { parseManifest, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type AgentEntry } from '../../shared/registry.js';
 import { fleetPrs, fleetScan, startFleetClock } from '../../shared/fleet-clock.js';
 import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
-import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf } from '../../shared/walk-index.js';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, storeReadTimesOf } from '../../shared/walk-index.js';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
 import { fleetAutoWrites } from '../../shared/auto-writes.js';
@@ -3729,6 +3729,7 @@ export const run = async (
               // THE STORES ARE KEYED BY THE BACKEND WORD; file reads, no host request.
               prIndexRows: prIndexRowsOf(hostShell({ repoRoot, scriptDir: scriptsDir }), prIndexFile({ cwd: repoRoot })),
               foreignMerged: foreignMergedOf(hostShell({ repoRoot, scriptDir: scriptsDir }), foreignPrIndexFile({ cwd: repoRoot })),
+              storeReadTimes: storeReadTimesOf(hostShell({ repoRoot, scriptDir: scriptsDir }), prIndexFile({ cwd: repoRoot }), foreignPrIndexFile({ cwd: repoRoot })),
             },
           },
           bridge.state,
