@@ -4,7 +4,8 @@
 
 ## Status
 
-- **State:** Active
+- **State:** Closed
+- **Actual End:** 2026-11-29
 - **Start:** 2026-11-21
 - **End:** 2026-12-04
 - **Owner:** eins78

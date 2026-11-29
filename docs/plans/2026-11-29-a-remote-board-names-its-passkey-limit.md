@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3750
@@ -14,6 +14,7 @@
 - **Started:** 2026-11-29, Jan Wloka, `bug/the-approve-button-names-its-origin`
 - **Started:** 2026-11-29, Jan Wloka, `feature/a-tailnet-board-registers-its-own-passkey`
 - **Delivered:** 2026-11-29
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -13,6 +13,7 @@
 - **Started:** 2026-11-27, Jan Wloka, `bug/a-review-run-past-its-bound-is-dead`
 - **Started:** 2026-11-27, Jan Wloka, `bug/a-held-stale-review-names-its-reason`
 - **Delivered:** 2026-11-28
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

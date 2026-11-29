@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3735
@@ -14,6 +14,7 @@
 - **Started:** 2026-11-27, Jan Wloka, `bug/a-foreign-slice-is-never-claimed-here`
 - **Started:** 2026-11-27, Jan Wloka, `bug/a-free-wait-writes-its-own-ending`
 - **Delivered:** 2026-11-28
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -14,6 +14,7 @@
 - **Started:** 2026-11-27, Jan Wloka, `bug/a-desk-reads-quiet-from-its-live-signals`
 - **Started:** 2026-11-27, Jan Wloka, `bug/fleetctl-status-asks-the-desk-quiet-reading`
 - **Delivered:** 2026-11-28
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

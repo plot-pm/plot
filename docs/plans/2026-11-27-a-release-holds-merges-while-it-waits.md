@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -15,6 +15,7 @@
 - **Started:** 2026-11-28, Jan Wloka, `bug/a-release-holds-merges-on-its-own`
 - **Started:** 2026-11-28, Jan Wloka, `bug/a-person-holds-merges-for-a-release`
 - **Delivered:** 2026-11-29
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

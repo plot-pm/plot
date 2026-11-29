@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-describes-itself
 - **Issue:** #3207, #3136, #3208
@@ -21,6 +21,7 @@
 - **Started:** 2026-11-23, Jan Wloka, `bug/the-pulse-lookup-moves-into-the-domain`
 - **Started:** 2026-11-23, Jan Wloka, `bug/a-new-failure-on-main-starts-a-repair`
 - **Delivered:** 2026-11-29
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

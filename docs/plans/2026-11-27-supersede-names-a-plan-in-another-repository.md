@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3710
@@ -14,6 +14,7 @@
 - **Started:** 2026-11-27, Jan Wloka, `feature/supersede-takes-a-foreign-successor`
 - **Started:** 2026-11-27, Jan Wloka, `feature/the-supersede-dialog-takes-a-foreign-successor`
 - **Delivered:** 2026-11-28
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 

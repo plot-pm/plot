@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3736
@@ -15,6 +15,7 @@
 - **Started:** 2026-11-27, Jan Wloka, `bug/a-release-no-sprint-names-books-its-changesets`
 - **Started:** 2026-11-27, Jan Wloka, `bug/the-release-scope-reads-the-tag-range`
 - **Delivered:** 2026-11-28
+- **Released:** 2026-11-29, v2.38.0
 
 ## Changelog
 
