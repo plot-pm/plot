@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-11-29, jwloka, plan-PR #3774 merged
 - **Started:** 2026-11-29, Jan Wloka, `bug/the-approve-button-names-its-origin`
+- **Started:** 2026-11-29, Jan Wloka, `feature/a-tailnet-board-registers-its-own-passkey`
 
 ## Changelog
 
