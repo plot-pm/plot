@@ -204,7 +204,7 @@ export interface ReleaseStatusLine {
  * @param prReading - each bound row's PR reading, by `rowId`; a missing key reads as no reading.
  * @param passkey - the registration answer, `null` while unread or where the read failed.
  * @param origin - the board page's origin; off `http://localhost:<port>` the button is disabled with
- * {@link passkeyOriginReason}'s reason before any other. Absent reads no origin.
+ * {@link passkeyOriginReason}'s reason over `passkey.port` before any other. Absent reads no origin.
  * @returns the text, the slot, the button and the other ready PRs.
  */
 export const releaseStatusLine = (
@@ -220,7 +220,7 @@ export const releaseStatusLine = (
     .sort(byVersion);
   const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
-  const away = origin === undefined ? null : passkeyOriginReason(origin);
+  const away = origin === undefined ? null : passkeyOriginReason(origin, passkey?.port);
   const button = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(slot, readingOf(slot), passkey);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;

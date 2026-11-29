@@ -24,6 +24,7 @@ import {
 } from '../src/index.js';
 import { countedSlicesByPlan } from '../src/rules/counted-slices.js';
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
@@ -243,6 +244,17 @@ describe('the release to-do line blocks delivery only where the approval can run
     expect(todo.counts['blocks-delivery']).toBe(0);
     expect(todo.counts.waits).toBe(1);
     expect(todo.header).toBe('You block nothing');
+  });
+
+  it('reads blocks false with the origin reason off localhost, and keeps today\'s answer on localhost', () => {
+    const held = { registered: true, port: 4173 };
+    const TAILNET = 'https://zio.taile33394.ts.net';
+    expect(releaseTodoEntries(all(), { 'row:release': ready }, held, TAILNET)).toEqual([{
+      id: 'release:2.35.0', label: '2.35.0', anchor: all()[0]!.anchor, blocks: false, reason: passkeyOriginReason(TAILNET, 4173),
+    }]);
+    expect(releaseTodoEntries(all(), { 'row:release': ready }, held, 'http://localhost:4173')).toEqual([{
+      id: 'release:2.35.0', label: '2.35.0', anchor: all()[0]!.anchor, blocks: true, reason: '',
+    }]);
   });
 
   it('lists a waiting release after every marker that counts', () => {

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { passkeySettings } from '../src/rules/passkey-settings.js';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
+
+const LOCAL = 'http://localhost:4173';
 
 describe('passkeySettings', () => {
   it('shows a pending line and no marker while the read is unanswered', () => {
-    const s = passkeySettings(null, 'localhost');
+    const s = passkeySettings(null, LOCAL);
     expect(s.line).toBe('Reading the registered passkey…');
     expect(s.marker).toBe(false);
     expect(s.action).toBeNull();
@@ -12,13 +15,13 @@ describe('passkeySettings', () => {
   });
 
   it('marks the gear and offers Register when no passkey is registered', () => {
-    const s = passkeySettings({ registered: false }, 'localhost');
+    const s = passkeySettings({ registered: false, port: 4173 }, LOCAL);
     expect(s).toMatchObject({ line: 'No passkey registered', action: 'Register', marker: true, credential: null, notice: null });
   });
 
   it('offers Replace with a shortened id and the local date when a passkey is registered', () => {
     const at = '2026-11-07T10:30:00.000Z';
-    const s = passkeySettings({ registered: true, credentialId: 'abcdefghijklmnopqrstuvwxyz', registeredAt: at }, 'localhost');
+    const s = passkeySettings({ registered: true, credentialId: 'abcdefghijklmnopqrstuvwxyz', registeredAt: at, port: 4173 }, LOCAL);
     expect(s.line).toBe(`Passkey registered on ${new Date(at).toLocaleString()}`);
     expect(s.action).toBe('Replace');
     expect(s.credential).toBe('abcdefghijkl…');
@@ -26,27 +29,31 @@ describe('passkeySettings', () => {
   });
 
   it('keeps a short credential id whole', () => {
-    expect(passkeySettings({ registered: true, credentialId: 'abc', registeredAt: '2026-11-07T10:30:00Z' }, 'localhost').credential).toBe('abc');
+    expect(passkeySettings({ registered: true, credentialId: 'abc', registeredAt: '2026-11-07T10:30:00Z', port: 4173 }, LOCAL).credential).toBe('abc');
   });
 
   it('shows a registered date that does not parse as given', () => {
-    expect(passkeySettings({ registered: true, credentialId: 'abc', registeredAt: 'yesterday' }, 'localhost').line).toBe('Passkey registered on yesterday');
+    expect(passkeySettings({ registered: true, credentialId: 'abc', registeredAt: 'yesterday', port: 4173 }, LOCAL).line).toBe('Passkey registered on yesterday');
   });
 
   it('names an unknown time and shows no id for a registration that carries neither', () => {
-    const s = passkeySettings({ registered: true }, 'localhost');
+    const s = passkeySettings({ registered: true, port: 4173 }, LOCAL);
     expect(s.line).toBe('Passkey registered on an unknown time');
     expect(s.credential).toBe('');
     expect(s.action).toBe('Replace');
   });
 
-  it.each([null, { registered: false }, { registered: true, credentialId: 'abc', registeredAt: '2026-11-07T10:30:00Z' }])(
-    'answers the notice and no action or marker off localhost for %j',
+  it.each([{ registered: false, port: 4173 }, { registered: true, credentialId: 'abc', registeredAt: '2026-11-07T10:30:00Z', port: 4173 }])(
+    'answers passkeyOriginReason as the notice and no action or marker off localhost for %j',
     (held) => {
-      const s = passkeySettings(held, '192.168.1.5');
-      expect(s.notice).toContain('192.168.1.5');
+      const s = passkeySettings(held, 'https://zio.taile33394.ts.net');
+      expect(s.notice).toBe(passkeyOriginReason('https://zio.taile33394.ts.net', 4173));
       expect(s.action).toBeNull();
       expect(s.marker).toBe(false);
     },
   );
+
+  it('reads an answer with no port as not local', () => {
+    expect(passkeySettings({ registered: false }, LOCAL).notice).toBe(passkeyOriginReason(LOCAL, undefined));
+  });
 });
