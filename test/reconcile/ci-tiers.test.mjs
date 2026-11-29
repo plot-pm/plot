@@ -2,8 +2,8 @@
 // on the tier before it.
 //
 // `ci.yml` has `select` (tier 0), `gates` (tier 1: the static steps), the
-// tier-2 jobs (`checks`, `corpus`, `helper-contracts`, `board-integration`,
-// `macos-shell-contract`) and the process census (tier 3: `census-head` and
+// tier-2 jobs (`checks`, `corpus`, `helper-contracts-1`, `helper-contracts-2`,
+// `board-integration`, `macos-shell-contract`) and the process census (tier 3: `census-head` and
 // `census-base` in parallel, `census-compare` after both). A failed `gates`
 // skips every job still waiting only when each of them says
 // `needs: [..., gates]` and tests `needs.gates.result == 'success'`; a job
@@ -23,7 +23,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CI = fs.readFileSync(path.join(here, '..', '..', '.github', 'workflows', 'ci.yml'), 'utf8');
 
-const TIER_2 = ['checks', 'corpus', 'helper-contracts', 'board-integration', 'macos-shell-contract'];
+const TIER_2 = ['checks', 'corpus', 'helper-contracts-1', 'helper-contracts-2', 'board-integration', 'macos-shell-contract'];
 const TIER_3 = ['census-head', 'census-base', 'census-compare'];
 const GATES_CAP_MINUTES = 4;
 

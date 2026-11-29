@@ -6,8 +6,8 @@
 // The artifact is then copied to skills/plot/scripts/board/board-server.mjs so
 // the plot plugin ships a runnable, dependency-free board with no install step.
 // This copy is what the release pipeline commits and CI diffs for freshness.
-import esbuild from 'esbuild';
-import fs from 'node:fs';
+import esbuildApi from 'esbuild';
+import nodeFs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pruneStaleVendoredHelpers } from './vendored-helpers.mjs';
@@ -29,6 +29,58 @@ import {
 } from '../fleet/build.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '../..');
+
+// THE INPUTS OF EACH SHIPPED BUNDLE, read from esbuild's metafile. Every
+// `esbuild.build` call below goes through `recordedBuild`, which asks for the
+// metafile and keeps the repository-relative source files esbuild bundled for
+// that `outfile`; every `fs.copyFileSync` records which output reached which
+// shipped path. `writeBundleInputs` joins the two after the last build into
+// `dist/bundle-inputs.json`, which the test selection in
+// `packages/domain/src/rules/local-checks.ts` reads: a changed path selects the
+// tests naming every bundle that holds it. A bundle this file only copies, such
+// as a fleet artifact, has no build here and gets no row.
+const builtInputs = new Map();
+const copiedFrom = new Map();
+const repoRelative = (file) => path.relative(repoRoot, file).split(path.sep).join('/');
+const recordedBuild = async (options) => {
+  const result = await esbuildApi.build({ ...options, metafile: true });
+  if (options.outfile) {
+    const cwd = options.absWorkingDir ?? process.cwd();
+    const inputs = Object.keys(result.metafile.inputs)
+      .filter((key) => !/^[a-z-]+:/.test(key))
+      .map((key) => repoRelative(path.resolve(cwd, key)))
+      .filter((file) => !file.startsWith('../') && !file.split('/').includes('node_modules'));
+    builtInputs.set(path.resolve(options.outfile), [...new Set(inputs)].sort());
+  }
+  return result;
+};
+const esbuild = { ...esbuildApi, build: recordedBuild };
+const fs = {
+  ...nodeFs,
+  copyFileSync: (from, to, mode) => {
+    nodeFs.copyFileSync(from, to, mode);
+    copiedFrom.set(path.resolve(to), path.resolve(from));
+  },
+};
+const bundleInputsFile = path.join(here, 'dist/bundle-inputs.json');
+const writeBundleInputs = () => {
+  const rows = [...copiedFrom]
+    .filter(([, from]) => builtInputs.has(from))
+    .map(([to, from]) => ({ shipped: repoRelative(to), inputs: builtInputs.get(from) }))
+    .sort((a, b) => (a.shipped < b.shipped ? -1 : a.shipped > b.shipped ? 1 : 0));
+  const empty = rows.filter((row) => row.inputs.length === 0).map((row) => row.shipped);
+  if (rows.length === 0 || empty.length > 0) {
+    console.error(
+      rows.length === 0
+        ? 'No shipped bundle has a recorded build — the bundle input map is blind.'
+        : `A built bundle lists no repository source in its metafile: ${empty.join(', ')}`,
+    );
+    console.error('The test selection reads dist/bundle-inputs.json; a row with no inputs selects nothing. Fix the build, not the map.');
+    process.exit(1);
+  }
+  nodeFs.writeFileSync(bundleInputsFile, `${JSON.stringify(rows, null, 2)}\n`);
+};
 const clientHtml = path.join(here, 'dist/client/index.html');
 if (!fs.existsSync(clientHtml)) {
   console.error('Missing dist/client/index.html — run `pnpm run build:client` first.');
@@ -91,6 +143,23 @@ const BUNDLES_HEADER = `/**
 export const BOARD_ARTIFACT_PATHS: readonly string[] = [
 `;
 
+// The prose before the entry pairs in the generated module.
+const ENTRIES_HEADER = `
+/** One shipped bundle and the source file its esbuild call names as entry, both relative to the repository root. */
+export interface BoardBundleEntry {
+  readonly entry: string;
+  readonly shipped: string;
+}
+
+/**
+ * The entry source of each shipped bundle that \`build.mjs\` builds, sorted by
+ * the shipped path. A bundle the build only copies has no pair. The CI and
+ * local test selection reads it: a changed entry source selects the tests that
+ * name its bundle's basename.
+ */
+export const BOARD_BUNDLE_ENTRIES: readonly BoardBundleEntry[] = [
+`;
+
 // THE BUNDLE SET, DERIVED FROM THIS FILE AND WRITTEN FOR THE CONTRACT TO IMPORT.
 //
 // FIRST, before any esbuild call, because the contract it feeds is bundled INTO
@@ -134,7 +203,38 @@ const generatedBundles = path.join(here, 'src/contract/bundles.generated.ts');
     console.error('Finding none means the build changed shape. Fix the derivation, not this file.');
     process.exit(1);
   }
-  const generated = `${BUNDLES_HEADER}${emitted.map((b) => `  '${b}',\n`).join('')}];\n`;
+  // THE ENTRY EACH BUNDLE IS BUILT FROM, read from the same text. An esbuild
+  // call names its entry source and an `outfile` variable; a copy names that
+  // variable and a shipped binding; the binding names the shipped path. A
+  // shipped bundle this build only copies, such as a fleet artifact, has no
+  // esbuild call here and gets no pair. The selection in
+  // `packages/domain/src/rules/local-checks.ts` reads the pairs, so a change to
+  // an entry source selects the tests that name its bundle.
+  const shippedBy = new Map(
+    [...source.matchAll(/const (shipped[A-Za-z]*) = path\.join\(\s*here,\s*'\.\.\/\.\.\/([^']*)',?\s*\)/g)].map((m) => [m[1], m[2]]),
+  );
+  const entryBy = new Map(
+    [...source.matchAll(/entryPoints:\s*\[\s*path\.join\(\s*here,\s*'(src\/[^']*)'\s*\)\s*\],(?:(?!entryPoints)[^])*?outfile:\s*([A-Za-z]\w*)/g)]
+      .map((m) => [m[2], `packages/board/${m[1]}`]),
+  );
+  const pairs = [
+    ...new Map(
+      [...source.matchAll(/fs\.copyFileSync\(\s*([A-Za-z]\w*),\s*(shipped[A-Za-z]*)\s*\)/g)]
+        .filter((m) => entryBy.has(m[1]) && shippedBy.has(m[2]))
+        .map((m) => [shippedBy.get(m[2]), { entry: entryBy.get(m[1]), shipped: shippedBy.get(m[2]) }]),
+    ).values(),
+  ].sort((a, b) => (a.shipped < b.shipped ? -1 : a.shipped > b.shipped ? 1 : 0));
+  if (pairs.length === 0) {
+    console.error('No bundle entry found in build.mjs — the entry derivation is blind.');
+    console.error('It pairs an esbuild entry source with the shipped binding its `outfile` is copied to.');
+    console.error('Finding none means the build changed shape. Fix the derivation, not this file.');
+    process.exit(1);
+  }
+  const generated =
+    `${BUNDLES_HEADER}${emitted.map((b) => `  '${b}',\n`).join('')}];\n` +
+    ENTRIES_HEADER +
+    pairs.map((p) => `  { entry: '${p.entry}', shipped: '${p.shipped}' },\n`).join('') +
+    '];\n';
   // Written only when it would CHANGE. `node --watch` serves the board during
   // development and restarts on any write under `src/`, so an unconditional
   // rewrite of a file inside the watched tree makes every build restart the
@@ -1222,8 +1322,9 @@ fs.chmodSync(shippedAgentSettings, 0o755);
 // free agent whose command does not run the loop.
 //
 // Its own bundle for the reason the ones above give: plot-ask.mjs runs the
-// fleet scan to answer anything. This asks startCommand, spawns nothing and
-// opens nothing — the command arrives on stdin. It runs once per agent start,
+// fleet scan to answer anything. This asks startCommand and spawns nothing;
+// it reads the charter and the prompt file's existence, and the command
+// arrives on stdin. It runs once per agent start,
 // which the cost rule permits.
 const startCommandArtifact = path.join(here, 'dist/plot-start-command.mjs');
 // ONE LINE, for the bundle-set derivation's reason above.
@@ -1239,6 +1340,9 @@ await esbuild.build({
   minify: true,
   legalComments: 'none',
   banner: { js: '#!/usr/bin/env node' },
+  // It imports the fleet's prompt entry for its charter reader, whose own run
+  // block would otherwise match this bundle's argv[1].
+  define: { PLOT_EMBEDDED: 'true' },
 });
 
 fs.copyFileSync(startCommandArtifact, shippedStartCommand);
@@ -1797,6 +1901,9 @@ await esbuild.build({
   minify: true,
   legalComments: 'none',
   banner: { js: '#!/usr/bin/env node' },
+  // It imports the fleet's prompt entry for its resolver, whose own run block
+  // would otherwise match this bundle's argv[1].
+  define: { PLOT_EMBEDDED: 'true' },
 });
 
 fs.copyFileSync(writeProbeArtifact, shippedWriteProbe);
@@ -1970,6 +2077,26 @@ await esbuild.build({
 
 fs.copyFileSync(releasedLabelsArtifact, shippedReleasedLabels);
 fs.chmodSync(shippedReleasedLabels, 0o755);
+
+// The release-unbooked reading — reconcile section 6's docs/infra arm, an
+// operator-command entry like plot-released-labels.mjs above.
+const releaseUnbookedArtifact = path.join(here, 'dist/plot-release-unbooked.mjs');
+const shippedReleaseUnbooked = path.join(here, '../../skills/plot/scripts/board/plot-release-unbooked.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/release-unbooked.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: releaseUnbookedArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(releaseUnbookedArtifact, shippedReleaseUnbooked);
+fs.chmodSync(shippedReleaseUnbooked, 0o755);
 
 // The review-finding ticket triage — an operator-command entry like
 // plot-released-labels.mjs above, with no `.sh` launcher.
@@ -2270,3 +2397,6 @@ console.log(`Built plot-state-sync.mjs (${stateSyncKb} KB) → skills/plot/scrip
 console.log(`Built plot-record-ref.mjs (${recordRefKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-write-probe.mjs (${writeProbeKb} KB) → skills/plot/scripts/board/`);
 console.log(`Vendored ${vendoredScripts.join(', ')} → package root (npm standalone)`);
+
+writeBundleInputs();
+console.log(`Wrote ${path.relative(here, bundleInputsFile)} (the inputs of each shipped bundle)`);

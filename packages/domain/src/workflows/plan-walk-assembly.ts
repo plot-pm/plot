@@ -8,7 +8,10 @@ import type { PlanRecord } from '../ports/plan-store.js';
 import type { BranchReading, BranchStageReadings, PrDetail } from './plan-walk-branches.js';
 import type { DeskReading, DeskStageReadings } from './plan-walk-desks.js';
 import type { Estate } from './plan-walk-estate.js';
-import { planIsFinished } from '../rules/plan-names-branch.js';
+import type { BbThrottleCause } from '../rules/bb-ledger.js';
+import { pulseOmitsPlan } from '../rules/pulse-omits-plan.js';
+import type { SpikeUnlicensed } from '../rules/spike.js';
+import { spikeCardState } from '../rules/spike-confirm.js';
 
 /** The wire key the shell scan still emits for the per-plan slice list; the name belongs to that foreign process. */
 const WAVES_KEY = 'waves';
@@ -82,6 +85,12 @@ export interface AssembledBranch {
   changedPaths: readonly string[];
   /** Commits on the local branch its remote ref does not hold, read from refs. */
   localAhead: number;
+  /** The repository the plan places the branch in, where that is not this one; `''` otherwise. */
+  foreignRepo: string;
+  /** Each prerequisite the plan places in another repository, mapped to that repository. */
+  waitsForeign: Readonly<Record<string, string>>;
+  /** The read time of a stored answer the host could not refresh, as {@link BranchReading.readingAge}; absent otherwise. */
+  readingAge?: string;
 }
 
 /** One slice with its verdict. */
@@ -112,6 +121,8 @@ export interface AssembledPlan {
   slices: readonly AssembledSlice[];
   /** Branch-section items that name a branch no claim grammar reads, verbatim from the plan record. */
   unreadBranchItems: PlanRecord['unreadBranchItems'];
+  /** Why a Design plan's `Spike approved:` record licenses no branch; null for a licensed record, a plan not in Design, or a plan with no single spike. */
+  spikeUnlicensed: SpikeUnlicensed | null;
 }
 
 /** Everything the walk decided. */
@@ -297,8 +308,7 @@ export const planWalkAssembler = (estate: Estate, input: AssemblyInput): PlanWal
   };
 
   const add: PlanWalkAssembler['add'] = (record, readingOf, deskOf) => {
-    if (planIsFinished(record.phase)) return answered(null);
-    if (record.phase === 'delivered' && (record.type === 'docs' || record.type === 'infra')) return answered(null);
+    if (pulseOmitsPlan(record.phase, record.type)) return answered(null);
     summary.plans += 1;
 
     const lines = record.slices.flatMap((slice, sliceIndex) => slice.branches.map((line) => ({ slice, sliceIndex, line })));
@@ -313,7 +323,10 @@ export const planWalkAssembler = (estate: Estate, input: AssemblyInput): PlanWal
       return branchState({ ...f!.readings, waits });
     });
 
-    const candidate = record.phase === 'approved' && lines.every(({ line }, i) => line.deferred || states[i] === 'merged');
+    // A FOREIGN BRANCH READS `merged` ONLY ON A MERGE ITS OWN HOST ANSWERED
+    // (`branchState`), so it settles its slice as any merged branch does.
+    const candidate = record.phase === 'approved'
+      && lines.every(({ line }, i) => line.deferred || states[i] === 'merged');
     const degraded: string[][] = record.slices.map(() => []);
     const outstandingPerSlice = record.slices.map((_slice, s) => {
       const own = lines.flatMap((l, i) => (l.sliceIndex === s ? [i] : []));
@@ -353,13 +366,18 @@ export const planWalkAssembler = (estate: Estate, input: AssemblyInput): PlanWal
           waitsOn: l.line.waitsOn,
           claimed: l.line.claimed,
           claimable: isFree,
-          hostConfirmed: candidate && f.readings.pr === 'MERGED',
+          hostConfirmed: candidate && (f.readings.pr === 'MERGED' || f.readings.foreignPr === 'MERGED'),
           subjectIgnored: f.subjectPredatesPlan === true,
           bySubject: f.readings.mergeSubjectFound,
           desk: deskReading,
           refHeld: f.readings.refTip !== null,
           changedPaths: f.changedPaths,
           localAhead: f.localAhead ?? 0,
+          foreignRepo: f.readings.foreignRepo ?? '',
+          waitsForeign: Object.fromEntries(
+            f.readings.waits.flatMap((w) => (w.foreignRepo === undefined ? [] : [[w.branch, w.foreignRepo] as const])),
+          ),
+          ...(f.readingAge === undefined ? {} : { readingAge: f.readingAge }),
         };
         if (state === 'waiting') summary.waiting += 1;
         if (state === 'blocked') summary.prereqMissing += 1;
@@ -381,6 +399,9 @@ export const planWalkAssembler = (estate: Estate, input: AssemblyInput): PlanWal
       tracer: record.tracer === true,
       slices,
       unreadBranchItems: record.unreadBranchItems,
+      spikeUnlicensed: spikeCardState({
+        state: record.phase.toLowerCase(), slices: record.slices, spikeApproved: record.spikeApprovedRaw,
+      })?.reason ?? null,
     };
     plans.push(assembledPlan);
     return answered(assembledPlan);
@@ -400,7 +421,9 @@ export const outlookReadings = (assembly: Assembly): SliceOutlookReading[] =>
   assembly.plans.flatMap((plan) =>
     plan.slices.map((slice) => ({
       verdict: slice.verdict,
-      branches: slice.branches.map((b) => ({ name: b.branch, state: b.state })),
+      // A foreign branch is never work for this repository's worker, whatever
+      // its own host could say: an `unknown` one counts as taken, as `foreign` does.
+      branches: slice.branches.map((b) => ({ name: b.branch, state: b.foreignRepo !== '' && b.state === 'unknown' ? 'foreign' : b.state })),
     })),
   );
 
@@ -469,6 +492,8 @@ export interface FleetReadingHeader {
   planDir: string;
   /** The host word the summary carries. */
   host: string;
+  /** The cause of a `throttled` host word, carried as `summary.hostCause`; absent elsewhere. */
+  hostCause?: BbThrottleCause;
   /** The merge-detection word the summary carries. */
   mergeDetect: string;
   /** The wall clock in epoch seconds, for `changed_at`. */
@@ -491,6 +516,9 @@ const branchRow = (
   const row: Record<string, unknown> = { branch: b.branch, state: b.state, own_state: b.ownState, deferred: b.deferred };
   if (b.state === 'merged' && b.bySubject && !b.hostConfirmed) row.evidence = 'subject';
   if (b.subjectIgnored) row.subjectIgnored = 'predates-plan';
+  if (b.foreignRepo !== '') row.foreign_repo = b.foreignRepo;
+  if (Object.keys(b.waitsForeign).length > 0) row.waits_foreign = b.waitsForeign;
+  if (b.readingAge !== undefined) row.reading_age = b.readingAge;
   return {
     ...row,
     deferred_reason: b.deferredReason,
@@ -542,6 +570,7 @@ export const planRow = (
   phase: plan.phase,
   ...(plan.tracer ? { tracer: true } : {}),
   unreadBranchItems: plan.unreadBranchItems,
+  ...(plan.spikeUnlicensed !== null ? { spikeUnlicensed: plan.spikeUnlicensed } : {}),
   [WAVES_KEY]: plan.slices.map((slice) => ({
     name: slice.name,
     verdict: slice.verdict,
@@ -590,5 +619,6 @@ export const fleetReading = (
     prereq_missing: assembly.summary.prereqMissing,
     merge_detect: header.mergeDetect,
     host: header.host,
+    ...(header.host === 'throttled' && header.hostCause !== undefined ? { hostCause: header.hostCause } : {}),
   },
 });

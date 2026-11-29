@@ -244,7 +244,7 @@ export function App() {
   useEffect(() => {
     void readRegistration().then(setPasskey);
   }, []);
-  const gearMarked = passkeySettings(passkey, location.hostname).marker;
+  const gearMarked = passkeySettings(passkey, location.origin).marker;
   const writeShowReleased = useCallback((next: boolean) => {
     setShowReleased(next);
     const url = new URL(location.href);
@@ -1531,6 +1531,8 @@ export function App() {
               // board lands, which `spawnerStatus` reads as "unknown".
               spawnContract={board?.spawnContract}
               passkey={passkey}
+              lastRelease={board?.lastRelease ?? null}
+              releaseHold={board?.releaseHold}
             />
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>

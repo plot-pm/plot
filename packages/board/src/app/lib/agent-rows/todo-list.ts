@@ -11,19 +11,21 @@ import type { DeliveryView } from './delivery-view.js';
  * @param cards - the release cards.
  * @param rows - the bound rows by `rowId` (`releaseCardsOf`'s `rows`).
  * @param held - the passkey registration answer, `null` while unread.
+ * @param origin - the board page's origin; absent reads no origin.
  * @returns `releaseTodoEntries` of the cards.
  */
 export const releaseTodoEntriesOf = (
   cards: readonly ReleaseCardView[],
   rows: Readonly<Record<string, AgentRow>>,
   held: PasskeyRegistration | null,
+  origin?: string,
 ): ReleaseTodoEntry[] => {
   const prs: Record<string, ReleasePrReading> = {};
   for (const [id, row] of Object.entries(rows)) {
     const reading = releaseReadingOf(row.pr);
     if (reading !== null) prs[id] = reading;
   }
-  return releaseTodoEntries(cards, prs, held);
+  return releaseTodoEntries(cards, prs, held, origin);
 };
 
 /** The to-do list the Delivery tab renders: the domain's list over the same items the You section renders, and one line per release card a release row binds. */

@@ -162,9 +162,7 @@ platform() { case "$(uname -s)" in
 # a consumer with no `.nvmrc` got an empty pin and refusal 2 was skipped
 # without a word — the one refusal that keeps a wrong node out of a unit.
 pinned_major() {
-  local v
-  v=$(tr -d ' \tv\n' < "$plot_nvmrc" 2>/dev/null)
-  printf '%s' "${v%%.*}"
+  tr -d ' \tv\n' < "$plot_nvmrc" 2>/dev/null | cut -d. -f1
 }
 
 # Is the label loaded? Answered by the init system, never by a pidfile: a
@@ -910,6 +908,9 @@ if [ "$mode" = "status" ]; then
   # bundle, so a desk the two readers see differently prints both and
   # `differs`. A missing bundle prints no board state.
   board_states=$(PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-ask.mjs" desk-states "$wt_root"/"$wt_prefix"* 2>/dev/null)
+  # HOW LONG QUIET is the domain's newest live signal (`deskQuietSeconds`), the
+  # board's reading. An empty field or a failed call prints no quiet, never 0.
+  desk_quiet=$(PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-ask.mjs" desk-quiet "$wt_root"/"$wt_prefix"* 2>/dev/null) || desk_quiet=""
   for wt in "$wt_root"/"$wt_prefix"*; do
     [ -d "$wt" ] || continue
     # A DETACHED DESK IS NAMED RATHER THAN BLANK. `--start` cuts a free agent's
@@ -923,19 +924,7 @@ if [ "$mode" = "status" ]; then
     board=$(printf '%s\n' "$board_states" | awk -F '\t' -v w="$wt" -v s="$st" '$1 == w { printf "  board: %s%s", $2, ($2 == s ? "" : " (differs)") }')
     if [ "$st" = "running" ]; then
       n_run=$((n_run + 1))
-      # HOW LONG IDLE reads the log's mtime, not the process's start time. A
-      # worker alive for six hours mid-prompt is not idle; one whose log has
-      # not moved in six hours is exactly what a person wants named.
-      quiet=""
-      if [ -f "$wt/.plot-worker.log" ]; then
-        now=$(date +%s)
-        # GNU FIRST, as at the log reading above: GNU `stat -f` is a
-        # filesystem report that succeeds, so asking BSD's form first hands
-        # its text to the arithmetic below.
-        touched=$(stat -c %Y "$wt/.plot-worker.log" 2>/dev/null || stat -f %m "$wt/.plot-worker.log" 2>/dev/null || echo "$now")
-        case "$touched" in (''|*[!0-9]*) touched=$now ;; esac
-        quiet=" — quiet $((now - touched))s"
-      fi
+      quiet=$(printf '%s\n' "$desk_quiet" | awk -F '\t' -v w="$wt" '$1 == w && $2 ~ /^[0-9]+$/ { printf " — quiet %ss", $2 }')
       # A WAITING AGENT IS NAMED AS WAITING, because `quiet 2400s` on a worker
       # that is doing exactly what it should reads as a worker that stopped.
       # The loop writes `.plot-worker.limited` while it waits out a usage
@@ -1099,7 +1088,7 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # `--restart` asks with the `stop` verb: `start` refuses a unit that is loaded
   # whatever it serves, and a restart's unit is loaded by definition. `stop`
   # proceeds for `this` and refuses `another` and `unknown`.
-  ! old_label_refuses "${mode/restart/stop}" || exit 1
+  ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
   [ "$LABEL" = com.plot-pm.fleetd ] || { ! LABEL=com.plot-pm.fleetd UNIT_NAME=plot-fleetd old_label_refuses start-default || exit 1; }
 
   # REFUSAL 5 — the worker command cannot write. One `-p` run of the project's
@@ -1117,7 +1106,13 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # `--restart` refuses an unloaded unit here, after the refusals it shares
   # with `--start` and before the probe, and a dry run stops here with the
   # unit, the pid and the commit (`restartPlan`).
-  [ "$mode" = start ] || node "$script_dir/board/plot-fleetctl-start.mjs" restart "$LABEL" "$plat" "$(supervisor_loaded && echo loaded)" "$(supervisor_pid)" "$(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null)" "$dry_run" "$agents" "${PLOT_UNATTENDED:-0}" || exit 1
+  # THE COMMIT IS THE UNIT'S BUNDLE CHECKOUT'S, read from the loaded job's argv
+  # rather than `$repo_root` or `$plot_root` (#3367). The ceiling stops git at
+  # the checkout's parent, so a plugin directory with no `.git` answers empty
+  # and the report prints `unknown`; the trailing `/.` keeps an unread bundle
+  # path from naming the current directory.
+  unit_bundle=$(supervisor_bundle_path)
+  [ "$mode" = start ] || node "$script_dir/board/plot-fleetctl-start.mjs" restart "$LABEL" "$plat" "$(supervisor_loaded && echo loaded)" "$(supervisor_pid)" "$(GIT_CEILING_DIRECTORIES="${unit_bundle%/*/skills/plot/scripts/board/*}" git -C "${unit_bundle%/skills/plot/scripts/board/*}/." rev-parse --short HEAD 2>/dev/null)" "$dry_run" "$agents" "${PLOT_UNATTENDED:-0}" || exit 1
   [ "$mode" = start ] || [ "$dry_run" = 0 ] || { [ "$agents" = 0 ] || agents_pass; exit 0; }
   if [ "$dry_run" = 1 ]; then
     printf "state: %s\nwould fill and load %s (%s)\n  node:      %s (major %s, pinned %s)\n  harness:   %s (on the unit's PATH after node's directory: %s)\n  fleetd:    %s\n  repo:      %s\nwould probe: node %s/board/plot-write-probe.mjs '%s'\nwould then start agents: plot-dispatch.sh --start %s\n" "$(fleet_install_state)" "$LABEL" "$plat" "$node_bin" "$have" "$want" "$harness_bin" "$harness_dir" "$fleetd" "$repo_root" "$script_dir" "$("$script_dir/plot-config.sh" get "Worker command" "" 2>/dev/null)" "${start_count:-(default)}"
@@ -1138,7 +1133,7 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
     $reload || exec node "$script_dir/board/plot-fleetctl-start.mjs" reload-failed "$LABEL" "$?" "$reload" "$(read_cmd)"
     pid_unchanged() { new_pid=$(supervisor_pid); [ "${new_pid:-$old_pid}" = "$old_pid" ]; }
     poll_while pid_unchanged
-    node "$script_dir/board/plot-fleetctl-start.mjs" restarted "$LABEL" "$old_pid" "$new_pid" "$(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null)" "$wait_bound" "$(read_cmd)" || exit 1
+    node "$script_dir/board/plot-fleetctl-start.mjs" restarted "$LABEL" "$old_pid" "$new_pid" "$(GIT_CEILING_DIRECTORIES="${unit_bundle%/*/skills/plot/scripts/board/*}" git -C "${unit_bundle%/skills/plot/scripts/board/*}/." rev-parse --short HEAD 2>/dev/null)" "$wait_bound" "$(read_cmd)" || exit 1
     [ "$agents" = 0 ] || agents_pass
     exit 0
   fi

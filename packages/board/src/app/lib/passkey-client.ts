@@ -16,10 +16,11 @@ export const post = async (url: string, body: unknown): Promise<{ status: number
   return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 };
 
-/** Reads `GET /api/passkey`; answers `null` where the read fails. */
+/** Reads `GET /api/passkey` for the page's own origin; answers `null` where the read fails. */
 export const readRegistration = async (): Promise<PasskeyRegistration | null> => {
   try {
-    const res = await fetch('/api/passkey', { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
+    const origin = typeof location === 'undefined' ? '' : location.origin;
+    const res = await fetch(`/api/passkey?origin=${encodeURIComponent(origin)}`, { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
     return (await res.json()) as PasskeyRegistration;
   } catch {
     return null;
@@ -34,17 +35,31 @@ export const challenge = async (what: Record<string, unknown>): Promise<IssuedCh
 };
 
 /**
- * Registers a platform passkey, or replaces the registered one.
+ * Asks `POST /api/passkey/enrol` for the enrolment code of one declared origin.
  *
- * @param replacing - whether a passkey is registered; replacing it needs an assertion from it first.
+ * @param origin - the declared origin the code lets register.
+ * @returns the sentence to show the operator, naming the code where one was issued.
+ */
+export const issueEnrolment = async (origin: string): Promise<string> => {
+  const got = await post('/api/passkey/enrol', { origin });
+  if (got.status !== 200) return refusalWording(String(got.body.reason ?? ''), String(got.body.detail ?? ''));
+  return `Enrolment code for ${origin}, single use, valid ${Number(got.body.expiresInMs) / 1000} s: ${String(got.body.code)}`;
+};
+
+/**
+ * Registers a platform passkey for the page's origin, or replaces the one registered there.
+ *
+ * @param held - the registration answer for the page's origin; `registered` means replacing, which needs
+ * an assertion from the registered credential first, and `rpId` is the relying party the credential binds to.
+ * @param enrolment - the enrolment code a declared origin needs; ignored on `http://localhost:<port>`.
  * @returns the sentence to show the operator.
  */
-export const registerPasskey = async (replacing: boolean): Promise<string> => {
-  const replace = replacing ? await assertWith(await challenge({ action: 'passkey-replace' })) : undefined;
+export const registerPasskey = async (held: PasskeyRegistration, enrolment?: string): Promise<string> => {
+  const replace = held.registered ? await assertWith(await challenge({ action: 'passkey-replace' })) : undefined;
   const created = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { id: 'localhost', name: 'Plot board' },
+      rp: { id: held.rpId ?? 'localhost', name: 'Plot board' },
       user: { id: new TextEncoder().encode('plot-board'), name: 'plot', displayName: 'Plot board' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
@@ -59,6 +74,7 @@ export const registerPasskey = async (replacing: boolean): Promise<string> => {
     publicKey: b64url(key.publicKey),
     alg: key.alg,
     assertion: replace,
+    enrolment: enrolment === '' ? undefined : enrolment?.trim(),
   });
   return done.status === 200 ? 'Passkey registered.' : refusalWording(String(done.body.reason ?? ''), String(done.body.detail ?? ''));
 };
