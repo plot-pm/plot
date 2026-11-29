@@ -86,7 +86,7 @@ const shownHeader = (r: SectionSummaryReadings) => {
     you: {
       counts: you.counts,
       ages: agesOf('you'),
-      releases: releaseTodoEntriesOf(r.releases ?? [], r.releaseRows ?? {}, r.passkey ?? null),
+      releases: releaseTodoEntriesOf(r.releases ?? [], r.releaseRows ?? {}, r.passkey ?? null, r.origin),
       ticketNote: issueNote(r.fleet),
     },
     work: { groups: section('work-items')?.groups.map((g) => ({ key: g.key, count: g.count })) ?? [], ages: agesOf('work-items') },

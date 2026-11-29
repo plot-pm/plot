@@ -179,7 +179,7 @@ describe('the hold texts and buttons', () => {
   const none = releasePersonHold([releaseRow()], null, 'main', T + 1, WAIT);
   const LOCAL = 'http://localhost:4173';
   const buttons = (over: { origin?: string; rows?: PrIndexRow[]; record?: ReturnType<typeof hold> | null } = {}) =>
-    releaseHoldButton(over.origin ?? LOCAL, releaseHoldView(over.rows ?? [releaseRow()], over.record ?? null, 'main', T + 1, WAIT, null));
+    releaseHoldButton(over.origin ?? LOCAL, releaseHoldView(over.rows ?? [releaseRow()], over.record ?? null, 'main', T + 1, WAIT, null), 4173);
 
   it('shows the Waiting on you line and the release row line', () => {
     expect(releaseHoldWaitingLine(held)).toBe('release #3719 holds merges until 21:31 UTC');
@@ -192,13 +192,26 @@ describe('the hold texts and buttons', () => {
     expect(buttons()).toEqual({ state: 'enabled', reason: 'holds every merge into the default branch while you approve' });
   });
 
-  it('disables the hold off localhost and names the local board', () => {
-    const reason = 'the passkey works only on http://localhost:4173: open the local board at http://localhost:4173';
-    expect(passkeyOriginReason('http://zio.tailnet.ts.net:4173')).toBe(reason);
-    expect(passkeyOriginReason('http://127.0.0.1:4173')).toBe(reason);
-    expect(passkeyOriginReason(LOCAL)).toBeNull();
-    expect(buttons({ origin: 'http://zio.tailnet.ts.net:4173' })).toEqual({ state: 'disabled', reason });
-    expect(passkeyOriginReason('https://board.example')).toContain('http://localhost:<port>');
+  it('disables the hold off localhost and names the local board and the tunnel at the payload port', () => {
+    const TAILNET = 'https://zio.taile33394.ts.net';
+    const reason = passkeyOriginReason(TAILNET, 4173);
+    expect(reason).toContain('http://localhost:4173');
+    expect(reason).toContain('ssh -L 4173:localhost:4173');
+    expect(reason).not.toContain('<port>');
+    expect(passkeyOriginReason('http://127.0.0.1:4173', 4173)).toBe(reason);
+    expect(passkeyOriginReason('http://localhost:5000', 4173)).toBe(reason);
+    expect(buttons({ origin: TAILNET })).toEqual({ state: 'disabled', reason });
+  });
+
+  it('keeps today\'s answer on http://localhost:<port>', () => {
+    expect(passkeyOriginReason(LOCAL, 4173)).toBeNull();
+    expect(buttons().state).toBe('enabled');
+  });
+
+  it('reads an unread port or origin as not local', () => {
+    expect(passkeyOriginReason(LOCAL, undefined)).toContain('has not answered its port');
+    expect(passkeyOriginReason(undefined, 4173)).toContain('ssh -L 4173:localhost:4173');
+    expect(releaseHoldButton(LOCAL, releaseHoldView([releaseRow()], null, 'main', T + 1, WAIT, null), undefined).state).toBe('disabled');
   });
 
   it('disables the hold with its reason', () => {
@@ -226,7 +239,7 @@ describe('the hold texts and buttons', () => {
   });
 
   it('disables the hold while the payload carries no view', () => {
-    expect(releaseHoldButton(LOCAL, null)).toEqual({ state: 'disabled', reason: 'the board has not read the release hold yet' });
+    expect(releaseHoldButton(LOCAL, null, 4173)).toEqual({ state: 'disabled', reason: 'the board has not read the release hold yet' });
   });
 
   it('names the open PRs into the default branch the hold holds, the release PR excluded', () => {

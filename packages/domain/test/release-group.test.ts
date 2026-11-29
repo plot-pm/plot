@@ -19,6 +19,7 @@ import {
 } from '../src/index.js';
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
 import { compareSemver } from '../src/entities/version.js';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
@@ -112,14 +113,25 @@ describe('releaseGroup scope', () => {
     expect(line.text).toBe('no release PR carries 2.36.0');
   });
 
-  it('disables Approve release off localhost with the passkey reason, and keeps the ready line', () => {
+  it('disables Approve release off localhost with the passkey reason at the payload port, and keeps the ready line', () => {
     const one = groupOf([], rows, 'release');
-    const local = releaseStatusLine(one, { 'row:37': ready }, { registered: true }, 'http://localhost:4173');
-    const away = releaseStatusLine(one, { 'row:37': ready }, { registered: true }, 'http://zio.tailnet.ts.net:4173');
-    const reason = 'the passkey works only on http://localhost:4173: open the local board at http://localhost:4173';
-    expect(local.button).toEqual(releaseStatusLine(one, { 'row:37': ready }, { registered: true }).button);
+    const held = { registered: true, port: 4173 };
+    const local = releaseStatusLine(one, { 'row:37': ready }, held, 'http://localhost:4173');
+    const away = releaseStatusLine(one, { 'row:37': ready }, held, 'https://zio.taile33394.ts.net');
+    const reason = passkeyOriginReason('https://zio.taile33394.ts.net', 4173)!;
+    expect(reason).toContain('http://localhost:4173');
+    expect(reason).toContain('ssh -L 4173:localhost:4173');
+    expect(reason).not.toContain('<port>');
+    expect(local.button).toEqual(releaseStatusLine(one, { 'row:37': ready }, held).button);
+    expect(local.button.state).toBe('enabled');
     expect(away.button).toEqual({ state: 'disabled', reason });
     expect(away.text).toBe(`Release PR #${away.slot.pr} ready · ${reason}`);
+  });
+
+  it('keeps the pending reason off localhost while the passkey answer is unread', () => {
+    const one = groupOf([], rows, 'release');
+    const away = releaseStatusLine(one, { 'row:37': ready }, null, 'https://zio.taile33394.ts.net');
+    expect(away.button).toEqual({ state: 'disabled', reason: APPROVE_PENDING });
   });
 
   it('keeps a release row no sprint names under release scope', () => {

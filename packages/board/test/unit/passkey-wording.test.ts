@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { b64url, fromB64url, originNotice, refusalWording } from '../../src/app/lib/passkey.js';
+import { b64url, fromB64url, refusalWording } from '../../src/app/lib/passkey.js';
 
 describe('the passkey page helpers', () => {
-  it('shows no notice on localhost and names the host elsewhere', () => {
-    expect(originNotice('localhost')).toBeNull();
-    expect(originNotice('127.0.0.1')).toContain('127.0.0.1');
+  it('words origin-not-local and appends the server\'s reason', () => {
+    const words = refusalWording('origin-not-local', 'ssh -L 4173:localhost:4173 <machine>');
+    expect(words).toMatch(/^Refused: the passkey works only on http:\/\/localhost/);
+    expect(words).toContain('ssh -L 4173:localhost:4173');
   });
 
   it.each(['person-unproven', 'passkey-unregistered', 'passkey-refused', 'challenge-expired'])('words the refusal %s', (reason) => {

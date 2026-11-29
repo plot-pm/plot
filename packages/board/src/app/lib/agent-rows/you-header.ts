@@ -35,6 +35,8 @@ export interface YouHeaderReadings {
   releaseRows?: Readonly<Record<string, AgentRow>>;
   /** The passkey registration answer; `null` or absent while unread. */
   passkey?: PasskeyRegistration | null;
+  /** The board page's origin, as `location.origin` reads it; absent reads no origin. */
+  origin?: string;
 }
 
 /** The You header the Delivery tab renders: the domain's counts over the payload's readings. */
@@ -59,6 +61,6 @@ export const youHeaderOf = (r: YouHeaderReadings): YouHeader => {
       ownership: ownership(ownedFromCard(c), r.reader),
       anchor: anchorOf(c.slug),
     })),
-    releases: releaseTodoEntriesOf(r.releases ?? [], r.releaseRows ?? {}, r.passkey ?? null),
+    releases: releaseTodoEntriesOf(r.releases ?? [], r.releaseRows ?? {}, r.passkey ?? null, r.origin),
   });
 };

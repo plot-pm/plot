@@ -777,7 +777,7 @@ async function handleRequest(
 
   // The registered credential, for the board's registration line.
   if (url.pathname === '/api/passkey') {
-    await handlePasskeyState(req, res, opts);
+    await handlePasskeyState(req, res, { ...opts, port: boundPort });
     return;
   }
 

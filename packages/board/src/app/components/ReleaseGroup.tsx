@@ -103,7 +103,7 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
       </div>
       <div data-release-slot data-release-slot-version={line.slot.version} className="delivery-release-slot">
         <ReleaseApprove button={line.button} row={slotRow} onDone={reread} />
-        <ReleaseHold view={hold} origin={origin} />
+        <ReleaseHold view={hold} origin={origin} port={passkey?.port} />
       </div>
     </div>
   );

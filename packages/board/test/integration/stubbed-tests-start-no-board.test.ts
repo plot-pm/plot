@@ -982,7 +982,8 @@ const EXPECTED_FILES = 103;
 // 762 → 763 on 2026-11-27: one `it(` added to `plan-card-grammar.browser.test.ts`: the Supersede dialog posts a trimmed `owner/repo:slug`, holds its submit for `owner/repo:`, and a superseded card shows `superseded by owner/repo:next · unverified`. Added, not moved.
 // 763 → 764 on 2026-11-28: the one `it(` in the new `release-hold.browser.test.ts` (101 → 102 files): the release row shows the hold line, the disabled Hold with its reason and the enabled Lift. Added, not moved.
 // 764 → 765 on 2026-11-29: the one `it(` in the new `a-stale-reading-names-its-age.browser.test.ts` (102 → 103 files): a stored slice line shows `as of 2026-11-28 10:05 UTC` and a fresh one shows none. Added, not moved.
-const EXPECTED_TESTS = 765;
+// 765 → 766 on 2026-11-29: one `it(` added to `release-approve.browser.test.ts`: off `http://localhost:<port>` the Approve release button is disabled with the origin reason, naming the local board and an SSH tunnel, as its title. Added, not moved.
+const EXPECTED_TESTS = 766;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

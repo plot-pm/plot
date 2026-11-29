@@ -1,18 +1,6 @@
 // The browser half of the passkey release approval: what the page may attempt
 // and how it words a refusal. The server decides; this file only shows.
 
-/** The origin host the relying party id `localhost` accepts. */
-export const PASSKEY_HOST = 'localhost';
-
-/**
- * Whether this page may call `navigator.credentials`.
- *
- * @param hostname - `location.hostname`.
- * @returns the notice to show instead of the controls, or `null` when the page is on `localhost`.
- */
-export const originNotice = (hostname: string): string | null =>
-  hostname === PASSKEY_HOST ? null : `A passkey works only on http://localhost:<port>. This page is on ${hostname}; open the board at localhost to register or approve.`;
-
 /** The words shown for a refusal name the server answers. */
 export const refusalWording = (reason: string, detail?: string): string => {
   const base: Record<string, string> = {
@@ -21,6 +9,7 @@ export const refusalWording = (reason: string, detail?: string): string => {
     'passkey-refused': 'Not approved: the passkey assertion failed a check.',
     'challenge-expired': 'Not approved: the challenge expired or was already used. Try again.',
     'passkey-exists': 'A passkey is already registered. Replacing it needs the registered passkey.',
+    'origin-not-local': 'Refused: the passkey works only on http://localhost on the board\'s machine.',
   };
   const head = base[reason] ?? `Not approved: ${reason}.`;
   return detail ? `${head} ${detail}` : head;

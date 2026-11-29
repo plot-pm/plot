@@ -7,14 +7,14 @@ import { readRegistration, registerPasskey } from '../lib/passkey-client.js';
  *
  * The domain decides every word and the action label (`passkeySettings`); this
  * component renders the answer and runs the registration flow. A page not on
- * `localhost` shows a notice and no controls.
+ * `http://localhost:<port>` shows the notice and no controls.
  */
 export const SettingsView = ({ held, onRegistration, onClose }: {
   held: PasskeyRegistration | null;
   onRegistration: (next: PasskeyRegistration | null) => void;
   onClose: () => void;
 }) => {
-  const shown = passkeySettings(held, typeof window === 'undefined' ? 'localhost' : window.location.hostname);
+  const shown = passkeySettings(held, typeof window === 'undefined' ? '' : window.location.origin);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
