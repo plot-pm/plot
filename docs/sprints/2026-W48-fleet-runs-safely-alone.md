@@ -45,6 +45,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [ ] [#3634](https://github.com/plot-pm/plot/pull/3634) The `Worker bound` and `Slice max runs` comments match the code
 - [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
 - [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
+- [ ] [#3778](https://github.com/plot-pm/plot/issues/3778) Helper contract tests finish within their time limit on a slow runner
 
 ### Could Have
 
@@ -64,6 +65,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 
+- 2026-11-29: added issue #3778 as a Should Have: the 16-minute limit of the helper contract tests turned main and the release PR red with no failing test.
 - 2026-11-29: moved the five items of Max Albrecht (#3631, #3633, #3634, #3635, #3637) from Must to Should; all five are drafts with no change since 2026-11-21/23, so the release gate would refuse 2.39.0 on them.
 - 2026-11-27: committed and started on 2026-11-27, a week early, beside plot-describes-itself, so the board shows the plans the fleet already builds. The End stays 2026-12-11.
 - 2026-11-27: added issue #3752 as a Must Have: the hold plan reads readiness from the stage this issue changes.
