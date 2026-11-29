@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-11-29, jwloka, plan-PR #3779 merged
 - **Started:** 2026-11-29, Jan Wloka, `infra/the-helper-contracts-run-in-two-halves`
+- **Started:** 2026-11-29, Jan Wloka, `infra/a-step-limit-covers-its-bound`
 
 ## Changelog
 
