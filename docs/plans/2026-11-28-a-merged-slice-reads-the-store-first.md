@@ -57,7 +57,7 @@ What main does:
 
 ### Stale age
 
-- `bug/a-stale-slice-reading-names-its-age` — a slice whose reading could not be refreshed shows the age of its last answer, and a throttled `unknown` never reopens a settled wave <!-- waits: bug/a-merged-slice-reads-the-store-first --> <!-- builds: readingAge, a domain property of a branch row --> <!-- tests: a branch read from the store while the host fails carries its read time as readingAge; a fresh answer carries none; a throttled host leaves a wave settled by a stored merge eligible; one browser test shows `as of <time>` on the branch row -->
+- `bug/a-stale-slice-reading-names-its-age` — a slice whose reading could not be refreshed shows the age of its last answer, and a throttled `unknown` never reopens a settled wave <!-- waits: bug/a-merged-slice-reads-the-store-first --> <!-- builds: readingAge, a domain property of a branch row --> <!-- tests: a branch read from the store while the host fails carries its read time as readingAge; a fresh answer carries none; a throttled host leaves a wave settled by a stored merge eligible; one browser test shows `as of <time>` on the branch row --> → #3775
 
 ## Notes
 
