@@ -6,7 +6,8 @@ import { baseBranchRed, defaultBranchAgeMs, holdsApply } from './default-branch.
 import { mergeIdentity, type MergerAppReading } from './merge-identity.js';
 import { repairMergeVerdict, repairNamesPr, type RepairMergeReading } from './repair-pr.js';
 import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
-import { releasePersonHold } from './release-hold-person.js';
+import type { ReleaseHoldRecord } from '../entities/release-hold.js';
+import { releaseWaiting } from './release-hold.js';
 import type { DeskDeadAnswer } from './desk-dead.js';
 import { fleetScope, type FleetOwner } from './fleet-scope.js';
 import { trustedReview } from './pr-index.js';
@@ -164,10 +165,12 @@ export interface SlicePrNextReadings {
 
 /** What the merge arm reads of the person hold. */
 export interface ReleaseHoldReading {
-  /** The PR index rows; the row the record names is read. */
+  /** The PR index rows; the row each record names is read. */
   readonly rows: readonly PrIndexRow[];
   /** The person hold file's record, or `null` where there is none or it does not parse. */
   readonly record: ReleaseHoldPersonRecord | null;
+  /** fleetd's automatic hold record; absent or `null` holds nothing. */
+  readonly auto?: ReleaseHoldRecord | null;
 }
 
 /** The readings an arm that does not read the sprint scope takes. */
@@ -496,7 +499,7 @@ export const reviewArm = (readings: ArmReadings): SlicePrStep => {
  * or green; `default-branch-red`; `default-branch-unsettled` for a settled
  * state that is not green; `merge-in-flight` for a settled commit that is not
  * the head and is not covered by {@link settledPast}, or a merged row newer than the reading; `release-waiting`
- * while {@link releasePersonHold} holds for a release PR other than this row and no repair record admits
+ * while {@link releaseWaiting} holds for a release PR other than this row and no repair record admits
  * this row; `conflicting`;
  * `merger-app-missing`, `merger-app-invalid` or `merger-app-unread` from
  * {@link mergeIdentity}. On a settled red, `readings.repairMerge` lifts
@@ -565,8 +568,7 @@ export const mergeArm = (readings: SlicePrNextReadings): SlicePrStep => {
     return hold('merge-in-flight');
   }
   if (!repairAdmitted && readings.release !== undefined) {
-    const { rows, record } = readings.release;
-    const held = releasePersonHold(rows, record, readings.defaultBranchName, now, config.checksWaitMs);
+    const held = releaseWaiting(readings.release, readings.defaultBranchName, now, config.checksWaitMs);
     if (held.holds && held.pr !== row.number) return hold('release-waiting');
   }
   if (row.mergeable === MERGEABLE_CONFLICTING) return hold('conflicting');
