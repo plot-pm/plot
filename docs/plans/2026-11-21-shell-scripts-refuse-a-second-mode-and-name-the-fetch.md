@@ -4,14 +4,19 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** bug
+- **Sprint:** plot-describes-itself
 - **Issue:** #3138, #3367, #3143
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-11-21, Jan Wloka, plan-PR #3612 merged
 - **Started:** 2026-11-21, Jan Wloka, `bug/boardctl-and-dispatch-refuse-a-second-mode`
+- **Started:** 2026-11-21, Jan Wloka, `bug/fleetctl-restart-reads-the-bundle-and-main-checkouts`
+- **Started:** 2026-11-25, Jan Wloka, `bug/check-scripts-name-the-default-branch-fetch`
+- **Delivered:** 2026-11-25
+- **Released:** 2026-11-27, v2.37.0
 
 ## Changelog
 
@@ -100,11 +105,11 @@
 
 ### Restart Roots
 
-- `bug/fleetctl-restart-reads-the-bundle-and-main-checkouts` — `--restart` reads the bundle commit from the loaded unit's own checkout under a git ceiling, and `--restart` and `--start` compare the loaded job against `plot_repo_root`, with the plugin-checkout, no-`.git`, worktree-ahead and `--start`-from-worktree contract tests <!-- builds: plot-fleetctl --restart bundle commit and owner root -->
+- `bug/fleetctl-restart-reads-the-bundle-and-main-checkouts` — `--restart` reads the bundle commit from the loaded unit's own checkout under a git ceiling, and `--restart` and `--start` compare the loaded job against `plot_repo_root`, with the plugin-checkout, no-`.git`, worktree-ahead and `--start`-from-worktree contract tests <!-- builds: plot-fleetctl --restart bundle commit and owner root --> → #3728
 
 ### Fetch Hints
 
-- `bug/check-scripts-name-the-default-branch-fetch` — `scripts/lib-default-ref.sh` with `default_ref` and `fetch_hint`, used by `check-sprint-members.sh`, `check-shell-lines.sh` and `check-decision-count.sh` for a named missing-ref refusal and an explicit-refspec hint, with no fetch line for a SHA or a local ref, and the tests for all three <!-- builds: lib-default-ref.sh, the shared default-ref and fetch-hint helper -->
+- `bug/check-scripts-name-the-default-branch-fetch` — `scripts/lib-default-ref.sh` with `default_ref` and `fetch_hint`, used by `check-sprint-members.sh`, `check-shell-lines.sh` and `check-decision-count.sh` for a named missing-ref refusal and an explicit-refspec hint, with no fetch line for a SHA or a local ref, and the tests for all three <!-- builds: lib-default-ref.sh, the shared default-ref and fetch-hint helper --> → #3734
 
 ## Notes
 

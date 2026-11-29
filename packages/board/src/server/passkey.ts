@@ -1,19 +1,21 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
-import { COSE_ES256, PASSKEY_VERSION } from '@plot-pm/domain/entities/passkey';
+import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential } from '@plot-pm/domain/entities/passkey';
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
+import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } from '@plot-pm/domain/rules/passkey-origin';
+import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
 import { agentLogPath } from './agent-log.js';
 import { recordActionReceipt } from './action-receipt.js';
 import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import { declaredOrigins, isSameOrigin, readJsonBody } from './dispatch.js';
 import { finishContextFor, mergePortsFor } from './entry/merge-ports.js';
 import { finishRelease } from './entry/release-finish.js';
 import { releaseApproveAt } from './entry/release-approve.js';
-import { boardChallenges, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.js';
+import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.js';
 
-/** The relying party id. An IP address is not a valid one, so the board is opened as `localhost`. */
-export const RP_ID = 'localhost';
+/** The relying party id of `http://localhost:<port>`. An IP address is not a valid one, so the board is opened as `localhost`. */
+export const RP_ID = LOCAL_RP_ID;
 
 /** The options every passkey route takes. */
 export interface PasskeyRouteOptions extends BuildBoardOptions {
@@ -27,6 +29,10 @@ export interface PasskeyDeps {
   passkey?: Passkey;
   /** The challenges issued; the board process's own where absent. */
   challenges?: ChallengeStore;
+  /** The enrolment codes issued; the board process's own where absent. */
+  enrolments?: ChallengeStore;
+  /** The origins `PLOT_BOARD_ORIGINS` declares; read from the environment where absent. */
+  declared?: readonly string[];
   /** The clock, in epoch milliseconds. */
   now?: () => number;
   /** Starts the finish after a merge; the real finish where absent. */
@@ -35,6 +41,15 @@ export interface PasskeyDeps {
 
 /** Why a passkey step refused. */
 export type PasskeyRefusal = 'passkey-unregistered' | 'passkey-refused' | 'challenge-expired';
+
+/** The declared origins a route reads: the dependency's, else the environment's. */
+const declaredOf = (deps: PasskeyDeps): readonly string[] => deps.declared ?? declaredOrigins();
+
+/** The site of `http://localhost:<port>`, the one a request with no `Origin` header is verified on. */
+export const localSite = (port: number): PasskeySite => ({ rpId: RP_ID, origin: `http://localhost:${port}` });
+
+/** The binding an enrolment code carries: the one declared origin it lets register. */
+export const enrolmentBinding = (origin: string): string => `passkey-enrol:${origin}`;
 
 /** The subject a challenge approves. */
 export type PasskeyAction =
@@ -86,14 +101,16 @@ export const assertionOf = (raw: unknown): PasskeyAssertion | null => {
  *
  * @param assertion - the browser's assertion.
  * @param what - the subject the person approves.
- * @param opts - the board's options; the port names the origin.
+ * @param opts - the board's options; `site` is the request's origin and RP id, `http://localhost:<port>`
+ * where absent.
  * @param deps - the store, challenges and clock.
- * @returns the verified credential id, or the refusal naming why.
+ * @returns the verified credential id, or the refusal naming why. A credential registered for
+ * another RP id or origin than `site` refuses its `origin` check.
  */
 export const verifyBound = async (
   assertion: PasskeyAssertion,
   what: PasskeyAction,
-  opts: { port: number; repoRoot: string },
+  opts: { port: number; repoRoot: string; site?: PasskeySite },
   deps: PasskeyDeps = {},
 ): Promise<Verified> => {
   const store = deps.passkey ?? passkeyFile(opts.repoRoot);
@@ -107,10 +124,11 @@ export const verifyBound = async (
   if ((deps.challenges ?? boardChallenges).consume(challenge, bindingOf(what)) !== 'ok') {
     return { ok: false, reason: 'challenge-expired', detail: `the challenge is unknown, spent, bound to another subject or older than ${CHALLENGE_TTL_MS / 1000} s. Ask for a new one.` };
   }
-  const out = await store.verify(assertion, { challenge, origin: `http://localhost:${opts.port}`, rpId: RP_ID });
+  const site = opts.site ?? localSite(opts.port);
+  const out = await store.verify(assertion, { challenge, origin: site.origin, rpId: site.rpId });
   if (!out.ok) return { ok: false, reason: 'passkey-refused', detail: 'the credential store could not be read.' };
   if (out.value.kind === 'unregistered') {
-    return { ok: false, reason: 'passkey-unregistered', detail: 'no passkey is registered. Register one on the board first.' };
+    return { ok: false, reason: 'passkey-unregistered', detail: `no passkey is registered for ${site.origin}. Register one there first.` };
   }
   if (out.value.kind === 'refused') {
     return { ok: false, reason: 'passkey-refused', detail: `the assertion failed the ${out.value.check} check.` };
@@ -138,6 +156,25 @@ const readBody = async (req: http.IncomingMessage, res: http.ServerResponse, por
 };
 
 /**
+ * The passkey site of a request, or `origin-not-local` where its origin carries no passkey.
+ *
+ * A request with no `Origin` header reads as `http://localhost:<port>`. Called after `readBody`'s
+ * same-origin check and before any challenge is issued or spent.
+ *
+ * @returns the site; `null` where the route refused and answered.
+ */
+const siteOrRefuse = (req: http.IncomingMessage, res: http.ServerResponse, port: number, deps: PasskeyDeps): PasskeySite | null => {
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string') return localSite(port);
+  const declared = declaredOf(deps);
+  const site = passkeySiteOf(origin, port, declared);
+  if (site !== null) return site;
+  const reason = passkeyOriginReason(origin, port, passkeyOrigins(declared)) ?? `${origin} carries no passkey`;
+  respond(res, 403, { ok: false, approved: false, reason: 'origin-not-local', detail: reason });
+  return null;
+};
+
+/**
  * Reads the optional assertion on `/api/release` and `/api/restart`.
  *
  * @param body - the request body.
@@ -149,7 +186,7 @@ const readBody = async (req: http.IncomingMessage, res: http.ServerResponse, por
 export const optionalProof = async (
   body: unknown,
   what: PasskeyAction,
-  opts: { port: number; repoRoot: string },
+  opts: { port: number; repoRoot: string; site?: PasskeySite },
   deps: PasskeyDeps = {},
 ): Promise<{ kind: 'none' } | { kind: 'verified'; credentialId: string } | { kind: 'refused'; reason: PasskeyRefusal; detail: string }> => {
   const raw = (body as { assertion?: unknown } | null)?.assertion;
@@ -160,18 +197,29 @@ export const optionalProof = async (
   return out.ok ? { kind: 'verified', credentialId: out.credentialId } : { kind: 'refused', reason: out.reason, detail: out.detail };
 };
 
-/** `GET /api/passkey` — the registered credential, for the board's registration line. */
+/**
+ * `GET /api/passkey?origin=<origin>` — the credential registered for that origin, the board's port and
+ * the declared origins that carry a passkey, for the registration line and the origin reason.
+ *
+ * An absent `origin` parameter asks for `http://localhost:<port>`. An origin that carries no passkey
+ * answers `rpId: null` and `registered: false`.
+ */
 export const handlePasskeyState = async (
-  _req: http.IncomingMessage,
+  req: http.IncomingMessage,
   res: http.ServerResponse,
-  opts: BuildBoardOptions,
+  opts: BuildBoardOptions & { port: number },
   deps: PasskeyDeps = {},
 ): Promise<void> => {
   const held = await (deps.passkey ?? passkeyFile(opts.repoRoot)).read();
   if (!held.ok) return respond(res, 500, { error: 'the credential store could not be read' });
-  respond(res, 200, held.value === null
-    ? { registered: false, rpId: RP_ID }
-    : { registered: true, rpId: RP_ID, credentialId: held.value.credentialId, registeredAt: held.value.registeredAt });
+  const declared = declaredOf(deps);
+  const asked = new URL(req.url ?? '/', 'http://localhost').searchParams.get('origin');
+  const site = asked === null ? localSite(opts.port) : passkeySiteOf(asked, opts.port, declared);
+  const origins = passkeyOrigins(declared);
+  const entry = site === null ? undefined : held.value?.credentials[site.rpId];
+  respond(res, 200, entry === undefined
+    ? { registered: false, rpId: site?.rpId ?? null, port: opts.port, origins }
+    : { registered: true, rpId: site!.rpId, port: opts.port, origins, credentialId: entry.credentialId, registeredAt: entry.registeredAt });
 };
 
 /** `POST /api/passkey/challenge` — issues a challenge bound to the subject in the body. */
@@ -183,6 +231,8 @@ export const handlePasskeyChallenge = async (
 ): Promise<void> => {
   const body = await readBody(req, res, opts.port);
   if (body === null) return;
+  const site = siteOrRefuse(req, res, opts.port, deps);
+  if (site === null) return;
   let what: PasskeyAction | null = null;
   if (body.action === 'release-approve' && typeof body.pr === 'number' && Number.isInteger(body.pr) && typeof body.sha === 'string' && /^[0-9a-f]{7,40}$/i.test(body.sha)) {
     what = { action: 'release-approve', pr: body.pr, sha: body.sha };
@@ -196,18 +246,50 @@ export const handlePasskeyChallenge = async (
   if (what === null) return respond(res, 400, { error: 'action must be release-approve with pr and sha, release with slug, restart with branch, or passkey-replace' });
   const held = await (deps.passkey ?? passkeyFile(opts.repoRoot)).read();
   if (!held.ok) return respond(res, 500, { error: 'the credential store could not be read' });
-  if (held.value === null) {
-    return respond(res, 409, { ok: false, reason: 'passkey-unregistered', detail: 'no passkey is registered. Register one on the board first.' });
+  const entry = held.value?.credentials[site.rpId];
+  if (entry === undefined) {
+    return respond(res, 409, { ok: false, reason: 'passkey-unregistered', detail: `no passkey is registered for ${site.origin}. Register one there first.` });
   }
   const challenge = (deps.challenges ?? boardChallenges).issue(bindingOf(what));
-  respond(res, 200, { challenge, rpId: RP_ID, origin: `http://localhost:${opts.port}`, credentialId: held.value.credentialId, expiresInMs: CHALLENGE_TTL_MS });
+  respond(res, 200, { challenge, rpId: site.rpId, origin: site.origin, credentialId: entry.credentialId, expiresInMs: CHALLENGE_TTL_MS });
 };
 
 /**
- * `POST /api/passkey/register` — stores the credential a `navigator.credentials.create` made.
+ * `POST /api/passkey/enrol` with `{ origin }` — issues the single-use enrolment code that lets one
+ * declared `https://` origin register its own passkey, valid {@link CHALLENGE_TTL_MS}.
  *
- * The first registration wins. A second needs an assertion from the registered
- * credential; the store is never overwritten otherwise. Only ES256 is accepted.
+ * Answers only a request from `http://localhost:<port>` on the board's machine (`enrolmentFromLocal`):
+ * a request with no `Origin`, another `Origin` or `Host`, or a forwarding header refuses
+ * `enrolment-not-local` and issues nothing.
+ */
+export const handlePasskeyEnrol = async (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  opts: PasskeyRouteOptions,
+  deps: PasskeyDeps = {},
+): Promise<void> => {
+  const body = await readBody(req, res, opts.port);
+  if (body === null) return;
+  const local = `http://localhost:${opts.port}`;
+  if (!enrolmentFromLocal(req.headers, opts.port)) {
+    return respond(res, 403, { ok: false, reason: 'enrolment-not-local', detail: `an enrolment code is issued only to ${local} on the board's machine, with no proxy between.` });
+  }
+  const site = typeof body.origin === 'string' ? passkeySiteOf(body.origin, opts.port, declaredOf(deps)) : null;
+  if (site === null || site.rpId === RP_ID) {
+    return respond(res, 400, { ok: false, reason: 'enrolment-origin', detail: `origin must be a declared https:// origin that carries a passkey; ${local} needs no code.` });
+  }
+  const code = (deps.enrolments ?? boardEnrolments).issue(enrolmentBinding(site.origin));
+  respond(res, 200, { ok: true, code, origin: site.origin, expiresInMs: CHALLENGE_TTL_MS });
+};
+
+/**
+ * `POST /api/passkey/register` — stores the credential a `navigator.credentials.create` made, for the
+ * RP id of the request's origin.
+ *
+ * The first registration per RP id wins. A second needs an assertion from that RP id's registered
+ * credential; the store is never overwritten otherwise. Only ES256 is accepted. A declared `https://`
+ * origin needs a valid `enrolment` code from `POST /api/passkey/enrol`, spent before anything is stored;
+ * `http://localhost:<port>` needs none.
  */
 export const handlePasskeyRegister = async (
   req: http.IncomingMessage,
@@ -217,6 +299,14 @@ export const handlePasskeyRegister = async (
 ): Promise<void> => {
   const body = await readBody(req, res, opts.port);
   if (body === null) return;
+  const site = siteOrRefuse(req, res, opts.port, deps);
+  if (site === null) return;
+  if (site.rpId !== RP_ID) {
+    const code = body.enrolment;
+    if (!field(code) || (deps.enrolments ?? boardEnrolments).consume(code, enrolmentBinding(site.origin)) !== 'ok') {
+      return respond(res, 403, { ok: false, reason: 'enrolment-refused', detail: `a registration on ${site.origin} needs a valid enrolment code; issue one on http://localhost:${opts.port} of the board's machine. A code is single-use and valid ${CHALLENGE_TTL_MS / 1000} s.` });
+    }
+  }
   if (!field(body.credentialId) || !field(body.publicKey)) {
     return respond(res, 400, { error: 'credentialId and publicKey are required' });
   }
@@ -224,22 +314,22 @@ export const handlePasskeyRegister = async (
     return respond(res, 400, { ok: false, reason: 'passkey-refused', detail: `only ES256 (${COSE_ES256}) registers; the authenticator reported ${String(body.alg)}.` });
   }
   const store = deps.passkey ?? passkeyFile(opts.repoRoot);
-  const record = {
-    v: PASSKEY_VERSION,
+  const record: PasskeyCredential = {
     credentialId: body.credentialId,
     publicKey: body.publicKey,
     signCount: 0,
     registeredAt: new Date((deps.now ?? Date.now)()).toISOString(),
-  } as const;
-  const wrote = await store.register(record);
+    ...(site.rpId === RP_ID ? {} : { origin: site.origin }),
+  };
+  const wrote = await store.register(site.rpId, record);
   if (!wrote.ok) return respond(res, 500, { error: 'the credential store could not be written' });
   if (wrote.value === 'registered') return respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt });
-  const proof = await optionalProof(body, { action: 'passkey-replace' }, opts, deps);
+  const proof = await optionalProof(body, { action: 'passkey-replace' }, { ...opts, site }, deps);
   if (proof.kind === 'none') {
     return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: 'a passkey is already registered. Replacing it needs an assertion from the registered credential.' });
   }
   if (proof.kind === 'refused') return respond(res, 403, { ok: false, reason: proof.reason, detail: proof.detail });
-  const replaced = await store.replace(record);
+  const replaced = await store.replace(site.rpId, record);
   if (!replaced.ok) return respond(res, 500, { error: 'the credential store could not be written' });
   respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt, replaced: true });
 };
@@ -276,11 +366,13 @@ export const handleReleaseApprove = async (
 ): Promise<void> => {
   const body = await readBody(req, res, opts.port);
   if (body === null) return;
+  const site = siteOrRefuse(req, res, opts.port, deps);
+  if (site === null) return;
   const { pr, sha } = body;
   if (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1 || typeof sha !== 'string' || !/^[0-9a-f]{7,40}$/i.test(sha)) {
     return respond(res, 400, { error: 'pr must be a number and sha a hex commit of 7 to 40 characters' });
   }
-  const proof = await optionalProof(body, { action: 'release-approve', pr, sha }, opts, deps);
+  const proof = await optionalProof(body, { action: 'release-approve', pr, sha }, { ...opts, site }, deps);
   if (proof.kind === 'refused') return respond(res, 403, { approved: false, reason: proof.reason, detail: proof.detail });
   // Above the approval, because the controller's authorisation precedes the
   // write it authorises; the receipt names the credential that proved the person.

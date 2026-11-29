@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { answered, failed } from '../src/port-result.js';
+import { PlanSchema } from '../src/entities/fleet.js';
 import type { PlanRecord } from '../src/ports/plan-store.js';
 import type { BranchReadings, PrReading, WaitsReading } from '../src/rules/branch-state.js';
 import {
@@ -161,6 +162,21 @@ describe('assemblePlanWalk', () => {
       exit: 1,
     });
   });
+
+  it('counts a foreign branch its host could not answer as taken, so a blocked slice of it waits for nothing (#3762)', () => {
+    const estate = estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }], [{ branch: 'feature/skill' }]]));
+    const claimed = open({ commitsAhead: 1, realCommitsAhead: 0 });
+    const foreign = walk(estate, branchesOf(
+      ['p.md', 'feature/a', claimed],
+      ['p.md', 'feature/skill', open({ foreignRepo: 'other/repo', foreignPr: 'unreadable' })],
+    ));
+    const local = walk(estate, branchesOf(['p.md', 'feature/a', claimed], ['p.md', 'feature/skill', open()]));
+    if (!foreign.ok || !local.ok) throw new Error('failed');
+    expect(foreign.value.plans[0]!.slices.map((s) => s.verdict)).toEqual(['eligible', 'blocked']);
+    expect(foreign.value.plans[0]!.slices[1]!.branches[0]!.state).toBe('unknown');
+    expect(whyNothingText(foreign.value)).toBe('none\n');
+    expect(whyNothingText(local.value)).toBe('not-yet\tfeature/a\n');
+  });
 });
 
 describe('sliceNamesOf', () => {
@@ -286,6 +302,30 @@ describe('offerAnswer', () => {
     );
     expect(value.takenInEligible).toBe(1);
     expect(offerAnswer(value, true).err).toContain('1 branch(es)');
+  });
+});
+
+describe('the pulse plan names why its spike record licenses no branch', () => {
+  const spikePlan = (spikeApprovedRaw: string, phase = 'design'): PlanRecord =>
+    ({ ...planOf('docs/plans/p.md', phase, [[{ branch: 'feature/s', spike: true }], [{ branch: 'feature/b' }]]), spikeApprovedRaw }) as PlanRecord;
+  const pulsePlan = (record: PlanRecord) => {
+    const value = assembled(estateOf(record), branchesOf(['docs/plans/p.md', 'feature/s', open()], ['docs/plans/p.md', 'feature/b', open()]));
+    const row = (fleetReading(value, header) as any).plans[0];
+    return { assembled: value.plans[0]!.spikeUnlicensed, parsed: PlanSchema.parse(row).spikeUnlicensed };
+  };
+
+  it('carries spike-marker-moved for a record that names the unmarked branch', () => {
+    expect(pulsePlan(spikePlan('2026-11-03, jwloka, in-session, feature/b'))).toEqual({
+      assembled: 'spike-marker-moved', parsed: 'spike-marker-moved',
+    });
+  });
+
+  it('carries null for a record that licenses the spike', () => {
+    expect(pulsePlan(spikePlan('2026-11-03, jwloka, in-session, feature/s'))).toEqual({ assembled: null, parsed: null });
+  });
+
+  it('carries null for a plan that is not in Design', () => {
+    expect(pulsePlan(spikePlan('', 'approved'))).toEqual({ assembled: null, parsed: null });
   });
 });
 
@@ -418,5 +458,14 @@ describe('fleetReading — where the plans were read', () => {
     const value = assembled(estate, branchesOf(['p.md', 'feature/a', open()]));
     expect((fleetReading(value, header) as any).plan_source).toBe('ref');
     expect((fleetReading(value, { ...header, planSource: 'worktree' }) as any).plan_source).toBe('worktree');
+  });
+});
+
+describe('fleetReading — the cause of a throttle', () => {
+  it('writes the cause where the host was throttled and omits it otherwise', () => {
+    const value = assembled(estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }]])), branchesOf(['p.md', 'feature/a', open()]));
+    expect((fleetReading(value, { ...header, host: 'throttled', hostCause: 'ceiling' }) as any).summary.hostCause).toBe('ceiling');
+    expect((fleetReading(value, { ...header, host: 'throttled' }) as any).summary).not.toHaveProperty('hostCause');
+    expect((fleetReading(value, { ...header, hostCause: 'paused' }) as any).summary).not.toHaveProperty('hostCause');
   });
 });

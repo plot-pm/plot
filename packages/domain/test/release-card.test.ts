@@ -22,7 +22,9 @@ import {
   type ReleaseRowReading,
   type WorkItemReading,
 } from '../src/index.js';
+import { countedSlicesByPlan } from '../src/rules/counted-slices.js';
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
@@ -244,6 +246,23 @@ describe('the release to-do line blocks delivery only where the approval can run
     expect(todo.header).toBe('You block nothing');
   });
 
+  it('reads blocks false with the origin reason off localhost, and keeps today\'s answer on localhost', () => {
+    const held = { registered: true, port: 4173 };
+    const TAILNET = 'https://zio.taile33394.ts.net';
+    expect(releaseTodoEntries(all(), { 'row:release': ready }, held, TAILNET)).toEqual([{
+      id: 'release:2.35.0', label: '2.35.0', anchor: all()[0]!.anchor, blocks: false, reason: passkeyOriginReason(TAILNET, 4173),
+    }]);
+    expect(releaseTodoEntries(all(), { 'row:release': ready }, held, 'http://localhost:4173')).toEqual([{
+      id: 'release:2.35.0', label: '2.35.0', anchor: all()[0]!.anchor, blocks: true, reason: '',
+    }]);
+  });
+
+  it('reads an unread passkey answer off localhost as pending, never as enabled', () => {
+    const away = releaseTodoEntries(all(), { 'row:release': ready }, null, 'https://zio.taile33394.ts.net');
+    expect(away).toEqual(releaseTodoEntries(all(), { 'row:release': ready }, null));
+    expect(away[0]!.blocks).toBe(false);
+  });
+
   it('lists a waiting release after every marker that counts', () => {
     const todo = todoList({
       items: [{ placement: placeDelivery({ items: [{ id: 'p', kind: 'plan', ownership: 'mine', phase: 'draft' }], agents: [] }, input).items[0]!, label: 'p', anchor: 'a-p' }],
@@ -309,5 +328,20 @@ describe('releaseCards after the sprint closes', () => {
   it('names a release row that carries no plan as one no sprint targets', () => {
     const [card] = releaseCards([], [releaseRow()], directory, noPlans, readings, input, { approved: [], slicesByPlan: carried });
     expect(card).toMatchObject({ title: 'Release 2.35.0 · no sprint targets it', total: 0 });
+  });
+});
+
+describe('releaseCards with a delivered docs member', () => {
+  it('draws the targeted card\'s bar and no missing reading', () => {
+    const seeded = countedSlicesByPlan({
+      seen: [],
+      slices: [],
+      plans: [{ plan: 'docs-plan', phase: 'delivered', type: 'docs', sliceIds: ['slice:docs-plan\0Docs'], planId: 'slice:docs-plan\0' }],
+    });
+    const [card] = cards([sprint({ members: [member('docs-plan')] })], [releaseRow()], seeded);
+    expect(card).toMatchObject({ kind: 'targeted', readingMissing: false });
+    expect(card!.missingText).not.toBe(RELEASE_READING_MISSING);
+    expect(card!.bar).not.toBeNull();
+    expect(card!.bar!.find((s) => s.state === 'delivered')!.count).toBe(1);
   });
 });

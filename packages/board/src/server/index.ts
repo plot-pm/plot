@@ -3,7 +3,7 @@ import path from 'node:path';
 import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { channelAddressFor, installObjectsReader, machineSystem, shellContext } from '@plot-pm/domain/adapters';
-import { isAnswered } from '@plot-pm/domain';
+import { isAnswered, logMissNotFound } from '@plot-pm/domain';
 import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, startBundleFor, type BuildBoardOptions } from './board.js';
 import { fleetSnapshotArrived, issuesClosedReading, watchFleet } from './fleet.js';
 import { fleetState } from './controllers/fleet-state.js';
@@ -20,7 +20,7 @@ import { agentLogDir, isUnderAgentLogDir, migrateAgentLogs, primeWorktreeRoot } 
 import { handleContinue } from './continue.js';
 import { handleRestart } from './restart.js';
 import { handleLooseDelete } from './loose-delete.js';
-import { handlePasskeyChallenge, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.js';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.js';
 import { handleClaim } from './claim.js';
 import { handleFleetSettings } from './fleet-settings.js';
 import { handleTransition } from './transition.js';
@@ -36,6 +36,8 @@ import {
 import { handleRelease, releaseStatus } from './release.js';
 import { handleNeedsDesign } from './needs-design.js';
 import { handleSupersede } from './supersede.js';
+import { handleReleaseFinish } from './release-finish-route.js';
+import { handleReleaseHold, handleReleaseHoldLift } from './release-hold-route.js';
 import { handleStoryStatus } from './story-status.js';
 import { handleIdea, ideaStatus, readIssue } from './idea.js';
 import { handleStory, storyStatus } from './story.js';
@@ -154,6 +156,7 @@ const events = startEventHub({
 });
 opts.channelLink = () => events.link();
 opts.channelSnapshot = () => ({ link: events.snapshotLink(), held: events.snapshot() });
+opts.channelFindings = () => events.findings();
 const render = (parts: readonly unknown[]): string =>
   parts.map((part) => (typeof part === 'string' ? part : inspect(part))).join(' ');
 /**
@@ -284,8 +287,8 @@ async function handleRequest(
   // exists is gated, and a route absent from the table is not reachable at all.
   // The shape is the claim, exactly as MARKDOWN_ROUTES above.
   //
-  // `PLOT_BOARD_ALLOW_REMOTE_WRITES=i-understand` opts out, deliberately awkward
-  // so it cannot be set by reflex — see write-gate.ts.
+  // No variable opens the gate on a non-loopback bind: a remote writer reaches a
+  // loopback board through `tailscale serve` or an SSH tunnel — see write-gate.ts.
   const WRITE_ROUTES = [
     { path: '/api/approve', verb: 'approving', handle: handleApprove },
     // POST /api/needs-design — a Draft plan moves to Design. Detached, like
@@ -315,11 +318,24 @@ async function handleRequest(
     // with the credential id as `personProof`; without an assertion it refuses
     // `person-unproven`, whatever this board's own PLOT_UNATTENDED reads.
     { path: '/api/release-approve', verb: 'approving a release', handle: handleReleaseApprove },
+    // POST /api/release-finish — a person books a merged release's plans and
+    // closes its sprint, by version. In-process and awaited, like
+    // /api/supersede. No passkey: the finish writes one revertible commit.
+    { path: '/api/release-finish', verb: 'finishing a release', handle: handleReleaseFinish },
+    // POST /api/release-hold and /api/release-hold-lift — a person holds every
+    // merge into the default branch while approving a release, or lifts it.
+    // In-process and awaited. fleetd reads the file and never writes it.
+    { path: '/api/release-hold', verb: 'holding merges for a release', handle: handleReleaseHold },
+    { path: '/api/release-hold-lift', verb: 'lifting a release hold', handle: handleReleaseHoldLift },
     // POST /api/passkey/challenge and /api/passkey/register — the two halves of
     // the passkey the approval above needs. A challenge is single-use and
     // bound to one subject; registration keeps the first credential.
     { path: '/api/passkey/challenge', verb: 'asking for a passkey challenge', handle: handlePasskeyChallenge },
     { path: '/api/passkey/register', verb: 'registering a passkey', handle: handlePasskeyRegister },
+    // POST /api/passkey/enrol — the single-use code that lets a declared
+    // https:// origin register its own passkey. Issued only to a request from
+    // http://localhost:<port> with no forwarding header.
+    { path: '/api/passkey/enrol', verb: 'issuing a passkey enrolment code', handle: handlePasskeyEnrol },
     // POST /api/continue — a NEW worker in an answered branch's worktree.
     //
     // Allow-listed here beside /api/dispatch and /api/approve because it is the
@@ -636,7 +652,7 @@ async function handleRequest(
     }
     try {
       const log = workerLog(opts, branch);
-      // 404 for `no-worktree`, 200 for everything else the read can say.
+      // 404 for `no-worktree`, `pulse-partial` and `no-pulse`, 200 for everything else the read can say.
       //
       // The split is between *this machine cannot answer for that branch* and
       // *here is the answer*, NOT between good and bad news. A worktree with no
@@ -645,7 +661,7 @@ async function handleRequest(
       // should keep offering. `reason` carries the three-way distinction in the
       // body, where a client can render each differently; the status code only
       // says whether this server had anything to look at.
-      const status = !log.ok && log.reason === 'no-worktree' ? 404 : 200;
+      const status = !log.ok && logMissNotFound(log.reason) ? 404 : 200;
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(log));
     } catch (err) {
@@ -765,7 +781,7 @@ async function handleRequest(
 
   // The registered credential, for the board's registration line.
   if (url.pathname === '/api/passkey') {
-    await handlePasskeyState(req, res, opts);
+    await handlePasskeyState(req, res, { ...opts, port: boundPort });
     return;
   }
 

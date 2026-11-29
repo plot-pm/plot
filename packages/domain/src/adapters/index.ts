@@ -142,6 +142,13 @@ export {
   type PrIndexFileOptions,
 } from './pr-index/pr-index-file.js';
 
+// THE FOREIGN PR STORE'S FILE ADAPTER. One file beside the PR store, holding
+// the MERGED answers of PRs in other repositories that live plans name.
+export {
+  foreignPrIndexFile,
+  type ForeignPrIndexFileOptions,
+} from './foreign-pr-index/foreign-pr-index-file.js';
+
 // THE READER LOCK'S FILE ADAPTER. One generation-numbered claim file per
 // connector, beside the PR store under the same COMMON git dir's
 // `.plot/state/index/`, so the lock and the file it protects share one
@@ -189,6 +196,10 @@ export { ticketRecordFile, ticketRecordPath } from './ticket-record/ticket-recor
 // the machine, written by `plot-fleetd` only.
 export { baseRepairFile, repairRecordFile, repairRecordPath } from './repair-record/repair-record-file.js';
 
+// THE RELEASE-FINISH RECORD'S FILE ADAPTER. One file per version under
+// `.plot/state/release-finish/`, local to the machine, written by the finish.
+export { releaseFinishRecordFile, releaseFinishRecordPath } from './release-finish-record/release-finish-record-file.js';
+
 // THE PASSKEY'S FILE ADAPTER. One file under `.plot/state/`, written by the
 // board's registration route; the signature check is `node:crypto`.
 export { passkeyFile, passkeyPath } from './passkey/passkey-file.js';
@@ -207,6 +218,7 @@ export { agentStartShell, workerRecordsFile } from './worker-records/worker-reco
 // (`packages/board`) defined before this port existed.
 export {
   fleetStateFile,
+  fleetStateIn,
   fleetStateVouched,
   bridgePath,
   BRIDGE_MAX_AGE_MS,
@@ -235,8 +247,9 @@ export {
 // FLEETD'S HEARTBEAT. One file under the repository's `.plot/state/`, replaced
 // every `HEARTBEAT_MS` by the daemon's `run()` and read by whoever asks whether
 // fleetd is alive.
-export { mainRootOf } from './main-checkout.js';
-export { fleetdHeartbeatFile, fleetdHeartbeatPath, readFleetdHeartbeatSync } from './fleetd-heartbeat/fleetd-heartbeat-file.js';
+export { stateHomeAtSync } from './main-checkout.js';
+export { stateHomeAt } from './state-home/state-home-git.js';
+export { fleetdHeartbeatFile, fleetdHeartbeatIn, fleetdHeartbeatPath, readFleetdHeartbeatSync } from './fleetd-heartbeat/fleetd-heartbeat-file.js';
 
 // THE GATE-NUMBER READER. Resolves which gate a Claude Code session would
 // load for a repository and reads its `--spawn-contract` answer; used by both
@@ -343,3 +356,11 @@ export { deskFs } from './desk/desk-fs.js';
 export { deskFixture, deskFixtureCalls, type DeskFixture, type DeskFixtureCalls } from './desk/desk-fixture.js';
 
 export { processExec, type ExecveHost } from './reexec/process-exec.js';
+
+// THE PERSON HOLD'S FILE ADAPTER. One file under `.plot/state/`, local to the
+// machine, written by the release-hold and release-hold-lift controllers only.
+export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } from './release-hold-person/release-hold-person-file.js';
+
+// THE AUTOMATIC RELEASE HOLD'S FILE ADAPTER. One file under `.plot/state/`,
+// local to the machine, written by fleetd's merge pass only.
+export { releaseHoldAt, releaseHoldFile, releaseHoldPath } from './release-hold/release-hold-file.js';

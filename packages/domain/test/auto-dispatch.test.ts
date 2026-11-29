@@ -3,6 +3,7 @@ import { firstBrieflessBranch, skippedClaimedBranches, planAutoDispatch, startab
 import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as MachineEntity } from '../src/index.js';
 import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.js';
 import { dispatchReading, dispatchReadingFor } from '../src/rules/auto-dispatch.js';
+import { dispatchReadingForPulses } from '../src/rules/pulse-branch.js';
 import { sliceHold } from '../src/rules/verdict.js';
 type AgentEntry = AutoDispatchAgent & { checkout?: string; [k: string]: unknown };
 
@@ -1880,5 +1881,93 @@ describe('dispatchReadingFor — a dispatch that names its branch', () => {
       const named = dispatchReadingFor(wave4, 'p', b).kind === 'branch';
       expect(named).toBe(startableBranches(wave4, 'p', new Set()).includes(b));
     }
+  });
+
+  it('refuses a foreign branch as branch-foreign and names its repository', () => {
+    const r = FleetReadingSchema.parse({
+      main: 'main', head: 'abc1234',
+      plans: [{ file: '2026-11-02-p.md', phase: 'approved', slices: [{ name: 'w', verdict: 'eligible', branches: [
+        { branch: 'feature/skill', state: 'foreign', foreign_repo: 'quatico-solutions/agent-skills', waits_on: [], held: false, deferred: false, claimed: '', ref_held: true },
+        { branch: 'feature/here', state: 'open', waits_on: [], held: false, deferred: false, claimed: '', ref_held: false },
+      ] }] }],
+      summary: { plans: 1, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
+    });
+    expect(dispatchReadingFor(r, 'p', 'feature/skill')).toEqual(
+      refusal('branch-foreign', 'feature/skill', 'feature/skill is not startable here: it lives in quatico-solutions/agent-skills'),
+    );
+    expect(startableBranches(r, 'p', new Set())).toEqual(['feature/here']);
+    expect(dispatchReadingFor(r, 'p')).toEqual({ kind: 'branch', branch: 'feature/here' });
+  });
+
+  it('refuses a foreign branch as branch-foreign in every state its own host can give it, and never offers it (#3762)', () => {
+    for (const state of ['merged', 'unknown', 'open'] as const) {
+      const r = FleetReadingSchema.parse({
+        main: 'main', head: 'abc1234',
+        plans: [{ file: '2026-11-02-p.md', phase: 'approved', slices: [{ name: 'w', verdict: 'eligible', branches: [
+          { branch: 'feature/skill', state, foreign_repo: 'other/repo', waits_on: [], held: false, deferred: false, claimed: '', ref_held: false },
+        ] }] }],
+        summary: { plans: 1, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
+      });
+      expect(dispatchReadingFor(r, 'p', 'feature/skill')).toEqual(
+        refusal('branch-foreign', 'feature/skill', 'feature/skill is not startable here: it lives in other/repo'),
+      );
+      expect(startableBranches(r, 'p', new Set())).toEqual([]);
+    }
+  });
+
+  it('names another repository where the foreign row carries none, and a foreign prerequisite by its repository', () => {
+    const r = FleetReadingSchema.parse({
+      main: 'main', head: 'abc1234',
+      plans: [{ file: '2026-11-02-p.md', phase: 'approved', slices: [{ name: 'w', verdict: 'eligible', branches: [
+        { branch: 'feature/skill', state: 'foreign', waits_on: [], held: false, deferred: false, claimed: '', ref_held: false },
+        { branch: 'feature/next', state: 'waiting', waits_on: ['feature/skill', 'feature/here'], waits_foreign: { 'feature/skill': 'other/repo' }, held: false, deferred: false, claimed: '', ref_held: false },
+      ] }] }],
+      summary: { plans: 1, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
+    });
+    expect(dispatchReadingFor(r, 'p', 'feature/skill')).toEqual(
+      refusal('branch-foreign', 'feature/skill', 'feature/skill is not startable here: it lives in another repository'),
+    );
+    expect(dispatchReadingFor(r, 'p', 'feature/next')).toEqual(
+      refusal('branch-not-startable', 'feature/next', 'feature/next is not startable: it is held on feature/skill in other/repo and feature/here'),
+    );
+  });
+});
+
+describe('dispatchReadingForPulses — the start reading over a partial pulse', () => {
+  const read = (slugs: string[]) =>
+    FleetReadingSchema.parse({
+      main: 'main', head: 'abc1234',
+      plans: slugs.map((slug) => ({
+        file: `2026-11-21-${slug}.md`,
+        phase: 'approved',
+        slices: [{ name: 'w', verdict: 'eligible', branches: [{ branch: `feature/${slug}`, state: 'open', waits_on: [], held: false, deferred: false, claimed: '', ref_held: false }] }],
+      })),
+      summary: { plans: slugs.length, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
+    });
+  const detail = 'the fleet scan has not reached plan p yet; ask again after the scan finishes';
+
+  it('refuses pulse-partial where neither the partial pulse nor the last finished one lists the plan', () => {
+    expect(dispatchReadingForPulses(read(['other']), false, null, 'p')).toEqual({ kind: 'pulse-partial', detail });
+    expect(dispatchReadingForPulses(read(['other']), false, read(['another']), 'p', 'feature/p')).toEqual({
+      kind: 'branch-refused', reason: 'pulse-partial', branch: 'feature/p', detail,
+    });
+  });
+
+  it('reads the last finished pulse where it lists the plan', () => {
+    expect(dispatchReadingForPulses(read(['other']), false, read(['p']), 'p')).toEqual({ kind: 'branch', branch: 'feature/p' });
+    expect(dispatchReadingForPulses(read(['other']), false, read(['p']), 'p', 'feature/p')).toEqual({ kind: 'branch', branch: 'feature/p' });
+  });
+
+  it('answers as today for a complete pulse without the plan, and for no pulse', () => {
+    expect(dispatchReadingForPulses(read(['other']), true, read(['p']), 'p')).toEqual({ kind: 'no-reading' });
+    expect(dispatchReadingForPulses(read(['other']), true, read(['p']), 'p', 'feature/p')).toEqual({
+      kind: 'branch-refused', reason: 'no-pulse-reading', branch: 'feature/p', detail: 'the pulse holds no dispatchable reading of plan p',
+    });
+    expect(dispatchReadingForPulses(null, false, read(['p']), 'p')).toEqual({ kind: 'no-reading' });
+  });
+
+  it('answers as dispatchReadingFor over the live pulse where it lists the plan', () => {
+    const live = read(['p']);
+    expect(dispatchReadingForPulses(live, false, null, 'p')).toEqual(dispatchReadingFor(live, 'p'));
   });
 });

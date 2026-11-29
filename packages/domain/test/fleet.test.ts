@@ -35,7 +35,7 @@ const bareSummary = {
 };
 
 describe('the scan vocabularies are closed sets', () => {
-  it('names the eight branch states and refuses a ninth', () => {
+  it('names the nine branch states and refuses a tenth', () => {
     expect(BranchStateSchema.options).toEqual([
       'open',
       'wip',
@@ -48,6 +48,8 @@ describe('the scan vocabularies are closed sets', () => {
       // state its work earned.
       'waiting',
       'blocked',
+      // Read from the slice line: the branch lives in another repository.
+      'foreign',
     ]);
     expect(BranchStateSchema.safeParse('abandoned').success).toBe(false);
   });
@@ -286,6 +288,12 @@ describe('the pulse is the whole document', () => {
     // head — substituting there reintroduces the defect where it is hardest
     // to notice.
     expect(FleetReadingSchema.parse({ ...barePulse, read_ref: 'unknown' }).read_ref).toBe('unknown');
+  });
+
+  it('reads a pulse with no throttle cause, and an unknown cause as absent', () => {
+    expect(FleetReadingSchema.parse(barePulse).summary.hostCause).toBeUndefined();
+    expect(FleetReadingSchema.parse({ ...barePulse, summary: { ...bareSummary, hostCause: 'ceiling' } }).summary.hostCause).toBe('ceiling');
+    expect(FleetReadingSchema.parse({ ...barePulse, summary: { ...bareSummary, hostCause: 'storm' } }).summary.hostCause).toBeUndefined();
   });
 
   it('requires every counter of the summary', () => {
