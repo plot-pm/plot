@@ -101,10 +101,9 @@ describe('the Release group approves the release', () => {
       await page.goto(page.url().replace('//localhost:', '//127.0.0.1:'));
       const button = slot(page).getByRole('button', { name: 'Approve release' });
       await expect.poll(() => button.count(), { timeout: 10_000 }).toBe(1);
-      await expect.poll(() => button.isEnabled(), { timeout: 10_000 }).toBe(false);
-      const title = await button.getAttribute('title');
-      expect(title).toContain(`http://localhost:${port}`);
-      expect(title).toContain(`ssh -L ${port}:localhost:${port}`);
+      await expect.poll(() => button.getAttribute('title'), { timeout: 10_000 }).toContain(`ssh -L ${port}:localhost:${port}`);
+      expect(await button.isEnabled()).toBe(false);
+      expect(await button.getAttribute('title')).toContain(`http://localhost:${port}`);
     } finally {
       await page.close();
     }
