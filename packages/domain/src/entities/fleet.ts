@@ -243,6 +243,12 @@ export const BranchSchema = z.object({
    * mapped to that repository. Absent where no prerequisite is foreign.
    */
   waits_foreign: z.record(z.string(), z.string()).optional(),
+  /**
+   * When the stored answer this branch's merge was read from was read,
+   * ISO-8601 in UTC, where the host could not refresh it. Absent on a fresh
+   * answer, and on a pulse from a scan predating the field.
+   */
+  reading_age: z.string().optional(),
   /** Claim note from the plan, or "" — never null (house style). */
   claimed: z.string(),
   /**

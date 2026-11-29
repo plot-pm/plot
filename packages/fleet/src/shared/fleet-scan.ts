@@ -23,6 +23,7 @@ import { readReleaseVersions, readUnmerged } from '@plot-pm/domain/workflows/boa
 import type { FleetState } from '@plot-pm/domain/ports/fleet-state';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { indexSettledMergedTips } from '@plot-pm/domain/rules/known-pr';
+import type { StoreReadTimes } from '@plot-pm/domain/rules/stale-reading';
 import { githubListingPages } from '@plot-pm/domain/rules/listing-page';
 import { branchUrlBase as branchUrlBaseOf } from '@plot-pm/domain/rules/branch-url';
 import { HOST_BRANCH_URL_SCHEMES } from '@plot-pm/domain/adapters/host/host-branch-urls';
@@ -215,6 +216,12 @@ export interface WalkPorts {
    * empty where no store is held. Absent, the walk reads no foreign store.
    */
   foreignMerged?: () => Promise<ReadonlySet<string>>;
+  /**
+   * When the PR index and the foreign PR store read their answers, from the
+   * files and never from the host. Absent, no branch row carries a
+   * `reading_age`.
+   */
+  storeReadTimes?: () => Promise<StoreReadTimes>;
 }
 
 /** The pulse and the five facts read beside it. */
@@ -877,6 +884,7 @@ export const walkOnce = async (
   // beside it in the index unsettles it, and silence decides nothing.
   const indexSettled = indexSettledMergedTips(walk.prIndexRows === undefined ? [] : await walk.prIndexRows());
   const foreignMerged = walk.foreignMerged === undefined ? new Set<string>() : await walk.foreignMerged();
+  const storeReadAt = walk.storeReadTimes === undefined ? {} : await walk.storeReadTimes();
   const estate = await readEstate(refs, plansAt, {
     mainBranch, stateBranch, planDir, activeDir, deliveredDir, prefixes: prefixes.length > 0 ? prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'],
   }, walk.worktree);
@@ -892,7 +900,7 @@ export const walkOnce = async (
   }
   const branches = estate.ok
     ? await readBranchReadings(refs, walk.host, estate.value, {
-      mainBranch, planDir, prs, indexSettled, foreignMerged,
+      mainBranch, planDir, prs, indexSettled, foreignMerged, storeReadAt,
       // A FOREIGN SLICE IS ASKED OF ITS OWN HOST HERE TOO (#3762): the board
       // and fleetd read their cards from this walk, and without the question a
       // merged foreign slice never settles its wave. The memo bounds the spend.
