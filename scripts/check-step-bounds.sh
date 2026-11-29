@@ -171,12 +171,14 @@ const boundsIn = (code, seen) => {
 };
 
 const refusals = [];
+let checked = 0;
 for (const [job, def] of Object.entries(doc.jobs)) {
   const steps = def && Array.isArray(def.steps) ? def.steps : [];
   steps.forEach((step, i) => {
     if (!step || typeof step.run !== 'string') return;
     const bounds = boundsIn(shellCode(step.run), new Set());
     if (bounds.length === 0) return;
+    checked++;
     const name = step.name || step.id || `step ${i + 1}`;
     const where = `job ${job} step "${name}"`;
     const limit = step['timeout-minutes'];
@@ -200,5 +202,7 @@ for (const [job, def] of Object.entries(doc.jobs)) {
 }
 
 for (const r of refusals) process.stderr.write(`check-step-bounds: ${r}\n`);
+process.stdout.write(`steps calling bounded.sh: ${checked}\n`);
+if (!refusals.length) process.stdout.write('Step bounds: clean.\n');
 process.exit(refusals.length ? 1 : 0);
 NODE
