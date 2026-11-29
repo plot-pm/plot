@@ -177,6 +177,65 @@ refusal to the user; each names the fact that disagrees and what to look at.
 | the recorded pid is alive and nothing holds the port | The process is alive and not serving, so its identity is unproven. Look at it before ending it. |
 | the recorded pid is alive and the port's holder does not descend from it | Two boards are involved, or the pid was recycled. Stopping either on this evidence would be a guess. |
 
+## Environment and access
+
+The variables below set where the board listens, which requests it accepts and what it serves. The board reads further variables, such as `PLOT_UNATTENDED` and `PLOT_EXIT_WITH_PARENT`, that this section does not list. `/plot-board --start` and `pnpm board` start the board with the environment of the calling shell. Export a variable before the start. Restart a running board to change one.
+
+### Variables
+
+| Variable | Default | Effect |
+|----------|---------|--------|
+| `PORT` | `7777` | The port the board listens on. `0` lets the operating system choose a free port. `/plot-board --start` sets `PORT` itself from `--port N`, the `Board port` key or 7777, so an exported `PORT` does not reach a board that command starts. `pnpm board` uses an exported `PORT`, then the key, then 7777. |
+| `HOST` | unset | The address the board listens on. Unset, the board listens on `::1` and `127.0.0.1`. Set, it listens on that one address. A value other than `localhost`, `127.0.0.1` or `::1` makes the board refuse every write route with HTTP 403. No variable lifts that refusal. |
+| `PLOT_BOARD_ORIGINS` | unset | A comma-separated list of origins from which the board accepts write requests, in addition to `http://localhost:<port>`, `http://127.0.0.1:<port>` and `http://[::1]:<port>`. An entry counts only when it equals the origin that a browser reports for the page: scheme and host in lower case, no port when it is the default for the scheme, no path and no trailing slash. The board ignores any other entry. A declared `https://` origin can also register a passkey of its own (see [Release approval](#release-approval)). The variable does not change the address the board listens on. |
+| `PLOT_BOARD_ALLOW_REMOTE_WRITES` | unset | No effect since issue [#3311](https://github.com/plot-pm/plot/issues/3311). Until then the value `i-understand` opened the write routes on a non-loopback `HOST`. Where the variable is set, the refusal of the write gate names it and says that it opens nothing. |
+| `PLOT_BOARD_MOCK` | unset | The exact value `1` makes the board serve built-in example plans and agent rows instead of the repository's. Any other value has no effect. |
+| `PLOT_REPO_ROOT` | the working directory of the board | The repository whose plans the board serves. |
+| `PLOT_SCRIPTS_DIR` | the parent of the directory that holds the board artifact | The directory of Plot's helper scripts. Development and tests override it. |
+
+### Exposure
+
+By default the board listens on loopback only, so no other machine reaches it. Every process of every user account on the machine reaches it: the board reads neither the address of the caller nor the user of the calling process.
+
+| Configuration | Who sends a write request | Who reads |
+|---------------|---------------------------|-----------|
+| `HOST` unset (default) | Every process on the machine | Every process on the machine |
+| `HOST` on loopback, behind a reverse proxy, with `PLOT_BOARD_ORIGINS` | Every process on the machine, and every client the proxy admits | The same |
+| `HOST` on loopback, reached through an SSH tunnel | Every process on the machine, and everyone who can log in to the tunnel's account | The same |
+| `HOST` not loopback | Nobody: the board answers HTTP 403 | Every client that reaches the port |
+
+In every row, the same-origin check refuses a write request from a browser page of another site, unless `PLOT_BOARD_ORIGINS` declares the origin of that page.
+
+### Write routes
+
+A write route is a `POST` route in the `WRITE_ROUTES` table of `packages/board/src/server/index.ts`. Its routes include ones that approve, supersede and deliver plans, move plans and stories between phases, create ideas, stories and plans, start, continue and restart agents on this machine, claim and release branches, delete a loose branch, drop a registry entry, change the fleet settings, record, approve, hold and finish a release, and register a passkey. Three checks apply to the caller.
+
+1. **The write gate.** The board compares `HOST` with `localhost`, `127.0.0.1` and `::1`. For any other value, it answers every write route with HTTP 403. The gate reads the configured address, not the address of the caller. Read routes (`GET`) have no gate, and the board checks neither `Host` nor `Origin` on them.
+2. **The same-origin check.** Every write handler runs it. It refuses a request whose `Sec-Fetch-Site` header is anything other than `same-origin`. It refuses a request whose `Origin` header is not an accepted origin (see `PLOT_BOARD_ORIGINS`). **A request with neither header passes.** A browser sets these headers on its own requests, and page JavaScript cannot change them. A client that is not a browser, such as `curl`, sends neither header and passes.
+3. **The passkey.** `POST /api/release-approve` requires a verified passkey assertion and answers `person-unproven` without one. `POST /api/release` and `POST /api/restart` verify an assertion when the request carries one. Without one, the `PLOT_UNATTENDED` setting of the board process applies. No other write route takes an assertion. The passkey routes are described in [Release approval](#release-approval).
+
+### Remote access
+
+The board serves its write routes only on loopback, so a writer on another machine reaches a loopback board through a proxy or a tunnel. The README section [Writing from another machine](README.md#writing-from-another-machine) describes both routes and whom each one trusts.
+
+1. Leave `HOST` unset, or set it to `localhost`, `127.0.0.1` or `::1`.
+2. For `tailscale serve` or another reverse proxy, export `PLOT_BOARD_ORIGINS` with the origin that browsers use to open the proxy, for example `export PLOT_BOARD_ORIGINS=https://machine.tailnet.ts.net`. Separate several origins with commas. The board ignores an entry that has a default port, a path or a trailing slash. An SSH tunnel (`ssh -L <port>:localhost:<port> <machine>`) needs no declared origin, because the browser opens `http://localhost:<port>`.
+3. Stop the board if it runs (`--stop`), then start it from the same shell (`--start`).
+4. Configure the proxy to forward requests to `http://localhost:<port>` and to pass the `Origin` and `Sec-Fetch-Site` request headers of the browser unchanged. A request that reaches the board without these headers passes the same-origin check.
+5. Open the proxy origin, or `http://localhost:<port>` at the tunnel's end, in a browser.
+
+`PLOT_BOARD_ORIGINS` restricts no caller. It lets a browser page at the declared origin pass the same-origin check. The board authenticates no client of the proxy. The proxy decides who reaches the board, and every client it admits can use every write route that needs no passkey. **`tailscale funnel` must not front the board**: it publishes the address to the internet.
+
+### Release approval
+
+A passkey binds to the origin that registered it. The board keeps one credential per relying-party id in `.plot/state/passkey.json`.
+
+- **`http://localhost:<port>`** registers and uses the credential with the relying-party id `localhost`, without an enrolment code. Open it on the board's machine or at the end of an SSH tunnel.
+- **A declared `https://` origin**, such as the origin of `tailscale serve`, holds a credential of its own, with the origin's host as its relying-party id. Its registration requires a single-use enrolment code from `POST /api/passkey/enrol`, valid for 120 s and for that one origin. The enrol route answers only a request whose `Origin` is `http://localhost:<port>`, whose `Host` is `localhost:<port>`, and which carries no `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `Via` or `Tailscale-*` header, and refuses any other request as `enrolment-not-local`. The README section [A passkey from another machine](README.md#a-passkey-from-another-machine) gives the steps.
+- **Any other origin**, `http://127.0.0.1:<port>`, an `http://` proxy origin and an IP origin included, carries no passkey. `POST /api/passkey/challenge`, `POST /api/passkey/register` and `POST /api/release-approve` refuse a request from it as `origin-not-local`, and the settings view names the limit.
+
+`POST /api/passkey/register` accepts the first credential for a relying-party id. Replacing a registered credential requires an assertion from it. `POST /api/passkey/challenge` issues a challenge when a passkey is registered and asks for no assertion. A credential verifies only on the origin that registered it.
+
 ## Records line
 
 The board shows `Records: N ahead of <default> · sync PR: none|#N` where a `State branch` is declared, and a row naming the removed-key fix order where `plot/state` is stranded with no key. Both come from the domain; the view only shows them.
