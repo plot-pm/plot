@@ -352,7 +352,8 @@ for (const [job, output] of [
   ['macos-shell-contract', 'macos'],
   ['census-head', 'census'],
   ['census-base', 'census'],
-  ['helper-contracts', 'contracts'],
+  ['helper-contracts-1', 'contracts'],
+  ['helper-contracts-2', 'contracts'],
 ]) {
   test(`${job} needs select and gates and runs unless select named it false or reused it`, () => {
     const head = jobBlock(job).split('\n    steps:')[0];
@@ -407,9 +408,10 @@ test('gates needs select and runs unless cancelled', () => {
 
 // ── validate: the one required check ────────────────────────────────────────
 
-test('validate needs select, gates, checks and both split jobs, and runs unless cancelled', () => {
+test('validate needs select, gates, checks, both helper contract halves and board-integration, and runs unless cancelled', () => {
   const head = jobBlock('validate').split('\n    steps:')[0];
-  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts, board-integration\]$/m);
+  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration\]$/m);
+  assert.doesNotMatch(head, /helper-contracts[,\]]/, 'no needs: entry may name the unsplit helper-contracts job');
   assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
 });
 
@@ -423,7 +425,8 @@ const aggregate = (env) =>
 const green = {
   GATES: 'success',
   CHECKS: 'success',
-  HELPER_CONTRACTS: 'success',
+  HELPER_CONTRACTS_1: 'success',
+  HELPER_CONTRACTS_2: 'success',
   HELPER_CONTRACTS_SELECTED: 'true',
   BOARD_INTEGRATION: 'success',
   BOARD_INTEGRATION_SELECTED: 'true',
@@ -436,7 +439,8 @@ test('validate passes when every job ended success', () => {
 test('validate passes a skipped job only when the selection named it false', () => {
   const skipped = {
     ...green,
-    HELPER_CONTRACTS: 'skipped',
+    HELPER_CONTRACTS_1: 'skipped',
+    HELPER_CONTRACTS_2: 'skipped',
     HELPER_CONTRACTS_SELECTED: 'false',
     BOARD_INTEGRATION: 'skipped',
     BOARD_INTEGRATION_SELECTED: 'false',
@@ -453,15 +457,17 @@ test('validate fails on a failed, cancelled or skipped gates job, selected or no
 });
 
 test('validate fails on a tier-2 job that gates skipped while select named it', () => {
-  const skipped = { ...green, GATES: 'failure', CHECKS: 'skipped', HELPER_CONTRACTS: 'skipped', BOARD_INTEGRATION: 'skipped' };
+  const skipped = { ...green, GATES: 'failure', CHECKS: 'skipped', HELPER_CONTRACTS_1: 'skipped', HELPER_CONTRACTS_2: 'skipped', BOARD_INTEGRATION: 'skipped' };
   assert.equal(aggregate(skipped), 1);
-  assert.equal(aggregate({ ...green, HELPER_CONTRACTS: 'skipped', HELPER_CONTRACTS_SELECTED: 'true' }), 1);
+  assert.equal(aggregate({ ...green, HELPER_CONTRACTS_1: 'skipped', HELPER_CONTRACTS_SELECTED: 'true' }), 1);
+  assert.equal(aggregate({ ...green, HELPER_CONTRACTS_2: 'skipped', HELPER_CONTRACTS_SELECTED: 'true' }), 1);
 });
 
 test('validate fails on a failed, cancelled or skipped checks job and on a failed split job', () => {
   for (const result of ['failure', 'cancelled', 'skipped']) {
     assert.equal(aggregate({ ...green, CHECKS: result }), 1, `checks ${result}`);
-    assert.equal(aggregate({ ...green, HELPER_CONTRACTS: result }), 1, `helper-contracts ${result}`);
+    assert.equal(aggregate({ ...green, HELPER_CONTRACTS_1: result }), 1, `helper-contracts-1 ${result}`);
+    assert.equal(aggregate({ ...green, HELPER_CONTRACTS_2: result }), 1, `helper-contracts-2 ${result}`);
     assert.equal(aggregate({ ...green, BOARD_INTEGRATION: result }), 1, `board-integration ${result}`);
   }
 });
@@ -469,7 +475,7 @@ test('validate fails on a failed, cancelled or skipped checks job and on a faile
 test("validate's last step reads each job's result and carries its own if: !cancelled()", () => {
   const block = jobBlock('validate');
   const last = block.slice(block.lastIndexOf('\n      - '));
-  for (const job of ['gates', 'checks', 'helper-contracts', 'board-integration']) {
+  for (const job of ['gates', 'checks', 'helper-contracts-1', 'helper-contracts-2', 'board-integration']) {
     assert.ok(last.includes(`\${{ needs.${job}.result }}`), `the last step must read needs.${job}.result`);
   }
   assert.ok(last.includes('${{ needs.select.outputs.contracts }}'));
@@ -630,7 +636,8 @@ const SELECTED = {
 };
 const RECORDED = Object.fromEntries(Object.entries(SELECTED).map(([k, v]) => [k.toLowerCase(), v]));
 
-const GREEN_JOBS = ['select', 'gates', 'checks', 'corpus', 'macos-shell-contract', 'helper-contracts', 'board-integration',
+const GREEN_JOBS = ['select', 'gates', 'checks', 'corpus', 'macos-shell-contract', 'helper-contracts-1', 'helper-contracts-2',
+  'board-integration',
   'census-head', 'census-base', 'census-compare', 'validate'].map((name) => ({ name, conclusion: 'success' }));
 
 /**
@@ -926,7 +933,8 @@ const SHA40 = '0123456789abcdef0123456789abcdef01234567';
 test('validate accepts a reused job and nothing looser', () => {
   const reused = {
     ...green,
-    HELPER_CONTRACTS: 'skipped',
+    HELPER_CONTRACTS_1: 'skipped',
+    HELPER_CONTRACTS_2: 'skipped',
     HELPER_CONTRACTS_REUSED: `reused:${SHA40}`,
     BOARD_INTEGRATION: 'skipped',
     BOARD_INTEGRATION_REUSED: `reused:${SHA40}`,
@@ -935,8 +943,10 @@ test('validate accepts a reused job and nothing looser', () => {
   for (const bad of ['reused:', 'reused:abc', `reused:${SHA40.toUpperCase()}`, `x${SHA40}`]) {
     assert.equal(aggregate({ ...reused, BOARD_INTEGRATION_REUSED: bad }), 1, `skipped with ${bad}`);
   }
-  assert.equal(aggregate({ ...reused, HELPER_CONTRACTS: 'failure' }), 1, 'failure with a reuse value');
-  assert.equal(aggregate({ ...reused, HELPER_CONTRACTS: 'cancelled' }), 1, 'cancelled with a reuse value');
+  for (const half of ['HELPER_CONTRACTS_1', 'HELPER_CONTRACTS_2']) {
+    assert.equal(aggregate({ ...reused, [half]: 'failure' }), 1, `${half} failure with a reuse value`);
+    assert.equal(aggregate({ ...reused, [half]: 'cancelled' }), 1, `${half} cancelled with a reuse value`);
+  }
 });
 
 test('a reused job passes only behind green gates', () => {

@@ -3,7 +3,7 @@
  * pull request passed them on the same base.
  *
  * A job is reused only while the earlier run's recorded base equals this run's
- * `HEAD^1`, the job ended `success` there, its recorded selection equals this
+ * `HEAD^1`, every job of its key ended `success` there, its recorded selection equals this
  * run's, and the job map of the reuse diff names it `false`. A push, a
  * dispatch, a re-run and the release pull request reuse nothing.
  */
@@ -16,13 +16,18 @@ export const REUSE_KEYS = ['corpus', 'macos', 'contracts', 'board', 'census'] as
 /** A reusable job's selection key. */
 export type ReuseKey = (typeof REUSE_KEYS)[number];
 
-/** The job whose conclusion decides each key. The census is reused as one unit on `census-compare`. */
-export const REUSE_JOB: Readonly<Record<ReuseKey, string>> = {
-  corpus: 'corpus',
-  macos: 'macos-shell-contract',
-  contracts: 'helper-contracts',
-  board: 'board-integration',
-  census: 'census-compare',
+/**
+ * The jobs whose conclusions decide each key. A key is green on a run only
+ * when every one of its jobs ended `success` there. The helper contract tests
+ * run as two halves under one key; the census is reused as one unit on
+ * `census-compare`.
+ */
+export const REUSE_JOBS: Readonly<Record<ReuseKey, readonly string[]>> = {
+  corpus: ['corpus'],
+  macos: ['macos-shell-contract'],
+  contracts: ['helper-contracts-1', 'helper-contracts-2'],
+  board: ['board-integration'],
+  census: ['census-compare'],
 };
 
 /** The test-selection output that must also match for a key, beside its flag. */
@@ -87,7 +92,7 @@ export type EarlierRun = z.infer<typeof EarlierRunShape>;
 /** What the read step learnt: this run's facts and the earlier runs it read. */
 export type CiReuseReadings = z.infer<typeof ReadingsShape>;
 
-/** The answer for one reusable job. */
+/** The answer for one reusable job. `job` names the key's jobs, joined by `, `. */
 export type JobReuse =
   | {
       readonly key: ReuseKey;
@@ -162,7 +167,8 @@ const runReason = (r: CiReuseReadings, run: EarlierRun, key: ReuseKey): ReuseRea
   if (run.record.base !== r.base) return 'base moved';
   if (run.record.head !== run.headSha || !run.pullRequests.includes(r.pullRequest)) return 'other pull request';
   if (!SHA.test(run.headSha) || run.jobs === null || run.jobMap === null) return 'read failed';
-  if (run.jobs[REUSE_JOB[key]] !== 'success') return 'not green';
+  const jobs = run.jobs;
+  if (!REUSE_JOBS[key].every((job) => jobs[job] === 'success')) return 'not green';
   if (!sameSelection(key, run.record.selection, r.selection)) return 'selection changed';
   if (run.jobMap[key] !== false) return 'input changed';
   return null;
@@ -170,7 +176,7 @@ const runReason = (r: CiReuseReadings, run: EarlierRun, key: ReuseKey): ReuseRea
 
 /** The answer for one key over the runs, newest first. */
 const answerFor = (r: CiReuseReadings, key: ReuseKey): JobReuse => {
-  const job = REUSE_JOB[key];
+  const job = REUSE_JOBS[key].join(', ');
   const barred = runBar(r) ?? (r.selection[key] === 'false' ? 'not selected' : null);
   if (barred !== null) return { key, job, reused: false, reason: barred };
   let first: ReuseReason | null = null;

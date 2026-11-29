@@ -284,7 +284,8 @@ for (const [job, skip] of [
   ['census-head', 0],
   ['census-base', 0],
   ['census-compare', 0],
-  ['helper-contracts', 0],
+  ['helper-contracts-1', 0],
+  ['helper-contracts-2', 0],
   ['board-integration', 0],
   ['checks', 0],
   ['validate', 0],
@@ -324,9 +325,9 @@ for (const [job, skip] of [
 // last step must fail unless each needed job ended `success`, or ended
 // `skipped` while the selection named it `false`.
 // `ci-selection-jobs.test.mjs` runs that step under each result.
-test("ci.yml's validate needs the selection, gates, checks and both split jobs, and runs unless cancelled", () => {
+test("ci.yml's validate needs the selection, gates, checks, both helper contract halves and board-integration, and runs unless cancelled", () => {
   const head = jobBlock(CI, 'validate').split('\n    steps:')[0];
-  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts, board-integration\]$/m);
+  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration\]$/m);
   assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
 });
 
@@ -335,8 +336,8 @@ test("ci.yml's validate needs the selection, gates, checks and both split jobs, 
 test("ci.yml's validate ends with a step that reads every needed job's result", () => {
   const steps = jobSteps(CI, 'validate');
   const last = steps[steps.length - 1];
-  for (const job of ['gates', 'checks', 'helper-contracts', 'board-integration']) {
-    const key = job.replace('-', '_').toUpperCase();
+  for (const job of ['gates', 'checks', 'helper-contracts-1', 'helper-contracts-2', 'board-integration']) {
+    const key = job.replaceAll('-', '_').toUpperCase();
     assert.match(
       last,
       new RegExp(`${key}: \\$\\{\\{ needs\\.${job}\\.result \\}\\}`),
