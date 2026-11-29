@@ -56,7 +56,7 @@ The 2026-10-26 raise of the limits (ci.yml:1237-1243) already names sharding as 
 
 ### Gate
 
-- `infra/a-step-limit-covers-its-bound` — a gate refuses a CI step whose `timeout-minutes` is lower than the `bounded.sh` bound it runs <!-- builds: check-step-bounds.sh, a gate on step limits against their bounded.sh bound --> <!-- tests: a contract test that the gate refuses a step with timeout-minutes 16 over bounded.sh 1500, passes 25 over 1500, follows a pnpm run script to its package.json bound, names the job and step in the refusal, and passes on the current ci.yml after the halves merge -->
+- `infra/a-step-limit-covers-its-bound` — a gate refuses a CI step whose `timeout-minutes` is lower than the `bounded.sh` bound it runs <!-- builds: check-step-bounds.sh, a gate on step limits against their bounded.sh bound --> <!-- tests: a contract test that the gate refuses a step with timeout-minutes 16 over bounded.sh 1500, passes 25 over 1500, follows a pnpm run script to its package.json bound, names the job and step in the refusal, and passes on the current ci.yml after the halves merge --> → #3782
 
 ## Notes
 
