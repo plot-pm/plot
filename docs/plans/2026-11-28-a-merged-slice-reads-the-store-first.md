@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3769
@@ -13,6 +13,7 @@
 - **Approved:** 2026-11-28, jwloka, plan-PR #3772 merged
 - **Started:** 2026-11-28, Jan Wloka, `bug/a-merged-slice-reads-the-store-first`
 - **Started:** 2026-11-29, Jan Wloka, `bug/a-stale-slice-reading-names-its-age`
+- **Delivered:** 2026-11-29
 
 ## Changelog
 
