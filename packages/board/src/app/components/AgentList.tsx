@@ -123,6 +123,7 @@ import {
   writeMineOnly,
   writeMineStrict,
 } from '../lib/agent-rows/mine-filter.js';
+import { readingAgeLabel } from '@plot-pm/domain/rules/stale-reading';
 import { deliveryScope, mineMode, placeDelivery, REASON_DO, rowSprintMembership, youFooter, youRowCells, type VerbTone, ticketsSection, planIndexOf, workItemCells, YOU_GROUP_MARKERS, fleetSwitchRow, type DeliverySection, type YouGroup, type YouMarker } from '@plot-pm/domain';
 import { ActivityEcho, ChangeMarks, type WatchedState, activeRowKeys, changedRows, groupPace, headingPace } from '../lib/agent-rows/activity.js';
 import { ActivitySpinner } from '../lib/agent-rows/marks.js';
@@ -1920,6 +1921,7 @@ export function AgentList({
                                         <LineState line={line} />
                                         <span className="delivery-text-muted min-w-0">
                                           {line.merged !== undefined && <span data-plan-line-merged>{line.merged}</span>}
+                                          {line.readingAge !== undefined && <span data-reading-age className="block" title="The host could not refresh this reading; the board shows the stored answer.">{readingAgeLabel(line.readingAge)}</span>}
                                         </span>
                                         <span data-row-cell="do" className="ml-auto sm:ml-0 sm:justify-self-end">
                                           <SliceLineActions

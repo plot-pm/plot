@@ -37,7 +37,7 @@ const EMPTY_PLAN_INDEX: PlanIndex = planIndexOf({});
 import { noteShown, WORK_ITEM_COLUMNS, WORK_ITEM_COLUMN_LABELS, YOU_COLUMNS, YOU_COLUMN_LABELS } from '@plot-pm/domain';
 import { type SliceGroup, groupedNote, sliceDissent } from './slices.js';
 import { sliceRowReading } from './slice-reading.js';
-import { BlockedByMark, ChangeMark, StuckCell, UnpushedMark, useReducedMotion } from './marks.js';
+import { BlockedByMark, ChangeMark, ReadingAgeLine, StuckCell, UnpushedMark, useReducedMotion } from './marks.js';
 import { BranchMenu, IssueRowActions, PlanActions, SliceActions, type SliceMenuOwn } from './menus.js';
 import { WorkerLogModal } from '../../components/WorkerLogModal.js';
 import { PlanTicketKeys } from '../../components/PlanTicketKeys.js';
@@ -1485,6 +1485,8 @@ export function SliceRow({
               `soleRow` (its slice row states the slice's verdict) and that
               section is where a missing brief is the common case. */}
           {briefRow ? <BriefLine row={briefRow} /> : null}
+          {/* The sole branch's stored read time, for the same reason. */}
+          {soleRow ? <ReadingAgeLine readingAge={soleRow.readingAge} /> : null}
         </>
       }
       // ONE MENU PER SLICE ROW. A slice with one branch renders that branch's menu with the slice's own acts
@@ -2336,6 +2338,7 @@ export function Row({
               genuinely next. What was wrong was the row stopping there — so the
               fact is added beside the verdict rather than replacing it. */}
           <BriefLine row={row} />
+          <ReadingAgeLine readingAge={row.readingAge} />
           {/* Mounted only while open — which is what makes the log on-demand in
               fact and not merely in intent. The panel owns its own polling, so
               an unmounted one fetches nothing at all. */}

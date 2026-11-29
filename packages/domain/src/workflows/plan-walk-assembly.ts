@@ -89,6 +89,8 @@ export interface AssembledBranch {
   foreignRepo: string;
   /** Each prerequisite the plan places in another repository, mapped to that repository. */
   waitsForeign: Readonly<Record<string, string>>;
+  /** The read time of a stored answer the host could not refresh, as {@link BranchReading.readingAge}; absent otherwise. */
+  readingAge?: string;
 }
 
 /** One slice with its verdict. */
@@ -375,6 +377,7 @@ export const planWalkAssembler = (estate: Estate, input: AssemblyInput): PlanWal
           waitsForeign: Object.fromEntries(
             f.readings.waits.flatMap((w) => (w.foreignRepo === undefined ? [] : [[w.branch, w.foreignRepo] as const])),
           ),
+          ...(f.readingAge === undefined ? {} : { readingAge: f.readingAge }),
         };
         if (state === 'waiting') summary.waiting += 1;
         if (state === 'blocked') summary.prereqMissing += 1;
@@ -515,6 +518,7 @@ const branchRow = (
   if (b.subjectIgnored) row.subjectIgnored = 'predates-plan';
   if (b.foreignRepo !== '') row.foreign_repo = b.foreignRepo;
   if (Object.keys(b.waitsForeign).length > 0) row.waits_foreign = b.waitsForeign;
+  if (b.readingAge !== undefined) row.reading_age = b.readingAge;
   return {
     ...row,
     deferred_reason: b.deferredReason,

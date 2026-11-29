@@ -2778,6 +2778,12 @@ export const AgentRowSchema = z.object({
    */
   deferredReason: z.string().default(''),
   /**
+   * When the stored answer this branch's merge was read from was read,
+   * ISO-8601 in UTC, where the host could not refresh it — the pulse's
+   * `reading_age`. Absent on a fresh answer and on an older pulse.
+   */
+  readingAge: z.string().optional(),
+  /**
    * Which board phase this ROW is in — derived from the PAIR (the plan's phase
    * and this branch's git state), never from the plan file alone.
    *

@@ -5,6 +5,7 @@ import { sliceItemId } from './delivery-readings.js';
 import { itemAnchor, type Jump } from './delivery-view.js';
 import { ACTIVITY_MARK_PLACE, CHANGE_FADE, type ActivityPace } from './activity.js';
 import { stuckEvidence, stuckWord } from './stuck.js';
+import { readingAgeLabel } from '@plot-pm/domain/rules/stale-reading';
 
 /**
  * The activity spinner: one braille glyph that cycles while a process runs on
@@ -440,3 +441,25 @@ export function BlockedByMark({
     </span>
   );
 }
+
+/**
+ * The age of a stored answer the host could not refresh, on the row's second
+ * line: `as of <time>` from `AgentRow.readingAge`. Renders nothing where the
+ * row carries no `readingAge` or its time does not parse.
+ *
+ * @param readingAge - the row's `readingAge`.
+ */
+export const ReadingAgeLine = ({ readingAge }: { readingAge: string | undefined }) => {
+  const label = readingAge === undefined ? '' : readingAgeLabel(readingAge);
+  if (label === '') return null;
+  return (
+    <span
+      role="gridcell"
+      data-reading-age
+      className="flex w-full items-baseline gap-x-2 text-xs text-slate-500 sm:col-start-3 sm:col-end-[-1] dark:text-slate-400"
+      title="The host could not refresh this reading; the board shows the stored answer."
+    >
+      {label}
+    </span>
+  );
+};

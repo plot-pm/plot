@@ -52,6 +52,8 @@ export interface PlanSliceFact {
   readonly branch?: string;
   /** What `notStartedHold` answers for a not-started slice. Absent where it answers `null`. */
   readonly hold?: NotStartedHold;
+  /** The read time of a stored answer a row of the slice carries as `readingAge`. Absent where no row carries one. */
+  readonly readingAge?: string;
 }
 
 /** The three headings of an opened plan row, plus the slices no reading reached. */
@@ -140,6 +142,8 @@ export interface PlanLine {
   readonly waitsFor?: string;
   /** The hold of a To do line's slice. Absent where it has none, and on every other line. */
   readonly hold?: NotStartedHold;
+  /** The slice's `readingAge`, the read time of a stored answer. Absent where the slice carries none. */
+  readonly readingAge?: string;
 }
 
 /**
@@ -165,7 +169,10 @@ export const mergedWords = (mergedAt: string | undefined, now: Date | undefined)
 export const planLines = (slices: readonly PlanSliceFact[], now?: Date): PlanLine[] =>
   slices.map((s): PlanLine => {
     const heading = headingOf(s.state);
-    const branch = s.branch === undefined || s.branch === '' ? {} : { branch: s.branch };
+    const branch = {
+      ...(s.branch === undefined || s.branch === '' ? {} : { branch: s.branch }),
+      ...(s.readingAge === undefined ? {} : { readingAge: s.readingAge }),
+    };
     if (heading === 'done') {
       const merged = mergedWords(s.merged?.mergedAt, now);
       const pr = s.merged?.pr ?? s.pr;

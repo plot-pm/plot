@@ -1095,6 +1095,7 @@ export const deliveryView = (
     const first = rows.find((r) => r.blockedBy !== null && r.blockedBy !== undefined);
     const open = rows.find((r) => r.pr !== null && r.state !== 'merged' && r.pr.state !== 'closed' && r.pr.open !== false);
     const named = slice.branches.length > 0 ? slice.branches : [...new Set(rows.map((r) => r.branch).filter((b) => b !== ''))];
+    const readingAge = rows.find((r) => r.readingAge !== undefined)?.readingAge;
     return {
       name: slice.name,
       state,
@@ -1106,6 +1107,7 @@ export const deliveryView = (
       ...(open?.pr ? { pr: open.pr.number } : {}),
       ...(named.length === 1 ? { branch: named[0]! } : {}),
       ...(hold === null ? {} : { hold }),
+      ...(readingAge === undefined ? {} : { readingAge }),
     };
   };
   // A delivered slice the pulse did not carry is still a slice of its plan: its row names both.

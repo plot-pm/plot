@@ -23,6 +23,7 @@ import type { CrossRepoReference } from '../rules/cross-repo-reference.js';
 import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.js';
 import { indexSettlesBranch } from '../rules/known-pr.js';
 import { foreignPrKey } from '../rules/foreign-pr-store.js';
+import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.js';
 import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.js';
 
 /** How many merge commits the subject lookup walks, as the shell scan caps it. */
@@ -131,6 +132,13 @@ export interface BranchStageInput {
    * changes no reading. Absent, no foreign PR reads from the store.
    */
   foreignMerged?: ReadonlySet<string>;
+  /**
+   * When the PR index and the foreign PR store read the answers they hold. A
+   * branch whose own `pr` or `foreignPr` reads `MERGED` from a store while
+   * `hostReach` is `throttled`, `secondary` or `failed` carries that store's
+   * read time as {@link BranchReading.readingAge}. Absent, no branch carries one.
+   */
+  storeReadAt?: StoreReadTimes;
   /** How many pull requests each host list call asks for; {@link PR_LIST_LIMIT} where absent. */
   listLimit?: number;
 }
@@ -183,6 +191,14 @@ export interface BranchReading {
   subjectPredatesPlan?: boolean;
   /** The PR row the list held for the branch; present only under `input.loose`. */
   prDetail?: PrDetail;
+  /**
+   * When the stored answer the branch's `MERGED` reading came from was read,
+   * ISO-8601 in UTC, where the host could not refresh it (`hostReach` is
+   * `throttled`, `secondary` or `failed`). Absent on an answer the host gave
+   * this walk, on every reading other than a stored `MERGED`, and where the
+   * store's read time is missing or does not parse.
+   */
+  readingAge?: string;
 }
 
 /** What the branch stage reads: one entry per branch line of every live plan. */
@@ -572,11 +588,21 @@ export const readBranchReadings = async (
           );
         }
         const foreignRepo = foreignOf.get(line.branch)?.repo ?? null;
+        const ownStored = foreignRepo === null && storeMerged(line.branch);
+        const reference = foreignOf.get(line.branch)?.reference ?? null;
+        const readingAge = staleReadingAt(
+          hostReach,
+          ownStored
+            ? input.storeReadAt?.index
+            : foreignRepo !== null && reference !== null && foreignStored(line.branch)
+              ? input.storeReadAt?.foreign?.get(foreignPrKey(reference))
+              : undefined,
+        );
         // A branch the index settles reads `MERGED` and asks nothing. Else a
         // branch with a ref answers from the list alone; a merge subject or a
         // landed commit already proves a refless one, so neither is asked. A
         // foreign branch is never asked of this repository's host.
-        const pr: PrReading = foreignRepo === null && storeMerged(line.branch)
+        const pr: PrReading = ownStored
           ? 'MERGED'
           : refTip === null && !proven && !commitsLanded && foreignRepo === null
             ? await askedPrFor(line.branch)
@@ -603,6 +629,7 @@ export const readBranchReadings = async (
           localAhead,
           subjectPredatesPlan: predates,
           ...(input.loose === true ? { prDetail: detailOf(line.branch) } : {}),
+          ...(readingAge === undefined ? {} : { readingAge }),
         });
       }
     }

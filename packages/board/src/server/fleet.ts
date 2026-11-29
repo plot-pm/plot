@@ -167,7 +167,7 @@ export {
 
 export { branchUrlBase, listedBranchCount, scanListingCost } from '@plot-pm/fleet/shared/fleet-scan';
 import { scanOnce, branchAges, planDirectory, type ScanResult, type WalkPorts } from '@plot-pm/fleet/shared/fleet-scan';
-import { foreignMergedOf, prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
+import { foreignMergedOf, prIndexRowsOf, storeReadTimesOf } from '@plot-pm/fleet/shared/walk-index';
 import { readFleetSettings } from './fleet-settings.js';
 import { machineReaderFor } from './machine-reading.js';
 import { readSupervisor } from './supervisor-reading.js';
@@ -3550,6 +3550,7 @@ export const boardScanWalk = (opts: BuildBoardOptions): WalkPorts => ({
   processes: processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   prIndexRows: prIndexRowsOf(hostFor(opts), prStoreFor(opts.repoRoot)),
   foreignMerged: foreignMergedOf(hostFor(opts), foreignPrIndexFile({ cwd: opts.repoRoot })),
+  storeReadTimes: storeReadTimesOf(hostFor(opts), prStoreFor(opts.repoRoot), foreignPrIndexFile({ cwd: opts.repoRoot })),
 });
 
 export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promise<void> {
@@ -7652,6 +7653,8 @@ export function rowsFromPulse(
           // is prose the row composes, and a reason the plan wrote is a fact
           // the row renders. "" everywhere the question does not arise.
           deferredReason: b.deferred_reason,
+          // The read time of a stored answer the host could not refresh; see `BranchSchema.reading_age`.
+          ...(b.reading_age === undefined ? {} : { readingAge: b.reading_age }),
           // The row sits in its plan's column, whatever its branch state says.
           phase: phaseOfPlan(phaseMap, { state: plan.phase, tracer: plan.tracer }),
           // The plan's own state, free of the column map and the tracer rule.
