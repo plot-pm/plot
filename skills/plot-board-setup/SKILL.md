@@ -143,7 +143,7 @@ point at `/plot-init` and do not re-implement it here.
 
 Present one block the user corrects rather than composes:
 
-> Detected: Node 24 · git root is the CWD · plugin artifact · `docs/plans/`
+> Detected: Node 26 · git root is the CWD · plugin artifact · `docs/plans/`
 > with 7 plans · origin is `bitbucket`, `bb` authenticated · `Jenkinsfile`
 > present · `QUACDS-*` in 6 of 80 commit subjects · `jen` installed, Jenkins
 > token missing.

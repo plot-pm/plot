@@ -30,7 +30,7 @@ That is what makes an OS supervisor sufficient. There is no journal to replay, n
 Run these from the repository you want supervised.
 
 ```bash
-# 1. Where things are. Run `nvm use` first if you use nvm — the daemon needs Node 24.
+# 1. Where things are. Run `nvm use` first if you use nvm — the daemon needs Node 26.
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 NODE="$(command -v node)"
 NODE_DIR="$(dirname "$NODE")"
@@ -93,7 +93,7 @@ Alternatively, set `PLOT_FLEET_LABEL` to the old label, which adopts the existin
 Run these from the repository you want supervised.
 
 ```bash
-# 1. Where things are. Run `nvm use` first if you use nvm — the daemon needs Node 24.
+# 1. Where things are. Run `nvm use` first if you use nvm — the daemon needs Node 26.
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 NODE="$(command -v node)"
 NODE_DIR="$(dirname "$NODE")"

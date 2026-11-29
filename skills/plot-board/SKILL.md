@@ -12,7 +12,7 @@ metadata:
   version: 0.3.2
 compatibility: >-
   Designed for Claude Code and Cursor. Requires git, bash, curl, lsof and Node
-  >= 20. No git-host CLI is needed — the board reads plans from git, and only
+  26. No git-host CLI is needed — the board reads plans from git, and only
   PR and CI enrichment degrades without one.
 ---
 

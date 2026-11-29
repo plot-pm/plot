@@ -8,19 +8,14 @@ for this repository's own rollout. The section [The `plot/main` check](#the-plot
 
 ## What writes the status today
 
-Three call sites write `plot/review` once a PR's head is ready to merge:
+Four call sites write `plot/review` once a PR's head is ready to merge:
 
 | PR kind | Writer | State |
 |---|---|---|
 | A PR reviewed by `plot-review` | `skills/plot/scripts/board/plot-review.mjs` | `success` (no HIGH finding) or `failure` (one or more), `target_url` always the PR; findings of any severity go into one marked PR comment, never a follow-up issue |
 | The plan-PR merge (`/plot-approve`) | `packages/board/src/server/entry/approve.ts` | `success`, description `approved by <who>` |
 | A ladder bookkeeping micro-PR (`/plot-approve`, `/plot-deliver`) | `packages/board/src/server/entry/ladder.ts`'s `commitAndPush` | `success`, description `bookkeeping: <rung>` |
-
-**Gap, reported rather than closed in this wave:** the release step
-(`/plot-release`) has no instrumentable call site that writes `plot/review` on
-its own PR before merge — it was out of scope for this wave to build one.
-Until it does, a release PR merged under the required check depends on a
-`review-bypass:` comment (see below) or on a writer added in a follow-up.
+| A release PR (`changeset-release/`) | fleetd's release tick, `packages/fleet/src/shared/release-tick.ts`, through `startReview` on the release head | the review's `success` or `failure`; the tick also starts it while the sprint holds an undelivered plan (stage `waiting-scope`), and with `Auto-review` off it logs `skipped: auto-review-off` and starts nothing |
 
 Generated bundle commits are never PRs (`main` builds its own bundles after
 every merge, and `check-no-bundle-diff.sh` refuses one in a PR), so nothing
@@ -84,12 +79,11 @@ writes a status for them and nothing needs to.
    the switch that makes the rule a gate — flip it last, after step 5 is true,
    or it blocks merges it was meant to admit.
 
-   **Open question, not yet resolved:** whether the ruleset UI/API exposes
-   pinning a required status check to a specific App's integration ID, or
-   only to a context name any writer can satisfy. Confirm this against the
-   live ruleset before relying on the pin — if it cannot pin, the required
-   check still raises the bar (a context must exist and be green) but does
-   not yet exclude a status written by hand.
+   A ruleset's required status check takes an `integration_id` beside its
+   context, so the pin is part of the rule. This repository's `main` ruleset
+   pins `plot/review` to the Review App's integration ID, and `gh api
+   repos/<owner>/<repo>/rulesets/<id>` shows the pin under the rule's
+   `required_status_checks`.
 
 7. **Decide the break-glass convention.** A maintainer may merge past a stuck
    or wrong review as a repository admin, and records why on the PR as a
@@ -133,12 +127,9 @@ Direct pushes to the default branch are not PRs and are not examined.
 
 The App exists (`plot-review` on `plot-pm`, installed on `plot-pm/plot` only)
 and the `Review app` key is recorded in the `## Plot Config` section of
-`CLAUDE.md`. Steps 1–3 above are done. Step 6 — the ruleset rule requiring
-`plot/review` — is deliberately **not yet added**: this plan's own sequencing
-requires it last, after the writers above (this wave) are merged and proven
-in production, not merely written. Flipping it earlier would hold every PR
-merge the moment any one PR kind's writer has a bug this wave's tests did not
-catch.
+`CLAUDE.md`. The `main` ruleset requires `plot/review`, pinned to the Review
+App, and `Review required since: 2026-10-15T02:17:59Z` in the same section
+records the date the rule took effect.
 
 ## Setting up the Writer App and the Merger App
 
