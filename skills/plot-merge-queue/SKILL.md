@@ -23,7 +23,12 @@ any of that happens: *in what order is it safe to merge, and what will break?*
 
 It **merges nothing**. That is deliberate, not a limitation: most of the value
 is in knowing the safe order, and knowing it requires no merge rights at all.
-The human still merges — from a list that says what will collide.
+A person merges from the list, or the fleet's merge arm does
+([what runs by itself](../../docs/automation-spectrum.md)). The merge arm merges
+one pull request per pass, the lowest number first, pinned to the head, and
+waits for the default branch to settle between merges; it does not read this
+queue. Where the repository's ruleset requires the `plot/main` status, GitHub
+refuses either merge while the default branch is red.
 
 **Input:** `$ARGUMENTS` = `<slug>`.
 
@@ -81,8 +86,7 @@ summary: ready=2 conflicts=1 waiting=0 main=main
 
 ### 3. Do Not Merge
 
-Report the order and stop. Merge authority stays with the human until the
-ordering has proven itself in practice (the plan's Stage 6). Merging one PR
+Report the order and stop. This command never merges. Merging one PR
 here would silently invalidate every prediction below it in the same list.
 
 ## Guardrails

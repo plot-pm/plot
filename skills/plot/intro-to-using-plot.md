@@ -176,7 +176,7 @@ When several branches finish at once, each merge invalidates the others' bases â
 
 tells you the safe order, and which branches will collide with a branch **ahead of them in the queue** (not with `main` â€” each of them merges into main cleanly on its own, which is exactly why the problem is invisible without this).
 
-It does not merge anything. You do, in the order it gives, re-running it after each merge.
+It does not merge anything. You merge in the order it gives, re-running it after each merge, or you let fleetd merge (see [`docs/automation-spectrum.md`](../../docs/automation-spectrum.md)).
 
 ### If something goes quiet
 

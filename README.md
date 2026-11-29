@@ -22,7 +22,7 @@ Three things follow, and they are the whole design:
 
 - **What you approved is what ships.** The plan freezes at approval and stays in the repo, so what was agreed can be compared against what merged — months later, by anyone.
 - **Parallel work needs no supervision.** Agents claim branches through git itself. Two agents cannot quietly redo each other's work.
-- **Throughput never outruns review.** A tool computes the safe merge order; a person still lands it. That is the last checkpoint, and it is deliberate.
+- **Throughput never outruns review.** A slice merges only when its pull request carries a passing `plot/review` status on its current head. A team chooses who lands it: a person, or the fleet inside the active sprint's scope ([what runs by itself](docs/automation-spectrum.md)). Where the repository's ruleset requires the `plot/main` status that fleetd writes, GitHub refuses a merge into a red `main`, a person's merge included.
 
 Every step is something you could do by hand. Claiming a branch is `git push`. Giving an agent a workspace is `git worktree add`. Checking what is in flight is reading refs. **That is also the exit:** stop using Plot and your plans are still markdown, your claims are still branches. There is nothing to migrate.
 
@@ -76,7 +76,7 @@ Four states and an optional fifth, Design. Each transition is recorded in the pl
  Approved ──────────  /plot-implement  branches, worktrees, briefs
      │
      │                /plot-dispatch · /plot-pulse · /plot-merge-queue
-     │                agents work; you land what comes back
+     │                agents work; you or the fleet land what comes back
      │
      ├─ /plot-deliver  every branch merged
      ▼
@@ -111,7 +111,7 @@ Plot answers both without adding a database.
 
 **`/plot-fleet` — a supervisor nobody starts supervises nothing.** Starts, stops and reports on `plot-fleetd` and the agents that run on this machine. It probes before it acts and refuses rather than repairs, and `--stop` orchestrates the one existing stop rule per branch rather than adding a laxer second one. Processes, not slices — the estate is `/plot-pulse`'s question.
 
-**`/plot-dispatch` — fanning out is a decision, not a mechanical step.** Gives each eligible branch its own worktree and a detached worker, each claimed by ref push. Deliberately a command you run rather than something on a timer, because four agents mean four pull requests somebody has to read.
+**`/plot-dispatch` — fanning out is a decision, not a mechanical step.** Gives each eligible branch its own worktree and a detached worker, each claimed by ref push. Deliberately a command you run rather than something on a timer, because four agents mean four pull requests somebody has to read — unless you switch on `Auto-dispatch`, which is off by default.
 
 **`/plot-merge-queue` — every branch merges into `main` cleanly on its own, and two of them still break each other.** Names the safe order and flags which branches collide with one ahead of them. That failure is invisible to per-branch CI by construction: each branch is tested against `main`, never against its siblings.
 
@@ -153,7 +153,7 @@ Start with [Working several branches at once](skills/plot/intro-to-using-plot.md
 
 Plot hardcodes no paths. It reads a `## Plot Config` section in your `CLAUDE.md` and adapts to whatever conventions your project already has — `/plot-init` proposes that block for you.
 
-The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and how the fleet runs its workers. **The full reference lives in [`plot-config.sh`](skills/plot/scripts/plot-config.sh)**, beside the parser that reads it, so it cannot drift from what is actually supported.
+The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and how the fleet runs its workers. **The full reference lives in [`plot-config.sh`](skills/plot/scripts/plot-config.sh)**, beside the parser that reads it, so it cannot drift from what is actually supported. The keys that switch automation on are listed with their defaults in [`docs/automation-spectrum.md`](docs/automation-spectrum.md).
 
 ### Which stacks Plot drives
 
@@ -163,9 +163,9 @@ The keys cover plan and sprint directories, branch prefixes, git host and CI, th
 |---|---|---|
 | `Git host` | `github`, `bitbucket` | An unrecognised word **refuses** (exit 4) and names itself. It is never silently treated as GitHub. |
 | `Tracker` | `github`, `jira` | No tracker declared answers `unaskable` on every operation, including the one write. |
-| `CI` | `github-actions` | Anything else — **`jenkins` included** — resolves to a connector that reaches nothing and says so. |
+| `CI` | `github-actions`, `jenkins` | Anything else resolves to a connector that reaches nothing and says so. |
 
-**`CI: jenkins` has no connector yet.** Build state on a Jenkins team is *absent and declared*, not wrong: the board shows no check state rather than another vendor's runs under Jenkins' name. `build-jenkins.ts` is the missing file, and `buildFor` is the one line that changes when it exists.
+`CI: jenkins` reads builds through the Jenkins client, in process in fleetd and through `jen` in the shell scripts; `Jenkins instance` names the instance.
 
 ---
 
