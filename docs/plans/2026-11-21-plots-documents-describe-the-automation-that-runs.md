@@ -165,7 +165,7 @@ Waves follow the rule that a wave holds one branch. The page comes first because
 
 ### README
 
-- `docs/readme-describes-what-runs` — correct the README, the merge-queue skill, the intro and the fleet user test as listed under "What the stale lines become", and add one changeset (`plot-merge-queue: patch`, `plot: patch`). Files: `README.md`, `skills/plot-merge-queue/SKILL.md`, `skills/plot/intro-to-using-plot.md`, `docs/fleet-user-test.md`, `.changeset/<name>.md`. The slice adds the link to `docs/automation-spectrum.md` in the README section "Configuration". It does not edit `README.md:138-148`; that section belongs to the Manifesto slice (`[question-readme-merging-section]`).
+- `docs/readme-describes-what-runs` — correct the README, the merge-queue skill, the intro and the fleet user test as listed under "What the stale lines become", and add one changeset (`plot-merge-queue: patch`, `plot: patch`). Files: `README.md`, `skills/plot-merge-queue/SKILL.md`, `skills/plot/intro-to-using-plot.md`, `docs/fleet-user-test.md`, `.changeset/<name>.md`. The slice adds the link to `docs/automation-spectrum.md` in the README section "Configuration". It does not edit `README.md:138-148`; that section belongs to the Manifesto slice (`[question-readme-merging-section]`). → #3784
 
 ### Self-description
 
