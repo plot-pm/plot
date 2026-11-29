@@ -40,9 +40,9 @@
 #                       key. The limit is the floor under the worker monitor's
 #                       idle reading: a worker that stops working ends
 #                       earlier, and at 28800 no honest run reaches the floor.
-#                       The same key bounds a free agent's wait for work and
-#                       the automatic verify and design runs, which read `0`
-#                       as the default.
+#                       The same key bounds a free agent's wait for work,
+#                       which then ends `free-wait-expired`, and the automatic
+#                       verify and design runs, which read `0` as the default.
 #   Temp sweep after    hours before `plot-reap.sh --sweep-temp` removes an
 #                       owned `$TMPDIR/plot-*` entry or a dead pid's budget
 #                       memo that a SIGKILL left behind. Default 24; a value
