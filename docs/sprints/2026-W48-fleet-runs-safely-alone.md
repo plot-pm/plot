@@ -45,7 +45,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [ ] [#3634](https://github.com/plot-pm/plot/pull/3634) The `Worker bound` and `Slice max runs` comments match the code
 - [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
 - [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
-- [ ] [#3778](https://github.com/plot-pm/plot/issues/3778) Helper contract tests finish within their time limit on a slow runner
+- [ ] [the-helper-contracts-fit-their-limit] The helper contracts fit their limit (#3778) <!-- pr: #3779, branch: infra/a-step-limit-covers-its-bound -->
 
 ### Could Have
 
@@ -75,6 +75,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - 2026-11-28: Added [a-foreign-slice-reads-its-own-pr] to Should — the plan for issue #3762
 - 2026-11-28: Added [a-merged-slice-reads-the-store-first] to Should — the plan for issue #3769
 - 2026-11-29: Added [a-remote-board-names-its-passkey-limit] to Should — the plan for issue #3750 replaces its issue item
+- 2026-11-29: Added [the-helper-contracts-fit-their-limit] to Should — the plan for issue #3778 replaces its issue item
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->

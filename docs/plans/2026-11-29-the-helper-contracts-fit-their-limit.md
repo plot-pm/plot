@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** infra
-- **Sprint:**
+- **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3778
 - **Review:** pr
 - **Impl:** own branches
