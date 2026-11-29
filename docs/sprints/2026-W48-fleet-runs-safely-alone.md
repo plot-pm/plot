@@ -25,11 +25,6 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
      checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
-- [ ] [plots-documents-describe-the-automation-that-runs] Plot's documents describe the automation that runs (plan PR #3631)
-- [ ] [a-guide-leads-from-install-to-the-first-autonomous-run] A guide leads from install to the first autonomous run (plan PR #3633)
-- [ ] [#3634](https://github.com/plot-pm/plot/pull/3634) The `Worker bound` and `Slice max runs` comments match the code
-- [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
-- [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
 - [x] [a-foreign-slice-is-never-claimed-here] A foreign slice is never claimed here (#3735) <!-- pr: #3740, branch: bug/a-foreign-slice-is-never-claimed-here -->
 - [x] [a-release-between-two-sprints-books-its-plans] A release between two sprints books its plans (#3736) <!-- pr: #3740, branch: bug/a-release-no-sprint-names-books-its-changesets -->
 - [x] [a-release-holds-merges-while-it-waits] A release holds merges while it waits <!-- pr: #3740, branch: bug/a-waiting-release-holds-merges -->
@@ -45,6 +40,11 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [x] [a-foreign-slice-reads-its-own-pr] A foreign slice reads its own PR (#3762) <!-- pr: #3763, branch: bug/a-foreign-slice-reads-its-own-pr -->
 - [ ] [a-merged-slice-reads-the-store-first] A merged slice reads the store first (#3769) <!-- pr: #3772, branch: bug/a-merged-slice-reads-the-store-first -->
 - [ ] [a-remote-board-names-its-passkey-limit] A remote board names its passkey limit (#3750) <!-- pr: #3774, branch: bug/the-approve-button-names-its-origin -->
+- [ ] [plots-documents-describe-the-automation-that-runs] Plot's documents describe the automation that runs (plan PR #3631)
+- [ ] [a-guide-leads-from-install-to-the-first-autonomous-run] A guide leads from install to the first autonomous run (plan PR #3633)
+- [ ] [#3634](https://github.com/plot-pm/plot/pull/3634) The `Worker bound` and `Slice max runs` comments match the code
+- [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
+- [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
 
 ### Could Have
 
@@ -64,6 +64,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 
+- 2026-11-29: moved the five items of Max Albrecht (#3631, #3633, #3634, #3635, #3637) from Must to Should; all five are drafts with no change since 2026-11-21/23, so the release gate would refuse 2.39.0 on them.
 - 2026-11-27: committed and started on 2026-11-27, a week early, beside plot-describes-itself, so the board shows the plans the fleet already builds. The End stays 2026-12-11.
 - 2026-11-27: added issue #3752 as a Must Have: the hold plan reads readiness from the stage this issue changes.
 - 2026-11-27: added issue #3750 as a Should Have, from the panel on a-release-holds-merges-while-it-waits.
