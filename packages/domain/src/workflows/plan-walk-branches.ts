@@ -12,12 +12,19 @@ import {
   type WaitsReading,
 } from '../rules/branch-state.js';
 import { realCommits } from '../rules/empty-claim.js';
+import { bbThrottleCause, type BbThrottleCause } from '../rules/bb-ledger.js';
 import { refusalKindOfWords } from '../rules/refusal.js';
 import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/scan-listing.js';
 import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.js';
 import { ownerOfRemote } from '../rules/remote-owner.js';
 import type { Estate } from './plan-walk-estate.js';
 import { planIsFinished } from '../rules/plan-names-branch.js';
+import type { CrossRepoReference } from '../rules/cross-repo-reference.js';
+import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.js';
+import { indexSettlesBranch } from '../rules/known-pr.js';
+import { foreignPrKey } from '../rules/foreign-pr-store.js';
+import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.js';
+import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.js';
 
 /** How many merge commits the subject lookup walks, as the shell scan caps it. */
 const MERGE_WALK = 20000;
@@ -95,25 +102,43 @@ export interface BranchStageInput {
    * the asks. Absent or false, the list alone answers.
    */
   askAbsent?: boolean;
+  /**
+   * Foreign PR answers held across walks. Where given, the stage asks the host
+   * of another repository for the PR a foreign slice line's arrow names even
+   * without `askAbsent`, once per `owner/repo#N` per hold (see
+   * {@link ForeignPrMemo}); `offline` and a backend of `none` still ask nothing.
+   * Absent, a foreign PR is asked only under `askAbsent`, once per walk.
+   */
+  foreignPrs?: ForeignPrMemo;
+  /** The wall clock in epoch milliseconds that {@link foreignPrs} is read at; defaults to `Date.now()`. */
+  nowMs?: number;
   /** Under `askAbsent`, asks every name the list omits even where the list is complete. */
   askAlways?: boolean;
   /**
-   * The heads the PR index holds a merged, non-draft row for. A branch with no
-   * remote ref that a merge subject or a landed commit proves reads `pr`
-   * `MERGED` where its head is in the set and no `OPEN` row names it. A
-   * `waits:` prerequisite with no remote ref reads `MERGED` on the same two
-   * conditions, in any plan. A head absent from the set changes no reading: the index answers `MERGED` and
-   * never `none`. Absent, no branch reads from the index.
+   * The heads the PR index settles as merged, each to its merged rows' head
+   * commits, as `indexSettledMergedTips` reads them. A branch of this
+   * repository, or a `waits:` prerequisite, that `indexSettlesBranch` settles
+   * reads `pr` `MERGED` before the listing is read or the host is asked, and
+   * puts no host question. A head absent from the map changes no reading: the
+   * index answers `MERGED` and never `none`. Absent, no branch reads from the
+   * index.
    */
-  indexMerged?: ReadonlySet<string>;
+  indexSettled?: ReadonlyMap<string, readonly string[]>;
   /**
-   * The heads the PR index holds an `OPEN` row for. Where present, this set
-   * and not the PR listing decides whether an `OPEN` row blocks
-   * {@link BranchStageInput.indexMerged}: a listing reused across beats can
-   * still carry the `OPEN` row of a PR that has merged since. Absent, an `OPEN`
-   * row in the listing blocks the index.
+   * The foreign PRs the foreign PR store holds as merged, keyed as
+   * `foreignPrKey` spells them. A foreign slice or prerequisite whose arrow
+   * names a key in the set reads `foreignPr` `MERGED` before the memo is read
+   * or the host is asked, `offline` included. A key absent from the set
+   * changes no reading. Absent, no foreign PR reads from the store.
    */
-  indexOpen?: ReadonlySet<string>;
+  foreignMerged?: ReadonlySet<string>;
+  /**
+   * When the PR index and the foreign PR store read the answers they hold. A
+   * branch whose own `pr` or `foreignPr` reads `MERGED` from a store while
+   * `hostReach` is `throttled`, `secondary` or `failed` carries that store's
+   * read time as {@link BranchReading.readingAge}. Absent, no branch carries one.
+   */
+  storeReadAt?: StoreReadTimes;
   /** How many pull requests each host list call asks for; {@link PR_LIST_LIMIT} where absent. */
   listLimit?: number;
 }
@@ -166,6 +191,14 @@ export interface BranchReading {
   subjectPredatesPlan?: boolean;
   /** The PR row the list held for the branch; present only under `input.loose`. */
   prDetail?: PrDetail;
+  /**
+   * When the stored answer the branch's `MERGED` reading came from was read,
+   * ISO-8601 in UTC, where the host could not refresh it (`hostReach` is
+   * `throttled`, `secondary` or `failed`). Absent on an answer the host gave
+   * this walk, on every reading other than a stored `MERGED`, and where the
+   * store's read time is missing or does not parse.
+   */
+  readingAge?: string;
 }
 
 /** What the branch stage reads: one entry per branch line of every live plan. */
@@ -178,6 +211,11 @@ export interface BranchStageReadings {
   origin: string;
   /** How far the PR list reached; every branch's `hostReach` carries the same word. */
   hostReach: HostReach;
+  /**
+   * Where a `throttled` reach came from, read from the refusal's words by
+   * `bbThrottleCause`; absent where `hostReach` is not `throttled`.
+   */
+  hostCause?: BbThrottleCause;
   /** The merge commits the subject lookup walked, newest first. */
   merges: ReadonlyArray<{ sha: string; subject: string }>;
   /** Each plan file to the commit that first added it, for the plans that have one. */
@@ -256,9 +294,10 @@ const readingOfPr = (pr: Pr | null): PrReading => {
  * A PR LISTING THE CALLER HOLDS REPLACES THE HOST CALL. With `input.prs`
  * the stage calls no `Host.prList`; see {@link BranchStageInput.prs}.
  *
- * THE PR INDEX CONFIRMS A PROVEN LANDING. A refless branch that a merge
- * subject or a landed commit proves reads `MERGED` where
- * {@link BranchStageInput.indexMerged} holds its head; see that field.
+ * THE STORES ANSWER FIRST. A branch the PR index settles as merged, and a
+ * foreign PR the foreign PR store holds, read `MERGED` before the listing,
+ * the memo or the host; see {@link BranchStageInput.indexSettled} and
+ * {@link BranchStageInput.foreignMerged}.
  *
  * Conflicts are read after assembly, by {@link readBranchConflicts}: which
  * branches are asked depends on their assembled state.
@@ -305,6 +344,7 @@ export const readBranchReadings = async (
   const listLimit = input.listLimit ?? PR_LIST_LIMIT;
 
   let hostReach: HostReach = 'ok';
+  let refusalSaid = '';
   let prListComplete = false;
   let listed = false;
   let heldPr: (branch: string) => PrReading | undefined = () => undefined;
@@ -340,6 +380,7 @@ export const readBranchReadings = async (
     // What the host said when the caller's own read was refused: a host that
     // could not be asked at all is `unasked`, as `plot-fleet-scan.sh` read it.
     hostReach = input.prs.reach ?? reachOfRefusal('failed', input.prs.said ?? '');
+    refusalSaid = input.prs.said ?? '';
   } else {
     // Open first, then settled: a PR that merges between the two calls carries an OPEN row and a MERGED one, and the rank keeps OPEN.
     // A failed open call decides alone; the settled call is not made.
@@ -366,6 +407,7 @@ export const readBranchReadings = async (
     } else {
       const refusal = host.lastRefusal();
       hostReach = reachOfRefusal(refusal?.kind ?? null, refusal?.said ?? '');
+      refusalSaid = refusal?.said ?? '';
     }
     heldPr = (branch) => {
       const held = prByBranch.get(branch);
@@ -402,15 +444,52 @@ export const readBranchReadings = async (
     if (!mayAsk || (listed && prListComplete && input.askAlways !== true)) return prFor(branch);
     return askHost(branch);
   };
-  const indexMerged = input.indexMerged ?? new Set<string>();
-  // A PREREQUISITE READS THE INDEX AS ITS OWN BRANCH DOES. A refless name with
-  // a merged index row and no OPEN row reads `MERGED` over a reused listing
-  // that lacks the row or still carries a stale OPEN row; a name with a ref
-  // keeps the listing's word, so a recreated name inherits no earlier merge.
-  const waitPrFor = async (name: string): Promise<PrReading> => {
-    const listedPr = await askedPrFor(name);
-    const openRow = input.indexOpen === undefined ? listedPr === 'OPEN' : input.indexOpen.has(name);
-    return !tipOf.has(name) && !openRow && indexMerged.has(name) ? 'MERGED' : listedPr;
+  // THE STORE IS READ FIRST, for every name of this repository. A settled
+  // merged row answers `MERGED` with no listing read and no host question; a
+  // name with a ref is settled only where a merged row's head is its tip, so a
+  // recreated name inherits no earlier merge. Silence asks as before.
+  const indexSettled = input.indexSettled ?? new Map<string, readonly string[]>();
+  const storeMerged = (name: string): boolean => indexSettlesBranch(indexSettled.get(name), tipOf.get(name) ?? null);
+  const waitPrFor = async (name: string): Promise<PrReading> => (storeMerged(name) ? 'MERGED' : askedPrFor(name));
+
+  // A FOREIGN BRANCH IS ASKED OF ITS OWN REPOSITORY, never of this one: by
+  // `prState(N, { repo })` for the PR its arrow `→ owner/repo#N` names, the
+  // question `deliverabilityOf` asks, and once per scan. A line with no arrow
+  // puts no question, and neither does a stage that may put no per-name
+  // question: `foreignAskable` is false, and a waiter reads `unreadable`.
+  const thisRepo = repoOfRemote(origin);
+  const foreignOf = new Map<string, { repo: string; reference: CrossRepoReference | null }>();
+  for (const { record } of estate.plans) {
+    for (const slice of record.slices) {
+      for (const b of slice.branches) {
+        const repo = b.line === undefined ? null : sliceForeignRepo(b.line, thisRepo);
+        if (repo === null || foreignOf.has(b.branch)) continue;
+        foreignOf.set(b.branch, { repo, reference: sliceForeignReference(b.line!, thisRepo) });
+      }
+    }
+  }
+  const mayAskForeign = mayAsk || (input.foreignPrs !== undefined && !offline && backend !== 'none');
+  const foreignAskable = (branch: string): boolean => mayAskForeign && (foreignOf.get(branch)?.reference ?? null) !== null;
+  const foreignAsked = input.foreignPrs ?? foreignPrMemo(Number.POSITIVE_INFINITY);
+  const nowMs = input.nowMs ?? Date.now();
+  const foreignMerged = input.foreignMerged ?? new Set<string>();
+  // A FOREIGN MERGE THE STORE HOLDS asks nothing, offline included: the store
+  // is read before the memo and before the host.
+  const foreignStored = (branch: string): boolean => {
+    const reference = foreignOf.get(branch)?.reference ?? null;
+    return reference !== null && foreignMerged.has(foreignPrKey(reference));
+  };
+  const foreignPrFor = async (branch: string): Promise<PrReading> => {
+    if (foreignStored(branch)) return 'MERGED';
+    const reference = foreignOf.get(branch)?.reference ?? null;
+    if (reference === null || !mayAskForeign) return 'unreadable';
+    const key = foreignPrKey(reference);
+    const known = foreignAsked.get(key, nowMs);
+    if (known !== undefined) return known;
+    const answer = await host.prState(reference.number, { repo: reference.repo });
+    const reading: PrReading = answer.ok ? readingOfPr(answer.value) : 'unreadable';
+    foreignAsked.set(key, reading, nowMs);
+    return reading;
   };
 
   const live = estate.plans.filter((p) => !planIsFinished(p.record.phase));
@@ -501,22 +580,40 @@ export const readBranchReadings = async (
         }
         const waits: WaitsReading[] = [];
         for (const name of line.waitsOn) {
-          waits.push({ branch: name, pr: await waitPrFor(name), namedSlice: sliceNames.has(name) });
+          const foreign = foreignOf.get(name);
+          waits.push(
+            foreign === undefined
+              ? { branch: name, pr: await waitPrFor(name), namedSlice: sliceNames.has(name) }
+              : { branch: name, pr: await foreignPrFor(name), namedSlice: sliceNames.has(name), foreignRepo: foreign.repo },
+          );
         }
-        // A branch with a ref answers from the list alone; a merge subject or a
-        // landed commit already proves a refless one, so neither is asked.
-        const listedPr = refTip === null && !proven && !commitsLanded ? await askedPrFor(line.branch) : prFor(line.branch);
-        // The index confirms a landing a subject or a named commit proves, with
-        // a terminal answer only: a head it does not hold keeps the list's word.
-        // An OPEN row blocks it; the index's own OPEN rows decide where given.
-        const openRow = input.indexOpen === undefined ? listedPr === 'OPEN' : input.indexOpen.has(line.branch);
-        const pr: PrReading =
-          refTip === null && (proven || commitsLanded) && !openRow && indexMerged.has(line.branch) ? 'MERGED' : listedPr;
+        const foreignRepo = foreignOf.get(line.branch)?.repo ?? null;
+        const ownStored = foreignRepo === null && storeMerged(line.branch);
+        const reference = foreignOf.get(line.branch)?.reference ?? null;
+        const readingAge = staleReadingAt(
+          hostReach,
+          ownStored
+            ? input.storeReadAt?.index
+            : foreignRepo !== null && reference !== null && foreignStored(line.branch)
+              ? input.storeReadAt?.foreign?.get(foreignPrKey(reference))
+              : undefined,
+        );
+        // A branch the index settles reads `MERGED` and asks nothing. Else a
+        // branch with a ref answers from the list alone; a merge subject or a
+        // landed commit already proves a refless one, so neither is asked. A
+        // foreign branch is never asked of this repository's host.
+        const pr: PrReading = ownStored
+          ? 'MERGED'
+          : refTip === null && !proven && !commitsLanded && foreignRepo === null
+            ? await askedPrFor(line.branch)
+            : prFor(line.branch);
         branches.push({
           plan: record.file,
           branch: line.branch,
           readings: {
             deferredByPlan: line.deferred,
+            foreignRepo,
+            ...(foreignRepo !== null && (foreignAskable(line.branch) || foreignStored(line.branch)) ? { foreignPr: await foreignPrFor(line.branch) } : {}),
             refTip,
             mainTip: noMain ? null : mainTip,
             mergeSubjectFound: refTip === null && (proven || commitsLanded),
@@ -532,6 +629,7 @@ export const readBranchReadings = async (
           localAhead,
           subjectPredatesPlan: predates,
           ...(input.loose === true ? { prDetail: detailOf(line.branch) } : {}),
+          ...(readingAge === undefined ? {} : { readingAge }),
         });
       }
     }
@@ -546,7 +644,7 @@ export const readBranchReadings = async (
       const candidate = own.every((b) => b.readings.deferredByPlan || branchState({ ...b.readings, waits: [] }) === 'merged');
       for (let i = planStart; candidate && i < branches.length; i += 1) {
         const b = branches[i]!;
-        if (!b.readings.mergeSubjectFound || b.readings.pr === 'MERGED') continue;
+        if (!b.readings.mergeSubjectFound || b.readings.pr === 'MERGED' || b.readings.foreignRepo !== null) continue;
         branches[i] = { ...b, readings: { ...b.readings, pr: await askHost(b.branch) } };
       }
     }
@@ -563,6 +661,7 @@ export const readBranchReadings = async (
     backend,
     origin,
     hostReach,
+    ...(hostReach === 'throttled' ? { hostCause: bbThrottleCause(refusalSaid) } : {}),
     merges: merges.value,
     added: addedByPlan,
     branches,

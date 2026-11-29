@@ -5,8 +5,11 @@ import type { HostBackend } from '../ports/host.js';
 import { baseBranchRed, defaultBranchAgeMs, holdsApply } from './default-branch.js';
 import { mergeIdentity, type MergerAppReading } from './merge-identity.js';
 import { repairMergeVerdict, repairNamesPr, type RepairMergeReading } from './repair-pr.js';
+import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
+import type { ReleaseHoldRecord } from '../entities/release-hold.js';
+import { releaseWaiting } from './release-hold.js';
 import type { DeskDeadAnswer } from './desk-dead.js';
-import { fixerScope, type FixerOwner } from './fixer-scope.js';
+import { fleetScope, type FleetOwner } from './fleet-scope.js';
 import { trustedReview } from './pr-index.js';
 import { reviewStartAllowed, type ReviewStart } from './review-run.js';
 import { settledPast, type UnsettledReading } from './settled-past.js';
@@ -34,6 +37,12 @@ export const MERGEABLE_CONFLICTING = MergeabilitySchema.enum.conflicting;
  * budgets, counted apart. `conflictTried` is true where a conflict attempt on
  * the row's current head and the read base tip exists. `pushedHead` is true
  * where the record proves the fixer pushed the row's current head.
+ *
+ * `rerun` is where the re-run of the row's current head stands, from
+ * `rerunOnHead`: `none` for no re-run recorded, `running` for one asked and
+ * not yet seen, `done` for one seen or answered `failed` or `unaskable`, and
+ * `unseen` for one asked longer than `Checks wait` ago and never seen. Absent
+ * where the caller read no clock; {@link ciRerunArm} then answers `none`.
  */
 export type FixerReading =
   | { read: 'unread' }
@@ -45,6 +54,7 @@ export type FixerReading =
       conflictExhausted: boolean;
       conflictTried: boolean;
       pushedHead: boolean;
+      rerun?: 'none' | 'running' | 'done' | 'unseen';
     };
 
 /** The tip of a PR's base branch as the fixer tick read it after a fetch. */
@@ -136,6 +146,11 @@ export interface SlicePrNextReadings {
    * whose record names an open row. Absent reads as no record: a red base holds every PR.
    */
   readonly baseRepairMerge?: RepairMergeReading;
+  /**
+   * The person hold: the PR index rows and `release-hold-person.json`'s record,
+   * read once per tick. Absent, or a `null` record, holds nothing.
+   */
+  readonly release?: ReleaseHoldReading;
   /** The host backend, as `Host.backend()` answers it. {@link mergeIdentity} reads this to decide an identity. */
   readonly backend: HostBackend;
   /**
@@ -146,6 +161,16 @@ export interface SlicePrNextReadings {
   readonly config: SlicePrConfig;
   /** Epoch milliseconds of the tick. */
   readonly now: number;
+}
+
+/** What the merge arm reads of the person hold. */
+export interface ReleaseHoldReading {
+  /** The PR index rows; the row each record names is read. */
+  readonly rows: readonly PrIndexRow[];
+  /** The person hold file's record, or `null` where there is none or it does not parse. */
+  readonly record: ReleaseHoldPersonRecord | null;
+  /** fleetd's automatic hold record; absent or `null` holds nothing. */
+  readonly auto?: ReleaseHoldRecord | null;
 }
 
 /** The readings an arm that does not read the sprint scope takes. */
@@ -159,11 +184,13 @@ export type HoldReason =
   | 'ci-red-attempts-spent'
   | 'conflict-attempted'
   | 'conflict-attempts-spent'
+  | 'rerun-running'
   | 'default-branch-red'
   | 'base-branch-red'
   | 'default-branch-stale'
   | 'default-branch-unread'
   | 'merge-in-flight'
+  | 'release-waiting'
   | 'conflicting'
   | 'merger-app-missing'
   | 'merger-app-invalid'
@@ -188,6 +215,7 @@ export type SlicePrStep =
   | { step: 'merge'; head: string }
   | { step: 'hold'; reason: HoldReason }
   | { step: 'fixer'; head: string; evidence: 'high' | 'ci-red' | 'conflict' }
+  | { step: 'rerun'; head: string }
   | { step: 'ticket'; head: string };
 
 const none = (why: string): SlicePrStep => ({ step: 'none', why });
@@ -241,7 +269,7 @@ export const reviewRunArm = (readings: ArmReadings): SlicePrStep => {
  * @param readings - the PR's readings.
  * @returns `write-status`, a hold where the verdict file is unreadable, or `none`.
  */
-export const restatusArm = (readings: SlicePrNextReadings): SlicePrStep => {
+export const restatusArm = (readings: ArmReadings): SlicePrStep => {
   const { row, verdict, config, reviewStarts, now } = readings;
   if (!config.autoReview) return none('auto-review-off');
   if (row !== null && row.headSha !== undefined && reviewStartAllowed(reviewStarts, row.headSha, config.startBudget, now) === 'budget-spent') {
@@ -346,6 +374,38 @@ export const ciRedArm = (readings: ArmReadings): SlicePrStep => {
 };
 
 /**
+ * CI red on the current head re-runs the failed jobs once per head before
+ * {@link ciRedArm} starts a fixer on it.
+ *
+ * Answers, in order: an `unread` hold while the fixer record is unread;
+ * `none('rerun-unread')` where the reading carries no `rerun`;
+ * `none('no-ci-red')` where the row is not `failing` on its head;
+ * `none('rerun-done')` and `none('rerun-unseen')` for those `rerun` readings;
+ * `hold('rerun-running')` for a re-run asked and not yet seen, because a
+ * `failing` row read then predates the re-run; `none('ci-red-attempts-spent')`
+ * where the CI-red budget is spent, which {@link ciRedArm} then holds;
+ * `none('desk-alive')` where the desk is not gone; otherwise a `rerun` step.
+ *
+ * @param readings - the PR's readings.
+ * @returns an `unread` or `rerun-running` hold, a `rerun` step, or `none`.
+ */
+export const ciRerunArm = (readings: ArmReadings): SlicePrStep => {
+  const { row, fixer } = readings;
+  if (fixer === undefined) return none('fixer-not-built');
+  if (fixer.read === 'unread') return hold('unread');
+  if (fixer.rerun === undefined) return none('rerun-unread');
+  if (row === null || row.headSha === undefined || row.ciChecks !== 'failing' || row.checksSha !== row.headSha) {
+    return none('no-ci-red');
+  }
+  if (fixer.rerun === 'done') return none('rerun-done');
+  if (fixer.rerun === 'unseen') return none('rerun-unseen');
+  if (fixer.rerun === 'running') return hold('rerun-running');
+  if (fixer.ciExhausted) return none('ci-red-attempts-spent');
+  if (!deskGone(readings, fixer)) return none('desk-alive');
+  return { step: 'rerun', head: row.headSha };
+};
+
+/**
  * Whether the desk that owned the PR is gone, as {@link ciRedArm} and
  * {@link conflictArm} read it: dead, ended `corrections-spent` with its fresh
  * session spent, or superseded by a head the fixer itself pushed.
@@ -380,6 +440,25 @@ export const conflictArm = (readings: ArmReadings): SlicePrStep => {
 };
 
 /**
+ * Whether a row's trusted `plot/review` reads `pending` on its head for longer than the bound.
+ *
+ * @param row - the PR's index row.
+ * @param now - epoch milliseconds.
+ * @param boundMs - the review bound, in milliseconds.
+ * @returns `true` where the trusted review is `pending`, `plotReviewSha` is the head and
+ *   `now - plotReviewAt` exceeds `boundMs`; `false` where `plotReviewAt` is missing or does not parse.
+ */
+export const reviewPendingStale = (
+  row: Pick<PrIndexRow, 'headSha' | 'plotReview' | 'plotReviewSha' | 'plotReviewAt' | 'plotReviewJudged' | 'plotReviewCheckedSha'>,
+  now: number,
+  boundMs: number,
+): boolean => {
+  if (trustedReview(row) !== 'pending' || row.plotReviewSha !== row.headSha) return false;
+  const startedAt = row.plotReviewAt === undefined ? Number.NaN : Date.parse(row.plotReviewAt);
+  return now - startedAt > boundMs;
+};
+
+/**
  * Arm 7. Whether this head gets a review.
  *
  * Answers `review` when all hold, and `none` with the first failed reason
@@ -391,7 +470,7 @@ export const conflictArm = (readings: ArmReadings): SlicePrStep => {
  * @param readings - the PR's readings.
  * @returns `review`, or `none`.
  */
-export const reviewArm = (readings: SlicePrNextReadings): SlicePrStep => {
+export const reviewArm = (readings: ArmReadings): SlicePrStep => {
   const { row, config, reviewStarts, now } = readings;
   if (!config.autoReview) return none('auto-review-off');
   if (row === null || row.plotReview === undefined || row.headSha === undefined) return none('not-asked');
@@ -401,10 +480,8 @@ export const reviewArm = (readings: SlicePrNextReadings): SlicePrStep => {
   const trusted = trustedReview(row);
   if (trusted === 'unchecked') return hold('review-writer-unchecked');
   const onHead = row.plotReviewSha === row.headSha;
-  const startedAt = row.plotReviewAt === undefined ? Number.NaN : Date.parse(row.plotReviewAt);
-  const pendingStale = trusted === 'pending' && onHead && now - startedAt > config.reviewBoundMs;
   const needs =
-    trusted === 'absent' || trusted === 'error' || !onHead || pendingStale;
+    trusted === 'absent' || trusted === 'error' || !onHead || reviewPendingStale(row, now, config.reviewBoundMs);
   if (!needs) return none('reviewed');
 
   const allowed = reviewStartAllowed(reviewStarts, row.headSha, config.startBudget, now);
@@ -421,7 +498,9 @@ export const reviewArm = (readings: SlicePrNextReadings): SlicePrStep => {
  * a reading whose `askedAt` is older than `Checks wait` or does not parse, red
  * or green; `default-branch-red`; `default-branch-unsettled` for a settled
  * state that is not green; `merge-in-flight` for a settled commit that is not
- * the head and is not covered by {@link settledPast}, or a merged row newer than the reading; `conflicting`;
+ * the head and is not covered by {@link settledPast}, or a merged row newer than the reading; `release-waiting`
+ * while {@link releaseWaiting} holds for a release PR other than this row and no repair record admits
+ * this row; `conflicting`;
  * `merger-app-missing`, `merger-app-invalid` or `merger-app-unread` from
  * {@link mergeIdentity}. On a settled red, `readings.repairMerge` lifts
  * `default-branch-red` for the one PR {@link repairMergeVerdict} admits; the
@@ -488,6 +567,10 @@ export const mergeArm = (readings: SlicePrNextReadings): SlicePrStep => {
   if (!covered || (newestMerged !== null && !(mergedAt <= askedAt))) {
     return hold('merge-in-flight');
   }
+  if (!repairAdmitted && readings.release !== undefined) {
+    const held = releaseWaiting(readings.release, readings.defaultBranchName, now, config.checksWaitMs);
+    if (held.holds && held.pr !== row.number) return hold('release-waiting');
+  }
   if (row.mergeable === MERGEABLE_CONFLICTING) return hold('conflicting');
   const identity = mergeIdentity(readings.backend, readings.mergerApp);
   if (identity.identity === 'hold') return hold(identity.reason);
@@ -545,20 +628,21 @@ export const slicePrNext = (readings: SlicePrNextReadings): SlicePrStep => {
  * of the head branch.
  */
 export type FixerPrNextReadings = Omit<SlicePrNextReadings, 'scope'> & {
-  /** The owner of the head branch, from `fixerOwner`. */
-  readonly owner: FixerOwner;
+  /** The owner of the head branch, from `fleetOwner`. */
+  readonly owner: FleetOwner;
 };
 
 /**
  * The fixer's next step for one open PR.
  *
- * Asks `fixerScope` in place of {@link guardArm}: a PR out of scope answers
+ * Asks `fleetScope` in place of {@link guardArm}: a PR out of scope answers
  * `none` with the scope's reason, and `person-pushed-recently` carries the
  * time left as `leftMs`. A PR in scope then walks {@link reviewRunArm},
- * {@link fixerInFlightArm}, {@link highArm}, {@link conflictArm} and
- * {@link ciRedArm}, and the first answer that is not `none` wins; with none,
- * `ciRedArm`'s `none` is returned. `conflictArm` runs before `ciRedArm`
- * because the host runs no pull-request checks on a conflicting merge ref.
+ * {@link fixerInFlightArm}, {@link highArm}, {@link conflictArm},
+ * {@link ciRerunArm} and {@link ciRedArm}, and the first answer that is not
+ * `none` wins; with none, `ciRedArm`'s `none` is returned. `conflictArm` runs
+ * before `ciRerunArm` and `ciRedArm` because the host runs no pull-request
+ * checks on a conflicting merge ref.
  * For `owner: 'none'` the arms read the desk as `{ dead: true }`; for
  * `owner: 'desk'` they read `readings.desk`.
  *
@@ -573,7 +657,7 @@ export type FixerPrNextReadings = Omit<SlicePrNextReadings, 'scope'> & {
  * @returns the step.
  */
 export const fixerPrNext = (readings: FixerPrNextReadings): SlicePrStep => {
-  const scope = fixerScope({
+  const scope = fleetScope({
     row: readings.row,
     defaultBranchName: readings.defaultBranchName,
     owner: readings.owner,
@@ -586,9 +670,78 @@ export const fixerPrNext = (readings: FixerPrNextReadings): SlicePrStep => {
     desk: scope.owner === 'none' ? { dead: true } : readings.desk,
   };
   let last: SlicePrStep = none('no-arm-answered');
-  for (const arm of [reviewRunArm, fixerInFlightArm, highArm, conflictArm, ciRedArm]) {
+  for (const arm of [reviewRunArm, fixerInFlightArm, highArm, conflictArm, ciRerunArm, ciRedArm]) {
     last = arm(walked);
     if (!isNone(last)) return last;
   }
   return last;
+};
+
+/**
+ * Whether a repair record names an open, non-draft PR, so the review pass
+ * takes it before `fleetScope`.
+ *
+ * @param readings - the PR's row and the repair readings of the default branch and of its base.
+ * @returns `true` where `repairMerge` or `baseRepairMerge` names the row through {@link repairNamesPr}.
+ */
+export const repairAdmits = (readings: Pick<SlicePrNextReadings, 'row' | 'repairMerge' | 'baseRepairMerge'>): boolean => {
+  const { row, repairMerge, baseRepairMerge } = readings;
+  if (row === null || row.state !== 'OPEN' || row.draft) return false;
+  return (
+    (repairMerge !== undefined && repairNamesPr(repairMerge, row)) ||
+    (baseRepairMerge !== undefined && repairNamesPr(baseRepairMerge, row))
+  );
+};
+
+/**
+ * Everything {@link reviewPrNext} reads about one open PR, as values: the
+ * readings {@link slicePrNext} takes without the sprint scope, and the owner
+ * of the head branch.
+ */
+export type ReviewPrNextReadings = Omit<SlicePrNextReadings, 'scope'> & {
+  /** The owner of the head branch, from `fleetOwner`. */
+  readonly owner: FleetOwner;
+};
+
+/**
+ * The review pass's next step for one open PR.
+ *
+ * A PR that {@link repairAdmits} names is in, as in {@link guardArm}. Every other PR asks
+ * `fleetScope` with `readings.owner` and the attempts record's `pushedHead`: a
+ * PR out of scope answers `none` with the scope's reason, and
+ * `person-pushed-recently` carries the time left as `leftMs`. A PR in scope
+ * then walks {@link reviewRunArm}, {@link restatusArm} and {@link reviewArm},
+ * and the first answer that is not `none` wins; with none, `reviewArm`'s
+ * `none` is returned, because it names the reason.
+ *
+ * {@link fixerInFlightArm}, {@link highArm}, {@link ciRedArm},
+ * {@link conflictArm} and {@link mergeArm} are not walked: HIGH findings and
+ * CI belong to the fixer pass ({@link fixerPrNext}), and merging belongs to
+ * the merge pass, which keeps {@link slicePrNext} and the sprint scope. The
+ * walk reads no desk.
+ *
+ * A fork PR is not told apart from a branch PR: the row carries no head
+ * repository.
+ *
+ * @param readings - everything read of the PR, as values.
+ * @returns the step.
+ */
+export const reviewPrNext = (readings: ReviewPrNextReadings): SlicePrStep => {
+  if (!repairAdmits(readings)) {
+    const scope = fleetScope({
+      row: readings.row,
+      defaultBranchName: readings.defaultBranchName,
+      owner: readings.owner,
+      pushedHead: readings.fixer?.read === 'record' && readings.fixer.pushedHead,
+      now: readings.now,
+    });
+    if (!scope.in) return scope.why === 'person-pushed-recently' ? { step: 'none', why: scope.why, leftMs: scope.leftMs } : none(scope.why);
+  }
+  let review: SlicePrStep = none('no-arm-answered');
+  for (const arm of [reviewRunArm, restatusArm, reviewArm]) {
+    const answer = arm(readings);
+    if (arm === reviewArm) review = answer;
+    if (!isNone(answer)) return answer;
+  }
+  return review;
 };

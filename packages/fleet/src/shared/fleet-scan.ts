@@ -16,13 +16,14 @@ import { readBranchPlans, readDeliveredInputs, readSprints, readStories } from '
 import { resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
 import type { PortResult } from '@plot-pm/domain';
-import { cachedPlans, cachedRefs, freshWalkCache, readRefSnapshot, type WalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
+import { cachedPlans, cachedRefs, foreignPrMemo, freshWalkCache, readRefSnapshot, type WalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
 import { assemblePlanWalk, fleetReading } from '@plot-pm/domain/workflows/plan-walk-assembly';
 import { branchAgesOf, walkValueOf, type WalkHeader } from '@plot-pm/domain/workflows/board-view';
 import { readReleaseVersions, readUnmerged } from '@plot-pm/domain/workflows/board-reads';
 import type { FleetState } from '@plot-pm/domain/ports/fleet-state';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { indexMergedHeads, indexOpenHeads } from '@plot-pm/domain/rules/known-pr';
+import { indexSettledMergedTips } from '@plot-pm/domain/rules/known-pr';
+import type { StoreReadTimes } from '@plot-pm/domain/rules/stale-reading';
 import { githubListingPages } from '@plot-pm/domain/rules/listing-page';
 import { branchUrlBase as branchUrlBaseOf } from '@plot-pm/domain/rules/branch-url';
 import { HOST_BRANCH_URL_SCHEMES } from '@plot-pm/domain/adapters/host/host-branch-urls';
@@ -209,6 +210,18 @@ export interface WalkPorts {
    * reads no index.
    */
   prIndexRows?: () => Promise<readonly PrIndexRow[]>;
+  /**
+   * The foreign PRs the foreign PR store holds as merged, keyed as
+   * `foreignPrKey` spells them, read from the file and never from the host;
+   * empty where no store is held. Absent, the walk reads no foreign store.
+   */
+  foreignMerged?: () => Promise<ReadonlySet<string>>;
+  /**
+   * When the PR index and the foreign PR store read their answers, from the
+   * files and never from the host. Absent, no branch row carries a
+   * `reading_age`.
+   */
+  storeReadTimes?: () => Promise<StoreReadTimes>;
 }
 
 /** The pulse and the five facts read beside it. */
@@ -762,8 +775,9 @@ const recordCardReadings = async (
  * Without `held`, every read is cold.
  *
  * Reads PR states from `listing` and never calls `Host.prList`. Reads the PR
- * index's merged rows through `walk.prIndexRows`, which confirm a refless
- * branch a merge subject or a landed commit proves. A listing that
+ * index's settled merged rows through `walk.prIndexRows` and the foreign PR
+ * store through `walk.foreignMerged` before the listing or the host, and a
+ * branch either settles reads `MERGED` and asks nothing. A listing that
  * {@link readCarriedPrStates} refuses, the empty one included, reads every PR
  * as `unreadable` with `hostReach` `failed`. The summary's `host` is the
  * branch stage's `hostReach`. After assembly, reads the conflicts of each
@@ -865,13 +879,12 @@ export const walkOnce = async (
 
   const carried = readCarriedPrStates(listing);
   const prs: BranchStagePrs = carried === null ? { kind: 'unread', said: listingSaid } : { kind: 'listed', listing: carried };
-  // A reused listing can lack a PR merged since it was read, or still carry its
-  // OPEN row; the index's MERGED rows confirm a subject-proven branch, its own
-  // OPEN rows decide whether a second PR holds the name, and its silence
-  // decides nothing.
-  const indexRows = walk.prIndexRows === undefined ? null : await walk.prIndexRows();
-  const indexMerged = indexMergedHeads(indexRows ?? []);
-  const indexOpen = indexRows === null ? undefined : indexOpenHeads(indexRows);
+  // THE STORES ARE READ FIRST. A settled merged row answers a branch before a
+  // reused listing that lacks it or still carries its OPEN row; an OPEN row
+  // beside it in the index unsettles it, and silence decides nothing.
+  const indexSettled = indexSettledMergedTips(walk.prIndexRows === undefined ? [] : await walk.prIndexRows());
+  const foreignMerged = walk.foreignMerged === undefined ? new Set<string>() : await walk.foreignMerged();
+  const storeReadAt = walk.storeReadTimes === undefined ? {} : await walk.storeReadTimes();
   const estate = await readEstate(refs, plansAt, {
     mainBranch, stateBranch, planDir, activeDir, deliveredDir, prefixes: prefixes.length > 0 ? prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'],
   }, walk.worktree);
@@ -886,7 +899,13 @@ export const walkOnce = async (
     });
   }
   const branches = estate.ok
-    ? await readBranchReadings(refs, walk.host, estate.value, { mainBranch, planDir, prs, indexMerged, ...(indexOpen === undefined ? {} : { indexOpen }) })
+    ? await readBranchReadings(refs, walk.host, estate.value, {
+      mainBranch, planDir, prs, indexSettled, foreignMerged, storeReadAt,
+      // A FOREIGN SLICE IS ASKED OF ITS OWN HOST HERE TOO (#3762): the board
+      // and fleetd read their cards from this walk, and without the question a
+      // merged foreign slice never settles its wave. The memo bounds the spend.
+      foreignPrs: cache?.foreignPrs ?? foreignPrMemo(),
+    })
     : estate;
   const desks = branches.ok
     ? await readDeskReadings(
@@ -935,6 +954,7 @@ export const walkOnce = async (
   const document = fleetReading(assembled.value, {
     ...header,
     host: branches.ok ? branches.value.hostReach : 'failed',
+    ...(branches.ok && branches.value.hostCause !== undefined ? { hostCause: branches.value.hostCause } : {}),
     planSource: estate.ok && estate.value.source === 'worktree' ? 'worktree' : 'ref',
   }, conflicts);
   const reading = FleetReadingSchema.safeParse(document);

@@ -1,12 +1,26 @@
 import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
+  ciSelection,
+  corpusGlobs,
+  estateReaders,
   globToRegExp,
   localChecks,
+  plotReads,
   parseList,
   parseLocalChecks,
   searchTerms,
   shellWord,
+  testsNaming,
+  type BundleInputs,
+  entryInputs,
+  parseBundleInputs,
+  launcherBundles,
   type LocalChecksReadings,
+  type SelectionReadings,
+  type TestFile,
 } from '../src/rules/local-checks.js';
 
 const CHECKS = parseLocalChecks(
@@ -117,7 +131,7 @@ describe('localChecks', () => {
         references: new Map([['skills/plot/scripts/board/board-server.mjs', ['test/reconcile/a.test.mjs']]]),
       }),
     );
-    expect(answer).toEqual({ commands: [], tests: [], overLimit: [], untested: [] });
+    expect(answer).toEqual({ commands: [], tests: [], overLimit: [], estateTests: [], untested: [] });
   });
 
   it('a path named by more test files than the limit is reported, and selects none of them', () => {
@@ -209,5 +223,304 @@ describe('declaration order', () => {
     expect(forward.commands).toEqual(reverse.commands);
     expect(forward.commands[0]).toBe('echo first');
     expect(forward.commands.at(-1)).toBe('echo last');
+  });
+});
+
+describe('estate readers', () => {
+  const CORPUS = corpusGlobs('docs/plans/', 'docs/sprints/');
+  const PLAN = 'docs/plans/x.md';
+  const PLANS_READER: TestFile = { path: 'test/reconcile/parser.test.mjs', text: '// plot-reads: docs/plans\nreaddirSync(plansDir);\n' };
+  const SPRINTS_READER: TestFile = { path: 'test/reconcile/sprint.test.mjs', text: '// plot-reads: docs/sprints\n' };
+  const UNMARKED: TestFile = { path: 'test/reconcile/walk.test.mjs', text: "readdirSync(path.join(repoRoot, 'docs', 'plans'));\n" };
+  const BASENAME: TestFile = { path: 'test/reconcile/fixture.test.mjs', text: "const plan = 'x.md';\n" };
+  const TESTS = [PLANS_READER, SPRINTS_READER, UNMARKED, BASENAME];
+
+  const local = (changed: readonly string[], tests: readonly TestFile[]) =>
+    localChecks({ ...readings({ changed }), references: new Map(changed.map((path) => [path, tests.map((t) => t.path)])), corpus: CORPUS, tests });
+  const ci = (changed: readonly string[], tests: readonly TestFile[]) =>
+    ciSelection({
+      changed,
+      generated: [],
+      checks: CHECKS,
+      tests,
+      corpus: CORPUS,
+      corpusFiles: [],
+      sync: { planDir: 'docs/plans/', activeIndex: 'docs/plans/active/', deliveredIndex: 'docs/plans/delivered/', sprintDir: 'docs/sprints/', releaseDir: 'docs/releases/' },
+    } satisfies SelectionReadings);
+
+  it('reads one directory per `// plot-reads:` line, without `./` or a trailing `/`', () => {
+    expect(plotReads('// plot-reads: ./docs/plans/\n  // plot-reads: docs/sprints\nconst x = 1; // plot-reads: nope\n')).toEqual([
+      'docs/plans',
+      'docs/sprints',
+    ]);
+  });
+
+  it('a changed plan selects a test marked `docs/plans` and not an unmarked one', () => {
+    expect(estateReaders([PLAN, 'skills/plot/a.sh'], CORPUS, TESTS)).toEqual(new Map([[PLAN, [PLANS_READER.path]]]));
+    expect(local([PLAN], TESTS).estateTests).toEqual([PLANS_READER.path]);
+    expect(ci([PLAN], TESTS).estateTests).toEqual([PLANS_READER.path]);
+  });
+
+  it('a test marked `docs/sprints` is not selected by a plan path, and is by a sprint path', () => {
+    expect(local([PLAN], [SPRINTS_READER]).estateTests).toEqual([]);
+    expect(ci([PLAN], [SPRINTS_READER]).estateTests).toEqual([]);
+    expect(ci(['docs/sprints/s.md'], TESTS).estateTests).toEqual([SPRINTS_READER.path]);
+  });
+
+  it('a plan path selects no test that only names its basename, in localChecks and in ciSelection', () => {
+    const answer = local([PLAN], [BASENAME]);
+    expect(answer.commands).toEqual([]);
+    expect(answer.tests).toEqual([]);
+    expect(answer.untested).toEqual([PLAN]);
+    const selected = ci([PLAN], [BASENAME]);
+    expect(selected.tests).toEqual([]);
+    expect(selected.estateTests).toEqual([]);
+  });
+
+  it('runs the estate readers locally through the check whose glob holds them', () => {
+    const answer = local([PLAN], TESTS);
+    expect(answer.commands).toEqual(['node --test test/reconcile/parser.test.mjs']);
+    expect(answer.untested).toEqual([]);
+  });
+
+  it('selects 25 marked tests, and reports none of them in overLimit', () => {
+    const marked = Array.from({ length: 25 }, (_, i): TestFile => ({
+      path: `test/reconcile/estate-${String(i).padStart(2, '0')}.test.mjs`,
+      text: '// plot-reads: docs/plans\n',
+    }));
+    const answer = local([PLAN], marked);
+    expect(answer.estateTests).toEqual(marked.map((t) => t.path));
+    expect(answer.overLimit).toEqual([]);
+    expect(answer.commands).toEqual([`node --test ${marked.map((t) => t.path).join(' ')}`]);
+    expect(ci([PLAN], marked).estateTests).toEqual(marked.map((t) => t.path));
+  });
+
+  it('localChecks and ciSelection answer the same estateTests for one input', () => {
+    const changed = [PLAN, 'docs/sprints/s.md', 'skills/plot/scripts/plot-host.sh'];
+    expect(local(changed, TESTS).estateTests).toEqual(ci(changed, TESTS).estateTests);
+    expect(ci(changed, TESTS).estateTests).toEqual([PLANS_READER.path, SPRINTS_READER.path]);
+  });
+
+  it('keeps the estate readers out of the CI checks, which the job map reads apart', () => {
+    const selected = ci([PLAN], TESTS);
+    expect(selected.checks.every((check) => check.tests.length === 0)).toBe(true);
+    expect(selected.corpus).toBe(true);
+  });
+});
+
+describe('bundle inputs', () => {
+  const ENTRY = 'packages/board/src/server/entry/needs-design.ts';
+  const [PAIR] = entryInputs([{ entry: ENTRY, shipped: 'skills/plot/scripts/board/plot-needs-design.mjs' }]) as [BundleInputs];
+  const BUNDLE_TEST: TestFile = {
+    path: 'test/reconcile/needs-design-entry.test.mjs',
+    text: "const bundle = path.join(repoRoot, 'skills/plot/scripts/board/plot-needs-design.mjs');\n",
+  };
+  const OTHER: TestFile = { path: 'test/reconcile/other.test.mjs', text: "spawnSync('plot-ask.mjs');\n" };
+  const TESTS = [BUNDLE_TEST, OTHER];
+  const BOARD_CHECKS = parseLocalChecks('test/reconcile/*.test.mjs = node --test {tests}; packages/board/** = vitest related --run {changed}');
+
+  const local = (changed: readonly string[], bundles?: readonly BundleInputs[]) =>
+    localChecks({ ...readings({ changed, checks: BOARD_CHECKS }), references: testsNaming(changed, TESTS), tests: TESTS, bundles });
+  const ci = (changed: readonly string[], bundles?: readonly BundleInputs[]) =>
+    ciSelection({
+      changed,
+      generated: [],
+      checks: BOARD_CHECKS,
+      tests: TESTS,
+      corpus: [],
+      corpusFiles: [],
+      sync: { planDir: 'docs/plans/', activeIndex: 'docs/plans/active/', deliveredIndex: 'docs/plans/delivered/', sprintDir: 'docs/sprints/', releaseDir: 'docs/releases/' },
+      bundles,
+    } satisfies SelectionReadings);
+
+  it('adds the shipped basename to the search terms of an entry source', () => {
+    expect(searchTerms(ENTRY, [PAIR])).toEqual(['needs-design.ts', 'needs-design.js', 'plot-needs-design.mjs']);
+  });
+
+  it('a path no bundle holds gains no term', () => {
+    expect(searchTerms('packages/domain/src/workflows/needs-design.ts', [PAIR])).toEqual(['needs-design.ts', 'needs-design.js']);
+    expect(ci(['packages/board/src/server/entry/approve.ts'], [PAIR]).tests).toEqual([]);
+  });
+
+  it('a changed entry source selects a test that names its bundle', () => {
+    expect(ci([ENTRY], [PAIR]).tests).toEqual([BUNDLE_TEST.path]);
+    expect(local([ENTRY], [PAIR]).tests).toEqual([BUNDLE_TEST.path]);
+    expect(local([ENTRY], [PAIR]).commands).toContain(`node --test ${BUNDLE_TEST.path}`);
+  });
+
+  it('with no map it selects nothing new', () => {
+    expect(ci([ENTRY]).tests).toEqual([]);
+    expect(ci([ENTRY], []).tests).toEqual([]);
+    expect(local([ENTRY]).tests).toEqual([]);
+    expect(local([ENTRY], []).tests).toEqual([]);
+  });
+
+  it('selects the bundle test where the caller read no references for the entry', () => {
+    const answer = localChecks({ ...readings({ changed: [ENTRY], checks: BOARD_CHECKS }), tests: TESTS, bundles: [PAIR] });
+    expect(answer.tests).toEqual([BUNDLE_TEST.path]);
+  });
+
+  it('a generated entry source and an absent tests reading select nothing', () => {
+    expect(localChecks({ ...readings({ changed: [ENTRY], generated: [ENTRY], checks: BOARD_CHECKS }), tests: TESTS, bundles: [PAIR] }).tests).toEqual([]);
+    expect(localChecks({ ...readings({ changed: [ENTRY], checks: BOARD_CHECKS }), bundles: [PAIR] }).tests).toEqual([]);
+  });
+
+  it('localChecks and ciSelection answer the same tests for one input', () => {
+    const changed = [ENTRY, 'packages/board/src/server/entry/approve.ts'];
+    expect(local(changed, [PAIR]).tests).toEqual(ci(changed, [PAIR]).tests);
+    expect(local(changed).tests).toEqual(ci(changed).tests);
+  });
+
+  const WORKFLOW = 'packages/domain/src/workflows/approve.ts';
+  const APPROVE: BundleInputs = {
+    shipped: 'skills/plot/scripts/board/plot-approve.mjs',
+    inputs: ['packages/board/src/server/entry/approve.ts', WORKFLOW],
+  };
+  const ASK: BundleInputs = { shipped: 'skills/plot/scripts/board/plot-ask.mjs', inputs: ['packages/board/src/server/entry/main.ts', WORKFLOW] };
+  const APPROVE_TEST: TestFile = { path: 'test/reconcile/approve-batch.test.mjs', text: "const bundle = 'plot-approve.mjs';\n" };
+
+  it('a source the approve bundle imports adds plot-approve.mjs to the search terms', () => {
+    expect(searchTerms(WORKFLOW, [APPROVE])).toEqual(['approve.ts', 'approve.js', 'plot-approve.mjs']);
+  });
+
+  it('a path two bundles hold adds both basenames', () => {
+    expect(searchTerms(WORKFLOW, [APPROVE, ASK])).toEqual(['approve.ts', 'approve.js', 'plot-approve.mjs', 'plot-ask.mjs']);
+  });
+
+  it('a changed imported source selects the tests naming every bundle that holds it', () => {
+    const tests = [APPROVE_TEST, OTHER];
+    const selection = ciSelection({
+      changed: [WORKFLOW],
+      generated: [],
+      checks: BOARD_CHECKS,
+      tests,
+      corpus: [],
+      corpusFiles: [],
+      sync: { planDir: 'docs/plans/', activeIndex: 'docs/plans/active/', deliveredIndex: 'docs/plans/delivered/', sprintDir: 'docs/sprints/', releaseDir: 'docs/releases/' },
+      bundles: [APPROVE, ASK],
+    });
+    expect(selection.tests).toEqual([APPROVE_TEST.path, OTHER.path]);
+    const local = localChecks({ ...readings({ changed: [WORKFLOW], checks: BOARD_CHECKS }), tests, bundles: [APPROVE, ASK] });
+    expect(local.tests).toEqual([APPROVE_TEST.path, OTHER.path]);
+  });
+
+  it('the entry pairs as a map hold the entry and nothing it imports', () => {
+    const fallback = entryInputs([{ entry: 'packages/board/src/server/entry/approve.ts', shipped: APPROVE.shipped }]);
+    expect(searchTerms('packages/board/src/server/entry/approve.ts', fallback)).toContain('plot-approve.mjs');
+    expect(searchTerms(WORKFLOW, fallback)).toEqual(['approve.ts', 'approve.js']);
+  });
+});
+
+describe('parseBundleInputs', () => {
+  it('reads the rows the build writes', () => {
+    expect(parseBundleInputs(JSON.stringify([{ shipped: 'a.mjs', inputs: ['src/a.ts'] }]))).toEqual([{ shipped: 'a.mjs', inputs: ['src/a.ts'] }]);
+  });
+
+  it('answers null for a missing file, text that is not JSON, a wrong shape and an empty map', () => {
+    expect(parseBundleInputs(null)).toBeNull();
+    expect(parseBundleInputs('{not json')).toBeNull();
+    expect(parseBundleInputs('{}')).toBeNull();
+    expect(parseBundleInputs('[]')).toBeNull();
+    expect(parseBundleInputs(JSON.stringify([{ shipped: 'a.mjs' }]))).toBeNull();
+    expect(parseBundleInputs(JSON.stringify([{ shipped: 'a.mjs', inputs: [1] }]))).toBeNull();
+    expect(parseBundleInputs(JSON.stringify([null]))).toBeNull();
+  });
+});
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+const shippedScripts = (dir = 'skills'): { path: string; text: string }[] =>
+  readdirSync(path.join(REPO, dir), { withFileTypes: true }).flatMap((entry) => {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return entry.name === 'board' ? [] : shippedScripts(rel);
+    return entry.name.endsWith('.sh') ? [{ path: rel, text: readFileSync(path.join(REPO, rel), 'utf8') }] : [];
+  });
+
+describe('launcherBundles', () => {
+  const GATE_LAUNCHERS = [
+    'plot-brief-name-gate.sh',
+    'plot-bundle-commit-gate.sh',
+    'plot-controller-gate.sh',
+    'plot-gates.sh',
+    'plot-phase-gate.sh',
+    'plot-state-gate.sh',
+  ];
+
+  it('maps the approve launcher to plot-approve.mjs', () => {
+    const map = launcherBundles(shippedScripts());
+    expect(map.get('plot-approve.mjs')).toEqual(['plot-approve.sh']);
+  });
+
+  it('reads the $here form', () => {
+    expect(launcherBundles(shippedScripts()).get('plot-agent-settings.mjs')).toEqual(['plot-agent-settings.sh']);
+    expect(launcherBundles(shippedScripts()).get('plot-scan-walk.mjs')).toEqual(['plot-fleet-scan.sh']);
+  });
+
+  it('maps a bundle to every launcher that assigns it', () => {
+    expect(launcherBundles(shippedScripts()).get('plot-gate.mjs')).toEqual(GATE_LAUNCHERS);
+  });
+
+  it('a launcher with no bundle= line, a comment and a mid-script mention map to nothing', () => {
+    const map = launcherBundles([
+      { path: 'skills/a.sh', text: 'exec node "$script_dir/board/plot-a.mjs"\n' },
+      { path: 'skills/b.sh', text: '# bundle="$script_dir/board/plot-b.mjs"\n' },
+      { path: 'skills/c.sh', text: '  x=1; bundle="$script_dir/board/plot-c.mjs"\n' },
+      { path: 'skills/d.sh', text: 'start_bundle="$script_dir/board/plot-d.mjs"\n' },
+      { path: 'skills/e.sh', text: 'bundle="$repo_root/board/plot-e.mjs"\n' },
+    ]);
+    expect([...map]).toEqual([]);
+  });
+
+  it('none of the shipped mention-only scripts is a launcher', () => {
+    const map = launcherBundles(shippedScripts());
+    const launchers = new Set([...map.values()].flat());
+    for (const name of ['plot-dispatch.sh', 'plot-reconcile-scan.sh', 'plot-host.sh', 'plot-fleetctl.sh', 'plot-desk-root.sh']) {
+      expect(launchers.has(name), name).toBe(false);
+    }
+    expect(launchers.size).toBe(21);
+  });
+
+  it('an empty reading maps nothing', () => {
+    expect([...launcherBundles([])]).toEqual([]);
+  });
+});
+
+describe('launcher selection', () => {
+  const WORKFLOW = 'packages/domain/src/workflows/approve.ts';
+  const ENTRY = 'packages/board/src/server/entry/approve.ts';
+  const APPROVE: BundleInputs = { shipped: 'skills/plot/scripts/board/plot-approve.mjs', inputs: [ENTRY, WORKFLOW] };
+  const GATE: BundleInputs = { shipped: 'skills/plot/scripts/board/plot-gate.mjs', inputs: ['packages/domain/src/rules/gate.ts'] };
+  const BATCH: TestFile = {
+    path: 'test/reconcile/approve-batch.test.mjs',
+    text: readFileSync(path.join(REPO, 'test/reconcile/approve-batch.test.mjs'), 'utf8'),
+  };
+  const BOARD_CHECKS = parseLocalChecks('test/reconcile/*.test.mjs = node --test {tests}; packages/domain/** = vitest related --run {changed}');
+  const sync = { planDir: 'docs/plans/', activeIndex: 'docs/plans/active/', deliveredIndex: 'docs/plans/delivered/', sprintDir: 'docs/sprints/', releaseDir: 'docs/releases/' };
+  const launchers = launcherBundles(shippedScripts());
+
+  it('the approve test names the launcher and not the bundle', () => {
+    expect(BATCH.text).toContain('plot-approve.sh');
+    expect(BATCH.text).not.toContain('plot-approve.mjs');
+  });
+
+  it('adds the launcher of each bundle holding the path to the search terms', () => {
+    expect(searchTerms(WORKFLOW, [APPROVE], launchers)).toEqual(['approve.ts', 'approve.js', 'plot-approve.mjs', 'plot-approve.sh']);
+  });
+
+  it('adds all six launchers of a bundle with six', () => {
+    const terms = searchTerms('packages/domain/src/rules/gate.ts', [GATE], launchers);
+    expect(terms.filter((term) => term.endsWith('.sh'))).toHaveLength(6);
+  });
+
+  it('a workflow the approve bundle imports, with no entry change, selects the launcher test', () => {
+    const selection = ciSelection({ changed: [WORKFLOW], generated: [], checks: BOARD_CHECKS, tests: [BATCH], corpus: [], corpusFiles: [], sync, bundles: [APPROVE], launchers });
+    expect(selection.tests).toEqual([BATCH.path]);
+    const local = localChecks({ ...readings({ changed: [WORKFLOW], checks: BOARD_CHECKS }), tests: [BATCH], bundles: [APPROVE], launchers });
+    expect(local.tests).toEqual([BATCH.path]);
+  });
+
+  it('with no launcher map the launcher test is not selected', () => {
+    const selection = ciSelection({ changed: [WORKFLOW], generated: [], checks: BOARD_CHECKS, tests: [BATCH], corpus: [], corpusFiles: [], sync, bundles: [APPROVE] });
+    expect(selection.tests).toEqual([]);
   });
 });

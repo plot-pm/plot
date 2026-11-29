@@ -28,12 +28,14 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { transcriptDir } from '../../src/shared/transcript.js';
 import {
   PASS_INTERVAL_MS,
   count,
   defaultBase,
   failureLines,
   dollarsOrUnset,
+  tokensOrUnset,
   integer,
   liveHolders,
   positive,
@@ -182,6 +184,7 @@ const rig = (
     recordRun: async () => null,
     recordLimits: async () => 0,
     sliceCostUsd: async () => null,
+    resumeHandleReadings: () => ({ roleSessions: new Set<string>(), head: null }),
     ...portOver,
   };
 
@@ -338,6 +341,63 @@ describe('runWorkerLoop — a prompt', () => {
     expect(r.runs[0].env).toMatchObject({ PLOT_SESSION_FLAG: '--resume', PLOT_SESSION_ID: 'h-1' });
   });
 
+  describe('a rejected handle in the manifest', () => {
+    const ROLE_HEAD = { firstLine: '{"type":"agent-setting","agentSetting":"unblocker"}', gitBranch: '' };
+    const roleRig = (resumeId: string) => {
+      const r = rig(
+        { ...ASSIGNED, resumeId },
+        [{ during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: q\n') }],
+        { mintHandle: () => 'H-New' },
+        { resumeHandleReadings: (_wt: string, handle: string) => ({ roleSessions: new Set<string>(), head: handle === 'h-role' ? ROLE_HEAD : null }) },
+      );
+      r.deps = { ...r.deps, idle: { ...r.deps.idle, transcript: transcriptFixture({ spoken: [`${r.wt}\th-role`, `${r.wt}\th-1`] }) } };
+      return r;
+    };
+
+    it('runs --session-id on a minted handle where the manifest names a role transcript, and writes it to the manifest', async () => {
+      const r = roleRig('h-role');
+      await runWorkerLoop(r.deps);
+      expect(r.runs[0].env).toMatchObject({ PLOT_SESSION_ID: 'h-new', PLOT_SESSION_FLAG: '--session-id' });
+      expect(r.read().resumeId).toBe('h-new');
+    });
+
+    it('ends with the minted handle, never the role handle, in the loop-end', async () => {
+      const r = roleRig('h-role');
+      await runWorkerLoop(r.deps);
+      expect(r.deskCalls.endings.at(-1)?.record).toMatchObject({ reason: 'blocked', resumeId: 'h-new' });
+    });
+
+    it('mints a random lowercase UUID for the rejected handle where no minter is injected', async () => {
+      const r = roleRig('h-role');
+      r.deps = { ...r.deps, mintHandle: undefined };
+      await runWorkerLoop(r.deps);
+      expect(r.runs[0].env?.PLOT_SESSION_ID).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(r.runs[0].env?.PLOT_SESSION_FLAG).toBe('--session-id');
+      expect(r.read().resumeId).toBe(r.runs[0].env?.PLOT_SESSION_ID);
+    });
+
+    it('resumes the implementer\'s own spoken handle', async () => {
+      const r = roleRig('h-1');
+      await runWorkerLoop(r.deps);
+      expect(r.runs[0].env).toMatchObject({ PLOT_SESSION_ID: 'h-1', PLOT_SESSION_FLAG: '--resume' });
+      expect(r.read().resumeId).toBe('h-1');
+    });
+
+    it('starts no process and ends unstarted where the new handle cannot be written', async () => {
+      const r = roleRig('h-role');
+      // A READ-ONLY REGISTRY DIRECTORY: the manifest reads, the atomic rename into it fails.
+      fs.chmodSync(r.dir, 0o555);
+      try {
+        await runWorkerLoop(r.deps);
+      } finally {
+        fs.chmodSync(r.dir, 0o755);
+      }
+      expect(r.runs).toHaveLength(0);
+      expect(r.logs.join('\n')).toContain(`could not replace the rejected session handle in ${r.manifestFile}`);
+      expect(r.read().resumeId).toBe('h-role');
+    });
+  });
+
   it('runs the prompt with the background gate: the switch and the disallowed tools (#1322)', async () => {
     const r = rig(ASSIGNED, [{ during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: q\n') }]);
     await runWorkerLoop(r.deps);
@@ -376,19 +436,30 @@ describe('runWorkerLoop — a prompt', () => {
     r.deps = { ...r.deps, config: { ...rigConfig(), maxStartRetries: 1 } };
     expect(await runWorkerLoop(r.deps)).toBe(1);
     expect(r.runs).toHaveLength(0);
+    expect(r.calls.attempts).toEqual([]);
     expect(r.logs.join('\n')).toContain('bad charter');
   });
 
   it('refuses a prompt file that is absent: one line naming it, no run, no attempt (row 7, refused)', async () => {
-    const r = rig(ASSIGNED, [], { promptExists: () => false });
+    const r = rig(ASSIGNED, [], { promptExists: () => false, resolvePrompt: () => 'fallback\t.plot/worker-prompt.sh\tno agent named' });
     expect(await runWorkerLoop(r.deps)).toBe(1);
     const file = path.join(r.dir, '.plot', 'worker-prompt.sh');
     expect(r.runs).toHaveLength(0);
     expect(r.calls.attempts).toEqual([]);
     expect(r.logs.filter((l) => l.includes('refusing to launch'))).toEqual([
-      `plot-worker-loop: refusing to launch — the prompt file ${file} is absent; run plot-install-prompt.sh to write .plot/worker-prompt.sh`,
+      `plot-worker-loop: refusing to launch — the prompt file ${file} is absent; run plot-install-prompt.sh to write .plot/worker-prompt.sh from the template`,
     ]);
     expect(r.logs.filter((l) => l.includes('never started') || l.includes('failed to run'))).toEqual([]);
+  });
+
+  it('names the declared file and its charter where a charter\'s prompt is absent', async () => {
+    const r = rig(ASSIGNED, [], { promptExists: () => false, resolvePrompt: () => 'declared\t.plot/prompts/reviewer.sh\treviewer' });
+    expect(await runWorkerLoop(r.deps)).toBe(1);
+    const file = path.join(r.dir, '.plot', 'prompts', 'reviewer.sh');
+    expect(r.runs).toHaveLength(0);
+    expect(r.logs.filter((l) => l.includes('refusing to launch'))).toEqual([
+      `plot-worker-loop: refusing to launch — the prompt file ${file} is absent; write .plot/prompts/reviewer.sh, which charter 'reviewer' names`,
+    ]);
   });
 
   it('reads the file system for the prompt file when no promptExists is injected', async () => {
@@ -1887,6 +1958,7 @@ describe('main — configuration', () => {
     expect(asked).toEqual([
       'Agent max spend',
       'Slice max spend',
+      'Slice max tokens',
       'Worker bound',
       'Agent runner',
       'Worker command',
@@ -2011,6 +2083,29 @@ describe('readPass — unreadable host readings', () => {
 });
 
 describe('workerLoopPorts and main', () => {
+  it('reads the desk\'s role-session record and the handle\'s transcript head', async () => {
+    const r = rig(null, []);
+    execFileSync('git', ['init', '--quiet'], { cwd: r.wt });
+    fs.writeFileSync(path.join(r.wt, '.git', 'plot-role-sessions'), 'h-role\n');
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-worker-loop-home-'));
+    made.push(home);
+    const was = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const dir = transcriptDir(r.wt);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'h-1.jsonl'), `${JSON.stringify({ type: 'user', gitBranch: BRANCH })}\n`);
+      const ports = await workerLoopPorts({ repoRoot: r.wt, scriptDir: r.dir });
+      const read = ports.resumeHandleReadings(r.wt, 'h-1');
+      expect([...read.roleSessions]).toEqual(['h-role']);
+      expect(read.head).toEqual({ firstLine: JSON.stringify({ type: 'user', gitBranch: BRANCH }), gitBranch: BRANCH });
+      expect(ports.resumeHandleReadings(r.wt, 'h-absent').head).toBeNull();
+    } finally {
+      if (was === undefined) delete process.env.HOME;
+      else process.env.HOME = was;
+    }
+  });
+
   it('composes the real ports, and answers a transcript reading', async () => {
     const r = rig(null, []);
     const ports = await workerLoopPorts({ repoRoot: r.wt, scriptDir: r.dir });
@@ -2036,6 +2131,10 @@ describe('workerLoopPorts and main', () => {
     expect(await ports.sliceCostUsd(r.wt, BRANCH)).toBeNull();
     expect(await ports.recordRun(r.wt, BRANCH, 'worker', '2026-10-06T00:00:00Z', result)).toBeNull();
     expect(await ports.sliceCostUsd(r.wt, BRANCH)).toBe(1.5);
+    expect(await ports.sliceTokens(r.wt, BRANCH)).toEqual({
+      kind: 'read',
+      tokens: { inputTokens: 1, outputTokens: 2, cacheCreationTokens: 3, cacheReadTokens: 4 },
+    });
     expect(await ports.recordRun(r.wt, BRANCH, 'worker', '2026-10-06T00:00:00Z', { ...result, costUsd: null })).toBe('no-cost');
     expect(await ports.recordLimits(result, 0)).toBe(0);
   });
@@ -2382,5 +2481,98 @@ describe('promptRootOf', () => {
     expect(logs).toEqual([
       `plot-worker-loop: the main checkout of ${desk} cannot be read; the prompt and the charters resolve from the desk's own copy`,
     ]);
+  });
+});
+
+describe('Slice max tokens', () => {
+  const tokens = (input: number, output: number, cacheCreation: number, cacheRead: number) => ({
+    inputTokens: input,
+    outputTokens: output,
+    cacheCreationTokens: cacheCreation,
+    cacheReadTokens: cacheRead,
+  });
+
+  it('reads a positive whole number, blanks allowed', () => {
+    expect(tokensOrUnset('2000000')).toEqual({ kind: 'value', tokens: 2_000_000 });
+    expect(tokensOrUnset(' 5 ')).toEqual({ kind: 'value', tokens: 5 });
+  });
+
+  it('reads an absent or blank key as unset, never as a limit of 0', () => {
+    for (const raw of [undefined, '', '  ']) expect(tokensOrUnset(raw)).toEqual({ kind: 'unset' });
+  });
+
+  it('reads 0, a negative number, a fraction and text as unreadable — not unset', () => {
+    for (const raw of ['0', '-5', '1.5', 'lots', '$20', '1e6']) expect(tokensOrUnset(raw)).toEqual({ kind: 'unreadable' });
+  });
+
+  it('refuses to start on an unreadable Slice max tokens, naming the key, before any take-up or runner start', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    for (const raw of ['0', '-5', '1.5', 'lots']) {
+      const r = rig({ ...ASSIGNED, branch: '' }, []);
+      const config = (_root: string, k: string) => (k === 'Slice max tokens' ? raw : undefined);
+      const code = await main({ PLOT_WORKTREE: r.wt, PLOT_MANIFEST_FILE: r.manifestFile }, r.dir, config, noStop);
+      expect(code).not.toBe(0);
+      expect(stderr).toHaveBeenCalledWith(`plot-worker-loop: unreadable Slice max tokens "${raw}" — refusing to start\n`);
+      expect(r.read()).toEqual({ ...ASSIGNED, branch: '', worktree: r.wt });
+      expect(r.runs).toEqual([]);
+      stderr.mockClear();
+    }
+    stderr.mockRestore();
+  });
+
+  it('starts normally when Slice max tokens reads a positive whole number', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+    vi.setSystemTime(ZURICH_NOON);
+    const r = rig({ ...ASSIGNED, branch: '' }, []);
+    const config = (_root: string, k: string) => (k === 'Slice max tokens' ? '2000000' : undefined);
+    expect(await driven(main({ PLOT_WORKTREE: r.wt, PLOT_MANIFEST_FILE: r.manifestFile, PLOT_WORKER_BOUND: '1' }, r.dir, config, noStop))).toBe(124);
+  });
+
+  it('with the key absent, reads no transcript for the cap and starts the run', async () => {
+    let asked = 0;
+    const r = rig(ASSIGNED, [
+      { during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: which one?\n') },
+    ], {}, {
+      sliceTokens: async () => {
+        asked += 1;
+        return { kind: 'read', tokens: tokens(10 ** 9, 0, 0, 0) };
+      },
+    });
+    await runWorkerLoop(r.deps);
+    expect(asked).toBe(0);
+    expect(r.runs).toHaveLength(1);
+  });
+
+  it('a command slice at the cap starts no run and ends spend-limit', async () => {
+    const r = rig(ASSIGNED, [], { config: { ...rigConfig(), sliceMaxTokens: 1000 } }, {
+      sliceTokens: async () => ({ kind: 'read', tokens: tokens(600, 300, 100, 0) }),
+    });
+    await runWorkerLoop(r.deps);
+    expect(r.runs).toEqual([]);
+    expect(r.deskCalls.endings.at(-1)?.record.reason).toBe('spend-limit');
+  });
+
+  it('a cache-read-heavy slice under the cap on the counted kinds starts the run', async () => {
+    const r = rig(ASSIGNED, [
+      { during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: which one?\n') },
+    ], { config: { ...rigConfig(), sliceMaxTokens: 1000 } }, {
+      sliceTokens: async () => ({ kind: 'read', tokens: tokens(10, 10, 10, 50_000_000) }),
+    });
+    await runWorkerLoop(r.deps);
+    expect(r.runs).toHaveLength(1);
+    expect(r.deskCalls.endings.at(-1)?.record.reason).not.toBe('spend-limit');
+  });
+
+  it('an unread reading starts the run and the log names the reason', async () => {
+    const r = rig(ASSIGNED, [
+      { during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: which one?\n') },
+    ], { config: { ...rigConfig(), sliceMaxTokens: 1000 } }, {
+      sliceTokens: async () => ({ kind: 'unread', reason: "the desk's session transcripts could not be read" }),
+    });
+    await runWorkerLoop(r.deps);
+    expect(r.runs).toHaveLength(1);
+    expect(r.logs).toContain(
+      `plot-worker-loop: Slice max tokens unread for ${BRANCH} — the desk's session transcripts could not be read; the run starts`,
+    );
   });
 });

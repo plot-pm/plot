@@ -4,9 +4,12 @@ import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entiti
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
 import {
   episodeOpen,
+  failingJobsOf,
+  failsInOtherJobs,
   mergedRevertStep,
   redMainPicker,
   redMainStep,
+  repairBoundReached,
   type RedMainCandidate,
   type RedMainStepInput,
 } from '../src/rules/repair.js';
@@ -152,6 +155,40 @@ describe('redMainStep', () => {
     expect(answer).toBe('exhausted');
   });
 
+  it('an overdue re-run answers start-repair in idle and rerun, on the first red SHA and on a later one', () => {
+    const later = reading({ headSha: 'l'.repeat(40), settled: { sha: 'l'.repeat(40), state: 'red' } });
+    for (const state of ['idle', 'rerun'] as const) {
+      expect(redMainStep(reading(), record({ state }), input({ rerunSettled: 'overdue' }))).toBe('start-repair');
+      expect(redMainStep(later, record({ state }), input({ rerunSettled: 'overdue' }))).toBe('start-repair');
+    }
+  });
+
+  it('an overdue re-run on a stale reading holds', () => {
+    const stale = reading({ askedAt: new Date(Date.parse(AT) - 2 * WAIT).toISOString() });
+    expect(redMainStep(stale, record({ state: 'rerun' }), input({ rerunSettled: 'overdue' }))).toBe('hold');
+  });
+
+  it('a repairing record whose attempt started recently awaits the repair after redSince + bound', () => {
+    const started = new Date(Date.parse(AT) - 60_000).toISOString();
+    const rec = record({
+      state: 'repairing',
+      redSince: new Date(Date.parse(AT) - 2 * BOUND).toISOString(),
+      attempt: { branch: 'bug/main-repair-gggggggggggg', startedAt: started },
+    });
+    expect(redMainStep(reading(), rec, input({ repairInFlight: true, pickerAnswer: { pr: 9 } }))).toBe('await-repair');
+    const atBound = input({ now: Date.parse(started) + BOUND, repairInFlight: true, pickerAnswer: { pr: 9 } });
+    expect(redMainStep(reading({ askedAt: new Date(atBound.now).toISOString() }), rec, atBound)).toBe('revert');
+  });
+
+  it('a repairing record whose attempt has no startedAt measures the bound from redSince', () => {
+    const rec = record({
+      state: 'repairing',
+      redSince: new Date(Date.parse(AT) - BOUND).toISOString(),
+      attempt: { branch: 'bug/main-repair-gggggggggggg' },
+    });
+    expect(redMainStep(reading(), rec, input({ repairInFlight: true, pickerAnswer: { pr: 9 } }))).toBe('revert');
+  });
+
   it('a red re-run read on the first red SHA moves to start-repair', () => {
     expect(redMainStep(reading(), record({ state: 'idle' }), input({ rerunSettled: 'red' }))).toBe('start-repair');
   });
@@ -199,6 +236,15 @@ describe('redMainStep', () => {
     expect(answer).toBe('hold');
   });
 
+  it('the bound reached, fresh reading, head at settled, picker names a cancelled commit: exhausted', () => {
+    const answer = redMainStep(
+      reading(),
+      record({ state: 'repairing', redSince: new Date(Date.parse(AT) - 2 * BOUND).toISOString() }),
+      input({ pickerAnswer: { cancelled: 'c'.repeat(40) } }),
+    );
+    expect(answer).toBe('exhausted');
+  });
+
   it('the bound reached, fresh reading, head at settled, picker names a PR: revert', () => {
     const answer = redMainStep(
       reading(),
@@ -216,7 +262,103 @@ const candidate = (over: Partial<RedMainCandidate> = {}): RedMainCandidate => ({
   hostMergeCommit: 'c'.repeat(40),
   runs: 'red',
   touchesState: false,
+  plotDataOnly: false,
   ...over,
+});
+
+describe('redMainStep — a later red that fails in other jobs', () => {
+  const FIRST_RED = '35539a20c'.padEnd(40, '0');
+  const LATER_RED = '501d32861'.padEnd(40, '0');
+  const later = reading({ headSha: LATER_RED, settled: { sha: LATER_RED, state: 'red' } });
+  const first = reading({ headSha: FIRST_RED, settled: { sha: FIRST_RED, state: 'red' } });
+  const opened = (over: Partial<RepairRecord> = {}): RepairRecord =>
+    record({ firstRedSha: FIRST_RED, firstRedFailing: ['board-integration', 'validate'], ...over });
+  const elsewhere = ['ports-real-state', 'validate'];
+
+  it('answers start-repair for the 2026-11-06 job names while the re-run is pending', () => {
+    expect(redMainStep(later, opened({ state: 'rerun', rerun: 'asked' }), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('start-repair');
+  });
+
+  it.each(['pending', 'none', 'green', 'red', 'overdue'] as const)('answers start-repair with rerunSettled %s', (rerunSettled) => {
+    expect(redMainStep(later, opened(), input({ rerunSettled, settledFailing: elsewhere }))).toBe('start-repair');
+    expect(redMainStep(later, opened({ state: 'rerun', rerun: 'asked' }), input({ rerunSettled, settledFailing: elsewhere }))).toBe('start-repair');
+  });
+
+  it('answers await-rerun where the later red fails in the same jobs', () => {
+    expect(redMainStep(later, opened(), input({ rerunSettled: 'pending', settledFailing: ['board-integration', 'validate'] }))).toBe('await-rerun');
+  });
+
+  it('compares the names without regard to their order', () => {
+    expect(redMainStep(later, opened(), input({ rerunSettled: 'pending', settledFailing: ['validate', 'board-integration'] }))).toBe('await-rerun');
+  });
+
+  it('compares nothing for a record without firstRedFailing', () => {
+    expect(redMainStep(later, record({ firstRedSha: FIRST_RED }), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('await-rerun');
+  });
+
+  it('compares nothing where the settled commit has no failing job names read', () => {
+    expect(redMainStep(later, opened(), input({ rerunSettled: 'pending' }))).toBe('await-rerun');
+  });
+
+  it('reads an empty first-red list as a measured fact, not as absent', () => {
+    expect(redMainStep(later, opened({ firstRedFailing: [] }), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('start-repair');
+  });
+
+  it('answers await-rerun where the settled commit is the first red SHA itself', () => {
+    expect(redMainStep(first, opened(), input({ rerunSettled: 'pending', settledFailing: elsewhere }))).toBe('await-rerun');
+  });
+});
+
+describe('failsInOtherJobs', () => {
+  it.each([
+    [undefined, ['a'], false],
+    [['a'], undefined, false],
+    [['a', 'b'], ['b', 'a'], false],
+    [['a'], ['a', 'b'], true],
+    [[], ['a'], true],
+    [[], [], false],
+  ] as const)('first %j against settled %j is %s', (firstRed, settled, answer) => {
+    expect(failsInOtherJobs(firstRed, settled)).toBe(answer);
+  });
+});
+
+describe('failingJobsOf', () => {
+  const run = (workflow: string, failingJobs?: readonly string[]) =>
+    ({ sha: 's', workflow, status: 'completed', conclusion: 'failure', url: 'u', startedAt: '', ...(failingJobs ? { failingJobs } : {}) });
+
+  it('is absent where no run carries failing job names', () => {
+    expect(failingJobsOf([run('CI'), run('CI/validate')])).toBeUndefined();
+  });
+
+  it('is the sorted, distinct union of the runs that carry them', () => {
+    expect(failingJobsOf([run('CI', ['validate', 'checks']), run('Other', ['checks']), run('CI/validate')])).toEqual(['checks', 'validate']);
+  });
+
+  it('keeps an empty list as a measured answer', () => {
+    expect(failingJobsOf([run('CI', [])])).toEqual([]);
+  });
+});
+
+describe('repairBoundReached', () => {
+  const start = Date.parse(AT);
+  const attempt = (startedAt?: string) => ({ branch: 'bug/main-repair-gggggggggggg', ...(startedAt ? { startedAt } : {}) });
+
+  it('measures from attempt.startedAt where it parses', () => {
+    const rec = record({ redSince: new Date(start - BOUND).toISOString(), attempt: attempt(AT) });
+    expect(repairBoundReached(rec, start + BOUND - 1, BOUND)).toBe(false);
+    expect(repairBoundReached(rec, start + BOUND, BOUND)).toBe(true);
+  });
+
+  it('measures from redSince where the attempt has no startedAt, or one that does not parse', () => {
+    for (const rec of [record({ attempt: attempt() }), record({ attempt: attempt('x') }), record()]) {
+      expect(repairBoundReached(rec, start + BOUND - 1, BOUND)).toBe(false);
+      expect(repairBoundReached(rec, start + BOUND, BOUND)).toBe(true);
+    }
+  });
+
+  it('is never reached where neither time parses', () => {
+    expect(repairBoundReached(record({ redSince: 'x', attempt: attempt('y') }), start * 2, BOUND)).toBe(false);
+  });
 });
 
 describe('redMainPicker', () => {
@@ -254,6 +396,22 @@ describe('redMainPicker', () => {
 
   it.each(['pending', 'unknown'] as const)('holds on a first non-green candidate whose runs read %s, never skipping to a later red', (runs) => {
     expect(redMainPicker([at(2), at(1, { runs })])).toBe('hold');
+  });
+
+  it('skips a cancelled candidate that changes only Plot data and names the next red candidate', () => {
+    expect(redMainPicker([at(2), at(1, { runs: 'cancelled', plotDataOnly: true })])).toEqual({ pr: 2 });
+  });
+
+  it('answers the sha of a cancelled candidate that changes code, never a later red PR', () => {
+    expect(redMainPicker([at(2), at(1, { runs: 'cancelled', plotDataOnly: false })])).toEqual({ cancelled: '1'.repeat(40) });
+  });
+
+  it('skips a green candidate before a cancelled code candidate', () => {
+    expect(redMainPicker([at(3), at(2, { runs: 'cancelled' }), at(1, { runs: 'green' })])).toEqual({ cancelled: '2'.repeat(40) });
+  });
+
+  it.each(['pending', 'unknown'] as const)('holds where the oldest non-green candidate reads %s, before a cancelled one', (runs) => {
+    expect(redMainPicker([at(2, { runs: 'cancelled' }), at(1, { runs })])).toBe('hold');
   });
 
   it('names the PR merge, not a red bundle commit above it', () => {

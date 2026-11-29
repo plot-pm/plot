@@ -50,8 +50,11 @@ const CONFIG_VITEST = [
  * A repository whose `origin` is itself, so `origin/main...HEAD` reads with no
  * network. Main holds a script, two tests naming it and a generated file; the
  * branch changes the script and the generated file and leaves one file
- * uncommitted.
+ * uncommitted. An ignored bundle input map holds one row, as a board build
+ * leaves it.
  */
+const MAP = 'packages/board/dist/bundle-inputs.json';
+
 const sandbox = (config = CONFIG) => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-'));
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
@@ -73,6 +76,8 @@ const sandbox = (config = CONFIG) => {
   write('test/w2.test.mjs', '// wide.sh\n');
   write('test/w3.test.mjs', '// wide.sh\n');
   write('docs/note.md', 'a note\n');
+  write('.gitignore', 'packages/board/dist/\n');
+  write(MAP, JSON.stringify([{ shipped: 'skills/plot/scripts/board/plot-tool.mjs', inputs: ['src/tool.sh'] }]));
   git('add', '-A');
   git('commit', '-q', '-m', 'main');
   git('remote', 'add', 'origin', repo);
@@ -166,6 +171,8 @@ const vitestSandbox = () => {
   ].join('\n'));
   fs.mkdirSync(path.join(target, 'node_modules'), { recursive: true });
   fs.symlinkSync(vitestPkg, path.join(target, 'node_modules', 'vitest'));
+  write('.gitignore', 'packages/board/dist/\n');
+  write(MAP, JSON.stringify([{ shipped: 'skills/plot/scripts/board/plot-a.mjs', inputs: ['src/a.mjs'] }]));
   git('add', '-A');
   git('commit', '-q', '-m', 'main');
   git('remote', 'add', 'origin', target);
@@ -544,6 +551,145 @@ test('--run with --ci, and --base without a value, exit 2', () => {
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
+});
+
+test('a path two bundles hold selects the tests naming either bundle', () => {
+  const repo = sandbox();
+  const list = path.join(repo, '.git', 'changed.txt');
+  try {
+    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+    fs.writeFileSync(path.join(repo, 'src', 'shared.ts'), 'export const x = 1;\n');
+    fs.writeFileSync(path.join(repo, 'test', 'a.test.mjs'), "// runs plot-a.mjs\n");
+    fs.writeFileSync(path.join(repo, 'test', 'b.test.mjs'), "// runs plot-b.mjs\n");
+    git('add', '-A');
+    git('commit', '-q', '-m', 'bundles');
+    fs.writeFileSync(
+      path.join(repo, MAP),
+      JSON.stringify([
+        { shipped: 'skills/plot/scripts/board/plot-a.mjs', inputs: ['src/a.ts', 'src/shared.ts'] },
+        { shipped: 'skills/plot/scripts/board/plot-b.mjs', inputs: ['src/b.ts', 'src/shared.ts'] },
+      ]),
+    );
+    fs.writeFileSync(list, 'src/shared.ts\n');
+    const res = runCi(repo, '--files', list);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stderr, '');
+    assert.deepEqual(JSON.parse(res.stdout).tests, ['test/a.test.mjs', 'test/b.test.mjs']);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+for (const [reason, damage] of [
+  ['missing', (file) => fs.rmSync(file)],
+  ['unparseable', (file) => fs.writeFileSync(file, '[{"shipped":')],
+]) {
+  test(`a ${reason} bundle input map falls back to the entry pairs, and the first line names the fallback`, () => {
+    const repo = sandbox();
+    const list = path.join(repo, '.git', 'changed.txt');
+    try {
+      const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+      fs.writeFileSync(path.join(repo, 'test', 'approve.test.mjs'), "// runs plot-approve.mjs\n");
+      git('add', '-A');
+      git('commit', '-q', '-m', 'approve test');
+      damage(path.join(repo, MAP));
+      const line = `# bundle inputs: ${MAP} is ${reason}; selecting by bundle entry sources (BOARD_BUNDLE_ENTRIES) — run pnpm build:board for the full map`;
+
+      const local = runIn(repo);
+      assert.equal(local.status, 0, local.stderr);
+      const lines = local.stdout.split('\n');
+      assert.equal(lines[0], line);
+      assert.equal(lines[1], '# base: origin/main (nearest: HEAD is 2 commits past it)');
+
+      fs.writeFileSync(list, 'packages/board/src/server/entry/approve.ts\npackages/domain/src/workflows/approve.ts\n');
+      const ci = runCi(repo, '--files', list);
+      assert.equal(ci.status, 0, ci.stderr);
+      assert.equal(ci.stderr.split('\n')[0], line);
+      const selection = JSON.parse(ci.stdout);
+      assert.deepEqual(selection.tests, ['test/approve.test.mjs']);
+
+      fs.writeFileSync(list, 'packages/domain/src/workflows/approve.ts\n');
+      assert.deepEqual(JSON.parse(runCi(repo, '--files', list).stdout).tests, []);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+}
+
+// The 14 paths #3653 changed. Its PR CI passed and main went red on
+// approve-batch.test.mjs, which runs plot-approve.sh and never names the bundle.
+const PR_3653 = [
+  '.changeset/plot-approve-asks-the-pr-of-the-adding-merge.md',
+  'packages/board/src/server/entry/approve.ts',
+  'packages/board/src/server/entry/needs-design.ts',
+  'packages/board/src/server/entry/open-prs.ts',
+  'packages/board/src/server/interrogate.ts',
+  'packages/board/test/unit/approve-host.test.ts',
+  'packages/board/test/unit/approve.test.ts',
+  'packages/board/test/unit/needs-design.test.ts',
+  'packages/domain/src/rules/plan-pr.ts',
+  'packages/domain/src/workflows/approve.ts',
+  'packages/domain/test/approve-spike.test.ts',
+  'packages/domain/test/rules-plan-pr.test.ts',
+  'packages/domain/test/workflows-approve.test.ts',
+  'skills/plot-approve/SKILL.md',
+];
+
+const ciOnRepo = (paths) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-repo-'));
+  try {
+    const list = path.join(dir, 'changed.txt');
+    fs.writeFileSync(list, `${paths.join('\n')}\n`);
+    const res = runCi(repoRoot, '--files', list);
+    assert.equal(res.status, 0, res.stderr);
+    return JSON.parse(res.stdout);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test('the diff of #3653 selects approve-batch.test.mjs, which runs the approve launcher', () => {
+  assert.ok(ciOnRepo(PR_3653).tests.includes('test/reconcile/approve-batch.test.mjs'));
+});
+
+test('a source the approve bundle imports, with no entry change, selects the launcher test', (t) => {
+  if (!fs.existsSync(path.join(repoRoot, MAP))) return t.skip(`${MAP} is missing; run pnpm build:board`);
+  assert.ok(ciOnRepo(['packages/domain/src/workflows/approve.ts']).tests.includes('test/reconcile/approve-batch.test.mjs'));
+});
+
+test('a changed bundle source selects the test naming its launcher, and an unreadable .sh does not stop the selection', () => {
+  const repo = sandbox();
+  const list = path.join(repo, '.git', 'changed.txt');
+  try {
+    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+    const write = (file, content) => {
+      fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+      fs.writeFileSync(path.join(repo, file), content);
+    };
+    write('skills/plot/scripts/plot-tool.sh', 'bundle="$script_dir/board/plot-tool.mjs"\nexec node "$bundle" "$@"\n');
+    write('skills/plot/scripts/plot-gone.sh', 'bundle="$script_dir/board/plot-tool.mjs"\n');
+    write('skills/plot/scripts/plot-noted.sh', '# bundle="$script_dir/board/plot-tool.mjs"\n');
+    write('test/launch.test.mjs', "// runs plot-tool.sh\n");
+    write('test/gone.test.mjs', "// runs plot-gone.sh\n");
+    write('test/noted.test.mjs', "// runs plot-noted.sh\n");
+    git('add', '-A');
+    git('commit', '-q', '-m', 'launchers');
+    fs.rmSync(path.join(repo, 'skills/plot/scripts/plot-gone.sh'));
+    fs.writeFileSync(list, 'src/tool.sh\n');
+    const res = runCi(repo, '--files', list);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(JSON.parse(res.stdout).tests, ['test/launch.test.mjs', 'test/tool.test.mjs']);
+    const local = runIn(repo, '--files', list);
+    assert.equal(local.status, 0, local.stderr);
+    assert.match(local.stdout, /^node --test \S*\/test\/launch\.test\.mjs \S*\/test\/tool\.test\.mjs$/m, local.stdout);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('git ignores the bundle input map, so no pull request carries it', () => {
+  const res = spawnSync('git', ['-C', repoRoot, 'check-ignore', '-q', MAP], { encoding: 'utf8' });
+  assert.equal(res.status, 0, `git check-ignore ${MAP} exited ${res.status}: ${res.stderr}`);
 });
 
 test('this repository declares its Local checks cheapest first', () => {

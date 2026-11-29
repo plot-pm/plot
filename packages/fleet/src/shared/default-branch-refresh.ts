@@ -11,6 +11,7 @@ import {
   advanceSettled,
   ancestorStep,
   ancestorsToAsk,
+  candidateRunsOf,
   newerAncestors,
   declaredRuns,
   failingRunsOf,
@@ -18,7 +19,7 @@ import {
   unmatchedChecks,
 } from '@plot-pm/domain/rules/default-branch';
 import type { WorkflowShaRun } from '@plot-pm/domain/entities/build';
-import { candidatesFromCommits } from '@plot-pm/domain/rules/repair';
+import { candidatesFromCommits, failingJobsOf } from '@plot-pm/domain/rules/repair';
 import { keepsRepairRecord } from '@plot-pm/domain/rules/repair-pr';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
 import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
@@ -151,7 +152,7 @@ export interface DefaultBranchWorld {
   refs: Pick<Refs, 'remoteSha' | 'firstParentLine' | 'firstParentCommits'>;
   /** The CI connector: `system` and `runsForSha`. */
   build: Pick<BuildPort, 'system' | 'runsForSha'>;
-  /** The reading's file. Fleetd is its only writer. */
+  /** The reading's file. One process writes it: fleetd while its heartbeat reads `live`, else the board's elected PR reader. */
   store: DefaultBranchStore;
   /**
    * The repair record's file, written at the change from green to red. A
@@ -189,6 +190,8 @@ export interface DefaultBranchWorld {
 interface Settlement {
   settled: SettledReading | undefined;
   failingRuns: readonly FailingRun[];
+  /** The sorted failing job names of the settled commit's runs ({@link failingJobsOf}); absent where none were read. */
+  failingJobs?: readonly string[];
   /** Where the last walk ended without a concluded commit; the next one resumes past it. */
   walked?: string;
 }
@@ -228,13 +231,22 @@ const settleBehindHead = async (
   const walked = await world.refs.firstParentLine(headSha, ANCESTOR_WALK_DEPTH);
   const line = walked.ok ? walked.value : [];
   const asking = ancestorsToAsk(line, headSha, kept.settled, ANCESTOR_ASKS_MAX, kept.walked);
-  const ask = async (sha: string): Promise<{ step: ReturnType<typeof ancestorStep>; failingRuns: FailingRun[] }> => {
+  const ask = async (
+    sha: string,
+  ): Promise<{ step: ReturnType<typeof ancestorStep>; failingRuns: FailingRun[]; failingJobs?: readonly string[] }> => {
     const asked = await world.slot(() => world.build.runsForSha(branch, sha, world.checks));
     const runs = asked.ok ? declaredRuns(asked.value, world.checks) : [];
     if (asked.ok) world.timing?.observe(sha, runs);
     const step = ancestorStep(sha, asked.ok ? foldRuns(runs) : null);
-    return { step, failingRuns: typeof step === 'object' && step.state === 'red' ? failingRunsOf(runs) : [] };
+    if (typeof step !== 'object' || step.state !== 'red') return { step, failingRuns: [] };
+    const failingJobs = asked.ok ? failingJobsOf(asked.value) : undefined;
+    return { step, failingRuns: failingRunsOf(runs), ...(failingJobs ? { failingJobs } : {}) };
   };
+  const settledBy = (found: Awaited<ReturnType<typeof ask>>, step: SettledReading): Settlement => ({
+    settled: step,
+    failingRuns: found.failingRuns,
+    ...(found.failingJobs ? { failingJobs: found.failingJobs } : {}),
+  });
   for (const sha of asking) {
     const found = await ask(sha);
     if (found.step === 'stop') return kept;
@@ -242,9 +254,9 @@ const settleBehindHead = async (
     for (const newer of newerAncestors(line, asking[0]!)) {
       const reasked = await ask(newer);
       if (reasked.step === 'stop') return kept;
-      if (reasked.step !== 'older') return { settled: reasked.step, failingRuns: reasked.failingRuns };
+      if (reasked.step !== 'older') return settledBy(reasked, reasked.step);
     }
-    return { settled: found.step, failingRuns: found.failingRuns };
+    return settledBy(found, found.step);
   }
   const last = asking[asking.length - 1];
   return last === undefined ? { settled: kept.settled, failingRuns: kept.failingRuns } : { ...kept, walked: last };
@@ -265,9 +277,13 @@ const settleBehindHead = async (
  * through `plot-ask.mjs repair-pr` survives a second change to red on the same
  * commit. A failed read writes nothing, for the same reason.
  *
+ * `firstRedFailing` holds `failingJobs`, the settled commit's failing job
+ * names, where the refresh read them.
+ *
  * @param world - the reads and the repair record's file.
  * @param branch - the default branch's name.
  * @param settled - the new, red settled reading.
+ * @param failingJobs - the settled commit's sorted failing job names; absent where none were read.
  * @param carried - the settled reading held before this refresh, if any.
  * @param stamp - this refresh's timestamp, ISO-8601.
  * @param warn - receives a one-line reason where the episode opens with no
@@ -278,6 +294,7 @@ const writeRepairRecord = async (
   world: DefaultBranchWorld & { repair: RepairRecordStore },
   branch: string,
   settled: SettledReading,
+  failingJobs: readonly string[] | undefined,
   carried: SettledReading | undefined,
   stamp: string,
   warn: (line: string) => void,
@@ -302,6 +319,7 @@ const writeRepairRecord = async (
     state: 'idle',
     ...(carried ? { lastGreenSha: carried.sha } : {}),
     firstRedSha: settled.sha,
+    ...(failingJobs ? { firstRedFailing: [...failingJobs] } : {}),
     redSince: stamp,
     candidates,
     rerun: 'none',
@@ -332,7 +350,9 @@ export type DefaultBranchOutcome = 'skipped' | 'asked' | 'unreadable';
  * (`declaredRuns`); an empty list folds every run. A declared name matching
  * none of the head's runs is reported to `warn` ({@link unmatchedChecks}), so
  * a config typo reads differently from a quiet repository instead of folding
- * into the same `unknown`.
+ * into the same `unknown`. The head itself is read by `candidateRunsOf` over
+ * every run, so a run that waits with no jobs yet reads `pending`, and a
+ * cancelled run reads `unknown`.
  *
  * The settled part moves to the head when the head is `red` or `green`
  * (`advanceSettled`). A head that is `pending` or `unknown` moves it to the
@@ -421,13 +441,18 @@ export const refreshDefaultBranch = async (
     }
     const runs = declaredRuns(asked.value, world.checks);
     world.timing?.observe(sha, runs);
-    const head = foldRuns(runs);
+    // Every run of the head, not only the declared ones: a run that waits in
+    // the concurrency group has created no jobs, so only its run-level row
+    // reads `pending`. A cancelled run settles nothing and reads `unknown`.
+    const candidate = candidateRunsOf(asked.value, world.checks, world.build.system() === 'github-actions');
+    const head = candidate === 'cancelled' ? 'unknown' : candidate;
     const advanced = advanceSettled(carried, sha, head);
     // The failing runs belong to the settled commit: new ones when it moved
     // to this head or to an ancestor, otherwise those already held.
-    const { settled, failingRuns, walked } =
+    const headJobs = head === 'red' ? failingJobsOf(asked.value) : undefined;
+    const { settled, failingRuns, failingJobs, walked }: Settlement =
       advanced !== carried
-        ? { settled: advanced, failingRuns: head === 'red' ? failingRunsOf(runs) : [] }
+        ? { settled: advanced, failingRuns: head === 'red' ? failingRunsOf(runs) : [], ...(headJobs ? { failingJobs: headJobs } : {}) }
         : await settleBehindHead(world, branch, sha, {
             settled: carried,
             failingRuns: previous?.failingRuns ?? [],
@@ -438,7 +463,7 @@ export const refreshDefaultBranch = async (
     // the repair record before this reading, so a crash or a second tick on
     // one machine starts no second repair.
     if (world.repair && settled?.state === 'red' && settled.sha !== carried?.sha && carried?.state !== 'red') {
-      await writeRepairRecord({ ...world, repair: world.repair }, branch, settled, carried, stamp, warn);
+      await writeRepairRecord({ ...world, repair: world.repair }, branch, settled, failingJobs, carried, stamp, warn);
     }
 
     reading = {

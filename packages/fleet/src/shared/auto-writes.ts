@@ -4,12 +4,14 @@ import { mergerAppHeld } from '@plot-pm/domain/adapters';
 
 import { type ConversationHolds, runAutoMergePass } from './auto-merge.js';
 import { runAutoFixerPass } from './auto-fixer.js';
-import { runAutoReviewPass } from './auto-review.js';
+import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.js';
 import { runAutoTicketPass } from './auto-ticket.js';
+import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
 import { runAutoDeliverPass } from './auto-deliver.js';
 import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
 import { runAutoDesignPass } from './auto-design.js';
 import { maybeAutoDispatch } from './auto-dispatch.js';
+import { readAllBriefSpent } from './brief-spent.js';
 import type { ActOptions } from './action-log.js';
 import { readMachine, readOnce } from './machine-reading.js';
 import { readFleetSettings } from './fleet-settings-store.js';
@@ -48,6 +50,14 @@ export const fleetAutoWrites = (
   const briefsAsked = new Set<string>();
   // Reset epoch per branch whose brief ask ended at the usage limit; same life.
   const briefWaits = new Map<string, number>();
+  // END COUNTS PER BRANCH, AND THE BRANCHES ALREADY SPENT, seeded from the
+  // spent files so a restart keeps the bound and does not log a spent branch again.
+  const briefEnds = new Map<string, number>();
+  const briefSpent = new Set<string>();
+  for (const record of readAllBriefSpent(opts.repoRoot)) {
+    briefEnds.set(record.branch, record.ends);
+    briefSpent.add(record.branch);
+  }
   // SLUGS ALREADY LOGGED AS HELD FOR A REJECTION, so a plan held across many
   // passes is named in the log once rather than every tick.
   const deliverHeldLogged = new Set<string>();
@@ -60,8 +70,12 @@ export const fleetAutoWrites = (
   const fixerLogged = new Set<string>();
   // THE REVIEW START REFUSALS ALREADY LOGGED, for the daemon's life: one line per PR, head and reason.
   const reviewLogged = new Set<string>();
+  const reviewLockSeen: ReviewLockSeen = new Map();
   // THE TICKET REFUSALS ALREADY LOGGED, for the daemon's life: one line per PR, head and reason.
   const ticketLogged = new Set<string>();
+  // THE plot/main STATUS LAST WRITTEN PER PR, kept in .plot/state/main-status.json
+  // so a restart writes only what changed; the reads it needs are kept for the daemon's life.
+  const mainStatus = mainStatusState(opts);
   // THE MERGER-APP HOLDS ALREADY LOGGED, for the daemon's life: one line per PR, head and reason.
   const mergeLogged = new Set<string>();
   // THE MERGER APP CHECK, held for the daemon's life: read again only after
@@ -87,7 +101,7 @@ export const fleetAutoWrites = (
         const eligible = controls.autoDispatch && pulse.plans.some(
           (p) => dispatchPhase(p.phase) && p.slices.some((w) => w.verdict === 'eligible'),
         );
-        own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits);
+        own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits, undefined, briefEnds, briefSpent);
       }
       await runAutoDeliverPass(opts, pulse, undefined, deliverHeldLogged, deliverCarried);
       await runAutoProgressPass(opts, pulse, progressSent);
@@ -101,9 +115,13 @@ export const fleetAutoWrites = (
       }
       // A REVIEW IS AN AGENT RUN, so a stop skips its start too. It goes
       // before the merge, because a merge needs `plot/review` success.
-      if (!stopped()) await runAutoReviewPass(opts, reviewLogged);
+      if (!stopped()) await runAutoReviewPass(opts, reviewLogged, undefined, undefined, undefined, reviewLockSeen);
       // A TICKET STARTS NO AGENT: it is a tracker write and a status, so a stop does not skip it.
       await runAutoTicketPass(opts, ticketLogged);
+      // THE plot/main STATUS STARTS NO AGENT either: a stop does not skip it.
+      await runAutoMainStatusPass(opts, mainStatus).catch((e: unknown) =>
+        warn(`plot-fleetd: plot/main status pass failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
       // ONE MERGE PER PASS, after delivery has read the merges already landed.
       // Under `--once` the scan clock does not run, so this never does either.
       await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds);

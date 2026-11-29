@@ -9,6 +9,8 @@
  * change, and whether the change runs the corpus tier.
  */
 
+import { syncPathSet, syncPathVerdict, type SyncPathKeys } from './state-sync.js';
+
 /** One `glob = command` pair from `Local checks`. */
 export interface LocalCheck {
   /** The path glob: `*` within one segment, `**` across segments, `?` one character. */
@@ -17,14 +19,115 @@ export interface LocalCheck {
   readonly command: string;
 }
 
+/** One shipped bundle and the entry source its build names, both relative to the repository root. */
+export interface BundleEntry {
+  /** The source file the bundle's build names as its entry point. */
+  readonly entry: string;
+  /** The path the bundle ships at. */
+  readonly shipped: string;
+}
+
+/** One shipped bundle and the source files it holds, all relative to the repository root. */
+export interface BundleInputs {
+  /** The path the bundle ships at. */
+  readonly shipped: string;
+  /** The source files the bundle holds, sorted. */
+  readonly inputs: readonly string[];
+}
+
+/**
+ * The bundle input map built from the entry pairs alone: each bundle holds its
+ * entry source and nothing else.
+ *
+ * @param pairs - the bundle entry pairs.
+ * @returns one row per pair.
+ */
+export const entryInputs = (pairs: readonly BundleEntry[]): BundleInputs[] =>
+  pairs.map((pair) => ({ shipped: pair.shipped, inputs: [pair.entry] }));
+
+/**
+ * Reads the bundle input map the board build writes (`packages/board/dist/bundle-inputs.json`).
+ *
+ * @param text - the file's text, or `null` where it could not be read.
+ * @returns the rows; `null` for a missing file, text that is not JSON, a value
+ *   that is not an array of `{ shipped: string, inputs: string[] }`, or an
+ *   empty array.
+ */
+export const parseBundleInputs = (text: string | null): BundleInputs[] | null => {
+  if (text === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+  const rows: BundleInputs[] = [];
+  for (const row of parsed as unknown[]) {
+    const { shipped, inputs } = (row ?? {}) as { shipped?: unknown; inputs?: unknown };
+    if (typeof shipped !== 'string' || !Array.isArray(inputs) || !inputs.every((input) => typeof input === 'string')) return null;
+    rows.push({ shipped, inputs: inputs as string[] });
+  }
+  return rows;
+};
+
+const basename = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+
+/** One shipped shell file and its text, as the caller read it. */
+export interface ScriptFile {
+  /** The path, relative to the repository root. */
+  readonly path: string;
+  /** The file's content. */
+  readonly text: string;
+}
+
+/** For each bundle basename, the basenames of the launchers that assign it, sorted. */
+export type LauncherMap = ReadonlyMap<string, readonly string[]>;
+
+/** A line that assigns a launcher's bundle: `bundle="$script_dir/board/<name>.mjs"` or the `$here` form. */
+const BUNDLE_ASSIGNMENT = /^[ \t]*bundle="\$(?:script_dir|here)\/board\/([A-Za-z0-9_.-]+\.mjs)"[ \t]*$/gm;
+
+/**
+ * The launchers of each bundle: the shell files holding a line that assigns
+ * `bundle="$script_dir/board/<name>.mjs"` or `bundle="$here/board/<name>.mjs"`.
+ * A file with no such line, including one that names a bundle in a comment or
+ * mid-script, launches nothing.
+ *
+ * @param scripts - the shipped shell files and their text.
+ * @returns for each bundle basename, the basenames of the files assigning it, sorted, each once.
+ */
+export const launcherBundles = (scripts: readonly ScriptFile[]): Map<string, readonly string[]> => {
+  const found = new Map<string, Set<string>>();
+  for (const script of scripts) {
+    for (const match of script.text.matchAll(BUNDLE_ASSIGNMENT)) {
+      const bundle = match[1] as string;
+      const launchers = found.get(bundle) ?? new Set<string>();
+      launchers.add(basename(script.path));
+      found.set(bundle, launchers);
+    }
+  }
+  return new Map([...found].map(([bundle, launchers]) => [bundle, [...launchers].sort()] as const));
+};
+
 /** What the caller read about the branch. */
 export interface LocalChecksReadings {
   /** Every path the branch changes, committed or not, relative to the repository root. */
   readonly changed: readonly string[];
   /** The changed paths the repository marks as generated (`-merge`); they select nothing. */
   readonly generated: readonly string[];
-  /** For each changed path, the test files that name it (see {@link searchTerms}). */
+  /**
+   * For each changed path, the test files that name it (see {@link searchTerms}).
+   * A path under a `corpus` glob reads no entry here.
+   */
   readonly references: ReadonlyMap<string, readonly string[]>;
+  /** Path globs whose paths are plan data (see {@link corpusGlobs}); absent reads as none. */
+  readonly corpus?: readonly string[];
+  /** The test files the caller read, with their text, for {@link estateReaders} and `bundles`; absent reads as none. */
+  readonly tests?: readonly TestFile[];
+  /** The bundle input map (see {@link searchTerms}); absent reads as none. */
+  readonly bundles?: readonly BundleInputs[];
+  /** The launchers of each bundle (see {@link launcherBundles}); absent reads as none. */
+  readonly launchers?: LauncherMap;
   /** The declared checks, in declaration order. */
   readonly checks: readonly LocalCheck[];
   /** The most test files one path may select before it is reported instead. */
@@ -54,6 +157,8 @@ export interface LocalChecksAnswer {
   readonly overLimit: readonly OverLimit[];
   /** Paths no check reaches, so CI alone tests them. */
   readonly untested: readonly string[];
+  /** The test files {@link estateReaders} selects, sorted; the limit does not apply to them. */
+  readonly estateTests: readonly string[];
 }
 
 /** The default for `Local checks limit`. */
@@ -121,18 +226,32 @@ export const globToRegExp = (glob: string): RegExp => {
 };
 
 /**
- * The words a test file uses to name a path: its basename, and for a
- * TypeScript source its `.js` form, which is how an import names it.
+ * The words a test file uses to name a path: its basename, for a TypeScript
+ * source its `.js` form, which is how an import names it, and for a source a
+ * bundle holds the basename of every bundle holding it, which is how a test
+ * that runs the bundle names it, and the basename of every launcher of each
+ * such bundle, which is how a test that runs the launcher names it.
  *
  * @param path - a changed path.
+ * @param bundles - the bundle input map; a path no row's `inputs` hold gains no term.
+ * @param launchers - the launchers of each bundle basename; a bundle with no entry adds no launcher term.
  * @returns the search terms, without duplicates.
  */
-export const searchTerms = (path: string): string[] => {
-  const base = path.slice(path.lastIndexOf('/') + 1);
+export const searchTerms = (
+  path: string,
+  bundles: readonly BundleInputs[] = [],
+  launchers: LauncherMap = new Map(),
+): string[] => {
+  const base = basename(path);
   const terms = [base];
   const ts = /^(.*)\.(?:ts|tsx|mts)$/.exec(base);
   if (ts) terms.push(`${ts[1]}.js`);
-  return terms;
+  for (const bundle of bundles) {
+    if (!bundle.inputs.includes(path)) continue;
+    const shipped = basename(bundle.shipped);
+    terms.push(shipped, ...(launchers.get(shipped) ?? []));
+  }
+  return [...new Set(terms)];
 };
 
 /**
@@ -189,8 +308,14 @@ export interface SelectionReadings {
    * they share. A changed path one of them names selects the tier.
    */
   readonly corpusFiles: readonly TestFile[];
+  /** The config values that name the paths Plot writes as plan data (see {@link syncPathSet}). */
+  readonly sync: SyncPathKeys;
   /** The repository root; when given, placeholders are filled with absolute paths. */
   readonly root?: string;
+  /** The bundle input map (see {@link searchTerms}); absent reads as none. */
+  readonly bundles?: readonly BundleInputs[];
+  /** The launchers of each bundle (see {@link launcherBundles}); absent reads as none. */
+  readonly launchers?: LauncherMap;
 }
 
 /** The answer a CI job reads. */
@@ -214,6 +339,17 @@ export interface Selection {
   readonly corpusTests: readonly string[];
   /** Changed paths that no path-selected check and no corpus glob reaches. */
   readonly untested: readonly string[];
+  /**
+   * The test files {@link estateReaders} selects for the changed plan data,
+   * sorted. No check in `checks` runs them; the CI job reads this field.
+   */
+  readonly estateTests: readonly string[];
+  /**
+   * True when at least one changed path is not generated and every such path
+   * lies in {@link syncPathSet}. A `.plot/panels/` path is plan data for
+   * `corpus` and is not in the set, so it answers false here.
+   */
+  readonly planDataOnly: boolean;
 }
 
 /** The suite name {@link ciSelection} gives the corpus tier. */
@@ -271,15 +407,19 @@ export const candidateTests = (paths: readonly string[], checks: readonly LocalC
  *
  * @param changed - the changed paths.
  * @param tests - the test files and their text.
+ * @param bundles - the bundle input map; none when absent.
+ * @param launchers - the launchers of each bundle basename; none when absent.
  * @returns for each changed path, the paths of the test files naming it, sorted.
  */
 export const testsNaming = (
   changed: readonly string[],
   tests: readonly TestFile[],
+  bundles: readonly BundleInputs[] = [],
+  launchers: LauncherMap = new Map(),
 ): Map<string, readonly string[]> =>
   new Map(
     changed.map((path) => {
-      const terms = searchTerms(path);
+      const terms = searchTerms(path, bundles, launchers);
       const naming = tests.filter((test) => terms.some((term) => test.text.includes(term))).map((test) => test.path);
       return [path, [...new Set(naming)].sort()] as const;
     }),
@@ -315,7 +455,56 @@ interface Decided {
   readonly untested: readonly string[];
 }
 
-const decide = (readings: LocalChecksReadings, policy: Policy): Decided => {
+/** The marker a test file holds for each directory of plan data it reads. */
+const PLOT_READS = /^[ \t]*\/\/[ \t]*plot-reads:[ \t]*(\S+)[ \t]*$/gm;
+
+const markedDir = (dir: string): string => dir.trim().replace(/^\.\//, '').replace(/\/+$/, '');
+
+/**
+ * The directories a test file declares it reads, one `// plot-reads: <dir>`
+ * line each.
+ *
+ * @param text - the test file's content.
+ * @returns the directories, without `./` or a trailing `/`, each once.
+ */
+export const plotReads = (text: string): string[] => [
+  ...new Set([...text.matchAll(PLOT_READS)].map((match) => markedDir(match[1] as string)).filter((dir) => dir !== '')),
+];
+
+/**
+ * The test files that declare they read the plan data a changed path belongs
+ * to. A changed path under a `<dir>/**` glob selects every test file holding
+ * the line `// plot-reads: <dir>`; a marker for another directory selects
+ * nothing for it.
+ *
+ * @param changed - the changed paths.
+ * @param corpus - the plan-data globs, as {@link corpusGlobs} answers them.
+ * @param tests - the test files and their text.
+ * @returns for each changed path under a glob, the marked test files, sorted;
+ *   a path under no glob has no entry.
+ */
+export const estateReaders = (
+  changed: readonly string[],
+  corpus: readonly string[],
+  tests: readonly TestFile[],
+): Map<string, readonly string[]> => {
+  const dirs = corpus
+    .filter((glob) => glob.endsWith('/**'))
+    .map((glob) => ({ dir: markedDir(glob.slice(0, -3)), pattern: globToRegExp(glob) }));
+  const marks = tests.map((test) => ({ path: test.path, dirs: new Set(plotReads(test.text)) }));
+  const answer = new Map<string, readonly string[]>();
+  for (const path of new Set(changed)) {
+    const under = dirs.filter((entry) => entry.pattern.test(path)).map((entry) => entry.dir);
+    if (under.length === 0) continue;
+    const readers = marks.filter((mark) => under.some((dir) => mark.dirs.has(dir))).map((mark) => mark.path);
+    answer.set(path, [...new Set(readers)].sort());
+  }
+  return answer;
+};
+
+const allOf = (map: ReadonlyMap<string, readonly string[]>): string[] => [...new Set([...map.values()].flat())].sort();
+
+const decide = (readings: LocalChecksReadings, policy: Policy, declared: ReadonlyMap<string, readonly string[]> = new Map()): Decided => {
   const generated = new Set(readings.generated);
   const changed = [...new Set(readings.changed)].filter((path) => !generated.has(path)).sort();
   const checks = readings.checks.map((check) => ({ ...check, pattern: globToRegExp(check.glob) }));
@@ -331,8 +520,11 @@ const decide = (readings: LocalChecksReadings, policy: Policy): Decided => {
   const named = new Map<string, readonly string[]>();
   for (const path of changed) {
     const refs = [...new Set(readings.references.get(path) ?? [])].filter((ref) => usable(path, ref));
-    if (refs.length > policy.limit) overLimit.push({ path, count: refs.length });
-    else named.set(path, refs);
+    const readers = (declared.get(path) ?? []).filter((ref) => usable(path, ref));
+    if (refs.length > policy.limit) {
+      overLimit.push({ path, count: refs.length });
+      named.set(path, readers);
+    } else named.set(path, [...new Set([...refs, ...readers])]);
   }
 
   const selected: SelectedCheck[] = [];
@@ -345,12 +537,12 @@ const decide = (readings: LocalChecksReadings, policy: Policy): Decided => {
   for (const check of checks) {
     if (check.command.includes(TESTS)) {
       const chosen = new Set<string>();
-      for (const path of changed) {
+      for (const [path, refs] of named) {
         if (check.pattern.test(path)) {
           chosen.add(path);
           reached.add(path);
         }
-        for (const test of named.get(path) ?? []) {
+        for (const test of refs) {
           if (check.pattern.test(test)) {
             chosen.add(test);
             reached.add(path);
@@ -365,13 +557,13 @@ const decide = (readings: LocalChecksReadings, policy: Policy): Decided => {
     } else if (check.command.includes(CHANGED)) {
       const chosen = new Set<string>();
       const naming = new Set<string>();
-      for (const path of changed) {
+      for (const [path, refs] of named) {
         if (check.pattern.test(path)) {
           chosen.add(path);
           reached.add(path);
         }
         if (IMPORTED.test(path)) continue;
-        for (const test of named.get(path) ?? []) {
+        for (const test of refs) {
           if (isTestFile(test) && check.pattern.test(test)) {
             chosen.add(test);
             naming.add(test);
@@ -414,18 +606,42 @@ const decide = (readings: LocalChecksReadings, policy: Policy): Decided => {
  * - A generated path selects nothing and is not reported.
  * - A path named by more test files than `limit` selects none of them and is
  *   reported in `overLimit`.
+ * - A path under a `corpus` glob selects no test file by its basename. It
+ *   selects the test files {@link estateReaders} answers for it, which the
+ *   checks run like named test files, whatever their number; they are listed
+ *   in `estateTests`.
+ * - A changed path that a `bundles` row's `inputs` hold also selects the test
+ *   files in `tests` that name that row's shipped basename, or the basename of
+ *   a `launchers` entry for it, for every such row.
  * - A path no check reaches is reported in `untested`.
  *
  * @param readings - what the caller read.
  * @returns the commands and the report.
  */
 export const localChecks = (readings: LocalChecksReadings): LocalChecksAnswer => {
-  const decided = decide(readings, { limit: readings.limit, always: false });
+  const patterns = (readings.corpus ?? []).map(globToRegExp);
+  const generated = new Set(readings.generated);
+  const entries = readings.changed.filter(
+    (path) => !generated.has(path) && (readings.bundles ?? []).some((bundle) => bundle.inputs.includes(path)),
+  );
+  const bundled = testsNaming(entries, readings.tests ?? [], readings.bundles, readings.launchers);
+  const references = new Map(
+    [...new Set([...readings.references.keys(), ...bundled.keys()])]
+      .filter((path) => !patterns.some((pattern) => pattern.test(path)))
+      .map((path) => [path, [...new Set([...(readings.references.get(path) ?? []), ...(bundled.get(path) ?? [])])]]),
+  );
+  const declared = estateReaders(
+    readings.changed.filter((path) => !generated.has(path)),
+    readings.corpus ?? [],
+    readings.tests ?? [],
+  );
+  const decided = decide({ ...readings, references }, { limit: readings.limit, always: false }, declared);
   return {
     commands: [...new Set(decided.selected.map((check) => check.command))],
     tests: decided.tests,
     overLimit: decided.overLimit,
     untested: decided.untested,
+    estateTests: allOf(declared),
   };
 };
 
@@ -439,13 +655,19 @@ export const localChecks = (readings: LocalChecksReadings): LocalChecksAnswer =>
  * - A changed path under a {@link corpusGlobs} glob sets `corpus` and adds
  *   {@link CORPUS_SUITE} to `suites`, because plan data alone can fail the
  *   corpus tier. Plan data selects no other check: a test naming a plan
- *   file's basename, such as `panel.md`, names its own fixture.
+ *   file's basename, such as `panel.md`, names its own fixture. The test
+ *   files {@link estateReaders} answers for it go into `estateTests`.
  * - A changed corpus file, or a changed path a corpus file names by one of
  *   its {@link searchTerms}, adds {@link CORPUS_SUITE}: a corpus test file
  *   goes into `corpusTests`, and a shared corpus module sets `corpus`.
+ * - `planDataOnly` answers whether every changed path that is not generated
+ *   lies in {@link syncPathSet} over `readings.sync`. An empty change, or one
+ *   of generated paths only, answers false. A `main` push run maps as a pull
+ *   request only where this is true.
  *
  * The references are derived here from the test files' text by
- * {@link testsNaming}, so CI and the local run read one map.
+ * {@link testsNaming}, with the `bundles` and `launchers` maps, so CI and the
+ * local run read one map.
  *
  * @param readings - what the caller read.
  * @returns the suites, the checks and the report.
@@ -460,7 +682,7 @@ export const ciSelection = (readings: SelectionReadings): Selection => {
     {
       changed: code,
       generated: [],
-      references: testsNaming(code, readings.tests),
+      references: testsNaming(code, readings.tests, readings.bundles, readings.launchers),
       checks: readings.checks,
       limit: Number.POSITIVE_INFINITY,
       root: readings.root,
@@ -480,6 +702,8 @@ export const ciSelection = (readings: SelectionReadings): Selection => {
     corpus,
     corpusTests: tier.tests,
     untested: decided.untested.filter((path) => !reached.has(path)),
+    estateTests: allOf(estateReaders(changed, readings.corpus, readings.tests)),
+    planDataOnly: changed.length > 0 && syncPathVerdict(changed, syncPathSet(readings.sync)).ok,
   };
 };
 

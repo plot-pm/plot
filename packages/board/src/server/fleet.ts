@@ -1,5 +1,5 @@
 import { withEndedDesks } from './ended-desks.js';
-import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetWaiting, type PlanMeta } from '../contract/schema.js';
+import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.js';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,12 +41,15 @@ import {
 import { stuckState, summarizeStuck } from './stuck.js';
 import { listRecordBlobs } from '@plot-pm/domain/workflows/record-listing';
 import { blobIdOfBytes, parsePlanMetaFiles, planMetaOf, planSlug, heldRefsFor, workingTreeSprints, planStatusBySlug, planEstate, approvedSpikeKey, readConfigAsync, declaredPhaseMap, scriptsFor, refsFor, defaultBranchOf, fleetStateFor, treesFor, hostFor, buildPortFor, readerLockFor, detachedFor, processProbeFor, type BuildBoardOptions, type PlanOwnerFields } from './board.js';
+import { releaseUnbookedFor } from './release-unbooked-reading.js';
 import type { RefState, Refs } from '@plot-pm/domain/ports/refs';
 import type { BuildPort, ReaderState } from '@plot-pm/domain';
 import type { DetachedProcess } from '@plot-pm/domain/ports/detached';
 import { electReader, HEARTBEAT_STALE_MS, type ReaderClaim, type ReaderVerdict } from '@plot-pm/domain/rules/reader-election';
+import { prAnsweredAt } from '@plot-pm/domain/rules/pr-answered-at';
 import { PR_READ_BEAT_MS } from '@plot-pm/domain/rules/pr-status';
 import { isReviewIssueTitle } from '@plot-pm/domain/rules/review-issue';
+import { isRefutedIssueTitle } from '@plot-pm/domain/rules/verification';
 import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 import type { ProcessProbe } from '@plot-pm/domain/ports/process-probe';
 import { claimOnly, CLAIM_SUBJECT_PREFIX } from '@plot-pm/domain/rules/empty-claim';
@@ -113,7 +116,8 @@ import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
 import type { PortResult } from '@plot-pm/domain';
 import type { Worktree } from '@plot-pm/domain/entities/worktree';
-import { fleetdHeartbeatFile, agentsFs, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, processesFiles, issueIndexFile, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
+import { fleetdHeartbeatIn, agentsFs, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, processesFiles, issueIndexFile, foreignPrIndexFile, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
+import { stateHomeFor } from './state-home.js';
 import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 import type { CarriedListing } from '@plot-pm/domain/rules/scan-listing';
 import { fleetOwnsScan, ownedBridgeNote } from '@plot-pm/domain/rules/scan-owner';
@@ -162,7 +166,8 @@ export {
 } from '@plot-pm/fleet/shared/pr-refresh';
 
 export { branchUrlBase, listedBranchCount, scanListingCost } from '@plot-pm/fleet/shared/fleet-scan';
-import { scanOnce, branchAges, planDirectory, type ScanResult } from '@plot-pm/fleet/shared/fleet-scan';
+import { scanOnce, branchAges, planDirectory, type ScanResult, type WalkPorts } from '@plot-pm/fleet/shared/fleet-scan';
+import { foreignMergedOf, prIndexRowsOf, storeReadTimesOf } from '@plot-pm/fleet/shared/walk-index';
 import { readFleetSettings } from './fleet-settings.js';
 import { machineReaderFor } from './machine-reading.js';
 import { readSupervisor } from './supervisor-reading.js';
@@ -173,7 +178,7 @@ import {
 } from './supervision-report-reading.js';
 import { readAgentRegistryWithInfo, deskCleanliness, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type ReadRegistryOptions } from '@plot-pm/fleet/shared/registry';
 import { readVerifyStatus, type VerifyStatus } from '@plot-pm/fleet/shared/auto-verify';
-import { readDesignStatus, type DesignStatus } from '@plot-pm/fleet/shared/auto-design';
+import { designBranch, readDesignStatus, type DesignStatus } from '@plot-pm/fleet/shared/auto-design';
 import type { RegistryInfo } from '@plot-pm/fleet/shared/registry';
 import type { AgentEntry } from '@plot-pm/fleet/shared/registry';
 import { workerQuestions } from '@plot-pm/fleet/shared/worker-question';
@@ -672,6 +677,11 @@ export interface CacheEntry {
   /** Who read PRs on the last tick — `fleet`, `reader <pid>`, or `this board`; see {@link whoReadsPrs}. */
   prReader: string;
   prAt: number | null;
+  /**
+   * The reader state's `prAt` as the last snapshot-mode tick read it: when the
+   * reader's last PR read answered, or null where it published none.
+   */
+  prAnsweredAt: number | null;
   prError: string | null;
   /**
    * The bridge `at` the last OWNED refresh applied, or null after a fleet-less
@@ -1867,20 +1877,30 @@ const ticketPlansOver = (
  *
  * @param opts - the board's repo root and scripts directory.
  * @param entry - the cache entry holding `ideaPlans` and `prs`.
+ * Each entry also carries the plan's phase in lower case, its `Type:` value as
+ * read, and the names of the slices that hold at least one non-deferred
+ * branch, in document order.
+ *
  * @returns the plan index keyed by slug, or null when the plans cannot be read.
  */
 async function fleetPlanIndexOf(
   opts: BuildBoardOptions,
   entry: Pick<CacheEntry, 'ideaPlans' | 'prs' | 'planMetas'>,
-): Promise<Record<string, { file: string; issues: string[] }> | null> {
+): Promise<Record<string, FleetPlanEntry> | null> {
   const metas = await planMetasAtDefault(opts, entry);
   if (metas === null) return null;
   entry.planMetas = metas;
-  const plans: Record<string, { file: string; issues: string[] }> = {};
+  const plans: Record<string, FleetPlanEntry> = {};
   for (const meta of metas) {
     const base = path.basename(meta.file, '.md');
     const slug = base.replace(/^\d{4}-\d{2}-\d{2}-/, '');
-    plans[slug] = { file: meta.file, issues: meta.issues.map(issueKey) };
+    plans[slug] = {
+      file: meta.file,
+      issues: meta.issues.map(issueKey),
+      phase: meta.phase.toLowerCase(),
+      type: meta.type,
+      slices: meta.slices.filter((s) => s.branches.some((b) => !b.deferred)).map((s) => s.name),
+    };
   }
   return plans;
 }
@@ -2228,7 +2248,7 @@ const inboxOf = (rows: readonly IssueIndexRow[], referenced: ReadonlySet<string>
 /**
  * The rows the Tickets section's scope groups read: every open and closed row
  * of `sets` whose key a plan names, whose title {@link isReviewIssueTitle}
- * accepts, or whose key `refuted` holds. No {@link ISSUE_LIMIT} cut applies.
+ * or {@link isRefutedIssueTitle} accepts, or whose key `refuted` holds. No {@link ISSUE_LIMIT} cut applies.
  *
  * An open row comes first, and a closed row with the same key is left out.
  * Each row carries `complete` from the open set; a set with no `complete`
@@ -2250,7 +2270,7 @@ export const planTicketRowsOf = (
   const complete = sets.complete ?? true;
   const kept = (row: IssueIndexRow): boolean => {
     const key = issueKey(row.number);
-    return plans?.has(key) === true || isReviewIssueTitle(row.title) || refuted.has(key);
+    return plans?.has(key) === true || isReviewIssueTitle(row.title) || isRefutedIssueTitle(row.title) || refuted.has(key);
   };
   const seen = new Set<string>();
   const out: PlanTicketRow[] = [];
@@ -2821,7 +2841,7 @@ const fleetOwnsPrs = async (opts: BuildBoardOptions): Promise<boolean> => {
  * @returns the heartbeat, or `null` where there is none to read.
  */
 const fleetdHeartbeatFor = async (opts: BuildBoardOptions): Promise<FleetdHeartbeat | null> => {
-  const read = await fleetdHeartbeatFile({ repoRoot: opts.repoRoot }).read();
+  const read = await fleetdHeartbeatIn(stateHomeFor(opts)).read();
   return read.ok ? read.value : null;
 };
 
@@ -3158,6 +3178,11 @@ export async function maybeRefreshPrs(opts: BuildBoardOptions, entry: CacheEntry
       if (key !== '') {
         const published = await readerLockFor(opts).readerState(key);
         adoptPublishedSchedule(entry, published.ok ? published.value : null, Date.now());
+        // THE AGE COUNTS FROM THE LAST ANSWER: the snapshot's `prs` reading
+        // keeps its `readAt` while the rows are unchanged.
+        entry.prAnsweredAt = published.ok ? (published.value?.prAt ?? null) : null;
+        const prs = held.snapshot.readings.prs;
+        if (prs.state === 'read' && entry.prAt !== null) entry.prAt = prAnsweredAt(prs.readAt, entry.prAnsweredAt);
       }
     } finally {
       entry.prRunning = false;
@@ -3358,7 +3383,7 @@ export const installSnapshotView = (entry: CacheEntry, held: HeldSnapshot, now: 
   if (view.prs !== null && view.prsByNumber !== null && view.prsByHead !== null) {
     applyPrMaps(entry, { prs: view.prs, byNumber: view.prsByNumber, byHead: view.prsByHead });
     const prs = held.snapshot.readings.prs;
-    if (prs.state === 'read') entry.prAt = prs.readAt;
+    if (prs.state === 'read') entry.prAt = prAnsweredAt(prs.readAt, entry.prAnsweredAt);
     entry.prError = null;
   }
   if (view.backend !== null) entry.backend = view.backend;
@@ -3508,6 +3533,26 @@ const serveHeld = async (
   entry.viewSource = 'held';
 };
 
+/**
+ * The ports the board's display scan walks through. The walk reads the PR
+ * index and the foreign PR store from their files, as fleetd's does, and the
+ * board writes neither.
+ *
+ * @param opts - the board's options.
+ * @returns the walk ports.
+ */
+export const boardScanWalk = (opts: BuildBoardOptions): WalkPorts => ({
+  host: hostFor(opts),
+  plans: (ref, planDir) => planStoreRef(refsFor(opts), { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, ref, planDir),
+  worktree: planStoreShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+  trees: treesFor(opts),
+  agents: agentsFs({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+  processes: processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+  prIndexRows: prIndexRowsOf(hostFor(opts), prStoreFor(opts.repoRoot)),
+  foreignMerged: foreignMergedOf(hostFor(opts), foreignPrIndexFile({ cwd: opts.repoRoot })),
+  storeReadTimes: storeReadTimesOf(hostFor(opts), prStoreFor(opts.repoRoot), foreignPrIndexFile({ cwd: opts.repoRoot })),
+});
+
 export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promise<void> {
   if (entry.running) return;
   entry.running = true;
@@ -3519,7 +3564,7 @@ export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promi
     // WHICH SOURCE, FIRST. The heartbeat is a file read and starts no process;
     // on `snapshot` the beat installs fleetd's view and returns before any read
     // below. On `own` and `idle` the board reads for itself, as it always did.
-    const heartbeatRead = await fleetdHeartbeatFile({ repoRoot: opts.repoRoot }).read();
+    const heartbeatRead = await fleetdHeartbeatIn(stateHomeFor(opts)).read();
     const heartbeat = heartbeatRead.ok ? heartbeatRead.value : null;
     entry.heartbeat = heartbeat;
     const held = snapshotToServe(opts, entry, heartbeat, Date.now());
@@ -3690,14 +3735,7 @@ export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promi
     if (!owned) {
       scanned = await scanOnce(
         { repoRoot: opts.repoRoot, scripts: scriptsFor(opts), refs: refsFor(opts), backend: () => resolveBackend(entry, hostFor(opts)),
-          walk: {
-            host: hostFor(opts),
-            plans: (ref, planDir) => planStoreRef(refsFor(opts), { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, ref, planDir),
-            worktree: planStoreShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
-            trees: treesFor(opts),
-            agents: agentsFs({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
-            processes: processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
-          } },
+          walk: boardScanWalk(opts) },
         entry,
         {
           record: false,
@@ -3882,7 +3920,7 @@ export function freshCacheEntry(): CacheEntry {
     viewSource: null,
     // Empty at construction — nothing was dispatched before this process began,
     // and a restart re-derives liveness from git rather than trusting a set.
-    prs: null, prsByNumber: null, prsByHead: null, runs: new Map(), prReader: 'this board', prAt: null, prError: null, appliedBridgeAt: null, prSpendPerHour: null,
+    prs: null, prsByNumber: null, prsByHead: null, runs: new Map(), prReader: 'this board', prAt: null, prAnsweredAt: null, prError: null, appliedBridgeAt: null, prSpendPerHour: null,
     prResetAt: null, prConcurrency: PR_CONCURRENCY_START,
     prLimit: null, prFullReadFailedAt: null, prPendingReaskStreak: new Map(), prReaskAt: new Map(),
     prLimitBasis: 'unknown',
@@ -4495,6 +4533,13 @@ import {
   phaseOfPlan,
   type PhaseMap,
 } from '@plot-pm/domain';
+import { planStateOf } from '@plot-pm/domain/entities/plan';
+
+/** A plan's `State:` word as `AgentRow.planState`: the domain's reading, with an absent word and `none` as null. */
+const planStateOrNull = (wire: string | undefined): AgentRow['planState'] => {
+  const state = planStateOf(wire ?? '');
+  return state === 'none' ? null : state;
+};
 import { clockSystem } from '@plot-pm/domain/adapters';
 import type { Clock } from '@plot-pm/domain/ports/clock';
 
@@ -4620,7 +4665,7 @@ function prerequisiteList(names: readonly string[]): string {
  * @param questionAgeMinutes Minutes since the marker was written, or `null`.
  * @param escalationReason Why the unblocker escalated the question, `''` where it did not; appended as `· escalated: <reason>`.
  */
-const questionNote = (
+export const questionNote = (
   workerQuestion: string,
   questionAgeMinutes: number | null,
   escalationReason = '',
@@ -5770,10 +5815,9 @@ function classifyGroup(
   // `quietKind`'s `abandoned` exactly: *real commits, no PR ever opened, nobody
   // on it*, the six rows measured on this estate 2026-09-03.
   //
-  // WAITING ON YOU, because it is the one kind that genuinely needs a person:
-  // revive it, or drop it. The plan says so and `quietPlacement` says so, and
-  // QUIET's own hint — *still thinking, or dead?* — is a question this row has
-  // already answered.
+  // QUIET, because `quietPlacement` answers `quiet` for this kind (operator
+  // decision B, 2026-11-03): the row keeps its kind word and its note, and the
+  // revive-or-drop call stays a person's to make from QUIET.
   //
   // THE AGE FOLLOWS THE STATE rather than replacing it, the same shape as the
   // orphaned claim above. *no commit for 126 days* was the whole note and it
@@ -5791,8 +5835,8 @@ function classifyGroup(
   const readings = wipReadings(pr, hasMergedPr, hostUnasked, tipAt, fetchAt);
   const abandoned = quietNote(readings);
   // MERGED IS DONE, AND THIS ARM IS WHERE IT HAS TO BE SAID. `quietPlacement`
-  // places `merged` as done, `closed-pr` and `quiet` as quiet, and `abandoned`
-  // and `orphaned-claim` as waiting on you. This arm is reached by a branch that
+  // places `merged` as done, and `closed-pr`, `quiet`, `abandoned` and
+  // `orphaned-claim` as quiet. This arm is reached by a branch that
   // squash-merged with its head ref deleted, which arrives `wip` with no open PR
   // and never meets the `state === 'merged'` arm above.
   // A MERGED PR IS DONE, NOT QUIET — the same answer the `state === 'merged'`
@@ -7609,8 +7653,12 @@ export function rowsFromPulse(
           // is prose the row composes, and a reason the plan wrote is a fact
           // the row renders. "" everywhere the question does not arise.
           deferredReason: b.deferred_reason,
+          // The read time of a stored answer the host could not refresh; see `BranchSchema.reading_age`.
+          ...(b.reading_age === undefined ? {} : { readingAge: b.reading_age }),
           // The row sits in its plan's column, whatever its branch state says.
           phase: phaseOfPlan(phaseMap, { state: plan.phase, tracer: plan.tracer }),
+          // The plan's own state, free of the column map and the tracer rule.
+          planState: planStateOrNull(plan.phase),
           group,
           ageMinutes: age,
           note: b.claimed ? `${rowNote} · ${b.claimed}` : rowNote,
@@ -7737,8 +7785,12 @@ export function rowsFromPulse(
                 writing: askReading?.writing ?? false,
                 failed: askReading?.failed ?? null,
                 askedAt: askReading?.askedAt ?? null,
+                spent: askReading?.spent ?? null,
               })
             : 'none',
+          // fleetd's spent record for this branch: its brief runs ended without
+          // a brief and fleetd asks no more. Null where none exists.
+          briefSpent: askReading?.spent ?? null,
           // And by WHICH slice, where that is the answer. Only the server can
           // say: `verdict` lives on the slice, the row carries only its own
           // name. Null on every row that is not blocked, and on a blocked row
@@ -8002,6 +8054,7 @@ export function rowsFromPulse(
       // from, and inventing one would be worse than the empty cell. Same rule as
       // `plan: ''` two lines down.
       phase: /^idea\//.test(branch) ? phaseOfPlan(phaseMap, { state: 'draft' }) : null,
+      planState: /^idea\//.test(branch) ? 'draft' : null,
       group,
       ageMinutes,
       note,
@@ -8065,6 +8118,7 @@ export function rowsFromPulse(
       // AND SO NOTHING WRITING EITHER — same absence, same reason: no plan
       // names this row, so `needsBrief` can never hold for it.
       briefWriter: 'none',
+      briefSpent: null,
       blockedBy: null,
       // NO SLICE, SO NO VERDICT — null, and for the same reason as the two
       // fields above rather than as a placeholder. This row is built from the PR
@@ -8334,6 +8388,7 @@ export function rowsFromPulse(
       // follows for every non-idea branch. `Discovery` on a branch nobody
       // planned is a confident wrong answer where nothing is the honest one.
       phase: null,
+      planState: null,
       group: placed,
       ageMinutes,
       note: shownNote,
@@ -8384,6 +8439,7 @@ export function rowsFromPulse(
       briefFailed: null,
       // And so nothing writing either — same reason: no plan names this row.
       briefWriter: 'none',
+      briefSpent: null,
       blockedBy: null,
       verdict: null,
       startability: startability ?? null,
@@ -8771,7 +8827,13 @@ const pidAnswers = (pid: number): boolean => {
 const planRunsRead = (
   running: readonly string[],
   stopped: readonly { plan: string; reason: string; restart: string; log: string }[],
-): PlanRunsRead => ({ running, stopped });
+  branchOf?: (plan: string) => string,
+): PlanRunsRead => {
+  if (branchOf === undefined) return { running, stopped };
+  const branches: Record<string, string> = {};
+  for (const plan of [...running, ...stopped.map((row) => row.plan)]) branches[plan] = branchOf(plan);
+  return { running, stopped, branches };
+};
 
 const machineReaders = new Map<string, ReturnType<typeof machineReaderFor>>();
 
@@ -8787,6 +8849,8 @@ const machineReadingOf = (repoRoot: string, connector: string | null) => {
 
 /**
  * The reviewer, fixer, design and verify agents, each read once from its own state file.
+ * A design run carries the branch its spec run claims (`designBranch`); a verify run
+ * judges a delivery commit on the default branch and carries none.
  *
  * @param repoRoot - the repository the fleet serves.
  * @param now - epoch milliseconds.
@@ -8798,8 +8862,9 @@ export const readRoleRuns = async (repoRoot: string, now: number): Promise<RoleR
   return roleRuns({
     reviews: readReviewRuns(repoRoot, pidAnswers),
     fixers: await listFixerAttempts(repoRoot),
-    design: design === null ? null : planRunsRead(design.running, design.rows.map((row) => ({ ...row, plan: row.plan }))),
+    design: design === null ? null : planRunsRead(design.running, design.rows.map((row) => ({ ...row, plan: row.plan })), designBranch),
     verify: verify === null ? null : planRunsRead(verify.running, verify.rows.map((row) => ({ ...row, plan: row.slug }))),
+    reviewBoundMs: REVIEW_BOUND_MS,
     now,
   });
 };
@@ -9074,6 +9139,8 @@ export async function buildFleet(
     waiting: entry.waiting,
     // The index's `releases`, for the Delivery tab's release line: no second read.
     releaseTickets: releaseTicketsOf(entry.issueSets),
+    // fleetd's `release unbooked` finding while its heartbeat is live; the board's own reading otherwise.
+    releaseUnbooked: await releaseUnbookedFor(opts, await fleetdHeartbeatFor(opts), now),
     // The scope groups' rows and plans, from the same sets and plan read: no second read.
     planTicketRows: planTicketRowsOf(entry.issueSets, entry.ticketPlans, entry.refutedIssues, now),
     ticketPlans: Object.fromEntries(entry.ticketPlans ?? []),

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SpikeUnlicensedSchema } from "./card-facts.js";
+
 /**
  * PLOT'S ENTITY GRAPH — the plans, slices and branches the fleet is about.
  *
@@ -12,7 +14,7 @@ import { z } from "zod";
  * A MOVE, NOT A COPY. There is no second implementation and no window in which
  * two answers exist — the board resolves these from here or not at all.
  *
- * The one import is `zod`, and that is the boundary the purity gate pins: a
+ * The imports are `zod` and a sibling entity schema, and that is the boundary the purity gate pins: a
  * schema and its type are ONE fact, so the validator moves with the shape
  * rather than being split from it. Nothing under `src/` may reach a disk, a
  * process or a network.
@@ -42,6 +44,10 @@ import { z } from "zod";
  * `open` or `unknown` only, so a branch carrying work keeps the state its work
  * earned.
  *
+ * `foreign` comes from the slice line rather than from git: the plan places the
+ * branch in another repository, so no ref, claim or PR of this repository is
+ * about it, and nothing here claims or dispatches it.
+ *
  * `blocked` here is a BRANCH state and shares only its spelling with
  * {@link SliceVerdictSchema}'s `blocked`, which is about wave ordering. The two
  * travel in different fields and are counted separately.
@@ -60,6 +66,7 @@ export const BranchStateSchema = z.enum([
   'unknown',
   'waiting',
   'blocked',
+  'foreign',
 ]);
 export type BranchState = z.infer<typeof BranchStateSchema>;
 
@@ -224,6 +231,24 @@ export const BranchSchema = z.object({
     (value) => (typeof value === 'string' ? (value === '' ? [] : [value]) : value),
     z.array(z.string()),
   ).default([]),
+  /**
+   * The repository the plan places this branch in, `owner/repo`, where that is
+   * not this one; "" for a branch of this repository. Set exactly where `state`
+   * is `foreign`; absent on a branch of this repository and on a pulse from a
+   * scan predating the field.
+   */
+  foreign_repo: z.string().optional(),
+  /**
+   * Each prerequisite in `waits_on` that its plan places in another repository,
+   * mapped to that repository. Absent where no prerequisite is foreign.
+   */
+  waits_foreign: z.record(z.string(), z.string()).optional(),
+  /**
+   * When the stored answer this branch's merge was read from was read,
+   * ISO-8601 in UTC, where the host could not refresh it. Absent on a fresh
+   * answer, and on a pulse from a scan predating the field.
+   */
+  reading_age: z.string().optional(),
   /** Claim note from the plan, or "" — never null (house style). */
   claimed: z.string(),
   /**
@@ -744,6 +769,14 @@ export const PlanSchema = z.preprocess(readEitherSpelling, z.object({
     branch: z.string(),
     line: z.string(),
   })).default([]),
+  /**
+   * Why a Design plan's `Spike approved:` record licenses no branch.
+   *
+   * Null for a licensed record, a plan not in Design and a plan with no
+   * single spike; a consumer reads null as no reason to show, never as
+   * licensed. Defaults to null so a pulse from an older scan still validates.
+   */
+  spikeUnlicensed: SpikeUnlicensedSchema.nullable().default(null),
 }));
 
 /** The raw `plot-fleet-scan.sh --json` document, parsed. */
@@ -853,6 +886,17 @@ export const FleetReadingSchema = z.object({
     //                       unrecognised word reads as 'unknown' rather than
     //                       throwing.
     host: z.enum(['ok', 'throttled', 'secondary', 'failed', 'unknown']).catch('unknown').default('unknown'),
+    /**
+     * Where a `throttled` host came from: `ceiling` is this machine's hourly
+     * ceiling in `bb`'s ledger, `paused` is `bb`'s pause after a 429, and
+     * `host` is the host's own refusal. Absent where `host` is not
+     * `throttled`, and in a pulse from a scan that predates the field; an
+     * unrecognised word reads as absent.
+     */
+    // plot-state: reading — why the host refused during ONE scan; the next
+    //                       scan reads it again, and an unrecognised word
+    //                       reads as absent rather than throwing.
+    hostCause: z.enum(['ceiling', 'paused', 'host']).optional().catch(undefined),
   }),
   /**
    * Whether the scan's `git fetch` of the ref failed during this pass.

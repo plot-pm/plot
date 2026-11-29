@@ -2,6 +2,7 @@ import { normalizeVersion } from '../entities/version.js';
 import { resolvePerson, samePerson, type Person, type PersonDirectory } from '../entities/person.js';
 import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
 import type { PasskeyRegistration } from './passkey-settings.js';
+import { passkeyOriginReason } from './release-hold-person.js';
 import { unsprintedPlans } from './release-plan-rows.js';
 import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
 import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.js';
@@ -78,8 +79,14 @@ const stateOf = (row: ReleaseRowReading): string => (row.pr === null ? 'release 
 const planKeysOf = (sprint: ReleaseCardSprint): string[] =>
   sprint.members.filter((m) => m.tier !== 'deferred' && m.known !== false).map((m) => m.slug).filter((slug) => slug !== '');
 
-/** Distinct people among Owner handles, resolved through the directory; an empty handle names nobody. */
-const peopleOf = (handles: readonly string[], directory: PersonDirectory): number => {
+/**
+ * Counts the distinct people among Owner handles.
+ *
+ * @param handles - the Owner handles as written.
+ * @param directory - the declared `People` spellings, through which `resolvePerson` and `samePerson` compare.
+ * @returns the number of distinct people; an empty handle names nobody.
+ */
+export const peopleOf = (handles: readonly string[], directory: PersonDirectory): number => {
   const people: Person[] = [];
   for (const handle of handles) {
     if (handle.trim() === '') continue;
@@ -231,16 +238,21 @@ export interface ReleaseTodoEntry {
  * @param cards - the release cards.
  * @param prs - each bound row's PR reading, by `rowId`; a missing key reads as no reading.
  * @param held - the passkey registration answer, `null` while unread.
+ * @param origin - the board page's origin; off `http://localhost:<held.port>` each entry reads `blocks: false` with
+ * {@link passkeyOriginReason}'s reason, as the Approve button does. Absent reads no origin; a `null` `held`
+ * reads `releaseCardApprovable`'s pending answer at any origin.
  * @returns the card key, the label, the card's anchor, and `releaseCardApprovable`'s answer as `blocks` and `reason`.
  */
 export const releaseTodoEntries = (
   cards: readonly ReleaseCardView[],
   prs: Readonly<Record<string, ReleasePrReading>>,
   held: PasskeyRegistration | null,
+  origin?: string,
 ): ReleaseTodoEntry[] =>
   cards.flatMap((c) => {
     if (c.rowId === null) return [];
-    const answer = releaseCardApprovable(c, prs[c.rowId] ?? null, held);
+    const away = origin === undefined || held === null ? null : passkeyOriginReason(origin, held.port, held.origins);
+    const answer = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(c, prs[c.rowId] ?? null, held);
     return [{
       id: c.key,
       label: c.version === '' ? `(version not read)` : c.version,

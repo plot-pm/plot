@@ -3,12 +3,14 @@ import { realEstate } from '../estate.js';
 import { hostReadsFor } from '@plot-pm/domain/adapters';
 import { checkNamesOf, checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import { buildShell } from '@plot-pm/domain/adapters/build/build-resolve';
-import { repairRecordFile } from '@plot-pm/domain/adapters/repair-record/repair-record-file';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { MergePorts } from './merge.js';
 import { stateSyncGateFor } from './state-sync-gate.js';
+import { stateHomeReadOf } from '@plot-pm/domain';
+import { releaseHoldPersonIn, repairRecordIn, stateHomeFor } from '../state-home.js';
+import { prIndexFile, releaseHoldFile } from '@plot-pm/domain/adapters';
 import type { FinishContext } from './release-finish.js';
 
 /**
@@ -32,6 +34,7 @@ export const mergePortsFor = async (
   caller: Caller = callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }),
 ): Promise<MergePorts> => {
   const estate = realEstate(opts);
+  const home = stateHomeFor(opts);
   // The conversation read is in-process only, so the host is the composed one:
   // on the shell transport (no credential, or `PLOT_HOST_TRANSPORT=shell`) it
   // is the shell host, and the merge refuses `human-comment-unread`.
@@ -59,10 +62,26 @@ export const mergePortsFor = async (
     // CI connector that asks the red commit's runs again. It reads through the
     // composed client, which lists a `<workflow>/<job>` check's jobs; the
     // script lists none, and the red commit would fold `unknown`.
-    repair: repairRecordFile(opts.repoRoot),
+    repair: repairRecordIn(home),
+    // Where git names no main checkout, `mergeAt` reads none of the stores
+    // above and refuses `state-home-unread` for a PR into the default branch
+    // or a `sprint/*` base.
+    stateHome: stateHomeReadOf(home),
     build: await buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, api ?? undefined),
     checks: checkNamesOf(await readConfigAsync(opts, 'Default branch checks', '')),
     mergeChecks: checkNamesOf(await readConfigAsync(opts, 'Merge checks', '')),
+    // The release holds, a person's and fleetd's automatic one: `mergeAt`
+    // refuses `release-waiting` for a PR into the default branch while either holds.
+    releaseHold: {
+      record: releaseHoldPersonIn(home),
+      // fleetd's automatic hold, which fleetd alone writes; an unread home reads none.
+      ...('home' in home ? { auto: releaseHoldFile(home.home) } : {}),
+      rows: async () => {
+        if (!backend.ok) return backend;
+        const held = await prIndexFile({ cwd: opts.repoRoot }).read(backend.value);
+        return held.ok ? { ok: true, value: held.value?.rows ?? [] } : held;
+      },
+    },
     // No in-process fleetd caller reaches this entrance yet — `PLOT_UNATTENDED`
     // maps to 'unattended', never to 'fleetd'.
     caller,
@@ -90,6 +109,35 @@ export const finishContextFor = (opts: BuildBoardOptions, ports: MergePorts): Fi
     scriptDir: opts.scriptsDir,
     caller: ports.caller,
     tagWaitMs: ports.checksWaitMs,
+    pollMs: 15_000,
+  };
+};
+
+/**
+ * What `finishReleaseVersion` reads and writes through, with no host read.
+ *
+ * The version entry resolves the release merge from the tag locally, so it
+ * builds no merge ports. It waits for no tag: `tagWaitMs` is 0.
+ *
+ * @param opts - the board options the entry resolved.
+ * @param caller - who is asking; read from `PLOT_UNATTENDED` where absent.
+ * @returns the finish's context.
+ */
+export const versionFinishContextFor = (
+  opts: BuildBoardOptions,
+  caller: Caller = callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }),
+): FinishContext => {
+  const estate = realEstate(opts);
+  return {
+    repoRoot: opts.repoRoot,
+    refs: estate.refs,
+    host: estate.host,
+    planStore: estate.planStore,
+    scripts: scriptsFor(opts),
+    trees: treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
+    scriptDir: opts.scriptsDir,
+    caller,
+    tagWaitMs: 0,
     pollMs: 15_000,
   };
 };
