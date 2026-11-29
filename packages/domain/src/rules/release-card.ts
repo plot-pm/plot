@@ -239,7 +239,8 @@ export interface ReleaseTodoEntry {
  * @param prs - each bound row's PR reading, by `rowId`; a missing key reads as no reading.
  * @param held - the passkey registration answer, `null` while unread.
  * @param origin - the board page's origin; off `http://localhost:<held.port>` each entry reads `blocks: false` with
- * {@link passkeyOriginReason}'s reason, as the Approve button does. Absent reads no origin.
+ * {@link passkeyOriginReason}'s reason, as the Approve button does. Absent reads no origin; a `null` `held`
+ * reads `releaseCardApprovable`'s pending answer at any origin.
  * @returns the card key, the label, the card's anchor, and `releaseCardApprovable`'s answer as `blocks` and `reason`.
  */
 export const releaseTodoEntries = (
@@ -250,7 +251,7 @@ export const releaseTodoEntries = (
 ): ReleaseTodoEntry[] =>
   cards.flatMap((c) => {
     if (c.rowId === null) return [];
-    const away = origin === undefined ? null : passkeyOriginReason(origin, held?.port);
+    const away = origin === undefined || held === null ? null : passkeyOriginReason(origin, held.port);
     const answer = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(c, prs[c.rowId] ?? null, held);
     return [{
       id: c.key,

@@ -128,6 +128,12 @@ describe('releaseGroup scope', () => {
     expect(away.text).toBe(`Release PR #${away.slot.pr} ready · ${reason}`);
   });
 
+  it('keeps the pending reason off localhost while the passkey answer is unread', () => {
+    const one = groupOf([], rows, 'release');
+    const away = releaseStatusLine(one, { 'row:37': ready }, null, 'https://zio.taile33394.ts.net');
+    expect(away.button).toEqual({ state: 'disabled', reason: APPROVE_PENDING });
+  });
+
   it('keeps a release row no sprint names under release scope', () => {
     expect(groupOf([], rows, 'release').candidates.map((c) => c.rowId)).toEqual(['row:37']);
   });

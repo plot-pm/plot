@@ -257,6 +257,12 @@ describe('the release to-do line blocks delivery only where the approval can run
     }]);
   });
 
+  it('reads an unread passkey answer off localhost as pending, never as enabled', () => {
+    const away = releaseTodoEntries(all(), { 'row:release': ready }, null, 'https://zio.taile33394.ts.net');
+    expect(away).toEqual(releaseTodoEntries(all(), { 'row:release': ready }, null));
+    expect(away[0]!.blocks).toBe(false);
+  });
+
   it('lists a waiting release after every marker that counts', () => {
     const todo = todoList({
       items: [{ placement: placeDelivery({ items: [{ id: 'p', kind: 'plan', ownership: 'mine', phase: 'draft' }], agents: [] }, input).items[0]!, label: 'p', anchor: 'a-p' }],
