@@ -54,8 +54,9 @@ describe('the Release group shows a person hold', () => {
       expect(await line.textContent()).toBe('holds merges since 20:31 UTC · ends 21:31 UTC');
       const hold = page.getByTestId('release-hold-button');
       const lift = page.getByTestId('release-hold-lift');
+      // The title waits for the stubbed GET /api/passkey, which answers after the hold line renders.
+      await expect.poll(() => hold.getAttribute('title'), { timeout: 10_000 }).toBe('merges are held until 21:31 UTC');
       expect(await hold.isEnabled()).toBe(false);
-      expect(await hold.getAttribute('title')).toBe('merges are held until 21:31 UTC');
       expect(await lift.isEnabled()).toBe(true);
     } finally {
       await page.close();

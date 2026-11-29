@@ -46,6 +46,10 @@ describe('passkeySiteOf', () => {
     expect(passkeySiteOf('http://localhost:5000', PORT, [])).toBeNull();
     expect(passkeySiteOf(`http://127.0.0.1:${PORT}`, PORT, [])).toBeNull();
   });
+
+  it('answers null where the request names no origin, even with a declared https origin', () => {
+    expect(passkeySiteOf(undefined, PORT, [TAILNET])).toBeNull();
+  });
 });
 
 describe('passkeyOriginReason with passkey origins', () => {
