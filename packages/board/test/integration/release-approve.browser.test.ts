@@ -9,7 +9,8 @@ import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } fro
  * slot above Work items, enabled for a ready release and disabled with the status
  * line's reason for one whose review names another commit, that the header's You
  * group counts only the ready release as blocking, and that the slot sits in the
- * header's Release group. It signs nothing.
+ * header's Release group, and that off `http://localhost:<port>` the button is disabled
+ * with `passkeyOriginReason`'s reason as its title. It signs nothing.
  */
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -52,7 +53,7 @@ describe('the Release group approves the release', () => {
       over: { fleet: buildFleet({ ...envelope, rows: [...rows, release] }) },
       route: {
         '**/api/passkey': (route) =>
-          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: true, credentialId: 'cred' }) }),
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: true, credentialId: 'cred', port: Number(new URL(route.request().url()).port) }) }),
       },
     });
     await page.locator('[data-release-slot-version="2.7.0"]').waitFor({ timeout: 10_000 });
@@ -90,6 +91,22 @@ describe('the Release group approves the release', () => {
       expect(staleBlocks).toBe(readyBlocks - 1);
     } finally {
       await stale.close();
+    }
+  });
+
+  it('disables Approve release off http://localhost:<port> with the origin reason as its title', async () => {
+    const page = await open(HEAD);
+    try {
+      const port = new URL(page.url()).port;
+      await page.goto(page.url().replace('//localhost:', '//127.0.0.1:'));
+      const button = slot(page).getByRole('button', { name: 'Approve release' });
+      await expect.poll(() => button.count(), { timeout: 10_000 }).toBe(1);
+      await expect.poll(() => button.isEnabled(), { timeout: 10_000 }).toBe(false);
+      const title = await button.getAttribute('title');
+      expect(title).toContain(`http://localhost:${port}`);
+      expect(title).toContain(`ssh -L ${port}:localhost:${port}`);
+    } finally {
+      await page.close();
     }
   });
 

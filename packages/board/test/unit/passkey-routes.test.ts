@@ -7,21 +7,29 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
 import { Readable } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FleetReading } from '@plot-pm/domain';
 import { actionReceiptPath } from '../../src/server/action-receipt.js';
 import { challengeStore } from '../../src/server/passkey-challenges.js';
+import { mergePortsFor } from '../../src/server/entry/merge-ports.js';
 import { handlePasskeyChallenge, handlePasskeyRegister, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.js';
 import { handleRestart } from '../../src/server/restart.js';
 import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
 
+// Wraps the real merge ports so a test can assert that no merge port was built.
+vi.mock('../../src/server/entry/merge-ports.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/entry/merge-ports.js')>();
+  return { ...real, mergePortsFor: vi.fn(real.mergePortsFor) };
+});
+
 const PORT = 4399;
+const TAILNET = 'https://zio.taile33394.ts.net';
 const SHA = 'a'.repeat(40);
 const OTHER_SHA = 'b'.repeat(40);
 
-const request = (body: unknown): http.IncomingMessage => {
+const request = (body: unknown, origin?: string): http.IncomingMessage => {
   const req = Readable.from([JSON.stringify(body)]) as unknown as http.IncomingMessage;
-  req.headers = {};
+  req.headers = origin === undefined ? {} : { origin };
   req.method = 'POST';
   return req;
 };
@@ -152,6 +160,75 @@ describe('the passkey routes', () => {
       await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion: assertionFor(other, challenge, 1) }), res, opts, deps);
       expect(out).toMatchObject({ status: 403, body: { reason: 'passkey-refused' } });
       expect(String(out.body.detail)).toContain('signature');
+    });
+  });
+
+  describe('a declared remote origin', () => {
+    const savedOrigins = process.env.PLOT_BOARD_ORIGINS;
+    beforeEach(() => {
+      process.env.PLOT_BOARD_ORIGINS = TAILNET;
+      vi.mocked(mergePortsFor).mockClear();
+    });
+    afterEach(() => {
+      if (savedOrigins === undefined) delete process.env.PLOT_BOARD_ORIGINS;
+      else process.env.PLOT_BOARD_ORIGINS = savedOrigins;
+    });
+    /** The test's challenge store, counting every issue and consume. */
+    const counted = () => {
+      const calls = { issue: 0, consume: 0 };
+      const store = deps.challenges!;
+      deps = { ...deps, challenges: {
+        issue: (b) => { calls.issue += 1; return store.issue(b); },
+        consume: (c, b) => { calls.consume += 1; return store.consume(c, b); },
+      } };
+      return calls;
+    };
+
+    it('POST /api/passkey/challenge answers origin-not-local and issues no challenge', async () => {
+      const calls = counted();
+      const { res, out } = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, TAILNET), res, opts, deps);
+      expect(out).toMatchObject({ status: 403, body: { ok: false, reason: 'origin-not-local' } });
+      expect(String(out.body.detail)).toContain(`ssh -L ${PORT}:localhost:${PORT}`);
+      expect(calls).toEqual({ issue: 0, consume: 0 });
+    });
+
+    it('POST /api/release-approve spends no challenge and merges nothing', async () => {
+      const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
+      const calls = counted();
+      const finished: number[] = [];
+      deps = { ...deps, finish: (_o, pr) => { finished.push(pr); } };
+      const assertion = signed(challenge);
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion }, TAILNET), res, opts, deps);
+      expect(out).toMatchObject({ status: 403, body: { approved: false, reason: 'origin-not-local' } });
+      expect(calls).toEqual({ issue: 0, consume: 0 });
+      expect(vi.mocked(mergePortsFor)).not.toHaveBeenCalled();
+      expect(finished).toEqual([]);
+      // The challenge is still unspent: the same assertion from the local origin passes the proof check.
+      const local = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion }, `http://localhost:${PORT}`), local.res, opts, deps);
+      expect(local.out.body.reason).not.toBe('challenge-expired');
+      expect(local.out.body.reason).not.toBe('origin-not-local');
+    });
+
+    it('POST /api/passkey/register answers origin-not-local and stores nothing', async () => {
+      const empty = mkdtempSync(path.join(tmpdir(), 'passkey-empty-'));
+      try {
+        const store = passkeyFile(empty);
+        const { res, out } = response();
+        await handlePasskeyRegister(request({ credentialId: 'cred-2', publicKey: 'key', alg: -7 }, TAILNET), res, opts, { ...deps, passkey: store });
+        expect(out).toMatchObject({ status: 403, body: { reason: 'origin-not-local' } });
+        expect(await store.read()).toEqual({ ok: true, value: null });
+      } finally {
+        rmSync(empty, { recursive: true, force: true });
+      }
+    });
+
+    it('keeps a request from http://localhost:<port> on today\'s path', async () => {
+      const { res, out } = response();
+      await handlePasskeyChallenge(request({ action: 'release-approve', pr: 7, sha: SHA }, `http://localhost:${PORT}`), res, opts, deps);
+      expect(out.status).toBe(200);
     });
   });
 

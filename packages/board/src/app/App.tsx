@@ -244,7 +244,7 @@ export function App() {
   useEffect(() => {
     void readRegistration().then(setPasskey);
   }, []);
-  const gearMarked = passkeySettings(passkey, location.hostname).marker;
+  const gearMarked = passkeySettings(passkey, location.origin).marker;
   const writeShowReleased = useCallback((next: boolean) => {
     setShowReleased(next);
     const url = new URL(location.href);

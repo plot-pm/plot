@@ -17,10 +17,10 @@ const send = async (route: string, sha: string): Promise<string> => {
  * `releaseLiftButton`; the reason is the button's title. The hold posts the
  * release row's head, the lift the hold's own head, and the server re-reads both.
  */
-export const ReleaseHold = ({ view, origin }: { view: ReleaseHoldView | null; origin: string }) => {
+export const ReleaseHold = ({ view, origin, port }: { view: ReleaseHoldView | null; origin: string; port: number | undefined }) => {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const hold = releaseHoldButton(origin, view);
+  const hold = releaseHoldButton(origin, view, port);
   const lift = releaseLiftButton(view?.hold ?? null);
 
   const click = async (button: HoldButton, route: string, sha: string | null) => {

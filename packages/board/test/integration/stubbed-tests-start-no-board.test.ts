@@ -979,7 +979,8 @@ const EXPECTED_FILES = 102;
 // 758 → 762 on 2026-11-23: `fleet-settings.browser.test.ts` replaces the two `it(` that held the switches in the Fleet heading with two that hold them in the switch row at the top of the open section, and gains three: no switch outside `[data-section="fleet"]`, the switch row above a stopped fleet's empty frame, and a folded Fleet section that shows no switch and opens from a held group's link with `#fleet-controls` in view. `a-fleet-row-shows-its-role-chip.browser.test.ts` gains one, for one state pill after the spinner slot in each agent row's Doing now cell. Four added, two replaced.
 // 762 → 763 on 2026-11-27: one `it(` added to `plan-card-grammar.browser.test.ts`: the Supersede dialog posts a trimmed `owner/repo:slug`, holds its submit for `owner/repo:`, and a superseded card shows `superseded by owner/repo:next · unverified`. Added, not moved.
 // 763 → 764 on 2026-11-28: the one `it(` in the new `release-hold.browser.test.ts` (101 → 102 files): the release row shows the hold line, the disabled Hold with its reason and the enabled Lift. Added, not moved.
-const EXPECTED_TESTS = 764;
+// 764 → 765 on 2026-11-29: one `it(` added to `release-approve.browser.test.ts`: off `http://localhost:<port>` the Approve release button is disabled with the origin reason, naming the local board and an SSH tunnel, as its title. Added, not moved.
+const EXPECTED_TESTS = 765;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

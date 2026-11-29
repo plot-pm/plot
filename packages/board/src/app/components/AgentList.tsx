@@ -1329,7 +1329,7 @@ export function AgentList({
         const youHead = youHeaderOf({
           view, placement, reader, ticketAnswer: fleet.issueAnswer ?? null, phaseMap,
           stories: stories ?? [], cards: cards ?? [],
-          releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey,
+          releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey, origin: typeof location === 'undefined' ? undefined : location.origin,
         });
         // THE SEVEN COLUMNS' BY CELL AND THE HELD-GROUP HEADERS — domain properties, rendered here.
         const sprintView = { scope: sprintScope.kind === 'my-sprint' ? 'my-sprint' as const : 'release' as const, mine: mode === 'all' ? 'off' as const : mode === 'mine' ? 'strict' as const : 'mine' as const };
@@ -1439,7 +1439,7 @@ export function AgentList({
         // THE FOLDED SUMMARIES — view properties over the rows each section shows, rendered here.
         const summaries = sectionSummariesOf({
           mappingInput, fleet, reader, phaseMap, stories: stories ?? [], cards: cards ?? [],
-          releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey,
+          releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey, origin: typeof location === 'undefined' ? undefined : location.origin,
           slices: fleet.slices, sprints: activeSprints, scope: sprintScope, now, planIndex,
           tickets: { issues: filteredIssues, before: waitingView(fleet.waiting, fleet.issues, showEveryTicket, (t) => t).tickets.length, showAll: showEveryTicket },
           scopeTickets: scopeTicketView,
@@ -1767,7 +1767,7 @@ export function AgentList({
             <DeliveryHeader
               header={deliveryHeaderOf({
                 mappingInput, fleet, reader, phaseMap, stories: stories ?? [], cards: cards ?? [],
-                releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey,
+                releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey, origin: typeof location === 'undefined' ? undefined : location.origin,
                 slices: fleet.slices, sprints: activeSprints, scope: sprintScope, now: new Date(Date.now()), planIndex,
               })}
               release={<ReleaseGroup view={releaseGroupView} />}

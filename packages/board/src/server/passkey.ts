@@ -3,6 +3,7 @@ import http from 'node:http';
 import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
 import { COSE_ES256, PASSKEY_VERSION } from '@plot-pm/domain/entities/passkey';
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
+import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
 import { agentLogPath } from './agent-log.js';
 import { recordActionReceipt } from './action-receipt.js';
 import type { BuildBoardOptions } from './board.js';
@@ -138,6 +139,23 @@ const readBody = async (req: http.IncomingMessage, res: http.ServerResponse, por
 };
 
 /**
+ * Refuses `origin-not-local` where the request's `Origin` is not `http://localhost:<port>`.
+ *
+ * A request with no `Origin` header passes. Called after `readBody`'s same-origin check and
+ * before any challenge is issued or spent.
+ *
+ * @returns `true` where the route refused and answered; `false` where it may go on.
+ */
+const refusedOffLocal = (req: http.IncomingMessage, res: http.ServerResponse, port: number): boolean => {
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string') return false;
+  const reason = passkeyOriginReason(origin, port);
+  if (reason === null) return false;
+  respond(res, 403, { ok: false, approved: false, reason: 'origin-not-local', detail: reason });
+  return true;
+};
+
+/**
  * Reads the optional assertion on `/api/release` and `/api/restart`.
  *
  * @param body - the request body.
@@ -160,18 +178,18 @@ export const optionalProof = async (
   return out.ok ? { kind: 'verified', credentialId: out.credentialId } : { kind: 'refused', reason: out.reason, detail: out.detail };
 };
 
-/** `GET /api/passkey` — the registered credential, for the board's registration line. */
+/** `GET /api/passkey` — the registered credential and the board's port, for the registration line and the origin reason. */
 export const handlePasskeyState = async (
   _req: http.IncomingMessage,
   res: http.ServerResponse,
-  opts: BuildBoardOptions,
+  opts: BuildBoardOptions & { port: number },
   deps: PasskeyDeps = {},
 ): Promise<void> => {
   const held = await (deps.passkey ?? passkeyFile(opts.repoRoot)).read();
   if (!held.ok) return respond(res, 500, { error: 'the credential store could not be read' });
   respond(res, 200, held.value === null
-    ? { registered: false, rpId: RP_ID }
-    : { registered: true, rpId: RP_ID, credentialId: held.value.credentialId, registeredAt: held.value.registeredAt });
+    ? { registered: false, rpId: RP_ID, port: opts.port }
+    : { registered: true, rpId: RP_ID, port: opts.port, credentialId: held.value.credentialId, registeredAt: held.value.registeredAt });
 };
 
 /** `POST /api/passkey/challenge` — issues a challenge bound to the subject in the body. */
@@ -183,6 +201,7 @@ export const handlePasskeyChallenge = async (
 ): Promise<void> => {
   const body = await readBody(req, res, opts.port);
   if (body === null) return;
+  if (refusedOffLocal(req, res, opts.port)) return;
   let what: PasskeyAction | null = null;
   if (body.action === 'release-approve' && typeof body.pr === 'number' && Number.isInteger(body.pr) && typeof body.sha === 'string' && /^[0-9a-f]{7,40}$/i.test(body.sha)) {
     what = { action: 'release-approve', pr: body.pr, sha: body.sha };
@@ -217,6 +236,7 @@ export const handlePasskeyRegister = async (
 ): Promise<void> => {
   const body = await readBody(req, res, opts.port);
   if (body === null) return;
+  if (refusedOffLocal(req, res, opts.port)) return;
   if (!field(body.credentialId) || !field(body.publicKey)) {
     return respond(res, 400, { error: 'credentialId and publicKey are required' });
   }
@@ -276,6 +296,7 @@ export const handleReleaseApprove = async (
 ): Promise<void> => {
   const body = await readBody(req, res, opts.port);
   if (body === null) return;
+  if (refusedOffLocal(req, res, opts.port)) return;
   const { pr, sha } = body;
   if (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1 || typeof sha !== 'string' || !/^[0-9a-f]{7,40}$/i.test(sha)) {
     return respond(res, 400, { error: 'pr must be a number and sha a hex commit of 7 to 40 characters' });
