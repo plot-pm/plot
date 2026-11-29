@@ -40,7 +40,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [x] [a-foreign-slice-reads-its-own-pr] A foreign slice reads its own PR (#3762) <!-- pr: #3763, branch: bug/a-foreign-slice-reads-its-own-pr -->
 - [x] [a-merged-slice-reads-the-store-first] A merged slice reads the store first (#3769) <!-- pr: #3772, branch: bug/a-merged-slice-reads-the-store-first -->
 - [x] [a-remote-board-names-its-passkey-limit] A remote board names its passkey limit (#3750) <!-- pr: #3774, branch: bug/the-approve-button-names-its-origin -->
-- [ ] [plots-documents-describe-the-automation-that-runs] Plot's documents describe the automation that runs (plan PR #3631)
+- [ ] [plots-documents-describe-the-automation-that-runs] Plot's documents describe the automation that runs (plan PR #3631) <!-- pr: #3631, branch: docs/automation-spectrum-page -->
 - [ ] [a-guide-leads-from-install-to-the-first-autonomous-run] A guide leads from install to the first autonomous run (plan PR #3633)
 - [ ] [#3634](https://github.com/plot-pm/plot/pull/3634) The `Worker bound` and `Slice max runs` comments match the code
 - [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
