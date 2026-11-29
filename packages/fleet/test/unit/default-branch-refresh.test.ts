@@ -484,6 +484,22 @@ describe('refreshDefaultBranch', () => {
     expect(r.stored()).toEqual(before);
   });
 
+  it('stores head pending for a CI run that waits with no CI/validate entry', async () => {
+    const r = rig(null, ['CI/validate']);
+    r.runs('a1', [run('CI', null, 'pending')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.stored()).toMatchObject({ head: 'pending' });
+    expect(r.stored()?.settled).toBeUndefined();
+  });
+
+  it('stores head unknown for a CI run that concluded cancelled with no CI/validate entry', async () => {
+    const r = rig(null, ['CI/validate']);
+    r.runs('a1', [run('CI', 'cancelled')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.stored()).toMatchObject({ head: 'unknown' });
+    expect(r.stored()?.settled).toBeUndefined();
+  });
+
   it('reads no runs as unknown without settling', async () => {
     const r = rig();
     await refreshDefaultBranch(r.world);
@@ -549,6 +565,34 @@ describe('refreshDefaultBranch — the repair record', () => {
     await refreshDefaultBranch(r.world);
     expect(r.stored()?.settled).toEqual({ sha: 'r1', state: 'red' });
     expect(r.repair()).toMatchObject({ branch: 'main', state: 'idle', lastGreenSha: 'g1', firstRedSha: 'r1' });
+  });
+
+  const failed = (failingJobs: readonly string[]): WorkflowShaRun => ({ ...run('CI', 'failure'), failingJobs });
+
+  it("writes the settled commit's sorted failing job names as firstRedFailing (advanceSettled arm)", async () => {
+    const r = rig(green('g1'), ['CI/validate']);
+    r.tip('r1');
+    r.runs('r1', [failed(['validate', 'board-integration']), run('CI/validate', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()?.firstRedFailing).toEqual(['board-integration', 'validate']);
+  });
+
+  it('writes firstRedFailing for a change to red found behind a pending head (settleBehindHead arm)', async () => {
+    const r = rig(green('g1'), ['CI/validate']);
+    r.line(['h', 'r1', 'g1']);
+    r.tip('h');
+    r.runs('h', [run('CI', null, 'in_progress')]);
+    r.runs('r1', [failed(['board-integration']), run('CI/validate', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()).toMatchObject({ firstRedSha: 'r1', firstRedFailing: ['board-integration'] });
+  });
+
+  it('writes no firstRedFailing where no run names its failing jobs', async () => {
+    const r = rig(green('g1'));
+    r.tip('r1');
+    r.runs('r1', [run('ci', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()).not.toHaveProperty('firstRedFailing');
   });
 
   it('writes a record with no lastGreenSha where there was no previous reading, and warns', async () => {
@@ -632,6 +676,14 @@ describe('refreshDefaultBranch — the repair record', () => {
     const r = rig(green('g1'), [], named());
     r.tip('r1');
     r.runs('r1', [run('ci', 'failure')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.repair()).toEqual(named());
+  });
+
+  it('rewrites nothing for a kept record, even where the runs now name failing jobs', async () => {
+    const r = rig(green('g1'), [], named());
+    r.tip('r1');
+    r.runs('r1', [{ ...run('ci', 'failure'), failingJobs: ['board-integration'] }]);
     await refreshDefaultBranch(r.world);
     expect(r.repair()).toEqual(named());
   });

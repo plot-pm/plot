@@ -1,14 +1,16 @@
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { passkeyFile } from '../src/adapters/passkey/passkey-file.js';
-import { decodePasskeyRecord, encodePasskeyRecord, type PasskeyRecord } from '../src/entities/passkey.js';
+import { passkeyFile, passkeyPath } from '../src/adapters/passkey/passkey-file.js';
+import { decodePasskeyStore, encodePasskeyStore, type PasskeyCredential, type PasskeyStore } from '../src/entities/passkey.js';
 import { FLAG_UP, FLAG_UV, passkeyVerdict } from '../src/rules/passkey-verdict.js';
 
 const ORIGIN = 'http://localhost:4455';
 const RP_ID = 'localhost';
+const TAILNET = 'https://zio.taile33394.ts.net';
+const TAILNET_RP = 'zio.taile33394.ts.net';
 const CHALLENGE = Buffer.from('a-challenge-of-some-length').toString('base64url');
 
 const keyPair = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -52,8 +54,8 @@ describe('passkeyVerdict over the adapter', () => {
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), 'passkey-verdict-'));
     pair = keyPair();
-    const record: PasskeyRecord = { v: 1, credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: '2026-11-06T00:00:00Z' };
-    await passkeyFile(root).register(record);
+    const record: PasskeyCredential = { credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: '2026-11-06T00:00:00Z' };
+    await passkeyFile(root).register(RP_ID, record);
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -66,7 +68,7 @@ describe('passkeyVerdict over the adapter', () => {
   it('verifies a user-verified assertion and stores the new sign count', async () => {
     expect(await check({})).toEqual({ kind: 'verified', credentialId: 'cred-1' });
     const held = await passkeyFile(root).read();
-    expect(held.ok && held.value?.signCount).toBe(1);
+    expect(held.ok && held.value?.credentials[RP_ID]?.signCount).toBe(1);
   });
 
   it.each([
@@ -115,10 +117,66 @@ describe('passkeyVerdict over the adapter', () => {
   });
 
   it('keeps the first registration: a second register changes nothing', async () => {
-    const other: PasskeyRecord = { v: 1, credentialId: 'cred-2', publicKey: spki(keyPair().publicKey), signCount: 0, registeredAt: 'later' };
-    expect(await passkeyFile(root).register(other)).toEqual({ ok: true, value: 'exists' });
+    const other: PasskeyCredential = { credentialId: 'cred-2', publicKey: spki(keyPair().publicKey), signCount: 0, registeredAt: 'later' };
+    expect(await passkeyFile(root).register(RP_ID, other)).toEqual({ ok: true, value: 'exists' });
     const held = await passkeyFile(root).read();
-    expect(held.ok && held.value?.credentialId).toBe('cred-1');
+    expect(held.ok && held.value?.credentials[RP_ID]?.credentialId).toBe('cred-1');
+  });
+
+  it('reads a store with no credential for the asked RP id as unregistered', async () => {
+    const out = await passkeyFile(root).verify(assertion({ privateKey: pair.privateKey }), { ...expected, origin: TAILNET, rpId: TAILNET_RP });
+    expect(out).toEqual({ ok: true, value: { kind: 'unregistered' } });
+  });
+
+  describe('with a credential for the tailnet origin', () => {
+    let tailnet: ReturnType<typeof keyPair>;
+    const remote = { challenge: CHALLENGE, origin: TAILNET, rpId: TAILNET_RP };
+    const signedThere = () => ({ ...assertion({ privateKey: tailnet.privateKey, origin: TAILNET, rpId: TAILNET_RP }), credentialId: 'cred-zio' });
+
+    beforeEach(async () => {
+      tailnet = keyPair();
+      const registered = await passkeyFile(root).register(TAILNET_RP, {
+        credentialId: 'cred-zio', publicKey: spki(tailnet.publicKey), signCount: 0, registeredAt: 'now', origin: TAILNET,
+      });
+      expect(registered).toEqual({ ok: true, value: 'registered' });
+    });
+
+    it('keeps the localhost credential beside it', async () => {
+      const held = await passkeyFile(root).read();
+      expect(held.ok && Object.keys(held.value!.credentials).sort()).toEqual([RP_ID, TAILNET_RP].sort());
+    });
+
+    it('verifies an assertion made there', async () => {
+      expect(await passkeyFile(root).verify(signedThere(), remote)).toEqual({ ok: true, value: { kind: 'verified', credentialId: 'cred-zio' } });
+    });
+
+    it('refuses the tailnet credential on http://localhost:<port> by its origin', async () => {
+      expect(await passkeyFile(root).verify(signedThere(), expected)).toEqual({ ok: true, value: { kind: 'refused', check: 'origin' } });
+    });
+
+    it('refuses the localhost credential on the tailnet origin by its origin', async () => {
+      const local = assertion({ privateKey: pair.privateKey });
+      expect(await passkeyFile(root).verify(local, remote)).toEqual({ ok: true, value: { kind: 'refused', check: 'origin' } });
+    });
+
+    it('refuses the tailnet credential on another origin of the same host', async () => {
+      const out = await passkeyFile(root).verify(signedThere(), { ...remote, origin: `${TAILNET}:7777` });
+      expect(out).toEqual({ ok: true, value: { kind: 'refused', check: 'origin' } });
+    });
+  });
+
+  it('reads a first-format file as the localhost entry and verifies against it', async () => {
+    const old = mkdtempSync(join(tmpdir(), 'passkey-v1-'));
+    try {
+      mkdirSync(join(old, '.plot', 'state'), { recursive: true });
+      writeFileSync(passkeyPath(old), JSON.stringify({ v: 1, credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: 'then' }));
+      const held = await passkeyFile(old).read();
+      expect(held).toEqual({ ok: true, value: { v: 2, credentials: { localhost: { credentialId: 'cred-1', publicKey: spki(pair.publicKey), signCount: 0, registeredAt: 'then' } } } });
+      expect(await passkeyFile(old).verify(assertion({ privateKey: pair.privateKey }), expected)).toEqual({ ok: true, value: { kind: 'verified', credentialId: 'cred-1' } });
+      expect(await passkeyFile(old).register(RP_ID, { credentialId: 'cred-2', publicKey: 'pk', signCount: 0, registeredAt: 'later' })).toEqual({ ok: true, value: 'exists' });
+    } finally {
+      rmSync(old, { recursive: true, force: true });
+    }
   });
 });
 
@@ -135,22 +193,27 @@ describe('passkeyVerdict', () => {
   });
 });
 
-describe('decodePasskeyRecord', () => {
-  const record: PasskeyRecord = { v: 1, credentialId: 'cred-1', publicKey: 'pk', signCount: 0, registeredAt: '2026-11-06T00:00:00Z' };
+describe('decodePasskeyStore', () => {
+  const credential = { credentialId: 'cred-1', publicKey: 'pk', signCount: 0, registeredAt: '2026-11-06T00:00:00Z' };
+  const store: PasskeyStore = { v: 2, credentials: { localhost: credential, [TAILNET_RP]: { ...credential, origin: TAILNET } } };
 
-  it('reads back what encodePasskeyRecord wrote', () => {
-    expect(decodePasskeyRecord(encodePasskeyRecord(record))).toEqual(record);
+  it('reads back what encodePasskeyStore wrote', () => {
+    expect(decodePasskeyStore(encodePasskeyStore(store))).toEqual(store);
   });
 
-  it('reads blank text as no record', () => {
-    expect(decodePasskeyRecord(' \n')).toBeNull();
+  it('reads a first-format record as the localhost entry, never as no store', () => {
+    expect(decodePasskeyStore(JSON.stringify({ v: 1, ...credential }))).toEqual({ v: 2, credentials: { localhost: credential } });
   });
 
-  it('reads text that is not JSON as no record', () => {
-    expect(decodePasskeyRecord('{"v":1,')).toBeNull();
+  it('reads blank text as no store', () => {
+    expect(decodePasskeyStore(' \n')).toBeNull();
   });
 
-  it('reads another version as no record', () => {
-    expect(decodePasskeyRecord(JSON.stringify({ ...record, v: 2 }))).toBeNull();
+  it('reads text that is not JSON as no store', () => {
+    expect(decodePasskeyStore('{"v":2,')).toBeNull();
+  });
+
+  it('reads an unknown version as no store', () => {
+    expect(decodePasskeyStore(JSON.stringify({ ...store, v: 3 }))).toBeNull();
   });
 });

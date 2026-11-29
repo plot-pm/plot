@@ -203,4 +203,13 @@ export interface ShaRun {
 export interface WorkflowShaRun extends ShaRun {
   /** The workflow's name; the job path for Jenkins. */
   workflow: string;
+  /**
+   * The sorted names of the jobs that concluded `failure` or `timed_out`, for
+   * a run that concluded `failure` and whose jobs the connector read; `[]`
+   * where it read them and none failed. Absent where the connector read no
+   * jobs for the run: a run that did not fail, a run no declared
+   * `<workflow>/<job>` name points into, the shell route, or a CI system
+   * other than GitHub Actions.
+   */
+  failingJobs?: readonly string[];
 }

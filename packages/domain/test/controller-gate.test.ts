@@ -63,6 +63,11 @@ describe('withoutMessageSinks', () => {
     expect(controllerInvocation(withoutMessageSinks(command))).toBeNull();
   });
 
+  it('blanks a git commit -m value in a loop body', () => {
+    const command = 'for i in 1; do git commit -m "plot-deliver.sh"; done';
+    expect(controllerInvocation(withoutMessageSinks(command))).toBeNull();
+  });
+
   it('blanks a git commit --message value naming a gated script', () => {
     const command = 'git commit --message "plot-deliver.sh flipped only the Status block"';
     expect(controllerInvocation(withoutMessageSinks(command))).toBeNull();
@@ -250,6 +255,9 @@ describe('controllerInvocation reads plot-ask.mjs and the gated HTTP routes', ()
     ['needs-design', 'curl -X POST http://localhost:4000/api/needs-design'],
     ['supersede', 'curl -X POST http://localhost:4000/api/supersede'],
     ['story-status', 'curl -X POST http://localhost:4000/api/story-status'],
+    ['release-finish', 'curl -X POST http://localhost:4000/api/release-finish'],
+    ['release-hold', 'curl -X POST http://localhost:4000/api/release-hold'],
+    ['release-hold-lift', 'curl -X POST http://localhost:4000/api/release-hold-lift'],
   ])('answers %s for a POST to its route', (action, command) => expect(controllerInvocation(command)).toBe(action));
 
   it('answers restart for --request POST', () => {
@@ -353,6 +361,10 @@ describe('controllerHttpAction', () => {
   it('answers null for a GET', () => {
     expect(controllerHttpAction('curl http://localhost:4000/api/release')).toBeNull();
   });
+
+  it('does not read a release-finish POST as release', () => {
+    expect(controllerHttpAction('curl -X POST http://localhost:4000/api/release-finish')).not.toBe('release');
+  });
 });
 
 describe('finalControllerRefusal', () => {
@@ -418,6 +430,21 @@ describe('finalControllerRefusal', () => {
     expect(text).not.toContain('plot-state-receipt.sh');
     expect(text).not.toContain('plot-restart-command');
   });
+
+  it.each(['release-hold', 'release-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
+    const text = finalControllerRefusal(action, dir);
+    expect(text).toContain(`POST /api/${action} {"sha"`);
+    expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <sha>`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+  });
+
+  it('names the board button and the release-finish bundle for release-finish, with no receipt bypass', () => {
+    const text = finalControllerRefusal('release-finish', dir);
+    expect(text).toContain('POST /api/release-finish');
+    expect(text).toContain(`node ${dir}/board/plot-ask.mjs release-finish <version>`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+    expect(text).not.toContain('plot-restart-command');
+  });
 });
 
 describe('mergeCalls', () => {
@@ -447,10 +474,14 @@ describe('unpinnedMerges', () => {
     ['gh pr merge 12 --match-head abc123', ['gh']],
     ['bash plot-host.sh pr-merge 12 --match-head-commit abc', ['plot-host']],
     ['gh pr merge 1; bash plot-host.sh pr-merge 2', ['gh', 'plot-host']],
+    ['if true; then gh pr merge 12; fi', ['gh']],
+    ['for i in 1; do gh pr merge 12; done', ['gh']],
+    ['! gh pr merge 12', ['gh']],
   ])('refuses %s', (command, programs) => expect(unpinnedMerges(command)).toEqual(programs));
 
   it.each([
     'gh pr merge 12 --squash --match-head-commit abc123',
+    'for i in 1; do gh pr merge 12 --match-head-commit abc; done',
     'gh pr merge 12 --match-head-commit=abc123',
     'bash plot-host.sh pr-merge 12 --match-head abc',
     'command gh pr merge 12 --match-head-commit abc',

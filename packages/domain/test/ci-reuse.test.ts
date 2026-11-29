@@ -37,7 +37,8 @@ const NOTHING: JobMap = { corpus: false, contracts: false, board: false, macos: 
 const GREEN = {
   corpus: 'success',
   'macos-shell-contract': 'success',
-  'helper-contracts': 'success',
+  'helper-contracts-1': 'success',
+  'helper-contracts-2': 'success',
   'board-integration': 'success',
   'census-head': 'success',
   'census-base': 'success',
@@ -175,6 +176,32 @@ describe('ciReuse', () => {
   it('a job the earlier run did not list is no source', () => {
     const { corpus: _dropped, ...jobs } = GREEN;
     expect(of(ciReuse(readings([run({ jobs })])), 'corpus')).toMatchObject({ reused: false, reason: 'not green' });
+  });
+
+  it('the contract tests are reused only when both halves ended success on the earlier run', () => {
+    for (const [half, other] of [
+      ['helper-contracts-1', 'helper-contracts-2'],
+      ['helper-contracts-2', 'helper-contracts-1'],
+    ] as const) {
+      for (const result of ['failure', 'cancelled', 'skipped', '']) {
+        const answer = ciReuse(readings([run({ jobs: { ...GREEN, [half]: result } })]));
+        expect(of(answer, 'contracts'), `${half} ${result || 'unlisted'}, ${other} success`).toMatchObject({
+          reused: false,
+          reason: 'not green',
+        });
+        expect(of(answer, 'board')).toMatchObject({ reused: true });
+      }
+    }
+    expect(of(ciReuse(readings([run()])), 'contracts')).toMatchObject({
+      reused: true,
+      job: 'helper-contracts-1, helper-contracts-2',
+    });
+  });
+
+  it('a run from before the split, with one helper-contracts job, is no source for the contract tests', () => {
+    const { 'helper-contracts-1': _one, 'helper-contracts-2': _two, ...rest } = GREEN;
+    const answer = ciReuse(readings([run({ jobs: { ...rest, 'helper-contracts': 'success' } })]));
+    expect(of(answer, 'contracts')).toMatchObject({ reused: false, reason: 'not green' });
   });
 
   it('a value that is no 40-hex SHA reuses nothing', () => {

@@ -1,0 +1,82 @@
+# Sprint: The fleet runs safely alone
+
+> The fleet runs a sprint and its release with no person repairing it by hand: every hand repair of the week of 2026-11-23 becomes code.
+
+## Status
+
+- **State:** Active
+- **Start:** 2026-11-27
+- **End:** 2026-12-11
+- **Owner:** jwloka
+<!-- Optional. The version this sprint is working toward, named before it is
+     cut. With it, /plot-release refuses to cut past an unfinished Must Have
+     and asks about unfinished Should Haves. Without it, nothing changes. -->
+- **Release:** 2.39.0
+
+## Sprint Goal
+
+In the week of 2026-11-23 a person repaired the fleet by hand again and again: releases that booked no plan, a slice claimed in the wrong repository, a release PR whose head every merge moved, a review left pending for nine hours, a PR that passed its CI and broke main, and flaky tests that turned main red. This sprint turns each of those repairs into code, so the fleet runs a sprint and its release alone.
+
+### Must Have
+
+<!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
+     it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
+     names an issue, so it is an item with no plan and is scored on its
+     checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
+     left the sprint; the plan's own state then says whether it was withdrawn. -->
+
+- [x] [a-foreign-slice-is-never-claimed-here] A foreign slice is never claimed here (#3735) <!-- pr: #3740, branch: bug/a-foreign-slice-is-never-claimed-here -->
+- [x] [a-release-between-two-sprints-books-its-plans] A release between two sprints books its plans (#3736) <!-- pr: #3740, branch: bug/a-release-no-sprint-names-books-its-changesets -->
+- [x] [a-release-holds-merges-while-it-waits] A release holds merges while it waits <!-- pr: #3740, branch: bug/a-waiting-release-holds-merges -->
+- [x] [a-launcher-change-selects-its-tests] PR CI selects the contracts that run a changed bundle <!-- pr: #3740, branch: bug/a-bundle-names-its-input-sources -->
+- [x] [the-release-head-is-reviewed-before-its-scope-is-delivered] The release head is reviewed before its scope is delivered (#3752) <!-- pr: #3753, branch: bug/the-release-head-is-reviewed-while-its-scope-waits -->
+
+### Should Have
+- [x] [supersede-names-a-plan-in-another-repository] Supersede names a plan in another repository (#3710) <!-- pr: #3740, branch: feature/supersede-takes-a-foreign-successor -->
+- [x] [a-stale-pending-review-is-asked-again] A stale pending review is asked again <!-- pr: #3740, branch: bug/a-held-stale-review-names-its-reason -->
+- [x] [a-desk-reads-quiet-from-its-live-signals] A desk reads quiet from its live signals (#3745) <!-- pr: #3747, branch: bug/a-desk-reads-quiet-from-its-live-signals -->
+
+<!-- add items here -->
+- [x] [a-foreign-slice-reads-its-own-pr] A foreign slice reads its own PR (#3762) <!-- pr: #3763, branch: bug/a-foreign-slice-reads-its-own-pr -->
+- [x] [a-merged-slice-reads-the-store-first] A merged slice reads the store first (#3769) <!-- pr: #3772, branch: bug/a-merged-slice-reads-the-store-first -->
+- [x] [a-remote-board-names-its-passkey-limit] A remote board names its passkey limit (#3750) <!-- pr: #3774, branch: bug/the-approve-button-names-its-origin -->
+- [ ] [plots-documents-describe-the-automation-that-runs] Plot's documents describe the automation that runs (plan PR #3631)
+- [ ] [a-guide-leads-from-install-to-the-first-autonomous-run] A guide leads from install to the first autonomous run (plan PR #3633)
+- [ ] [#3634](https://github.com/plot-pm/plot/pull/3634) The `Worker bound` and `Slice max runs` comments match the code
+- [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
+- [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
+- [ ] [the-helper-contracts-fit-their-limit] The helper contracts fit their limit (#3778) <!-- pr: #3779, branch: infra/a-step-limit-covers-its-bound -->
+
+### Could Have
+
+<!-- add items here -->
+
+### Deferred
+
+<!-- Items moved here during sprint when they won't make the timebox -->
+
+## Retrospective
+
+<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+
+## Notes
+
+### Scope Changes
+
+<!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
+
+- 2026-11-29: Max Albrecht's five Shoulds (PRs 3631, 3633, 3634, 3635, 3637) have until Tuesday 2026-12-01; an item with no change by then moves to Deferred, so the sprint can close on 2026-12-11.
+- 2026-11-29: added issue #3778 as a Should Have: the 16-minute limit of the helper contract tests turned main and the release PR red with no failing test.
+- 2026-11-29: moved the five items of Max Albrecht (#3631, #3633, #3634, #3635, #3637) from Must to Should; all five are drafts with no change since 2026-11-21/23, so the release gate would refuse 2.39.0 on them.
+- 2026-11-27: committed and started on 2026-11-27, a week early, beside plot-describes-itself, so the board shows the plans the fleet already builds. The End stays 2026-12-11.
+- 2026-11-27: added issue #3752 as a Must Have: the hold plan reads readiness from the stage this issue changes.
+- 2026-11-27: added issue #3750 as a Should Have, from the panel on a-release-holds-merges-while-it-waits.
+- 2026-11-27: added the five Must Haves of Max Albrecht (#3631, #3633, #3634, #3635, #3637) from plot-describes-itself.
+- 2026-11-27: added issue #3745 as a Should Have: the status read three working agents as quiet for 2 h.
+- 2026-11-28: Added [a-foreign-slice-reads-its-own-pr] to Should — the plan for issue #3762
+- 2026-11-28: Added [a-merged-slice-reads-the-store-first] to Should — the plan for issue #3769
+- 2026-11-29: Added [a-remote-board-names-its-passkey-limit] to Should — the plan for issue #3750 replaces its issue item
+- 2026-11-29: Added [the-helper-contracts-fit-their-limit] to Should — the plan for issue #3778 replaces its issue item
+<!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
+
+<!-- Session log, decisions, links -->

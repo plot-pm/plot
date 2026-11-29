@@ -1,3 +1,4 @@
+import type { Finding, StateHomeAnswer } from '@plot-pm/domain';
 import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
 import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';
 import { createHash } from 'node:crypto';
@@ -27,6 +28,7 @@ import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotO
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
+import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
 import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch-plans';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
 import { sprintRecordOf, UNADMITTED_STATE as DOMAIN_UNADMITTED_STATE } from '@plot-pm/domain/rules/sprint-record';
@@ -74,8 +76,10 @@ import {
   answered,
   planOpenQuestions,
   type OpenQuestions,
+  lastRelease,
 } from '@plot-pm/domain';
 import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { GateContractReader } from '@plot-pm/domain/ports/gate-contract';
 import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
 import { writeTarget } from '@plot-pm/domain/rules/write-target';
@@ -95,7 +99,6 @@ import {
   scriptsConfigCached,
   sliceSpendFile,
   treesGit,
-  defaultBranchFile,
   gateContractFile,
   readerLockFile,
   TRACKER_PROJECT_KEY_SCHEMES,
@@ -109,7 +112,10 @@ import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
 import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
 import { extractTopics, type StoryDocument } from './topics.js';
+import { defaultBranchIn, stateHomeFor } from './state-home.js';
+import { releaseHoldViewFor } from './release-hold-view.js';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
+import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
 /**
  * Where to look. `repoRoot` is the adopting project (source of plans / sprints
@@ -121,6 +127,8 @@ import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dir
 export interface BuildBoardOptions {
   repoRoot: string;
   scriptsDir: string;
+  /** The state home this process resolved at start. Absent means resolved from `repoRoot` on first use. */
+  stateHome?: StateHomeAnswer;
   /**
    * Where ref questions are answered from. Absent means this repository.
    *
@@ -254,6 +262,11 @@ export interface BuildBoardOptions {
    * board never serves from a snapshot.
    */
   channelSnapshot?: () => { link: SnapshotLink; held: HeldSnapshot | undefined };
+  /**
+   * The findings the hub holds, or `null` while its subscription is not up.
+   * Absent means no hub: the board reads the release debt itself.
+   */
+  channelFindings?: () => readonly Finding[] | null;
   /**
    * Starts the machine's PR reader. Absent means a real detached `node`
    * process, the same seam `handleNeedsDesign` uses for its own bundle.
@@ -469,7 +482,7 @@ export const spendRecordFor = (opts: BuildBoardOptions): SliceSpendRecord =>
  * filesystem.
  */
 export const defaultBranchStoreFor = (opts: BuildBoardOptions): DefaultBranchStore =>
-  opts.defaultBranchStore ?? defaultBranchFile(opts.repoRoot);
+  opts.defaultBranchStore ?? defaultBranchIn(stateHomeFor(opts));
 
 /**
  * Where this board reads the gate's own `--spawn-contract` answer from.
@@ -778,8 +791,7 @@ export function countChecklist(text: string): { done: number; total: number } | 
 function readChecklist(repoRoot: string, releaseDir: string): { done: number; total: number } | null {
   try {
     const dir = path.join(repoRoot, releaseDir);
-    const files = fs.readdirSync(dir).filter((f) => /-checklist\.md$/.test(f)).sort();
-    const newest = files.at(-1);
+    const newest = newestChecklist(fs.readdirSync(dir));
     if (!newest) return null;
     return countChecklist(fs.readFileSync(path.join(dir, newest), 'utf8'));
   } catch {
@@ -2384,6 +2396,8 @@ interface EstateReads {
   delivered: Map<string, { text: string; deliveryCommit: string | null }>;
   /** Each Draft or Design plan's open questions, by repository-relative path; `null` where the plan has neither heading. */
   openQuestions: Map<string, OpenQuestions | null>;
+  /** Each Superseded plan's `Superseded:` record, verbatim, by repository-relative path. */
+  superseded: Map<string, string>;
   planAuthors: ReadonlyMap<string, string>;
   /** The sprint files the default branch carries, before the working tree adds to them. */
   refSprints: SprintCard[];
@@ -2518,6 +2532,7 @@ const readOwnEstate = async (
   const deliveredReadings = new Map<string, { text: string; deliveryCommit: string | null }>();
   // A Draft or Design plan's open questions, read while the staged copies exist; keyed by the plan's canonical path.
   const openQuestionsByPlan = new Map<string, OpenQuestions | null>();
+  const supersededByPlan = new Map<string, string>();
   let metas: PlanMeta[];
   try {
     metas = await readPlanMeta(opts, [...files, ...staged]);
@@ -2526,11 +2541,16 @@ const readOwnEstate = async (
     // delivery commit cannot be read gets no verification: an error is not a
     // reading that agrees with the record.
     for (const meta of metas) {
-      if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design') continue;
+      const superseded = meta.phase.toLowerCase() === 'superseded';
+      if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
       const text = (() => { try { return fs.readFileSync(meta.file, 'utf8'); } catch { return null; } })();
       if (text === null) continue;
       const canonical = canonicalPath.get(meta.file);
       const rel = canonical ?? path.relative(repoRoot, meta.file);
+      if (superseded) {
+        supersededByPlan.set(rel, statusField(text, 'Superseded'));
+        continue;
+      }
       if (meta.phase !== 'delivered') {
         openQuestionsByPlan.set(rel, planOpenQuestions(text));
         continue;
@@ -2606,6 +2626,7 @@ const readOwnEstate = async (
     metas: metas.map((meta) => ({ ...meta, file: canonicalPath.get(meta.file) ?? path.relative(repoRoot, meta.file) })),
     delivered: deliveredReadings,
     openQuestions: openQuestionsByPlan,
+    superseded: supersededByPlan,
     planAuthors,
     refSprints,
     refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, false), archived: refStoriesIn(storyFiles, true) },
@@ -2781,7 +2802,13 @@ const readServedEstate = async (
   const metas = [...served.plans.map((plan) => planMetaOf(plan)), ...localMetas, ...branchMetas];
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
+  const superseded = new Map<string, string>();
   for (const meta of metas) {
+    if (meta.phase.toLowerCase() === 'superseded') {
+      const planText = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
+      if (planText !== null) superseded.set(meta.file, statusField(planText, 'Superseded'));
+      continue;
+    }
     if (meta.phase.toLowerCase() === 'draft' || meta.phase.toLowerCase() === 'design') {
       const planText = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
       if (planText !== null) openQuestions.set(meta.file, planOpenQuestions(planText));
@@ -2813,6 +2840,7 @@ const readServedEstate = async (
     metas,
     delivered,
     openQuestions,
+    superseded,
     planAuthors: new Map(Object.entries(served.authors)),
     refSprints: served.sprints.map(({ sprint }) => ({
       ...sprint,
@@ -2933,6 +2961,10 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
     const read = await defaultBranchStoreFor(opts).read();
     return read.ok ? read.value ?? undefined : undefined;
   })();
+
+  // The person hold of a release: the hold file and the PR index, both local
+  // files, plus the backend word and the default branch's name. No host call.
+  const releaseHold = await releaseHoldViewFor(opts, checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600')));
 
   // The board's own spawn contract against the gate's. `bundleHash` rides in
   // on `opts.startBundle`, captured once at process start; everything
@@ -3162,6 +3194,7 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
         startedRaw: meta.started_raw.join('\n'),
         deliveredRaw: meta.delivered_raw,
         releasedRaw: meta.released_raw,
+        supersededRaw: reads.superseded.get(relPath) ?? '',
       },
       slices: slicesFromPulse(meta, pulse, prByHead),
       spike: spikeBranch === undefined ? null : { branch: spikeBranch, pr: prByHead.get(spikeBranch) ?? null },
@@ -3225,6 +3258,7 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
     issueUrlBase: issueBase,
     phaseMapRefusal,
     phaseMap: phaseMap.map((entry) => ({ name: entry.name, plan: [...entry.plan], story: [...entry.story] })),
+    lastRelease: lastRelease(metas.map((m) => m.released_raw)),
     // WHERE THE PLANS ABOVE CAME FROM. Reported on every board, not only a
     // broken one: "these came from origin/main" is a fact a reader needs stated
     // rather than inferred from the absence of a warning, and its absence is
@@ -3304,6 +3338,7 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
     // split `tickets`/`plansUnreadable`/`storyLanes` already follow.
     topics: extractTopics(stories.map((s) => storyTopicInput(s))),
     defaultBranch: defaultBranchReading,
+    ...(releaseHold === undefined ? {} : { releaseHold }),
     checkoutClean,
     spawnContract,
     // Unset until `discoveryLanes` fills them in: the Discovery lane cache

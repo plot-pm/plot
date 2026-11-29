@@ -1,15 +1,19 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { scriptsFor, primeAgentSettings, refsFor, gateContractFor, type BuildBoardOptions } from '../board.js';
+import { scriptsFor, primeAgentSettings, refsFor, hostFor, gateContractFor, type BuildBoardOptions } from '../board.js';
 import { estateFromEnv, realEstate } from '../estate.js';
 import { leaveBoardRunsToTheBoard } from '../board-run.js';
 import { gatherReadingsAndRelease } from '../release-claim.js';
-import { baseRepairFile, repairRecordFile } from '@plot-pm/domain/adapters/repair-record/repair-record-file';
-import { baseBranchFile } from '@plot-pm/domain/adapters/default-branch/default-branch-file';
+import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
+import { stateHomeReadOf } from '@plot-pm/domain';
+import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.js';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { CALLER_ENV, fleetdStartFile, readFleetdHeartbeatSync } from '@plot-pm/domain/adapters';
+import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync } from '@plot-pm/domain/adapters';
+import { deliveryMetrics, deliveryMetricsLines, lastIsoWeeks, planTransitionsOf, type PlanTransitions } from '@plot-pm/domain/rules/delivery-metrics';
+import type { Host } from '@plot-pm/domain/ports/host';
+import type { Refs } from '@plot-pm/domain/ports/refs';
 import { hostTransportStatusLine } from '@plot-pm/domain/rules/host-transport';
 import { trackerTransportStatusLine } from '@plot-pm/domain/rules/tracker-transport';
 import { spawnerStatus, spawnerStatusText, spawnerStatusLines, bundleDriftDetected, bundleDriftText } from '@plot-pm/domain/rules/spawn-contract';
@@ -17,11 +21,15 @@ import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.js';
 import { mergeAt, nameRepairPrAt } from './merge.js';
 import { releaseApproveAt } from './release-approve.js';
-import { finishContextFor, mergePortsFor } from './merge-ports.js';
-import { finishRelease } from './release-finish.js';
+import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
+import { finishContextFor, mergePortsFor, versionFinishContextFor } from './merge-ports.js';
+import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.js';
 import { recordActionReceipt } from '../action-receipt.js';
 import { planGateAnswer, planGateAskFrom } from './plangate.js';
+import { licensedSpike } from '@plot-pm/domain/rules/spike';
+import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
+import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 
 /**
  * The `node` entry point a skill runs.
@@ -33,9 +41,15 @@ import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/reg
  * node skills/plot/scripts/board/plot-ask.mjs release-claim <branch>
  * node skills/plot/scripts/board/plot-ask.mjs merge <pr> <sha>
  * node skills/plot/scripts/board/plot-ask.mjs release-approve <pr> <sha>
+ * node skills/plot/scripts/board/plot-ask.mjs release-finish <version>
  * node skills/plot/scripts/board/plot-ask.mjs repair-pr <pr>
+ * node skills/plot/scripts/board/plot-ask.mjs release-hold <sha> [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs release-hold-lift <sha> [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
  * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...
+ * node skills/plot/scripts/board/plot-ask.mjs desk-quiet <desk>...
+ * node skills/plot/scripts/board/plot-ask.mjs metrics [--weeks N]
  * <GET /api/board body> | node skills/plot/scripts/board/plot-ask.mjs spawner --from-board [--lines]
  * <plan-meta JSON> | node skills/plot/scripts/board/plot-ask.mjs plangate --slug <slug> --default-branch <main> [--source <text>] [--ref-resolved] [--allow-local]
  * ```
@@ -67,7 +81,28 @@ import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/reg
  * names the PR and 1 on a refusal. A person runs it: `PLOT_UNATTENDED=1` maps
  * to the `unattended` caller, which refuses before any read.
  *
- * The answer goes to stdout as JSON and nothing else does. Diagnostics go to
+ * **`release-hold` and `release-hold-lift` ARE WRITES OF THE SAME SHAPE.** They
+ * write the person hold of the open release PR into the default branch to
+ * `.plot/state/release-hold-person.json`, through {@link releaseHoldAt} and
+ * {@link releaseHoldLiftAt}, and print one JSON line; each exits 0 on a write
+ * and 1 on a refusal. `PLOT_UNATTENDED=1` refuses before any read.
+ *
+ * **`spike` answers one line of words, not JSON.** It reads a plan through the
+ * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
+ * exits 0, `unlicensed <reason> <date or ->` exits 1, and `unaskable <why>`
+ * exits 2 where no plan file matches the slug or the file does not parse as a
+ * plan. `<plan-file>` names the file to read instead of the configured plan
+ * directory's, for a caller that parsed a plan from another commit.
+ *
+ * **`metrics` prints a table of words, not JSON.** One header line and one
+ * line per ISO week, oldest first, from {@link deliveryMetricsLines}: the plan
+ * files on `origin/<default branch>` and the PR index's MERGED rows, over the
+ * last `N` weeks (8 by default). It asks no host. An index that is missing,
+ * unparseable or of another version prints `unread` in the merged column.
+ * Exit 0 prints the table, 2 is a usage error or a plan directory git cannot
+ * list, which prints `unaskable plans-unread`.
+ *
+ * The other answers go to stdout as JSON and nothing else does. Diagnostics go to
  * stderr, so a caller can pipe stdout into a parser the way
  * `plot-sprint-candidates.sh` does — the precedent the plan cites, and the same
  * reason it gives: node is already required to run the board and every test
@@ -91,6 +126,100 @@ const planDirFor = (opts: BuildBoardOptions): string => {
   return (answer.value.trim() || 'docs/plans/').replace(/\/$/, '');
 };
 
+/**
+ * The plan file a slug names in the plan directory: `<slug>.md` or `<date>-<slug>.md`.
+ *
+ * @param repoRoot - the repository root.
+ * @param planDir - the configured plan directory, relative to the root.
+ * @param slug - the plan's slug.
+ * @returns the path relative to the root, or null where no file matches.
+ */
+const planFileOfSlug = (repoRoot: string, planDir: string, slug: string): string | null => {
+  let entries: string[];
+  try {
+    entries = readdirSync(path.join(repoRoot, planDir));
+  } catch {
+    return null;
+  }
+  const hit = entries.find((e) => e === `${slug}.md` || (/^\d{4}-\d{2}-\d{2}-/.test(e) && e.slice(11) === `${slug}.md`));
+  return hit === undefined ? null : path.join(planDir, hit);
+};
+
+/**
+ * The `spike` answer line and exit code for one plan file.
+ *
+ * @param store - the plan store that reads the file.
+ * @param file - the plan file, absolute or relative to the repository root.
+ * @returns the line to print and the exit code: 0 licensed, 1 unlicensed, 2 unaskable.
+ */
+export const spikeAnswerOf = async (store: PlanStore, file: string): Promise<{ line: string; code: number }> => {
+  const read = await store.readPlan(file);
+  if (!read.ok || read.value.format === 'none') return { line: 'unaskable plan-unreadable', code: 2 };
+  const date = read.value.spikeApprovedRaw.split(',')[0]?.trim() || '-';
+  const answer = licensedSpike(read.value.spikeApprovedRaw, read.value.slices);
+  return answer.licensed
+    ? { line: `licensed ${answer.branch} ${date}`, code: 0 }
+    : { line: `unlicensed ${answer.reason} ${date}`, code: 1 };
+};
+
+/** The number of weeks `metrics` prints when `--weeks` is not given. */
+export const METRICS_DEFAULT_WEEKS = 8;
+
+/**
+ * The week count `metrics` was asked for.
+ *
+ * @param args - the arguments after `metrics`.
+ * @returns the count, or null where the arguments are not `[]` or `--weeks <1-9999>`.
+ */
+export const metricsWeeksArg = (args: readonly string[]): number | null => {
+  if (args.length === 0) return METRICS_DEFAULT_WEEKS;
+  if (args.length === 2 && args[0] === '--weeks' && /^[1-9]\d{0,3}$/.test(args[1])) return Number(args[1]);
+  return null;
+};
+
+/**
+ * The transition records of every plan file directly in the plan directory on
+ * `origin/<default branch>`, read in one listing and one batch read.
+ *
+ * @param refs - the repository's refs port.
+ * @param planDir - the configured plan directory, relative to the root.
+ * @returns the records, or null where the default branch or its plan directory cannot be read.
+ */
+export const defaultBranchPlans = async (refs: Refs, planDir: string): Promise<PlanTransitions[] | null> => {
+  const branch = await refs.defaultBranch();
+  if (!branch.ok || branch.value.trim() === '') return null;
+  const listed = await refs.listBlobs(`origin/${branch.value.trim()}`, planDir);
+  if (!listed.ok) return null;
+  const files = listed.value.filter(
+    (blob) => (blob.mode === '100644' || blob.mode === '100755') && path.posix.dirname(blob.path) === planDir && blob.path.endsWith('.md'),
+  );
+  if (files.length === 0) return [];
+  const read = await refs.readBlobs(files.map((blob) => blob.sha));
+  if (!read.ok) return null;
+  return files.flatMap((blob) => {
+    const text = read.value.get(blob.sha);
+    return text === undefined ? [] : [planTransitionsOf(text)];
+  });
+};
+
+/**
+ * The `mergedAt` of every MERGED row in this repository's PR index.
+ *
+ * The connector is the git host's backend word, which `plot-host.sh backend`
+ * reads from config and the remote URL without a network call.
+ *
+ * @param host - the git host port, asked only for its backend word.
+ * @param repoRoot - the checkout whose common git dir holds the index.
+ * @returns the timestamps, or null where the backend, the file or its version cannot be read.
+ */
+export const indexMergedAt = async (host: Host, repoRoot: string): Promise<string[] | null> => {
+  const backend = await host.backend();
+  if (!backend.ok) return null;
+  const held = await prIndexFile({ cwd: repoRoot }).read(backend.value);
+  if (!held.ok || held.value === null) return null;
+  return held.value.rows.flatMap((row) => (row.state === 'MERGED' && row.mergedAt !== undefined ? [row.mergedAt] : []));
+};
+
 /** Everything the entry point needs, assembled from the environment. */
 export interface EntryContext {
   opts: BuildBoardOptions;
@@ -107,9 +236,12 @@ export interface EntryContext {
  * @returns the estate options and the configured plan directory
  */
 export const contextFrom = (here: string): EntryContext => {
+  const repoRoot = process.env.PLOT_REPO_ROOT ?? process.cwd();
   const opts: BuildBoardOptions = {
-    repoRoot: process.env.PLOT_REPO_ROOT ?? process.cwd(),
+    repoRoot,
     scriptsDir: scriptsDirFor(here),
+    // The four state files live under the main checkout, also from a linked worktree.
+    stateHome: stateHomeAtSync(repoRoot),
   };
   return { opts, planDir: planDirFor(opts) };
 };
@@ -201,6 +333,43 @@ export const run = async (
     );
   }
 
+  if (argv[0] === 'release-finish') {
+    // A PERSON'S COMMAND, refused unattended before it reads anything. It books
+    // plan records and a sprint close in one revertible commit, so it carries no
+    // passkey assertion.
+    if (process.env.PLOT_UNATTENDED === '1') {
+      process.stderr.write('plot-ask: release-finish: unattended: a release finish needs a person; PLOT_UNATTENDED=1 is set, so nothing is read or written.\n');
+      return 1;
+    }
+    const [, version] = argv;
+    if (!version || argv.length > 2 || releaseVersionArg(version) === null) {
+      process.stderr.write('usage: plot-ask.mjs release-finish <version>\n');
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const outcome = await finishReleaseVersion(
+      versionFinishContextFor(opts),
+      version,
+      (s) => write(s),
+      (s) => process.stderr.write(s),
+    );
+    return finishExitCode(outcome);
+  }
+
+  if (argv[0] === 'release-hold' || argv[0] === 'release-hold-lift') {
+    const [act, sha, flag, name] = argv;
+    const whoOk = argv.length === 2 || (argv.length === 4 && flag === '--who' && name !== undefined && name !== '');
+    if (!sha || !/^[0-9a-f]{7,40}$/i.test(sha) || !whoOk) {
+      process.stderr.write(`usage: plot-ask.mjs ${act} <sha> [--who <name>]\n`);
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const ports = await releaseHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(name));
+    const result = act === 'release-hold' ? await releaseHoldAt(ports, sha) : await releaseHoldLiftAt(ports, sha);
+    write(`${JSON.stringify(result)}\n`);
+    return result.ok ? 0 : 1;
+  }
+
   if (argv[0] === 'repair-pr') {
     const [, pr] = argv;
     if (!pr || !/^[0-9]+$/.test(pr) || argv.length > 2) {
@@ -210,20 +379,56 @@ export const run = async (
     const { opts } = contextFrom(here);
     // The real estate, as for `merge`: the record names a PR that `merge` admits on the real host.
     const estate = realEstate(opts);
+    const home = stateHomeFor(opts);
     const result = await nameRepairPrAt(
       {
         host: estate.host,
         refs: estate.refs,
         defaultBranch: estate.defaultBranch,
-        repair: repairRecordFile(opts.repoRoot),
-        baseBranch: (base) => baseBranchFile(opts.repoRoot, base),
-        baseRepair: (base) => baseRepairFile(opts.repoRoot, base),
+        repair: repairRecordIn(home),
+        baseBranch: (base) => baseBranchIn(home, base),
+        baseRepair: (base) => baseRepairIn(home, base),
+        stateHome: stateHomeReadOf(home),
         caller: callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }),
       },
       Number(pr),
     );
     write(`${JSON.stringify(result)}\n`);
     return result.named ? 0 : 1;
+  }
+
+  if (argv[0] === 'metrics') {
+    const weeks = metricsWeeksArg(argv.slice(1));
+    if (weeks === null) {
+      process.stderr.write('usage: plot-ask.mjs metrics [--weeks N]\n');
+      return 2;
+    }
+    const { opts, planDir } = contextFrom(here);
+    const plans = await defaultBranchPlans(refsFor(opts), planDir);
+    if (plans === null) {
+      write('unaskable plans-unread\n');
+      return 2;
+    }
+    const merged = await indexMergedAt(hostFor(opts), opts.repoRoot);
+    for (const line of deliveryMetricsLines(deliveryMetrics(plans, merged, lastIsoWeeks(Date.now(), weeks)))) write(`${line}\n`);
+    return 0;
+  }
+
+  if (argv[0] === 'spike') {
+    const [, slug, given] = argv;
+    if (!slug || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(slug) || argv.length > 3) {
+      process.stderr.write('usage: plot-ask.mjs spike <slug> [<plan-file>]\n');
+      return 2;
+    }
+    const { opts, planDir } = contextFrom(here);
+    const file = given ?? planFileOfSlug(opts.repoRoot, planDir, slug);
+    if (file === null) {
+      write('unaskable plan-not-found\n');
+      return 2;
+    }
+    const { line, code } = await spikeAnswerOf(estateFromEnv(opts).planStore, file);
+    write(`${line}\n`);
+    return code;
   }
 
   if (argv[0] === 'spawner' && argv[1] === '--from-board') {
@@ -302,7 +507,8 @@ export const run = async (
     const driftText = drifted && record.ok && record.value ? bundleDriftText(record.value.bundlePath) : null;
     if (argv.includes('--lines')) {
       // The transport fleetd published with its heartbeat: in-process or shell, and why.
-      const beating = readFleetdHeartbeatSync(opts.repoRoot);
+      const home = stateHomeFor(opts);
+      const beating = 'home' in home ? readFleetdHeartbeatSync(home.home) : null;
       write(spawnerStatusLines(verdict, driftText) + hostTransportStatusLine(beating?.hostTransport) + trackerTransportStatusLine(beating?.trackerTransport));
       return 0;
     }
@@ -333,6 +539,21 @@ export const run = async (
     return 0;
   }
 
+  if (argv[0] === 'desk-quiet') {
+    // Seconds since each desk's newest live signal, for `plot-fleetctl.sh
+    // --status`: one line `<desk>\t<seconds>` per argument, in order, and an
+    // empty second field where the rule answers `null` or the read fails.
+    const { opts } = contextFrom(here);
+    const trees = treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
+    const desks = argv.slice(1);
+    const readings = await Promise.all(desks.map((desk) => trees.logQuietSeconds?.(desk)));
+    for (const [i, desk] of desks.entries()) {
+      const reading = readings[i];
+      write(`${desk}\t${reading?.ok && reading.value !== null ? reading.value : ''}\n`);
+    }
+    return 0;
+  }
+
   if (argv[0] === 'plangate') {
     // The dispatch phase and `Impl:` gate, read from the plan-meta record on
     // stdin. Exit 0 lets the fan-out go on; 1 prints the rule's detail and the
@@ -352,7 +573,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | plangate --slug <slug> --default-branch <main>\n',
+      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }

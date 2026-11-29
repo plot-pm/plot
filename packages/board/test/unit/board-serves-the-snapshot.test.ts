@@ -213,7 +213,7 @@ const fixture = async (beatAt = Date.now()) => {
   // A served board runs with `PLOT_REPO_ROOT` set (`plot-boardctl.sh`), which
   // answers the git directories without a `git rev-parse`.
   vi.stubEnv('PLOT_REPO_ROOT', dir);
-  await adapters.fleetdHeartbeatFile({ repoRoot: dir }).write(heartbeat(beatAt));
+  await adapters.fleetdHeartbeatIn(adapters.stateHomeAtSync(dir)).write(heartbeat(beatAt));
   return { dir, opts: { repoRoot: dir, scriptsDir: dir, config: quietConfig() } };
 };
 
@@ -249,7 +249,7 @@ describe('the board serves from fleetd snapshot', () => {
   // beside fleetd's own reads and saturated macOS's `syspolicyd` twice.
   it('spawns 0 processes in 12 beats with a live heartbeat and the channel in mismatch', async () => {
     const { dir, opts } = await fixture();
-    const written = await adapters.fleetStateFile({ repoRoot: dir }).write({
+    const written = await adapters.fleetStateIn(adapters.stateHomeAtSync(dir)).write({
       at: Date.now() - 2_000,
       pulse: {
         main: 'main',
@@ -300,7 +300,7 @@ describe('the board serves from fleetd snapshot', () => {
     const served = { ...opts, channelSnapshot: () => current(held) };
     await fleet.refresh(served, entry);
     expect(entry.viewSource).toBe('snapshot');
-    await adapters.fleetdHeartbeatFile({ repoRoot: dir }).write(heartbeat(Date.now() - 600_000));
+    await adapters.fleetdHeartbeatIn(adapters.stateHomeAtSync(dir)).write(heartbeat(Date.now() - 600_000));
     await fleet.refresh(served, entry);
     expect(entry.viewSource).toBe('own');
     // The own scan reads the fixture's refs from files, so it may start no process.
@@ -386,7 +386,7 @@ describe('the PR beat on snapshot, with an issue index to serve', () => {
         // A minute per beat: past the identity reading's 60 s TTL, with the
         // heartbeat and the snapshot still live.
         now.mockReturnValue(start + i * 61_000);
-        await adapters.fleetdHeartbeatFile({ repoRoot: dir }).write(heartbeat(start + i * 61_000));
+        await adapters.fleetdHeartbeatIn(adapters.stateHomeAtSync(dir)).write(heartbeat(start + i * 61_000));
         await fleet.maybeRefreshPrs(served, entry);
       }
     } finally {
@@ -443,6 +443,41 @@ describe('the PR beat on held, with an issue index to serve', () => {
     expect(entry.issues.map((issue) => issue.number)).toEqual(['4']);
     expect(entry.waiting?.source).toEqual({ service: 'github', match: 'host-login' });
     expect(entry.waiting?.tickets.map((ticket) => [ticket.number, ticket.planned === true]).sort()).toEqual([['3', true], ['4', false]]);
+  });
+
+  // #3551's order: the first render fills `planMetas`, the held PR beat reads
+  // the index over it, and the second render serves the result. No test sets
+  // `planMetas` by hand here, since a hand-set value passes with the bug present.
+  // The render starts processes (`git`, `plot-plan-meta.sh`), so no spawn count
+  // is asserted on this path.
+  it('serves the unplanned index row on the render after the first render and a held PR beat', async () => {
+    const { served: heldServed } = await heldFixture();
+    const dir = heldServed.repoRoot;
+    // The fixture's repo has no `origin/main`, so `planMetasAtDefault` takes the
+    // working-tree fallback (`planMetasFromWorkingTree`) and reads this file.
+    fs.mkdirSync(path.join(dir, 'docs/plans'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'docs/plans/2026-01-01-x.md'),
+      '# X\n\n## Status\n\n- **State:** Approved\n- **Type:** feature\n- **Issue:** #3\n\n## Slices\n\n### One\n\n- `feature/x` - x\n',
+    );
+    const scriptsDir = path.resolve(__dirname, '../../../../skills/plot/scripts');
+    const served = {
+      ...heldServed,
+      scriptsDir,
+      config: { ...adapters.scriptsShell({ repoRoot: dir, scriptDir: scriptsDir }), ...quietConfig() } as Scripts,
+    };
+    const entry = fleet.ensureCache(served);
+    entry.clients = 1;
+    entry.backend = 'github';
+    expect(entry.planMetas).toBeNull();
+    await fleet.buildFleet(served);
+    expect(entry.planMetas).not.toBeNull();
+    await fleet.maybeRefreshPrs(served, entry);
+    const view = await fleet.buildFleet(served);
+    expect(entry.viewSource).toBe('held');
+    expect(view.issueAnswer).toBe('answered');
+    expect(view.issueError).toBeNull();
+    expect(view.issues.map((issue) => issue.number)).toEqual(['4']);
   });
 
   it('answers failed and calls no row unplanned where no plan read has answered, and spawns 0 processes', async () => {
@@ -512,6 +547,55 @@ describe('the PR schedule on snapshot', () => {
     await fleet.maybeRefreshPrs(served, entry);
     expect(entry.prNextScheduled).toBe(false);
     expect(fleet.prOverdueSecondsFor(entry, Date.now())).toBeNull();
+  });
+
+  // MEASURED 2026-11-25: the snapshot's PR reading kept a `readAt` of 10:00
+  // because no row changed after it, while fleetd's reader answered at 13:57;
+  // the board showed "PR data 239 min old".
+  const withPrs = (prs: RepoSnapshot['readings']['prs']): HeldSnapshot => {
+    const snapshot = snapshotTitled('X', 1);
+    return { epoch: 'e1', snapshot: { ...snapshot, readings: { ...snapshot.readings, prs } } };
+  };
+  const ROWS = [{ number: 7, head: 'feature/x', state: 'OPEN' as const, draft: false, checks: 'green', review: '', url: 'u7' }];
+
+  it('counts the PR age from the reader\'s last answer where the rows did not change', async () => {
+    const { dir, opts } = await fixture();
+    vi.stubEnv('PLOT_PR_INDEX_HOME', path.join(dir, 'pr-index'));
+    const now = Date.now();
+    const rowsChanged = now - 4 * 3_600_000;
+    const lastAnswer = now - 180_000;
+    const held = withPrs({ state: 'read', readAt: rowsChanged, value: ROWS });
+    const served = { ...opts, channelSnapshot: () => current(held) };
+    const lock = adapters.readerLockFile({ cwd: dir });
+    expect((await lock.writeReaderState('github', { ...state(now + 300_000), prAt: lastAnswer })).ok).toBe(true);
+    const entry = fleet.freshCacheEntry();
+    entry.clients = 1;
+    entry.backend = 'github';
+    fleet.installSnapshotView(entry, held, now);
+    expect(entry.prAt).toBe(rowsChanged);
+    await fleet.maybeRefreshPrs(served, entry);
+    expect(entry.prAt).toBe(lastAnswer);
+    // A later install of the same snapshot keeps the age of the last answer.
+    fleet.installSnapshotView(entry, held, now);
+    expect(entry.prAt).toBe(lastAnswer);
+  });
+
+  it('keeps the age growing while the snapshot\'s PR reading is failed', async () => {
+    const { dir, opts } = await fixture();
+    vi.stubEnv('PLOT_PR_INDEX_HOME', path.join(dir, 'pr-index'));
+    const now = Date.now();
+    const lastAnswer = now - 3_600_000;
+    const lock = adapters.readerLockFile({ cwd: dir });
+    expect((await lock.writeReaderState('github', { ...state(now + 300_000), prError: 'HTTP 502', prAt: lastAnswer })).ok).toBe(true);
+    const entry = fleet.freshCacheEntry();
+    entry.clients = 1;
+    entry.backend = 'github';
+    fleet.installSnapshotView(entry, withPrs({ state: 'read', readAt: lastAnswer, value: ROWS }), now);
+    const failed = withPrs({ state: 'failed', readAt: now - 60_000, reason: 'HTTP 502' });
+    await fleet.maybeRefreshPrs({ ...opts, channelSnapshot: () => current(failed) }, entry);
+    fleet.installSnapshotView(entry, failed, now);
+    expect(entry.prAt).toBe(lastAnswer);
+    expect(entry.prError).toBe('HTTP 502');
   });
 });
 

@@ -1,4 +1,5 @@
 import type { Ownership } from './ownership.js';
+import type { ReleaseUnbooked } from './release-unbooked.js';
 
 /**
  * The sections of the Delivery tab, top to bottom, and the groups inside the
@@ -72,12 +73,16 @@ export interface WorkItemReading {
   heldBy?: Exclude<DeliveryGate, 'person' | 'ci' | 'review'>;
   /** The slice an earlier slice must finish first. */
   waitsOn?: string;
+  /** The slice's brief must be written before anyone can start it. Set only where true; absent where nobody read it. */
+  needsBrief?: boolean;
   /** A ticket that a plan names: the plan places it, so no section of its own holds it. */
   planned?: boolean;
   /** A ticket's planned release versions: `[]` where the tracker was asked and named none, absent where it was not asked. */
   releases?: readonly string[];
   /** What was measured to decide whether a PR or branch is loose; absent where nobody asked. */
   loose?: LooseReading;
+  /** A merged release that still owes bookings: set only on a `release` item, absent where nobody read it. */
+  unbooked?: ReleaseUnbooked;
 }
 
 /**
@@ -146,7 +151,8 @@ export type YouReason =
   | 'merge-conflict'
   | 'person-comment'
   | 'agent-died'
-  | 'loose';
+  | 'loose'
+  | 'unbooked';
 
 export type ItemPlacement =
   | { id: string; kind: ItemKind; section: 'you'; group: YouGroup; marker: YouMarker; reason: YouReason; agents: string[] }
@@ -221,6 +227,7 @@ const YOU_GROUP_OF: Record<YouReason, YouGroup> = {
   'person-comment': 'blocks-delivery',
   'agent-died': 'blocks-delivery',
   loose: 'unblock',
+  unbooked: 'unblock',
 };
 
 const YOU_CASES = Object.fromEntries(
@@ -236,7 +243,7 @@ const YOU_CASES = Object.fromEntries(
  */
 export const youCaseOf = (reason: YouReason): YouCase => YOU_CASES[reason];
 
-const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'agent-died', 'loose'];
+const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'agent-died', 'loose', 'unbooked'];
 
 /**
  * Whether a reason names an item the fleet cannot take further alone.
@@ -245,7 +252,7 @@ const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'm
  * move with the fold of Review a result into Blocks delivery.
  *
  * @param reason - the reason an item sits under You.
- * @returns true for `blocked-marker`, `fleet-stuck`, `merge-conflict`, `agent-died` and `loose`.
+ * @returns true for `blocked-marker`, `fleet-stuck`, `merge-conflict`, `agent-died`, `loose` and `unbooked`.
  */
 export const isStuckReason = (reason: YouReason): boolean => STUCK_REASONS.includes(reason);
 
@@ -268,35 +275,63 @@ const looseOf = (item: WorkItemReading): 'loose' | 'not-loose' | 'unread' => {
   return 'loose';
 };
 
+/** One action of a loose item: whether its controller accepts the item, and the refusal in words where it does not. */
+export interface LooseAction {
+  enabled: boolean;
+  /** `claimed, release it first`, `carries work`, `open PR` or `unread claim`; `null` where the action is enabled. */
+  reason: string | null;
+}
+
 /** Which actions a loose item offers. */
 export interface LooseActions {
-  /** `loose-delete` accepts the item: a branch with work and no claim-only history, or a branch whose PR is closed. */
-  delete: boolean;
+  /** `loose-delete`: enabled for a branch with work and no claim-only history, or a branch whose PR is closed. */
+  delete: LooseAction;
   /**
-   * `release-claim` accepts the item: a branch that holds only its claim and no PR. `elsewhere` where this
+   * `release-claim`: enabled for a branch that holds only its claim and no PR. `where` is `elsewhere` where this
    * machine holds no worktree for the claim, so the claim belongs to another machine; `null` where release refuses.
    */
-  release: 'here' | 'elsewhere' | null;
+  release: LooseAction & { where: 'here' | 'elsewhere' | null };
 }
+
+/** The refusal words of a loose item's actions. */
+export const LOOSE_REFUSAL = {
+  claimed: 'claimed, release it first',
+  work: 'carries work',
+  openPr: 'open PR',
+  unread: 'unread claim',
+} as const;
+
+const refused = (reason: string): LooseAction => ({ enabled: false, reason });
+const accepted: LooseAction = { enabled: true, reason: null };
 
 /**
  * The actions a loose item offers, following the refusals of `loose-delete` and `release-claim`.
  *
  * `loose-delete` refuses `claimed` for a branch whose only commits are claim markers, and `release-claim`
  * refuses a branch that carries work, so a branch offers exactly one of the two. A branch whose claim
- * nobody read offers neither.
+ * nobody read offers neither, and names the unread claim as the reason.
  *
  * @param item - the item's kind and loose reading.
- * @returns Release for a claim-only branch, Delete for a branch with work or a closed PR, and neither for an
- *   open PR, an unread claim or an item with no loose reading.
+ * @returns both actions, each enabled or disabled with one reason word: Release for a claim-only branch,
+ *   Delete for a branch with work or a closed PR; `open PR` for an open PR, `unread claim` where the claim or the
+ *   loose reading was not read.
  */
 export const looseActions = (item: Pick<WorkItemReading, 'kind' | 'loose'>): LooseActions => {
-  const none: LooseActions = { delete: false, release: null };
-  if (item.loose === undefined) return none;
-  if (item.kind === 'pr') return item.loose.closed === true ? { delete: true, release: null } : none;
-  if (item.kind !== 'branch' || item.loose.claimOnly === undefined) return none;
-  if (item.loose.claimOnly) return { delete: false, release: item.loose.claimElsewhere === true ? 'elsewhere' : 'here' };
-  return { delete: true, release: null };
+  const unread: LooseActions = {
+    delete: refused(LOOSE_REFUSAL.unread),
+    release: { ...refused(LOOSE_REFUSAL.unread), where: null },
+  };
+  if (item.loose === undefined) return unread;
+  if (item.kind === 'pr') {
+    return item.loose.closed === true
+      ? { delete: accepted, release: { ...refused(LOOSE_REFUSAL.work), where: null } }
+      : { delete: refused(LOOSE_REFUSAL.openPr), release: { ...refused(LOOSE_REFUSAL.openPr), where: null } };
+  }
+  if (item.kind !== 'branch' || item.loose.claimOnly === undefined) return unread;
+  if (item.loose.claimOnly) {
+    return { delete: refused(LOOSE_REFUSAL.claimed), release: { ...accepted, where: item.loose.claimElsewhere === true ? 'elsewhere' : 'here' } };
+  }
+  return { delete: accepted, release: { ...refused(LOOSE_REFUSAL.work), where: null } };
 };
 
 /** Whether a Mine mode shows a ticket of this ownership; no other item asks it. */
@@ -318,6 +353,7 @@ export const youCaseOfItem = (
   live: number,
   stopped: number,
 ): YouCase | null => {
+  if (item.kind === 'release' && item.unbooked !== undefined) return YOU_CASES['unbooked'];
   if (item.phase === 'draft' || item.phase === 'design') return YOU_CASES['draft-plan'];
   if (item.approvalOwed === 'plan') return YOU_CASES['plan-approval'];
   if (item.approvalOwed === 'spike') return YOU_CASES['spike-approval'];
@@ -432,7 +468,7 @@ export const placeDelivery = (readings: DeliveryReadings, input: DeliveryInput):
   const tickets: TicketPlacement[] = [];
   const releases: string[] = [];
   for (const item of readings.items) {
-    if (item.kind === 'release' || item.approvalOwed === 'release') {
+    if ((item.kind === 'release' || item.approvalOwed === 'release') && item.unbooked === undefined) {
       releases.push(item.id);
       continue;
     }
