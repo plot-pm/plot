@@ -7,6 +7,22 @@ export interface PasskeyRegistration {
   registeredAt?: string;
   /** The board's port, the one the passkey's origin `http://localhost:<port>` names. */
   port?: number;
+  /** The relying party id of the asked origin, `null` where that origin carries no passkey. */
+  rpId?: string | null;
+  /** The declared `https://` origins that carry a passkey of their own. */
+  origins?: string[];
+}
+
+/** A control's state: enabled, or disabled with the reason. */
+export interface PasskeyControl {
+  readonly state: 'enabled' | 'disabled';
+  readonly reason: string;
+}
+
+/** The button that issues an enrolment code for one declared origin. */
+export interface EnrolmentButton extends PasskeyControl {
+  /** The declared origin the code lets register. */
+  readonly origin: string;
 }
 
 /** What the settings view and the header gear show about passkey registration. */
@@ -19,8 +35,12 @@ export interface PasskeySettings {
   credential: string | null;
   /** Whether the gear carries its marker. */
   marker: boolean;
-  /** The notice shown in place of the controls, or `null` on `http://localhost:<port>`. */
+  /** The notice shown in place of the controls, or `null` on an origin that carries a passkey. */
   notice: string | null;
+  /** The enrolment code field beside the action, or `null` while no action is offered. */
+  code: PasskeyControl | null;
+  /** One button per declared origin that carries a passkey, issuing that origin's enrolment code. */
+  enrol: EnrolmentButton[];
 }
 
 const SHORT_ID = 12;
@@ -30,21 +50,33 @@ const SHORT_ID = 12;
  *
  * @param held - the server's answer, or `null` while the read has not finished or has failed.
  * @param origin - `location.origin`.
- * @returns the registration line, the action label, the shortened credential id, the gear marker and the notice.
+ * @returns the registration line, the action label, the shortened credential id, the gear marker, the notice,
+ * the enrolment code field and the enrolment buttons.
  * `null` answers a pending line, no action and no marker, because an unread answer is not an unregistered one.
- * An origin other than `http://localhost:<held.port>` answers {@link passkeyOriginReason}'s reason as the notice,
- * no action and no marker. Only `registered: false` sets the marker.
+ * An origin other than `http://localhost:<held.port>` and `held.origins` answers {@link passkeyOriginReason}'s
+ * reason as the notice, no action and no marker. Only `registered: false` sets the marker.
+ * On a declared origin the code field is enabled and every enrolment button is disabled, because only
+ * `http://localhost:<port>` issues a code; on `http://localhost:<port>` the reverse holds.
  * A credential id longer than 12 characters is cut to its first 12 followed by `…`.
  * `registeredAt` is shown in the reader's local time; a value that does not parse is shown as given.
  */
 export const passkeySettings = (held: PasskeyRegistration | null, origin: string): PasskeySettings => {
   if (held === null) {
-    return { line: 'Reading the registered passkey…', action: null, credential: null, marker: false, notice: null };
+    return { line: 'Reading the registered passkey…', action: null, credential: null, marker: false, notice: null, code: null, enrol: [] };
   }
-  const away = passkeyOriginReason(origin, held.port);
-  if (away !== null) return { line: '', action: null, credential: null, marker: false, notice: away };
+  const origins = held.origins ?? [];
+  const away = passkeyOriginReason(origin, held.port, origins);
+  if (away !== null) return { line: '', action: null, credential: null, marker: false, notice: away, code: null, enrol: [] };
+  const local = `http://localhost:${held.port}`;
+  const remote = origins.includes(origin);
+  const code: PasskeyControl = remote
+    ? { state: 'enabled', reason: `the single-use enrolment code issued on ${local} of the board's machine, valid 120 s` }
+    : { state: 'disabled', reason: `a registration on ${local} needs no enrolment code` };
+  const enrol = origins.map((o): EnrolmentButton => remote
+    ? { origin: o, state: 'disabled', reason: `only ${local} on the board's machine issues an enrolment code` }
+    : { origin: o, state: 'enabled', reason: `issues a single-use code, valid 120 s, that lets ${o} register its own passkey` });
   if (!held.registered) {
-    return { line: 'No passkey registered', action: 'Register', credential: null, marker: true, notice: null };
+    return { line: 'No passkey registered', action: 'Register', credential: null, marker: true, notice: null, code, enrol };
   }
   const id = held.credentialId ?? '';
   const at = held.registeredAt ? new Date(held.registeredAt) : null;
@@ -55,5 +87,7 @@ export const passkeySettings = (held: PasskeyRegistration | null, origin: string
     credential: id.length > SHORT_ID ? `${id.slice(0, SHORT_ID)}…` : id,
     marker: false,
     notice: null,
+    code,
+    enrol,
   };
 };

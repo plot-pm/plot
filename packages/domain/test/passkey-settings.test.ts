@@ -56,4 +56,21 @@ describe('passkeySettings', () => {
   it('reads an answer with no port as not local', () => {
     expect(passkeySettings({ registered: false }, LOCAL).notice).toBe(passkeyOriginReason(LOCAL, undefined));
   });
+
+  describe('on a declared origin that carries a passkey', () => {
+    const TAILNET = 'https://zio.taile33394.ts.net';
+    const held = { registered: false, port: 4173, rpId: 'zio.taile33394.ts.net', origins: [TAILNET] };
+
+    it('offers Register with the code field enabled and every enrolment button disabled', () => {
+      const s = passkeySettings(held, TAILNET);
+      expect(s).toMatchObject({ notice: null, action: 'Register', marker: true, code: { state: 'enabled' } });
+      expect(s.enrol).toEqual([{ origin: TAILNET, state: 'disabled', reason: expect.stringContaining('http://localhost:4173') }]);
+    });
+
+    it('on http://localhost:<port> disables the code field and enables the enrolment button', () => {
+      const s = passkeySettings({ ...held, rpId: 'localhost' }, LOCAL);
+      expect(s.code).toEqual({ state: 'disabled', reason: expect.stringContaining('needs no enrolment code') });
+      expect(s.enrol).toEqual([{ origin: TAILNET, state: 'enabled', reason: expect.stringContaining(TAILNET) }]);
+    });
+  });
 });

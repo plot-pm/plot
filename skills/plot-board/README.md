@@ -165,6 +165,22 @@ Two routes reach a loopback board from another machine:
 
 **`tailscale funnel` must not front the board.** It publishes the address to the internet, and a request through it reaches the loopback port like any other proxied request, so anyone who finds the URL can claim branches, approve plans and start agents.
 
+## A passkey from another machine
+
+A release approval needs a passkey, and a passkey binds to the origin that registered it. The board keeps one credential per RP id in `.plot/state/passkey.json`, and each board keeps its own.
+
+Two routes register and use the `localhost` credential from another machine:
+
+- **On the board's machine**, open `http://localhost:<port>`.
+- **Through an SSH tunnel**, run `ssh -L <port>:localhost:<port> <machine>` and open `http://localhost:<port>`.
+
+A declared `https://` origin, for example `https://machine.tailnet.ts.net` from `tailscale serve`, holds a credential of its own, with the origin's host as its RP id. To register it:
+
+1. On the board's machine, open Settings at `http://localhost:<port>` and press *Issue an enrolment code* for the origin. With no browser there, run `curl -X POST -H 'Origin: http://localhost:<port>' -d '{"origin":"https://machine.tailnet.ts.net"}' http://localhost:<port>/api/passkey/enrol`.
+2. Within 120 s, open Settings on the declared origin, enter the code, and register.
+
+The code works once, for the one origin it names. The enrol route answers only a request whose `Origin` is `http://localhost:<port>`, whose `Host` is `localhost:<port>`, and which carries no `X-Forwarded-*`, `Forwarded`, `Via` or `Tailscale-*` header. `tailscale serve` adds those headers to every request, and they are what keeps a tailnet client from issuing a code. A proxy that adds none of them must not front the board. An `http://` or IP origin keeps the `localhost` limit.
+
 ## Where the pidfile lives, and why there
 
 `.plot/state/board.pid` — machine-local and gitignored, for the same reason

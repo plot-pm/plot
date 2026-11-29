@@ -3,7 +3,13 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodePasskeyRecord, encodePasskeyRecord, type PasskeyRecord } from '../../entities/passkey.js';
+import {
+  decodePasskeyStore,
+  encodePasskeyStore,
+  PASSKEY_VERSION,
+  type PasskeyCredential,
+  type PasskeyStore,
+} from '../../entities/passkey.js';
 import type { Passkey, PasskeyAssertion, PasskeyExpected, PasskeyOutcome } from '../../ports/passkey.js';
 import { passkeyVerdict } from '../../rules/passkey-verdict.js';
 
@@ -14,7 +20,7 @@ export const passkeyPath = (repoRoot: string): string =>
 const b64 = (text: string): Buffer => Buffer.from(text, 'base64url');
 
 /** The signature check: ES256 over `authenticatorData ‖ sha256(clientDataJSON)` under an SPKI key. */
-const signatureHolds = (record: PasskeyRecord, assertion: PasskeyAssertion): boolean => {
+const signatureHolds = (record: PasskeyCredential, assertion: PasskeyAssertion): boolean => {
   try {
     const key = createPublicKey({ key: b64(record.publicKey), format: 'der', type: 'spki' });
     const signed = Buffer.concat([
@@ -28,8 +34,10 @@ const signatureHolds = (record: PasskeyRecord, assertion: PasskeyAssertion): boo
 };
 
 /**
- * Keeps the credential in `.plot/state/passkey.json` and verifies assertions
- * over `node:crypto`.
+ * Keeps the credentials in `.plot/state/passkey.json`, one per relying party id,
+ * and verifies assertions over `node:crypto`. Every write carries the current
+ * version; a first-format file is read as its `localhost` entry and rewritten
+ * on the next write.
  *
  * @param repoRoot - the repository the file belongs to.
  * @returns a `Passkey` over that one file.
@@ -37,22 +45,27 @@ const signatureHolds = (record: PasskeyRecord, assertion: PasskeyAssertion): boo
 export const passkeyFile = (repoRoot: string): Passkey => {
   const path = passkeyPath(repoRoot);
 
-  const read = async (): Promise<PortResult<PasskeyRecord | null>> => {
-    let text: string;
+  /** The file's text, `null` where it does not exist. */
+  const readText = async (): Promise<PortResult<string | null>> => {
     try {
-      text = await readFile(path, 'utf8');
+      return answered<string | null>(await readFile(path, 'utf8'));
     } catch (error) {
-      if ((error as { code?: string }).code === 'ENOENT') return answered(null);
-      return failed<PasskeyRecord | null>();
+      if ((error as { code?: string }).code === 'ENOENT') return answered<string | null>(null);
+      return failed<string | null>();
     }
-    return answered(decodePasskeyRecord(text));
   };
 
-  const write = async (record: PasskeyRecord): Promise<PortResult<void>> => {
+  const read = async (): Promise<PortResult<PasskeyStore | null>> => {
+    const text = await readText();
+    if (!text.ok) return failed();
+    return answered(text.value === null ? null : decodePasskeyStore(text.value));
+  };
+
+  const write = async (store: PasskeyStore): Promise<PortResult<void>> => {
     const temp = `${path}.${process.pid}.tmp`;
     try {
       await mkdir(dirname(path), { recursive: true });
-      await writeFile(temp, encodePasskeyRecord(record), { encoding: 'utf8', mode: 0o600 });
+      await writeFile(temp, encodePasskeyStore(store), { encoding: 'utf8', mode: 0o600 });
       await rename(temp, path);
       return answered(undefined);
     } catch {
@@ -60,30 +73,41 @@ export const passkeyFile = (repoRoot: string): Passkey => {
     }
   };
 
+  const withEntry = (store: PasskeyStore | null, rpId: string, credential: PasskeyCredential): PasskeyStore => ({
+    v: PASSKEY_VERSION,
+    credentials: { ...(store?.credentials ?? {}), [rpId]: credential },
+  });
+
   return {
     read,
-    register: async (record) => {
-      const held = await read();
-      if (!held.ok) return failed();
+    register: async (rpId, credential) => {
+      const text = await readText();
+      if (!text.ok) return failed();
+      const store = text.value === null ? null : decodePasskeyStore(text.value);
       // A file that exists and does not parse is not an absent store: refuse to overwrite it.
-      if (held.value !== null) return answered('exists' as const);
-      try {
-        await readFile(path, 'utf8');
-        return answered('exists' as const);
-      } catch (error) {
-        if ((error as { code?: string }).code !== 'ENOENT') return failed();
-      }
-      const wrote = await write(record);
+      if (text.value !== null && store === null) return answered('exists' as const);
+      if (store !== null && Object.hasOwn(store.credentials, rpId)) return answered('exists' as const);
+      const wrote = await write(withEntry(store, rpId, credential));
       return wrote.ok ? answered('registered' as const) : failed();
     },
-    replace: write,
+    replace: async (rpId, credential) => {
+      const held = await read();
+      if (!held.ok) return failed();
+      return write(withEntry(held.value, rpId, credential));
+    },
     verify: async (assertion: PasskeyAssertion, expected: PasskeyExpected): Promise<PortResult<PasskeyOutcome>> => {
       const held = await read();
       if (!held.ok) return failed();
-      const record = held.value;
-      if (record === null) return answered<PasskeyOutcome>({ kind: 'unregistered' });
-      if (assertion.credentialId !== record.credentialId) {
-        return answered<PasskeyOutcome>({ kind: 'refused', check: 'credential' });
+      const store = held.value;
+      if (store === null || !Object.hasOwn(store.credentials, expected.rpId)) {
+        return answered<PasskeyOutcome>({ kind: 'unregistered' });
+      }
+      const owner = Object.entries(store.credentials).find(([, c]) => c.credentialId === assertion.credentialId);
+      if (owner === undefined) return answered<PasskeyOutcome>({ kind: 'refused', check: 'credential' });
+      const [rpId, record] = owner;
+      // The credential's own entry names its RP id and origin; the request's must be the same.
+      if (rpId !== expected.rpId || (record.origin !== undefined && record.origin !== expected.origin)) {
+        return answered<PasskeyOutcome>({ kind: 'refused', check: 'origin' });
       }
       let client: { type?: unknown; challenge?: unknown; origin?: unknown };
       const authData = b64(assertion.authenticatorData);
@@ -109,13 +133,13 @@ export const passkeyFile = (repoRoot: string): Passkey => {
         {
           challenge: expected.challenge,
           origin: expected.origin,
-          rpIdHash: createHash('sha256').update(expected.rpId).digest('hex'),
+          rpIdHash: createHash('sha256').update(rpId).digest('hex'),
           storedSignCount: record.signCount,
         },
       );
       if (!verdict.ok) return answered<PasskeyOutcome>({ kind: 'refused', check: verdict.check });
       if (signCount > record.signCount) {
-        const wrote = await write({ ...record, signCount });
+        const wrote = await write(withEntry(store, rpId, { ...record, signCount }));
         if (!wrote.ok) return failed();
       }
       return answered<PasskeyOutcome>({ kind: 'verified', credentialId: record.credentialId });

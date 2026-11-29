@@ -112,15 +112,23 @@ export const releaseHoldRowLine = (hold: ReleasePersonHold): string | null =>
 /**
  * Why a passkey action cannot complete on the board's origin.
  *
- * The passkey verifies only on `http://localhost:<port>`, the board's own port on its own machine.
+ * The passkey verifies on `http://localhost:<port>`, the board's own port on its own machine, and on
+ * each declared `https://` origin that carries a passkey of its own (`passkeyOrigins`).
  *
  * @param origin - the origin the board page runs on, as `location.origin` reads it, or the request's
  * `Origin` header; absent reads as not local.
  * @param port - the board's port, as `GET /api/passkey` answers it; absent reads as not local.
- * @returns `null` where `origin` is `http://localhost:<port>`, else the reason. A read port names the
- * local board and an SSH tunnel to it; an unread port says so.
+ * @param origins - the declared origins that carry a passkey, as `GET /api/passkey` answers them;
+ * absent reads as none.
+ * @returns `null` where `origin` is `http://localhost:<port>` or one of `origins`, else the reason. A
+ * read port names the local board and an SSH tunnel to it; an unread port says so.
  */
-export const passkeyOriginReason = (origin: string | undefined, port: number | undefined): string | null => {
+export const passkeyOriginReason = (
+  origin: string | undefined,
+  port: number | undefined,
+  origins: readonly string[] = [],
+): string | null => {
+  if (origin !== undefined && origins.includes(origin)) return null;
   if (port === undefined || !Number.isInteger(port) || port < 1) {
     return 'the passkey works only on http://localhost:<port> of the board\'s machine, and the board has not answered its port yet';
   }
@@ -209,10 +217,16 @@ export const releaseHoldStatus = (view: ReleaseHoldView | null | undefined): Boa
  * @param origin - the board page's origin, as `location.origin` reads it.
  * @param view - the hold {@link releaseHoldView} answers, or `null` where the payload carries none.
  * @param port - the board's port, as `GET /api/passkey` answers it; absent reads as not local.
+ * @param origins - the declared origins that carry a passkey; absent reads as none.
  * @returns enabled, or disabled with the first unmet criterion's reason.
  */
-export const releaseHoldButton = (origin: string, view: ReleaseHoldView | null, port: number | undefined): HoldButton => {
-  const away = passkeyOriginReason(origin, port);
+export const releaseHoldButton = (
+  origin: string,
+  view: ReleaseHoldView | null,
+  port: number | undefined,
+  origins: readonly string[] = [],
+): HoldButton => {
+  const away = passkeyOriginReason(origin, port, origins);
   if (away !== null) return { state: 'disabled', reason: away };
   if (view === null) return { state: 'disabled', reason: 'the board has not read the release hold yet' };
   if (view.holdable === 'no-row') return { state: 'disabled', reason: 'no open release PR into the default branch' };

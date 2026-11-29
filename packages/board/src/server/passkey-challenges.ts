@@ -60,3 +60,10 @@ export const challengeStore = (now: () => number = Date.now): ChallengeStore => 
 
 /** The process's own store, used where a route is given none. */
 export const boardChallenges: ChallengeStore = challengeStore();
+
+/**
+ * The process's own enrolment codes, used where a route is given none. A code
+ * is a challenge bound to the one declared origin it lets register: single use,
+ * valid {@link CHALLENGE_TTL_MS}, lost on a restart.
+ */
+export const boardEnrolments: ChallengeStore = challengeStore();

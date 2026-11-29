@@ -221,7 +221,7 @@ export const releaseStatusLine = (
     .sort(byVersion);
   const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
-  const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port);
+  const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
   const button = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(slot, readingOf(slot), passkey);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;

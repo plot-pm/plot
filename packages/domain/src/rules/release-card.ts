@@ -251,7 +251,7 @@ export const releaseTodoEntries = (
 ): ReleaseTodoEntry[] =>
   cards.flatMap((c) => {
     if (c.rowId === null) return [];
-    const away = origin === undefined || held === null ? null : passkeyOriginReason(origin, held.port);
+    const away = origin === undefined || held === null ? null : passkeyOriginReason(origin, held.port, held.origins);
     const answer = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(c, prs[c.rowId] ?? null, held);
     return [{
       id: c.key,

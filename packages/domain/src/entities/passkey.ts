@@ -1,36 +1,65 @@
 import { z } from 'zod';
 
 /** The version word the passkey file carries. A literal, so another format fails the parse. */
-export const PASSKEY_VERSION = 1;
+export const PASSKEY_VERSION = 2;
+
+/** The version the one-credential file of the first format carried. */
+export const PASSKEY_VERSION_ONE = 1;
+
+/** The relying party id of the board's own origin, `http://localhost:<port>`. */
+export const LOCAL_RP_ID = 'localhost';
 
 /** The COSE algorithm id for ES256, the only algorithm a registration accepts. */
 export const COSE_ES256 = -7;
 
 /**
- * The one registered credential: the person's platform authenticator.
+ * One registered credential: a person's platform authenticator for one relying party id.
  *
  * `publicKey` is the SPKI DER the browser returns from
  * `AuthenticatorAttestationResponse.getPublicKey()`, base64url. `signCount` is
- * the last counter a verified assertion carried.
+ * the last counter a verified assertion carried. `origin` is the exact origin
+ * the credential was registered on; the `localhost` entry carries none, because
+ * its origin follows the board's port.
  */
-export const PasskeyRecordSchema = z
+export const PasskeyCredentialSchema = z
+  .object({
+    credentialId: z.string().min(1),
+    publicKey: z.string().min(1),
+    signCount: z.number().int().min(0),
+    registeredAt: z.string().min(1),
+    origin: z.string().min(1).optional(),
+  })
+  .strict();
+export type PasskeyCredential = z.infer<typeof PasskeyCredentialSchema>;
+
+/** The passkey file: one credential per relying party id. */
+export const PasskeyStoreSchema = z
   .object({
     v: z.literal(PASSKEY_VERSION),
+    credentials: z.record(z.string().min(1), PasskeyCredentialSchema),
+  })
+  .strict();
+export type PasskeyStore = z.infer<typeof PasskeyStoreSchema>;
+
+/** The first format: one record, the `localhost` credential. */
+const PasskeyRecordOneSchema = z
+  .object({
+    v: z.literal(PASSKEY_VERSION_ONE),
     credentialId: z.string().min(1),
     publicKey: z.string().min(1),
     signCount: z.number().int().min(0),
     registeredAt: z.string().min(1),
   })
   .strict();
-export type PasskeyRecord = z.infer<typeof PasskeyRecordSchema>;
 
 /**
  * Parses the passkey file's text.
  *
  * @param text - the file's contents.
- * @returns the record, or null where the text is empty, unparseable or another version.
+ * @returns the store; a first-format file reads as the store whose one entry is the `localhost`
+ * credential. `null` where the text is empty, unparseable or of a version this Plot does not know.
  */
-export const decodePasskeyRecord = (text: string): PasskeyRecord | null => {
+export const decodePasskeyStore = (text: string): PasskeyStore | null => {
   if (text.trim() === '') return null;
   let parsed: unknown;
   try {
@@ -38,15 +67,19 @@ export const decodePasskeyRecord = (text: string): PasskeyRecord | null => {
   } catch {
     return null;
   }
-  const result = PasskeyRecordSchema.safeParse(parsed);
-  return result.success ? result.data : null;
+  const current = PasskeyStoreSchema.safeParse(parsed);
+  if (current.success) return current.data;
+  const one = PasskeyRecordOneSchema.safeParse(parsed);
+  if (!one.success) return null;
+  const { v: _v, ...credential } = one.data;
+  return { v: PASSKEY_VERSION, credentials: { [LOCAL_RP_ID]: credential } };
 };
 
 /**
- * Renders a record as the text written to disk.
+ * Renders a store as the text written to disk.
  *
- * @param record - the record to render.
+ * @param store - the store to render.
  * @returns the file's contents, newline-terminated.
  */
-export const encodePasskeyRecord = (record: PasskeyRecord): string =>
-  `${JSON.stringify(record, null, 2)}\n`;
+export const encodePasskeyStore = (store: PasskeyStore): string =>
+  `${JSON.stringify(store, null, 2)}\n`;
