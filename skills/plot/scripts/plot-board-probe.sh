@@ -100,7 +100,7 @@ fi
 
 # `.nvmrc` is the one place a repository pins its major. `plot-fleetctl.sh`
 # reads the same file for the same reason — the two `engines` blocks say
-# `>=24`, which is a floor rather than a pin — and `null` is what a repository
+# `>=26`, which is a floor rather than a pin — and `null` is what a repository
 # pinning nothing reports, never a number invented here.
 #
 # READ BEFORE `git_root` IS RESOLVED, so it uses the repo root the same way:

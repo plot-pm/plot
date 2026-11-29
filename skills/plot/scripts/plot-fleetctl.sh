@@ -155,7 +155,7 @@ platform() { case "$(uname -s)" in
 }
 
 # The major PLOT pins. `.nvmrc` is the one place that says it; the two
-# `engines` blocks say `>=24`, which is a floor rather than the pin.
+# `engines` blocks say `>=26`, which is a floor rather than the pin.
 #
 # PLOT'S PIN, NOT THE CONSUMER'S. The unit runs Plot's bundle, so Plot's pin is
 # the one that decides whether the interpreter fits. Read from `$repo_root`,
