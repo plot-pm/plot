@@ -175,7 +175,7 @@ Waves follow the rule that a wave holds one branch. The page comes first because
 
 ### Config keys
 
-- `docs/plot-config-lists-every-key` — add the 30 missing keys to the header comment of `skills/plot/scripts/plot-config.sh` and correct its `CI` entry, comment lines only, with one changeset (`plot: patch`). Files: `skills/plot/scripts/plot-config.sh`, `.changeset/<name>.md`. This slice waits on the pull request that corrects two stale comments in the same file. <!-- waits: docs/config-comments-match-the-code -->
+- `docs/plot-config-lists-every-key` — add the 30 missing keys to the header comment of `skills/plot/scripts/plot-config.sh` and correct its `CI` entry, comment lines only, with one changeset (`plot: patch`). Files: `skills/plot/scripts/plot-config.sh`, `.changeset/<name>.md`. This slice waits on the pull request that corrects two stale comments in the same file. <!-- waits: docs/config-comments-match-the-code --> → #3789
 
 ### Manifesto
 
