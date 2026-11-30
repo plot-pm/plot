@@ -213,7 +213,7 @@ Plan mechanics:
 
 ### The links
 
-- `docs/readme-links-the-adoption-guide` <!-- waits: docs/automation-spectrum-page, docs/readme-describes-what-runs, docs/stale-self-description-corrections --> — link the guide from `README.md` "Start here" only, and add the guide's link to the "Next" section of `skills/plot/docs/quickstart.md`, below the first link, which goes to `docs/automation-spectrum.md`, with one changeset (`plot: patch`) for the quickstart
+- `docs/readme-links-the-adoption-guide` <!-- waits: docs/automation-spectrum-page, docs/readme-describes-what-runs, docs/stale-self-description-corrections --> — link the guide from `README.md` "Start here" only, and add the guide's link to the "Next" section of `skills/plot/docs/quickstart.md`, below the first link, which goes to `docs/automation-spectrum.md`, with one changeset (`plot: patch`) for the quickstart → #3788
 
 ### The second operator
 
