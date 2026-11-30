@@ -46,6 +46,8 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
 - [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
 - [x] [the-helper-contracts-fit-their-limit] The helper contracts fit their limit (#3778) <!-- pr: #3779, branch: infra/a-step-limit-covers-its-bound -->
+- [ ] [#3793](https://github.com/plot-pm/plot/issues/3793) --verify answers missing for a gate whose script does not exist
+- [ ] [#3794](https://github.com/plot-pm/plot/issues/3794) The worker prompt and skills name script paths an adopting repository has
 
 ### Could Have
 
@@ -65,6 +67,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 
+- 2026-11-30: added issues #3793 and #3794 as Should Haves, from the simulated second-operator run of the adoption guide.
 - 2026-11-29: Max Albrecht's five Shoulds (PRs 3631, 3633, 3634, 3635, 3637) have until Tuesday 2026-12-01; an item with no change by then moves to Deferred, so the sprint can close on 2026-12-11.
 - 2026-11-29: added issue #3778 as a Should Have: the 16-minute limit of the helper contract tests turned main and the release PR red with no failing test.
 - 2026-11-29: moved the five items of Max Albrecht (#3631, #3633, #3634, #3635, #3637) from Must to Should; all five are drafts with no change since 2026-11-21/23, so the release gate would refuse 2.39.0 on them.
