@@ -10,6 +10,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
+- **Rounds:** 1
 
 ## Changelog
 
@@ -37,16 +38,18 @@ Measured cause, from issue #3724:
 
 Two levers exist, and the plan keeps the one the measurement supports:
 
-1. **Fewer cancelled runs.** `.github/workflows/ci.yml` sets `cancel-in-progress` to false for a push, yet 5 of 8 runs ended cancelled. The first slice finds what cancels them (a second workflow, a `plot-push-main.sh` push that restarts the group, or a superseded run) and records the answer in this plan.
+1. **Fewer cancelled runs.** `.github/workflows/ci.yml:72-79` already explains the cancelled runs: a `main` push run shares the `main-push` group with `cancel-in-progress: false`, so one run runs, one waits, and a newer push cancels the waiting one. With a push every 10 minutes and a 20-minute run, most waiting runs are cancelled by design, and the comment rejects `cancel-in-progress: true` because a head would almost never conclude. This lever therefore changes only if fleetd pushes less often (`question-batch-pushes`); the measurement confirms the count and does not search for a cause.
 2. **A tip that counts as settled.** `settledPast` accepts a tip that trails the settled commit by bookkeeping paths only. The second slice measures which of fleetd's commits (delivery commits, bundle commits) fall outside `plotPaths`, and widens the rule only for commits whose paths cannot change what CI checks. A widened rule goes into the corpus tier with the shell's counterpart if one exists.
 
 The MANIFESTO checklist applies: the change reads recorded state (the settled reading and the path set) and adds no new host call to a decision.
 
 ### Open Questions
 
-- [ ] `[question-cancel-source]` What cancels the `CI` run on `main`: the concurrency group, a second workflow, or a push that re-triggers the run?
-- [ ] `[question-uncovered-commits]` Which of fleetd's commits fall outside `plotPaths`, so that `settledPast` refuses them?
-- [ ] `[question-person-retry]` Does a person's merge need the existing `Checks wait` bound for an `unknown` head to apply to a `pending` head whose runs end cancelled?
+- [x] `[question-cancel-source]` What cancels the `CI` run on `main`? — *answered round 1: the `main-push` concurrency group cancels the pending run by design (`ci.yml:72-79`)*
+- [ ] `[question-uncovered-commits]` Which of fleetd's commits fall outside `plotPaths`, so that `settledPast` refuses them? Answerable from `git log --name-only` over 2026-11-24/25 against `syncPathSet` plus the generated bundles.
+- [ ] `[question-refusing-clause]` Which `settledPast` clause, or which other `default-branch-unsettled` cause (`settled` not green, `settled` not advancing because every finished run was cancelled), was true for the 30 refusals on #3708? This choice decides the fix.
+- [ ] `[question-cap-reach]` Does `ANCESTOR_ASKS_MAX` of 5 cover the commits that pile up behind a 20-minute run, and what does a higher cap cost in host asks per refresh?
+- [ ] `[question-person-retry]` Does a person's merge need the existing `Checks wait` bound for an `unknown` head to apply to a `pending` head whose runs end cancelled? That bound covers an `unknown` head only because such a head has no run to wait for; extending it to `pending` reverses the hold that 2026-11-17 keeps against stacked code merges.
 - [ ] `[question-batch-pushes]` Does fleetd batch its delivery and bundle commits into one push per CI run? This lever needs a decision, because it changes when a plan shows as Delivered.
 - [ ] `[question-person-merge-plotpaths]` Does `plot-ask.mjs merge` pass `plotPaths` to `mergeAt`? `merge-ports.ts` does not name it, so a person's merge never gets the `settledPast` allowance that fleetd's merge arm gets (`auto-merge.ts:458,492`; `merge.ts:666-672`). — *Technical; panel round 1, cost lens, checked by the moderator*
 - [ ] `[question-cancel-premise]` `ci.yml:72-94` already sets `cancel-in-progress: false` in the `main-push` group, so a newer push cancels only the pending run, and commits `8f40afb6f` and `df73b7222` predate 2026-11-24. Does the plan's first lever still stand, and did the 2026-11-24 measurement come after `df73b7222`? — *Domain; panel round 1, estate, contradiction and deliverable lenses*
@@ -58,11 +61,11 @@ The MANIFESTO checklist applies: the change reads recorded state (the settled re
 
 ### Measurement
 
-- `feature/a-merge-into-main-waits-hours-measure` — Record the cancel source and the commits `settledPast` refuses, from the CI runs and the commit history of 2026-11-24/25 <!-- builds: a measurement table in this plan's Notes -->
+- `feature/a-merge-into-main-waits-hours-measure` — Record which `settledPast` clause refused each attempt, and the commits outside `plotPaths`, from the CI runs and the commit history of 2026-11-24/25, as a fixture file the fix slice replays <!-- builds: a fixture of the 2026-11-24 commits, paths and settled reading, plus a measurement table in this plan's Notes -->
 
 ### Implementation
 
-- `feature/a-merge-into-main-waits-hours-fix` — Apply the lever the measurement supports, with a test that replays the 2026-11-24 commit sequence and expects a settled tip within one CI run waits: 20 minutes
+- `feature/a-merge-into-main-waits-hours-fix` — Apply the lever the measurement supports, with a test that replays the fixture through `settledPast` and the merge decision and expects `default-branch-unsettled` to clear for a person's merge, where the unit test asserts the rule over commits and paths and not wall-clock time waits: 20 minutes
 
 ## Notes
 
@@ -75,5 +78,25 @@ Source: https://github.com/plot-pm/plot/issues/3724. The issue is the only link 
   "questionHistory": [],
   "deferredItems": [],
   "categoriesCovered": {}
+}
+END-CHALLENGE-THE-PLAN-METADATA -->
+
+<!-- CHALLENGE-THE-PLAN-METADATA
+{
+  "round": 1,
+  "questionHistory": [
+    {"q": "Panel round 1 (estate, contradiction, deliverable, cost): unanimous amend", "a": "see .plot/panels/a-merge-into-main-waits-hours/panel.md", "category": "technical"}
+  ],
+  "deferredItems": [
+    {"q": "question-refusing-clause", "category": "technical", "context": "Design"},
+    {"q": "question-cap-reach", "category": "nonFunctional", "context": "Design"}
+  ],
+  "categoriesCovered": {
+    "technical": {"stack": false, "architecture": true, "implementation": false},
+    "domain": false,
+    "ux": {"happyPath": false, "edgeCases": false, "errors": false, "accessibility": false},
+    "nonFunctional": {"security": false, "performance": false, "scalability": false},
+    "tradeOffs": true
+  }
 }
 END-CHALLENGE-THE-PLAN-METADATA -->

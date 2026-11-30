@@ -1,23 +1,25 @@
 # Panel: a-merge-into-main-waits-hours
 
-Siblings: 3 read, 0 unread (sprint fleet-runs-safely-alone; the plan is not a sprint member).
+Round 1, unattended, 2026-11-30. Four jurors (estate, contradiction, deliverable, cost). All four committed `amend`; the gate accepted every file. Siblings read: 3 active plans, the active sprint `fleet-runs-safely-alone` (does not name #3724), and `2026-11-17-main-merges-more-than-one-pr-per-ci-run`.
 
-Reconciliation: unanimous `amend` (estate, contradiction, deliverable, cost).
+## Reconciliation
 
-## What the four lenses share
+Unanimous `amend`. No juror held `reject`.
 
-- **The cancel source is already answered.** `ci.yml:72-94` puts push runs in one `main-push` group with `cancel-in-progress: false`. GitHub keeps one running and one pending run, and a newer push cancels the pending one. Commits `8f40afb6f` (2026-11-22) and `df73b7222` (2026-11-23) predate the 2026-11-24 window. `[question-cancel-source]` and the first lever rest on a wrong premise ("each push cancels the run in progress").
-- **Slice 2 names no lever**, and the Changelog is a placeholder. The plan cannot be approved as a deliverable.
-- **Two open questions are decisions, not unknowns**: `[question-person-retry]` contradicts CLAUDE.md (the `Checks wait` bound covers an `unknown` head and does not cover `pending`), and `[question-batch-pushes]` touches when a plan shows Delivered, which is a controller and `State:` gate matter.
+## What the jurors agree on
 
-## Finding only the Cost lens raised, checked by the moderator
+- `.github/workflows/ci.yml:72-79` already answers `question-cancel-source`: a `main` push run shares the `main-push` group with `cancel-in-progress: false`, and a newer push cancels the pending run by design. The comment rejects `true`. Lever 1 and the Measurement slice's first half re-ask a decided question.
+- `settledPast` (`packages/domain/src/rules/settled-past.ts:46-49`) also answers `false` for more than `ANCESTOR_ASKS_MAX` (5, `default-branch.ts:180`) commits past `settled`. The plan names only the path clause.
+- The Measurement slice ships a table in Notes only, and the Fix slice names no artifact.
 
-`plotPaths` is wired in `packages/fleet/src/shared/auto-merge.ts:458,492` (fleetd) and consumed at `packages/domain/src/workflows/merge.ts:666-672`. `packages/board/src/server/entry/merge-ports.ts`, the composition behind `plot-ask.mjs merge`, does not name it (grep over `packages/*/src`: only `merge.ts` and `auto-merge.ts`). A person's merge therefore never gets the `settledPast` allowance, which alone explains 30 refusals while fleetd merged inside windows. This is the likeliest cause and no other lens found it. Not run: no test and no CI data were pulled by any juror, so "5 of 8 cancelled" stays unverified.
+## Disagreements
+
+None in position. Emphasis differs: estate and cost name "which `settledPast` clause was false for the 30 refusals" as the missing fact; deliverable wants one slice with a fixture replay; contradiction wants the second lever as the main lever.
 
 ## Shared blind spot
 
-No juror fetched the CI runs or the commit list of 2026-11-24/25 (all read files and ran grep and git only). Every lens accepted that the measurement slice is the way to learn the cause, and none asked whether the cause is already in the code.
+No juror ran `gh` or `git log` against 2026-11-24/25. Every claim about the commit sequence, the paths and the `settled` reading is read from code and unchecked against the data. The plan's own measurement is equally unverified here.
 
-## Evidence by juror
+## Evidence kind
 
-All four read files and ran `grep`, `ls` and `git log`/`git show`. None ran tests or `gh`.
+All four jurors read the repository; none ran code.
