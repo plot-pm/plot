@@ -11,7 +11,7 @@
 - **Story:**
 - **Review:** pr
 - **Impl:** own branches
-- **Rounds:** 1
+- **Rounds:** 2
 
 ## Changelog
 
@@ -56,13 +56,20 @@ Proposed direction, to confirm during Design or at approval:
 - [ ] `[question-restart-claim]` The Changelog and the slice line say the board offers the restart action, and `restartOffered` already answers true for `failed` (`packages/domain/src/rules/restart-offer.ts:14`). Drop the claim or restate it as a test that the offer survives. — *Deliverable; all four lenses*
 - [ ] `[question-two-surfaces]` The crash note prints on the branch row's `failed` arm (`fleet.ts:5552`) and on the Fleet row through its fallback (`working-agents.ts:210`). Which surfaces does the slice cover, and how does the ending reach the `failed` arm, which reads none? — *Technical; all four lenses*
 - [ ] `[question-builds-marker]` The `builds: stoppedNote` marker names a symbol that does not exist. Name the function and the file it joins. — *Deliverable*
-- [ ] `[question-fleetctl-stop-ending]` Does `plot-fleetctl.sh --stop` write the same `stopped` / `operator` ending as `plot-dispatch --stop`? One juror read it from the script and nobody ran it. — *Domain; shared blind spot*
+- [x] `[question-fleetctl-stop-ending]` Does `plot-fleetctl.sh --stop` write the same `stopped` / `operator` ending as `plot-dispatch --stop`? — *Domain; answered round 2 from the scripts, not from a run: yes for a desk with a branch, because it calls `plot-dispatch.sh --stop` (`plot-dispatch.sh:1609`). A free agent with no branch gets a bare `kill` (`plot-fleetctl.sh:552`) and no ending, so it keeps the crash note; declare it out of scope or fix it.*
+- [ ] `[question-fleet-stop-restarts]` `plot-fleetctl.sh --start` restarts exactly the branches `--stop` recorded (`plot-fleetctl.sh:1234`, `:1361`), so a fleet-stopped desk needs no person while a `plot-dispatch --stop` desk does, and the ending cannot tell them apart. Which case does the section (`waiting-on-you` versus `quiet`) serve? — *Domain; round 2, estate and contradiction*
+- [ ] `[question-detail-names-script]` `detail` is `plot-dispatch --stop`, a script name, so `stopped by operator (plot-dispatch --stop)` reads as a person's act on a desk the fleet stopped. Word the note from `reason` and `actor` alone, or keep `detail`? — *Deliverable; round 2, contradiction*
+- [ ] `[question-ending-write-order]` The ending is written after `kill -TERM` and ends in `|| true` (`plot-dispatch.sh:1595`, `:1609`), so a board read can see `failed` with no ending. The crash note must stay for that case, and the slice needs a test for it. — *Technical; round 2, deliverable and cost*
+- [ ] `[question-ending-read-cost]` The board already reads the ending twice per tick per broken desk (`fleet.ts:8772`, `ended-desks.ts:38`). Join the record `withEndedDesks` parsed to the row and add no third read, or state the cost. — *Non-functional; round 2, cost*
+- [ ] `[question-slice-tests]` The slice names no test. Candidates: `packages/domain/test/ended-desk.test.ts` and `packages/board/test/unit/ended-desks.test.ts`. Name the cases: stopped ending, absent ending, unparseable ending, non-stop ending. — *Deliverable; round 2*
+- [ ] `[question-crash-note-reach]` With an open PR a SIGTERM exit reads as the task state, and with no exit file as `ended` (`plot-worker-state.sh:1352-1363`). The note only shows for a desk with no PR and a non-zero exit. State that reach in Motivation. — *Domain; round 2, estate*
 
 <!-- CHALLENGE-THE-PLAN-METADATA
 {
-  "round": 1,
+  "round": 2,
   "questionHistory": [
-    {"q": "Panel round (estate, contradiction, deliverable, cost): unanimous amend", "a": "see .plot/panels/the-board-reads-an-operator-stop/panel.md", "category": "technical"}
+    {"q": "Panel round (estate, contradiction, deliverable, cost): unanimous amend", "a": "see .plot/panels/the-board-reads-an-operator-stop/panel.md", "category": "technical"},
+    {"q": "Panel round 2 (estate, contradiction, deliverable, cost): unanimous amend", "a": "see .plot/panels/the-board-reads-an-operator-stop/r2-panel.md", "category": "technical"}
   ],
   "deferredItems": [
     {"q": "Restart claim already built?", "category": "deliverable", "context": "Changelog"},
