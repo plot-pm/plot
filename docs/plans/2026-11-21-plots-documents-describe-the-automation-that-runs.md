@@ -170,7 +170,7 @@ Waves follow the rule that a wave holds one branch. The page comes first because
 
 ### Self-description
 
-- `docs/stale-self-description-corrections` — correct `CLAUDE.md` (lines 555, 647, 688 and 788 on `2c7550d0b`, found by their text), regenerate `AGENTS.md`, correct `skills/plot/README.md:122-123`, and replace the install section of the quickstart, with one changeset (`plot: patch`). Files: `CLAUDE.md`, `AGENTS.md`, `skills/plot/README.md`, `skills/plot/docs/quickstart.md`, `.changeset/<name>.md`. This slice edits `CLAUDE.md` and `AGENTS.md`, so it waits on the pull request that adds the gate for the entries of the repository root. <!-- waits: infra/root-entries-are-allow-listed -->
+- `docs/stale-self-description-corrections` — correct `CLAUDE.md` (lines 555, 647, 688 and 788 on `2c7550d0b`, found by their text), regenerate `AGENTS.md`, correct `skills/plot/README.md:122-123`, and replace the install section of the quickstart, with one changeset (`plot: patch`). Files: `CLAUDE.md`, `AGENTS.md`, `skills/plot/README.md`, `skills/plot/docs/quickstart.md`, `.changeset/<name>.md`. This slice edits `CLAUDE.md` and `AGENTS.md`, so it waits on the pull request that adds the gate for the entries of the repository root. <!-- waits: infra/root-entries-are-allow-listed --> → #3786
 
 ### Config keys
 
