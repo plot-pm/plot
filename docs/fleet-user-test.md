@@ -1,5 +1,7 @@
 # Fleet user test — protocol
 
+> This protocol is dated 2026-08-14. Since then `/plot-pulse` took the report that `/plot-fleet` gave, `## Branches` became `## Slices`, and the plugin ships the fleet. Treat the commands in section 0 as the manual route, and read [`docs/automation-spectrum.md`](automation-spectrum.md) for what runs by itself.
+
 A guided first run of the parallel-agent fleet (`/plot-fleet`,
 `/plot-dispatch`, `/plot-merge-queue`) in a **real project**, before the
 release that ships them.
@@ -275,7 +277,7 @@ if they hurt more than expected:
 |---|---|
 | `Worker command` must be written by you | Plot hardcodes no agent tooling (Principle 5) |
 | Worktrees are not cleaned up automatically | Deleting directories is the kind of write this design avoids |
-| No merge automation | Merge authority stays with the human until the queue's ordering has proven itself |
+| No merge by a worker | Workers open a pull request and stop; the merge is a person's, or fleetd's merge arm ([`docs/automation-spectrum.md`](automation-spectrum.md)) |
 | Annotations must sit on the branch line | Parser contract; documented in the templates |
 | A stale claim gets no delete command | A slow worker and a dead one look identical; only you can tell |
 
