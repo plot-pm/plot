@@ -218,7 +218,7 @@ Plan mechanics:
 
 ### The second operator
 
-- `docs/adoption-guide-second-operator` — take the simulated run report of 2026-11-30 (a cold run by an agent in a sandbox, with no host, apps, ruleset, passkey or launchd), fold its findings into the guide, remove each open-question box that the run answered, keep the guide's "not yet run end to end by a second person" sentence, and add the dated run record to this plan's Notes. Done when the Notes hold that record: the date, each of the 14 steps marked passed, failed, dry-run or not run with its reason, the merged PR number of the run, and the count of `Open question:` boxes left in the guide.
+- `docs/adoption-guide-second-operator` — take the simulated run report of 2026-11-30 (a cold run by an agent in a sandbox, with no host, apps, ruleset, passkey or launchd), fold its findings into the guide, remove each open-question box that the run answered, keep the guide's "not yet run end to end by a second person" sentence, and add the dated run record to this plan's Notes. Done when the Notes hold that record: the date, each of the 14 steps marked passed, failed, dry-run or not run with its reason, the merged PR number of the run, and the count of `Open question:` boxes left in the guide. → #3792
 
 ### The person's run
 
