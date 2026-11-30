@@ -13,6 +13,7 @@
 - **Approved:** 2026-11-29, jwloka, plan-PR #3631 merged
 - **Started:** 2026-11-29, Jan Wloka, `docs/automation-spectrum-page`
 - **Started:** 2026-11-29, Jan Wloka, `docs/readme-describes-what-runs`
+- **Started:** 2026-11-30, Jan Wloka, `docs/stale-self-description-corrections`
 
 ## Changelog
 
