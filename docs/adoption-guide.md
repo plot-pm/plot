@@ -33,7 +33,11 @@ This tier is [Plot without a fleet](automation-spectrum.md#plot-without-a-fleet)
    /plugin install plot@plot-marketplace
    ```
 
-   Check: `/plugin` lists `plot`, and its version equals the latest release tag. The marketplace installs from the tag `vX.Y.Z`. An update between the release merge and the tag push fails with "Remote branch vX.Y.Z not found" and succeeds a minute later ([RELEASING.md](../RELEASING.md)).
+   Check: `/plugin` lists `plot`, and its version equals the latest release tag. The marketplace installs from the tag `vX.Y.Z`. An update between the release merge and the tag push fails with "Remote branch vX.Y.Z not found" and succeeds a minute later ([RELEASING.md](../RELEASING.md)). The installed copy sits at `~/.claude/plugins/marketplaces/plot-marketplace/`, the directory that `skills/plot/scripts/plot-board-probe.sh` searches. Its scripts are not on `PATH`, so the checks in steps 3, 6 and 10 name `plot-config.sh` through a shell variable:
+
+   ```
+   PLOT_SCRIPTS=~/.claude/plugins/marketplaces/plot-marketplace/skills/plot/scripts
+   ```
 
    Person: confirm the prompts.
 
@@ -45,7 +49,9 @@ This tier is [Plot without a fleet](automation-spectrum.md#plot-without-a-fleet)
    /plot-init
    ```
 
-   Check: the proof that `/plot-init` prints, `plot-config.sh get "Plan directory" "docs/plans/"`, echoes the configured value. `.plot/worker-prompt.sh` exists. `.claude/agents/` holds `reviewer.md`, `fixer.md`, `unblocker.md` and `main-repair.md`. The JSON that the role step prints lists no entry under `gaps`.
+   Do: commit the files that `/plot-init` wrote and push them to the default branch. The lifecycle commands of step 4 read `origin/<default>`, so an adoption that is not pushed breaks them.
+
+   Check: the proof that `/plot-init` prints, `$PLOT_SCRIPTS/plot-config.sh get "Plan directory" "docs/plans/"`, echoes the configured value. `.plot/worker-prompt.sh` exists. `.claude/agents/` holds `reviewer.md`, `fixer.md`, `unblocker.md` and `main-repair.md`. The JSON that the role step prints lists no entry under `gaps`.
 
    Person: confirm each proposal, answer the questions that the repository cannot answer, and accept or decline the offered `PreToolUse` gates.
 
@@ -59,6 +65,8 @@ This tier is [Plot without a fleet](automation-spectrum.md#plot-without-a-fleet)
    /plot-implement
    /plot-deliver
    ```
+
+   Two facts of the first plan are not in the template's defaults. Each branch of the plan sits under a `### <name>` heading under `## Slices`; `/plot-approve` refuses a branch under no slice heading and names the heading to add. An approval in the session (`Review: in-session`) needs the approver's handle in the `People` key, as `<handle> = <name>` pairs separated by `;`; `/plot-init` does not propose the key, and `/plot-approve` refuses a handle the key does not declare.
 
    Check: the plan file's state line reads Delivered, and `/plot` reports the plan as delivered.
 
@@ -102,7 +110,7 @@ This tier is [the fleet](automation-spectrum.md#the-fleet), and the operator run
    - **Availability.** On macOS the unit loads into the `gui/<uid>` domain, so it needs a logged-in session ([Keeping `plot-fleetd` alive](../skills/plot/units/README.md)). A machine that sleeps stops fleetd and the board until it wakes. The release approval in step 14 needs the board at `localhost`, or at a declared `https://` origin that holds its own passkey.
    - **Stop.** `/plot-fleet --stop` stops the fleet, and `Auto-dispatch` off stops new dispatches.
 
-   Check: `plot-config.sh get "Slice max tokens"` echoes the value the operator chose. The worker prompt says what the operator wants an agent to be told. Where the operator uses plugins that fleet agents must not start, the key `Agent settings` names a settings file that turns them off. The operator has chosen the user and the machine that run the fleet.
+   Check: `$PLOT_SCRIPTS/plot-config.sh get "Slice max tokens"` echoes the value the operator chose. The worker prompt says what the operator wants an agent to be told. Where the operator uses plugins that fleet agents must not start, the key `Agent settings` names a settings file that turns them off. The operator has chosen the user and the machine that run the fleet.
 
    Person: decide to accept bypass mode on this user and machine, and choose the spend cap. Nobody else can decide this.
 
@@ -149,6 +157,8 @@ Level 3 ends here. The fleet works, and a person reviews and merges every pull r
    /plot-sprint <slug> start
    ```
 
+   Before the commit, set the sprint file's `Start:` and `End:` lines to real dates, because the template ships `YYYY-MM-DD`. Also set its `Release:` line, which the template ships commented out: `/plot-sprint <slug> commit` refuses a sprint that names no release.
+
    Check: `docs/sprints/active/` holds exactly one file.
 
    Person: choose the scope. A commit named `sprint: scope change` moves it later. The sprint scopes the merge and the release. Review acts on every open pull request into the default branch, inside the sprint or not, and fleetd dispatches an approved plan outside the sprint as before ([What runs by itself](automation-spectrum.md#the-two-global-levers), "Scope").
@@ -173,7 +183,7 @@ Level 3 ends here. The fleet works, and a person reviews and merges every pull r
     /plot-fleet --restart
     ```
 
-    Check: after the restart, read the supervisor's log (macOS: `.plot/logs/fleetd.log` and `.plot/logs/fleetd.err`; Linux: `journalctl --user -u plot-fleetd`). No line `App key '…' is not usable` appears.
+    Check: after the restart, read the supervisor's log (macOS: `.plot/logs/fleetd.log` and `.plot/logs/fleetd.err`; Linux: `journalctl --user -u plot-fleetd`). No line `App key '…' is not usable` appears. This check does not prove the keys: a key file that holds no key can leave the log without that line, and only step 11 proves each key.
 
     Person: keep every key outside the repository.
 
