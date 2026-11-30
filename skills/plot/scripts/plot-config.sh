@@ -250,8 +250,9 @@
 #                       number = 800, the ceiling `bb` keeps. No client sends an
 #                       access token today, so a value above 800 has no effect.
 #   CI                  jenkins | github-actions | none — which CI system this
-#                       project uses. Recorded by /plot-board-setup; not yet
-#                       read by the board.
+#                       project uses. Recorded by /plot-board-setup. Read by
+#                       the board and by fleetd to choose the build connector
+#                       (packages/domain/src/adapters/build/build-resolve.ts).
 #   Default branch checks
 #                       comma-separated workflow names whose runs decide whether
 #                       the default branch is red (`CI, Lint`). Read by fleetd
@@ -289,6 +290,194 @@
 #                       it, as it overrides `Jenkins instance`. Absent: the
 #                       default branch reads the multibranch job like any
 #                       other branch, unchanged.
+# Fleet and station keys (each station's switch, default and Plot's own value
+# are mapped in docs/automation-spectrum.md; the defaults below are the ones
+# the readers named here fall back to):
+#   Auto-dispatch       true | anything else = off: fleetd starts agents on a
+#                       plan's eligible slices by itself. Default off
+#                       (`AUTO_DISPATCH_DEFAULT`). Read by
+#                       `defaultFleetSettings` in
+#                       packages/fleet/src/shared/fleet-settings-store.ts,
+#                       after the machine-local `.plot/state/fleet-controls.json`
+#                       the board's switch writes. See
+#                       docs/automation-spectrum.md row 3.
+#   Parallel agents     how many agents auto-dispatch keeps running at once, a
+#                       whole number of at least 1. Default 3
+#                       (`PARALLEL_AGENTS_DEFAULT`, fleet-settings-store.ts);
+#                       a value below 1 or not a whole number reads the
+#                       default. See docs/automation-spectrum.md row 3.
+#   Machine override    true | anything else = off: dispatch proceeds although
+#                       the machine reads `starved`. Default off
+#                       (`MACHINE_OVERRIDE_DEFAULT`, fleet-settings-store.ts).
+#                       See docs/automation-spectrum.md row 3.
+#   Auto-review         true | anything else = off: fleetd starts the reviewer
+#                       on a green PR head. Default off: an absent key reads as
+#                       off (`AUTO_REVIEW_SWITCH_KEY`, fleet-settings-store.ts;
+#                       `AUTO_REVIEW_KEY`, packages/fleet/src/shared/auto-review.ts),
+#                       and the arm answers `auto-review-off`. See
+#                       docs/automation-spectrum.md rows 6 and 12.
+#   Auto-verify         true | anything else = off: fleetd runs `Verify command`
+#                       on a Delivered plan. Default off (`AUTO_VERIFY_SWITCH_KEY`,
+#                       fleet-settings-store.ts; `AUTO_VERIFY_KEY`,
+#                       packages/fleet/src/shared/auto-verify.ts). See
+#                       docs/automation-spectrum.md row 11.
+#   Auto-design         true | anything else = off: fleetd runs `Design command`
+#                       to write a Design plan's spec. Default off
+#                       (`AUTO_DESIGN_SWITCH_KEY`, fleet-settings-store.ts;
+#                       `AUTO_DESIGN_KEY`, packages/fleet/src/shared/auto-design.ts).
+#                       See docs/automation-spectrum.md row 0.
+#   Review app          `<app id> [<key path>]`: the GitHub App that writes the
+#                       `plot/review` status. Read by `resolveApp` in
+#                       skills/plot/scripts/plot-github-app.mjs, for
+#                       plot-commit-status.mjs and plot-review-writer.mjs, and
+#                       by `APP_KEY_CONFIG_KEYS`
+#                       (packages/domain/src/rules/app-key-start-lines.ts).
+#                       Absent = no App: `plot-commit-status.mjs` refuses, and
+#                       the reading of `plot/review` is unchecked. See
+#                       docs/automation-spectrum.md row 6.
+#   Merger app          `<app id> [<key path>]`: the GitHub App fleetd's merge
+#                       arm merges as (`MERGER_APP_KEY`,
+#                       packages/fleet/src/shared/auto-merge.ts;
+#                       plot-merger-token.mjs). It must not name the `Writer app`
+#                       id. Absent = on GitHub the arm holds every PR as
+#                       `merger-app-missing`; on Bitbucket it holds nothing. See
+#                       docs/automation-spectrum.md row 8.
+#   Writer app          `<app id> [<key path>]`: the GitHub App a fleet push
+#                       runs as (plot-push-writer-app.mjs, through
+#                       `resolveApp`). Absent = the ambient identity pushes.
+#                       See docs/automation-spectrum.md row 8.
+#   Review required since
+#                       an ISO time: a PR merged after it with no passing
+#                       `plot/review` and no `review-bypass:` comment is
+#                       reported by plot-reconcile-scan.sh section 20a, through
+#                       board/plot-review-bypass.mjs. Report only, never a gate.
+#                       Absent = section 20a reports nothing. See
+#                       docs/automation-spectrum.md row 6.
+#   Checks wait         seconds a reading or a hold stays valid. The readers
+#                       disagree on the default: 1800 in the worker loop
+#                       (`configKey(worktree, 'Checks wait')`,
+#                       packages/fleet/src/server/entry/worker-loop.ts, which
+#                       `PLOT_CHECKS_WAIT_SECONDS` overrides), and 3600 in
+#                       fleetd (packages/fleet/src/shared/auto-merge.ts,
+#                       registryd-main.ts) and on the board (merge-ports.ts,
+#                       release-hold.ts). Plot's own repository sets 3600. See
+#                       docs/automation-spectrum.md, "Defaults on which
+#                       readers disagree".
+#   Correction budget   how many red builds the worker loop hands back to an
+#                       agent as a correction. Default 2 in the worker loop
+#                       (worker-loop.ts; `PLOT_CORRECTION_BUDGET` overrides)
+#                       and in fleetd (`CORRECTION_BUDGET_KEY`,
+#                       registryd-main.ts); a spent budget starts a fresh
+#                       session. See docs/automation-spectrum.md rows 4 and 5.
+#   Slice idle after    a duration (`2h`) after which fleetd records an open
+#                       slice PR as idle; `none` turns the rule off. Default
+#                       `2h` (`DEFAULT_SLICE_IDLE_AFTER`,
+#                       packages/domain/src/rules/slice-idle.ts), read by
+#                       `SLICE_IDLE_AFTER_KEY` in registryd-main.ts. See
+#                       docs/automation-spectrum.md, "Where a setting lives".
+#   Main repair bound   seconds the main-repair episode runs before it reverts
+#                       the breaking merge. Default 3600
+#                       (`MAIN_REPAIR_BOUND_DEFAULT_SECONDS`,
+#                       packages/domain/src/rules/default-branch.ts); a value
+#                       that is not a positive number reads the default. Read
+#                       by registryd-main.ts. See docs/automation-spectrum.md
+#                       row 9.
+#   Claim stale after   hours after which a claim with no work reads as stale.
+#                       Default 24 in plot-reconcile-scan.sh, auto-review.ts and
+#                       auto-fixer.ts; in fleetd a value that is not a positive
+#                       number makes no claim stale (`claimStaleMsOf`,
+#                       packages/domain/src/rules/fleet-scope.ts). See
+#                       docs/automation-spectrum.md, "Where a setting lives".
+#   Notify command      the command a fleetd `notify` write runs (a question
+#                       escalation, a release ready to approve). Absent or
+#                       empty = `notifierNone`, which sends nothing
+#                       (`NOTIFY_COMMAND_KEY`, `notifierFor`,
+#                       registryd-main.ts). See docs/automation-spectrum.md
+#                       row 12.
+#   Question escalation comma-separated ages of a `PLOT-BLOCKED` question at
+#                       which fleetd notifies; `none` turns notification off.
+#                       Default `15m, 1h, 4h` (`DEFAULT_QUESTION_ESCALATION`,
+#                       packages/domain/src/rules/question-escalation.ts), read
+#                       by `QUESTION_ESCALATION_KEY` in registryd-main.ts. See
+#                       docs/automation-spectrum.md, "Where the fleet hands
+#                       back to you".
+#   Release hold        auto | anything else = off: with `auto`, fleetd's merge
+#                       pass holds every other merge into the default branch
+#                       for at most `Checks wait` while the release PR head is
+#                       ready. Default off (`RELEASE_HOLD_KEY`, auto-merge.ts;
+#                       `releaseHoldModeOf`,
+#                       packages/domain/src/rules/release-hold.ts). See
+#                       docs/automation-spectrum.md row 12.
+#   Launched pid bound  seconds a launch with a stamped, live pid counts as
+#                       running in fleetd. Default 28800; a value that is not
+#                       a positive whole number reads the default
+#                       (`boundSecondsOfKey`,
+#                       packages/fleet/src/shared/fleet-run.ts, called from
+#                       registryd-main.ts). Not on docs/automation-spectrum.md:
+#                       it moves no station.
+# Agent-run commands the fleet or the board starts (each takes the prompt as
+# one argument; absent or `none` = the capability is not there):
+#   Design command      how fleetd runs a spec run for a Design plan under
+#                       `Auto-design` (`DESIGN_COMMAND_KEY`, auto-design.ts).
+#                       Absent = no spec run. See docs/automation-spectrum.md
+#                       row 0.
+#   Verify command      how fleetd runs a verify run for a Delivered plan under
+#                       `Auto-verify` (`VERIFY_COMMAND_KEY`, auto-verify.ts).
+#                       Absent = no verify run. See docs/automation-spectrum.md
+#                       row 11.
+#   Deliver command     an agent command fleetd's auto-deliver runs in place of
+#                       plot-deliver.sh (`DELIVER_COMMAND_KEY`,
+#                       packages/fleet/src/shared/auto-deliver.ts). Absent =
+#                       the script delivers. See docs/automation-spectrum.md
+#                       row 10.
+#   Implement command   how the board runs `/plot-implement <slug>`
+#                       (`IMPLEMENT_COMMAND_KEY`,
+#                       packages/fleet/src/shared/implement-run.ts;
+#                       packages/board/src/server/implement.ts). Absent = the
+#                       action refuses and names this key. See
+#                       docs/automation-spectrum.md, "Where a setting lives".
+#   Story command       how the board runs `/story-tracking`
+#                       (`STORY_COMMAND_KEY`, packages/board/src/server/story.ts).
+#                       Absent = the action refuses and names this key. See
+#                       docs/automation-spectrum.md, "Where a setting lives".
+# Local-check keys (read by plot-local-checks.mjs,
+# packages/board/src/server/entry/local-checks.ts; not on
+# docs/automation-spectrum.md):
+#   Local checks        `<glob> = <command>` pairs, separated by `;`, that
+#                       plot-local-checks.mjs prints for a changed path;
+#                       `{tests}` and `{changed}` expand to the selected files.
+#                       Absent = no configured command. `Local checks limit`
+#                       (default 20, `DEFAULT_LOCAL_CHECKS_LIMIT`,
+#                       packages/domain/src/rules/local-checks.ts) is the number
+#                       of test files above which a changed source is left to
+#                       CI.
+#   CI suites           `;`-separated commands CI runs; plot-local-checks.mjs
+#                       names them as CI's and CI's `select` job maps the
+#                       changed paths onto them. Absent = none named.
+# Board and layout keys (not on docs/automation-spectrum.md: they move no
+# station between a person and the fleet):
+#   Board port          the port plot-boardctl.sh starts the board on, a
+#                       number. Default 7777 (`DEFAULT_PORT`).
+#   Workflow phases     `<lane> = <plan states>` pairs, separated by `;`, that
+#                       map plan and story states onto the board's workflow
+#                       lanes (`declaredPhaseMap`, read in
+#                       packages/board/src/server/discovery-lanes.ts, board.ts
+#                       and fleet.ts). Absent = no declared lanes.
+#   People              `<handle> = <name>` pairs, separated by `;`, that the
+#                       board shows for a handle and that approve accepts as
+#                       `--who` (`PEOPLE_KEY`,
+#                       packages/board/src/server/server-info.ts;
+#                       packages/board/src/server/entry/approve.ts). Absent =
+#                       no declared handles.
+#   State branch        the branch or full ref (`plot/state`, `refs/plot/state`)
+#                       lifecycle writes are pushed at instead of the default
+#                       branch (`writeTarget`,
+#                       packages/domain/src/rules/write-target.ts; read by
+#                       plot-dispatch.sh and the board). Absent, empty or
+#                       blank = writes go to the default branch.
+#   Release directory   the directory the board reads release notes from.
+#                       Default `docs/releases/` (`DEFAULT_RELEASE_DIR`,
+#                       packages/domain/src/rules/state-sync.ts; board.ts).
 #
 # `Plan template` is a repo-root-relative path to the plan template /plot-idea
 # instantiates; when absent, /plot-idea falls back to the shipped template.

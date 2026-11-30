@@ -232,7 +232,6 @@ const keysReadByCode = () => {
 
 const PAGE_REASON_LAYOUT = 'a layout key of the repository; it moves no station between a person and the fleet';
 const PAGE_REASON_BOARD = 'a setting of the board or its hosting; it moves no station between a person and the fleet';
-const HEADER_REASON = 'documented by `docs/plot-config-lists-every-key`, a later slice of this plan';
 
 // A key the code reads that the page or the plot-config.sh header does not
 // name. `page` and `header` each carry the one-line reason for that half.
@@ -240,50 +239,26 @@ const EXCLUDED_KEYS = {
   'Active index': { page: PAGE_REASON_LAYOUT },
   'Board artifact': { page: PAGE_REASON_BOARD },
   'Board command': { page: PAGE_REASON_BOARD },
-  'Board port': { page: PAGE_REASON_BOARD, header: HEADER_REASON },
+  'Board port': { page: PAGE_REASON_BOARD },
   'Branch prefixes': { page: PAGE_REASON_LAYOUT },
   'Default branch job': { page: 'names the Jenkins job of the default branch; `CI` and `Default branch checks` are its station-level keys' },
   'Delivered index': { page: PAGE_REASON_LAYOUT },
   'Host rate limit': { page: 'a budget of host requests; it moves no station between a person and the fleet' },
   'Jenkins instance': { page: 'names the Jenkins instance that `CI: jenkins` reads; it moves no station' },
-  'Launched pid bound': {
-    page: 'how long fleetd trusts a launched pid as alive; it moves no station between a person and the fleet',
-    header: 'not named by the plan; reported to `docs/plot-config-lists-every-key` on 2026-11-29',
-  },
+  'Launched pid bound': { page: 'how long fleetd trusts a launched pid as alive; it moves no station between a person and the fleet' },
   'Main branch': { page: PAGE_REASON_LAYOUT },
-  People: { page: 'maps handles to names for the board; it moves no station', header: HEADER_REASON },
+  People: { page: 'maps handles to names for the board; it moves no station' },
   'Plan directory': { page: PAGE_REASON_LAYOUT },
-  'Release directory': { page: PAGE_REASON_LAYOUT, header: HEADER_REASON },
+  'Release directory': { page: PAGE_REASON_LAYOUT },
   'Sprint directory': { page: PAGE_REASON_LAYOUT },
-  'State branch': { page: PAGE_REASON_LAYOUT, header: HEADER_REASON },
+  'State branch': { page: PAGE_REASON_LAYOUT },
   'Story directory': { page: PAGE_REASON_LAYOUT },
   'Story index': { page: PAGE_REASON_LAYOUT },
   'Ticket prefixes': { page: 'names the tracker project keys; `Tracker` is its station-level key' },
   'Tracker released status': { page: 'a status word that the release writes to the tracker; it moves no station' },
   'Worker prompt template': { page: 'the prompt file of `Worker command`, which row 4 names; it moves no station' },
-  'Workflow phases': { page: 'maps plan states to board lanes; it moves no station', header: HEADER_REASON },
+  'Workflow phases': { page: 'maps plan states to board lanes; it moves no station' },
   'Worktree root': { page: PAGE_REASON_LAYOUT },
-  // The keys below are on the page; only the header half waits on the later slice.
-  'Auto-design': { header: HEADER_REASON },
-  'Auto-dispatch': { header: HEADER_REASON },
-  'Auto-review': { header: HEADER_REASON },
-  'Auto-verify': { header: HEADER_REASON },
-  'Checks wait': { header: HEADER_REASON },
-  'Claim stale after': { header: HEADER_REASON },
-  'Correction budget': { header: HEADER_REASON },
-  'Deliver command': { header: HEADER_REASON },
-  'Design command': { header: HEADER_REASON },
-  'Implement command': { header: HEADER_REASON },
-  'Machine override': { header: HEADER_REASON },
-  'Main repair bound': { header: HEADER_REASON },
-  'Notify command': { header: HEADER_REASON },
-  'Parallel agents': { header: HEADER_REASON },
-  'Question escalation': { header: HEADER_REASON },
-  'Release hold': { header: HEADER_REASON },
-  'Review required since': { header: HEADER_REASON },
-  'Slice idle after': { header: HEADER_REASON },
-  'Story command': { header: HEADER_REASON },
-  'Verify command': { header: HEADER_REASON },
 };
 
 const configHeader = () => {
