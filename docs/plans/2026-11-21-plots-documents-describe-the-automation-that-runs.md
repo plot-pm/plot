@@ -15,6 +15,7 @@
 - **Started:** 2026-11-29, Jan Wloka, `docs/readme-describes-what-runs`
 - **Started:** 2026-11-30, Jan Wloka, `docs/stale-self-description-corrections`
 - **Started:** 2026-11-30, Jan Wloka, `docs/plot-config-lists-every-key`
+- **Started:** 2026-11-30, Jan Wloka, `docs/manifesto-names-the-merge-arm`
 
 ## Changelog
 
