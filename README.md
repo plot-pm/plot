@@ -56,6 +56,8 @@ Your first plan:
 
 Optional, and worth it once several branches are in flight: `/plot-board-setup` adopts a local board that shows what is waiting on you, and `/plot-board --start` runs it. `/plot-fleet --start` brings up the supervisor and the agents it hands work to — a separate process from the board, with its own command.
 
+[From install to the first autonomous run](docs/adoption-guide.md) lists every step in the order a person performs them.
+
 **New to Plot?** [Intro to Using Plot](skills/plot/intro-to-using-plot.md) walks the whole lifecycle with real commands and output.
 
 ---

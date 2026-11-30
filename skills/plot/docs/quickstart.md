@@ -120,6 +120,7 @@ ln -s "$SKILLS_SRC/tracer-bullets" ~/.claude/skills/tracer-bullets  # recommende
 ## Next
 
 - Read [what can run by itself](../../../docs/automation-spectrum.md) before you let agents act without you
+- Follow [the adoption guide](../../../docs/adoption-guide.md) from install to the first autonomous run
 - Set up the board with `/plot-board-setup`
 - Read the lifecycle diagrams in `skills/plot/SKILL.md` for the full picture
 - See `skills/plot/SKILL.md > Troubleshooting` for common issues
