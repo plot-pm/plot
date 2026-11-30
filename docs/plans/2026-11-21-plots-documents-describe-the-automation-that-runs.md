@@ -180,7 +180,7 @@ Waves follow the rule that a wave holds one branch. The page comes first because
 
 ### Manifesto
 
-- `docs/manifesto-names-the-merge-arm` — the manifesto change, part 1, and part 2 where both maintainers approve it, and the README section "Why merging stays yours" (`README.md:138-148`) as listed under "What the stale lines become", with one changeset (`plot: patch`). Files: `skills/plot/MANIFESTO.md`, `README.md`, `.changeset/<name>.md`. **Condition: a recorded go from both maintainers before the slice starts** (`[question-manifesto-go]`).
+- `docs/manifesto-names-the-merge-arm` — the manifesto change, part 1, and part 2 where both maintainers approve it, and the README section "Why merging stays yours" (`README.md:138-148`) as listed under "What the stale lines become", with one changeset (`plot: patch`). Files: `skills/plot/MANIFESTO.md`, `README.md`, `.changeset/<name>.md`. **Condition: a recorded go from both maintainers before the slice starts** (`[question-manifesto-go]`). → #3790
 
 ## Acceptance
 
