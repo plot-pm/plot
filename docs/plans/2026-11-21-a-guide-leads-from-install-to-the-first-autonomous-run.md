@@ -14,6 +14,7 @@
 - **Started:** 2026-11-29, Jan Wloka, `docs/rollout-page-matches-the-ruleset`
 - **Started:** 2026-11-30, Jan Wloka, `docs/adoption-guide-page`
 - **Started:** 2026-11-30, Jan Wloka, `docs/readme-links-the-adoption-guide`
+- **Started:** 2026-11-30, Jan Wloka, `docs/adoption-guide-second-operator`
 
 ## Changelog
 
