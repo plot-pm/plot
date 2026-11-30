@@ -10,18 +10,17 @@ Get started with Plot in 5 minutes.
 
 ## 1. Install the Skills
 
-Symlink all Plot skills and the recommended sibling skill into your Claude Code skills directory:
+Install Plot as a Claude Code plugin. Run these commands in Claude Code:
 
-```bash
-SKILLS_SRC=/path/to/skills  # adjust to your clone location
+```
+/plugin marketplace add plot-pm/plot
+/plugin install plot@plot-marketplace
+```
 
-ln -s "$SKILLS_SRC/plot" ~/.claude/skills/plot
-ln -s "$SKILLS_SRC/plot-idea" ~/.claude/skills/plot-idea
-ln -s "$SKILLS_SRC/plot-approve" ~/.claude/skills/plot-approve
-ln -s "$SKILLS_SRC/plot-deliver" ~/.claude/skills/plot-deliver
-ln -s "$SKILLS_SRC/plot-release" ~/.claude/skills/plot-release
-ln -s "$SKILLS_SRC/plot-sprint" ~/.claude/skills/plot-sprint
-ln -s "$SKILLS_SRC/tracer-bullets" ~/.claude/skills/tracer-bullets  # recommended sibling
+Then adopt Plot in your repository. `/plot-init` probes the repository and proposes its Plot Config:
+
+```
+/plot-init
 ```
 
 ## 2. Configure Your Project
@@ -102,8 +101,26 @@ Organize work into time-boxed sprints with MoSCoW prioritization:
 
 Add plan-backed items (`[my-feature]`) and lightweight tasks to Must/Should/Could tiers. Commit, start, and close the sprint as the timebox progresses.
 
-## What's Next
+## Other ways to install
 
+Symlink all Plot skills and the recommended sibling skill into your Claude Code skills directory:
+
+```bash
+SKILLS_SRC=/path/to/skills  # adjust to your clone location
+
+ln -s "$SKILLS_SRC/plot" ~/.claude/skills/plot
+ln -s "$SKILLS_SRC/plot-idea" ~/.claude/skills/plot-idea
+ln -s "$SKILLS_SRC/plot-approve" ~/.claude/skills/plot-approve
+ln -s "$SKILLS_SRC/plot-deliver" ~/.claude/skills/plot-deliver
+ln -s "$SKILLS_SRC/plot-release" ~/.claude/skills/plot-release
+ln -s "$SKILLS_SRC/plot-sprint" ~/.claude/skills/plot-sprint
+ln -s "$SKILLS_SRC/tracer-bullets" ~/.claude/skills/tracer-bullets  # recommended sibling
+```
+
+## Next
+
+- Read [what can run by itself](../../../docs/automation-spectrum.md) before you let agents act without you
+- Set up the board with `/plot-board-setup`
 - Read the lifecycle diagrams in `skills/plot/SKILL.md` for the full picture
 - See `skills/plot/SKILL.md > Troubleshooting` for common issues
 - Check `skills/plot/SKILL.md > Flexibility` for natural language overrides

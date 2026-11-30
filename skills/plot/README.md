@@ -119,9 +119,8 @@ See [changelog.md](./changelog.md) for the complete evolution history (commit ha
 ## Known Gaps
 
 - Helper script paths are relative (`./scripts/`) — works when skill is installed via symlink but may need adjustment for other installation methods.
-- No automated test suite; validation is manual via end-to-end lifecycle testing.
 - No multi-repo support; plans and implementation must be in the same repository.
-- Completeness verification in `/plot-deliver` relies on LLM judgment of PR diffs against plan deliverables.
+- Completeness verification in `/plot-deliver` still relies on LLM judgment of pull request diffs; `/plot-deliver --verify` adds a panel verdict.
 
 ## Planned Improvements
 
