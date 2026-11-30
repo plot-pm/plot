@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** docs
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -16,6 +16,7 @@
 - **Started:** 2026-11-30, Jan Wloka, `docs/stale-self-description-corrections`
 - **Started:** 2026-11-30, Jan Wloka, `docs/plot-config-lists-every-key`
 - **Started:** 2026-11-30, Jan Wloka, `docs/manifesto-names-the-merge-arm`
+- **Delivered:** 2026-11-30
 
 ## Changelog
 
