@@ -172,12 +172,14 @@ Not every step in the workflow should move at the same speed. Plot recognizes th
 Parallel work sorts into the same three, and the sort is not obvious:
 
 - **Watching a fleet is automate-ASAP.** Reading which waves are complete and which branches are taken is mechanical, cheap, and safe to run on a timer.
-- **Fanning one out is human-paced.** Starting four agents commits scope: four branches, four pull requests, four reviews. That is a decision with a cost, so it belongs beside approval and release — not beside the transitions a script may take on its own.
-- **Merging stays human-paced, deliberately, even once the order is computed.** A tool can say which merge order is safe and which branches will collide; it should not be the thing that lands them. Automating the *ordering* removes the guesswork; automating the *merge* removes the last review point in a workflow that just multiplied its throughput.
+- **Fanning one out is human-paced by default** (`Auto-dispatch` is off until a team switches it on). Starting four agents commits scope: four branches, four pull requests, four reviews. That is a decision with a cost, so it belongs beside approval and release — not beside the transitions a script may take on its own.
+- **Merging is human-paced until a team lets the fleet merge** (`Merger app` declared on GitHub). A tool can say which merge order is safe and which branches will collide; it should not be the thing that lands them. Automating the *ordering* removes the guesswork; automating the *merge* removes the last review point in a workflow that just multiplied its throughput.
 
 The meta-principle: **don't over-complicate because AI doesn't feel friction.** Every step must be executable by a human with basic git knowledge. If a workflow step can't be done by hand, it's too complex. Scripts and AI make it faster, not possible.
 
-This is why the fleet has no autonomous merger. Every part of it — claiming, dispatching, reaping, ordering — is a thing a human could do by hand with `git push`, `git worktree add`, and a list. The tooling makes that faster. It does not make it possible, and it deliberately stops short of making it automatic.
+This is why every part of the fleet — claiming, dispatching, reaping, ordering, merging — is a thing a human could do by hand with `git push`, `git worktree add`, `gh pr merge` and a list. The tooling makes that faster. Whether it also makes it automatic is a team's choice, station by station.
+
+> **Corrected 2026-11-30.** This paragraph read *"This is why the fleet has no autonomous merger."* Since v2.30.0 fleetd merges a slice pull request whose `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; the decision is recorded in `docs/stories/archived/the-fleet-delivers-a-scope-alone/DESIGN-delivery-loop.md` ("Only the release waits for a person"). The principle stands: every step stays possible by hand, and a repository that declares no Merger app on GitHub keeps merging as a person's act. The stations and their switches are in [`docs/automation-spectrum.md`](../../docs/automation-spectrum.md).
 
 ## Sprints
 
@@ -202,7 +204,7 @@ Not every change needs a release note. The rule: **user-facing changes need rele
 
 Plot was built on 2026-02-07 across five Claude Code sessions, starting from a simple question: "I want to plan multiple ideas, read them as formatted text, and implement them in parallel." It grew up in a project where *all* collaboration was asynchronous by construction — pull requests were the UI — and its early defaults reflected that. That context turned out to be one ceremony choice among several, not the definition: the field feedback behind Plot 2 was, by volume, mostly about PR ceremony applied where it wasn't carrying review. The design evolved through two complete end-to-end lifecycle tests that uncovered and fixed critical issues — empty branches on approve, undated archive names, draft PR merge failures, and stale local state in helper scripts.
 
-Plot is experimental. The current version (1.0.0-beta) reflects what works for a small team, but conventions may change and behavior may be revised as more projects adopt it.
+Plot is experimental. The version in `package.json` reflects what works for the teams that use it, but conventions may change and behavior may be revised as more projects adopt it.
 
 ## Making Decisions
 

@@ -137,15 +137,16 @@ Only the top section carries your name. **The length of "waiting on you" is your
 
 Everything shown is derived from git on a timer, so the board never becomes a second source of truth. It can also act — approve, dispatch, deliver, reslice — but each action runs the same skill you would have run in the terminal, and the write endpoints are bound to loopback.
 
-### Why merging stays yours
+### Who merges, and who does not
 
 | Speed | What belongs here | Why |
 |-------|-------------------|-----|
 | **Automate** | Creating branches, moving symlinks, cutting an RC tag, watching the fleet | Mechanical, no judgement. Waiting is waste. |
 | **Let it run** | Implementing a branch, writing a plan, working a checklist | Where the work happens. Not bottlenecks — the point. |
-| **Never accelerate** | Approving a plan, fanning out a fleet, deciding to release, **merging** | Each multiplies what follows it. |
+| **Your choice, off by default** | Fanning out a fleet, **merging** | A team switches each one on, station by station. |
+| **Never accelerate** | Approving a plan, deciding to release | Each multiplies what follows it. |
 
-Merging sits in the third row even though `/plot-merge-queue` has already computed the collision-free order. **Automating the order removes guesswork; automating the landing would remove the last checkpoint** in a flow that has just multiplied its throughput.
+fleetd's merge arm merges a slice PR only after `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; a repository that declares no `Merger app` on GitHub keeps merging as a person's act. fleetd also writes a `plot/main` status on every open PR into the default branch, and GitHub refuses a merge into a red main only after a person adds `plot/main` to the ruleset's required checks — the conditions and switches of every station are in [docs/automation-spectrum.md](docs/automation-spectrum.md).
 
 Start with [Working several branches at once](skills/plot/intro-to-using-plot.md#working-several-branches-at-once).
 
