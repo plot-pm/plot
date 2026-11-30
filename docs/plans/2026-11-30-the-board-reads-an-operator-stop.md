@@ -11,6 +11,7 @@
 - **Story:**
 - **Review:** pr
 - **Impl:** own branches
+- **Rounds:** 1
 
 ## Changelog
 
@@ -49,3 +50,30 @@ Proposed direction, to confirm during Design or at approval:
 ## Notes
 
 - Source: issue #3725. Measured on one desk, 2026-11-23. Whether other desks with a `stopped` ending show the same note is not yet counted.
+
+## Open Points
+
+- [ ] `[question-restart-claim]` The Changelog and the slice line say the board offers the restart action, and `restartOffered` already answers true for `failed` (`packages/domain/src/rules/restart-offer.ts:14`). Drop the claim or restate it as a test that the offer survives. — *Deliverable; all four lenses*
+- [ ] `[question-two-surfaces]` The crash note prints on the branch row's `failed` arm (`fleet.ts:5552`) and on the Fleet row through its fallback (`working-agents.ts:210`). Which surfaces does the slice cover, and how does the ending reach the `failed` arm, which reads none? — *Technical; all four lenses*
+- [ ] `[question-builds-marker]` The `builds: stoppedNote` marker names a symbol that does not exist. Name the function and the file it joins. — *Deliverable*
+- [ ] `[question-fleetctl-stop-ending]` Does `plot-fleetctl.sh --stop` write the same `stopped` / `operator` ending as `plot-dispatch --stop`? One juror read it from the script and nobody ran it. — *Domain; shared blind spot*
+
+<!-- CHALLENGE-THE-PLAN-METADATA
+{
+  "round": 1,
+  "questionHistory": [
+    {"q": "Panel round (estate, contradiction, deliverable, cost): unanimous amend", "a": "see .plot/panels/the-board-reads-an-operator-stop/panel.md", "category": "technical"}
+  ],
+  "deferredItems": [
+    {"q": "Restart claim already built?", "category": "deliverable", "context": "Changelog"},
+    {"q": "Which surfaces does the slice cover?", "category": "technical", "context": "Approach"}
+  ],
+  "categoriesCovered": {
+    "technical": {"stack": false, "architecture": true, "implementation": false},
+    "domain": true,
+    "ux": {"happyPath": false, "edgeCases": false, "errors": false, "accessibility": false},
+    "nonFunctional": {"security": false, "performance": false, "scalability": false},
+    "tradeOffs": false
+  }
+}
+END-CHALLENGE-THE-PLAN-METADATA -->
