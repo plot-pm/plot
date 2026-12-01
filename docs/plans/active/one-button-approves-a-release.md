@@ -1,0 +1,1 @@
+../2026-12-01-one-button-approves-a-release.md
