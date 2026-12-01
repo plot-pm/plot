@@ -11,6 +11,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-01, jwloka, plan-PR #3800 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/one-button-approves-a-release`
+- **Started:** 2026-12-01, Jan Wloka, `bug/the-release-cell-keeps-its-text-readable`
 
 ## Changelog
 
