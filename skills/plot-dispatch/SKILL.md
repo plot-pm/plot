@@ -71,8 +71,9 @@ Then look before leaping:
 ../plot/scripts/plot-fleet-scan.sh <slug>
 ```
 
-If the wave is blocked, stop and say why: an earlier wave still has unmerged
-work, and dispatching would build on a seam that has not been proven.
+If the next slice is blocked, stop and say why: a slice above it still has
+unmerged work, or a branch its `waits:` line names has not landed, and
+dispatching would build on a seam that has not been proven.
 
 ### 2. Dry Run, Then Confirm
 
@@ -104,7 +105,7 @@ would dispatch feature/agent-view-phase-ui → …
   in flight: bug/board-shows-staleness holds App.tsx, AgentList.tsx
 ```
 
-Waves are a **within-plan** ordering. A correctly eligible branch can still name
+Slice order and `waits:` are a **within-plan** ordering. A correctly eligible branch can still name
 a file an agent has open on a *different plan's* branch, and no plan can declare
 that alone. These lines are that missing fact, read from local refs and
 worktrees — including unpushed commits and uncommitted changes, which no remote
@@ -671,16 +672,16 @@ phase, since it operates on the estate rather than one plan.
 - **`--allow-waiting` starts a waiting branch anyway**, and prints the override on
   the line it overrides. Reach for it when you know the prerequisite is not
   really needed for the slice in hand; it does not unlock a held desk or a
-  blocked wave, and it says on the record what it let through.
+  slice blocked by an unmerged slice above it, and it says on the record what it let through.
 - **A held branch is refused by the script**, not by your judgement. A worktree
   on this machine carrying unlanded work means somebody is at that desk, and the
   fleet scan cannot see it — the work is often unpushed, so there is no claim and
   the branch reads *eligible*. Dispatch counts it `skipped` and names the path.
   Do not route around it by deleting the worktree without looking, and do not
   claim the branch by hand to make it dispatchable.
-- **Never dispatch a blocked wave.** Eligibility lives in
-  `plot-fleet-scan.sh`; do not second-guess it or hand-pick a branch from a
-  later wave.
+- **Never dispatch a blocked slice.** Eligibility lives in
+  `plot-fleet-scan.sh`; do not second-guess it or hand-pick a slice below
+  one that has not merged.
 - **Never delete another session's worktree or ref.** A rejected claim means
   someone else is working there. Cleanup belongs to `/plot-reconcile`.
 - **Never merge.** Workers open PRs; merge authority stays with the human.

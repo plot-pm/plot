@@ -133,9 +133,9 @@ cat docs/definition-of-done.md 2>/dev/null || echo "(no DoD file)"
 
 **Scope of that rule, with parallel agents in play.** It governs *this runner's own attention*, not the repo. A ralph iteration must still finish what it started before starting more — that is what stops review debt and merge conflicts from compounding within one serial loop.
 
-It does **not** mean the plan may only ever have one branch in flight. `/plot-dispatch` can fan several agents across a wave, each in its own worktree on its own branch, each internally serial in exactly this way. Wave eligibility (`plot-fleet-scan.sh`) is what keeps *those* honest: a wave opens only when every non-deferred branch in every prior wave is merged.
+It does **not** mean the repo may only ever have one branch in flight. `/plot-dispatch` can run several agents at once, each in its own worktree on its own branch of a different plan, each internally serial in exactly this way. Slice eligibility (`plot-fleet-scan.sh`) is what keeps *those* honest: within one plan, heading order is the order rule, and a slice becomes eligible only when every non-deferred slice above it is merged and every branch its `waits:` line names has landed.
 
-So: one runner, one branch at a time. Several runners, several branches — provided the wave says so. If you are a ralph iteration, the rule above applies to you unchanged.
+So: one runner, one branch at a time. Several runners, several branches — one eligible slice per plan, as slice order and `waits:` allow. If you are a ralph iteration, the rule above applies to you unchanged.
 
 **CRITICAL: Do exactly ONE step per iteration.** Do not cascade into subsequent steps. Each iteration is cheap — doing less per iteration keeps work focused, reviewable, and recoverable. After completing your one step, write the iteration summary and exit.
 
