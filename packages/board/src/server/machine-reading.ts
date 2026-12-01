@@ -1,4 +1,4 @@
-import { accountSpend, measureMachine, type Machine } from '@plot-pm/domain';
+import { accountSpend, estimatedRemaining, measureMachine, type Machine, type SpendRate } from '@plot-pm/domain';
 import { budgetAccount, budgetFile, machineSystem, shellContext } from '@plot-pm/domain/adapters';
 import type { FleetMachine, MachineBudget } from '../contract/schema.js';
 
@@ -51,6 +51,22 @@ export const machineReader = (deps: MachineReaderDeps) => {
 };
 
 /**
+ * The payload's buckets from one account's spend: each bucket's limit, reset and basis from its newest reading, and
+ * the remaining count {@link estimatedRemaining} answers, which estimates a `predicted` reading that states none.
+ *
+ * @param buckets - the account's spend, by bucket.
+ * @returns one {@link MachineBudget} per bucket, in map order.
+ */
+export const machineBudgets = (buckets: ReadonlyMap<string, SpendRate>): MachineBudget[] =>
+  [...buckets].map(([bucket, rate]) => ({
+    bucket,
+    limit: rate.reading?.limit ?? null,
+    remaining: estimatedRemaining(rate),
+    resetAt: rate.reading?.resetAt ?? null,
+    ...(rate.reading === null ? {} : { basis: rate.reading.basis }),
+  }));
+
+/**
  * The reader for one repository, over the real machine and the budget record.
  *
  * The budget comes from the record's files and starts no host call.
@@ -70,12 +86,7 @@ export const machineReaderFor = (repoRoot: string) => {
       const lines = await record.lines();
       if (!lines.ok) return null;
       const spend = accountSpend(lines.value, connector, await account(connector), Date.now());
-      return [...spend.buckets].map(([bucket, rate]) => ({
-        bucket,
-        limit: rate.reading?.limit ?? null,
-        remaining: rate.headroom,
-        resetAt: rate.reading?.resetAt ?? null,
-      }));
+      return machineBudgets(spend.buckets);
     },
     now: Date.now,
   });

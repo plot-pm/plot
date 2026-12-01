@@ -1,3 +1,4 @@
+import type { LimitBasis } from '../entities/limit.js';
 import { refusalKind } from './refusal.js';
 
 /**
@@ -52,6 +53,8 @@ export interface MachineBudget {
   remaining: number | null;
   /** When the bucket refills, epoch milliseconds, or null where unknown. */
   resetAt: number | null;
+  /** How the reading was come by; `predicted` reads as an estimate. Absent from an older server. */
+  basis?: LimitBasis;
 }
 
 /** What the Machine line reads: the headroom verdict, its context, and the host budget. */
@@ -112,6 +115,9 @@ const SPENT_EFFECT: Readonly<Record<string, string>> = {
 
 const count = (n: number): string => n.toLocaleString('en-US');
 
+/** The word a bucket's count carries: ` (estimated)` for a `predicted` reading, nothing otherwise. */
+export const estimateMark = (b: Pick<MachineBudget, 'basis'>): string => (b.basis === 'predicted' ? ' (estimated)' : '');
+
 const clock = (epochMs: number): string => {
   const at = new Date(epochMs);
   return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
@@ -152,7 +158,7 @@ const budgetFigure = (host: NonNullable<MachineReading['host']>, name: string): 
   if (read.length === 0) return `${name} budget not reported`;
   const parts = read.map((b) => {
     const label = bucketLabel(b.bucket);
-    return `${label === '' ? '' : `${label} `}${count(b.remaining)} / ${count(b.limit)} left`;
+    return `${label === '' ? '' : `${label} `}${count(b.remaining)} / ${count(b.limit)} left${estimateMark(b)}`;
   });
   const split = read.some((b) => SPLIT_BUCKETS.some(([word]) => word === b.bucket));
   const missing = split
@@ -180,7 +186,7 @@ const budgetRow = (name: string, b: ReadBucket): MachineRow => {
   const spent = b.remaining === 0;
   return {
     resource: label === '' ? name : `${name} ${label}`,
-    now: `${count(b.remaining)} / ${count(b.limit)}${reset}`,
+    now: `${count(b.remaining)} / ${count(b.limit)}${estimateMark(b)}${reset}`,
     effect: spent ? (SPENT_EFFECT[b.bucket] ?? 'calls wait for the reset') : 'calls may be refused before the reset',
   };
 };

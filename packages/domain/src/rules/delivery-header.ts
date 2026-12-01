@@ -7,6 +7,7 @@ import {
   LOW_BUDGET_SHARE,
   SPLIT_BUCKETS,
   bucketLabel,
+  estimateMark,
   type HostAnswer,
   type MachineBudget,
   type MachineHeadroom,
@@ -261,7 +262,7 @@ const budgetMeter = (key: string, label: string, b: MachineBudget | undefined): 
     return { key, label, share: null, text: `${label} not recorded`, tone: 'grey' };
   }
   const tone: HeaderTone = b.remaining === 0 ? 'red' : b.remaining <= b.limit * LOW_BUDGET_SHARE ? 'amber' : 'green';
-  return { key, label, share: 1 - b.remaining / b.limit, text: `${label} ${count(b.remaining)} / ${count(b.limit)} left`, tone };
+  return { key, label, share: 1 - b.remaining / b.limit, text: `${label} ${count(b.remaining)} / ${count(b.limit)} left${estimateMark(b)}`, tone };
 };
 
 const hostMeters = (machine: MachineReading | null, answer: HostAnswer): HeaderMeter[] => {

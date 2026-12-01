@@ -145,6 +145,19 @@ describe("machineHealth — bb's predicted Bitbucket bucket", () => {
     expect(h.rows).toEqual([]);
   });
 
+  it('names a predicted count "estimated" on the line and in a limiting row', () => {
+    const estimate = (remaining: number) => machine({ host: { connector: 'bitbucket', buckets: [{ bucket: 'api', limit: 800, remaining, resetAt: null, basis: 'predicted' }] } });
+    expect(machineHealth(estimate(500)).line).toBe('load 2.1 of 10 cores · bitbucket api 500 / 800 left (estimated)');
+    expect(machineHealth(estimate(40)).rows).toEqual([
+      { resource: 'bitbucket api', now: '40 / 800 (estimated)', effect: 'calls may be refused before the reset' },
+    ]);
+  });
+
+  it('keeps "not reported" for a predicted bucket with no count', () => {
+    const h = machineHealth(machine({ host: { connector: 'bitbucket', buckets: [{ bucket: 'api', limit: 800, remaining: null, resetAt: null, basis: 'predicted' }] } }));
+    expect(h.line).toBe('load 2.1 of 10 cores · bitbucket budget not reported');
+  });
+
   it('lists a spent bucket with its reset', () => {
     const h = machineHealth(machine({ host: bitbucket(0, RESET) }));
     expect([h.dot, h.word]).toEqual(['amber', 'strained']);
