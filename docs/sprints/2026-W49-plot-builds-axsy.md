@@ -42,6 +42,8 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#2592](https://github.com/plot-pm/plot/issues/2592) A Bitbucket page-cap stop in pr-list names its real cause
 - [ ] [#2842](https://github.com/plot-pm/plot/issues/2842) The PR index asks a foreign branch's cross-repo reference first
 - [ ] [#2888](https://github.com/plot-pm/plot/issues/2888) The docs stop calling a bare foreign branch safe
+- [ ] [an-in-session-plan-approves-on-its-branch] An in-session plan approves on its branch (#2528) <!-- pr: #3824, branch: bug/an-in-session-plan-approves-on-its-branch -->
+- [ ] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
 
 ### Could Have
 
@@ -65,6 +67,8 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 - 2026-12-01: started a day early so the board shows the plans the fleet already builds; added five Bitbucket and cross-repository findings from the 2026-12-01 issue sweep (#2687, #2701, #2592, #2842, #2888) as Shoulds.
+- 2026-12-01: Added [an-in-session-plan-approves-on-its-branch] to Should — from the issue sweep of 2026-12-01
+- 2026-12-01: Added [the-gates-close-three-holes] to Should — from the issue sweep of 2026-12-01
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
