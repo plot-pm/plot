@@ -4781,7 +4781,7 @@ case "$op" in
           _bb_st_bind() { PR_LIST_JQ_ARGS=(--argjson ov "$(bb_status_overlay pr-list "$1" "$_bound_shas")"); }
           PR_LIST_BIND_FN=_bb_st_bind
           pr_list_states bitbucket "$limit" "$bb_states" \
-            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:"",author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then ($ov[.head] // {}) else {} end)' \
+            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:"",author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then ($ov[.source.branch.name] // {}) else {} end)' \
             "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
           PR_LIST_BIND_FN=""
         fi
