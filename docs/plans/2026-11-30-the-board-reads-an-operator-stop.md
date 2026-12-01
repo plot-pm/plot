@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3725
@@ -14,6 +14,7 @@
 - **Rounds:** 2
 - **Approved:** 2026-12-01, jwloka, plan-PR #3795 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-board-reads-an-operator-stop`
+- **Delivered:** 2026-12-01
 
 ## Changelog
 

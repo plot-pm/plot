@@ -48,7 +48,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [x] [the-helper-contracts-fit-their-limit] The helper contracts fit their limit (#3778) <!-- pr: #3779, branch: infra/a-step-limit-covers-its-bound -->
 - [ ] [one-button-approves-a-release] One button approves a release <!-- pr: #3800, branch: bug/one-button-approves-a-release -->
 - [x] [a-merge-into-main-waits-hours] A merge into main waits hours for a settled tip while fleetd delivers (#3724) <!-- pr: #3796, branch: feature/a-merge-into-main-waits-hours-fix -->
-- [ ] [the-board-reads-an-operator-stop] The board reads an operator stop as a worker crash (#3725) <!-- pr: #3795, branch: bug/the-board-reads-an-operator-stop -->
+- [x] [the-board-reads-an-operator-stop] The board reads an operator stop as a worker crash (#3725) <!-- pr: #3795, branch: bug/the-board-reads-an-operator-stop -->
 - [ ] [the-shipped-prose-says-slice] The shipped prose says slice (#3797) <!-- pr: #3798, branch: docs/a-gate-keeps-the-prose-on-slice -->
 - [x] [a-written-gate-is-verified-where-it-runs] A written gate is verified where it runs (#3793) <!-- pr: #3799, branch: bug/a-written-gate-is-verified-where-it-runs -->
 - [ ] [the-skills-name-script-paths-that-exist] The skills name script paths that exist (#3794) <!-- pr: #3799, branch: bug/the-skills-name-script-paths-that-exist -->
