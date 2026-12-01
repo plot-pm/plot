@@ -1,0 +1,63 @@
+# Sprint: Plot builds axsy
+
+> The fleet takes a change in axsy from an approved plan to a merged pull request in axsy-integrationlayer with no person repairing it.
+
+## Status
+
+- **State:** Planning
+- **Start:** 2026-12-02
+- **End:** 2026-12-12
+- **Owner:** jwloka
+<!-- Optional. The version this sprint is working toward, named before it is
+     cut. With it, /plot-release refuses to cut past an unfinished Must Have
+     and asks about unfinished Should Haves. Without it, nothing changes. -->
+- **Release:** 2.40.0
+
+## Sprint Goal
+
+Plot has run its own repository alone for two sprints. The factory goal needs Plot to build other software, starting with a second repository. axsy-workspace (Bitbucket, Jira tracker `AXSB2B`, `Plan PRs: never`) holds the plans, and axsy-integrationlayer holds the code. Since PR 3743 a fleet never claims a slice in another repository, so a fleet cannot yet implement a plan that lives in a planning repository. This sprint closes that gap, adopts the fleet and the board in axsy, and fixes what stops a fleet on a Bitbucket host or in a second repository.
+
+### Must Have
+
+<!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
+     it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
+     names an issue, so it is an item with no plan and is scored on its
+     checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
+     left the sprint; the plan's own state then says whether it was withdrawn. -->
+
+- [ ] [#3732](https://github.com/plot-pm/plot/issues/3732) Bitbucket reads a SUCCESSFUL build status as checks green
+- [ ] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
+
+### Should Have
+
+<!-- add items here -->
+
+- [ ] [#3731](https://github.com/plot-pm/plot/issues/3731) Auto-deliver on a protected default branch opens a PR instead of pushing
+- [ ] [#3727](https://github.com/plot-pm/plot/issues/3727) A conflicting PR with no worker gets a working action
+- [ ] [#3642](https://github.com/plot-pm/plot/issues/3642) The fixer does not wait 24 h on a claimed branch no desk holds
+- [ ] [#3739](https://github.com/plot-pm/plot/issues/3739) The three flaky tests pass on main without a rerun
+
+### Could Have
+
+<!-- add items here -->
+
+- [ ] [#3729](https://github.com/plot-pm/plot/issues/3729) The release card reads release-candidate tags and an external release job
+- [ ] [#3730](https://github.com/plot-pm/plot/issues/3730) A branch one plan deferred to the other is not claimed twice
+- [ ] [#3726](https://github.com/plot-pm/plot/issues/3726) The bundle-drift warning says what differs and what to do
+
+### Deferred
+
+<!-- Items moved here during sprint when they won't make the timebox -->
+
+## Retrospective
+
+<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+
+## Notes
+
+### Scope Changes
+
+<!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
+<!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
+
+<!-- Session log, decisions, links -->
