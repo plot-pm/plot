@@ -1108,8 +1108,13 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   // checkout; so does an in-session `Impl: same branch` plan that this checkout
   // holds and `origin/<main>` does not. Such a plan that neither holds is
   // `homeless`, and refuses below before any write.
-  const homeless = inSession && impl === 'same-branch' && plan !== undefined
-    && !(await plansOnMain()).includes(inCheckout ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile);
+  // `planFilesAt` reads an unreadable `origin/<main>` as empty, and empty is
+  // not absent, so such a plan refuses below rather than booking here.
+  const sessionSameBranch = inSession && impl === 'same-branch' && plan !== undefined;
+  const onMainNow = sessionSameBranch ? await plansOnMain() : [];
+  const mainUnread = sessionSameBranch && !(await ctx.refs.resolve(`origin/${main}`)).ok;
+  const homeless = sessionSameBranch && !mainUnread
+    && !onMainNow.includes(inCheckout ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile);
   const bookHere = sameBranch || (homeless && inCheckout);
 
   const confirm =
@@ -1189,6 +1194,9 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   // An in-session same-branch plan books where it lives. Read from a PR head,
   // it lives on neither this checkout nor `origin/<main>`, and a booking cut
   // from `origin/<main>` could not find it.
+  if (mainUnread) {
+    throw new Refused(`plan '${slug}' declares 'Review: in-session' and 'Impl: same branch', and origin/${main} cannot be read to tell whether it holds ${planFile}.\n  Fetch it and re-run: git fetch origin ${main}\n  Nothing was written.`);
+  }
   if (homeless && !inCheckout) {
     throw new Refused(`plan '${slug}' declares 'Review: in-session' and 'Impl: same branch', and neither this checkout nor origin/${main} holds ${planFile}.\n  The approval is recorded on the plan's own branch. Check it out and re-run: git switch ${prBranch}\n  Nothing was written.`);
   }

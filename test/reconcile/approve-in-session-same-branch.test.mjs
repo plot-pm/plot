@@ -162,3 +162,18 @@ test('an in-session same-branch plan read from origin/main, absent from the chec
   assert.match(git(repo, 'show', `origin/main:${PLAN_REL}`), /- \*\*Phase:\*\* Approved/);
   assert.equal(git(repo, 'rev-parse', 'HEAD').trim(), headBefore, 'the checkout gains no commit');
 });
+
+test('an origin/main that cannot be read refuses rather than booking here, and writes nothing', () => {
+  const repo = onWorkBranch();
+  git(repo, 'remote', 'set-url', 'origin', path.join(repo, 'no-such-origin.git'));
+  git(repo, 'update-ref', '-d', 'refs/remotes/origin/main');
+  const headBefore = git(repo, 'rev-parse', 'HEAD').trim();
+
+  for (const args of [[SLUG, '--who', 'jwloka', '--dry-run'], [SLUG, '--who', 'jwloka']]) {
+    const r = run(repo, args);
+    assert.notEqual(r.code, 0, `${args.join(' ')} must refuse:\n${r.out}\n${r.err}`);
+    assert.match(r.err, /origin\/main cannot be read/, r.err);
+    assert.equal(git(repo, 'rev-parse', 'HEAD').trim(), headBefore);
+    assert.equal(git(repo, 'status', '--porcelain', '--', 'docs').trim(), '');
+  }
+});
