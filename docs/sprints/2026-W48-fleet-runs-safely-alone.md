@@ -49,7 +49,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [ ] [#3793](https://github.com/plot-pm/plot/issues/3793) --verify answers missing for a gate whose script does not exist
 - [ ] [#3794](https://github.com/plot-pm/plot/issues/3794) The worker prompt and skills name script paths an adopting repository has
 - [ ] [one-button-approves-a-release] One button approves a release <!-- pr: #3800, branch: bug/one-button-approves-a-release -->
-- [ ] [a-merge-into-main-waits-hours] A merge into main waits hours for a settled tip while fleetd delivers (#3724) <!-- pr: #3796, branch: feature/a-merge-into-main-waits-hours-fix -->
+- [x] [a-merge-into-main-waits-hours] A merge into main waits hours for a settled tip while fleetd delivers (#3724) <!-- pr: #3796, branch: feature/a-merge-into-main-waits-hours-fix -->
 
 ### Could Have
 

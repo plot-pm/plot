@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3724
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-01, jwloka, plan-PR #3796 merged
 - **Started:** 2026-12-01, Jan Wloka, `feature/a-merge-into-main-waits-hours-measure`
 - **Started:** 2026-12-01, Jan Wloka, `feature/a-merge-into-main-waits-hours-fix`
+- **Delivered:** 2026-12-01
 
 ## Changelog
 
