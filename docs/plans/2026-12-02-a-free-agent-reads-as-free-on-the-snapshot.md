@@ -44,7 +44,7 @@
 
 ### Free desks
 
-- `bug/board-free-desks-unknown` — the board reads a free desk the snapshot holds no worker reading for live, and keeps the snapshot's answer for every other desk <!-- builds: the free-desk liveness read on the snapshot path --> <!-- tests: a snapshot with a branch desk and a free detached desk keeps running for the first and reads the second as not unknown; a snapshot with no free desk starts no process --> → #3819
+- `bug/board-free-desks-unknown` — the board reads a free desk the snapshot holds no worker reading for live, and keeps the snapshot's answer for every other desk <!-- builds: the free-desk liveness read on the snapshot path --> <!-- tests: a snapshot with a branch desk and a free detached desk keeps running for the first and reads the second as not unknown; a snapshot with no free desk starts no process --> → #3822
 
 ### Budget
 
