@@ -2180,6 +2180,11 @@ jobs:
       - name: Plan headings say Slices
         run: ./scripts/check-plan-headings.sh
 
+      # A SKILL NAMES SCRIPTS RELATIVE TO ITSELF. `skills/plot/scripts/` resolves
+      # only in this repository. Measured 2026-12-01: 23 SKILL.md lines used it.
+      - name: Skills name installable script paths
+        run: ./scripts/check-skill-script-paths.sh
+
       # A PLAN'S ROUTE IS BUILT IN ONE PLACE. `planRoute` in the domain's
       # plan-reference rule is the only code that spells `/plan/<basename>`.
       # Measured at 251b2abfc: 10 sites built it by hand.

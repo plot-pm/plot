@@ -13,7 +13,7 @@ metadata:
   version: 1.3.0
 compatibility: >-
   Designed for Claude Code and Cursor. Requires the `Task` tool for fan-out and
-  node ≥ 20 for `skills/plot/scripts/board/plot-panel.mjs`.
+  node ≥ 20 for `../plot/scripts/board/plot-panel.mjs`.
 ---
 
 # Plot: Panel
@@ -130,7 +130,7 @@ Launch one `Task` agent per lens, **in parallel, in a single message**. Each rec
 Never read the files and judge for yourself whether they committed. **Ask the gate**, once per juror. The first label and positions come first; each further label follows as another `<label> <positions>` pair:
 
 ```bash
-node skills/plot/scripts/board/plot-panel.mjs check "$LABEL" "$POSITIONS" "$LENS" \
+node ../plot/scripts/board/plot-panel.mjs check "$LABEL" "$POSITIONS" "$LENS" \
   ["$LABEL2" "$POSITIONS2" ...] < "$PANEL/$PREFIX$LENS.md"
 ```
 
@@ -154,7 +154,7 @@ Re-run **that juror only**, with the refusal text appended to its brief. The ref
 Ask the mechanism what the panel amounts to:
 
 ```bash
-printf '%s\n' "${READINGS[@]}" | node skills/plot/scripts/board/plot-panel.mjs reconcile
+printf '%s\n' "${READINGS[@]}" | node ../plot/scripts/board/plot-panel.mjs reconcile
 ```
 
 It answers `unanimous`, `divided` (naming each position and who holds it), or `refused`. Each reading carries the **first** label's position; the other labels were gated in step 3 and are not reconciled.

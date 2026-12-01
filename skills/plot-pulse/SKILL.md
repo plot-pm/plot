@@ -278,7 +278,7 @@ one-line orientation the counts support, e.g.:
 | `spike-marker-moved` | the spike approval names a branch the spike marker no longer marks |
 | `spike-branch-renamed` | the spike approval names a branch no slice names |
 
-The command is `skills/plot/scripts/board/plot-approve-command.mjs --spike --who <handle> <slug>`. A row with no `spikeUnlicensed`, or with `null`, gives no reason to show: it does not mean the spike is licensed.
+The command is `../plot/scripts/board/plot-approve-command.mjs --spike --who <handle> <slug>`. A row with no `spikeUnlicensed`, or with `null`, gives no reason to show: it does not mean the spike is licensed.
 
 ### 3. Advise the Next Action
 

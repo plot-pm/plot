@@ -325,8 +325,8 @@ Compare what the plan promised against what was actually delivered.
    Both labels are gated, once per juror:
 
    ```bash
-   node skills/plot/scripts/board/plot-panel.mjs check "Position" "supported,refuted" "$LENS" < "$PANEL/$LENS.md"
-   node skills/plot/scripts/board/plot-panel.mjs check "Evidence" "executed,read"     "$LENS" < "$PANEL/$LENS.md"
+   node ../plot/scripts/board/plot-panel.mjs check "Position" "supported,refuted" "$LENS" < "$PANEL/$LENS.md"
+   node ../plot/scripts/board/plot-panel.mjs check "Evidence" "executed,read"     "$LENS" < "$PANEL/$LENS.md"
    ```
 
    **Read the exit code, not the emptiness.** `0` is a commitment, `3` a refusal,
@@ -618,7 +618,7 @@ A plan with `Tracer: yes` is never verified (`[decision-tracer-is-a-full-plan]` 
 ### V3. Prepare the trees
 
 ```bash
-node skills/plot/scripts/board/plot-verify.mjs prepare <slug> [--at <sha>]
+node ../plot/scripts/board/plot-verify.mjs prepare <slug> [--at <sha>]
 ```
 
 `prepare` builds `tools/` and `pin/` under `.plot/state/verify/<slug>/`, installs dependencies in `pin/`, and prints a `summary:` line with the judged commit. Exit 1 is a refusal that names its reason (`fetch-failed`, `tools-unavailable`, `pin-not-found`, `install-failed`); stop and report it. `prepare` moves the juror files of an earlier run, `.plot/panels/<slug>/verify-*.md`, to `verify-<n>-*.md`, and `fold` reads no file named that way, so the record holds only this run's judgement. From here every command comes from the `tools/` tree. `--at <sha>` changes the judged commit, and the record's "judged at" field names it.
