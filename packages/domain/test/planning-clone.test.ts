@@ -50,8 +50,14 @@ describe('planningCloneVerdict — where a fleet reads its plans', () => {
     expect(planningCloneVerdict(facts({ fetched: 'failed', ownUnfinished: 0 })).kind).toBe('unknown');
   });
 
-  it('names the path in every sentence', () => {
-    expect(planningCloneSentence('two-homes', '/work/plans')).toContain('/work/plans');
+  it.each([
+    'clone-unreadable', 'no-origin', 'no-default-branch', 'not-fetched',
+    'fetch-failed', 'own-plans-unread', 'same-repository', 'two-homes',
+  ] as const)('names the path in the sentence for %s', (reason) => {
+    expect(planningCloneSentence(reason, '/work/plans')).toContain('/work/plans');
+  });
+
+  it('names this repository in the same-repository sentence', () => {
     expect(planningCloneSentence('same-repository', '/work/plans')).toContain('this repository');
   });
 });
@@ -122,6 +128,14 @@ describe('planQueue — the plans of a planning clone', () => {
 
   it('queues for another code repository only the line naming it, never the unplaced one', () => {
     expect(queued('acme/other', PLANS)).toEqual(['feature/other']);
+  });
+
+  it('reads a branch with no line as the planning repository where a home is given, and as native where none is', () => {
+    const lineless = (homeRepo?: string) =>
+      planQueue(plan([['feature/bare', undefined as unknown as string]]), new Set<string>(), new Set<string>(), true, '', CODE, homeRepo)
+        .map((q) => q.branch);
+    expect(lineless(PLANS)).toEqual([]);
+    expect(lineless()).toEqual(['feature/bare']);
   });
 });
 

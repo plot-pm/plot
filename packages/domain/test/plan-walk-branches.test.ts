@@ -957,6 +957,16 @@ describe('readBranchReadings — the stage reports its PR listing', () => {
   });
 });
 
+describe('readBranchReadings — a line read from a planning clone', () => {
+  it('reads a branch with no line as the planning repository where a home is given, and as native where none is', async () => {
+    const homed = await readBranchReadings(world(), hostFixture({ backend: 'github' }), estateOf(line('feature/here')), { ...INPUT, homeRepo: 'acme/plans' });
+    if (!isAnswered(homed)) throw new Error('readBranchReadings should answer');
+    expect(homed.value.branches[0]!.readings.foreignRepo).toBe('acme/plans');
+    const own = await read(world(), hostFixture({ backend: 'github' }), line('feature/here'));
+    expect(own.branches[0]!.readings.foreignRepo).toBeNull();
+  });
+});
+
 describe('readBranchReadings — a slice placed in another repository reads foreign (#3735)', () => {
   const FOREIGN = 'feature/foreign';
   const prefixed = `- \`${FOREIGN}\` — quatico-solutions/agent-skills: ship the skill`;
