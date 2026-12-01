@@ -12,13 +12,11 @@ import { answered, failed } from '../src/port-result.js';
 import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.js';
 import {
   passkeyOriginReason,
-  releaseHoldButton,
   releaseHoldView,
   releaseHoldStatus,
   releaseWaitingOf,
   releaseHoldRowLine,
   releaseHoldWaitingLine,
-  releaseLiftButton,
   releasePersonHold,
   releaseRowOf,
   RELEASE_HOLD_ENDING_STAGES,
@@ -174,12 +172,10 @@ describe('releasePersonHold', () => {
   });
 });
 
-describe('the hold texts and buttons', () => {
+describe('the hold texts', () => {
   const held = releasePersonHold([releaseRow()], hold(), 'main', T + 1, WAIT);
   const none = releasePersonHold([releaseRow()], null, 'main', T + 1, WAIT);
   const LOCAL = 'http://localhost:4173';
-  const buttons = (over: { origin?: string; rows?: PrIndexRow[]; record?: ReturnType<typeof hold> | null } = {}) =>
-    releaseHoldButton(over.origin ?? LOCAL, releaseHoldView(over.rows ?? [releaseRow()], over.record ?? null, 'main', T + 1, WAIT, null), 4173);
 
   it('shows the Waiting on you line and the release row line', () => {
     expect(releaseHoldWaitingLine(held)).toBe('release #3719 holds merges until 21:31 UTC');
@@ -188,11 +184,7 @@ describe('the hold texts and buttons', () => {
     expect(releaseHoldRowLine(none)).toBeNull();
   });
 
-  it('enables the hold on localhost for a holdable head', () => {
-    expect(buttons()).toEqual({ state: 'enabled', reason: 'holds every merge into the default branch while you approve' });
-  });
-
-  it('disables the hold off localhost and names the local board and the tunnel at the payload port', () => {
+  it('names the local board and the tunnel at the payload port', () => {
     const TAILNET = 'https://zio.taile33394.ts.net';
     const reason = passkeyOriginReason(TAILNET, 4173);
     expect(reason).toContain('http://localhost:4173');
@@ -200,30 +192,15 @@ describe('the hold texts and buttons', () => {
     expect(reason).not.toContain('<port>');
     expect(passkeyOriginReason('http://127.0.0.1:4173', 4173)).toBe(reason);
     expect(passkeyOriginReason('http://localhost:5000', 4173)).toBe(reason);
-    expect(buttons({ origin: TAILNET })).toEqual({ state: 'disabled', reason });
   });
 
   it('keeps today\'s answer on http://localhost:<port>', () => {
     expect(passkeyOriginReason(LOCAL, 4173)).toBeNull();
-    expect(buttons().state).toBe('enabled');
   });
 
   it('reads an unread port or origin as not local', () => {
     expect(passkeyOriginReason(LOCAL, undefined)).toContain('has not answered its port');
     expect(passkeyOriginReason(undefined, 4173)).toContain('ssh -L 4173:localhost:4173');
-    expect(releaseHoldButton(LOCAL, releaseHoldView([releaseRow()], null, 'main', T + 1, WAIT, null), undefined).state).toBe('disabled');
-  });
-
-  it('disables the hold with its reason', () => {
-    expect(buttons({ rows: [] })).toEqual({ state: 'disabled', reason: 'no open release PR into the default branch' });
-    expect(buttons({ record: hold() })).toEqual({ state: 'disabled', reason: 'merges are held until 21:31 UTC' });
-    expect(buttons({ rows: [releaseRow({ ciChecks: 'pending' })] })).toEqual({ state: 'disabled', reason: 'CI has not passed on the release head' });
-  });
-
-  it('enables the lift only while a hold holds', () => {
-    expect(releaseLiftButton(held)).toEqual({ state: 'enabled', reason: 'ends the hold of release #3719 now' });
-    expect(releaseLiftButton(none)).toEqual({ state: 'disabled', reason: 'no hold holds merges' });
-    expect(releaseLiftButton(null)).toEqual({ state: 'disabled', reason: 'no hold holds merges' });
   });
 
   it('names the release PR for a held PR, and shows the hold as an amber board status', () => {
@@ -236,10 +213,6 @@ describe('the hold texts and buttons', () => {
     expect(releaseHoldStatus(view)).toEqual({ key: 'release-hold', severity: 22, tone: 'amber', text: 'release #3719 holds merges until 21:31 UTC.' });
     expect(releaseHoldStatus(releaseHoldView(rows, null, 'main', T + 1, WAIT, null))).toBeNull();
     expect(releaseHoldStatus(undefined)).toBeNull();
-  });
-
-  it('disables the hold while the payload carries no view', () => {
-    expect(releaseHoldButton(LOCAL, null, 4173)).toEqual({ state: 'disabled', reason: 'the board has not read the release hold yet' });
   });
 
   it('names the open PRs into the default branch the hold holds, the release PR excluded', () => {

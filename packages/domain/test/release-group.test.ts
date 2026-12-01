@@ -20,6 +20,9 @@ import {
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
 import { compareSemver } from '../src/entities/version.js';
 import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
+import type { ReleaseHoldView } from '../src/entities/release-hold-person.js';
+
+const HOLDABLE: ReleaseHoldView = { hold: { holds: false, reason: 'no-record' }, holdable: 'holdable', pr: 300, head: null, held: [] };
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
@@ -83,7 +86,7 @@ describe('releaseGroup bar', () => {
     expect(group.readingMissing).toBe(true);
     expect(group.bar).toBeNull();
     expect(group.total).toBe(0);
-    expect(releaseStatusLine(group, {}, { registered: true }).text).toBe(RELEASE_READING_MISSING);
+    expect(releaseStatusLine(group, {}, { registered: true }, HOLDABLE).text).toBe(RELEASE_READING_MISSING);
   });
 });
 
@@ -108,7 +111,7 @@ describe('releaseGroup scope', () => {
   it('holds under my-sprint only the release its sprints bind, with unboundReason where none binds', () => {
     const one = groupOf([mine], rows, 'my-sprint');
     expect(one.candidates.map((c) => c.version)).toEqual(['2.36.0']);
-    const line = releaseStatusLine(one, { 'row:37': ready }, { registered: true });
+    const line = releaseStatusLine(one, { 'row:37': ready }, { registered: true }, HOLDABLE);
     expect(line.button).toEqual({ state: 'disabled', reason: 'no release PR carries 2.36.0' });
     expect(line.text).toBe('no release PR carries 2.36.0');
   });
@@ -116,13 +119,13 @@ describe('releaseGroup scope', () => {
   it('disables Approve release off localhost with the passkey reason at the payload port, and keeps the ready line', () => {
     const one = groupOf([], rows, 'release');
     const held = { registered: true, port: 4173 };
-    const local = releaseStatusLine(one, { 'row:37': ready }, held, 'http://localhost:4173');
-    const away = releaseStatusLine(one, { 'row:37': ready }, held, 'https://zio.taile33394.ts.net');
+    const local = releaseStatusLine(one, { 'row:37': ready }, held, HOLDABLE, 'http://localhost:4173');
+    const away = releaseStatusLine(one, { 'row:37': ready }, held, HOLDABLE, 'https://zio.taile33394.ts.net');
     const reason = passkeyOriginReason('https://zio.taile33394.ts.net', 4173)!;
     expect(reason).toContain('http://localhost:4173');
     expect(reason).toContain('ssh -L 4173:localhost:4173');
     expect(reason).not.toContain('<port>');
-    expect(local.button).toEqual(releaseStatusLine(one, { 'row:37': ready }, held).button);
+    expect(local.button).toEqual(releaseStatusLine(one, { 'row:37': ready }, held, HOLDABLE).button);
     expect(local.button.state).toBe('enabled');
     expect(away.button).toEqual({ state: 'disabled', reason });
     expect(away.text).toBe(`Release PR #${away.slot.pr} ready · ${reason}`);
@@ -130,7 +133,7 @@ describe('releaseGroup scope', () => {
 
   it('keeps the pending reason off localhost while the passkey answer is unread', () => {
     const one = groupOf([], rows, 'release');
-    const away = releaseStatusLine(one, { 'row:37': ready }, null, 'https://zio.taile33394.ts.net');
+    const away = releaseStatusLine(one, { 'row:37': ready }, null, HOLDABLE, 'https://zio.taile33394.ts.net');
     expect(away.button).toEqual({ state: 'disabled', reason: APPROVE_PENDING });
   });
 
@@ -163,14 +166,14 @@ describe('releaseStatusLine', () => {
   const rows = [{ id: 'row:10', version: '2.10.0', pr: 310 }, { id: 'row:9', version: '2.9.0', pr: 309 }];
 
   it('reads "Release PR #N ready" and enables the button, from one result', () => {
-    const line = releaseStatusLine(groupOf([sprint()], [{ id: 'r', version: '2.35.0', pr: 300 }]), { r: ready }, { registered: true });
+    const line = releaseStatusLine(groupOf([sprint()], [{ id: 'r', version: '2.35.0', pr: 300 }]), { r: ready }, { registered: true }, HOLDABLE);
     expect(line.text).toBe('Release PR #300 ready');
     expect(line.button).toEqual({ state: 'enabled', reason: '' });
     expect(line.more).toBeNull();
   });
 
   it('puts the lowest version by semver in the slot and names the other ready PR', () => {
-    const line = releaseStatusLine(groupOf(two, rows), { 'row:10': ready, 'row:9': ready }, { registered: true });
+    const line = releaseStatusLine(groupOf(two, rows), { 'row:10': ready, 'row:9': ready }, { registered: true }, HOLDABLE);
     expect(line.slot.version).toBe('2.9.0');
     expect(line.text).toBe('Release PR #309 ready');
     expect(line.others).toEqual([{ key: 'release:2.10.0', version: '2.10.0', rowId: 'row:10', pr: 310 }]);
@@ -178,7 +181,7 @@ describe('releaseStatusLine', () => {
   });
 
   it('puts the ready PR in the slot where the lower version is not ready', () => {
-    const line = releaseStatusLine(groupOf(two, rows), { 'row:10': ready, 'row:9': failing }, { registered: true });
+    const line = releaseStatusLine(groupOf(two, rows), { 'row:10': ready, 'row:9': failing }, { registered: true }, HOLDABLE);
     expect(line.slot.version).toBe('2.10.0');
     expect(line.others).toEqual([]);
     expect(line.button.state).toBe('enabled');
@@ -186,7 +189,7 @@ describe('releaseStatusLine', () => {
 
   it('moves the slot to the next version after the first merges', () => {
     const after = groupOf([two[0]!], [rows[0]!]);
-    const line = releaseStatusLine(after, { 'row:10': ready }, { registered: true });
+    const line = releaseStatusLine(after, { 'row:10': ready }, { registered: true }, HOLDABLE);
     expect(line.slot.version).toBe('2.10.0');
     expect(line.text).toBe('Release PR #310 ready');
   });
@@ -201,7 +204,7 @@ describe('releaseStatusLine', () => {
       [{ ...ready, plotReview: 'pending', plotReviewJudged: undefined }, `The review is still running on ${HEAD.slice(0, 9)}`],
     ];
     for (const [pr, reason] of cases) {
-      const line = releaseStatusLine(group, { r: pr }, { registered: true });
+      const line = releaseStatusLine(group, { r: pr }, { registered: true }, HOLDABLE);
       expect(line.button).toEqual({ state: 'disabled', reason });
       expect(line.text).toBe(reason);
     }
@@ -209,17 +212,17 @@ describe('releaseStatusLine', () => {
 
   it('reads a null passkey as unread, not as unregistered', () => {
     const group = groupOf([sprint()], [{ id: 'r', version: '2.35.0', pr: 300 }]);
-    const unread = releaseStatusLine(group, { r: ready }, null);
+    const unread = releaseStatusLine(group, { r: ready }, null, HOLDABLE);
     expect(unread.button).toEqual({ state: 'disabled', reason: APPROVE_PENDING });
     expect(unread.text).toBe(`Release PR #300 ready · ${APPROVE_PENDING}`);
-    expect(releaseStatusLine(group, { r: ready }, { registered: false }).button.reason).toBe(APPROVE_REGISTER_FIRST);
+    expect(releaseStatusLine(group, { r: ready }, { registered: false }, HOLDABLE).button.reason).toBe(APPROVE_REGISTER_FIRST);
   });
 
   it('keeps the slot with a disabled button where no release is targeted', () => {
     const group = groupOf([sprint({ release: '' })], [], 'release', { tag: 'v2.34.0', date: '2026-11-01' });
     expect(group.kind).toBe('none');
     expect(group.title).toBe(`${NO_RELEASE_TARGETED} · last v2.34.0 2026-11-01`);
-    const line = releaseStatusLine(group, {}, { registered: true });
+    const line = releaseStatusLine(group, {}, { registered: true }, HOLDABLE);
     expect(line.button).toEqual({ state: 'disabled', reason: 'no release PR exists' });
     expect(line.text).toBe('no release PR exists');
   });
