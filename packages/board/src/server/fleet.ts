@@ -176,7 +176,7 @@ import {
   NO_SUPERVISION_REPORT,
   type SupervisionReportReadings,
 } from './supervision-report-reading.js';
-import { readAgentRegistryWithInfo, deskCleanliness, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type ReadRegistryOptions } from '@plot-pm/fleet/shared/registry';
+import { readAgentRegistryWithInfo, deskCleanliness, deskLiveness, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type ReadRegistryOptions } from '@plot-pm/fleet/shared/registry';
 import { readVerifyStatus, type VerifyStatus } from '@plot-pm/fleet/shared/auto-verify';
 import { designBranch, readDesignStatus, type DesignStatus } from '@plot-pm/fleet/shared/auto-design';
 import type { RegistryInfo } from '@plot-pm/fleet/shared/registry';
@@ -3410,8 +3410,10 @@ const manifestDirFor = async (opts: BuildBoardOptions): Promise<string> => {
 /**
  * The agent registry's seams over a held snapshot: the worktree list, the
  * worker states, the cleanliness and the PR rows come from the snapshot's
- * readings, so the read starts no process. Manifests, transcripts and pid
- * files are still read from disk, which starts no process either.
+ * readings, so the read starts no process for any desk the snapshot reads.
+ * Manifests, transcripts and pid files are still read from disk, which starts
+ * no process either. A desk the snapshot holds no worker reading for — a free
+ * desk with no branch — is read live, and only that desk.
  *
  * @param opts - the board's options.
  * @param held - the snapshot fleetd sent.
@@ -3449,9 +3451,20 @@ const snapshotRegistryOptions = async (opts: BuildBoardOptions, held: HeldSnapsh
       if (view.trees === 'unknown') throw new Error('the snapshot holds no desks reading');
       return view.trees;
     },
-    liveness: (worktrees) => {
+    liveness: async (worktrees) => {
       if (states === null) throw new Error('the snapshot holds no workers reading');
-      return worktrees.map((worktree) => lookup(states, worktree) ?? 'unknown');
+      const answers = worktrees.map((worktree) => lookup(states, worktree));
+      // A FREE DESK IS READ LIVE. fleetd reads a worker only for a desk a plan's
+      // branch names, so a detached desk `plot-dispatch.sh --start N` left free
+      // has no reading and rendered `unknown` while fleetd counted it idle. Only
+      // those desks are read, through the resolver the board's own read uses; a
+      // batch that cannot answer leaves them `unknown`.
+      const unread = worktrees.filter((_, i) => answers[i] === undefined);
+      if (unread.length === 0) return answers as string[];
+      const live = await deskLiveness(opts.repoRoot, opts.scriptsDir, manifestDir, (line) => process.stderr.write(`${line}\n`))(unread);
+      const fill = live.length === unread.length ? live : unread.map(() => 'unknown');
+      let next = 0;
+      return answers.map((answer) => answer ?? fill[next++]!);
     },
     cleanliness: (worktrees) => worktrees.map((worktree) => (clean === null ? false : lookup(clean, worktree) ?? false)),
     prIndex: (): PrIndex | null =>
