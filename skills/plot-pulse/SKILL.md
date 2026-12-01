@@ -1,7 +1,7 @@
 ---
 name: plot-pulse
 description: >-
-  Fleet pulse — report which branch waves of a plan are complete, eligible,
+  Fleet pulse — report which slices of a plan are complete, eligible,
   blocked or unapproved, and which branches are claimed. Stateless — every fact is
   re-derived from git; it writes a pulse line and records the pulse it just
   produced. Use on
@@ -45,7 +45,7 @@ delivered plan with no `Delivered:` date does not appear at all, and `--next`
 never names a branch from one). `--offline` / `--no-fetch` skip the `git fetch`
 for a network-free pulse — which also skips the prune that keeps merged
 branches from reading `wip` (see *The local walk is not the only source*). `--log-pulse` appends one line per plan to its
-`## Notes`. `--loose` relaxes wave eligibility (see below) — strict is the
+`## Notes`. `--loose` relaxes slice eligibility (see below) — strict is the
 default and should stay that way.
 
 ## State branch
@@ -100,10 +100,10 @@ this command as a heartbeat.
 
 | Term | Meaning |
 |------|---------|
-| **wave** | Branches under one `### ` subheading of `## Slices`, runnable concurrently |
-| **complete** | Every non-deferred branch in the wave is merged |
-| **eligible** | A dispatch would take this: every prior wave is complete **and** the plan is approved |
-| **blocked** | A prior wave still has outstanding work — resolves by merging |
+| **slice** | One branch under its own `### ` subheading of `## Slices`. Heading order is the order rule: a slice waits on every slice above it, and on any branch its `waits:` annotation names |
+| **complete** | Every non-deferred branch in the slice is merged |
+| **eligible** | A dispatch would take this: every slice above it is complete **and** the plan is approved |
+| **blocked** | A slice above it still has outstanding work — resolves by merging |
 | **unapproved** | The plan is not approved, so nothing here may be dispatched — resolves by a person approving it |
 | **claimed** | A branch whose only commits beyond main are empty `plot: claim …` markers |
 | **deferred** | Annotated `<!-- deferred: … -->`; never counts as outstanding |
@@ -160,7 +160,7 @@ Two properties are load-bearing:
 `--log-pulse` is deliberate on every run — see step 5. Drop it only if the user
 asks for a look without leaving a trace.
 
-The scan prints a per-plan wave report and ends with one machine-countable
+The scan prints a per-plan slice report and ends with one machine-countable
 line. **Read the counts from that footer — never re-count the body:**
 
 ```
@@ -168,13 +168,13 @@ summary: plans=1 waves=4 branches=6 claimed=0 claimable=1 eligible=1 blocked=3 d
 ```
 
 `claimable` counts branches a worker could pick up *right now*: in an eligible
-wave, not already claimed, not deferred, not merged. `eligible` carries the same
+slice, not already claimed, not deferred, not merged. `eligible` carries the same
 number beside it and is kept for consumers that read it — it was this count's
-only name until 2026-09-25, which meant a wave could print `eligible` in the
+only name until 2026-09-25, which meant a slice could print `eligible` in the
 body while the footer read `eligible=0` and both were right about different
-questions (#994). The body's word answers *are this wave's prerequisites met?*;
-this key answers *can a branch here be claimed now?*, and a wave being worked on
-satisfies the first and not the second. No footer key reports the wave answer —
+questions (#994). The body's word answers *are this slice's prerequisites met?*;
+this key answers *can a branch here be claimed now?*, and a slice being worked on
+satisfies the first and not the second. No footer key reports the slice answer —
 count the body's verdicts for that.
 
 `merge_detect` says how a branch whose ref was deleted at merge was recognised,
@@ -197,7 +197,7 @@ the next action — say what the scan could not see.
 **The local walk is not the only source.** A squash merge leaves no merge
 commit, so the walk above cannot see it. When a branch has **no ref at all** —
 nothing local left to read — the scan asks the host once for that branch, and a
-PR reported `MERGED` reads `merged`. This is what lets a wave complete in a
+PR reported `MERGED` reads `merged`. This is what lets a slice complete in a
 repo that squash-merges by default.
 
 The lookup is skipped entirely with `--offline`/`--no-fetch`, and an unreachable
@@ -208,7 +208,7 @@ words.** Where no PR was found the branch reads `open`, which is a claim: one
 was looked for and none exists. Where the host was *throttled, rate-limited or
 failed* the branch reads **`unknown`**, because that claim was never earned —
 and a branch measured on 2026-08-30 was merged while reading `open`, counted
-among the unfinished. Both are outstanding to the wave arithmetic, so no wave
+among the unfinished. Both are outstanding to the slice arithmetic, so no slice
 verdict moves; what changes is claimability, since `--next` offers only `open`
 branches and *nobody has started this* is precisely the claim that went
 unverified. A host that was never asked — none configured, or `--offline` —
@@ -220,13 +220,13 @@ remote-tracking refs for branches deleted upstream, so a branch merged with
 `--delete-branch` leaves `refs/remotes/origin/<branch>` behind. The state is
 chosen on that ref's *presence*: a leftover sends the branch down the ancestry
 path, which a squash merge breaks by construction, and the host is never asked
-— so the branch reads `wip` and its wave never completes. The scan's fetch
+— so the branch reads `wip` and its slice never completes. The scan's fetch
 therefore prunes, on the connection it already opens.
 
 `--offline`/`--no-fetch` skips the fetch, so it cannot prune either. An
 offline pulse keeps whatever stale refs the checkout holds and may report
-`wip` for merged work, holding a wave blocked; the footer says so. Re-run
-without `--offline` before concluding a wave is genuinely unfinished.
+`wip` for merged work, holding a slice blocked; the footer says so. Re-run
+without `--offline` before concluding a slice is genuinely unfinished.
 
 ### 2. Lead With What Changed
 
@@ -265,8 +265,8 @@ disagree.
 Print the scan body as-is — it is already shaped for reading. Then give the
 one-line orientation the counts support, e.g.:
 
-> Wave 1 (Tracer) is eligible: 1 branch free, 0 claimed. Waves 2–4 blocked
-> behind it.
+> Slice Tracer is eligible: 1 branch free, 0 claimed. The 3 slices below it
+> are blocked.
 
 **A Design plan whose spike record licenses no branch names its reason.** The scan's `--json` plan row carries `spikeUnlicensed` for a Design plan with one `<!-- spike -->` branch whose `Spike approved:` record licenses nothing. Name that reason on the plan's `unapproved` line, then name the command that records a fresh spike approval:
 
@@ -284,12 +284,12 @@ The command is `skills/plot/scripts/board/plot-approve-command.mjs --spike --who
 
 Name the signal, then advise (Principle 11 — guidance is part of the workflow):
 
-- **Eligible branches, nothing claimed** → the wave is ready to fan out.
+- **Eligible branches, nothing claimed** → the slice is ready to start.
   Suggest `/plot-dispatch <slug>`, or starting one branch by hand.
 - **Everything claimed, none merged** → work is in flight. Say so and stop;
   there is nothing to start.
-- **A wave is complete** → the next wave just became eligible. Say which.
-- **All waves complete** → the plan's implementation is done. Suggest
+- **A slice is complete** → the next slice just became eligible. Say which.
+- **All slices complete** → the plan's implementation is done. Suggest
   `/plot-deliver <slug>`.
 - **No plans with branches** → say so plainly. This is a normal state, not an
   error.
@@ -354,7 +354,7 @@ everything.
 | Mistake | Effect | Prevention |
 |---------|--------|------------|
 | Treating `claimed` in the plan file as authoritative | A stale annotation hides a free branch, or fakes a busy one | Git refs are the claim; the annotation is a reflection |
-| Reporting a wave eligible while a prior wave has open work | Workers build on an unproven seam | The scan's arithmetic already enforces this — do not second-guess it |
+| Reporting a slice eligible while a slice above it has open work | Workers build on an unproven seam | The scan's arithmetic already enforces this — do not second-guess it |
 | Reading `unapproved` as "blocked" and waiting for a merge | Nothing will land to clear it — it needs an approval | Say the plan needs approving, and name `/plot-approve` |
 | Reaping a stale claim here | Silent data loss; a thinking worker looks dead | Cleanup belongs to `/plot-reconcile`, which can tell abandoned from crashed |
 | Dropping `--log-pulse` because nothing changed | A dead fleet is indistinguishable from an idle one — the quiet pulses ARE the evidence | Pass it every run; it is the default, not an option |
