@@ -7,6 +7,7 @@ import {
   type PrRowHead,
 } from '@plot-pm/domain/rules/jenkins-pr-checks';
 import { bitbucketPrState, bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
+import { bindStatusRows, rowsToRead, type BuildStatus } from '@plot-pm/domain/rules/bitbucket-build-statuses';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -33,6 +34,19 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * printf '<pr json|null>\n<colours json|null>\n<bound json|null>\n' | plot-jenkins-pr-checks.mjs state
  * printf '<sha>\n<statuses json>\n<comments json>\n' | plot-jenkins-pr-checks.mjs review
  * ```
+ *
+ * Two verbs fold a Bitbucket head commit's build statuses where no Jenkins
+ * answered (`pr-list`, `pr-state --with-checks`):
+ *
+ * ```
+ * printf '<open rows json>\n<bound json|null>\n' | plot-jenkins-pr-checks.mjs status-rows
+ * <branch>\t<sha>                             # one row to read statuses for
+ * printf '<open rows json>\n<bound json|null>\n<branch>\t<statuses json>\n' | plot-jenkins-pr-checks.mjs status-bind
+ * {"<branch>":{"checks":"failing","checksSha":"<sha>","failing_checks":["<key>"]}}
+ * ```
+ *
+ * `status-bind` answers every OPEN row: a named row with no array line reads
+ * `checksLookup: 'broken'`, a row past the cap `checksLookup: 'skipped'`.
  *
  * `state` reads the row as named for a sha lookup where `rowsToBind` names it
  * from `colours` alone — the same answer `rows` gave the shell for this one
@@ -78,11 +92,29 @@ export const run = (
   warn: (s: string) => void = (s) => process.stderr.write(s),
 ): number => {
   const verb = argv[0];
-  if (verb !== 'rows' && verb !== 'bind' && verb !== 'state' && verb !== 'review') {
-    warn('plot-jenkins-pr-checks: usage: plot-jenkins-pr-checks.mjs <rows|bind|state|review> < readings\n');
+  if (!['rows', 'bind', 'state', 'review', 'status-rows', 'status-bind'].includes(verb ?? '')) {
+    warn('plot-jenkins-pr-checks: usage: plot-jenkins-pr-checks.mjs <rows|bind|state|review|status-rows|status-bind> < readings\n');
     return EXIT.usage;
   }
   const lines = stdin.split('\n');
+  if (verb === 'status-rows' || verb === 'status-bind') {
+    const parsedRows = parseLine(lines[0] ?? '');
+    const rows = Array.isArray(parsedRows) ? (parsedRows as PrRowHead[]) : [];
+    const parsedBound = parseLine(lines[1] ?? '');
+    const bound = parsedBound !== null && typeof parsedBound === 'object' ? (parsedBound as Record<string, string>) : {};
+    if (verb === 'status-rows') {
+      for (const r of rowsToRead(rows, bound)) write(`${r.branch}\t${r.sha}\n`);
+      return EXIT.ok;
+    }
+    const answers: Record<string, BuildStatus[]> = {};
+    for (const line of lines.slice(2)) {
+      const [branch, statuses] = line.split('\t');
+      const parsed = parseLine(statuses ?? '');
+      if (branch !== undefined && Array.isArray(parsed)) answers[branch] = parsed as BuildStatus[];
+    }
+    write(`${JSON.stringify(bindStatusRows(rows, bound, answers))}\n`);
+    return EXIT.ok;
+  }
   if (verb === 'state') {
     const [pr, colours, bound] = [0, 1, 2].map((i) => parseLine(lines[i] ?? ''));
     const head = pr as { source?: { branch?: { name?: string }; commit?: { hash?: string } } } | null;

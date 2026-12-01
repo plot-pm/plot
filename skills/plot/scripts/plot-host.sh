@@ -2120,6 +2120,22 @@ jenkins_bind_rows() {
     done | node "$here/board/plot-jenkins-pr-checks.mjs" bind 2>/dev/null
 }
 
+# The build-status check fields of the OPEN rows in the raw Bitbucket rows $2:
+# a JSON object keyed by branch, `{}` where the bundle printed nothing. $1 =
+# the op's name, $3 = optional JSON object branch -> stored checksSha (the
+# rotation `jenkins_bind_rows` takes as its $5). `status-rows` names at most
+# `SHA_LOOKUPS_PER_PASS` heads; each is one `_bb_paged_walk` of the commit's
+# statuses, the read `pr-review` makes. A walk that fails ends the pass, and
+# `status-bind` reads every named row it did not reach `checksLookup: broken`.
+bb_status_overlay() {
+  local _rows _named _b _s _st
+  _rows="$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:(.source.commit.hash // ""),updatedAt:.updated_on}]' <<<"$2")"
+  _named="$(printf '%s\n%s\n' "$_rows" "${3:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" status-rows 2>/dev/null)"
+  { printf '%s\n%s\n' "$_rows" "${3:-null}"; [ -z "$_named" ] || while IFS=$'\t' read -r _b _s; do
+      _st="$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$_s/statuses?sort=-created_on&pagelen=50" "bitbucket $1" "the row reads checksLookup: broken" "" ${repo_args[@]+"${repo_args[@]}"} </dev/null)" || break; printf '%s\t%s\n' "$_b" "$_st"
+    done <<<"$_named"; } | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind 2>/dev/null || echo '{}'
+}
+
 # Seconds `bb_fold_mergeable` allows one `git fetch` of the base before
 # treating it as failed. `Checks wait` (3600s) is sized for a CI poll, not one
 # fetch; this is its own, much smaller bound. No config key is read nearby
@@ -2222,13 +2238,14 @@ bb_fold_mergeable_stream() { local wantrepo="${1:-}" line; while IFS= read -r li
 # colour. The `state` verb asks `rowsToBind` itself whether this one row was
 # named, from the same colours, and reads it `checksLookup: broken`.
 bb_state_row() {
-  local colours=null bound=null inst
-  if [ "${2:-0}" = 1 ] && jq -e '.id' >/dev/null 2>&1 <<<"$1" && [ "$(ci_scheme)" = "jenkins" ]; then
-    inst="$(jenkins_instance)"
+  local colours=null bound=null inst ov='{}'
+  if [ "${2:-0}" = 1 ] && jq -e '.id' >/dev/null 2>&1 <<<"$1"; then
+    if [ "$(ci_scheme)" = "jenkins" ]; then inst="$(jenkins_instance)"
     [ -z "$inst" ] || colours="$(jenkins_build_map "$inst" | jq -c 'if .status == "ok" then (.map // {}) else null end' 2>/dev/null)" || colours=null
-    [ "$colours" = null ] || bound="$(jenkins_bind_rows pr-state "$colours" "$(jq -c '[{headRefName:.source.branch.name,headRefOid:.source.commit.hash}]' <<<"$1")")"
+    [ "$colours" = null ] || bound="$(jenkins_bind_rows pr-state "$colours" "$(jq -c '[{headRefName:.source.branch.name,headRefOid:.source.commit.hash}]' <<<"$1")")"; fi
+    [ "$colours" != null ] || ov="$(bb_status_overlay pr-state "$(jq -c '[.]' <<<"$1")")"
   fi
-  printf '%s\n%s\n%s\n' "$(jq -c . <<<"$1")" "$colours" "${bound:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" state
+  printf '%s\n%s\n%s\n' "$(jq -c . <<<"$1")" "$colours" "${bound:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" state | jq -c --argjson ov "$ov" '. + ($ov[.head // ""] // {})'
 }
 
 ci_unaskable() { # $1 = the op's name, $2 = the CI word (may be empty)
@@ -4389,7 +4406,7 @@ case "$op" in
       # `unknown` rather than leaving them at the backend's answer. So the arm is
       # "on" whenever CI is jenkins, and $jen_status carries whether it answered.
       if [ "$jen_status" != "ok" ]; then
-        echo "plot-host: jenkins unreachable ($jen_status) — checks reported as unknown" >&2
+        echo "plot-host: jenkins unreachable ($jen_status) — checks reported as unknown (on Bitbucket: read from build statuses)" >&2
       fi
     fi
 
@@ -4681,7 +4698,7 @@ case "$op" in
         bb_cmd=(bb_window_listing ${repo_args[@]+"${repo_args[@]}"})
       fi
       if [ "$rich" = 1 ]; then
-        if [ "$ci" = "jenkins" ]; then
+        if [ "$ci" = "jenkins" ] && [ "$jen_status" = ok ]; then
           # Bitbucket PR list, `checks` filled from Jenkins — the SAME overlay
           # the GitHub arm uses, which is why it lives above the backend branch.
           # `bb`'s standing `unknown` becomes a real value where Jenkins answers.
@@ -4757,10 +4774,16 @@ case "$op" in
                 } + (if $jstatus == "ok" and $jentry == null then (if $broken then {checksLookup:"broken"} elif $capped then {checksLookup:"skipped"} else {} end) else {} end)' "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
           PR_LIST_BIND_FN=""
         else
-          # Bitbucket without Jenkins: checks remain unknown
+          # Bitbucket with no Jenkins that answered, `CI: jenkins` declared and
+          # unreadable included: `checks` from the OPEN head commits' build
+          # statuses (`bb_status_overlay`), capped per pass as the Jenkins arm is.
+          # A settled row reads `unknown` and spends no lookup.
+          _bb_st_bind() { PR_LIST_JQ_ARGS=(--argjson ov "$(bb_status_overlay pr-list "$1" "$_bound_shas")"); }
+          PR_LIST_BIND_FN=_bb_st_bind
           pr_list_states bitbucket "$limit" "$bb_states" \
-            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")}' \
+            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:"",author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then ($ov[.head] // {}) else {} end)' \
             "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
+          PR_LIST_BIND_FN=""
         fi
       else
         pr_list_states bitbucket "$limit" "$bb_states" \
