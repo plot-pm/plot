@@ -63,7 +63,7 @@ Measured on `origin/main` at `3fa80163e`, 2026-11-30:
 
 ### Other skills
 
-- `docs/the-other-skills-say-slice` — the other 11 shipped `SKILL.md` files say slice, keep tolerant heading matches and wire keys in backticks, and mark each cohort sentence <!-- builds: slice prose in the remaining SKILL.md files --> <!-- tests: a contract test that the 11 files hold no wave outside code spans, fenced blocks and cohort-marked lines; one changeset bumps each touched skill; pnpm test passes -->
+- `docs/the-other-skills-say-slice` — the other 11 shipped `SKILL.md` files say slice, keep tolerant heading matches and wire keys in backticks, and mark each cohort sentence <!-- builds: slice prose in the remaining SKILL.md files --> <!-- tests: a contract test that the 11 files hold no wave outside code spans, fenced blocks and cohort-marked lines; one changeset bumps each touched skill; pnpm test passes --> → #3815
 
 ### Gate
 
