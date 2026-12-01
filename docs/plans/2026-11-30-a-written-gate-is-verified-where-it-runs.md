@@ -49,7 +49,7 @@ The write side has the same gap: the installer writes repository-relative entrie
 
 ### Verify the written path
 
-- `bug/a-written-gate-is-verified-where-it-runs` — `--verify` answers `missing` with the path for every written command whose script does not exist, and the installer writes a repository-relative gate only where the skills are vendored at that path, else names the plugin route and writes nothing <!-- builds: a missing reading in plot-install-hooks.sh --verify and a vendoring check before its write --> <!-- tests: contract tests in test/reconcile/install-hooks.test.mjs that a project with no skills/plot/scripts/ and a written entry reads missing with the path and exits 3 although the sibling holds the gate; that the install and --check write nothing there and name the plugin route; that a vendored project still reads written and verified; and that a ${CLAUDE_PLUGIN_ROOT} entry follows question-plugin-route -->
+- `bug/a-written-gate-is-verified-where-it-runs` — `--verify` answers `missing` with the path for every written command whose script does not exist, and the installer writes a repository-relative gate only where the skills are vendored at that path, else names the plugin route and writes nothing <!-- builds: a missing reading in plot-install-hooks.sh --verify and a vendoring check before its write --> <!-- tests: contract tests in test/reconcile/install-hooks.test.mjs that a project with no skills/plot/scripts/ and a written entry reads missing with the path and exits 3 although the sibling holds the gate; that the install and --check write nothing there and name the plugin route; that a vendored project still reads written and verified; and that a ${CLAUDE_PLUGIN_ROOT} entry follows question-plugin-route --> → #3810
 
 ## Notes
 
