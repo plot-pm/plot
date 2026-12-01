@@ -323,7 +323,11 @@ fallback for this channel, because a default would let the machine name the
 reviewer for a review that exists because a human is in the room. The script
 performs the same seven mechanical steps the `pr` flow gets, skipping the
 plan-PR steps (there is none to merge), and records `Approved: <date>,
-<handle>, in-session`. It refuses an empty or undeclared handle with its own
+<handle>, in-session`. Under `Impl: same branch`, where the default branch
+does not hold the plan, it commits the record on the work branch in this
+checkout and pushes nothing, and `--dry-run` names that branch; a plan that
+neither this checkout nor the default branch holds refuses before any write
+and names the branch to check out. It refuses an empty or undeclared handle with its own
 reason, and it refuses outright under an unattended run — there is nobody to
 name. **There is no `--reviewer`**: `--who` is the one flag, the same flag the
 `pr` flow's default chain already reads.
