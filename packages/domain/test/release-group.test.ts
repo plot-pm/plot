@@ -86,7 +86,9 @@ describe('releaseGroup bar', () => {
     expect(group.readingMissing).toBe(true);
     expect(group.bar).toBeNull();
     expect(group.total).toBe(0);
-    expect(releaseStatusLine(group, {}, { registered: true }, HOLDABLE).text).toBe(RELEASE_READING_MISSING);
+    const line = releaseStatusLine(group, {}, { registered: true }, HOLDABLE);
+    expect(line.text).toBe(RELEASE_READING_MISSING);
+    expect(line.caption).toBe(line.button.state === 'disabled' ? line.button.reason : null);
   });
 });
 
@@ -113,7 +115,8 @@ describe('releaseGroup scope', () => {
     expect(one.candidates.map((c) => c.version)).toEqual(['2.36.0']);
     const line = releaseStatusLine(one, { 'row:37': ready }, { registered: true }, HOLDABLE);
     expect(line.button).toEqual({ state: 'disabled', reason: 'no release PR carries 2.36.0' });
-    expect(line.text).toBe('no release PR carries 2.36.0');
+    expect(line.text).toBeNull();
+    expect(line.caption).toBe('no release PR carries 2.36.0');
   });
 
   it('disables Approve release off localhost with the passkey reason at the payload port, and keeps the ready line', () => {
@@ -128,7 +131,8 @@ describe('releaseGroup scope', () => {
     expect(local.button).toEqual(releaseStatusLine(one, { 'row:37': ready }, held, HOLDABLE).button);
     expect(local.button.state).toBe('enabled');
     expect(away.button).toEqual({ state: 'disabled', reason });
-    expect(away.text).toBe(`Release PR #${away.slot.pr} ready · ${reason}`);
+    expect(away.text).toBe(`Release PR #${away.slot.pr} ready`);
+    expect(away.caption).toBe(reason);
   });
 
   it('keeps the pending reason off localhost while the passkey answer is unread', () => {
@@ -169,6 +173,7 @@ describe('releaseStatusLine', () => {
     const line = releaseStatusLine(groupOf([sprint()], [{ id: 'r', version: '2.35.0', pr: 300 }]), { r: ready }, { registered: true }, HOLDABLE);
     expect(line.text).toBe('Release PR #300 ready');
     expect(line.button).toEqual({ state: 'enabled', reason: '' });
+    expect(line.caption).toBeNull();
     expect(line.more).toBeNull();
   });
 
@@ -194,7 +199,7 @@ describe('releaseStatusLine', () => {
     expect(line.text).toBe('Release PR #310 ready');
   });
 
-  it('shows each releaseApprovable reason as the line and on the disabled button', () => {
+  it('shows each releaseApprovable reason as the caption and on the disabled button, never in the line', () => {
     const group = groupOf([sprint()], [{ id: 'r', version: '2.35.0', pr: 300 }]);
     const cases: [ReleasePrReading | null, string][] = [
       [null, 'The board has not read the release PR yet'],
@@ -206,7 +211,8 @@ describe('releaseStatusLine', () => {
     for (const [pr, reason] of cases) {
       const line = releaseStatusLine(group, { r: pr }, { registered: true }, HOLDABLE);
       expect(line.button).toEqual({ state: 'disabled', reason });
-      expect(line.text).toBe(reason);
+      expect(line.caption).toBe(reason);
+      expect(line.text).toBeNull();
     }
   });
 
@@ -214,7 +220,9 @@ describe('releaseStatusLine', () => {
     const group = groupOf([sprint()], [{ id: 'r', version: '2.35.0', pr: 300 }]);
     const unread = releaseStatusLine(group, { r: ready }, null, HOLDABLE);
     expect(unread.button).toEqual({ state: 'disabled', reason: APPROVE_PENDING });
-    expect(unread.text).toBe(`Release PR #300 ready · ${APPROVE_PENDING}`);
+    expect(unread.text).toBe('Release PR #300 ready');
+    expect(unread.text).not.toContain(unread.button.reason);
+    expect(unread.caption).toBe(APPROVE_PENDING);
     expect(releaseStatusLine(group, { r: ready }, { registered: false }, HOLDABLE).button.reason).toBe(APPROVE_REGISTER_FIRST);
   });
 
@@ -224,7 +232,8 @@ describe('releaseStatusLine', () => {
     expect(group.title).toBe(`${NO_RELEASE_TARGETED} · last v2.34.0 2026-11-01`);
     const line = releaseStatusLine(group, {}, { registered: true }, HOLDABLE);
     expect(line.button).toEqual({ state: 'disabled', reason: 'no release PR exists' });
-    expect(line.text).toBe('no release PR exists');
+    expect(line.text).toBeNull();
+    expect(line.caption).toBe('no release PR exists');
   });
 });
 

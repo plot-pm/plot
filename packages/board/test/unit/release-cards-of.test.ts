@@ -112,7 +112,7 @@ describe('releaseGroupOf', () => {
     const [candidate] = group.candidates;
     expect(rows[candidate!.rowId!]).toBe(release);
     expect(prReading[candidate!.rowId!]?.headSha).toBe('a'.repeat(40));
-    expect(releaseStatusLine(group, prReading, { registered: true }, null).text).toBe('CI has not reported on aaaaaaaaa');
+    expect(releaseStatusLine(group, prReading, { registered: true }, null).caption).toBe('CI has not reported on aaaaaaaaa');
   });
 
   it('draws the same bar for two readers and every Mine mode', () => {

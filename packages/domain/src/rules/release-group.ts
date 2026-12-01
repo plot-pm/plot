@@ -178,8 +178,10 @@ export interface ReleaseReadyOther {
 
 /** The Release group's status line and its button, decided together. */
 export interface ReleaseStatusLine {
-  /** The status line: `Release PR #300 ready`, the disabled button's reason, or `RELEASE_READING_MISSING`. */
-  readonly text: string;
+  /** The status line: `Release PR #300 ready`, `RELEASE_READING_MISSING`, or `null` where neither holds. It never carries the button's reason. */
+  readonly text: string | null;
+  /** The disabled button's reason as visible text beside the button, `null` where the button is enabled. */
+  readonly caption: string | null;
   /** The candidate the action slot holds. */
   readonly slot: ReleaseCandidate;
   /** The button's state and reason. */
@@ -199,16 +201,16 @@ export interface ReleaseStatusLine {
  * the origin's reason or else the candidate's `unboundReason` where no row binds, and otherwise `releaseApproveButton` of the
  * slot's reading, `passkey` and `hold`, so a `null` passkey reads as unread (`APPROVE_PENDING`), never
  * as unregistered, and a `null` hold view disables it. The text is `Release PR #N ready` where the
- * button is enabled, that line and the reason where the button holds a ready PR, and the reason
- * otherwise. Where the group's reading is missing, the text is `RELEASE_READING_MISSING` and the
- * button keeps its answer.
+ * slot holds a ready PR, `RELEASE_READING_MISSING` where the group's reading is missing, and `null`
+ * otherwise; the button keeps its answer in every case. The caption is the disabled button's reason,
+ * so the reason shows once, beside the button.
  *
  * @param group - the Release group.
  * @param prReading - each bound row's PR reading, by `rowId`; a missing key reads as no reading.
  * @param passkey - the registration answer, `null` while unread or where the read failed.
  * @param hold - the person hold as the board reads it, `null` where the payload carries none.
  * @param origin - the board page's origin; absent skips the origin check.
- * @returns the text, the slot, the button and the other ready PRs.
+ * @returns the text, the caption, the slot, the button and the other ready PRs.
  */
 export const releaseStatusLine = (
   group: Pick<ReleaseGroupView, 'candidates' | 'readingMissing'>,
@@ -230,9 +232,7 @@ export const releaseStatusLine = (
     : releaseApproveButton(origin, passkey, readingOf(slot.rowId), hold);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;
-  const text = group.readingMissing ? RELEASE_READING_MISSING
-    : button.state === 'enabled' ? readyLine!
-    : readyLine !== null ? `${readyLine} · ${button.reason}`
-    : button.reason;
-  return { text, slot, button, others, more: others.length === 0 ? null : `+${others.length} more ready` };
+  const text = group.readingMissing ? RELEASE_READING_MISSING : readyLine;
+  const caption = button.state === 'disabled' ? button.reason : null;
+  return { text, caption, slot, button, others, more: others.length === 0 ? null : `+${others.length} more ready` };
 };
