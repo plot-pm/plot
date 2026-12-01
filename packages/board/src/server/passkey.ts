@@ -5,13 +5,16 @@ import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential } from '@plot-pm/domain
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
 import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } from '@plot-pm/domain/rules/passkey-origin';
 import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
+import { callerOf } from '@plot-pm/domain/workflows/decision';
+import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 import { agentLogPath } from './agent-log.js';
 import { recordActionReceipt } from './action-receipt.js';
 import type { BuildBoardOptions } from './board.js';
 import { declaredOrigins, isSameOrigin, readJsonBody } from './dispatch.js';
 import { finishContextFor, mergePortsFor } from './entry/merge-ports.js';
 import { finishRelease } from './entry/release-finish.js';
-import { releaseApproveAt } from './entry/release-approve.js';
+import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.js';
+import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.js';
 import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.js';
 
 /** The relying party id of `http://localhost:<port>`. An IP address is not a valid one, so the board is opened as `localhost`. */
@@ -37,6 +40,10 @@ export interface PasskeyDeps {
   now?: () => number;
   /** Starts the finish after a merge; the real finish where absent. */
   finish?: (opts: BuildBoardOptions, pr: number) => void;
+  /** Approves and merges; `releaseApproveAt` over the person's merge ports where absent. */
+  approve?: (pr: number, sha: string, proof: { credentialId: string } | 'none') => Promise<ReleaseApproveResult>;
+  /** The person hold's ports the refusal's lift uses; the real ones over `repoRoot` where absent. */
+  holdPorts?: ReleaseHoldPorts;
 }
 
 /** Why a passkey step refused. */
@@ -357,6 +364,12 @@ const startFinish = (opts: BuildBoardOptions, pr: number): void => {
  * then approves and merges through `releaseApproveAt` with the credential id as
  * the proof. Without an assertion it refuses `person-unproven`, whatever the
  * board's own `PLOT_UNATTENDED` reads.
+ *
+ * A body with `"hold": true` names the person hold the "Approve release" click
+ * took on `sha`. On every refusal after the body parses — `person-unproven`,
+ * `passkey-refused`, `challenge-expired`, `head-moved`, `review-missing` and the
+ * rest — the handler lifts that hold through `releaseHoldLiftAt` before it
+ * answers, so a refused approval leaves no hold. A hold on another head stays.
  */
 export const handleReleaseApprove = async (
   req: http.IncomingMessage,
@@ -372,14 +385,30 @@ export const handleReleaseApprove = async (
   if (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1 || typeof sha !== 'string' || !/^[0-9a-f]{7,40}$/i.test(sha)) {
     return respond(res, 400, { error: 'pr must be a number and sha a hex commit of 7 to 40 characters' });
   }
+  const lift = async (): Promise<void> => {
+    if (body.hold !== true) return;
+    const caller = callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' });
+    try {
+      const ports = deps.holdPorts === undefined ? await releaseHoldPortsFor(opts, caller, holdWho(undefined)) : { ...deps.holdPorts, caller };
+      await releaseHoldLiftAt(ports, sha);
+    } catch {
+      // The refusal is the answer; a lift that cannot run leaves the hold to its bound.
+    }
+  };
   const proof = await optionalProof(body, { action: 'release-approve', pr, sha }, { ...opts, site }, deps);
-  if (proof.kind === 'refused') return respond(res, 403, { approved: false, reason: proof.reason, detail: proof.detail });
+  if (proof.kind === 'refused') {
+    await lift();
+    return respond(res, 403, { approved: false, reason: proof.reason, detail: proof.detail });
+  }
   // Above the approval, because the controller's authorisation precedes the
   // write it authorises; the receipt names the credential that proved the person.
   if (proof.kind === 'verified') recordActionReceipt(opts.repoRoot, 'release-approve', `${pr} passkey:${proof.credentialId}`);
-  const ports = await mergePortsFor(opts, 'person');
-  const result = await releaseApproveAt(ports, pr, sha, proof.kind === 'verified' ? { credentialId: proof.credentialId } : 'none');
-  if (!result.approved) return respond(res, 409, result);
+  const approve = deps.approve ?? (async (n: number, head: string, by: { credentialId: string } | 'none') => releaseApproveAt(await mergePortsFor(opts, 'person'), n, head, by));
+  const result = await approve(pr, sha, proof.kind === 'verified' ? { credentialId: proof.credentialId } : 'none');
+  if (!result.approved) {
+    await lift();
+    return respond(res, 409, result);
+  }
   (deps.finish ?? startFinish)(opts, result.pr);
   respond(res, 200, { ...result, credentialId: proof.kind === 'verified' ? proof.credentialId : undefined });
 };

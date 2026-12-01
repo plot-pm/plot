@@ -8,8 +8,9 @@ import { approveRelease } from '../lib/release-approve.js';
  *
  * The button always shows. `button` comes from `releaseStatusLine`, which also writes the
  * status line, so the button and the line cannot disagree; the reason is the button's title.
- * The click approves the bound row's own PR number and head, and the server re-reads both
- * before it merges. `onDone` runs after every click, so the group re-reads the passkey.
+ * The click runs `approveRelease` over the bound row's own PR number and head: it holds merges,
+ * runs the passkey ceremony and approves, and the server re-reads the head before it merges.
+ * `onDone` runs after every click, so the group re-reads the passkey.
  */
 export const ReleaseApprove = ({ button, row, onDone }: { button: ReleaseApprovable; row: AgentRow | null; onDone: () => void }) => {
   const [message, setMessage] = useState('');
