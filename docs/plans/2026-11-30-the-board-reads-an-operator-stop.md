@@ -47,7 +47,7 @@ Proposed direction, to confirm during Design or at approval:
 
 ### Stop wording
 
-- `bug/the-board-reads-an-operator-stop` — a `stopped` ending words as a stop by its actor, shows the restart action, and a `failed` worker with no stop record keeps the crash note <!-- builds: stoppedNote, the ending-record wording for a desk an operator stopped -->
+- `bug/the-board-reads-an-operator-stop` — a `stopped` ending words as a stop by its actor, shows the restart action, and a `failed` worker with no stop record keeps the crash note <!-- builds: stoppedNote, the ending-record wording for a desk an operator stopped --> → #3812
 
 ## Notes
 
