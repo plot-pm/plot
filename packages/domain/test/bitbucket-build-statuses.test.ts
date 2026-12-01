@@ -56,6 +56,21 @@ describe('foldStatuses', () => {
     });
   });
 
+  it('keeps the newer status when an older one of the same key comes after it', () => {
+    expect(foldStatuses([
+      status('ci/build', 'SUCCESSFUL', '2026-12-01T10:00:00Z'),
+      status('ci/build', 'FAILED', '2026-12-01T09:00:00Z'),
+    ], 's').checks).toBe('green');
+  });
+
+  it('reads a status with no key and no stamp as one context', () => {
+    expect(foldStatuses([{ state: 'FAILED' }, { state: 'SUCCESSFUL' }], 's')).toEqual({
+      checks: 'failing',
+      checksSha: 's',
+      failing_checks: [''],
+    });
+  });
+
   it('excludes plot/review: a pending review beside a green build reads green', () => {
     expect(foldStatuses([status('plot/review', 'INPROGRESS'), status('ci/build', 'SUCCESSFUL')], 's').checks).toBe('green');
   });
@@ -84,6 +99,10 @@ describe('rowsToRead', () => {
   it('skips a row with no head sha', () => {
     expect(rowsToRead([row(1, '')])).toEqual([]);
   });
+
+  it('skips a row whose head sha is absent', () => {
+    expect(rowsToRead([{ headRefName: 'b1', headRefOid: null }])).toEqual([]);
+  });
 });
 
 describe('bindStatusRows', () => {
@@ -102,5 +121,10 @@ describe('bindStatusRows', () => {
     expect(out.b2).toEqual({ checks: 'unknown', checksSha: '', failing_checks: [], checksLookup: 'broken' });
     expect(out.b1).toEqual({ checks: 'unknown', checksSha: '', failing_checks: [], checksLookup: 'skipped' });
     expect(out.b9).toEqual({ checks: 'unknown', checksSha: '', failing_checks: [] });
+  });
+
+  it('reads a row past the cap with an absent head sha as plain unknown', () => {
+    const rows = [...Array.from({ length: 5 }, (_, i) => row(i)), { headRefName: 'gone', headRefOid: null }];
+    expect(bindStatusRows(rows, {}, {}).gone).toEqual({ checks: 'unknown', checksSha: '', failing_checks: [] });
   });
 });
