@@ -64,7 +64,27 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 
 ## Retrospective
 
-<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+### What went well
+
+- The sprint closed on 2026-12-01, ten days before its planned end on 2026-12-11, with all 20 plans Released across 2.38.0 (PR 3755, `08f9f1faa`, 2026-11-29) and 2.39.0 (PR 3781, `f049aa88e`, 2026-12-01).
+- No plan was booked by hand. The 2.38.0 finish booked one plan from the tag, and the 2.39.0 finish booked the sprint's plans and closed six issues.
+- The 2.39.0 approval used the single "Approve release" button from `one-button-approves-a-release`; the 2.37.0 approval had needed a stopped fleet and three attempts.
+- Panels changed designs before code: two rounds on the release hold found that it would not fire in `waiting-scope`, which led to PR 3752's plan, and round 2 on `a-merge-into-main-waits-hours` found both of its levers stale.
+- A simulated second-operator run of the adoption guide found two product defects in adopting repositories (issues 3793 and 3794); both shipped in 2.39.0.
+
+### What could improve
+
+- Hand merges outside the fleet merged a pre-panel design (PR 3746, reverted by PR 3766) and duplicated a planned slice (PR 3765 against PR 3767). Each needed a revert, a renamed branch or a closed PR and a plan edit.
+- Update comments posted under the operator's account blocked their own merges with `human-comment-open` (PRs 3634, 3635, 3637) until the operator approved them.
+- fleetd stopped ticking for about 2 h 18 min overnight on 2026-11-30 with its process alive; a `--restart` recovered it, and the cause is not known.
+- Two batch jobs in this session failed silently on shell syntax (zsh does not split `set -- $var`): one approved nothing for four hours, one removed two sprint items early.
+- Main and a release PR went red twice from a 16-minute CI step limit with every test passing (issue 3778, fixed in this sprint).
+
+### Action items
+
+- Merge through the fleet or `plot-ask.mjs merge` while a plan has a slice in flight; a hand merge on GitHub skips the plan's order. Owner: jwloka.
+- File an issue if fleetd stops ticking again, with `fleetd.log`, `fleetd.err` and the tick age at the time. Owner: the operator's session.
+- Plan the person's run of the adoption guide (`docs/adoption-guide-person-run`, deferred) in the next sprint. Owner: jwloka and Max Albrecht.
 
 ## Notes
 
