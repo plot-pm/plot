@@ -13,7 +13,7 @@ const noTicket = () => undefined;
 
 /**
  * The Delivery tab header's Release group: one title, scope line, five-state bar and legend over
- * every sprint in scope, the status line, the hold line, and the "Approve release" button in a fixed slot.
+ * every sprint in scope, the status line, the hold line, and the "Approve release" button in a slot under the title.
  *
  * Every word and count comes from `releaseGroup` and `releaseStatusLine`; this component decides
  * nothing. It holds the passkey answer, `null` until `readRegistration` answers, and reads it
@@ -50,6 +50,9 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
           )}
           <span data-release-group-scope-line className="delivery-text-muted min-w-0 break-words">{group.scopeLine}</span>
         </div>
+        <div data-release-slot data-release-slot-version={line.slot.version} className="delivery-release-slot">
+          <ReleaseApprove button={line.button} caption={line.caption} row={slotRow} onDone={reread} />
+        </div>
         {group.sprints.length > 0 && (
           <p className="flex min-w-0 flex-wrap gap-1.5">
             {group.sprints.map((s) => (
@@ -63,7 +66,7 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
           data-release-group-bar
           data-reading-missing={group.readingMissing ? '' : undefined}
           role="img"
-          aria-label={group.bar === null ? line.text : group.bar.map((s) => `${s.count} ${SLICE_STATE_WORDS[s.state]}`).join(', ')}
+          aria-label={group.bar === null ? line.text ?? line.caption ?? undefined : group.bar.map((s) => `${s.count} ${SLICE_STATE_WORDS[s.state]}`).join(', ')}
           className="flex w-full overflow-hidden"
         >
           {group.bar?.map((s) => (
@@ -82,7 +85,7 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
             ))}
           </p>
         )}
-        <p data-release-status className="delivery-text-muted min-w-0 break-words">{line.text}</p>
+        {line.text !== null && <p data-release-status className="delivery-text-muted min-w-0 break-words">{line.text}</p>}
         {holdLine !== null && <p data-release-hold-line className="delivery-text-warn min-w-0 break-words">{holdLine}</p>}
         {line.more !== null && (
           <p data-release-more className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -99,9 +102,6 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
             Sprint {o.slug} names the Owner “{o.handle}”, which People does not declare.
           </p>
         ))}
-      </div>
-      <div data-release-slot data-release-slot-version={line.slot.version} className="delivery-release-slot">
-        <ReleaseApprove button={line.button} row={slotRow} onDone={reread} />
       </div>
     </div>
   );
