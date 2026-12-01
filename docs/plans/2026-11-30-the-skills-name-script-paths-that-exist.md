@@ -58,7 +58,7 @@ The simulated second-operator run of 2026-11-30 found the paths absent in the ad
 
 ### Skill paths
 
-- `bug/the-skills-name-script-paths-that-exist` — every `SKILL.md` names Plot's scripts relative to the skill directory, and a gate refuses a repository-relative `skills/plot/scripts/` command in a `SKILL.md` or a prompt template <!-- builds: scripts/check-skill-script-paths.sh, a gate on script paths in skills and prompt templates --> <!-- tests: a contract test that the gate refuses a SKILL.md line `bash skills/plot/scripts/plot-sprint-state.sh`, passes `../plot/scripts/plot-sprint-state.sh`, `${PLOT_SCRIPT_DIR}/plot-open-pr.sh` and `.plot/state/verify/x/tools/skills/plot/scripts/board/plot-verify.mjs`, names the file and line, and passes on the repository after the change; the changeset bumps each touched skill -->
+- `bug/the-skills-name-script-paths-that-exist` — every `SKILL.md` names Plot's scripts relative to the skill directory, and a gate refuses a repository-relative `skills/plot/scripts/` command in a `SKILL.md` or a prompt template <!-- builds: scripts/check-skill-script-paths.sh, a gate on script paths in skills and prompt templates --> <!-- tests: a contract test that the gate refuses a SKILL.md line `bash skills/plot/scripts/plot-sprint-state.sh`, passes `../plot/scripts/plot-sprint-state.sh`, `${PLOT_SCRIPT_DIR}/plot-open-pr.sh` and `.plot/state/verify/x/tools/skills/plot/scripts/board/plot-verify.mjs`, names the file and line, and passes on the repository after the change; the changeset bumps each touched skill --> → #3814
 
 ## Notes
 
