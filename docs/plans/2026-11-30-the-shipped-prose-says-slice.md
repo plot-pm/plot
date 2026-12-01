@@ -58,7 +58,7 @@ Measured on `origin/main` at `3fa80163e`, 2026-11-30:
 
 ### Reslice and pulse
 
-- `docs/reslice-and-pulse-say-slice` — `plot-reslice` and `plot-pulse` say slice for one branch of one plan, keep backticked wire keys and fenced code, and mark each cohort sentence <!-- builds: slice prose in plot-reslice and plot-pulse --> <!-- tests: a contract test that both SKILL.md files hold no wave outside code spans, fenced blocks and cohort-marked lines; one changeset bumps plot-reslice and plot-pulse; check-changeset-packages.sh passes -->
+- `docs/reslice-and-pulse-say-slice` — `plot-reslice` and `plot-pulse` say slice for one branch of one plan, keep backticked wire keys and fenced code, and mark each cohort sentence <!-- builds: slice prose in plot-reslice and plot-pulse --> <!-- tests: a contract test that both SKILL.md files hold no wave outside code spans, fenced blocks and cohort-marked lines; one changeset bumps plot-reslice and plot-pulse; check-changeset-packages.sh passes --> → #3813
 
 ### Other skills
 
