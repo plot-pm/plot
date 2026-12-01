@@ -1,0 +1,1 @@
+../2026-12-01-an-in-session-plan-approves-on-its-branch.md

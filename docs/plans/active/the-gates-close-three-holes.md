@@ -1,0 +1,1 @@
+../2026-12-01-the-gates-close-three-holes.md
