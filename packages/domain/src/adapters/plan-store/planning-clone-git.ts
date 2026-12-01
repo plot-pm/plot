@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import type { Refs } from '../../ports/refs.js';
 import type { PlanStore } from '../../ports/plan-store.js';
+import type { Trees } from '../../ports/trees.js';
 import { planIsFinished } from '../../rules/plan-names-branch.js';
 import {
   planningCloneSentence,
@@ -105,12 +106,15 @@ const ownUnfinishedOf = async (refs: Refs, store: (ref: string) => PlanStore): P
  * read fetches, and a non-offline read after a fetch reads no config.
  *
  * @param context - this repository and the scripts.
+ * @param trees - what fetches the clone; `git fetch` by default.
  * @returns the reader.
  */
-export const planningCloneGit = (context: ShellContext): PlanningCloneReader => {
+export const planningCloneGit = (
+  context: ShellContext,
+  trees: Pick<Trees, 'fetch'> = treesGit(context),
+): PlanningCloneReader => {
   const scripts = scriptsShell(context);
   const ownRefs = refsGit(context);
-  const trees = treesGit(context);
   let fetched: 'ok' | 'failed' | 'none' = 'none';
   let generation = 0;
   // The key as the last fetch read it: one config read per beat, not per plan read.
