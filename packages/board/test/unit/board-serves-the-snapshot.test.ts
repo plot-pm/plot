@@ -9,7 +9,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import type http from 'node:http';
 import { FLEETD_HEARTBEAT_VERSION, ISSUE_INDEX_VERSION, answered, type FleetdHeartbeat, type Scripts } from '@plot-pm/domain';
-import type { PlanEntry, RepoSnapshot } from '@plot-pm/domain/entities/snapshot';
+import type { DeskProcessReading, PlanEntry, RepoSnapshot } from '@plot-pm/domain/entities/snapshot';
 import { emptySnapshot } from '@plot-pm/domain/entities/snapshot';
 import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';
 import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
@@ -596,6 +596,66 @@ describe('the PR schedule on snapshot', () => {
     fleet.installSnapshotView(entry, failed, now);
     expect(entry.prAt).toBe(lastAnswer);
     expect(entry.prError).toBe('HTTP 502');
+  });
+});
+
+// A FREE DESK HAS NO BRANCH, SO FLEETD READS NO WORKER FOR IT. `plot-dispatch.sh
+// --start N` leaves each desk detached with `"branch": ""` in its manifest, and
+// fleetd's desk stage reads only desks a plan's branch names. The snapshot's
+// `workers` reading therefore never names it, and the board rendered every free
+// agent `unknown` ("! 3 not read") while fleetd counted it idle.
+describe('a free desk the snapshot reads no worker for', () => {
+  it('reads that desk live and keeps the snapshot answer for every desk it reads', async () => {
+    const { dir, opts } = await fixture();
+    const free = path.join(dir, 'free-desk');
+    const busy = path.join(dir, 'busy-desk');
+    fs.mkdirSync(free);
+    fs.mkdirSync(busy);
+    const manifests = path.join(dir, '.plot', 'agents');
+    fs.mkdirSync(manifests, { recursive: true });
+    fs.writeFileSync(path.join(manifests, 'free.json'), JSON.stringify({ session: 'free-1', branch: '', worktree: free }));
+    fs.writeFileSync(path.join(manifests, 'busy.json'), JSON.stringify({ session: 'busy-1', branch: 'feature/x', worktree: busy }));
+    const snapshot = snapshotTitled('X', 1);
+    snapshot.readings.desks = read([
+      { path: dir, branch: 'main', detached: false, isMain: true, clean: false, agentSession: null, prunable: false },
+      { path: free, branch: '', detached: true, isMain: false, clean: true, agentSession: 'free-1', prunable: false },
+      { path: busy, branch: 'feature/x', detached: false, isMain: false, clean: false, agentSession: 'busy-1', prunable: false },
+    ]);
+    // Only the branch desk carries a worker reading, as fleetd writes it.
+    const busyWorker: DeskProcessReading = { state: 'running', pid: '4242', exitCode: '', activity: 'working' };
+    snapshot.readings.workers = read({ [busy]: busyWorker });
+    const entry = fleet.freshCacheEntry();
+    entry.clients = 1;
+    await fleet.refresh({ ...opts, channelSnapshot: () => current({ epoch: 'e', snapshot }) }, entry);
+    expect(entry.viewSource).toBe('snapshot');
+    const stateOf = (session: string) => entry.agents?.find((agent) => agent.session === session)?.state;
+    expect(stateOf('busy-1')).toBe('running');
+    expect(stateOf('free-1')).toBeDefined();
+    expect(stateOf('free-1')).not.toBe('unknown');
+  });
+
+  it('spawns 0 processes in 12 beats where the snapshot reads a worker for every desk', async () => {
+    const { dir, opts } = await fixture();
+    const busy = path.join(dir, 'busy-desk');
+    fs.mkdirSync(busy);
+    const manifests = path.join(dir, '.plot', 'agents');
+    fs.mkdirSync(manifests, { recursive: true });
+    fs.writeFileSync(path.join(manifests, 'busy.json'), JSON.stringify({ session: 'busy-1', branch: 'feature/x', worktree: busy }));
+    const snapshot = snapshotTitled('X', 1);
+    snapshot.readings.desks = read([
+      { path: dir, branch: 'main', detached: false, isMain: true, clean: false, agentSession: null, prunable: false },
+      { path: busy, branch: 'feature/x', detached: false, isMain: false, clean: false, agentSession: 'busy-1', prunable: false },
+    ]);
+    const busyWorker: DeskProcessReading = { state: 'running', pid: '4242', exitCode: '', activity: 'working' };
+    snapshot.readings.workers = read({ [busy]: busyWorker });
+    const entry = fleet.freshCacheEntry();
+    entry.clients = 1;
+    const served = { ...opts, channelSnapshot: () => current({ epoch: 'e', snapshot }) };
+    counted.calls.length = 0;
+    for (let i = 0; i < 12; i += 1) await fleet.refresh(served, entry);
+    expect(counted.calls).toEqual([]);
+    expect(entry.viewSource).toBe('snapshot');
+    expect(entry.agents?.find((agent) => agent.session === 'busy-1')?.state).toBe('running');
   });
 });
 
