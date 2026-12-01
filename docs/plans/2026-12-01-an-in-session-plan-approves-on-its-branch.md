@@ -48,7 +48,7 @@ Verified on `origin/main` on 2026-12-01, in `packages/board/src/server/entry/app
 
 ### Booking
 
-- `bug/an-in-session-plan-approves-on-its-branch` — the approve entry books an in-session plan with `Impl: same branch` in the caller's checkout on its work branch <!-- builds: a booking-home reading in approve.ts, separate from the review channel --> <!-- tests: an approve-entry test where an in-session same-branch plan exists only on its work branch: the run exits 0, the plan reads Approved with an in-session record in a commit on that branch, origin/main is untouched, and no booking worktree is created; the dry-run names the work branch as the booking home; an in-session plan read from origin/main still books on the default branch -->
+- `bug/an-in-session-plan-approves-on-its-branch` — the approve entry books an in-session plan with `Impl: same branch` in the caller's checkout on its work branch <!-- builds: a booking-home reading in approve.ts, separate from the review channel --> <!-- tests: an approve-entry test where an in-session same-branch plan exists only on its work branch: the run exits 0, the plan reads Approved with an in-session record in a commit on that branch, origin/main is untouched, and no booking worktree is created; the dry-run names the work branch as the booking home; an in-session plan read from origin/main still books on the default branch --> → #3827
 
 ## Notes
 
