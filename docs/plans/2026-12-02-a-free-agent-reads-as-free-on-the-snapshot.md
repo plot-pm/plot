@@ -49,7 +49,7 @@
 
 ### Budget
 
-- `bug/the-bitbucket-api-budget-reads-an-estimate` — the budget reading answers an estimated `remaining` for a `predicted` line with a known limit and no remaining, and the machine row shows it as an estimate <!-- waits: bug/board-free-desks-unknown --> <!-- builds: the trailing-hour remaining estimate of the budget reading --> <!-- tests: a predicted line with limit 800 and 300 requests in the trailing hour reads remaining 500 as predicted; a line older than an hour counts nothing; an actual GitHub line is unchanged; the machine row renders the word estimated from a domain property -->
+- `bug/the-bitbucket-api-budget-reads-an-estimate` — the budget reading answers an estimated `remaining` for a `predicted` line with a known limit and no remaining, and the machine row shows it as an estimate <!-- waits: bug/board-free-desks-unknown --> <!-- builds: the trailing-hour remaining estimate of the budget reading --> <!-- tests: a predicted line with limit 800 and 300 requests in the trailing hour reads remaining 500 as predicted; a line older than an hour counts nothing; an actual GitHub line is unchanged; the machine row renders the word estimated from a domain property --> → #3829
 
 ## Notes
 
