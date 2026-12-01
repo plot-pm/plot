@@ -12,6 +12,7 @@ import {
   type QueuedSlice,
 } from '@plot-pm/domain/rules/queue';
 import { FINISHED_PHASES } from '@plot-pm/domain/rules/eligible';
+import { foreignMergedBranches } from '@plot-pm/domain/rules/foreign-pr-store';
 import type { LandedAnswer } from '@plot-pm/domain/rules/landed';
 import {
   VIEWS_PER_PASS,
@@ -117,6 +118,20 @@ export interface QueueWorld {
    * there is no index.
    */
   prIndexRows(): Promise<readonly PrIndexRow[]>;
+  /**
+   * This repository as `owner/repo`, read from the origin URL, or null where
+   * unread. A slice line placing its branch elsewhere is never queued (#3805).
+   * Absent reads null: every `owner/repo` placement then reads foreign, the
+   * walk's own rule (`sliceForeignRepo`).
+   */
+  thisRepo?(): Promise<string | null>;
+  /**
+   * The foreign PRs the foreign PR store holds as merged, keyed
+   * `owner/repo#N` (`foreignStoreMerged`) — the file the walk reads, never the
+   * host. A foreign branch whose arrow names one counts settled for its wave.
+   * Absent for none.
+   */
+  foreignMerged?(): Promise<ReadonlySet<string>>;
   /**
    * Whether the PR with this number merged, asked by number rather than listed.
    *
@@ -275,6 +290,8 @@ export type { QueuedBranch };
  * @param listingWhole - whether the merged listing answered in full.
  * @param base - the branch the plan was read from, without `origin/`; `''`
  *   for the default branch.
+ * @param thisRepo - this repository as `owner/repo`, null where unread, or
+ *   undefined to read no slice line as foreign.
  * @returns one entry per branch this plan has queued, in plan order.
  */
 export const queueOfPlan = (
@@ -283,7 +300,8 @@ export const queueOfPlan = (
   merged: ReadonlySet<string> = new Set<string>(),
   listingWhole = true,
   base = '',
-): readonly QueuedBranch[] => planQueue(plan, claimed, merged, listingWhole, base);
+  thisRepo?: string | null,
+): readonly QueuedBranch[] => planQueue(plan, claimed, merged, listingWhole, base, thisRepo);
 
 /**
  * Reads the queue and the fleet, for one matching pass.
@@ -364,7 +382,11 @@ export const readQueue = async (
   // and were held on `waits` (#1454).
   const listing = await world.mergedBranches();
   const rows = await world.prIndexRows();
-  const merged = new Set([...listing.merged, ...indexMergedHeads(rows)]);
+  // A FOREIGN SLICE IS NEVER QUEUED, AND ITS MERGE IS THE WALK'S (#3805): the
+  // foreign PR store's merged keys settle it for its wave, as on the board.
+  const thisRepo = world.thisRepo ? await world.thisRepo() : null;
+  const foreignMerged = world.foreignMerged ? await world.foreignMerged() : new Set<string>();
+  const merged = new Set([...listing.merged, ...indexMergedHeads(rows), ...foreignMergedBranches(plans, thisRepo, foreignMerged)]);
   const provenFor = await subjectProofOf(plans, claimed, merged, world);
   const answered = listing.whole
     ? new Map<string, LandedAnswer>()
@@ -408,6 +430,7 @@ export const readQueue = async (
       new Set([...merged, ...provenFor(plan)]),
       listing.whole,
       base,
+      thisRepo,
     )) {
       const briefPresent = entry.claimable ? await world.briefPresent(entry.branch, entry.base) : false;
       const landed: LandedAnswer =

@@ -7,6 +7,7 @@ import type { SliceRefusal } from '../ports/refused-slices.js';
 import type { PlanRecord, PlanRecordSlice } from '../ports/plan-store.js';
 import { planIdOf } from '../entities/plan.js';
 import type { NextDeadline } from './next-deadline.js';
+import { sliceForeignRepo } from './slice-foreign-repo.js';
 
 /**
  * One slice waiting to be handed to an agent.
@@ -923,6 +924,13 @@ export type QueuedBranch = Omit<
  * A branch the plan deferred is skipped: the plan gave it up rather than
  * finishing it, so it is not work waiting for anybody.
  *
+ * **A FOREIGN BRANCH IS NEVER QUEUED**, in any state its own host reports
+ * (#3805): its slice line places it in another repository
+ * ({@link sliceForeignRepo}, the walk's test), and `plot-dispatch --branch`
+ * refuses it. It still counts for the ORDER as any branch does: settled where
+ * `merged` names it, outstanding otherwise. The caller folds a foreign merge
+ * into `merged` (`foreignMergedBranches`).
+ *
  * @param plan - the plan, as the plan store parsed it.
  * @param claimed - the remote branches that exist.
  * @param merged - the branches the merged listing (and its fallback) named.
@@ -930,6 +938,9 @@ export type QueuedBranch = Omit<
  *   `waits:` prerequisite the merged set does not name.
  * @param base - the branch the plan was read from, without `origin/`; `''`
  *   for the default branch. Every entry carries it.
+ * @param thisRepo - this repository as `owner/repo`, `null` where unread (every
+ *   `owner/repo` placement then reads foreign), or `undefined` to read no line
+ *   as foreign.
  * @returns one entry per branch this plan has queued, in plan order, missing
  *   the fields only a caller with the brief and the landing readings can
  *   supply.
@@ -940,8 +951,11 @@ export const planQueue = (
   merged: ReadonlySet<string>,
   listingWhole: boolean,
   base: string = '',
+  thisRepo?: string | null,
 ): readonly QueuedBranch[] => {
   const slug = planIdOf(plan.file);
+  const foreign = (text: string | undefined): boolean =>
+    thisRepo !== undefined && text !== undefined && sliceForeignRepo(text, thisRepo) !== null;
 
   // OUTSTANDING IS WHAT NOBODY HAS FINISHED, AND A REF ALONE CANNOT SAY IT —
   // see `settled` above. A claimed branch stays outstanding for the ORDER,
@@ -966,6 +980,8 @@ export const planQueue = (
       // `settled`: a claimed branch is somebody's and must not be offered
       // again even though the order still counts it outstanding.
       if (claimed.has(line.branch) || settled(line.branch, merged)) continue;
+      // A FOREIGN BRANCH IS NEVER OFFERED: no agent here can work it.
+      if (foreign(line.line)) continue;
       const answers = line.waitsOn.map((waitsOn) => ({
         waitsOn,
         answer: prerequisiteAnswer(waitsOn, merged, listingWhole),

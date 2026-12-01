@@ -61,6 +61,38 @@ export const namedForeignReferences = (
   return [...found.values()];
 };
 
+/**
+ * The branches whose slice line places them in another repository and whose
+ * arrow `→ owner/repo#N` names a PR held merged in `merged`.
+ *
+ * The walk's own test (`foreignStored` in `plan-walk-branches.ts`): the same
+ * line, {@link sliceForeignReference} and {@link foreignPrKey}. A branch named
+ * here reads `merged` on the walk, so the queue counts it settled for its wave.
+ *
+ * @param plans - the parsed plans.
+ * @param thisRepo - this repository as `owner/repo`, or null where unread.
+ * @param merged - the keys the foreign PR store holds as merged ({@link foreignStoreMerged}).
+ * @returns the branch names.
+ */
+export const foreignMergedBranches = (
+  plans: readonly Pick<PlanRecord, 'slices'>[],
+  thisRepo: string | null,
+  merged: ReadonlySet<string>,
+): ReadonlySet<string> => {
+  const found = new Set<string>();
+  if (merged.size === 0) return found;
+  for (const plan of plans) {
+    for (const slice of plan.slices) {
+      for (const branch of slice.branches) {
+        if (branch.line === undefined) continue;
+        const reference = sliceForeignReference(branch.line, thisRepo);
+        if (reference !== null && merged.has(foreignPrKey(reference))) found.add(branch.branch);
+      }
+    }
+  }
+  return found;
+};
+
 /** What one write of the foreign store folds. */
 export interface ForeignPrFold {
   /** This repository's host backend word. */

@@ -140,6 +140,7 @@ import { parseManifest, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type AgentEn
 import { fleetPrs, fleetScan, startFleetClock } from '../../shared/fleet-clock.js';
 import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
 import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, storeReadTimesOf } from '../../shared/walk-index.js';
+import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
 import { fleetAutoWrites } from '../../shared/auto-writes.js';
@@ -1182,6 +1183,13 @@ export const queueWorldForRepo = (
     // THE STORE IS KEYED BY THE BACKEND WORD, as the board writes it. Reading
     // it costs a file read and no host request.
     prIndexRows: prIndexRowsOf(host, index),
+    // THE WALK'S FOREIGN VERDICT (#3805): the origin URL places a slice line,
+    // and the foreign PR store the walk reads settles a merged foreign slice.
+    thisRepo: async () => {
+      const origin = await refs.remoteUrl('origin');
+      return origin.ok ? repoOfRemote(origin.value) : null;
+    },
+    foreignMerged: foreignMergedOf(host, foreignPrIndexFile({ cwd: repoRoot })),
     viewLanded: async (number) => {
       tally.calls += 1;
       const answer = await host.prState(number);
