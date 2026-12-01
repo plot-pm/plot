@@ -59,7 +59,7 @@
 
 ### Source
 
-- `feature/a-fleet-reads-plans-from-a-planning-clone` — a `Plan source` key; fleetd, the fleet scan and the pulse read approved plans from the declared clone's `origin/<default>` with that clone's `Plan directory`, and a line that names this repository reads native <!-- builds: Plan source, a plan store over a declared planning clone --> <!-- tests: with the key, fleetd's eligible set holds a slice whose line starts with this repository's owner/repo prefix and no slice whose line names no repository or another one; without the key, the eligible set equals today's on the same fixture; an unreadable clone answers unknown and claims nothing --> <!-- spike -->
+- `feature/a-fleet-reads-plans-from-a-planning-clone` — a `Plan source` key; fleetd, the fleet scan and the pulse read approved plans from the declared clone's `origin/<default>` with that clone's `Plan directory`, and a line that names this repository reads native <!-- builds: Plan source, a plan store over a declared planning clone --> <!-- tests: with the key, fleetd's eligible set holds a slice whose line starts with this repository's owner/repo prefix and no slice whose line names no repository or another one; without the key, the eligible set equals today's on the same fixture; an unreadable clone answers unknown and claims nothing --> <!-- spike --> → #3823
 
 ### Records
 
