@@ -822,6 +822,34 @@ test('state gate: an octopus merge matching only the second other parent still p
   assert.equal(r.status, 0, `the second parent's matching text must still clear it (stderr: ${r.stderr})`);
 });
 
+// A plan `origin/main` added with its spike record after the desk branched off
+// is missing at the merge base. A missing file holds no record, which equals
+// `HEAD`'s side, so the merge carries main's record with no receipt.
+const newPlanFromMain = ({ origin }) => {
+  const dir = repo({ committed: { 'README.md': 'base\n' } });
+  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  sh('git checkout -qb side');
+  mkdirSync(path.join(dir, 'docs/plans'), { recursive: true });
+  writeFileSync(path.join(dir, SPIKE_PATH), spikePlan('Design', SPIKE_RECORD));
+  sh('git add -A && git commit -qm side --no-verify');
+  sh(`git update-ref refs/remotes/origin/main ${origin === 'side' ? 'side' : 'main'}`);
+  sh('git checkout -q main');
+  writeFileSync(path.join(dir, 'README.md'), 'desk\n');
+  sh('git add -A && git commit -qm ours --no-verify');
+  sh('git merge --no-commit --no-ff side');
+  return dir;
+};
+
+test('state gate: a merge bringing a new spike-approved plan from origin/main passes', () => {
+  const r = run(newPlanFromMain({ origin: 'side' }));
+  assert.equal(r.status, 0, `a file missing at the merge base holds no record (stderr: ${r.stderr})`);
+});
+
+test('state gate: a merge bringing a new spike-approved plan origin/main does not contain is refused', () => {
+  const r = run(newPlanFromMain({ origin: 'base' }));
+  assert.equal(r.status, 2, `an uncontained parent proves nothing (stderr: ${r.stderr})`);
+});
+
 // Issues #2582 and #2601: equality with a parent is not provenance. The merge
 // base tells whose move a change is, and only a parent `origin/main` contains
 // has passed the gate.

@@ -409,11 +409,20 @@ const stateGate: Gate = {
           }),
         );
       }
+      // A merge base that holds no such path reads as an empty text, so a file
+      // the other side added counts against `HEAD`'s side holding none; only a
+      // merge base that cannot be read reads as `null`.
+      const baseVersionAt = async (ref: string, path: string) => {
+        const version = await versionAt(ref, path);
+        if (version !== null) return version;
+        const blobs = await atRoot.listBlobs(ref, path);
+        return blobs.ok && !blobs.value.some((blob) => blob.path === path) ? { text: '', link: false } : null;
+      };
       const otherParentsOf = async (path: string) =>
         Promise.all(
           provenance.map(async ({ sha, base, contained }) => ({
             version: await versionAt(sha, path),
-            base: base === null ? null : await versionAt(base, path),
+            base: base === null ? null : await baseVersionAt(base, path),
             contained,
           })),
         );

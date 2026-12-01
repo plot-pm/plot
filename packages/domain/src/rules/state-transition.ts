@@ -270,8 +270,9 @@ export interface MergeParentText {
   text: string | null;
   /**
    * The text at the merge base of `HEAD` and this parent, read at the path
-   * `before` comes from (the rename source for a rename), or `null` when the
-   * merge base or the file there cannot be read.
+   * `before` comes from (the rename source for a rename): `''` when the merge
+   * base holds no such file, or `null` when the merge base or the file there
+   * cannot be read.
    */
   base: string | null;
   /** Whether `origin/<main>` contains this parent: `true` only on a `yes` answer. */
@@ -462,8 +463,9 @@ export interface MergeParentVersion {
   /** The path's version in this parent, or `null` when the parent holds no such path. */
   version: FileVersion | null;
   /**
-   * The path's version at the merge base of `HEAD` and this parent, or `null`
-   * when the merge base cannot be read or holds no such path.
+   * The path's version at the merge base of `HEAD` and this parent: an empty
+   * text when the merge base holds no such path, or `null` when the merge base
+   * or the file there cannot be read.
    */
   base: FileVersion | null;
   /** Whether `origin/<main>` contains this parent: `true` only on a `yes` answer. */

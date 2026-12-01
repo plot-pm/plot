@@ -301,6 +301,27 @@ describe('the Spike approved gate', () => {
     ).toMatchObject({ before: 'a, b, c', after: 'd, w, c' });
   });
 
+  it('passes a merge that brings a new plan the other parent added with the record', () => {
+    const added = plan('d, w, c');
+    expect(spikeTransitionOf(path, 'plan', null, added, null, [mp(added, '')])).toBeNull();
+    const version = (text: string) => ({ text, link: false });
+    const reading = {
+      path,
+      kind: 'plan' as const,
+      head: null,
+      committed: version(added),
+      otherParents: [{ version: version(added), base: version(''), contained: true }],
+    };
+    expect(stateTransitionsOf([reading], 'docs/plans/', 'docs/sprints/')).toEqual([]);
+  });
+
+  it('refuses a merge that brings a new plan with the record when the merge base cannot be read', () => {
+    const added = plan('d, w, c');
+    expect(
+      spikeTransitionOf(path, 'plan', null, added, null, [{ text: added, base: null, contained: true }]),
+    ).toMatchObject({ before: '', after: 'd, w, c' });
+  });
+
   it('never clears a removal via the merge-equality bypass', () => {
     const noRecord = plan('');
     expect(spikeTransitionOf(path, 'plan', plan('d, w, c'), noRecord, null, [mp(noRecord, plan('d, w, c'))])).toMatchObject({
