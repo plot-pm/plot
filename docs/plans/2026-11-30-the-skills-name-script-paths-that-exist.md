@@ -53,7 +53,7 @@ The simulated second-operator run of 2026-11-30 found the paths absent in the ad
 
 ### Worker prompt
 
-- `bug/the-worker-prompt-names-the-installed-scripts` — the rendered worker prompt names an absolute, existing `plot-open-pr.sh` path and every other script path from `PLOT_SCRIPT_DIR`, which the dispatcher and the loop set, and `plot-install-prompt.sh` reports an old copy as stale <!-- builds: a PLOT_SCRIPT_DIR path for every script the worker prompt names --> <!-- tests: a contract test in test/reconcile/workerprompt.test.mjs that renders worker-prompt.sh for an adopting checkout with no skills/ directory and asserts that every script path in the prompt is absolute and exists; that the loop sets PLOT_SCRIPT_DIR when the caller did not; that plot-install-prompt.sh reports a copy naming skills/plot/scripts/ as stale and writes nothing -->
+- `bug/the-worker-prompt-names-the-installed-scripts` — the rendered worker prompt names an absolute, existing `plot-open-pr.sh` path and every other script path from `PLOT_SCRIPT_DIR`, which the dispatcher and the loop set, and `plot-install-prompt.sh` reports an old copy as stale <!-- builds: a PLOT_SCRIPT_DIR path for every script the worker prompt names --> <!-- tests: a contract test in test/reconcile/workerprompt.test.mjs that renders worker-prompt.sh for an adopting checkout with no skills/ directory and asserts that every script path in the prompt is absolute and exists; that the loop sets PLOT_SCRIPT_DIR when the caller did not; that plot-install-prompt.sh reports a copy naming skills/plot/scripts/ as stale and writes nothing --> → #3811
 
 ### Skill paths
 
