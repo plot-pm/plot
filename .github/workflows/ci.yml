@@ -2185,6 +2185,11 @@ jobs:
       - name: Skills name installable script paths
         run: ./scripts/check-skill-script-paths.sh
 
+      # SHIPPED PROSE SAYS SLICE. One branch of one plan is a Slice; a wave is
+      # the fleet's cohort. Measured 2026-11-30: 13 SKILL.md files said wave.
+      - name: Shipped prose says slice
+        run: ./scripts/check-prose-says-slice.sh
+
       # A PLAN'S ROUTE IS BUILT IN ONE PLACE. `planRoute` in the domain's
       # plan-reference rule is the only code that spells `/plan/<basename>`.
       # Measured at 251b2abfc: 10 sites built it by hand.
