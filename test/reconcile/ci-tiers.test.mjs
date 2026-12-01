@@ -307,7 +307,7 @@ test('census-compare: a copy whose if: ignores the HEAD half is refused', () => 
 });
 
 test('an artifact action pinned by tag instead of SHA is refused', () => {
-  const copy = CI.replace(/actions\/upload-artifact@[0-9a-f]{40} # v7\.0\.1/, 'actions/upload-artifact@v7');
+  const copy = CI.replace(/actions\/upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/, 'actions/upload-artifact@v7');
   assert.notEqual(copy, CI);
   assert.ok(tierRefusals(copy).includes('actions/upload-artifact is not pinned by a full commit SHA: v7'));
 });
@@ -420,7 +420,7 @@ test('select records ci-inputs-<HEAD^1>-<HEAD^2> on pull_request, pinned, kept 7
 });
 
 for (const [what, from, to, refusal] of [
-  ['an unpinned upload', /actions\/upload-artifact@[0-9a-f]{40} # v7\.0\.1\n( {8}with:\n {10}name: \$\{\{ steps\.record)/, 'actions/upload-artifact@v7\n$1', 'select: the ci-inputs upload is not pinned by a full commit SHA'],
+  ['an unpinned upload', /actions\/upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+\n( {8}with:\n {10}name: \$\{\{ steps\.record)/, 'actions/upload-artifact@v7\n$1', 'select: the ci-inputs upload is not pinned by a full commit SHA'],
   ['an upload on push too', "if: ${{ github.event_name == 'pull_request' && steps.record.outcome == 'success' }}", "if: ${{ steps.record.outcome == 'success' }}", 'select: the upload step does not run on pull_request only'],
   ['a record step on push too', "        id: record\n        if: ${{ github.event_name == 'pull_request' }}", "        id: record\n        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}", 'select: the record step does not run on pull_request only'],
   ['a record step without continue-on-error', "        id: record\n        if: ${{ github.event_name == 'pull_request' }}\n        continue-on-error: true\n", "        id: record\n        if: ${{ github.event_name == 'pull_request' }}\n", 'select: the record step lacks continue-on-error: true'],
