@@ -9,7 +9,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 0.5.4
+  version: 0.5.5
 compatibility: Designed for Claude Code. Requires git and gh CLI.
 ---
 
