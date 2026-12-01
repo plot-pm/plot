@@ -190,14 +190,6 @@ if [ "$verify_only" = 1 ]; then
     exit 3
   }
 
-  # A gate is only reachable if it is REGISTERED here. An unregistered gate is
-  # the measured failure itself, so it is unverified by definition and the
-  # prober is never run — running it would prove the script works and say
-  # nothing about this repository, which is the confusion this whole mode
-  # exists to prevent.
-  # A registered `plot-gates.sh` registers the gates it lists and no other.
-  registered_here() { has_entry "$1" || { is_listed "$1" && has_entry plot-gates.sh; }; }
-
   # The gates to probe: hooks.json's own, with `plot-gates.sh` expanded into the
   # gates it lists. Each listed gate is probed THROUGH `plot-gates.sh` below,
   # because that is the command the hook runs.
@@ -347,53 +339,35 @@ if [ "$verify_only" = 1 ]; then
   }
 
   verified_count=0 unverified_count=0 unprobeable_count=0 report=""
+  # One report line and one count per gate: `fail` for a gate that would not
+  # refuse, `unknown` for one nothing here can prove.
+  fail() { unverified_count=$((unverified_count + 1)); report="${report}  $1"$'\n'; }
+  unknown() { unprobeable_count=$((unprobeable_count + 1)); report="${report}  unprobed    $1"$'\n'; }
   # No list, no gate behind the one hook: the gates it should run vanish from
   # the probe set, so their absence is reported here as a failure.
-  [ "$one_hook" = 1 ] && [ -z "$listed" ] && unverified_count=1 \
-    && report="  unverified  plot-gates.sh — board/plot-gate.mjs missing or lists no gate"$'\n'
+  [ "$one_hook" = 1 ] && [ -z "$listed" ] && fail "unverified  plot-gates.sh — board/plot-gate.mjs missing or lists no gate"
 
   while IFS= read -r g; do
     [ -n "$g" ] || continue
 
-    if ! registered_here "$g"; then
-      if [ "$recorded" = 1 ]; then
-        unprobeable_count=$((unprobeable_count + 1))
-        report="${report}  unprobed    ${g} — ${plugin_reason}"$'\n'
-      else
-        unverified_count=$((unverified_count + 1))
-        report="${report}  unverified  ${g} — not registered in $settings; nothing would invoke it"$'\n'
-      fi
-      continue
-    fi
-
     # A gate `plot-gates.sh` lists is reached through that entry, so the path
-    # read is plot-gates.sh's, not the listed gate's.
+    # read is plot-gates.sh's, not the listed gate's. An unregistered gate
+    # reads no path: it is the measured failure itself, and its prober is
+    # never run, because that would prove the script and not this repository.
     via="$g"; is_listed "$g" && has_entry plot-gates.sh && via=plot-gates.sh
-    gp="$(written_path "$via")"
+    gp="$(written_path "$via")" || gp=""
 
-    case "$gp" in
-      *CLAUDE_PLUGIN_ROOT*)
-        if [ "$recorded" = 1 ]; then
-          unprobeable_count=$((unprobeable_count + 1))
-          report="${report}  unprobed    ${g} — ${plugin_reason}"$'\n'
-          continue
-        fi ;;
+    case "$recorded:$gp" in
+      1: | 1:*CLAUDE_PLUGIN_ROOT*) unknown "${g} — ${plugin_reason}"; continue ;;
+      0:) fail "unverified  ${g} — not registered in $settings; nothing would invoke it"; continue ;;
     esac
-    if [ ! -f "$gp" ]; then
-      # A hook whose script is missing exits ~127, which `PreToolUse` treats as
-      # non-blocking: this gate permits. Plot removes nothing it did not write,
-      # so the line names the entry to remove.
-      unverified_count=$((unverified_count + 1))
-      report="${report}  missing     ${g} — ${gp} does not exist; remove that entry from $settings, or vendor the script at that path"$'\n'
-      continue
-    fi
+    # A hook whose script is missing exits ~127, which `PreToolUse` treats as
+    # non-blocking: this gate permits. Plot removes nothing it did not write,
+    # so the line names the entry to remove.
+    [ -f "$gp" ] || { fail "missing     ${g} — ${gp} does not exist; remove that entry from $settings, or vendor the script at that path"; continue; }
 
     prober="$(probe_for "$g")"
-    if [ -z "$prober" ]; then
-      unprobeable_count=$((unprobeable_count + 1))
-      report="${report}  unprobed    ${g} — $(unprobeable_reason "$g")"$'\n'
-      continue
-    fi
+    [ -n "$prober" ] || { unknown "${g} — $(unprobeable_reason "$g")"; continue; }
 
     # ONE SIGNAL IS AN UNKNOWN, TWO ARE A CRASH. A signal from outside can end
     # one probe (#1478), so a signal-ended probe runs once more on a fresh repo.
@@ -404,15 +378,9 @@ if [ "$verify_only" = 1 ]; then
       0)
         verified_count=$((verified_count + 1))
         report="${report}  verified    ${g} — refused a guarded write (exit 2) through ${via}"$'\n' ;;
-      1)
-        unverified_count=$((unverified_count + 1))
-        report="${report}  unverified  ${g} — did NOT refuse a guarded write through ${via}; it permitted"$'\n' ;;
-      3)
-        unverified_count=$((unverified_count + 1))
-        report="${report}  unverified  ${g} — exited $(cat "$scratch/rc.$$") twice (128 or more); Claude Code reads that exit as non-blocking, so it permits"$'\n' ;;
-      *)
-        unprobeable_count=$((unprobeable_count + 1))
-        report="${report}  unprobed    ${g} — the condition could not be built here"$'\n' ;;
+      1) fail "unverified  ${g} — did NOT refuse a guarded write through ${via}; it permitted" ;;
+      3) fail "unverified  ${g} — exited $(cat "$scratch/rc.$$") twice (128 or more); Claude Code reads that exit as non-blocking, so it permits" ;;
+      *) unknown "${g} — the condition could not be built here" ;;
     esac
   done <<< "$probe_gates"
 
