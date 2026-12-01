@@ -481,7 +481,13 @@ test('plot-push-lock.mjs take: a wait outlives PLOT_PUSH_LOCK_WAIT while the hol
     await new Promise((resolve) => setTimeout(resolve, 2500));
     assert.equal(waiter.exitCode, null, 'the waiter is still waiting 2.5s into a 1s no-progress bound');
     clearInterval(handOver);
-    rmSync(lockDir(work), { recursive: true, force: true });
+    // Frees the lock in one rename, as `take`'s breaker does. A recursive
+    // remove unlinks `owner` before its `rmdir`, and in that gap the waiter's
+    // rename lands on the empty lock directory (POSIX rename replaces an empty
+    // target), so the `rmdir` fails with ENOTEMPTY.
+    const freed = `${lockDir(work)}.freed`;
+    renameSync(lockDir(work), freed);
+    rmSync(freed, { recursive: true, force: true });
     assert.equal(await closed, 0, 'the waiter takes the lock once it is free');
   } finally {
     clearInterval(handOver);
