@@ -6,7 +6,8 @@
 #
 #   written    the file was absent and the template was copied      (exit 0)
 #   current    a file exists and already interpolates the flag      (exit 0)
-#   stale      a file exists and hardcodes the session flag         (exit 3)
+#   stale      a file exists and hardcodes the session flag, or     (exit 3)
+#              names skills/plot/scripts/ where that path is absent
 #   present    a file exists and passes no session arguments at all (exit 3)
 #
 # `--check` writes nothing and reports the same words, so /plot-init can ask
@@ -27,6 +28,12 @@
 # slices at once, and this repo's own copy — written by hand, edited twice
 # since — is the file no release note would have reached.
 #
+# A COPY NAMING `skills/plot/scripts/` IS `stale` TOO, read the same way: by
+# what it names, never by a template comparison. That path resolves only in
+# Plot's own repository, so a dispatched agent elsewhere is told to run a file
+# that does not exist. The check answers before the session-flag branch, whose
+# `exit 0` would otherwise end the run first for nearly every prompt.
+#
 # `present` IS NOT A FAULT. A prompt file that passes no session arguments runs
 # exactly as it always has: the transcript is unattributable, resume reports
 # itself unavailable, and a fresh worker is started. Plot requires neither flag
@@ -36,9 +43,6 @@
 
 set -uo pipefail
 
-check_only=0
-[ "${1:-}" = "--check" ] && check_only=1
-
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 template="$script_dir/../templates/worker-prompt.sh"
 
@@ -47,12 +51,11 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || root="$PWD"
 # The template is overridable by the same key shape the plan template uses, so
 # a project that wants different starting wording ships its own.
 configured=$("$script_dir/plot-config.sh" get "Worker prompt template" "")
-if [ -n "$configured" ]; then
-  case "$configured" in
-    /*) template="$configured" ;;
-    *)  template="$root/$configured" ;;
-  esac
-fi
+case "$configured" in
+  "") ;;
+  /*) template="$configured" ;;
+  *)  template="$root/$configured" ;;
+esac
 
 target="$root/.plot/worker-prompt.sh"
 
@@ -62,18 +65,21 @@ if [ ! -f "$template" ]; then
 fi
 
 if [ ! -f "$target" ]; then
-  if [ "$check_only" = 1 ]; then
+  if [ "${1:-}" = "--check" ]; then
     echo "absent — $target would be written from $template"
     exit 3
   fi
-  mkdir -p "$root/.plot" || exit 1
-  cp "$template" "$target" || exit 1
+  mkdir -p "$root/.plot" && cp "$template" "$target" || exit 1
   chmod +x "$target" 2>/dev/null
   echo "written — $target from $template"
   exit 0
 fi
 
 # An existing file: read what it passes, and never touch it.
+if grep -q 'skills/plot/scripts/' "$target" && [ ! -d "$root/skills/plot/scripts" ]; then
+  echo "stale — $target names skills/plot/scripts/ at line $(grep -n 'skills/plot/scripts/' "$target" | cut -d: -f1 | paste -sd, -), which does not exist in this repository. Name \$PLOT_SCRIPT_DIR/plot-open-pr.sh there, and every other helper from \$PLOT_SCRIPT_DIR; the template at $template shows it. Keep the project's wording." >&2
+  exit 3
+fi
 if grep -q 'PLOT_SESSION_FLAG' "$target"; then
   # ADD, DO NOT REPLACE — and the order is why this sits INSIDE this branch
   # rather than after it. The session-flag check ends in `exit 0`, so a second
