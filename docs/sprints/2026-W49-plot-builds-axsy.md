@@ -25,17 +25,18 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
      checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
-- [ ] [#3732](https://github.com/plot-pm/plot/issues/3732) Bitbucket reads a SUCCESSFUL build status as checks green
 - [ ] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
+- [ ] [plot-runs-in-a-bitbucket-code-repository] Plot runs in a Bitbucket code repository (#3731) <!-- pr: #3820, branch: bug/auto-deliver-refuses-a-restricted-default-branch -->
+- [ ] [a-free-agent-reads-as-free-on-the-snapshot] A free agent reads as free on the snapshot (#3818) <!-- pr: #3820, branch: bug/board-free-desks-unknown -->
 
 ### Should Have
 
 <!-- add items here -->
 
-- [ ] [#3731](https://github.com/plot-pm/plot/issues/3731) Auto-deliver on a protected default branch opens a PR instead of pushing
 - [ ] [#3727](https://github.com/plot-pm/plot/issues/3727) A conflicting PR with no worker gets a working action
 - [ ] [#3642](https://github.com/plot-pm/plot/issues/3642) The fixer does not wait 24 h on a claimed branch no desk holds
 - [ ] [#3739](https://github.com/plot-pm/plot/issues/3739) The three flaky tests pass on main without a rerun
+- [ ] [a-fleet-implements-a-plan-from-a-planning-repository] A fleet implements a plan from a planning repository <!-- pr: #3820, branch: docs/a-code-repository-implements-a-planning-repository -->
 
 ### Could Have
 
