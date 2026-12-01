@@ -247,13 +247,13 @@ export interface DeletedFile {
  * @param sprintDir - the `Sprint directory` config value.
  * @returns the first deleted file with the same slug, or `null`.
  */
-export const renamedFromOf = (
+export const renamedFromOf = <T extends DeletedFile>(
   path: string,
   kind: LifecycleKind,
-  deleted: readonly DeletedFile[],
+  deleted: readonly T[],
   planDir: string,
   sprintDir: string,
-): DeletedFile | null =>
+): T | null =>
   deleted.find(
     (file) =>
       file.path !== path &&
@@ -526,14 +526,14 @@ export const stateTransitionsOf = (
     head: textOf(head),
     committed: textOf(committed),
     otherParents: otherParents ?? [],
+    bases: (otherParents ?? []).map(({ base }) => textOf(base)),
   }));
-  const deleted = files.flatMap(({ path, head, committed }) =>
-    committed === null && head !== null ? [{ path, head }] : [],
+  const deleted = files.flatMap(({ path, head, committed, bases }) =>
+    committed === null && head !== null ? [{ path, head, bases }] : [],
   );
-  const basesAt = new Map(files.map(({ path, otherParents }) => [path, otherParents.map(({ base }) => textOf(base))]));
-  return files.flatMap(({ path, kind, head, committed, otherParents }) => {
+  return files.flatMap(({ path, kind, head, committed, otherParents, bases }) => {
     const renamed = head === null ? renamedFromOf(path, kind, deleted, planDir, sprintDir) : null;
-    const sourceBases = basesAt.get(renamed?.path ?? path) ?? [];
+    const sourceBases = renamed?.bases ?? bases;
     const parents: readonly MergeParentText[] = otherParents.map(({ version, contained }, index) => ({
       text: textOf(version),
       base: sourceBases[index] ?? null,
