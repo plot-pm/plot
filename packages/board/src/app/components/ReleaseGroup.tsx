@@ -8,13 +8,12 @@ import { readRegistration } from '../lib/passkey-client.js';
 import { artifactTuple } from '../lib/tuple-row.js';
 import { LinkTupleView } from './TupleRow.js';
 import { ReleaseApprove } from './ReleaseApprove.js';
-import { ReleaseHold } from './ReleaseHold.js';
 
 const noTicket = () => undefined;
 
 /**
  * The Delivery tab header's Release group: one title, scope line, five-state bar and legend over
- * every sprint in scope, the status line, the hold line, and the "Approve release" and hold buttons in a fixed slot.
+ * every sprint in scope, the status line, the hold line, and the "Approve release" button in a fixed slot.
  *
  * Every word and count comes from `releaseGroup` and `releaseStatusLine`; this component decides
  * nothing. It holds the passkey answer, `null` until `readRegistration` answers, and reads it
@@ -27,7 +26,7 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
   const [passkey, setPasskey] = useState<PasskeyRegistration | null>(null);
   const reread = useCallback(() => { void readRegistration().then(setPasskey); }, []);
   useEffect(reread, [reread]);
-  const line = releaseStatusLine(group, prReading, passkey, origin);
+  const line = releaseStatusLine(group, prReading, passkey, hold, origin);
   const holdLine = hold === null ? null : releaseHoldRowLine(hold.hold);
   const slotRow = line.slot.rowId === null ? null : rows[line.slot.rowId] ?? null;
 
@@ -103,7 +102,6 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
       </div>
       <div data-release-slot data-release-slot-version={line.slot.version} className="delivery-release-slot">
         <ReleaseApprove button={line.button} row={slotRow} onDone={reread} />
-        <ReleaseHold view={hold} origin={origin} port={passkey?.port} origins={passkey?.origins} />
       </div>
     </div>
   );

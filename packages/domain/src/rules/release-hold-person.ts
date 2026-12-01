@@ -3,7 +3,7 @@ import type { ReleaseHoldPersonRecord, ReleaseHoldView } from '../entities/relea
 import type { BoardStatus } from './default-branch.js';
 import { RELEASE_BRANCH } from './release-branch.js';
 import type { ReleaseHeadReading } from './release-head.js';
-import { releaseHoldable, type ReleaseHoldable, type ReleaseStage } from './release-prepare.js';
+import { releaseHoldable, type ReleaseStage } from './release-prepare.js';
 
 /** The release stages that end a person hold. */
 export const RELEASE_HOLD_ENDING_STAGES: readonly ReleaseStage[] = ['merged', 'publishing', 'released', 'failed', 'release-head-foreign'];
@@ -44,8 +44,9 @@ export const releaseRowOf = (
  * Whether a person's hold holds merges into the default branch now.
  *
  * Reads the record, then the index row of the PR the record names, then the
- * bound. The hold holds from `at` until `at + boundMs`, exclusive, across new
- * heads of the same PR: a new head does not move `at`. A lift, a missing
+ * bound. The hold holds from `at` until `at` plus the shorter of `boundMs`
+ * and the record's own `boundMs`, exclusive, across new heads of the same PR:
+ * a new head does not move `at`. A lift, a missing
  * record, a missing or non-OPEN row, a row into another base, an unparseable
  * `at` and a stage in {@link RELEASE_HOLD_ENDING_STAGES} hold nothing.
  *
@@ -75,7 +76,7 @@ export const releasePersonHold = (
   }
   const since = Date.parse(record.at);
   if (!Number.isFinite(since)) return { holds: false, reason: 'unparseable-at' };
-  const end = since + boundMs;
+  const end = since + (record.boundMs === undefined ? boundMs : Math.min(record.boundMs, boundMs));
   if (!(now < end)) return { holds: false, reason: 'bound-passed' };
   if (stage !== undefined && stage !== null && RELEASE_HOLD_ENDING_STAGES.includes(stage)) {
     return { holds: false, reason: 'stage-ended' };
@@ -137,23 +138,6 @@ export const passkeyOriginReason = (
   return `the passkey works only on ${local} of the board's machine: open ${local} there, or tunnel with ssh -L ${port}:localhost:${port} <machine> and open ${local}`;
 };
 
-/** A hold button's state: enabled, or disabled with the reason. */
-export interface HoldButton {
-  readonly state: 'enabled' | 'disabled';
-  readonly reason: string;
-}
-
-const HOLDABLE_REASON: Readonly<Record<Exclude<ReleaseHoldable, 'holdable'>, string>> = {
-  'not-open': 'the release PR is not open',
-  'not-release-branch': 'the PR is not a release PR',
-  'not-into-default-branch': 'the release PR is not into the default branch',
-  'no-head': 'the release PR has no head commit yet',
-  'checks-not-counted': 'CI has not passed on the release head',
-  'review-failed': 'the review failed on the release head',
-  'review-writer-unchecked': 'the review on the release head is not yet checked',
-  'release-head-foreign': 'the release head changes more than the version step writes',
-};
-
 /**
  * The person hold as the board reads it.
  *
@@ -207,41 +191,3 @@ export const releaseHoldStatus = (view: ReleaseHoldView | null | undefined): Boa
   const text = view === null || view === undefined ? null : releaseHoldWaitingLine(view.hold);
   return text === null ? null : { key: 'release-hold', severity: 22, tone: 'amber', text: `${text}.` };
 };
-
-/**
- * The state of "Hold merges, I am approving now".
- *
- * Reads, in order: the origin, the release row, whether a hold already holds,
- * and the row's holdable word.
- *
- * @param origin - the board page's origin, as `location.origin` reads it.
- * @param view - the hold {@link releaseHoldView} answers, or `null` where the payload carries none.
- * @param port - the board's port, as `GET /api/passkey` answers it; absent reads as not local.
- * @param origins - the declared origins that carry a passkey; absent reads as none.
- * @returns enabled, or disabled with the first unmet criterion's reason.
- */
-export const releaseHoldButton = (
-  origin: string,
-  view: ReleaseHoldView | null,
-  port: number | undefined,
-  origins: readonly string[] = [],
-): HoldButton => {
-  const away = passkeyOriginReason(origin, port, origins);
-  if (away !== null) return { state: 'disabled', reason: away };
-  if (view === null) return { state: 'disabled', reason: 'the board has not read the release hold yet' };
-  if (view.holdable === 'no-row') return { state: 'disabled', reason: 'no open release PR into the default branch' };
-  if (view.hold.holds) return { state: 'disabled', reason: `merges are held until ${holdClock(view.hold.end)}` };
-  if (view.holdable !== 'holdable') return { state: 'disabled', reason: HOLDABLE_REASON[view.holdable] };
-  return { state: 'enabled', reason: 'holds every merge into the default branch while you approve' };
-};
-
-/**
- * The state of "Lift the hold".
- *
- * @param hold - the hold {@link releasePersonHold} answers, or `null` where unread.
- * @returns enabled where a hold holds, else disabled with the reason.
- */
-export const releaseLiftButton = (hold: ReleasePersonHold | null): HoldButton =>
-  hold?.holds === true
-    ? { state: 'enabled', reason: `ends the hold of release #${hold.pr} now` }
-    : { state: 'disabled', reason: 'no hold holds merges' };

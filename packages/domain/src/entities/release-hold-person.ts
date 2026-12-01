@@ -23,6 +23,8 @@ export const ReleaseHoldPersonRecordSchema = z
     at: z.string(),
     /** Who recorded the act. */
     by: z.string(),
+    /** The hold's own length in milliseconds, where the act set one; the hold ends at the shorter of this and `Checks wait`. Absent reads `Checks wait`. */
+    boundMs: z.number().int().positive().optional(),
   })
   .strict();
 export type ReleaseHoldPersonRecord = z.infer<typeof ReleaseHoldPersonRecordSchema>;

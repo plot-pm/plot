@@ -1,15 +1,16 @@
 import { compareSemver, isSemver, normalizeVersion } from '../entities/version.js';
+import type { ReleaseHoldView } from '../entities/release-hold-person.js';
 import { passkeyOriginReason } from './release-hold-person.js';
 import type { PersonDirectory } from '../entities/person.js';
 import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
 import type { DeliveryScopeKind } from './delivery-scope.js';
 import type { PasskeyRegistration } from './passkey-settings.js';
 import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
+import { releaseApproveButton } from './release-approve-button.js';
 import {
   NO_RELEASE_TARGETED,
   RELEASE_READING_MISSING,
   peopleOf,
-  releaseCardApprovable,
   type ReleaseCardKind,
   type ReleaseCardView,
   type ReleaseRowReading,
@@ -194,35 +195,39 @@ export interface ReleaseStatusLine {
  *
  * A candidate is ready where its PR reading passes `releaseApprovable` with a registered passkey. The
  * slot holds the ready candidate with the lowest version by semver; with none ready, the bound
- * candidate with the lowest version; with none bound, the first candidate. The button is
- * `releaseCardApprovable` of the slot with `passkey`, so a `null` passkey reads as unread
- * (`APPROVE_PENDING`), never as unregistered. The text is `Release PR #N ready` where the button is
- * enabled, that line and the reason where only the passkey holds it, and the reason otherwise. Where
- * the group's reading is missing, the text is `RELEASE_READING_MISSING` and the button keeps its answer.
+ * candidate with the lowest version; with none bound, the first candidate. The button is disabled with
+ * the origin's reason or else the candidate's `unboundReason` where no row binds, and otherwise `releaseApproveButton` of the
+ * slot's reading, `passkey` and `hold`, so a `null` passkey reads as unread (`APPROVE_PENDING`), never
+ * as unregistered, and a `null` hold view disables it. The text is `Release PR #N ready` where the
+ * button is enabled, that line and the reason where the button holds a ready PR, and the reason
+ * otherwise. Where the group's reading is missing, the text is `RELEASE_READING_MISSING` and the
+ * button keeps its answer.
  *
  * @param group - the Release group.
  * @param prReading - each bound row's PR reading, by `rowId`; a missing key reads as no reading.
  * @param passkey - the registration answer, `null` while unread or where the read failed.
- * @param origin - the board page's origin; off `http://localhost:<port>` the button is disabled with
- * {@link passkeyOriginReason}'s reason over `passkey.port` before any other. Absent reads no origin; a
- * `null` `passkey` reads the pending answer at any origin.
+ * @param hold - the person hold as the board reads it, `null` where the payload carries none.
+ * @param origin - the board page's origin; absent skips the origin check.
  * @returns the text, the slot, the button and the other ready PRs.
  */
 export const releaseStatusLine = (
   group: Pick<ReleaseGroupView, 'candidates' | 'readingMissing'>,
   prReading: Readonly<Record<string, ReleasePrReading | null>>,
   passkey: PasskeyRegistration | null,
+  hold: ReleaseHoldView | null,
   origin?: string,
 ): ReleaseStatusLine => {
-  const readingOf = (c: ReleaseCandidate): ReleasePrReading | null => (c.rowId === null ? null : prReading[c.rowId] ?? null);
+  const readingOf = (rowId: string): ReleasePrReading | null => prReading[rowId] ?? null;
   const byVersion = (a: ReleaseCandidate, b: ReleaseCandidate): number => compareSemver(a.version, b.version);
   const ready = group.candidates
-    .filter((c) => c.rowId !== null && c.pr !== null && releaseApprovable(readingOf(c), { registered: true }).state === 'enabled')
+    .filter((c) => c.rowId !== null && c.pr !== null && releaseApprovable(readingOf(c.rowId), { registered: true }).state === 'enabled')
     .sort(byVersion);
   const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
   const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
-  const button = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(slot, readingOf(slot), passkey);
+  const button: ReleaseApprovable = slot.rowId === null
+    ? { state: 'disabled', reason: away ?? slot.unboundReason }
+    : releaseApproveButton(origin, passkey, readingOf(slot.rowId), hold);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;
   const text = group.readingMissing ? RELEASE_READING_MISSING

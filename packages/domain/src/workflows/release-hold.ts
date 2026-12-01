@@ -59,13 +59,16 @@ const UNATTENDED = 'an unattended caller does not hold or lift merges. The hold 
  * Reads, in order: the caller, the PR index rows, the default branch's name,
  * the record, the head's changes and {@link releaseHoldable}. It refuses
  * `already-held` while a hold holds, so a second press does not move `at`.
- * On a pass it writes `{ pr, act: 'hold', head, at, by }` as one whole file.
+ * On a pass it writes `{ pr, act: 'hold', head, at, by }` as one whole file,
+ * with `boundMs` where the caller gave one.
  *
  * @param ports - the hold's ports.
  * @param sha - the release head the person read.
+ * @param boundMs - the hold's own length in milliseconds; the hold ends at the shorter of this and
+ * `ports.checksWaitMs`. Absent holds for `ports.checksWaitMs`.
  * @returns the hold with its end, or the refusal naming its reason.
  */
-export const releaseHoldAt = async (ports: ReleaseHoldPorts, sha: string): Promise<ReleaseHoldResult> => {
+export const releaseHoldAt = async (ports: ReleaseHoldPorts, sha: string, boundMs?: number): Promise<ReleaseHoldResult> => {
   if (ports.caller === 'unattended') return no('unattended', UNATTENDED);
   const rows = await ports.rows();
   if (!rows.ok) return no('unaskable', 'the PR index could not be read. Nothing was written.');
@@ -90,10 +93,13 @@ export const releaseHoldAt = async (ports: ReleaseHoldPorts, sha: string): Promi
     return no(holdable, `release PR #${row.number} at ${short(row.headSha)} is not holdable: ${holdable}. Nothing was written.`);
   }
   const at = new Date(now).toISOString();
-  const next: ReleaseHoldPersonRecord = { v: RELEASE_HOLD_PERSON_VERSION, pr: row.number, act: 'hold', head: row.headSha, at, by: ports.who };
+  const next: ReleaseHoldPersonRecord = {
+    v: RELEASE_HOLD_PERSON_VERSION, pr: row.number, act: 'hold', head: row.headSha, at, by: ports.who, ...(boundMs === undefined ? {} : { boundMs }),
+  };
   const wrote = await ports.store.write(next);
   if (!wrote.ok) return no('unaskable', 'the person hold file could not be written. Nothing holds.');
-  return { ok: true, act: 'hold', pr: row.number, head: row.headSha, at, end: new Date(now + ports.checksWaitMs).toISOString() };
+  const length = boundMs === undefined ? ports.checksWaitMs : Math.min(boundMs, ports.checksWaitMs);
+  return { ok: true, act: 'hold', pr: row.number, head: row.headSha, at, end: new Date(now + length).toISOString() };
 };
 
 /**

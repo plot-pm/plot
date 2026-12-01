@@ -2,11 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
 
 /**
- * The person hold of a release is SEEN. `releaseHoldView`, `releaseHoldRowLine`,
- * `releaseHoldButton` and `releaseLiftButton` decide every text and state, and
- * `release-hold-person.test.ts` holds them; this test proves the release row shows
- * the hold line and both buttons, the Hold disabled with its reason and the Lift enabled.
- * It clicks nothing.
+ * The person hold of a release is SEEN. `releaseHoldView` and `releaseHoldRowLine` decide
+ * the hold line and `releaseApproveButton` decides the one button; the domain tests hold
+ * them. This test proves the release cell shows the hold line and "Approve release", and
+ * neither a separate Hold nor a Lift button. It clicks nothing.
  */
 const HEAD = 'a'.repeat(40);
 const SINCE = Date.parse('2026-11-27T20:31:00.000Z');
@@ -20,7 +19,7 @@ describe('the Release group shows a person hold', () => {
     await cat?.close();
   });
 
-  it('shows the hold line, the disabled Hold with its reason and the enabled Lift', async () => {
+  it('shows the hold line and Approve release, and no Hold or Lift button', async () => {
     const base = scenario('ten-rows-one-kind-each');
     const { agents: _a, summary: _s, rows, ...envelope } = base.fleet;
     const release = row({
@@ -52,12 +51,12 @@ describe('the Release group shows a person hold', () => {
       const line = page.locator('[data-release-group] [data-release-hold-line]');
       await expect.poll(() => line.count(), { timeout: 10_000 }).toBe(1);
       expect(await line.textContent()).toBe('holds merges since 20:31 UTC · ends 21:31 UTC');
-      const hold = page.getByTestId('release-hold-button');
-      const lift = page.getByTestId('release-hold-lift');
-      // The title waits for the stubbed GET /api/passkey, which answers after the hold line renders.
-      await expect.poll(() => hold.getAttribute('title'), { timeout: 10_000 }).toBe('merges are held until 21:31 UTC');
-      expect(await hold.isEnabled()).toBe(false);
-      expect(await lift.isEnabled()).toBe(true);
+      const approve = page.locator('[data-release-group]').getByRole('button', { name: 'Approve release' });
+      await expect.poll(() => approve.count(), { timeout: 10_000 }).toBe(1);
+      expect(await page.getByRole('button', { name: 'Hold merges, I am approving now' }).count()).toBe(0);
+      expect(await page.getByRole('button', { name: 'Lift the hold' }).count()).toBe(0);
+      expect(await page.getByTestId('release-hold-button').count()).toBe(0);
+      expect(await page.getByTestId('release-hold-lift').count()).toBe(0);
     } finally {
       await page.close();
     }

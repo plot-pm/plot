@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { BuildBoardOptions } from './board.js';
+import { CHALLENGE_TTL_MS } from './passkey-challenges.js';
 import { isSameOrigin, readJsonBody } from './dispatch.js';
 import {
   holdWho,
@@ -30,7 +31,7 @@ export interface ReleaseHoldOptions extends BuildBoardOptions {
 export const releaseHoldStatus = (reason: string): number =>
   reason === 'unattended' ? 403 : reason === 'unaskable' ? 500 : 409;
 
-const routeFor = (act: (ports: ReleaseHoldPorts, sha: string) => Promise<ReleaseHoldResult>) =>
+const routeFor = (act: (ports: ReleaseHoldPorts, sha: string, boundMs?: number) => Promise<ReleaseHoldResult>) =>
   async (req: http.IncomingMessage, res: http.ServerResponse, opts: ReleaseHoldOptions): Promise<void> => {
     const json = (status: number, body: unknown): void => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -43,7 +44,7 @@ const routeFor = (act: (ports: ReleaseHoldPorts, sha: string) => Promise<Release
     } catch (err) {
       return json(400, { error: err instanceof Error ? err.message : String(err) });
     }
-    const { sha, who } = (body ?? {}) as { sha?: unknown; who?: unknown };
+    const { sha, who, ceremony } = (body ?? {}) as { sha?: unknown; who?: unknown; ceremony?: unknown };
     if (typeof sha !== 'string' || !/^[0-9a-f]{7,40}$/i.test(sha)) {
       return json(400, { error: 'sha must be a hex commit of 7 to 40 characters' });
     }
@@ -52,7 +53,7 @@ const routeFor = (act: (ports: ReleaseHoldPorts, sha: string) => Promise<Release
     const ports = opts.ports === undefined
       ? await releaseHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
-    const result = await act(ports, sha);
+    const result = await act(ports, sha, ceremony === true ? CHALLENGE_TTL_MS : undefined);
     json(result.ok ? 200 : releaseHoldStatus(result.reason), result);
   };
 
@@ -61,7 +62,9 @@ const routeFor = (act: (ports: ReleaseHoldPorts, sha: string) => Promise<Release
  *
  * Runs `releaseHoldAt` in this process and answers 200 with the hold, or the
  * refusal with the status from {@link releaseHoldStatus}. Answers 403 for a
- * cross-origin request and 400 for a body without a hex `sha`.
+ * cross-origin request and 400 for a body without a hex `sha`. A body with
+ * `"ceremony": true`, which the board's "Approve release" button sends, records
+ * the passkey challenge's life, `CHALLENGE_TTL_MS`, as the hold's bound.
  */
 export const handleReleaseHold = routeFor(releaseHoldAt);
 
@@ -69,5 +72,6 @@ export const handleReleaseHold = routeFor(releaseHoldAt);
  * Handles `POST /api/release-hold-lift {"sha":"<held head>"}`.
  *
  * Runs `releaseHoldLiftAt` in this process; answers as {@link handleReleaseHold}.
+ * `ceremony` is ignored.
  */
 export const handleReleaseHoldLift = routeFor(releaseHoldLiftAt);
