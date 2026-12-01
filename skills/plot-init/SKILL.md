@@ -774,6 +774,13 @@ without gates works. Being told it has none is the deliverable:
 - Whatever else `hooks/hooks.json` registers — the set is read from that file,
   never hardcoded, so a gate added later is installed by the same command.
 
+**It writes a repository-relative gate only for vendored skills.** Each entry it
+writes names `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/<gate>`, so it writes
+one only where that script exists in the repository. A plugin install takes its
+gates from the plugin's own `hooks/hooks.json`: there `--check` and the install
+report `present`, write nothing, name `/plugin install` and the vendoring path,
+and exit 3. Report that line and continue.
+
 **It never overwrites.** A repository may run its own `PreToolUse` hooks for
 its own reasons, and the script cannot tell an important one from an abandoned
 one. It reports `present`, names the entries to add, keeps the rest, exits 3.
@@ -802,7 +809,9 @@ with empty stderr both when it was never invoked and when it failed open, so
 "the commit worked" cannot tell an installed gate from an absent one. Only the
 refusal is evidence. A gate reported `unprobed` — `plot-phase-gate.sh` needs a
 remote a scratch repo has no way to supply — went unproved, and saying so is
-the honest answer rather than a gap.
+the honest answer rather than a gap. A gate reported `missing` is registered at
+a script that does not exist, so nothing runs it: report the path the line
+names, which is the entry to remove or the place to vendor the skills.
 
 **A failed verification does not fail the adoption**, the same rule as the line
 above: report `unverified`, name the gate and the reason, and continue. A
