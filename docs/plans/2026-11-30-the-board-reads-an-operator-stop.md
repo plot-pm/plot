@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** feature
-- **Sprint:**
+- **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3725
 - **Story:**
 - **Review:** pr

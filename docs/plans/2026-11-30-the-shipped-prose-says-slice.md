@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** docs
-- **Sprint:**
+- **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3797
 - **Review:** pr
 - **Impl:** own branches
