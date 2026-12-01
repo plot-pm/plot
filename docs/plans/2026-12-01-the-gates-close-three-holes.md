@@ -48,7 +48,7 @@ Three review findings stay open on `origin/main`, verified on 2026-12-01:
 
 ### Merge
 
-- `bug/a-merge-carries-no-backward-state` — the state gate clears a merge only for a move the other parent made from the merge base, from a parent `origin/<main>` contains <!-- builds: a merge-provenance predicate in state-transition.ts shared by the state, spike and rename arms --> <!-- tests: domain tests that fail before the fix: HEAD at Delivered, other parent at Approved, staged text equal to the other parent's, merge base at Approved, is refused; the same move with the merge base equal to HEAD's value clears; a matching parent that origin/main does not contain is refused; an unreadable merge base is refused; a state-gate.test.mjs case for the checkout --theirs merge -->
+- `bug/a-merge-carries-no-backward-state` — the state gate clears a merge only for a move the other parent made from the merge base, from a parent `origin/<main>` contains <!-- builds: a merge-provenance predicate in state-transition.ts shared by the state, spike and rename arms --> <!-- tests: domain tests that fail before the fix: HEAD at Delivered, other parent at Approved, staged text equal to the other parent's, merge base at Approved, is refused; the same move with the merge base equal to HEAD's value clears; a matching parent that origin/main does not contain is refused; an unreadable merge base is refused; a state-gate.test.mjs case for the checkout --theirs merge --> → #3826
 
 ### Heredoc
 
