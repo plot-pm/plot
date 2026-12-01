@@ -1,0 +1,1 @@
+../2026-11-30-the-shipped-prose-says-slice.md
