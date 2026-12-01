@@ -9,7 +9,7 @@ import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
 import { FOREIGN_PR_INDEX_VERSION, decodeForeignPrIndex, encodeForeignPrIndex, type ForeignPrIndex } from '../src/entities/foreign-pr-index.js';
 import { isAnswered } from '../src/port-result.js';
 import type { PlanRecordBranch } from '../src/ports/plan-store.js';
-import { foldForeignPrs, foreignPrKey, foreignStoreMerged, namedForeignReferences } from '../src/rules/foreign-pr-store.js';
+import { foldForeignPrs, foreignMergedBranches, foreignPrKey, foreignStoreMerged, namedForeignReferences } from '../src/rules/foreign-pr-store.js';
 
 const store = (rows: ForeignPrIndex['rows']): ForeignPrIndex => ({ v: FOREIGN_PR_INDEX_VERSION, at: '2026-11-28T10:00:00Z', rows });
 const branch = (name: string, line: string, waitsOn: string[] = []): PlanRecordBranch =>
@@ -95,5 +95,27 @@ describe('foreignPrIndexFile', () => {
     const back = await file.read();
     expect(isAnswered(back) && back.value).toEqual(index);
     expect(JSON.parse(readFileSync(join(home, 'foreign-prs.json'), 'utf8')).rows).toHaveLength(1);
+  });
+});
+
+describe('foreignMergedBranches', () => {
+  it('names a foreign branch whose arrow the store holds merged, and no other — a branch without a line included', () => {
+    const plans = [
+      planRecord({
+        phase: 'approved',
+        slices: [{
+          name: 'a',
+          branches: [
+            branch('feature/merged', '- `feature/merged` — x → WS/Portal#31'),
+            branch('feature/open', '- `feature/open` — y → ws/portal#32'),
+            branch('feature/own', '- `feature/own` — z → acme/repo#31'),
+            branch('feature/local', '- `feature/local` — w'),
+            { branch: 'feature/unread', deferred: false, deferredReason: '', claimed: '', waitsOn: [] },
+          ],
+        }],
+      }),
+    ];
+    expect([...foreignMergedBranches(plans, 'acme/repo', new Set(['ws/portal#31', 'acme/repo#31']))]).toEqual(['feature/merged']);
+    expect(foreignMergedBranches(plans, 'acme/repo', new Set()).size).toBe(0);
   });
 });

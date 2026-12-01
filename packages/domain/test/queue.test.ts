@@ -1187,3 +1187,32 @@ describe('a slice carries its base from the plan to the hand-over', () => {
     ]);
   });
 });
+
+describe('planQueue never queues a slice of another repository (#3805)', () => {
+  const claim = (branch: string, line: string) => ({ branch, deferred: false, waitsOn: [], line: `- \`${branch}\` — ${line}` });
+  const plan = {
+    file: 'docs/plans/2026-11-25-a-plan.md',
+    phase: 'approved',
+    slices: [
+      { name: 'Portal', branches: [claim('feature/portal', 'portal: the adapter → ws/portal#55')] },
+      { name: 'Layer', branches: [claim('feature/layer', 'the layer, after ws/portal#55 merged → #12')] },
+    ],
+  } as unknown as PlanRecord;
+
+  it('leaves an unmerged foreign slice out and holds the wave behind it', () => {
+    const queued = planQueue(plan, new Set(), new Set(), true, '', 'ws/layer');
+    expect(queued.map((q) => q.branch)).toEqual(['feature/layer']);
+    expect(queued[0]?.claimable).toBe(false);
+  });
+
+  it('releases the next wave once the merged set names the foreign branch', () => {
+    const queued = planQueue(plan, new Set(), new Set(['feature/portal']), true, '', 'ws/layer');
+    expect(queued.map((q) => q.branch)).toEqual(['feature/layer']);
+    expect(queued[0]?.claimable).toBe(true);
+  });
+
+  it('reads no line as foreign where no repository is given', () => {
+    const queued = planQueue(plan, new Set(), new Set(), true);
+    expect(queued.map((q) => q.branch)).toEqual(['feature/portal', 'feature/layer']);
+  });
+});
