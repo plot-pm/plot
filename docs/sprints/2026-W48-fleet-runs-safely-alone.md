@@ -46,7 +46,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [ ] [#3637](https://github.com/plot-pm/plot/pull/3637) The root-entry gate lists the entries the repository root may hold
 - [ ] [#3635](https://github.com/plot-pm/plot/pull/3635) The board environment documentation covers the environment and remote access
 - [x] [the-helper-contracts-fit-their-limit] The helper contracts fit their limit (#3778) <!-- pr: #3779, branch: infra/a-step-limit-covers-its-bound -->
-- [ ] [one-button-approves-a-release] One button approves a release <!-- pr: #3800, branch: bug/one-button-approves-a-release -->
+- [x] [one-button-approves-a-release] One button approves a release <!-- pr: #3800, branch: bug/one-button-approves-a-release -->
 - [x] [a-merge-into-main-waits-hours] A merge into main waits hours for a settled tip while fleetd delivers (#3724) <!-- pr: #3796, branch: feature/a-merge-into-main-waits-hours-fix -->
 - [x] [the-board-reads-an-operator-stop] The board reads an operator stop as a worker crash (#3725) <!-- pr: #3795, branch: bug/the-board-reads-an-operator-stop -->
 - [ ] [the-shipped-prose-says-slice] The shipped prose says slice (#3797) <!-- pr: #3798, branch: docs/a-gate-keeps-the-prose-on-slice -->

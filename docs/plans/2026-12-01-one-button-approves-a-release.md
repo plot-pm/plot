@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -12,6 +12,7 @@
 - **Approved:** 2026-12-01, jwloka, plan-PR #3800 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/one-button-approves-a-release`
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-release-cell-keeps-its-text-readable`
+- **Delivered:** 2026-12-01
 
 ## Changelog
 
