@@ -217,3 +217,75 @@ test('this estate\'s own prompt handles a second slice', () => {
   assert.equal(code, 0, out);
   assert.match(out, /^current /, out);
 });
+
+// A DISPATCHED AGENT IN AN ADOPTING REPOSITORY HAS NO `skills/` DIRECTORY.
+// Measured 2026-11-30 in the simulated second-operator run: the prompt told the
+// agent to open its PR with `skills/plot/scripts/plot-open-pr.sh`, which does
+// not resolve there. The render runs with a temp directory as cwd, because a
+// run from this repository's root resolves the old relative path too.
+const scriptsDir = path.join(repoRoot, 'skills', 'plot', 'scripts');
+const renderElsewhere = (scriptDir) => {
+  const cwd = fs.mkdtempSync(path.join(tmp, 'adopter-'));
+  const fake = path.join(tmp, 'fake-harness');
+  fs.writeFileSync(fake, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@"\n', { mode: 0o755 });
+  const env = { ...process.env, PLOT_HARNESS: fake, PLOT_BRANCH: 'feature/x', PLOT_SESSION_ID: '', PLOT_SCRIPT_DIR: scriptDir };
+  return execFileSync('/bin/bash', [template], { env, cwd, encoding: 'utf8' });
+};
+
+test('template: every script path it names is absolute and exists, from a checkout with no skills/', () => {
+  const text = renderElsewhere(scriptsDir);
+  const paths = [...text.matchAll(/[^\s`'"]+\.(?:sh|mjs)\b/g)].map((m) => m[0]);
+  assert.ok(paths.some((p) => p.endsWith('/plot-open-pr.sh')), `the prompt names plot-open-pr.sh: ${paths.join(', ')}`);
+  assert.ok(paths.some((p) => p.endsWith('/plot-local-checks.mjs')), `the prompt names plot-local-checks.mjs: ${paths.join(', ')}`);
+  for (const p of paths) {
+    assert.ok(path.isAbsolute(p), `${p} must be absolute`);
+    assert.ok(fs.existsSync(p), `${p} must exist`);
+  }
+});
+
+test('template: names no skills/plot/scripts path once PLOT_SCRIPT_DIR is set', () => {
+  // Catches a fallback left on the checks line while the PR line is fixed. The
+  // installed directory is reached through a link whose path does not itself
+  // contain the substring, as in an adopting repository's plugin cache.
+  const installed = path.join(tmp, 'plugin-cache-scripts');
+  if (!fs.existsSync(installed)) fs.symlinkSync(scriptsDir, installed);
+  const text = renderElsewhere(installed);
+  assert.ok(text.includes(`${installed}/plot-open-pr.sh`), text);
+  assert.ok(!text.includes('skills/plot/scripts'), text);
+  const code = fs.readFileSync(template, 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  assert.ok(!code.includes('PLOT_SCRIPT_DIR:-'), 'no repository-relative fallback for PLOT_SCRIPT_DIR');
+});
+
+// AN OLD COPY NAMES THE PATH, AND THE INSTALLER SAYS SO for every session
+// shape: the session-flag branch ends in `exit 0`, so a check below it would
+// never run for the prompts that interpolate the flag.
+const oldCopies = {
+  'interpolates PLOT_SESSION_FLAG': '#!/usr/bin/env bash\nsession_args=("$PLOT_SESSION_FLAG" "$PLOT_SESSION_ID")\nclaude -p "open the PR with skills/plot/scripts/plot-open-pr.sh" "${session_args[@]}"\n',
+  'hardcodes --session-id': '#!/usr/bin/env bash\nclaude -p "open the PR with skills/plot/scripts/plot-open-pr.sh" --session-id "$PLOT_SESSION_ID"\n',
+  'passes no session argument': '#!/usr/bin/env bash\nclaude -p "open the PR with skills/plot/scripts/plot-open-pr.sh"\n',
+};
+for (const [shape, body] of Object.entries(oldCopies)) {
+  for (const args of [[], ['--check']]) {
+    test(`install${args.length ? ' --check' : ''}: a copy that ${shape} and names skills/plot/scripts/ is stale, and changes nothing`, () => {
+      const r = freshRepo();
+      fs.mkdirSync(path.join(r, '.plot'), { recursive: true });
+      fs.writeFileSync(prompt(r), body);
+      const { code, out } = run(r, ...args);
+      assert.equal(code, 3, out);
+      assert.match(out, /^stale /, out);
+      assert.ok(out.includes('$PLOT_SCRIPT_DIR/plot-open-pr.sh'), `the report names the replacement: ${out}`);
+      assert.ok(out.includes('templates/worker-prompt.sh'), `the report names the template: ${out}`);
+      assert.match(out, /at line [23]\b/, out);
+      assert.equal(fs.readFileSync(prompt(r), 'utf8'), body, 'the file is byte-identical');
+    });
+  }
+}
+
+test('install: the shipped template, once written, is current', () => {
+  // The template itself must not trip its own stale report.
+  const r = freshRepo();
+  assert.equal(run(r).code, 0);
+  const { code, out } = run(r, '--check');
+  assert.equal(code, 0, out);
+  assert.match(out, /^current /, out);
+});

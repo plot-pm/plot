@@ -45,6 +45,7 @@ import {
   takeUpRefusalOf,
   idleVerdict,
   main,
+  promptScriptDir,
   offsetClock,
   harnessName,
   readContinuation,
@@ -405,6 +406,24 @@ describe('runWorkerLoop — a prompt', () => {
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
       PLOT_BACKGROUND_DENY: 'Monitor,ScheduleWakeup,CronCreate,TaskStop,ListAgents',
     });
+  });
+
+  it('runs the prompt with PLOT_SCRIPT_DIR where the loop holds a script directory, and with none where it holds none', async () => {
+    const r = rig(ASSIGNED, [{ during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: q\n') }]);
+    r.deps = { ...r.deps, scriptDir: '/opt/plot/skills/plot/scripts' };
+    await runWorkerLoop(r.deps);
+    expect(r.runs[0].env?.PLOT_SCRIPT_DIR).toBe('/opt/plot/skills/plot/scripts');
+    const bare = rig(ASSIGNED, [{ during: () => fs.writeFileSync(path.join(bare.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: q\n') }]);
+    await runWorkerLoop(bare.deps);
+    expect(bare.runs[0].env).not.toHaveProperty('PLOT_SCRIPT_DIR');
+  });
+
+  it('names its own absolute script directory where the caller set no PLOT_SCRIPT_DIR, and the caller\'s where it did', () => {
+    const own = path.resolve('/plugin/cache/plot/skills/plot/scripts');
+    expect(promptScriptDir({}, own)).toBe(own);
+    expect(promptScriptDir({ PLOT_SCRIPT_DIR: '' }, own)).toBe(own);
+    expect(path.isAbsolute(promptScriptDir({}, own))).toBe(true);
+    expect(promptScriptDir({ PLOT_SCRIPT_DIR: '/caller/scripts' }, own)).toBe('/caller/scripts');
   });
 
   it('resumes a turn that dropped its background work once, then ends blocked when it drops again (row 10c)', async () => {
