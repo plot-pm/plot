@@ -275,27 +275,35 @@ describe('the Spike approved gate', () => {
     expect(text).not.toContain('--spike <slug>');
   });
 
+  const mp = (text: string, base: string = plan('')) => ({ text, base, contained: true });
+
   it('passes a merge whose staged record equals another parent that already passed the gate', () => {
     expect(
-      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [plan('d, w, c')]),
+      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [mp(plan('d, w, c'))]),
     ).toBeNull();
   });
 
   it('matches any one of several other parents, not only the first', () => {
     expect(
-      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [plan('a, b, c'), plan('d, w, c')]),
+      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [mp(plan('a, b, c')), mp(plan('d, w, c'))]),
     ).toBeNull();
   });
 
   it('keeps requiring a receipt when the staged record matches no other parent', () => {
     expect(
-      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [plan('a, b, c')]),
+      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [mp(plan('a, b, c'))]),
     ).toMatchObject({ before: '', after: 'd, w, c' });
+  });
+
+  it('refuses a merge whose staged record equals the other parent when the merge base differs from HEAD', () => {
+    expect(
+      spikeTransitionOf(path, 'plan', plan('a, b, c'), plan('d, w, c'), null, [mp(plan('d, w, c'), plan('d, w, c'))]),
+    ).toMatchObject({ before: 'a, b, c', after: 'd, w, c' });
   });
 
   it('never clears a removal via the merge-equality bypass', () => {
     const noRecord = plan('');
-    expect(spikeTransitionOf(path, 'plan', plan('d, w, c'), noRecord, null, [noRecord])).toMatchObject({
+    expect(spikeTransitionOf(path, 'plan', plan('d, w, c'), noRecord, null, [mp(noRecord, plan('d, w, c'))])).toMatchObject({
       before: 'd, w, c',
       after: '',
     });

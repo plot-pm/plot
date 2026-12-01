@@ -262,6 +262,52 @@ export const renamedFromOf = (
   ) ?? null;
 
 /**
+ * One merge parent other than `HEAD`, as the transition rules read it for one
+ * path.
+ */
+export interface MergeParentText {
+  /** The path's text in this parent, or `null` when the parent holds no readable file. */
+  text: string | null;
+  /**
+   * The text at the merge base of `HEAD` and this parent, read at the path
+   * `before` comes from (the rename source for a rename), or `null` when the
+   * merge base or the file there cannot be read.
+   */
+  base: string | null;
+  /** Whether `origin/<main>` contains this parent: `true` only on a `yes` answer. */
+  contained: boolean;
+}
+
+/**
+ * Whether a merge carries a change with proof of provenance, so the change
+ * needs no receipt.
+ *
+ * It clears only when some parent other than `HEAD` meets all three: its whole
+ * text equals `working`, `origin/<main>` contains it, and its merge base with
+ * `HEAD` holds `before`, so `HEAD`'s side made no move. A removal (`after`
+ * `''`) never clears: no command removes the line, so no parent's commit could
+ * have passed the gate carrying one. An unreadable merge base counts the
+ * parent out.
+ *
+ * @param valueOf - reads the field from a file's text.
+ * @param before - the field's value on `HEAD`'s side.
+ * @param after - the field's value being committed.
+ * @param working - the file's text being committed.
+ * @param parents - each parent other than `HEAD`; empty for a non-merge commit.
+ */
+export const mergeCarries = (
+  valueOf: (text: string) => string,
+  before: string,
+  after: string,
+  working: string,
+  parents: readonly MergeParentText[],
+): boolean =>
+  after !== '' &&
+  parents.some(
+    (parent) => parent.contained && parent.text === working && parent.base !== null && valueOf(parent.base) === before,
+  );
+
+/**
  * The transition a file's commit carries, or `null` when it carries none.
  *
  * A removal is a transition to none and an addition is a transition from none:
@@ -272,21 +318,17 @@ export const renamedFromOf = (
  * copy that cannot be read and an unchanged value pass. A `HEAD` version and a
  * working copy that both hold no value pass.
  *
- * On a merge, `working` equal to one of `otherParentTexts` also passes: that
- * parent's own commit already passed the gate, so the text arrives with proof
- * of provenance rather than by hand. The comparison is on the whole file, not
- * on the extracted value — a merge that also hand-edits the line matches no
- * parent and keeps requiring a receipt. A removal is never cleared this way:
- * no command removes the line, so no parent's commit could have passed the
- * gate carrying one.
+ * On a merge, a change {@link mergeCarries} clears also passes. The
+ * comparison is on the whole file, not on the extracted value: a merge that
+ * also hand-edits the line matches no parent and keeps requiring a receipt.
  *
  * @param path - the repository-relative path.
  * @param kind - the file's kind.
  * @param head - the file's text in `HEAD`, or `null` when `HEAD` holds no such file.
  * @param working - the file's text being committed, or `null` when unreadable.
  * @param renamed - the same-slug file the commit deletes, or `null`.
- * @param otherParentTexts - the file's text in each parent other than `HEAD`;
- *   empty for a non-merge commit.
+ * @param otherParents - each parent other than `HEAD`; empty for a non-merge
+ *   commit.
  */
 export const stateTransitionOf = (
   path: string,
@@ -294,7 +336,7 @@ export const stateTransitionOf = (
   head: string | null,
   working: string | null,
   renamed: DeletedFile | null = null,
-  otherParentTexts: readonly string[] = [],
+  otherParents: readonly MergeParentText[] = [],
 ): StateTransition | null => {
   if (working === null) return null;
   const source = head ?? renamed?.head ?? null;
@@ -302,7 +344,7 @@ export const stateTransitionOf = (
   const before = statusStateOf(source);
   const after = statusStateOf(working);
   if (before === after) return null;
-  if (after !== '' && otherParentTexts.includes(working)) return null;
+  if (mergeCarries(statusStateOf, before, after, working, otherParents)) return null;
   return {
     path,
     kind,
@@ -320,16 +362,16 @@ export const stateTransitionOf = (
  * plan with no `HEAD` version and no same-slug deletion reads its `before` as
  * `''`: a new plan file that arrives holding the record is an addition, since
  * the record opens dispatch and `/plot-idea` never writes one. Only a plan can
- * carry the record. The merge-equality bypass is the same, and a removal is
- * never cleared by it for the same reason.
+ * carry the record. A merge clears the record by {@link mergeCarries}, read
+ * over the record.
  *
  * @param path - the repository-relative path.
  * @param kind - the file's kind.
  * @param head - the file's text in `HEAD`, or `null` when `HEAD` holds no such file.
  * @param working - the file's text being committed, or `null` when unreadable.
  * @param renamed - the same-slug file the commit deletes, or `null`.
- * @param otherParentTexts - the file's text in each parent other than `HEAD`;
- *   empty for a non-merge commit.
+ * @param otherParents - each parent other than `HEAD`; empty for a non-merge
+ *   commit.
  */
 export const spikeTransitionOf = (
   path: string,
@@ -337,14 +379,14 @@ export const spikeTransitionOf = (
   head: string | null,
   working: string | null,
   renamed: DeletedFile | null = null,
-  otherParentTexts: readonly string[] = [],
+  otherParents: readonly MergeParentText[] = [],
 ): StateTransition | null => {
   if (kind !== 'plan' || working === null) return null;
   const source = head ?? renamed?.head ?? null;
   const before = source === null ? '' : spikeApprovalOf(source);
   const after = spikeApprovalOf(working);
   if (before === after) return null;
-  if (after !== '' && otherParentTexts.includes(working)) return null;
+  if (mergeCarries(spikeApprovalOf, before, after, working, otherParents)) return null;
   return {
     path,
     kind,
@@ -365,16 +407,16 @@ const ISSUE_OWING_STATES = ['approved', 'delivered', 'released'];
  * An issue that leaves the line owes nothing. Nothing is owed either while the
  * plan's `State:` after the commit is not Approved, Delivered or Released: no
  * phase write reaches an issue before approval. A plan with no `HEAD` version
- * and no same-slug deletion is a creation and passes. The merge-equality bypass
- * is {@link stateTransitionOf}'s.
+ * and no same-slug deletion is a creation and passes. A merge clears by
+ * {@link mergeCarries}, read over the line's issue list.
  *
  * @param path - the repository-relative path.
  * @param kind - the file's kind; only a plan carries the line.
  * @param head - the file's text in `HEAD`, or `null` when `HEAD` holds no such file.
  * @param working - the file's text being committed, or `null` when unreadable.
  * @param renamed - the same-slug file the commit deletes, or `null`.
- * @param otherParentTexts - the file's text in each parent other than `HEAD`;
- *   empty for a non-merge commit.
+ * @param otherParents - each parent other than `HEAD`; empty for a non-merge
+ *   commit.
  * @returns the transitions in the order the line names the gained issues.
  */
 export const issueTransitionOf = (
@@ -383,13 +425,14 @@ export const issueTransitionOf = (
   head: string | null,
   working: string | null,
   renamed: DeletedFile | null = null,
-  otherParentTexts: readonly string[] = [],
+  otherParents: readonly MergeParentText[] = [],
 ): readonly StateTransition[] => {
   if (kind !== 'plan' || working === null) return [];
   const source = head ?? renamed?.head ?? null;
   if (source === null) return [];
   if (!ISSUE_OWING_STATES.includes(statusStateOf(working).toLowerCase())) return [];
-  if (otherParentTexts.includes(working)) return [];
+  const issueList = (text: string): string => issuesOf(text).join(', ');
+  if (mergeCarries(issueList, issueList(source), issueList(working), working, otherParents)) return [];
   const had = new Set(issuesOf(source));
   return issuesOf(working)
     .filter((issue) => !had.has(issue))
@@ -414,6 +457,19 @@ export interface FileVersion {
   link: boolean;
 }
 
+/** One merge parent other than `HEAD`, as the state gate read it for one path. */
+export interface MergeParentVersion {
+  /** The path's version in this parent, or `null` when the parent holds no such path. */
+  version: FileVersion | null;
+  /**
+   * The path's version at the merge base of `HEAD` and this parent, or `null`
+   * when the merge base cannot be read or holds no such path.
+   */
+  base: FileVersion | null;
+  /** Whether `origin/<main>` contains this parent: `true` only on a `yes` answer. */
+  contained: boolean;
+}
+
 /** A path under the plan or sprint directory, as the state gate read it. */
 export interface LifecycleReading {
   /** The repository-relative path. */
@@ -424,11 +480,11 @@ export interface LifecycleReading {
   /** The version the commit takes, or `null` when the commit deletes the path or it is unreadable. */
   committed: FileVersion | null;
   /**
-   * The version in each parent other than `HEAD`, one per merge parent.
-   * Empty for a non-merge commit, which is a `MERGE_HEAD` reading rather than
-   * a property of the path.
+   * Each parent other than `HEAD`, one per merge parent, in `MERGE_HEAD`
+   * order. Empty for a non-merge commit, which is a `MERGE_HEAD` reading
+   * rather than a property of the path.
    */
-  otherParents?: readonly (FileVersion | null)[];
+  otherParents?: readonly MergeParentVersion[];
   /**
    * The path's version at the commit a rebase or cherry-pick is replaying
    * (`REBASE_HEAD`/`CHERRY_PICK_HEAD`), and at that commit's own first parent.
@@ -447,9 +503,10 @@ export interface LifecycleReading {
  * a `HEAD` version and no committed one is a deletion, and is the rename source
  * {@link renamedFromOf} searches for a path with no `HEAD` version. Each path
  * is then judged by {@link stateTransitionOf} and, for a plan, by
- * {@link spikeTransitionOf} and {@link issueTransitionOf} — both take `otherParents`' texts as an extra
- * reading, a symbolic link among them reading as no text the same way `head`
- * and `committed` do.
+ * {@link spikeTransitionOf} and {@link issueTransitionOf}. All three take
+ * `otherParents` as one more reading, a symbolic link among them reading as no
+ * text the same way `head` and `committed` do. For a rename, each parent's
+ * merge base is read at the rename source, where `before` comes from.
  *
  * @param readings - every lifecycle path the commit carries, plus the old path
  *   of each rename git paired.
@@ -468,23 +525,27 @@ export const stateTransitionsOf = (
     kind,
     head: textOf(head),
     committed: textOf(committed),
-    otherParentTexts: (otherParents ?? []).flatMap((version) => {
-      const text = textOf(version);
-      return text === null ? [] : [text];
-    }),
+    otherParents: otherParents ?? [],
   }));
   const deleted = files.flatMap(({ path, head, committed }) =>
     committed === null && head !== null ? [{ path, head }] : [],
   );
-  return files.flatMap(({ path, kind, head, committed, otherParentTexts }) => {
+  const basesAt = new Map(files.map(({ path, otherParents }) => [path, otherParents.map(({ base }) => textOf(base))]));
+  return files.flatMap(({ path, kind, head, committed, otherParents }) => {
     const renamed = head === null ? renamedFromOf(path, kind, deleted, planDir, sprintDir) : null;
+    const sourceBases = basesAt.get(renamed?.path ?? path) ?? [];
+    const parents: readonly MergeParentText[] = otherParents.map(({ version, contained }, index) => ({
+      text: textOf(version),
+      base: sourceBases[index] ?? null,
+      contained,
+    }));
     const transitions = [
-      stateTransitionOf(path, kind, head, committed, renamed, otherParentTexts),
-      spikeTransitionOf(path, kind, head, committed, renamed, otherParentTexts),
+      stateTransitionOf(path, kind, head, committed, renamed, parents),
+      spikeTransitionOf(path, kind, head, committed, renamed, parents),
     ];
     return [
       ...transitions.filter((transition): transition is StateTransition => transition !== null),
-      ...issueTransitionOf(path, kind, head, committed, renamed, otherParentTexts),
+      ...issueTransitionOf(path, kind, head, committed, renamed, parents),
     ];
   });
 };

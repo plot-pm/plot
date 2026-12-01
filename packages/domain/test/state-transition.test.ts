@@ -181,35 +181,50 @@ describe('stateTransitionOf', () => {
     expect(at(doc('Draft'), doc('Planned'))?.after).toBe('Planned');
   });
 
-  it('passes a merge whose staged text equals another parent that already passed the gate', () => {
+  const P = 'docs/plans/2026-01-01-x.md';
+  const parent = (text: string | null, base: string | null, contained = true) => ({ text, base, contained });
+
+  it('passes a merge whose staged text equals a contained parent and whose merge base holds HEAD\'s value', () => {
+    expect(stateTransitionOf(P, 'plan', doc('Approved'), doc('Delivered'), null, [parent(doc('Delivered'), doc('Approved'))])).toBeNull();
+  });
+
+  it('refuses checkout --theirs of a backward move: HEAD Delivered, other parent Approved, merge base Approved', () => {
     expect(
-      stateTransitionOf('docs/plans/2026-01-01-x.md', 'plan', doc('Approved'), doc('Delivered'), null, [
-        doc('Delivered'),
-      ]),
-    ).toBeNull();
+      stateTransitionOf(P, 'plan', doc('Delivered'), doc('Approved'), null, [parent(doc('Approved'), doc('Approved'))]),
+    ).toMatchObject({ before: 'Delivered', after: 'Approved' });
+  });
+
+  it('refuses a matching parent that origin/main does not contain', () => {
+    expect(
+      stateTransitionOf(P, 'plan', doc('Approved'), doc('Delivered'), null, [parent(doc('Delivered'), doc('Approved'), false)]),
+    ).toMatchObject({ before: 'Approved', after: 'Delivered' });
+  });
+
+  it('refuses a matching parent whose merge base cannot be read', () => {
+    expect(
+      stateTransitionOf(P, 'plan', doc('Approved'), doc('Delivered'), null, [parent(doc('Delivered'), null)]),
+    ).toMatchObject({ before: 'Approved', after: 'Delivered' });
   });
 
   it('matches any one of several other parents, not only the first', () => {
     expect(
-      stateTransitionOf('docs/plans/2026-01-01-x.md', 'plan', doc('Approved'), doc('Delivered'), null, [
-        doc('Approved'),
-        doc('Delivered'),
+      stateTransitionOf(P, 'plan', doc('Approved'), doc('Delivered'), null, [
+        parent(doc('Approved'), doc('Approved')),
+        parent(doc('Delivered'), doc('Approved')),
       ]),
     ).toBeNull();
   });
 
   it('keeps requiring a receipt when the staged text matches no other parent', () => {
     expect(
-      stateTransitionOf('docs/plans/2026-01-01-x.md', 'plan', doc('Approved'), doc('Delivered'), null, [
-        doc('Approved'),
-      ]),
+      stateTransitionOf(P, 'plan', doc('Approved'), doc('Delivered'), null, [parent(doc('Approved'), doc('Approved'))]),
     ).toMatchObject({ before: 'Approved', after: 'Delivered' });
   });
 
   it('still refuses a merge whose staged text differs from the other parent by a non-State line, with the State value also changed', () => {
     const otherParent = `${doc('Delivered')}\n## Notes\n\noriginal\n`;
     const staged = `${doc('Delivered')}\n## Notes\n\nhand-edited\n`;
-    expect(stateTransitionOf('docs/plans/2026-01-01-x.md', 'plan', doc('Approved'), staged, null, [otherParent])).toMatchObject({
+    expect(stateTransitionOf(P, 'plan', doc('Approved'), staged, null, [parent(otherParent, doc('Approved'))])).toMatchObject({
       before: 'Approved',
       after: 'Delivered',
     });
@@ -217,9 +232,20 @@ describe('stateTransitionOf', () => {
 
   it('never clears a removal via the merge-equality bypass', () => {
     const noState = '# P\n\n## Status\n';
+    expect(stateTransitionOf(P, 'plan', doc('Draft'), noState, null, [parent(noState, doc('Draft'))])).toMatchObject({
+      before: 'Draft',
+      after: '',
+    });
+  });
+
+  it('reads the merge base against the rename source for a renamed plan', () => {
+    const renamed = { path: P, head: doc('Delivered') };
     expect(
-      stateTransitionOf('docs/plans/2026-01-01-x.md', 'plan', doc('Draft'), noState, null, [noState]),
-    ).toMatchObject({ before: 'Draft', after: '' });
+      stateTransitionOf('docs/plans/2026-02-02-x.md', 'plan', null, doc('Approved'), renamed, [parent(doc('Approved'), doc('Approved'))]),
+    ).toMatchObject({ before: 'Delivered', after: 'Approved', renamedFrom: P });
+    expect(
+      stateTransitionOf('docs/plans/2026-02-02-x.md', 'plan', null, doc('Approved'), renamed, [parent(doc('Approved'), doc('Delivered'))]),
+    ).toBeNull();
   });
 
   it('reads HEAD-only equality as no transition, spending no receipt', () => {
@@ -254,7 +280,7 @@ describe('stateTransitionsOf', () => {
     path: string,
     head: { text: string; link: boolean } | null,
     committed: { text: string; link: boolean } | null,
-    otherParents?: ({ text: string; link: boolean } | null)[],
+    otherParents?: { version: { text: string; link: boolean } | null; base: { text: string; link: boolean } | null; contained: boolean }[],
   ) => ({ path, kind: 'plan' as const, head, committed, otherParents });
   const of = (...readings: ReturnType<typeof read>[]) => stateTransitionsOf(readings, 'docs/plans/', 'docs/sprints/');
 
@@ -312,39 +338,66 @@ describe('stateTransitionsOf', () => {
     expect(of(read('docs/plans/2026-01-01-x.md', file(doc('Draft')), link('elsewhere.md')))).toEqual([]);
   });
 
-  it('passes a merge commit whose staged text equals a non-HEAD parent that already passed the gate', () => {
+  const mp = (
+    version: { text: string; link: boolean } | null,
+    base: { text: string; link: boolean } | null,
+    contained = true,
+  ) => ({ version, base, contained });
+  const P = 'docs/plans/2026-01-01-x.md';
+  const refused = [{ path: P, kind: 'plan', before: 'Approved', after: 'Delivered' }];
+
+  it('passes a merge commit whose staged text equals a contained parent whose merge base holds HEAD\'s value', () => {
+    expect(of(read(P, file(doc('Approved')), file(doc('Delivered')), [mp(file(doc('Delivered')), file(doc('Approved')))]))).toEqual([]);
+  });
+
+  it('refuses checkout --theirs of a backward move', () => {
+    expect(of(read(P, file(doc('Delivered')), file(doc('Approved')), [mp(file(doc('Approved')), file(doc('Approved')))]))).toEqual([
+      { path: P, kind: 'plan', before: 'Delivered', after: 'Approved' },
+    ]);
+  });
+
+  it('matches the second of several other parents in an octopus merge, each read against its own merge base', () => {
     expect(
       of(
-        read('docs/plans/2026-01-01-x.md', file(doc('Approved')), file(doc('Delivered')), [file(doc('Delivered'))]),
+        read(P, file(doc('Approved')), file(doc('Delivered')), [
+          mp(file(doc('Approved')), file(doc('Approved'))),
+          mp(file(doc('Delivered')), file(doc('Approved'))),
+        ]),
       ),
     ).toEqual([]);
   });
 
-  it('matches the second of several other parents in an octopus merge', () => {
+  it('refuses an octopus merge whose matching parent is not contained, though another parent is', () => {
     expect(
       of(
-        read('docs/plans/2026-01-01-x.md', file(doc('Approved')), file(doc('Delivered')), [
-          file(doc('Approved')),
-          file(doc('Delivered')),
+        read(P, file(doc('Approved')), file(doc('Delivered')), [
+          mp(file(doc('Approved')), file(doc('Approved'))),
+          mp(file(doc('Delivered')), file(doc('Approved')), false),
         ]),
       ),
-    ).toEqual([]);
+    ).toEqual(refused);
   });
 
   it('keeps requiring a receipt when no other parent is readable or matching', () => {
-    expect(
-      of(read('docs/plans/2026-01-01-x.md', file(doc('Approved')), file(doc('Delivered')), [null])),
-    ).toEqual([{ path: 'docs/plans/2026-01-01-x.md', kind: 'plan', before: 'Approved', after: 'Delivered' }]);
+    expect(of(read(P, file(doc('Approved')), file(doc('Delivered')), [mp(null, file(doc('Approved')))]))).toEqual(refused);
   });
 
-  it('reads a symlink among the other parents as no text, same as head and committed', () => {
-    expect(
+  it('reads a symlink among the other parents or at a merge base as no text, same as head and committed', () => {
+    expect(of(read(P, file(doc('Approved')), file(doc('Delivered')), [mp(link(doc('Delivered')), file(doc('Approved')))]))).toEqual(refused);
+    expect(of(read(P, file(doc('Approved')), file(doc('Delivered')), [mp(file(doc('Delivered')), link(doc('Approved')))]))).toEqual(refused);
+  });
+
+  it('reads a rename\'s merge base at the rename source', () => {
+    const NEW = 'docs/plans/2026-02-02-x.md';
+    const renameMerge = (sourceBase: string) =>
       of(
-        read('docs/plans/2026-01-01-x.md', file(doc('Approved')), file(doc('Delivered')), [
-          link(doc('Delivered')),
-        ]),
-      ),
-    ).toEqual([{ path: 'docs/plans/2026-01-01-x.md', kind: 'plan', before: 'Approved', after: 'Delivered' }]);
+        read(P, file(doc('Delivered')), null, [mp(null, file(sourceBase))]),
+        read(NEW, null, file(doc('Approved')), [mp(file(doc('Approved')), null)]),
+      );
+    expect(renameMerge(doc('Approved'))).toEqual([
+      { path: NEW, kind: 'plan', before: 'Delivered', after: 'Approved', renamedFrom: P },
+    ]);
+    expect(renameMerge(doc('Delivered'))).toEqual([]);
   });
 });
 
@@ -580,7 +633,10 @@ describe('issueTransitionOf', () => {
 
   it('passes a merge whose text equals another parent, and reads a rename source as HEAD', () => {
     const working = planWith('Released', '#1, #2');
-    expect(issueTransitionOf(PLAN, 'plan', planWith('Released', '#1'), working, null, [working])).toEqual([]);
+    const head = planWith('Released', '#1');
+    expect(issueTransitionOf(PLAN, 'plan', head, working, null, [{ text: working, base: head, contained: true }])).toEqual([]);
+    expect(issueTransitionOf(PLAN, 'plan', head, working, null, [{ text: working, base: head, contained: false }])).toHaveLength(1);
+    expect(issueTransitionOf(PLAN, 'plan', head, working, null, [{ text: working, base: working, contained: true }])).toHaveLength(1);
     const renamed = issueTransitionOf('docs/plans/2026-02-02-x.md', 'plan', null, working, { path: PLAN, head: planWith('Released', '#1') });
     expect(renamed).toHaveLength(1);
     expect(renamed[0]?.renamedFrom).toBe(PLAN);
