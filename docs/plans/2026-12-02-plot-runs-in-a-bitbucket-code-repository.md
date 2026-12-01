@@ -48,7 +48,7 @@
 
 ### Checks
 
-- `bug/bitbucket-checks-read-build-statuses` — on Bitbucket with no readable Jenkins CI, `pr-list` and `pr-state` fold the head commit's build statuses (`SUCCESSFUL`, `FAILED`, `INPROGRESS`, `STOPPED`) into `green`, `failing`, `pending`, capped per pass as the Jenkins overlay is <!-- builds: the Bitbucket build-status checks reading --> <!-- tests: a contract test over a stubbed bb answer for each state; a row with no status reads unknown; the cap holds over 50 open rows -->
+- `bug/bitbucket-checks-read-build-statuses` — on Bitbucket with no readable Jenkins CI, `pr-list` and `pr-state` fold the head commit's build statuses (`SUCCESSFUL`, `FAILED`, `INPROGRESS`, `STOPPED`) into `green`, `failing`, `pending`, capped per pass as the Jenkins overlay is <!-- builds: the Bitbucket build-status checks reading --> <!-- tests: a contract test over a stubbed bb answer for each state; a row with no status reads unknown; the cap holds over 50 open rows --> → #3821
 
 ### Delivery
 
