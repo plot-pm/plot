@@ -633,6 +633,30 @@ describe('a free desk the snapshot reads no worker for', () => {
     expect(stateOf('free-1')).toBeDefined();
     expect(stateOf('free-1')).not.toBe('unknown');
   });
+
+  it('spawns 0 processes in 12 beats where the snapshot reads a worker for every desk', async () => {
+    const { dir, opts } = await fixture();
+    const busy = path.join(dir, 'busy-desk');
+    fs.mkdirSync(busy);
+    const manifests = path.join(dir, '.plot', 'agents');
+    fs.mkdirSync(manifests, { recursive: true });
+    fs.writeFileSync(path.join(manifests, 'busy.json'), JSON.stringify({ session: 'busy-1', branch: 'feature/x', worktree: busy }));
+    const snapshot = snapshotTitled('X', 1);
+    snapshot.readings.desks = read([
+      { path: dir, branch: 'main', detached: false, isMain: true, clean: false, agentSession: null, prunable: false },
+      { path: busy, branch: 'feature/x', detached: false, isMain: false, clean: false, agentSession: 'busy-1', prunable: false },
+    ]);
+    const busyWorker: DeskProcessReading = { state: 'running', pid: '4242', exitCode: '', activity: 'working' };
+    snapshot.readings.workers = read({ [busy]: busyWorker });
+    const entry = fleet.freshCacheEntry();
+    entry.clients = 1;
+    const served = { ...opts, channelSnapshot: () => current({ epoch: 'e', snapshot }) };
+    counted.calls.length = 0;
+    for (let i = 0; i < 12; i += 1) await fleet.refresh(served, entry);
+    expect(counted.calls).toEqual([]);
+    expect(entry.viewSource).toBe('snapshot');
+    expect(entry.agents?.find((agent) => agent.session === 'busy-1')?.state).toBe('running');
+  });
 });
 
 describe('no tab, no pulse, with a snapshot held', () => {

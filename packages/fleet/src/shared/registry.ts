@@ -13,6 +13,7 @@ import { deskManifest, manifestDirectory, type ManifestReading } from '@plot-pm/
 import { deskProcessState, deskWorker, type ManifestWorkerReading } from '@plot-pm/domain/rules/desk-worker';
 import { deskClean } from '@plot-pm/domain/rules/desk-clean';
 import { isAgentDesk, isFinishedDesk } from '@plot-pm/domain/rules/fleet-not-working';
+import { snapshotDeskStates, snapshotUnreadDesks } from '@plot-pm/domain/rules/snapshot-desk-liveness';
 
 /**
  * What the registry can say about an agent's liveness — one fact, computed once
@@ -1130,6 +1131,29 @@ const defaultLiveness = (
   log: (line: string) => void,
   scriptsDir?: string,
 ): LivenessResolver => (scriptsDir ? deskLiveness(repoRoot, scriptsDir, manifestDir, log) : () => []);
+
+/**
+ * A liveness resolver that answers each desk from a held snapshot and reads
+ * live only the desks the snapshot holds no worker reading for.
+ *
+ * A batch the snapshot answers whole calls `live` not at all, so it starts no
+ * process. A live batch that answers `[]` or a mismatched length leaves its
+ * desks `unknown`.
+ *
+ * @param fromSnapshot - the snapshot's state for one desk, or `undefined`
+ *   where it holds none.
+ * @param live - the resolver for the unread desks; {@link deskLiveness} in
+ *   production.
+ * @returns a resolver that answers one state per worktree, in order.
+ */
+export const snapshotLiveness = (
+  fromSnapshot: (worktree: string) => string | undefined,
+  live: LivenessResolver,
+): LivenessResolver => async (worktrees) => {
+  const answers = worktrees.map(fromSnapshot);
+  const unread = snapshotUnreadDesks(worktrees, answers);
+  return snapshotDeskStates(answers, unread.length === 0 ? [] : await live(unread));
+};
 
 /**
  * Classifies a batch of worktrees, in order, with one `readWorkerReadings`

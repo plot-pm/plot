@@ -176,7 +176,7 @@ import {
   NO_SUPERVISION_REPORT,
   type SupervisionReportReadings,
 } from './supervision-report-reading.js';
-import { readAgentRegistryWithInfo, deskCleanliness, deskLiveness, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type ReadRegistryOptions } from '@plot-pm/fleet/shared/registry';
+import { readAgentRegistryWithInfo, deskCleanliness, deskLiveness, snapshotLiveness, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type ReadRegistryOptions } from '@plot-pm/fleet/shared/registry';
 import { readVerifyStatus, type VerifyStatus } from '@plot-pm/fleet/shared/auto-verify';
 import { designBranch, readDesignStatus, type DesignStatus } from '@plot-pm/fleet/shared/auto-design';
 import type { RegistryInfo } from '@plot-pm/fleet/shared/registry';
@@ -3445,6 +3445,7 @@ const snapshotRegistryOptions = async (opts: BuildBoardOptions, held: HeldSnapsh
   const manifestDir = await manifestDirFor(opts);
   const states = view.states === 'unknown' ? null : byPath(view.states);
   const clean = view.clean === 'unknown' ? null : byPath(view.clean);
+  const liveDesks = deskLiveness(opts.repoRoot, opts.scriptsDir, manifestDir, (line) => process.stderr.write(`${line}\n`));
   return {
     manifestDir,
     worktrees: () => {
@@ -3453,18 +3454,10 @@ const snapshotRegistryOptions = async (opts: BuildBoardOptions, held: HeldSnapsh
     },
     liveness: async (worktrees) => {
       if (states === null) throw new Error('the snapshot holds no workers reading');
-      const answers = worktrees.map((worktree) => lookup(states, worktree));
-      // A FREE DESK IS READ LIVE. fleetd reads a worker only for a desk a plan's
+      // A FREE DESK IS READ LIVE: fleetd reads a worker only for a desk a plan's
       // branch names, so a detached desk `plot-dispatch.sh --start N` left free
-      // has no reading and rendered `unknown` while fleetd counted it idle. Only
-      // those desks are read, through the resolver the board's own read uses; a
-      // batch that cannot answer leaves them `unknown`.
-      const unread = worktrees.filter((_, i) => answers[i] === undefined);
-      if (unread.length === 0) return answers as string[];
-      const live = await deskLiveness(opts.repoRoot, opts.scriptsDir, manifestDir, (line) => process.stderr.write(`${line}\n`))(unread);
-      const fill = live.length === unread.length ? live : unread.map(() => 'unknown');
-      let next = 0;
-      return answers.map((answer) => answer ?? fill[next++]!);
+      // has no reading in the snapshot.
+      return snapshotLiveness((worktree) => lookup(states, worktree), liveDesks)(worktrees);
     },
     cleanliness: (worktrees) => worktrees.map((worktree) => (clean === null ? false : lookup(clean, worktree) ?? false)),
     prIndex: (): PrIndex | null =>
