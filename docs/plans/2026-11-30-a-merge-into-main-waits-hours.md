@@ -57,7 +57,7 @@ The MANIFESTO checklist applies: the change reads recorded state (the settled re
 
 - [x] `[question-cancel-source]` What cancels the `CI` run on `main`? — *answered round 1: the `main-push` concurrency group cancels the pending run by design (`ci.yml:72-79`)*
 - [x] `[question-uncovered-commits]` Which of fleetd's commits fall outside `plotPaths`? — *answered round 2 from `git log --name-only`: none of its deliver, plan, sprint, brief or bundle commits; only the PR merge commits. The measurement slice confirms this with `syncPathVerdict`.*
-- [ ] `[question-refusing-clause]` Which `settledPast` clause, or which other `default-branch-unsettled` cause, was true for each of the 30 refusals on #3708? No juror replayed them. The measurement slice answers this, and the answer gives the share of (a) and (b).
+- [x] `[question-refusing-clause]` Which `settledPast` clause, or which other `default-branch-unsettled` cause, was true for each of the 30 refusals on #3708? No juror replayed them. The measurement slice answers this, and the answer gives the share of (a) and (b). — *answered by the measurement (#3801): no attempt left evidence, so 0 of 30 are recorded and 30 of 30 are unrecoverable; see Notes, Measurement of the 30 attempts.*
 - [ ] `[question-cap-reach]` Does `ANCESTOR_ASKS_MAX` of 5 (`rules/default-branch.ts:180`) cover the commits behind a 20-minute run? — *recommended answer: keep 5. Round 2 counted 2 to 4 commits between code merges after 23:51; the cap was exceeded only in the 21:49 burst, before any person's retry.*
 - [ ] `[question-person-retry]` / `[question-pending-bound]` Does the `Checks wait` bound for an `unknown` head extend to a `pending` head? — *recommended answer: no. CLAUDE.md limits the bound to an `unknown` head, and round 2 found no cancelled-run wait that the extension would remove.*
 - [x] `[question-batch-pushes]` Does fleetd batch its delivery and bundle commits into one push per CI run? — *dropped round 2 with lever 1: those commits run only the gates and lie inside the path set.*
@@ -179,6 +179,12 @@ From 21:51:19Z to 22:51:29Z the tip `f830873adc` was itself settled. An attempt 
 | 00:45:24 | 00:47:55 | `5c7b5f1019` | `f26de1cc0b` | 2 | `5c7b5f1019` inside, `c7cbe22949` outside | code |
 | 00:47:55 | 01:04:59 | `f269aef361` | `f26de1cc0b` | 3 | `f269aef361` inside, `5c7b5f1019` inside, `c7cbe22949` outside | code |
 | 01:04:59 | 01:14:14 | `f269aef361` | `c7cbe22949` | 2 | `f269aef361` inside, `5c7b5f1019` inside | bookkeeping |
+
+### Fix replay
+
+`feature/a-merge-into-main-waits-hours-fix` sets `plotPaths` in `mergePortsFor` from `plotPathSetOf`, so `plot-ask.mjs merge` and the release approval carry the path set. `packages/board/test/unit/merge-ports-carry-plot-paths.test.ts` replays the fixture through the composed ports: `BOOKKEEPING_TAIL` merges, `CODE_TAIL` and `CAP_TAIL` (6 commits) refuse `default-branch-unsettled`, and a red settled reading on `BOOKKEEPING_TAIL` refuses `default-branch-red`. Of the 220.9 minutes #3708 was ready, the fix turns the 22.2 bookkeeping minutes into a pass. The 127.7 code minutes and the 3.1 cap minutes still refuse.
+
+**Input for `question-person-priority`:** fleetd's code merges hold 127.7 of the 220.9 minutes (58 %), from six PR merges between 22:52Z and 00:44Z (#3709, #3712, #3713, #3715, #3717, #3718). The attempt data attributes 0 of 30 refusals to them, because no attempt left evidence. A plan that owns a priority rule for a person's ready PR takes this figure as its input. This plan changes no merge order.
 
 ### Findings outside the plan
 
