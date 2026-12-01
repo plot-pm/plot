@@ -1,0 +1,1 @@
+../2026-11-30-the-board-reads-an-operator-stop.md
