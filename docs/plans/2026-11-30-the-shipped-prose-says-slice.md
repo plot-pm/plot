@@ -53,7 +53,7 @@ Measured on `origin/main` at `3fa80163e`, 2026-11-30:
 
 ### Templates
 
-- `docs/the-plan-templates-say-slice` — both templates' `## Slices` comment states one branch per slice, the heading order rule, `waits:` for a named branch in any plan, and `wave` only for the fleet's cohort; it drops the `### Wave 3` advice <!-- builds: the slice-rule comment in both plan templates --> <!-- tests: a contract test that neither template's Slices comment contains wave outside a cohort-marked line; that both comments name heading order and waits:; that plot-plan-meta.sh parses a plan made from each template with the same branches as before; a changeset bumps plot -->
+- `docs/the-plan-templates-say-slice` — both templates' `## Slices` comment states one branch per slice, the heading order rule, `waits:` for a named branch in any plan, and `wave` only for the fleet's cohort; it drops the `### Wave 3` advice <!-- builds: the slice-rule comment in both plan templates --> <!-- tests: a contract test that neither template's Slices comment contains wave outside a cohort-marked line; that both comments name heading order and waits:; that plot-plan-meta.sh parses a plan made from each template with the same branches as before; a changeset bumps plot --> → #3809
 
 ### Reslice and pulse
 
