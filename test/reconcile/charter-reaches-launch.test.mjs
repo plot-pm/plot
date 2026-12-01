@@ -74,6 +74,7 @@ const argv = (file, vars) => {
       PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x',
       PLOT_WORKTREE: dir,
+      PLOT_SCRIPT_DIR: scripts,
       PLOT_PRINT_INVOCATION: '1',
     };
     // A dispatched worker runs this suite, so its OWN launch variables are in
@@ -102,7 +103,7 @@ const launchArgv = (file, vars) => {
       `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(seen)}\n`);
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
     const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
-      PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir };
+      PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
     for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES', 'PLOT_PRINT_INVOCATION',
       'PLOT_SESSION_ID', 'PLOT_SESSION_FLAG', 'PLOT_BACKGROUND_DENY', 'PLOT_AGENT_SETTINGS']) delete env[v];
     Object.assign(env, vars);
@@ -234,7 +235,7 @@ for (const [label, file] of [['template', template], ["this repo's file", localP
       fs.writeFileSync(path.join(dir, 'claude'), '#!/bin/sh\nexit 0\n');
       fs.chmodSync(path.join(dir, 'claude'), 0o755);
       const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
-        PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir };
+        PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
       for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES',
         'PLOT_PRINT_INVOCATION', 'PLOT_SESSION_ID', 'PLOT_SESSION_FLAG']) delete env[v];
       // The estate's case: three variables exported set-and-empty by dispatch.
@@ -269,7 +270,7 @@ test('a charter-less launch is byte-identical to one with no charter support at 
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
     const run = (vars) => {
       const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
-        PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir };
+        PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
       for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES',
         'PLOT_PRINT_INVOCATION', 'PLOT_SESSION_ID', 'PLOT_SESSION_FLAG']) delete env[v];
       Object.assign(env, vars);
