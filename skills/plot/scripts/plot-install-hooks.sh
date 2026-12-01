@@ -20,6 +20,9 @@
 #   verified     every gate that can be proved refused when it should  (exit 0)
 #   unverified   at least one gate was not proved to fire              (exit 3)
 #
+# Per gate, the report reads `verified`, `unverified`, `unprobed`, or `missing`
+# where the script a written entry names does not exist.
+#
 # THE WRITTEN FILE IS NOT THE EVIDENCE — THE BLOCK IS. plot-state-gate.sh
 # shipped 2026-09-09 registered in `hooks/hooks.json`, and no plugin release
 # ever carried it: 2.15.0, 2.14.0 and 2.10.0 each register plot-phase-gate.sh
@@ -200,35 +203,14 @@ if [ "$verify_only" = 1 ]; then
   # because that is the command the hook runs.
   probe_gates=$({ printf '%s\n' "$gates" | grep -vx plot-gates.sh; printf '%s\n' "$listed"; } | sed '/^$/d' | sort -u)
 
-  # WHERE THE GATE SCRIPTS LIVE, READ TWO WAYS, AND NEITHER IS SUFFICIENT ALONE.
-  #
-  # The WRITTEN path is the one the operator's hooks actually run: the command
-  # string out of `.claude/settings.json`, with `$CLAUDE_PROJECT_DIR` resolved to
-  # this repository. That is the reading this mode exists to test — measured
-  # 2026-09-25 on Plot 2.20.0 installed as a plugin, three gates were registered
-  # at a `skills/plot/scripts/` that does not exist and `--verify` reported
-  # `verified`, exit 0, because only the SIBLING was ever consulted.
-  #
-  # The SIBLING path is the script beside this one, and it cannot be dropped. A
-  # plugin-registered entry is `${CLAUDE_PLUGIN_ROOT}`-rooted and that variable
-  # is UNSET when the installer runs by hand, so the written path resolves to
-  # nothing on an install this file's own tests document as correct
-  # (`a plugin-registered gate reports current`). Requiring the written path
-  # alone turns a perfect plugin install red — the outcome the verdict comment
-  # below argues against, because a check that cries wolf on a good install is
-  # one operators learn to ignore.
-  #
-  # SO EITHER READING FINDING THE SCRIPT IS ENOUGH, and `unverified` is for the
-  # case where NEITHER does. What is deliberately absent is any attempt to tell
-  # a plugin install from an incomplete vendoring: the signal is not there —
-  # `existing_bash_hooks` reads only `settings.json` and a plugin registers
-  # nothing in it — and a wrong guess in the "plugin" direction writes no gate
-  # into a vendored repository and reports that it is gated. So where the
-  # written path is absent, both readings are NAMED and neither is chosen.
-
-  # The written command reduced to a path this shell can test. Quotes and the
-  # `$CLAUDE_PROJECT_DIR` root come out; an unset `${CLAUDE_PLUGIN_ROOT}`
-  # deliberately leaves a path that cannot exist, which is the case above.
+  # ONE READING PER WRITTEN COMMAND: the command out of `.claude/settings.json`,
+  # with `$CLAUDE_PROJECT_DIR` resolved to this repository, is what the hook
+  # runs. Where that file does not exist the gate reads `missing`, whatever lies
+  # beside this installer. Measured 2026-11-30: a plugin copied from an archive
+  # ran this installer from the copy, the entries named a `skills/` the project
+  # did not have, and a sibling fallback reported `verified`, exit 0.
+  # Quotes and the `$CLAUDE_PROJECT_DIR` root come out; `${CLAUDE_PLUGIN_ROOT}`
+  # stays literal, so the plugin route below can recognise it.
   written_path() { # $1=basename
     local cmd
     cmd="$(printf '%s\n' "$existing_bash_hooks" | grep -F "$1" | head -n 1)"
@@ -245,18 +227,16 @@ if [ "$verify_only" = 1 ]; then
     esac
   }
 
-  sibling_path() { printf '%s/%s' "$script_dir" "$1"; }
-
-  # The path a prober should drive: the written one where it holds the script,
-  # else the sibling. Prints nothing when neither does — the unverified case.
-  gate_path() { # $1=basename
-    local w s
-    w="$(written_path "$1" 2>/dev/null)"
-    [ -n "$w" ] && [ -f "$w" ] && { printf '%s' "$w"; return 0; }
-    s="$(sibling_path "$1")"
-    [ -f "$s" ] && { printf '%s' "$s"; return 0; }
-    return 1
-  }
+  # A MARKETPLACE INSTALL IS RECOGNISED BY A RECORD, NEVER BY A GUESS. It holds
+  # only where this installer's plugin root equals an `installPath` in
+  # `~/.claude/plugins/installed_plugins.json`. A copied plugin has the same
+  # files and no such record, so it never reads as a plugin install.
+  plugin_root=$(cd "$script_dir/../../.." && pwd -P)
+  install_paths=$(jq -r '.. | .installPath? // empty' "$HOME/.claude/plugins/installed_plugins.json" 2>/dev/null \
+    | while IFS= read -r p; do (cd "$p" 2>/dev/null && pwd -P); done)
+  recorded=0
+  printf '%s\n' "$install_paths" | grep -qxF "$plugin_root" && recorded=1
+  plugin_reason="registered by the plugin's hooks/hooks.json, which a settings.json probe cannot prove"
 
   # A scratch git repo. Fresh per probe, because a spent receipt and a staged
   # index both leak between cases.
@@ -376,25 +356,35 @@ if [ "$verify_only" = 1 ]; then
     [ -n "$g" ] || continue
 
     if ! registered_here "$g"; then
-      unverified_count=$((unverified_count + 1))
-      report="${report}  unverified  ${g} — not registered in $settings; nothing would invoke it"$'\n'
+      if [ "$recorded" = 1 ]; then
+        unprobeable_count=$((unprobeable_count + 1))
+        report="${report}  unprobed    ${g} — ${plugin_reason}"$'\n'
+      else
+        unverified_count=$((unverified_count + 1))
+        report="${report}  unverified  ${g} — not registered in $settings; nothing would invoke it"$'\n'
+      fi
       continue
     fi
 
-    # Resolved only once the gate is known to be registered: an unregistered
-    # gate has no written command to read, and that case is already answered.
+    # A gate `plot-gates.sh` lists is reached through that entry, so the path
+    # read is plot-gates.sh's, not the listed gate's.
     via="$g"; is_listed "$g" && has_entry plot-gates.sh && via=plot-gates.sh
-    gp="$(gate_path "$via")" || gp=""
+    gp="$(written_path "$via")"
 
-    if [ -z "$gp" ] || [ ! -f "$gp" ]; then
-      # NEITHER READING FOUND IT, AND BOTH ARE NAMED. A hook whose script is
-      # missing exits ~127, which `PreToolUse` treats as non-blocking — so this
-      # gate permits, and reporting it `verified` would tell a repository it has
-      # a gate it does not have. Which of the two installs this is cannot be
-      # determined here, so it is not guessed: the sentence is true under both.
+    case "$gp" in
+      *CLAUDE_PLUGIN_ROOT*)
+        if [ "$recorded" = 1 ]; then
+          unprobeable_count=$((unprobeable_count + 1))
+          report="${report}  unprobed    ${g} — ${plugin_reason}"$'\n'
+          continue
+        fi ;;
+    esac
+    if [ ! -f "$gp" ]; then
+      # A hook whose script is missing exits ~127, which `PreToolUse` treats as
+      # non-blocking: this gate permits. Plot removes nothing it did not write,
+      # so the line names the entry to remove.
       unverified_count=$((unverified_count + 1))
-      wp="$(written_path "$via" 2>/dev/null)"
-      report="${report}  unverified  ${g} — registered at ${wp:-the recorded command}, which holds no script, and none beside $script_dir/. If Plot is installed as a plugin these entries are inert and the plugin's own gates apply; if it is vendored, the vendoring is incomplete"$'\n'
+      report="${report}  missing     ${g} — ${gp} does not exist; remove that entry from $settings, or vendor the script at that path"$'\n'
       continue
     fi
 
@@ -497,6 +487,15 @@ foreign=$(printf '%s\n' "$existing_bash_hooks" | sed '/^$/d' | grep -vE 'plot-(.
 if [ -n "$foreign" ]; then
   echo "present — $settings runs PreToolUse hooks that are not Plot's; add these beside them, and keep the rest:" >&2
   while IFS= read -r g; do [ -n "$g" ] && echo "  $(gate_command "$g")" >&2; done <<< "$missing"
+  exit 3
+fi
+
+# A REPOSITORY-RELATIVE ENTRY IS WRITTEN ONLY WHERE ITS SCRIPT EXISTS. A plugin
+# install takes its gates from the plugin's `hooks/hooks.json`; an entry here
+# would name a file the project does not have, and a missing hook permits.
+unvendored=$(printf '%s\n' "$missing" | while IFS= read -r g; do [ -n "$g" ] && [ ! -f "$root/skills/plot/scripts/$g" ] && printf '%s ' "$g"; done)
+if [ -n "$unvendored" ]; then
+  echo "present — $root/skills/plot/scripts/ holds no ${unvendored}so a repository-relative entry would run nothing; nothing written. Install Plot with /plugin install, whose hooks/hooks.json registers the gates, or vendor the skills at $root/skills/plot/" >&2
   exit 3
 fi
 
