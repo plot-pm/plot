@@ -64,7 +64,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 ### Scope Changes
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
-- 2026-12-01: started a day early so the board shows the plans the fleet already builds; added five Bitbucket and cross-repository findings from the 2026-12-02 issue sweep (#2687, #2701, #2592, #2842, #2888) as Shoulds.
+- 2026-12-01: started a day early so the board shows the plans the fleet already builds; added five Bitbucket and cross-repository findings from the 2026-12-01 issue sweep (#2687, #2701, #2592, #2842, #2888) as Shoulds.
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
