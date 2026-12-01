@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3724
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `feature/a-merge-into-main-waits-hours-measure`
 - **Started:** 2026-12-01, Jan Wloka, `feature/a-merge-into-main-waits-hours-fix`
 - **Delivered:** 2026-12-01
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 

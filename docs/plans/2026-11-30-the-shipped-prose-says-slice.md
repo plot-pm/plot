@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** docs
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3797
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `docs/the-other-skills-say-slice`
 - **Started:** 2026-12-01, Jan Wloka, `docs/a-gate-keeps-the-prose-on-slice`
 - **Delivered:** 2026-12-01
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 

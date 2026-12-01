@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3793
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-01, jwloka, plan-PR #3799 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/a-written-gate-is-verified-where-it-runs`
 - **Delivered:** 2026-12-01
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 

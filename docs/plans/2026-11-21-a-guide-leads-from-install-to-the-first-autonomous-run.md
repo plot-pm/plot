@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** docs
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -16,6 +16,7 @@
 - **Started:** 2026-11-30, Jan Wloka, `docs/readme-links-the-adoption-guide`
 - **Started:** 2026-11-30, Jan Wloka, `docs/adoption-guide-second-operator`
 - **Delivered:** 2026-11-30
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 

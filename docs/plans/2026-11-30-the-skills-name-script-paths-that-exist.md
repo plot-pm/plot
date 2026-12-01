@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3794
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-worker-prompt-names-the-installed-scripts`
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-skills-name-script-paths-that-exist`
 - **Delivered:** 2026-12-01
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 

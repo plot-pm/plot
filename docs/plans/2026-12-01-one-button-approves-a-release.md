@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** fleet-runs-safely-alone
 - **Review:** pr
@@ -13,6 +13,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `bug/one-button-approves-a-release`
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-release-cell-keeps-its-text-readable`
 - **Delivered:** 2026-12-01
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 

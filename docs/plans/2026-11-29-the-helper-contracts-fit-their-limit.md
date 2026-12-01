@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** infra
 - **Sprint:** fleet-runs-safely-alone
 - **Issue:** #3778
@@ -14,6 +14,7 @@
 - **Started:** 2026-11-29, Jan Wloka, `infra/the-helper-contracts-run-in-two-halves`
 - **Started:** 2026-11-29, Jan Wloka, `infra/a-step-limit-covers-its-bound`
 - **Delivered:** 2026-11-29
+- **Released:** 2026-12-01, v2.39.0
 
 ## Changelog
 
