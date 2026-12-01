@@ -126,6 +126,12 @@ export interface QueueWorld {
    */
   thisRepo?(): Promise<string | null>;
   /**
+   * The planning repository as `owner/repo` where the plans come from a
+   * declared `Plan source`, or `undefined` where they are this repository's
+   * own. A slice line that places no repository is then never queued.
+   */
+  homeRepo?(): Promise<string | undefined>;
+  /**
    * The foreign PRs the foreign PR store holds as merged, keyed
    * `owner/repo#N` (`foreignStoreMerged`) — the file the walk reads, never the
    * host. A foreign branch whose arrow names one counts settled for its wave.
@@ -292,6 +298,8 @@ export type { QueuedBranch };
  *   for the default branch.
  * @param thisRepo - this repository as `owner/repo`, null where unread, or
  *   undefined to read no slice line as foreign.
+ * @param homeRepo - the planning repository where the plan comes from a
+ *   `Plan source`; absent for this repository's own plans.
  * @returns one entry per branch this plan has queued, in plan order.
  */
 export const queueOfPlan = (
@@ -301,7 +309,8 @@ export const queueOfPlan = (
   listingWhole = true,
   base = '',
   thisRepo?: string | null,
-): readonly QueuedBranch[] => planQueue(plan, claimed, merged, listingWhole, base, thisRepo);
+  homeRepo?: string,
+): readonly QueuedBranch[] => planQueue(plan, claimed, merged, listingWhole, base, thisRepo, homeRepo);
 
 /**
  * Reads the queue and the fleet, for one matching pass.
@@ -385,8 +394,9 @@ export const readQueue = async (
   // A FOREIGN SLICE IS NEVER QUEUED, AND ITS MERGE IS THE WALK'S (#3805): the
   // foreign PR store's merged keys settle it for its wave, as on the board.
   const thisRepo = world.thisRepo ? await world.thisRepo() : null;
+  const homeRepo = world.homeRepo ? await world.homeRepo() : undefined;
   const foreignMerged = world.foreignMerged ? await world.foreignMerged() : new Set<string>();
-  const merged = new Set([...listing.merged, ...indexMergedHeads(rows), ...foreignMergedBranches(plans, thisRepo, foreignMerged)]);
+  const merged = new Set([...listing.merged, ...indexMergedHeads(rows), ...foreignMergedBranches(plans, thisRepo, foreignMerged, homeRepo)]);
   const provenFor = await subjectProofOf(plans, claimed, merged, world);
   const answered = listing.whole
     ? new Map<string, LandedAnswer>()
@@ -431,6 +441,7 @@ export const readQueue = async (
       listing.whole,
       base,
       thisRepo,
+      homeRepo,
     )) {
       const briefPresent = entry.claimable ? await world.briefPresent(entry.branch, entry.base) : false;
       const landed: LandedAnswer =

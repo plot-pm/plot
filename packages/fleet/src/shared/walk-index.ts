@@ -2,6 +2,7 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { ForeignPrIndexStore } from '@plot-pm/domain/ports/foreign-pr-index';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
+import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
@@ -72,6 +73,12 @@ export interface NamedForeignPrsPorts {
   refs: Pick<Refs, 'defaultBranch' | 'resolve' | 'remoteUrl'>;
   /** Builds the plan store over a ref and the plan directory. */
   plans: (ref: string, planDir: string) => PlanStore;
+  /**
+   * The declared `Plan source`. Where it answers a planning clone, the
+   * references are read from the clone's plans; where it answers `unknown`,
+   * the reader answers null.
+   */
+  planningClone?: PlanningCloneReader;
 }
 
 /**
@@ -91,6 +98,22 @@ export interface NamedForeignPrsPorts {
 export const namedForeignPrsOf = (ports: NamedForeignPrsPorts) => {
   let held: { key: string; value: readonly CrossRepoReference[] } | null = null;
   return async (): Promise<readonly CrossRepoReference[] | null> => {
+    const source = ports.planningClone === undefined ? ({ kind: 'own' } as const) : await ports.planningClone.read();
+    if (source.kind === 'unknown') return null;
+    if (source.kind === 'source') {
+      const tip = await source.refs.resolve(`origin/${source.mainBranch}`);
+      const key = tip.ok && tip.value !== '' ? `${source.root}\0${tip.value}\0${source.planDir}` : null;
+      if (key !== null && held !== null && held.key === key) return held.value;
+      const store = source.plans(`origin/${source.mainBranch}`);
+      const files = await store.listPlans();
+      if (!files.ok) return null;
+      const records = await store.readPlans(files.value);
+      if (!records.ok) return null;
+      const origin = await ports.refs.remoteUrl('origin');
+      const value = namedForeignReferences(records.value, origin.ok ? repoOfRemote(origin.value) : null, source.repo);
+      held = key === null ? null : { key, value };
+      return value;
+    }
     const configured = await ports.scripts.config('Main branch', '');
     let main = configured.ok ? configured.value.trim() : '';
     if (main === '') {

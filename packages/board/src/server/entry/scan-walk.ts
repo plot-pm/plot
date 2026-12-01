@@ -8,6 +8,7 @@ import { listingCompleteness } from '@plot-pm/domain/adapters/host/listing-notic
 import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
+import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { shellContext } from '@plot-pm/domain/adapters/scripts';
@@ -211,12 +212,26 @@ const main = async (): Promise<number> => {
   // is not `<root>/skills/plot/scripts` in a project that only installs Plot.
   const context = { ...shellContext(root), scriptDir: dirname(dirname(realpathSync(process.argv[1] ?? ''))) };
   const refs = refsGit(context);
-  const store = planStoreRef(refs, context, `origin/${mainBranch}`);
+  // A DECLARED PLAN SOURCE replaces this repository's plans: fetched with the scan
+  // unless it runs offline, read at the clone's `origin/<default>`, and never from
+  // its working tree. An unknown answer exits 2 and names why; it reads no plans.
+  const clone = planningCloneGit(context);
+  if (offline !== '1') await clone.fetch();
+  const source = await clone.read(offline === '1' ? { offline: true } : {});
+  if (source.kind === 'unknown') {
+    process.stderr.write(`plot-fleet-scan: ${source.sentence}\n`);
+    return 2;
+  }
   // A scan whose `origin/<main>` does not resolve reads the checkout: a repository with
   // no remote, or one never fetched, reports `plan_source: worktree` rather than nothing.
   const configured = await planStoreShell(context).config('State branch', '');
-  const stateBranch = configured.ok ? configured.value.trim() : '';
-  const estate = await readEstate(refs, store, { mainBranch, stateBranch, planDir, activeDir, deliveredDir, prefixes }, planStoreShell(context));
+  const estate = source.kind === 'source'
+    ? await readEstate(source.refs, source.plans(`origin/${source.mainBranch}`), {
+      mainBranch: source.mainBranch, stateBranch: source.stateBranch, planDir: source.planDir, activeDir: source.activeDir, deliveredDir: source.deliveredDir, prefixes: source.prefixes,
+    })
+    : await readEstate(refs, planStoreRef(refs, context, `origin/${mainBranch}`), {
+      mainBranch, stateBranch: configured.ok ? configured.value.trim() : '', planDir, activeDir, deliveredDir, prefixes,
+    }, planStoreShell(context));
 
   if (mode === 'slice-names') {
     if (!estate.ok) return 2;
@@ -286,7 +301,8 @@ const main = async (): Promise<number> => {
   }
   const stageInput: BranchStageInput = {
     mainBranch,
-    planDir,
+    planDir: source.kind === 'source' ? source.planDir : planDir,
+    ...(source.kind === 'source' ? { homeRepo: source.repo } : {}),
     loose: loose && looseVerifiable === '1',
     offline: offline === '1' && !offer,
     askAbsent: true,

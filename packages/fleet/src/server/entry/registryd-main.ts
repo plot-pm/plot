@@ -114,6 +114,7 @@ import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import type { PlanRecord, PlanStore } from '@plot-pm/domain/ports/plan-store';
+import { planningCloneGit, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import {
   chooseSprintPlans,
   sliceBaseRef,
@@ -903,6 +904,34 @@ export const subjectProvenOf = async (
 };
 
 /**
+ * The plan store of a declared `Plan source` that answers `unknown`: every
+ * read fails, so no caller reads it as an empty estate.
+ */
+const unreadPlans: Pick<PlanStore, 'listPlans' | 'readPlans' | 'readPlansAt'> = {
+  listPlans: async () => failed(),
+  readPlans: async () => failed(),
+  readPlansAt: async () => failed(),
+};
+
+/** One planning-clone reader per repository, so every read sees the fetch the scan beat made. */
+const planningClones = new Map<string, PlanningCloneReader>();
+
+/**
+ * The declared `Plan source` of a repository: the one resolver the scan, the
+ * queue, the pulse and the foreign PR pass read their plans through.
+ *
+ * @param context - where the scripts live and which repository declares the key.
+ * @returns the reader, the same one on every call for that repository.
+ */
+export const planningCloneFor = (context: { repoRoot: string; scriptDir: string }): PlanningCloneReader => {
+  const held = planningClones.get(context.repoRoot);
+  if (held !== undefined) return held;
+  const reader = planningCloneGit(context);
+  planningClones.set(context.repoRoot, reader);
+  return reader;
+};
+
+/**
  * The plans only a sprint branch holds, each with that branch as its base.
  *
  * Lists `refs/remotes/origin/sprint/*`, lists each tip's plan files, and
@@ -921,10 +950,11 @@ export const sprintPlansOf = async (
   refs: Refs,
   context: { repoRoot: string; scriptDir: string },
   mainFiles: readonly string[],
+  declaredPlanDir?: string,
 ): Promise<readonly BasedPlan[]> => {
   const tips = await refs.branchTips([`refs/remotes/origin/${SPRINT_BRANCH_PREFIX}*`]);
   if (!tips.ok || tips.value.length === 0) return [];
-  const planDir = await planDirectory(scriptsShell(context));
+  const planDir = declaredPlanDir ?? await planDirectory(scriptsShell(context));
   const base = await refs.defaultBranch();
   if (!base.ok) return [];
   const sorted = [...tips.value].sort((a, b) => (a.branch < b.branch ? -1 : 1));
@@ -1056,7 +1086,12 @@ export const queueWorldForRepo = (
     // file list, a default-branch plan could be read from a sprint branch.
     sprintPlans: async () => {
       const files = await plans.listPlans();
-      return files.ok ? sprintPlansOf(refs, context, files.value) : [];
+      if (!files.ok) return [];
+      const source = await planningCloneFor(context).read();
+      if (source.kind === 'unknown') return [];
+      return source.kind === 'source'
+        ? sprintPlansOf(source.refs, source.context, files.value, source.planDir)
+        : sprintPlansOf(refs, context, files.value);
     },
     claimedBranches: async () => {
       const answer = await refs.listBranches(true);
@@ -1188,6 +1223,12 @@ export const queueWorldForRepo = (
     thisRepo: async () => {
       const origin = await refs.remoteUrl('origin');
       return origin.ok ? repoOfRemote(origin.value) : null;
+    },
+    // A PLANNING CLONE'S LINE THAT PLACES NO REPOSITORY places the planning
+    // repository, so it is foreign here and never claimed.
+    homeRepo: async () => {
+      const source = await planningCloneFor(context).read();
+      return source.kind === 'source' ? source.repo : undefined;
     },
     foreignMerged: foreignMergedOf(host, foreignPrIndexFile({ cwd: repoRoot })),
     viewLanded: async (number) => {
@@ -1806,6 +1847,9 @@ export const treeReadingOf = async (
 const fleetPlanStore = (context: { repoRoot: string; scriptDir: string }, refs: Refs): PlanStore => {
   const scripts = scriptsShell(context);
   const storeFor = async (): Promise<Pick<PlanStore, 'listPlans' | 'readPlans' | 'readPlansAt'> | null> => {
+    const source = await planningCloneFor(context).read();
+    if (source.kind === 'unknown') return unreadPlans;
+    if (source.kind === 'source') return source.plans(`origin/${source.mainBranch}`);
     const base = await refs.defaultBranch();
     if (!base.ok) return null;
     const planDir = await planDirectory(scripts);
@@ -1851,6 +1895,9 @@ export const pulsePlanStore = (context: { repoRoot: string; scriptDir: string },
   const scripts = scriptsShell(context);
   const shell = planStoreShell(context);
   const storeFor = async (): Promise<PlanStore> => {
+    const source = await planningCloneFor(context).read();
+    if (source.kind === 'unknown') return { ...shell, ...unreadPlans, readPlan: async () => failed() };
+    if (source.kind === 'source') return source.plans(`origin/${source.mainBranch}`);
     const base = await refs.defaultBranch();
     if (!base.ok) return shell;
     const ref = `origin/${base.value}`;
@@ -3506,6 +3553,7 @@ export const run = async (
           scripts: scriptsConfigCached(scripts, repoRoot),
           refs: refsGit({ repoRoot, scriptDir: scriptsDir }),
           plans: (ref, planDir) => planStoreRef(refsGit({ repoRoot, scriptDir: scriptsDir }), { repoRoot, scriptDir: scriptsDir }, ref, planDir),
+          planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
         }),
       ),
     },
@@ -3725,6 +3773,7 @@ export const run = async (
             walk: {
               host: hostReads.host,
               plans: (ref, planDir) => planStoreRef(refsGit({ repoRoot, scriptDir: scriptsDir }), { repoRoot, scriptDir: scriptsDir }, ref, planDir),
+              planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
               worktree: planStoreShell({ repoRoot, scriptDir: scriptsDir }),
               trees: treesGit({ repoRoot, scriptDir: scriptsDir }),
               agents: agentsFs({ repoRoot, scriptDir: scriptsDir }),
