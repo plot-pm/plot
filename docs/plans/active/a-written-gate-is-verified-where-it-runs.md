@@ -1,0 +1,1 @@
+../2026-11-30-a-written-gate-is-verified-where-it-runs.md

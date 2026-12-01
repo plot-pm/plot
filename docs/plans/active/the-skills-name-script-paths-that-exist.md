@@ -1,0 +1,1 @@
+../2026-11-30-the-skills-name-script-paths-that-exist.md
