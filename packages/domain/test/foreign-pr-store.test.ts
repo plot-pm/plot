@@ -99,7 +99,7 @@ describe('foreignPrIndexFile', () => {
 });
 
 describe('foreignMergedBranches', () => {
-  it('names a foreign branch whose arrow the store holds merged, and no other', () => {
+  it('names a foreign branch whose arrow the store holds merged, and no other — a branch without a line included', () => {
     const plans = [
       planRecord({
         phase: 'approved',
@@ -110,6 +110,7 @@ describe('foreignMergedBranches', () => {
             branch('feature/open', '- `feature/open` — y → ws/portal#32'),
             branch('feature/own', '- `feature/own` — z → acme/repo#31'),
             branch('feature/local', '- `feature/local` — w'),
+            { branch: 'feature/unread', deferred: false, deferredReason: '', claimed: '', waitsOn: [] },
           ],
         }],
       }),
