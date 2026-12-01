@@ -52,14 +52,20 @@
 <!-- When using ### Tracer, wrap remaining branches in ### Implementation: -->
 <!-- ### Implementation -->
 
-<!-- Waves: branches under one ### subheading may run concurrently. A wave is
-     eligible once every non-deferred branch in every PRIOR wave is merged, so
-     `### Tracer` proves the seam before `### Implementation` fans out. Add
-     `### Wave 3`, `### Wave 4`, … for anything that must follow.
-     No subheadings at all = one wave = every branch eligible at once (the
-     pre-wave behaviour). Check state with /plot-pulse.
-     Annotations (deferred:/claimed:/moved:/agent:) must sit on the SAME line
-     as the backticked branch name — a wrapped continuation line is not read. -->
+<!-- Slices: a slice holds exactly one branch and belongs to this plan. Give
+     each branch its own `### ` subheading.
+     Heading order is the order rule: a slice becomes eligible once every
+     non-deferred branch in every slice ABOVE it has merged, so `### Tracer`
+     proves the seam before `### Implementation` starts.
+     A branch that waits on a branch outside that order, in this plan or in
+     any other, names the prerequisite in a `waits:` annotation.
+     With no subheading at all, the parser reads every branch as one unnamed
+     slice, and all of them become eligible at once.
+     The term `wave` names only the fleet's cohort, which spans plans.
+     Check state with /plot-pulse.
+     Annotations (deferred:/claimed:/moved:/waits:/agent:) must sit on the SAME
+     line as the backticked branch name — a wrapped continuation line is not
+     read. -->
 
 <!-- Agent: name which KIND of agent a slice needs, and a dispatch selects that
      charter with no operator present. Write it as an `agent:` annotation on the
