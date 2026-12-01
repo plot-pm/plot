@@ -70,7 +70,7 @@ The MANIFESTO checklist applies: the change reads recorded state (the settled re
 
 ### Measurement
 
-- `feature/a-merge-into-main-waits-hours-measure` — Replay the 30 refusals on #3708 and record which `settledPast` clause or other `default-branch-unsettled` cause refused each attempt, and the `syncPathVerdict` of each commit in the window, from the CI runs and the commit history of 2026-11-24/25, as a fixture file the fix slice replays <!-- builds: a fixture of the 2026-11-24/25 commits, paths, settled readings and refusing clauses, plus a measurement table in this plan's Notes -->
+- `feature/a-merge-into-main-waits-hours-measure` — Replay the 30 refusals on #3708 and record which `settledPast` clause or other `default-branch-unsettled` cause refused each attempt, and the `syncPathVerdict` of each commit in the window, from the CI runs and the commit history of 2026-11-24/25, as a fixture file the fix slice replays <!-- builds: a fixture of the 2026-11-24/25 commits, paths, settled readings and refusing clauses, plus a measurement table in this plan's Notes --> → #3801
 
 ### Implementation
 
