@@ -1,4 +1,4 @@
-import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './jenkins-pr-checks.js';
+import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.js';
 
 /** A Bitbucket commit build status, reduced to the fields the fold reads. */
 export interface BuildStatus {
