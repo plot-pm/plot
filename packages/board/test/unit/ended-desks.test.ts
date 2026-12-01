@@ -7,9 +7,10 @@ import { killedWorkerEnding } from '@plot-pm/domain/rules/ending-action';
 import { readEnding } from '@plot-pm/domain/entities/ending';
 import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { withEndedDesks } from '../../src/server/ended-desks.js';
-import { anyFreeWaitEnded } from '../../src/server/fleet.js';
-import { brokenAgentRows } from '../../src/app/lib/agent-rows/working-agents.js';
+import { restartOffered } from '@plot-pm/domain/rules/restart-offer';
+import { endedDeskView, withEndedDesks } from '../../src/server/ended-desks.js';
+import { anyFreeWaitEnded, classify, whereToLook } from '../../src/server/fleet.js';
+import { brokenAgentRows, fleetRowFacts } from '../../src/app/lib/agent-rows/working-agents.js';
 import { AgentEntrySchema, AgentRowSchema, type AgentRow } from '../../src/contract/schema.js';
 
 /**
@@ -208,4 +209,68 @@ describe('anyFreeWaitEnded — the gate on the `Worker bound` config read', () =
   it('answers false for an empty fleet, so no config read is ever paid for one', () => {
     expect(anyFreeWaitEnded([])).toBe(false);
   });
+});
+
+/** The record `plot-dispatch.sh --stop` writes after its SIGTERM, verbatim from desk-e8deb5aa (#3725). */
+const DISPATCH_STOP = '{"reason":"stopped","actor":"operator","detail":"plot-dispatch --stop"}';
+
+/** A desk whose worker exited 143, holding `ending` as its `.plot-worker.ending.json` where it is not `null`. */
+const sigtermDesk = (ending: string | null): string => {
+  const desk = mkdtempSync(join(tmpdir(), 'plot-ended-desks-'));
+  roots.push(desk);
+  writeFileSync(join(desk, '.plot-worker.exit'), '143');
+  if (ending !== null) writeFileSync(join(desk, '.plot-worker.ending.json'), ending);
+  return desk;
+};
+
+/** The row the placement gives a `failed` worker with no PR that exited 143 in `worktree`. */
+const crashedRow = (worktree: string): AgentRow => {
+  const { group, note } = classify('wip', 'eligible', 3, 30, null, false, 1, '', 'failed', '143', '', false, [], '', false, worktree);
+  return AgentRowSchema.parse({ repo: 'r', branch: BRANCH, plan: 'p', wave: 'w', state: 'wip', group, ageMinutes: 3, note, worker: 'failed' });
+};
+
+describe('a failed desk an operator stopped', () => {
+  it('words the branch row and the Fleet row as a stop, not a crash', () => {
+    const worktree = sigtermDesk(DISPATCH_STOP);
+    const placed = crashedRow(worktree);
+    expect(placed.note).toBe(`worker crashed — exited 143${whereToLook(worktree)}`);
+    const view = endedDeskView([desk(worktree)], [placed], null, undefined, whereToLook);
+    const [row] = view.rows;
+    const [agent] = view.agents;
+    expect(row!.note).toBe(`stopped by operator${whereToLook(worktree)}`);
+    expect(row!.note).not.toContain('crashed');
+    expect(row!.group).toBe(placed.group);
+    expect(agent!.ended).toEqual({ section: 'waiting-on-you', owesPerson: true, note: 'stopped by operator' });
+    expect(fleetRowFacts(agent!, row!).note).toBe('stopped by operator');
+    expect(waiting([agent!])).toHaveLength(1);
+  });
+
+  it('keeps the restart offer', () => {
+    const worktree = sigtermDesk(DISPATCH_STOP);
+    const [row] = endedDeskView([desk(worktree)], [crashedRow(worktree)], null, undefined, whereToLook).rows;
+    expect(restartOffered(row!.worker)).toBe(true);
+  });
+
+  it('leaves a stop on a desk that is not `failed` to the placement', () => {
+    const worktree = sigtermDesk(DISPATCH_STOP);
+    const [agent] = withEndedDesks([desk(worktree, { state: 'stalled' })], []);
+    expect(agent!.ended).toEqual({ section: 'waiting-on-you', owesPerson: true, note: '' });
+  });
+
+  const keepsTheCrashNote: Array<[string, string | null]> = [
+    ['no ending record — the stop is written after the kill and may not exist yet', null],
+    ['an unparseable ending record', '{"reason":"stopped"'],
+    ['an ending whose reason is `blocked`', '{"reason":"blocked","actor":"agent"}'],
+    ['an ending whose reason is `quiet`', '{"reason":"quiet","actor":"monitor"}'],
+  ];
+  for (const [what, ending] of keepsTheCrashNote) {
+    it(`keeps the crash note byte-identical for ${what}`, () => {
+      const worktree = sigtermDesk(ending);
+      const placed = crashedRow(worktree);
+      const view = endedDeskView([desk(worktree)], [placed], null, undefined, whereToLook);
+      expect(view.rows[0]!.note).toBe(`worker crashed — exited 143${whereToLook(worktree)}`);
+      expect(view.rows[0]).toBe(placed);
+      expect(fleetRowFacts(view.agents[0]!, view.rows[0]!).note).toBe(`worker crashed — exited 143${whereToLook(worktree)}`);
+    });
+  }
 });

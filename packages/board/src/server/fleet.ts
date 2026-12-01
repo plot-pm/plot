@@ -1,4 +1,4 @@
-import { withEndedDesks } from './ended-desks.js';
+import { endedDeskView } from './ended-desks.js';
 import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.js';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9036,6 +9036,9 @@ export async function buildFleet(
   const lastRuns = spend === null ? null : spend.index;
   // TODAY'S FINISHED-RUN FIGURE from the same parse: no second read of the record.
   const tokensToday = fleetTokensFigure(spend === null ? null : tokensOnDay(spend.runs, localDayBounds(now)), localDayLabel(now));
+  // ONE READ OF EACH BROKEN DESK'S ENDING feeds both surfaces: the entry's
+  // `ended` and the `failed` row's stop wording.
+  const ended = endedDeskView(entry.agents, placedRows, boundSeconds, undefined, whereToLook);
   return {
     generatedAt: new Date().toISOString(),
     ageSeconds,
@@ -9070,7 +9073,7 @@ export async function buildFleet(
     error: entry.error,
     scanNote: entry.scanNote,
     shrink: entry.shrink,
-    rows: placedRows,
+    rows: ended.rows,
     // THE SLICES, derived once from the same pulse the rows came from — beside
     // `rows`, not left for the client to re-group. Emitted unconditionally: []
     // on a cold cache, because the client CASTS this payload and a Zod
@@ -9147,7 +9150,7 @@ export async function buildFleet(
     // Beside `rows`, never derived from them: a row is a branch that mentions an
     // agent, this is an agent that mentions a branch. A running worker appears
     // in both and is not duplicated — the entities differ.
-    agents: withEndedDesks(entry.agents, placedRows, boundSeconds).map((agent) => {
+    agents: ended.agents.map((agent) => {
       const lastRun = lastRunTokens(lastRuns, agent.branch, (agent as { role?: AgentRole }).role ?? 'loop');
       return lastRun === null ? agent : { ...agent, lastRun };
     }),

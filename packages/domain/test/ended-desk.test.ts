@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { endedDeskPlacement, freeWaitEnded, readEnding, type EndedDeskReadings, type EndingReading } from '../src/index.js';
+import { endedDeskPlacement, endingStopNote, freeWaitEnded, readEnding, restartOffered, type EndedDeskReadings, type EndingReading } from '../src/index.js';
 import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.js';
 import { killedWorkerEnding } from '../src/rules/ending-action.js';
 import { deskFs } from '../src/adapters/desk/desk-fs.js';
@@ -209,5 +209,52 @@ describe('endedDeskPlacement', () => {
       const placement = endedDeskPlacement(reading);
       expect(placement.owesPerson).toBe(placement.section === 'waiting-on-you');
     }
+  });
+});
+
+/** The record `plot-dispatch.sh --stop` writes beside a SIGTERM, verbatim from desk-e8deb5aa (#3725). */
+const DISPATCH_STOP = '{"reason":"stopped","actor":"operator","detail":"plot-dispatch --stop"}';
+
+describe('endingStopNote', () => {
+  it('words an operator stop by its actor, with neither the detail nor an exit code', () => {
+    const note = endingStopNote(readEnding(DISPATCH_STOP));
+    expect(note).toBe('stopped by operator');
+    expect(note).not.toContain('crashed');
+    expect(note).not.toContain('plot-dispatch');
+    expect(note).not.toContain('143');
+  });
+
+  it('words a stop by any actor the record names', () => {
+    expect(endingStopNote(readEnding('{"reason":"stopped","actor":"supervisor"}'))).toBe('stopped by supervisor');
+  });
+
+  it('answers null where no record exists: absent is not a stop', () => {
+    expect(endingStopNote(readEnding(null))).toBeNull();
+  });
+
+  it('answers null for an unparseable record', () => {
+    const unreadable = readEnding('{not json');
+    expect(unreadable.read).toBe('unreadable');
+    expect(endingStopNote(unreadable)).toBeNull();
+    expect(endingStopNote(readEnding('{"reason":"stopped"}'))).toBeNull();
+  });
+
+  it('answers null for every reason other than `stopped`', () => {
+    for (const reason of ['blocked', 'quiet', 'bound', 'free-wait-expired', 'permission-denied']) {
+      expect(endingStopNote(readEnding(JSON.stringify({ reason, actor: 'agent' })))).toBeNull();
+    }
+  });
+
+  it('leaves `endedDeskPlacement` with no note and the desk with a person for a stop', () => {
+    expect(endedDeskPlacement({ ending: readEnding(DISPATCH_STOP), exit: '143', merged: false, dirty: false, unlanded: false, blockedQuestion: false, boundSeconds: 28800 })).toEqual({
+      section: 'waiting-on-you',
+      owesPerson: true,
+      note: '',
+    });
+  });
+
+  it('keeps the restart offer for a failed worker whose ending names a stop', () => {
+    expect(endingStopNote(readEnding(DISPATCH_STOP))).not.toBeNull();
+    expect(restartOffered('failed')).toBe(true);
   });
 });

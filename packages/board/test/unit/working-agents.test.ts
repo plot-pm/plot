@@ -171,6 +171,18 @@ describe('the facts of one Fleet agent row', () => {
     });
   });
 
+  it('prints the stop wording the ending join set, never the crash note of the joined row', () => {
+    const stopped = agent({ state: 'failed', ended: { section: 'waiting-on-you', owesPerson: true, note: 'stopped by operator' } });
+    const crashed = row({ branch: 'feature/x', group: 'waiting-on-you', worker: 'failed', note: 'worker crashed — exited 143' });
+    expect(fleetRowFacts(stopped, crashed).note).toBe('stopped by operator');
+  });
+
+  it('prints the joined row\'s crash note where the ending join set no note', () => {
+    const unworded = agent({ state: 'failed', ended: { section: 'waiting-on-you', owesPerson: true, note: '' } });
+    const crashed = row({ branch: 'feature/x', group: 'waiting-on-you', worker: 'failed', note: 'worker crashed — exited 143' });
+    expect(fleetRowFacts(unworded, crashed).note).toBe('worker crashed — exited 143');
+  });
+
   it('carries nothing for a run the registry does not hold', () => {
     expect(fleetRowFacts(null, null)).toEqual({ anchorId: null, availability: '', undeclared: false, note: '' });
   });

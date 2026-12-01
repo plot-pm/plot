@@ -116,3 +116,17 @@ export const endedDeskPlacement = (readings: EndedDeskReadings): EndedDeskPlacem
     note: `ended ${after} with no slice offered — reaped on the next pass`,
   };
 };
+
+/**
+ * The row text for a desk whose ending record names a stop.
+ *
+ * A `stopped` ending words as `stopped by <actor>`. The record's `detail` and
+ * the worker's exit code are not part of the text. An absent or unreadable
+ * record, and an ending with any other reason, answer `null`: they name no
+ * stop, and the caller keeps its own note.
+ *
+ * @param ending - the desk's `.plot-worker.ending.json`, read.
+ * @returns the stop wording, or `null` where the record names no stop.
+ */
+export const endingStopNote = (ending: EndingReading): string | null =>
+  ending.read === 'ended' && ending.ending.reason === 'stopped' ? `stopped by ${ending.ending.actor}` : null;
