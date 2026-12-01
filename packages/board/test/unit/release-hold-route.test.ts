@@ -66,6 +66,13 @@ describe('POST /api/release-hold', () => {
     expect(writes).toHaveLength(1);
   });
 
+  it('records the passkey challenge life as the bound of a hold the Approve button takes', async () => {
+    const { ports, writes } = memoryPorts();
+    const answer = await post(handleReleaseHold, { sha: HEAD, ceremony: true }, ports);
+    expect(answer.body).toMatchObject({ ok: true, end: '2026-11-26T20:33:00.000Z' });
+    expect(writes[0]?.boundMs).toBe(120_000);
+  });
+
   it('refuses an unattended board with 403 and writes nothing', async () => {
     const { ports, writes } = memoryPorts();
     const answer = await post(handleReleaseHold, { sha: HEAD }, ports, { PLOT_UNATTENDED: '1' });

@@ -15,6 +15,9 @@ import { mergePortsFor } from '../../src/server/entry/merge-ports.js';
 import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.js';
 import { handleRestart } from '../../src/server/restart.js';
 import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
+import { releaseHoldPersonAt } from '@plot-pm/domain/adapters/release-hold-person/release-hold-person-file';
+import { answered } from '@plot-pm/domain';
+import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
 vi.mock('../../src/server/entry/merge-ports.js', async (importOriginal) => {
@@ -164,6 +167,78 @@ describe('the passkey routes', () => {
       await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion: assertionFor(other, challenge, 1) }), res, opts, deps);
       expect(out).toMatchObject({ status: 403, body: { reason: 'passkey-refused' } });
       expect(String(out.body.detail)).toContain('signature');
+    });
+  });
+
+  describe('POST /api/release-approve lifts the hold the click took', () => {
+    const holdFile = () => path.join(root, 'release-hold-person.json');
+    const holdPorts = (): ReleaseHoldPorts => ({
+      caller: 'person', who: 'jwloka', store: releaseHoldPersonAt(holdFile()),
+      rows: async () => answered([]), defaultBranchName: async () => answered('main'), checksWaitMs: 3_600_000, now: () => now,
+    });
+    const held = (head = SHA) => writeFileSync(holdFile(), JSON.stringify({ v: 1, pr: 7, act: 'hold', head, at: '2026-12-01T10:00:00.000Z', by: 'jwloka', boundMs: 120_000 }));
+    const act = () => JSON.parse(readFileSync(holdFile(), 'utf8')).act as string;
+    beforeEach(() => { delete process.env.PLOT_UNATTENDED; });
+
+    it('leaves no hold after a passkey-refused approval', async () => {
+      held();
+      const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
+      const other = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: assertionFor(other, challenge, 1) }), res, opts, { ...deps, holdPorts: holdPorts() });
+      expect(out.body.reason).toBe('passkey-refused');
+      expect(act()).toBe('lift');
+    });
+
+    it('leaves no hold after a head-moved approval', async () => {
+      held();
+      const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
+      const approve = async () => ({ approved: false as const, reason: 'head-moved' as const, detail: 'the head moved' });
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      expect(out).toMatchObject({ status: 409, body: { reason: 'head-moved' } });
+      expect(act()).toBe('lift');
+    });
+
+    it('lifts after person-unproven, challenge-expired and review-missing', async () => {
+      held();
+      const unproven = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), unproven.res, opts, { ...deps, holdPorts: holdPorts() });
+      expect(unproven.out.body.reason).toBe('person-unproven');
+      expect(act()).toBe('lift');
+      held();
+      const expired = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed('never-issued') }), expired.res, opts, { ...deps, holdPorts: holdPorts() });
+      expect(expired.out.body.reason).toBe('challenge-expired');
+      expect(act()).toBe('lift');
+      held();
+      const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
+      const approve = async () => ({ approved: false as const, reason: 'review-missing' as const, detail: 'no review' });
+      const missing = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), missing.res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      expect(missing.out.body.reason).toBe('review-missing');
+      expect(act()).toBe('lift');
+    });
+
+    it('keeps a hold the click did not take, and a hold on another head', async () => {
+      held();
+      const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
+      const approve = async () => ({ approved: false as const, reason: 'head-moved' as const, detail: 'the head moved' });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: false, assertion: signed(challenge) }), response().res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      expect(act()).toBe('hold');
+      held(OTHER_SHA);
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), response().res, opts, { ...deps, holdPorts: holdPorts() });
+      expect(act()).toBe('hold');
+    });
+
+    it('lifts nothing after an approval that merged', async () => {
+      held();
+      const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
+      const approve = async () => ({ approved: true as const, pr: 7, sha: SHA }) as never;
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      expect(out.status).toBe(200);
+      expect(act()).toBe('hold');
     });
   });
 
