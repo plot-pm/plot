@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-01, jwloka, plan-PR #3799 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-worker-prompt-names-the-installed-scripts`
+- **Started:** 2026-12-01, Jan Wloka, `bug/the-skills-name-script-paths-that-exist`
 
 ## Changelog
 
