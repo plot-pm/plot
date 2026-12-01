@@ -82,6 +82,108 @@ Source: https://github.com/plot-pm/plot/issues/3724. The issue is the only link 
 
 2026-12-01: amended from panel round 2 (unanimous amend); see `.plot/panels/a-merge-into-main-waits-hours/r2-panel.md`.
 
+### Measurement of the 30 attempts
+
+Measured 2026-12-01 by `feature/a-merge-into-main-waits-hours-measure`. Fixture: `packages/board/test/fixtures/main-window-2026-11-24.ts`. It holds the first-parent commits of origin/main from 2026-11-24T19:40:28Z to 2026-11-25T01:14:14Z (57 commits, newest first, first-parent paths read with `--no-renames`), the push run of each, the path set, 70 tip/settled intervals as `{headSha, commits}` lines with `commits[0].sha === tip`, three named intervals (`BOOKKEEPING_TAIL`, `CODE_TAIL`, `CAP_TAIL`) and the 30 attempt rows. A replay of `settledPast` and `readUnsettled` over the 70 intervals agrees with each interval's `tail`.
+
+The path set is `plotPathSetOf` at origin/main `c7df7667d`: the 5 sync directories, `.plot/briefs/`, `.plot/hold` and the 86 bundles `shippedPathsOf` reads from `packages/board/build.mjs`, 93 entries.
+
+**No attempt left evidence.** The sources searched: issue #3724 and its comments (no attempt time), `.plot/state/refusals.tsv` (no #3708 row), `~/.plot/state/budget.tsv*` (rotated, oldest row 2026-11-29), `.plot/logs/fleetd.log.2` (2026-11-22 to 2026-11-25, no person merge and no line timestamps), every session transcript under `~/.claude/projects` and `/private/tmp/claude-501` (the only person refusals are for #3636, not #3708), and zio (unreachable over SSH). The panel jurors of rounds 1 and 2 did not replay the attempts either.
+
+| Attempt | Tip | Settled | Commits between | `syncPathVerdict` per commit | Verdict |
+|---|---|---|---|---|---|
+| 1 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 2 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 3 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 4 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 5 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 6 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 7 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 8 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 9 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 10 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 11 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 12 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 13 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 14 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 15 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 16 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 17 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 18 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 19 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 20 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 21 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 22 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 23 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 24 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 25 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 26 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 27 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 28 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 29 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+| 30 | unrecoverable | unrecoverable | unrecoverable | unrecoverable | unrecoverable: no record |
+
+**Shares out of 30:** (a) no `plotPaths` on the person's ports: 0 of 30. (b) fleetd's code merges each serialising behind one CI run: 0 of 30. Third cause: 0 of 30. Unrecoverable: 30 of 30. Attempts whose commit count exceeds `ANCESTOR_ASKS_MAX` (5): none recorded, because no attempt's tip is known.
+
+**For `question-person-priority`:** the attempt data attributes no refusal to (b). The timeline below is the only input, and it describes the state of main, not a refusal.
+
+### Timeline of main while #3708 waited
+
+This timeline is not attempt evidence. It reconstructs the tip and the settled commit from git and CI alone. The tip is the commit whose push run started last. The settled commit is the newest first-parent commit at or below the tip whose push run concluded `success` or `failure`, at once: fleetd's real reading refreshes at a run's expected end and at least every half `Checks wait`, so it can lag this one. Every push run in the window concluded `success` or `cancelled` (37 of 57 cancelled), so every settled state is green.
+
+#3708 (head `b32d2b6d44`) had green checks at 20:49:07Z and `plot/review` success at 21:33:22Z. `app/plot-merger` merged it at 01:14:14Z as `15b0dd0f7b`. The PR was ready for 3 h 41 min. The issue's 5 h 36 min counts from "20:38", which matches neither the PR's creation (20:27:59Z) nor its head commit (19:38:46Z).
+
+From 21:33:22Z to 01:14:14Z (220.9 min):
+
+| Tail | Minutes | What `mergeAt` does for a person, given a fresh reading |
+|---|---|---|
+| settled (tip = settled) | 67.8 | passes the early check |
+| bookkeeping (1 to 5 commits, all inside the set) | 22.2 | refuses today, because the person's ports carry no `plotPaths`; passes once (a) is wired |
+| code (1 to 5 commits, at least one outside) | 127.7 | refuses before and after the fix |
+| cap (more than 5 commits) | 3.1 | refuses before and after the fix |
+
+The code tail comes from six PR merges in 1 h 53 min: #3709 (22:52Z), #3712, #3713, #3715, #3717 and #3718 (00:44Z). Each put a code commit past the settled commit until a later push run concluded green. Two cap intervals exceed `ANCESTOR_ASKS_MAX`: 26 approve and brief-book commits at 20:49Z to 20:52Z, before #3708 was ready (up to 26 commits), and 00:20:32Z to 00:23:40Z (6 and 7 commits).
+
+From 21:51:19Z to 22:51:29Z the tip `f830873adc` was itself settled. An attempt in that hour could not refuse `default-branch-unsettled` against this reading. The data cannot say whether an attempt fell in that hour.
+
+| From (UTC) | To | Tip | Settled | Commits | `syncPathVerdict` per commit, newest first | Tail |
+|---|---|---|---|---|---|---|
+| 21:33:22 | 21:38:53 | `731588b0c2` | `731588b0c2` | 0 | — | settled |
+| 21:38:53 | 21:44:41 | `0aa0279bad` | `731588b0c2` | 1 | `0aa0279bad` inside | bookkeeping |
+| 21:44:41 | 21:45:11 | `0aa0279bad` | `0aa0279bad` | 0 | — | settled |
+| 21:45:11 | 21:51:19 | `f830873adc` | `0aa0279bad` | 1 | `f830873adc` inside | bookkeeping |
+| 21:51:19 | 22:51:29 | `f830873adc` | `f830873adc` | 0 | — | settled |
+| 22:51:29 | 22:51:36 | `1836b4e48c` | `f830873adc` | 1 | `1836b4e48c` inside | bookkeeping |
+| 22:51:36 | 22:52:30 | `5d027854e2` | `f830873adc` | 2 | `5d027854e2` inside, `1836b4e48c` inside | bookkeeping |
+| 22:52:30 | 22:53:48 | `9cb3fa3fac` | `f830873adc` | 3 | `9cb3fa3fac` outside, `5d027854e2` inside, `1836b4e48c` inside | code |
+| 22:53:48 | 22:57:24 | `6d6553e6f3` | `f830873adc` | 4 | `6d6553e6f3` inside, `9cb3fa3fac` outside, `5d027854e2` inside, `1836b4e48c` inside | code |
+| 22:57:24 | 23:16:49 | `6d6553e6f3` | `1836b4e48c` | 3 | `6d6553e6f3` inside, `9cb3fa3fac` outside, `5d027854e2` inside | code |
+| 23:16:49 | 23:17:23 | `b74e0e0a57` | `1836b4e48c` | 4 | `b74e0e0a57` outside, `6d6553e6f3` inside, `9cb3fa3fac` outside, `5d027854e2` inside | code |
+| 23:17:23 | 23:17:55 | `30f8a026b7` | `1836b4e48c` | 5 | `30f8a026b7` inside, `b74e0e0a57` outside, `6d6553e6f3` inside, `9cb3fa3fac` outside, `5d027854e2` inside | code |
+| 23:17:55 | 23:18:17 | `30f8a026b7` | `6d6553e6f3` | 2 | `30f8a026b7` inside, `b74e0e0a57` outside | code |
+| 23:18:17 | 23:34:21 | `1b705fd5ae` | `6d6553e6f3` | 3 | `1b705fd5ae` inside, `30f8a026b7` inside, `b74e0e0a57` outside | code |
+| 23:34:21 | 23:39:58 | `e0d980313b` | `6d6553e6f3` | 4 | `e0d980313b` outside, `1b705fd5ae` inside, `30f8a026b7` inside, `b74e0e0a57` outside | code |
+| 23:39:58 | 23:42:39 | `e0d980313b` | `30f8a026b7` | 2 | `e0d980313b` outside, `1b705fd5ae` inside | code |
+| 23:42:39 | 00:00:13 | `e65d6b2636` | `30f8a026b7` | 3 | `e65d6b2636` inside, `e0d980313b` outside, `1b705fd5ae` inside | code |
+| 00:00:13 | 00:00:54 | `bfe9bd27d7` | `30f8a026b7` | 4 | `bfe9bd27d7` outside, `e65d6b2636` inside, `e0d980313b` outside, `1b705fd5ae` inside | code |
+| 00:00:54 | 00:02:00 | `6be140f7a2` | `30f8a026b7` | 5 | `6be140f7a2` outside, `bfe9bd27d7` outside, `e65d6b2636` inside, `e0d980313b` outside, `1b705fd5ae` inside | code |
+| 00:02:00 | 00:07:11 | `6be140f7a2` | `e0d980313b` | 3 | `6be140f7a2` outside, `bfe9bd27d7` outside, `e65d6b2636` inside | code |
+| 00:07:11 | 00:19:43 | `dd820d8c3b` | `e0d980313b` | 4 | `dd820d8c3b` inside, `6be140f7a2` outside, `bfe9bd27d7` outside, `e65d6b2636` inside | code |
+| 00:19:43 | 00:20:32 | `d1c16bd838` | `e0d980313b` | 5 | `d1c16bd838` outside, `dd820d8c3b` inside, `6be140f7a2` outside, `bfe9bd27d7` outside, `e65d6b2636` inside | code |
+| 00:20:32 | 00:23:26 | `ed3360c1a2` | `e0d980313b` | 6 | `ed3360c1a2` inside, `d1c16bd838` outside, `dd820d8c3b` inside, `6be140f7a2` outside, `bfe9bd27d7` outside, `e65d6b2636` inside | cap |
+| 00:23:26 | 00:23:40 | `f26de1cc0b` | `e0d980313b` | 7 | `f26de1cc0b` inside, `ed3360c1a2` inside, `d1c16bd838` outside, `dd820d8c3b` inside, `6be140f7a2` outside, `bfe9bd27d7` outside, `e65d6b2636` inside | cap |
+| 00:23:40 | 00:43:11 | `f26de1cc0b` | `6be140f7a2` | 4 | `f26de1cc0b` inside, `ed3360c1a2` inside, `d1c16bd838` outside, `dd820d8c3b` inside | code |
+| 00:43:11 | 00:44:50 | `f26de1cc0b` | `f26de1cc0b` | 0 | — | settled |
+| 00:44:50 | 00:45:24 | `c7cbe22949` | `f26de1cc0b` | 1 | `c7cbe22949` outside | code |
+| 00:45:24 | 00:47:55 | `5c7b5f1019` | `f26de1cc0b` | 2 | `5c7b5f1019` inside, `c7cbe22949` outside | code |
+| 00:47:55 | 01:04:59 | `f269aef361` | `f26de1cc0b` | 3 | `f269aef361` inside, `5c7b5f1019` inside, `c7cbe22949` outside | code |
+| 01:04:59 | 01:14:14 | `f269aef361` | `c7cbe22949` | 2 | `f269aef361` inside, `5c7b5f1019` inside | bookkeeping |
+
+### Findings outside the plan
+
+- `shippedPathsOf` misses one bundle in `packages/board/build.mjs`. `SHIPPED_DECLARATION` needs `')` right after the quoted path, and `shippedRestartStoppedCommand` (line 492) breaks the `path.join` call over lines with a trailing comma. So `plot-restart-stopped-command.mjs` is outside the path set, and the bundle commit `6be140f7a2` reads `outside`. In the window it changes no tail, because the code merge `bfe9bd27d7` is on the same lines. This contradicts the round 2 answer to `question-uncovered-commits` ("none of its … bundle commits"). Apart from this commit, every commit outside the set in the window is a PR merge commit. The sprint merge #3636 (`1836b4e48c`) is inside, because it changes only plan and sprint files.
+- #3708's branch `bug/the-board-reader-reads-main` is named by no plan slice.
+
 <!-- CHALLENGE-THE-PLAN-METADATA
 {
   "round": 1,
