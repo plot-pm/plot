@@ -57,7 +57,7 @@ const shippedGates = (() => {
 
 // A throwaway repository carrying the shipped hooks.json and the installer,
 // plus whatever settings the case starts from.
-function repo({ settings } = {}) {
+function repo({ settings, vendored = true } = {}) {
   const tmp = scratch('plot-install-hooks-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(path.join(dir, 'hooks'), { recursive: true });
@@ -75,6 +75,9 @@ function repo({ settings } = {}) {
   // without it the install refuses outright, the way a real one would if its
   // own bundle were missing.
   placeGateBundle(path.join(dir, 'skills', 'plot', 'scripts'));
+  // The installer writes a repository-relative entry only where its script
+  // exists, so the default fixture vendors a stub of every shipped gate.
+  if (vendored) for (const g of shippedGates) writeFileSync(path.join(dir, 'skills', 'plot', 'scripts', g), '#!/bin/sh\n');
 
   if (settings !== undefined) {
     mkdirSync(path.join(dir, '.claude'), { recursive: true });
@@ -126,6 +129,7 @@ test('the gate set is read from hooks.json rather than hardcoded', () => {
       },
     }),
   );
+  writeFileSync(path.join(dir, 'skills', 'plot', 'scripts', 'plot-invented-gate.sh'), '#!/bin/sh\n');
   const { code } = run(dir);
   assert.equal(code, 0);
   assert.deepEqual(registeredGates(dir), ['plot-invented-gate.sh']);
@@ -415,40 +419,26 @@ test('/plot-init reports an unproved gate and continues rather than failing adop
 // tests above therefore exercise a single input class, and the two readings
 // disagree in classes none of them constructs.
 //
-// THE TWO READINGS, AND WHY NEITHER MAY BE REQUIRED ALONE.
-//
-//   written  the command out of `.claude/settings.json`, with
-//            `$CLAUDE_PROJECT_DIR` resolved. This is what the harness invokes,
-//            so it is what "does this repository have gates" means.
-//   sibling  the script beside the installer. A plugin-registered entry is
-//            `${CLAUDE_PLUGIN_ROOT}`-rooted and that variable is UNSET when the
-//            installer runs by hand, so the written path resolves to nothing on
-//            an install the `current` test above documents as correct.
-//
-// Requiring `written` alone reports red on that perfect plugin install; keeping
-// `sibling` alone is the measured defect. So either finding the script is
-// enough, and `unverified` is for the case where NEITHER does.
-//
-// Three classes, and the fixtures below are built to separate them:
+// ONE READING PER WRITTEN COMMAND. The command out of `.claude/settings.json`,
+// with `$CLAUDE_PROJECT_DIR` resolved, is what the harness invokes. Where that
+// file does not exist the gate reads `missing`, whatever lies beside the
+// installer: a plugin copied from an archive runs the installer from the copy,
+// so a sibling fallback reported every such project as gated (2026-11-30).
 //
 //   written  sibling  verdict
 //   present  absent   verified   — a vendored repo whose installer runs from
-//                                  elsewhere. The sibling-only reading called
-//                                  this UNVERIFIED, on gates that do fire.
-//   absent   absent   unverified — nothing would run. Both readings are named,
-//                                  because a plugin install and an incomplete
-//                                  vendoring are indistinguishable from here
-//                                  and guessing "plugin" leaves a vendored
-//                                  repository silently ungated.
-//   absent   present  verified   — the plugin install. Unchanged, and asserted
-//                                  so a fix that requires the written path
-//                                  fails here rather than in the field.
+//                                  elsewhere.
+//   absent   any      missing    — nothing would run; exit 3.
+//
+// A marketplace install is recognised only by its record: the installer's
+// plugin root equals an `installPath` in `~/.claude/plugins/installed_plugins.json`.
+// There a `${CLAUDE_PLUGIN_ROOT}` entry, or no entry, reads `unprobed`.
 
 // A consumer repository and an installer that does NOT sit beside it, which is
 // the shape `repoWithGates()` cannot express. `vendorGates` puts the gates where
 // the registered command points; `siblingGates` puts them beside the installer.
 // The two are independent, which is exactly the point.
-function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle = false } = {}) {
+function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle = false, entries = 'project', installed = null } = {}) {
   const tmp = scratch('plot-install-hooks-split-');
   const consumer = path.join(tmp, 'consumer');
   // Three below `plugin/` so the installer's own `../../../hooks/hooks.json`
@@ -480,33 +470,33 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
   if (siblingGates) place(plugin);
   if (siblingBundle) placeGateBundle(plugin);
 
-  // The entries exactly as gate_command() writes them.
-  mkdirSync(path.join(consumer, '.claude'), { recursive: true });
-  writeFileSync(
-    path.join(consumer, '.claude', 'settings.json'),
-    JSON.stringify(
-      {
-        hooks: {
-          PreToolUse: [
-            {
-              matcher: 'Bash',
-              hooks: shippedGates.map((g) => ({
-                type: 'command',
-                command: `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${g}`,
-              })),
-            },
-          ],
-        },
-      },
-      null,
-      2,
-    ),
-  );
-  return { consumer, installer: installerPath };
+  // `project`: the entries exactly as gate_command() writes them. `plugin`: the
+  // plugin's own `${CLAUDE_PLUGIN_ROOT}` spelling. `none`: no settings file.
+  const spell = { project: (g) => `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${g}`, plugin: (g) => `"\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}"` }[entries];
+  if (spell) {
+    mkdirSync(path.join(consumer, '.claude'), { recursive: true });
+    writeFileSync(
+      path.join(consumer, '.claude', 'settings.json'),
+      JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: shippedGates.map((g) => ({ type: 'command', command: spell(g) })) }] } }, null, 2),
+    );
+  }
+
+  // A scratch HOME, so the record read is this fixture's and never the
+  // operator's. `installed`: the installPaths `installed_plugins.json` holds,
+  // where `'self'` stands for this fixture's plugin root.
+  const home = path.join(tmp, 'home');
+  mkdirSync(home, { recursive: true });
+  if (installed) {
+    const pluginRoot = path.join(tmp, 'plugin');
+    const records = installed.map((p, i) => [`p${i}@m`, [{ scope: 'user', installPath: p === 'self' ? pluginRoot : p, version: '1.0.0' }]]);
+    mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true });
+    writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: Object.fromEntries(records) }));
+  }
+  return { consumer, installer: installerPath, env: { ...process.env, HOME: home } };
 }
 
-const runAt = (cwd, script, args = []) => {
-  const r = spawnSync('bash', [script, ...args], { cwd, encoding: 'utf8' });
+const runAt = (cwd, script, args = [], env = process.env) => {
+  const r = spawnSync('bash', [script, ...args], { cwd, encoding: 'utf8', env });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
 
@@ -535,42 +525,127 @@ test('--verify proves the gate at the path the entry names, not the one beside t
   assert.doesNotMatch(out, /plot-controller-gate/);
 });
 
-test('--verify reports unverified when neither reading finds the script', () => {
-  // written ABSENT, sibling ABSENT: the entries are registered and nothing would
-  // run. A missing hook script exits ~127, which `PreToolUse` treats as
-  // non-blocking, so this repository has no gate and must never read as gated.
-  const { consumer, installer: inst } = splitInstall({ siblingBundle: true });
-  const { code, out } = runAt(consumer, inst, ['--verify']);
+const escape = (p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+test('--verify reads a written entry whose script does not exist as missing, naming the path', () => {
+  // written ABSENT, sibling holding only the bundle: the entries are
+  // registered and nothing would run. A missing hook script exits ~127, which
+  // `PreToolUse` treats as non-blocking, so this repository has no gate.
+  const { consumer, installer: inst, env } = splitInstall({ siblingBundle: true });
+  const { code, out } = runAt(consumer, inst, ['--verify'], env);
   assert.equal(code, 3, `a gate registered at a missing script must not verify (out: ${out})`);
   assert.match(out, /^unverified/m);
   assert.doesNotMatch(out, /^verified/m);
-  for (const g of ['bundle-commit', 'brief-name', 'state', 'controller', 'phase']) assert.match(out, new RegExp(`plot-${g}-gate\\.sh`));
-
-  // BOTH READINGS ARE NAMED AND NEITHER IS CHOSEN. `existing_bash_hooks` reads
-  // only settings.json and a plugin registers nothing there, so the signal that
-  // would tell these two installs apart is absent — and the wrong guess writes
-  // no gate into a vendored repository while reporting it gated.
-  assert.match(out, /inert/, 'the plugin reading is named');
-  assert.match(out, /vendor/i, 'the vendored reading is named');
+  const written = path.join(consumer, 'skills', 'plot', 'scripts', 'plot-gates.sh');
+  for (const g of ['bundle-commit', 'brief-name', 'state', 'controller', 'phase']) {
+    // The path is plot-gates.sh's: a listed gate is reached through that entry.
+    assert.match(out, new RegExp(`missing\\s+plot-${g}-gate\\.sh — \\S*${escape(written.replace(/^\/private/, ''))} does not exist`));
+  }
+  assert.doesNotMatch(out, /inert/, 'the old "both readings named" wording is gone');
 });
 
-test('--verify still verifies a plugin install, where only the sibling holds the script', () => {
-  // written ABSENT, sibling present — the plugin arm, unchanged. ${CLAUDE_PLUGIN_ROOT}
-  // is unset when the installer runs by hand, so requiring the written path
-  // turns this red. The verdict comment in the script argues the case: a check
-  // that cries wolf on a good install is one operators learn to ignore.
-  const { consumer, installer: inst } = splitInstall({ siblingGates: true });
-  assert.equal(
-    existsSync(path.join(consumer, 'skills')),
-    false,
-    'the fixture must not vendor Plot, or this is the vendored arm again',
-  );
+test('--verify reads a copied plugin as missing, although the gates sit beside the installer', () => {
+  // written ABSENT, sibling PRESENT: the 2026-11-30 run. The installer runs
+  // from a copy that holds every gate, and no record names that copy.
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true });
+  assert.equal(existsSync(path.join(consumer, 'skills')), false, 'the fixture must not vendor Plot');
+  assert.equal(existsSync(path.join(path.dirname(inst), 'plot-gates.sh')), true, 'the sibling holds the gate');
 
-  const { code, out } = runAt(consumer, inst, ['--verify']);
-  assert.equal(code, 0, `a plugin install with its gates in place must verify (out: ${out})`);
+  const { code, out } = runAt(consumer, inst, ['--verify'], env);
+  assert.equal(code, 3, `a copied plugin must not verify (out: ${out})`);
+  assert.match(out, /missing\s+plot-controller-gate\.sh — \S*skills\/plot\/scripts\/plot-gates\.sh does not exist/);
+  assert.doesNotMatch(out, /^verified/m);
+  assert.doesNotMatch(out, /verified\s+plot-controller-gate\.sh/);
+});
+
+test('--verify reads a copied plugin as unverified even where installed_plugins.json records other plugins', () => {
+  // A check for "the record file exists" passes the installed case and
+  // misreads this one. Only an installPath equal to the plugin root counts.
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none', installed: ['/nowhere/other-plugin/1.0.0'] });
+  const { code, out } = runAt(consumer, inst, ['--verify'], env);
+  assert.equal(code, 3, `out: ${out}`);
+  assert.match(out, /unverified\s+plot-controller-gate\.sh — not registered/);
+  assert.doesNotMatch(out, /unprobed\s+plot-controller-gate\.sh — registered by the plugin/);
+});
+
+test('--verify reads a recorded plugin install with no written entry as unprobed', () => {
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none', installed: ['/nowhere/other/1.0.0', 'self'] });
+  const { code, out } = runAt(consumer, inst, ['--verify'], env);
+  for (const g of ['bundle-commit', 'brief-name', 'state', 'controller', 'phase']) {
+    assert.match(out, new RegExp(`unprobed\\s+plot-${g}-gate\\.sh — registered by the plugin's hooks/hooks\\.json, which a settings\\.json probe cannot prove`));
+  }
+  // Nothing was proved, so the verdict stays `unverified`: unprobed is never a pass.
+  assert.equal(code, 3, `out: ${out}`);
+  assert.doesNotMatch(out, /^verified/m);
+});
+
+test('--verify reads a ${CLAUDE_PLUGIN_ROOT} entry as unprobed with the record, and missing without it', () => {
+  const withRecord = splitInstall({ siblingGates: true, entries: 'plugin', installed: ['self'] });
+  const a = runAt(withRecord.consumer, withRecord.installer, ['--verify'], withRecord.env);
+  assert.match(a.out, /unprobed\s+plot-controller-gate\.sh — registered by the plugin's hooks\/hooks\.json/);
+  assert.doesNotMatch(a.out, /missing/);
+
+  const without = splitInstall({ siblingGates: true, entries: 'plugin' });
+  const b = runAt(without.consumer, without.installer, ['--verify'], without.env);
+  assert.equal(b.code, 3, `out: ${b.out}`);
+  assert.match(b.out, /missing\s+plot-controller-gate\.sh — \S*\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/plot\/scripts\/plot-gates\.sh does not exist/);
+});
+
+// --- the write: a repository-relative entry only where the script exists ------
+
+const refusedWrite = (out) => {
+  assert.match(out, /^present —/m);
+  assert.match(out, /nothing written/);
+  assert.match(out, /\/plugin install/, 'the plugin route is named');
+  assert.match(out, /vendor the skills at \S*skills\/plot\//, 'the vendoring path is named');
+};
+
+test('the install writes nothing where the skills are not vendored, and names the plugin route', () => {
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none' });
+  const { code, out } = runAt(consumer, inst, [], env);
+  assert.equal(code, 3, `out: ${out}`);
+  refusedWrite(out);
+  assert.equal(existsSync(path.join(consumer, '.claude')), false, 'a refusal that creates .claude is a write');
+});
+
+test('the install leaves an existing settings file byte-identical where the skills are not vendored', () => {
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none' });
+  mkdirSync(path.join(consumer, '.claude'));
+  const file = path.join(consumer, '.claude', 'settings.json');
+  writeFileSync(file, '{ "model": "opus" }\n');
+  const { code, out } = runAt(consumer, inst, [], env);
+  assert.equal(code, 3, `out: ${out}`);
+  refusedWrite(out);
+  assert.equal(readFileSync(file, 'utf8'), '{ "model": "opus" }\n');
+});
+
+test('--check reports the same refusal in place of absent and writes nothing', () => {
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none' });
+  const { code, out } = runAt(consumer, inst, ['--check'], env);
+  assert.equal(code, 3, `out: ${out}`);
+  refusedWrite(out);
+  assert.doesNotMatch(out, /^absent/m);
+  assert.equal(existsSync(path.join(consumer, '.claude')), false, '--check must write nothing');
+});
+
+test('a vendored project is still written and verified', () => {
+  const dir = repoWithGates();
+  const w = run(dir);
+  assert.equal(w.code, 0, `out: ${w.out}`);
+  assert.match(w.out, /^written —/);
+  const { code, out } = run(dir, ['--verify']);
+  assert.equal(code, 0, `out: ${out}`);
   assert.match(out, /^verified/m);
-  assert.match(out, /verified\s+plot-controller-gate\.sh/);
+  assert.doesNotMatch(out, /missing/);
 });
+
+// A vendored, installed repository whose installer sits beside the gates it
+// registered: the shape the signal probes below drive.
+const vendoredInstall = () => {
+  const dir = repoWithGates();
+  run(dir);
+  return { consumer: dir, installer: path.join(dir, 'skills', 'plot', 'scripts', 'plot-install-hooks.sh') };
+};
 
 // A stub gate bundle that lists only `brief-name`, logs each run, then ends by
 // `signal` on the runs `diesOn` lists (1-based), and refuses (exit 2) on every
@@ -600,7 +675,7 @@ test('--verify reads a gate a signal ended once, then refused, as verified', () 
   // CI run 38028514435 SIGKILLed plot-brief-name-gate.sh mid-probe from outside,
   // and exit 137 read as "it permitted". One signal is an unknown: the probe
   // runs again, and the second answer is the verdict.
-  const { consumer, installer: inst } = splitInstall({ siblingGates: true });
+  const { consumer, installer: inst } = vendoredInstall();
   const runs = signalStub(inst, 'KILL', [1]);
 
   const { code, out } = runAt(consumer, inst, ['--verify']);
@@ -612,7 +687,7 @@ test('--verify reads a gate a signal ended once, then refused, as verified', () 
 });
 
 test('--verify retries a signal-ended probe in a fresh repository', () => {
-  const { consumer, installer: inst } = splitInstall({ siblingGates: true });
+  const { consumer, installer: inst } = vendoredInstall();
   const runs = signalStub(inst, 'KILL', [1]);
 
   const { out } = runAt(consumer, inst, ['--verify']);
@@ -623,7 +698,7 @@ test('--verify retries a signal-ended probe in a fresh repository', () => {
 
 test('--verify reads a gate a signal ended once, then permitted, as unverified', () => {
   // A probe that permitted never demonstrated a refusal.
-  const { consumer, installer: inst } = splitInstall({ siblingGates: true });
+  const { consumer, installer: inst } = vendoredInstall();
   const runs = signalStub(inst, 'KILL', [1], [2]);
 
   const { code, out } = runAt(consumer, inst, ['--verify']);
@@ -633,7 +708,7 @@ test('--verify reads a gate a signal ended once, then permitted, as unverified',
 });
 
 test('--verify names the exit code of a gate that exits 255 itself, without claiming a signal', () => {
-  const { consumer, installer: inst } = splitInstall({ siblingGates: true });
+  const { consumer, installer: inst } = vendoredInstall();
   writeFileSync(
     path.join(path.dirname(inst), 'board', 'plot-gate.mjs'),
     `if (process.argv.includes('--list')) { console.log('brief-name'); process.exit(0); }
@@ -650,7 +725,7 @@ for (const [signal, rc] of [['SEGV', 139], ['ABRT', 134], ['KILL', 137]]) {
   test(`--verify reads a gate SIG${signal} ends twice (exit ${rc}) as unverified and exits 3`, () => {
     // A gate that crashes on every run permits every write: Claude Code reads
     // any exit but 2 as non-blocking. Two signal exits in a row are a crash.
-    const { consumer, installer: inst } = splitInstall({ siblingGates: true });
+    const { consumer, installer: inst } = vendoredInstall();
     const runs = signalStub(inst, signal, [1, 2]);
 
     const { code, out } = runAt(consumer, inst, ['--verify']);
