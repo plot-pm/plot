@@ -217,17 +217,17 @@ export const releaseStatusLine = (
   hold: ReleaseHoldView | null,
   origin?: string,
 ): ReleaseStatusLine => {
-  const readingOf = (c: ReleaseCandidate): ReleasePrReading | null => (c.rowId === null ? null : prReading[c.rowId] ?? null);
+  const readingOf = (rowId: string): ReleasePrReading | null => prReading[rowId] ?? null;
   const byVersion = (a: ReleaseCandidate, b: ReleaseCandidate): number => compareSemver(a.version, b.version);
   const ready = group.candidates
-    .filter((c) => c.rowId !== null && c.pr !== null && releaseApprovable(readingOf(c), { registered: true }).state === 'enabled')
+    .filter((c) => c.rowId !== null && c.pr !== null && releaseApprovable(readingOf(c.rowId), { registered: true }).state === 'enabled')
     .sort(byVersion);
   const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
   const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
   const button: ReleaseApprovable = slot.rowId === null
     ? { state: 'disabled', reason: away ?? slot.unboundReason }
-    : releaseApproveButton(origin, passkey, readingOf(slot), hold);
+    : releaseApproveButton(origin, passkey, readingOf(slot.rowId), hold);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;
   const text = group.readingMissing ? RELEASE_READING_MISSING
