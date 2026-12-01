@@ -75,7 +75,7 @@ The MANIFESTO checklist applies: the change reads recorded state (the settled re
 
 ### Implementation
 
-- `feature/a-merge-into-main-waits-hours-fix` — Pass `plotPaths` from `mergePortsFor` (`packages/board/src/server/entry/merge-ports.ts`) to `mergeAt`, so `plot-ask.mjs merge` and the release approval get the `settledPast` allowance, with a test that replays the fixture and expects a bookkeeping-only tail past `settled` to merge and a code merge past `settled` to refuse `default-branch-unsettled`; where the fixture attributes refusals to fleetd's code merges, record that share in Notes and change no merge order <!-- waits: feature/a-merge-into-main-waits-hours-measure --> <!-- builds: the plotPaths input on the person's merge ports --> <!-- tests: a merge-ports test that replays the fixture -->
+- `feature/a-merge-into-main-waits-hours-fix` — Pass `plotPaths` from `mergePortsFor` (`packages/board/src/server/entry/merge-ports.ts`) to `mergeAt`, so `plot-ask.mjs merge` and the release approval get the `settledPast` allowance, with a test that replays the fixture and expects a bookkeeping-only tail past `settled` to merge and a code merge past `settled` to refuse `default-branch-unsettled`; where the fixture attributes refusals to fleetd's code merges, record that share in Notes and change no merge order <!-- waits: feature/a-merge-into-main-waits-hours-measure --> <!-- builds: the plotPaths input on the person's merge ports --> <!-- tests: a merge-ports test that replays the fixture --> → #3803
 
 ## Notes
 
