@@ -1498,6 +1498,12 @@ export interface LoopDeps {
    * absent runs the prompt with the variable unset, as the shell does.
    */
   readonly agentSettings?: string;
+  /**
+   * The helper scripts directory every `command` prompt receives as
+   * `PLOT_SCRIPT_DIR`, as {@link promptScriptDir} answers; `''` or absent
+   * passes none.
+   */
+  readonly scriptDir?: string;
   /** What {@link checkRestart} reads; absent, the loop never restarts itself. */
   readonly restart?: RestartDeps;
   /** The free wait's start carried over a restart in `PLOT_WAIT_STARTED`, epoch ms. */
@@ -1790,6 +1796,7 @@ const runPrompt = async (
     // THE ANSWER NAMES ITS OWN ENTRY: `PLOT-CORRECTION.md` only grows, so the
     // prompt names the heading a person's answer sits under; empty otherwise.
     PLOT_CONTINUATION_HEADING: resume !== null && resume.continuation ? continuationHeading(resume.text) : '',
+    ...(deps.scriptDir ? { PLOT_SCRIPT_DIR: deps.scriptDir } : {}),
     ...backgroundGateEnv(),
     ...spawnContractEnv(),
   };
@@ -2373,6 +2380,16 @@ export const shippedConfig = (scriptDir: string): ConfigReader => (repoRoot, key
   return value === '' ? undefined : value;
 };
 
+/**
+ * The helper scripts directory a prompt names: the caller's `PLOT_SCRIPT_DIR`
+ * where it is set and non-empty, else this process's own `scriptDir`.
+ *
+ * @param env - the process environment.
+ * @param scriptDir - this process's `scriptDir`, absolute.
+ * @returns the directory the prompt receives as `PLOT_SCRIPT_DIR`.
+ */
+export const promptScriptDir = (env: NodeJS.ProcessEnv, scriptDir: string): string => env.PLOT_SCRIPT_DIR || scriptDir;
+
 /** What {@link runnerDeps} reads to choose the runner and build the SDK runner. */
 export interface RunnerInput {
   readonly env: NodeJS.ProcessEnv;
@@ -2449,7 +2466,7 @@ export const runnerDeps = async (input: RunnerInput): Promise<{ runner: 'command
     Object.entries(input.env).filter((e): e is [string, string] => e[1] !== undefined && e[0] !== 'PLOT_REPO_ROOT'),
   );
   const pathToClaudeCodeExecutable = await claudeOnPath(input.env.PATH ?? '');
-  const scripts = input.env.PLOT_SCRIPT_DIR || input.scriptDir;
+  const scripts = promptScriptDir(input.env, input.scriptDir);
   return {
     runner: 'sdk',
     sdk: {
@@ -2879,6 +2896,7 @@ export const main = async (
     sessionId: env.PLOT_SESSION_ID ?? '',
     slug: env.PLOT_SLUG ?? '',
     agentSettings,
+    scriptDir: promptScriptDir(env, scriptDir),
     now,
     sleep: systemSleep,
     log: stderrLog,

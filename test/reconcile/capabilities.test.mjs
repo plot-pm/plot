@@ -287,6 +287,7 @@ const argv = (capabilities) => {
       PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x',
       PLOT_WORKTREE: dir,
+      PLOT_SCRIPT_DIR: scripts,
     };
     // A dispatched worker runs this suite, so its OWN variables are in the
     // environment; deleting them is what makes the absent cases observable.
