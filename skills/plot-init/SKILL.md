@@ -745,7 +745,7 @@ and let the operator decide.
 
 > **Unattended (`PLOT_UNATTENDED=1`):** a git hook changes the operator's
 > machine, so it is NOT installed without an answer.
-> `PLOT-UNASKED: Install the post-commit commit record? — refused — a git hook is a change to every contributor's machine; run skills/plot/scripts/plot-install-commit-record.sh to add it`
+> `PLOT-UNASKED: Install the post-commit commit record? — refused — a git hook is a change to every contributor's machine; run plot-install-commit-record.sh from the scripts directory you resolved to add it`
 
 **The gates**, when offered, are installed by the script and never by hand:
 
@@ -823,7 +823,7 @@ repository with unproved gates works; being told is the deliverable.
 > nothing and writes nothing, so it still runs where the gates were already
 > installed, and reports `unverified` where they were not — which is the true
 > answer for a repository that just declined them.
-> `PLOT-UNASKED: Install Plot's gates as PreToolUse hooks? — refused — a hook changes the operator's own tool; run skills/plot/scripts/plot-install-hooks.sh to add them`
+> `PLOT-UNASKED: Install Plot's gates as PreToolUse hooks? — refused — a hook changes the operator's own tool; run plot-install-hooks.sh from the scripts directory you resolved to add them`
 
 
 **The `## Session Wrap Up` section**, when offered, tells whatever writes
@@ -834,7 +834,7 @@ session logs which Plot facts belong in one:
 
 When writing a session log, include the Plot context for this session:
 
-    skills/plot/scripts/plot-context.sh
+    <plot-scripts>/plot-context.sh
 
 It reports the governing plan (if the current branch belongs to one), its
 phase, its wave, and its PRs — as JSON. An empty `plan_slug` means the branch
@@ -845,6 +845,10 @@ Record decisions and their **rejected alternatives** in the log, not in the
 plan: a plan is frozen on approval and says what will be built, while a log
 stays amendable and says why it was built that way.
 ```
+
+Write the absolute path of `plot-context.sh`, as you resolved it, in place of
+`<plot-scripts>`: the section lands in the adopting repository, where a path
+relative to this skill means nothing.
 
 Plot deliberately does **not** write session logs. Tools scoped to a session
 (such as a wrap-up skill) reconstruct compacted history, classify session

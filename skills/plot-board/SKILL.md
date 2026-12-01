@@ -151,8 +151,8 @@ repository's.
 **The board is a tree, not a pid.** Measured 2026-09-05 on the live board:
 
 ```
- 9518  9490  node --watch skills/plot/scripts/board/board-server.mjs
-27674  9518  node skills/plot/scripts/board/board-server.mjs
+ 9518  9490  node --watch <plot>/skills/plot/scripts/board/board-server.mjs
+27674  9518  node <plot>/skills/plot/scripts/board/board-server.mjs
 ```
 
 `node --watch` (9518) supervises the child that binds the port (27674). So the

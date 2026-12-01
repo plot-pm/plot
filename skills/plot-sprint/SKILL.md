@@ -170,7 +170,7 @@ If file exists: "Sprint `<slug>` already exists for week ${WEEK_PREFIX}."
 Collect the candidates — every unfinished plan, and what each one says it does:
 
 ```bash
-bash skills/plot/scripts/plot-sprint-candidates.sh
+bash ../plot/scripts/plot-sprint-candidates.sh
 ```
 
 That reports `{plans: [{slug, phase, type, title, story, changelog}], count,
@@ -308,7 +308,7 @@ The `review_sha` annotation enables skip-if-unchanged review:
 3. If different → new commits, needs re-review
 4. If status is `merged` → never needs review
 
-Use `skills/plot/scripts/plot-review-status.sh <sprint-slug>` to get review freshness for all sprint items as JSON.
+Use `../plot/scripts/plot-review-status.sh <sprint-slug>` to get review freshness for all sprint items as JSON.
 
 Leave Start/End dates as placeholders — the user fills them during the Planning phase.
 
@@ -354,7 +354,7 @@ Commit the initial sprint skeleton directly to main:
 ```bash
 git add docs/sprints/${WEEK_PREFIX}-<slug>.md
 git commit -m "sprint: create <slug>"
-node skills/plot/scripts/board/plot-state-cut.mjs --land
+node ../plot/scripts/board/plot-state-cut.mjs --land
 ```
 
 `plot-state-cut.mjs --land` merges the default branch into HEAD and pushes the record at the default branch through `plot-push-main.sh`, which takes the push lock and pushes as the `Writer app` on a GitHub origin where one is declared. Where `State branch` is declared in `## Plot Config`, it also merges the state ref and pushes the record at the state ref instead. It runs on a default-branch checkout, as steps 7 and 4b, the start commit and the close commit do, and refuses with exit 1 where HEAD is on any other branch. A non-zero exit means nothing landed, and the reason is on stderr.
@@ -434,7 +434,7 @@ Update phase **on the PR branch**, push, mark ready, merge. The push is a plain 
 # The transition is PERFORMED, not described. plot-sprint-state.sh asks
 # setSprintState and writes only what it decided; on a refusal it prints the
 # rule's own sentence and leaves the file exactly as it was found.
-bash skills/plot/scripts/plot-sprint-state.sh <slug> Committed
+bash ../plot/scripts/plot-sprint-state.sh <slug> Committed
 
 git add docs/sprints/*-<slug>.md
 git commit -m "sprint: commit <slug>"
@@ -460,11 +460,11 @@ The merge itself is the "scope locked" transition. No follow-up commit on main n
 #### 4b. Direct Main Commit (no PR)
 
 ```bash
-bash skills/plot/scripts/plot-sprint-state.sh <slug> Committed
+bash ../plot/scripts/plot-sprint-state.sh <slug> Committed
 
 git add docs/sprints/*-<slug>.md
 git commit -m "sprint: commit <slug>"
-node skills/plot/scripts/board/plot-state-cut.mjs --land
+node ../plot/scripts/board/plot-state-cut.mjs --land
 ```
 
 #### 5. Summary
@@ -487,7 +487,7 @@ Begin the sprint. Creates the active symlink.
 #### 1. Perform the Transition
 
 ```bash
-bash skills/plot/scripts/plot-sprint-state.sh <slug> Active
+bash ../plot/scripts/plot-sprint-state.sh <slug> Active
 ```
 
 **The script does the whole move.** It asks `setSprintState`, flips the state
@@ -510,7 +510,7 @@ on 2026-09-08 with a state no rule admits.
 ```bash
 git add docs/sprints/*-<slug>.md docs/sprints/active/<slug>.md
 git commit -m "sprint: start <slug>"
-node skills/plot/scripts/board/plot-state-cut.mjs --land
+node ../plot/scripts/board/plot-state-cut.mjs --land
 ```
 
 #### 5. Summary
@@ -724,7 +724,7 @@ Fill the `## Retrospective` section using the template from `skills/plot/templat
 #### 4. Perform the Transition
 
 ```bash
-bash skills/plot/scripts/plot-sprint-state.sh <slug> Closed --on $(date +%F)
+bash ../plot/scripts/plot-sprint-state.sh <slug> Closed --on $(date +%F)
 ```
 
 **A close carries the date the timebox ended**, which is not its `End:`. A
@@ -737,7 +737,7 @@ disagree.
 ```bash
 git add -A docs/sprints
 git commit -m "sprint: close <slug>"
-node skills/plot/scripts/board/plot-state-cut.mjs --land
+node ../plot/scripts/board/plot-state-cut.mjs --land
 ```
 
 #### 5. Summary
