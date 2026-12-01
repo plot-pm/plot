@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 2
 - **Approved:** 2026-12-01, jwloka, plan-PR #3795 merged
+- **Started:** 2026-12-01, Jan Wloka, `bug/the-board-reads-an-operator-stop`
 
 ## Changelog
 
