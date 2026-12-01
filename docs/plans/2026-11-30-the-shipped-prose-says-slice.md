@@ -14,6 +14,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `docs/the-plan-templates-say-slice`
 - **Started:** 2026-12-01, Jan Wloka, `docs/reslice-and-pulse-say-slice`
 - **Started:** 2026-12-01, Jan Wloka, `docs/the-other-skills-say-slice`
+- **Started:** 2026-12-01, Jan Wloka, `docs/a-gate-keeps-the-prose-on-slice`
 
 ## Changelog
 
