@@ -48,6 +48,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - [x] [the-helper-contracts-fit-their-limit] The helper contracts fit their limit (#3778) <!-- pr: #3779, branch: infra/a-step-limit-covers-its-bound -->
 - [ ] [#3793](https://github.com/plot-pm/plot/issues/3793) --verify answers missing for a gate whose script does not exist
 - [ ] [#3794](https://github.com/plot-pm/plot/issues/3794) The worker prompt and skills name script paths an adopting repository has
+- [ ] [one-button-approves-a-release] One button approves a release <!-- pr: #3800, branch: bug/one-button-approves-a-release -->
 
 ### Could Have
 
@@ -80,6 +81,7 @@ In the week of 2026-11-23 a person repaired the fleet by hand again and again: r
 - 2026-11-28: Added [a-merged-slice-reads-the-store-first] to Should — the plan for issue #3769
 - 2026-11-29: Added [a-remote-board-names-its-passkey-limit] to Should — the plan for issue #3750 replaces its issue item
 - 2026-11-29: Added [the-helper-contracts-fit-their-limit] to Should — the plan for issue #3778 replaces its issue item
+- 2026-12-01: Added [one-button-approves-a-release] to Should — approved 2026-12-01 from the operator's report of 2026-11-30
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
