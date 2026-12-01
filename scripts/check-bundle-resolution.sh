@@ -80,8 +80,11 @@ skills/plot/scripts/plot-desk-dirt.sh
 skills/plot/scripts/plot-bundle-commit-gate.sh
 skills/plot/scripts/plot-install-hooks.sh'
 
-# The anchors that mean "this script's own directory".
-ANCHORS='script_dir here HERE'
+# The anchors that mean "this script's own directory". `PLOT_SCRIPT_DIR` is
+# the dispatcher's own `script_dir`, exported to the worker loop
+# (`plot-dispatch.sh`) and set by the loop where no caller did, so the worker
+# prompt template names a bundle beside the scripts that started it.
+ANCHORS='script_dir here HERE PLOT_SCRIPT_DIR'
 
 # A composed bundle path: a `$var`/`${var}` anchor, or the `)` closing a
 # command substitution, then any path segments, then `board/<name>.mjs`.

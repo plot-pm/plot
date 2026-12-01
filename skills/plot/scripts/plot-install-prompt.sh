@@ -69,8 +69,7 @@ if [ ! -f "$target" ]; then
     echo "absent — $target would be written from $template"
     exit 3
   fi
-  mkdir -p "$root/.plot" && cp "$template" "$target" || exit 1
-  chmod +x "$target" 2>/dev/null
+  mkdir -p "$root/.plot" && install -m 755 "$template" "$target" || exit 1
   echo "written — $target from $template"
   exit 0
 fi
