@@ -12,6 +12,7 @@ import { stateHomeReadOf } from '@plot-pm/domain';
 import { releaseHoldPersonIn, repairRecordIn, stateHomeFor } from '../state-home.js';
 import { prIndexFile, releaseHoldFile } from '@plot-pm/domain/adapters';
 import type { FinishContext } from './release-finish.js';
+import { plotPathSetOf } from '@plot-pm/fleet/shared/auto-merge';
 
 /**
  * The ports `mergeAt` takes, for the two board-free arms that merge.
@@ -68,6 +69,10 @@ export const mergePortsFor = async (
     // or a `sprint/*` base.
     stateHome: stateHomeReadOf(home),
     build: await buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, api ?? undefined),
+    // The paths Plot's own commits change, read as fleetd's merge arm reads
+    // them: a tip past the settled commit whose every commit stays inside the
+    // set counts as settled. Absent, no tip past the settled commit counts.
+    plotPaths: plotPathSetOf({ repoRoot: opts.repoRoot, scriptsDir: opts.scriptsDir }),
     checks: checkNamesOf(await readConfigAsync(opts, 'Default branch checks', '')),
     mergeChecks: checkNamesOf(await readConfigAsync(opts, 'Merge checks', '')),
     // The release holds, a person's and fleetd's automatic one: `mergeAt`
