@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { planningCloneGit, type PlanningCloneAnswer } from '../src/adapters/plan-store/planning-clone-git.js';
 import { answered, failed } from '../src/port-result.js';
+import type { Trees } from '../src/ports/trees.js';
 
 const SCRIPT_DIR = new URL('../../../skills/plot/scripts', import.meta.url).pathname;
 
@@ -23,8 +24,8 @@ const planText = (lines: readonly string[]): string =>
 
 const SOURCE_LINES = ['- `feature/native` — acme/code: ship it', '- `feature/unplaced` — ship it'];
 
-const fetchOk = { fetch: async () => answered(undefined) };
-const fetchFails = { fetch: async () => failed<void>() };
+const fetchOk: Pick<Trees, 'fetch'> = { fetch: async () => answered(undefined) };
+const fetchFails: Pick<Trees, 'fetch'> = { fetch: async () => failed<void>() };
 
 /** Branch names the answer's plans hold at the clone's `origin/<default>`. */
 const branchesOf = async (answer: PlanningCloneAnswer): Promise<string[]> => {
@@ -37,7 +38,8 @@ const branchesOf = async (answer: PlanningCloneAnswer): Promise<string[]> => {
   return records.value.flatMap((r) => r.slices.flatMap((s) => s.branches.map((b) => b.branch)));
 };
 
-describe('planningCloneGit', () => {
+// Each case builds three repositories and runs the config script several times.
+describe('planningCloneGit', { timeout: 30_000 }, () => {
   const roots: string[] = [];
   afterEach(() => {
     for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
@@ -82,12 +84,12 @@ describe('planningCloneGit', () => {
     return { root, clone, code, plansWork };
   };
 
-  const readerOf = (code: string, trees = fetchOk) => planningCloneGit({ repoRoot: code, scriptDir: SCRIPT_DIR }, trees);
+  const readerOf = (code: string, trees: Pick<Trees, 'fetch'> = fetchOk) => planningCloneGit({ repoRoot: code, scriptDir: SCRIPT_DIR }, trees);
 
   it('reads the clone’s plans at origin/<default> after a fetch, with the clone’s repository', async () => {
     const { code } = estate();
     const reader = readerOf(code);
-    await reader.fetch();
+    await reader.refresh();
     const answer = await reader.read();
     expect(answer).toMatchObject({ kind: 'source', repo: 'acme/plans', mainBranch: 'main', planDir: 'docs/plans/' });
     expect(await branchesOf(answer)).toEqual(['feature/native', 'feature/unplaced']);
@@ -98,19 +100,19 @@ describe('planningCloneGit', () => {
     fs.writeFileSync(path.join(clone, 'docs/plans/2026-12-01-a-plan.md'), planText(['- `feature/tree-only` — acme/code: ship it']));
     git(clone, 'commit', '-q', '-am', 'local only');
     const reader = readerOf(code);
-    await reader.fetch();
+    await reader.refresh();
     expect(await branchesOf(await reader.read())).toEqual(['feature/native', 'feature/unplaced']);
   });
 
   it('reads a moved origin/<default> after the next fetch', async () => {
     const { clone, code, plansWork } = estate();
     const reader = readerOf(code);
-    await reader.fetch();
+    await reader.refresh();
     expect(await branchesOf(await reader.read())).toEqual(['feature/native', 'feature/unplaced']);
     fs.writeFileSync(path.join(plansWork, 'docs/plans/2026-12-01-a-plan.md'), planText(['- `feature/moved` — acme/code: ship it']));
     git(plansWork, 'commit', '-q', '-am', 'moved');
     git(plansWork, 'push', '-q', clone, 'HEAD:refs/remotes/origin/main');
-    await reader.fetch();
+    await reader.refresh();
     expect(await branchesOf(await reader.read())).toEqual(['feature/moved']);
   });
 
@@ -122,7 +124,7 @@ describe('planningCloneGit', () => {
   it('answers unknown on a failed fetch and does not fall back to this repository’s plans', async () => {
     const { code } = estate();
     const reader = readerOf(code, fetchFails);
-    await reader.fetch();
+    await reader.refresh();
     const answer = await reader.read();
     expect(answer).toMatchObject({ kind: 'unknown', reason: 'fetch-failed' });
     expect(answer.kind === 'unknown' ? answer.sentence : '').toContain('could not be fetched');
@@ -131,7 +133,7 @@ describe('planningCloneGit', () => {
   it('answers unknown on a real fetch that reaches no host', async () => {
     const { code } = estate();
     const reader = planningCloneGit({ repoRoot: code, scriptDir: SCRIPT_DIR });
-    await reader.fetch();
+    await reader.refresh();
     expect(await reader.read()).toMatchObject({ kind: 'unknown', reason: 'fetch-failed' });
   });
 
@@ -159,7 +161,7 @@ describe('planningCloneGit', () => {
   it('refuses two homes: this repository still holds an unfinished plan', async () => {
     const { code } = estate({ ownPlan: true });
     const reader = readerOf(code);
-    await reader.fetch();
+    await reader.refresh();
     expect(await reader.read()).toMatchObject({ kind: 'unknown', reason: 'two-homes' });
   });
 
@@ -168,7 +170,7 @@ describe('planningCloneGit', () => {
     fs.writeFileSync(path.join(code, 'CLAUDE.md'), '# Code\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n');
     let fetches = 0;
     const reader = planningCloneGit({ repoRoot: code, scriptDir: SCRIPT_DIR }, { fetch: async () => { fetches += 1; return answered(undefined); } });
-    await reader.fetch();
+    await reader.refresh();
     expect(await reader.read()).toEqual({ kind: 'own' });
     expect(fetches).toBe(0);
   });

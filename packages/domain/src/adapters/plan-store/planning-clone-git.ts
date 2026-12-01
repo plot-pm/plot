@@ -55,10 +55,10 @@ export type PlanningCloneAnswer =
 export interface PlanningCloneReader {
   /**
    * Fetches the clone's default branch where `Plan source` is declared, and
-   * records the outcome for every later {@link read}. A key that is absent
+   * records the outcome for every later {@link PlanningCloneReader.read}. A key that is absent
    * fetches nothing.
    */
-  fetch(): Promise<void>;
+  refresh(): Promise<void>;
   /**
    * Where plans are read. `offline` reads the clone's refs as they are and
    * needs no fetch in this process; otherwise a clone this reader has not
@@ -187,7 +187,7 @@ export const planningCloneGit = (
   };
 
   return {
-    fetch: async () => {
+    refresh: async () => {
       const path = await configured();
       key = path;
       generation += 1;

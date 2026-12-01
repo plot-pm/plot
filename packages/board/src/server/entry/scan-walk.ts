@@ -216,7 +216,7 @@ const main = async (): Promise<number> => {
   // unless it runs offline, read at the clone's `origin/<default>`, and never from
   // its working tree. An unknown answer exits 2 and names why; it reads no plans.
   const clone = planningCloneGit(context);
-  if (offline !== '1') await clone.fetch();
+  if (offline !== '1') await clone.refresh();
   const source = await clone.read(offline === '1' ? { offline: true } : {});
   if (source.kind === 'unknown') {
     process.stderr.write(`plot-fleet-scan: ${source.sentence}\n`);

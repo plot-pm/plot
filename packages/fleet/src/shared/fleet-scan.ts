@@ -888,7 +888,7 @@ export const walkOnce = async (
   // A DECLARED PLAN SOURCE IS FETCHED WITH THIS REPOSITORY, on the same beat
   // and never more often, and an unknown answer fails the beat: it is never
   // this repository's plans and never an empty estate.
-  if (walk.planningClone !== undefined && !(held !== undefined && !held.plan.fetch)) await walk.planningClone.fetch();
+  if (walk.planningClone !== undefined && !(held !== undefined && !held.plan.fetch)) await walk.planningClone.refresh();
   const source = walk.planningClone === undefined ? ({ kind: 'own' } as const) : await walk.planningClone.read();
   if (source.kind === 'unknown') {
     record?.('walk', failedOf(source.sentence));

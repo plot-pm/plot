@@ -57,7 +57,7 @@ const cloneOf = (): PlanningClone => ({
 });
 
 const readerOf = (answer: PlanningCloneAnswer, fetches: { count: number }): PlanningCloneReader => ({
-  fetch: async () => {
+  refresh: async () => {
     fetches.count += 1;
   },
   read: async () => answer,
