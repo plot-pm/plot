@@ -1,6 +1,6 @@
 # Plot runs in a Bitbucket code repository
 
-> A person adopts the fleet and the board in a Bitbucket-hosted code repository whose plans live in a planning repository, records the run step by step, and the fixes for what the run finds land in Plot.
+> A person adopts the fleet and the board in a Bitbucket-hosted code repository that holds its own plans, records the run step by step, and the fixes for what the run finds land in Plot. A planning repository follows in plan `a-fleet-implements-a-plan-from-a-planning-repository`.
 
 ## Status
 
@@ -32,7 +32,7 @@
 ### Approach
 
 - **The run is the product.** A person on a second machine follows `docs/adoption-guide.md` in the measured case and records each step as passed, failed or not run with its reason. Each failure becomes a slice of this plan or an issue; the guide gains a Bitbucket section from what the run needed.
-- **What Plot must provide before the run.** The Bitbucket checks reading (#3732), the auto-deliver refusal (#3731), and plan 1's plan source, so the code repository's fleet reads the planning repository's approved plans. The `plot/review` status on Bitbucket is written by `plot-bitbucket-commit-status.mjs` with the Bitbucket credential, so no review App exists on Bitbucket; the guide says so and names the credential variables.
+- **What Plot must provide before the run.** The Bitbucket checks reading (#3732) and the auto-deliver refusal (#3731). The measured code repository already holds its own plans (`AGENTS.md:67`, six plans, `CI: jenkins`, `State branch: plot/state`), so the run needs no plan source; the operator decided on 2026-12-02 that this plan does not wait on plan `a-fleet-implements-a-plan-from-a-planning-repository`. The run also sets the fleet's Bitbucket and Jenkins credentials, missing on 2026-12-01, when one fleetd tick spent 1112 requests per hour against bb's ceiling of 800. The `plot/review` status on Bitbucket is written by `plot-bitbucket-commit-status.mjs` with the Bitbucket credential, so no review App exists on Bitbucket; the guide says so and names the credential variables.
 - **The run does not wait for the access token.** A user's API token at 800 requests an hour is the spend cap the token plan itself names; the guide records which credential the run used.
 
 ### Open Questions
@@ -54,11 +54,11 @@
 
 ### Guide
 
-- `docs/adoption-guide-bitbucket-code-repository` — a Bitbucket section in `docs/adoption-guide.md`: credentials, `CI`, `State branch`, `Plan source`, the `plot/review` status without an App, and what the board shows for each <!-- waits: bug/bitbucket-checks-read-build-statuses, bug/auto-deliver-refuses-a-restricted-default-branch, feature/a-fleet-reads-plans-from-a-planning-clone --> <!-- builds: the Bitbucket section of the adoption guide --> <!-- tests: test/reconcile/adoption-guide.test.mjs passes with every key of the section known to plot-config.sh -->
+- `docs/adoption-guide-bitbucket-code-repository` — a Bitbucket section in `docs/adoption-guide.md`: credentials, `CI`, `State branch`, the `plot/review` status without an App, and what the board shows for each <!-- waits: bug/bitbucket-checks-read-build-statuses, bug/auto-deliver-refuses-a-restricted-default-branch --> <!-- builds: the Bitbucket section of the adoption guide --> <!-- tests: test/reconcile/adoption-guide.test.mjs passes with every key of the section known to plot-config.sh -->
 
 ### Run
 
-- `docs/bitbucket-person-run` — a person runs the guide in the measured case from install to one merged slice pull request, and this plan's Notes hold the dated record: each step passed, failed or not run with its reason, the merged pull request, and the spend per hour <!-- waits: docs/adoption-guide-bitbucket-code-repository, feature/a-slice-record-lands-in-the-planning-repository --> <!-- builds: the dated Bitbucket run record --> <!-- tests: the Notes hold the record; the guide's open-question count matches -->
+- `docs/bitbucket-person-run` — a person runs the guide in the measured case from install to one merged slice pull request, and this plan's Notes hold the dated record: each step passed, failed or not run with its reason, the merged pull request, and the spend per hour <!-- waits: docs/adoption-guide-bitbucket-code-repository --> <!-- builds: the dated Bitbucket run record --> <!-- tests: the Notes hold the record; the guide's open-question count matches -->
 
 ### Fixes
 
