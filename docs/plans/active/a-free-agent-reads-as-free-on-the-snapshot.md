@@ -1,0 +1,1 @@
+../2026-12-02-a-free-agent-reads-as-free-on-the-snapshot.md
