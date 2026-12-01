@@ -40,8 +40,8 @@ describe('the Release group approves the release', () => {
   });
 
   const open = async (reviewSha: string, viewport?: { width: number; height: number }): Promise<Page> => {
-    const base = scenario('ten-rows-one-kind-each').fleet;
-    const { agents: _a, summary: _s, rows, ...envelope } = base;
+    const seed = scenario('ten-rows-one-kind-each');
+    const { agents: _a, summary: _s, rows, ...envelope } = seed.fleet;
     const release = row({
       kind: 'release', version: '2.7.0', plan: '', planFile: '', wave: '', group: 'waiting-on-you',
       branch: 'changeset-release/main', branchUrl: 'https://host/tree/changeset-release/main',
@@ -50,7 +50,10 @@ describe('the Release group approves the release', () => {
     const page = await cat.open('ten-rows-one-kind-each', {
       tab: 'agents',
       ...(viewport ? { viewport } : {}),
-      over: { fleet: buildFleet({ ...envelope, rows: [...rows, release] }) },
+      over: {
+        fleet: buildFleet({ ...envelope, rows: [...rows, release] }),
+        board: { ...seed.board, releaseHold: { hold: { holds: false, reason: 'no-record' }, holdable: 'holdable', pr: 300, head: HEAD, held: [] } },
+      },
       route: {
         '**/api/passkey?origin=*': (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: true, credentialId: 'cred', port: Number(new URL(route.request().url()).port) }) }),
