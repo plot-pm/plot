@@ -53,7 +53,7 @@ Hold readiness does not equal approval readiness, even without the passkey. `rel
 
 ### Readable cell
 
-- `bug/the-release-cell-keeps-its-text-readable` — the header release cell's minimum width, the button under the title, and the reason as the button's disabled reason <!-- waits: bug/one-button-approves-a-release --> <!-- builds: the release cell layout --> <!-- tests: one browser test at the viewport width of the operator's 2026-11-30 screenshot that the version is not truncated and the reason does not wrap one word per line -->
+- `bug/the-release-cell-keeps-its-text-readable` — the header release cell's minimum width, the button under the title, and the reason as the button's disabled reason <!-- waits: bug/one-button-approves-a-release --> <!-- builds: the release cell layout --> <!-- tests: one browser test at the viewport width of the operator's 2026-11-30 screenshot that the version is not truncated and the reason does not wrap one word per line --> → #3804
 
 ## Notes
 
