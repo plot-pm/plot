@@ -3346,9 +3346,10 @@ test('host: pr-list bitbucket under jenkins reads unknown for a head no build ca
   assert.equal(rows.get('feature/red').checksSha, '');
 });
 
-test('host: pr-list bitbucket without jenkins is unchanged by the bind path', () => {
-  // Done-when: this slice is Bitbucket+Jenkins-only. Without CI: jenkins the
-  // plain Bitbucket arm still reports checks as unknown and no checksSha.
+test('host: pr-list bitbucket without jenkins reads no Jenkins colour', () => {
+  // Without CI: jenkins the Bitbucket arm reads the head commit's build
+  // statuses, never a Jenkins colour (bitbucket-build-statuses.test.mjs). This
+  // stub answers no status, so the row reads unknown and unbound.
   const hostStubs = makeStubs({ bbJson: bbRowsFor([{ id: 5, head: 'feature/red', sha: BB_SHORT }]) });
   const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], {
     cwd: trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-bb-nojen-'))),
@@ -3358,7 +3359,7 @@ test('host: pr-list bitbucket without jenkins is unchanged by the bind path', ()
   assert.equal(res.status, 0, res.stderr);
   const rows = rowsByHead(res.stdout);
   assert.equal(rows.get('feature/red').checks, 'unknown');
-  assert.equal(rows.get('feature/red').checksSha, undefined, 'the plain Bitbucket arm emits no checksSha field');
+  assert.equal(rows.get('feature/red').checksSha, '', 'a head with no readable build status binds no sha');
 });
 
 // Every `pr-list` arm, both backends, must carry `head`, `headSha` and

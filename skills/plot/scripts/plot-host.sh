@@ -2121,19 +2121,18 @@ jenkins_bind_rows() {
 }
 
 # The build-status check fields of the OPEN rows in the raw Bitbucket rows $2:
-# a JSON object keyed by branch, `{}` where the bundle printed nothing. $1 =
-# the op's name, $3 = optional JSON object branch -> stored checksSha (the
-# rotation `jenkins_bind_rows` takes as its $5). `status-rows` names at most
-# `SHA_LOOKUPS_PER_PASS` heads; each is one `_bb_paged_walk` of the commit's
-# statuses, the read `pr-review` makes. A walk that fails ends the pass, and
-# `status-bind` reads every named row it did not reach `checksLookup: broken`.
+# a JSON object keyed by branch. $1 = the op's name, $3 = optional JSON object
+# branch -> stored checksSha (the rotation `jenkins_bind_rows` takes as its
+# $5). `status-rows` names at most `SHA_LOOKUPS_PER_PASS` heads; each is one
+# `_bb_paged_walk` of the commit's statuses, the read `pr-review` makes. A walk
+# that fails prints nothing, and `status-bind` reads that row `checksLookup:
+# broken`. A bundle that cannot answer prints nothing, and the caller reads
+# every row `unknown`.
 bb_status_overlay() {
-  local _rows _named _b _s _st
-  _rows="$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:(.source.commit.hash // ""),updatedAt:.updated_on}]' <<<"$2")"
-  _named="$(printf '%s\n%s\n' "$_rows" "${3:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" status-rows 2>/dev/null)"
-  { printf '%s\n%s\n' "$_rows" "${3:-null}"; [ -z "$_named" ] || while IFS=$'\t' read -r _b _s; do
-      _st="$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$_s/statuses?sort=-created_on&pagelen=50" "bitbucket $1" "the row reads checksLookup: broken" "" ${repo_args[@]+"${repo_args[@]}"} </dev/null)" || break; printf '%s\t%s\n' "$_b" "$_st"
-    done <<<"$_named"; } | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind 2>/dev/null || echo '{}'
+  local _b _s _rows="$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:(.source.commit.hash // ""),updatedAt:.updated_on}]' <<<"$2")"
+  node "$here/board/plot-jenkins-pr-checks.mjs" status-rows "$_rows" "${3:-null}" 2>/dev/null | while IFS=$'\t' read -r _b _s; do
+    printf '%s\t%s\n' "$_b" "$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$_s/statuses?sort=-created_on&pagelen=50" "bitbucket $1" "the row reads checksLookup: broken" "" ${repo_args[@]+"${repo_args[@]}"} </dev/null)"
+  done | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind "$_rows" "${3:-null}" 2>/dev/null
 }
 
 # Seconds `bb_fold_mergeable` allows one `git fetch` of the base before
@@ -2238,14 +2237,14 @@ bb_fold_mergeable_stream() { local wantrepo="${1:-}" line; while IFS= read -r li
 # colour. The `state` verb asks `rowsToBind` itself whether this one row was
 # named, from the same colours, and reads it `checksLookup: broken`.
 bb_state_row() {
-  local colours=null bound=null inst ov='{}'
-  if [ "${2:-0}" = 1 ] && jq -e '.id' >/dev/null 2>&1 <<<"$1"; then
-    if [ "$(ci_scheme)" = "jenkins" ]; then inst="$(jenkins_instance)"
+  local colours=null bound=null inst ov=''
+  if [ "${2:-0}" = 1 ] && jq -e '.id' >/dev/null 2>&1 <<<"$1" && [ "$(ci_scheme)" = "jenkins" ]; then
+    inst="$(jenkins_instance)"
     [ -z "$inst" ] || colours="$(jenkins_build_map "$inst" | jq -c 'if .status == "ok" then (.map // {}) else null end' 2>/dev/null)" || colours=null
-    [ "$colours" = null ] || bound="$(jenkins_bind_rows pr-state "$colours" "$(jq -c '[{headRefName:.source.branch.name,headRefOid:.source.commit.hash}]' <<<"$1")")"; fi
-    [ "$colours" != null ] || ov="$(bb_status_overlay pr-state "$(jq -c '[.]' <<<"$1")")"
+    [ "$colours" = null ] || bound="$(jenkins_bind_rows pr-state "$colours" "$(jq -c '[{headRefName:.source.branch.name,headRefOid:.source.commit.hash}]' <<<"$1")")"
   fi
-  printf '%s\n%s\n%s\n' "$(jq -c . <<<"$1")" "$colours" "${bound:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" state | jq -c --argjson ov "$ov" '. + ($ov[.head // ""] // {})'
+  [ "${2:-0}$colours" != 1null ] || ov="$(bb_status_overlay pr-state "$(jq -c '[.]' <<<"$1")")"
+  printf '%s\n%s\n%s\n%s\n' "$(jq -c . <<<"$1")" "$colours" "${bound:-null}" "${ov:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" state
 }
 
 ci_unaskable() { # $1 = the op's name, $2 = the CI word (may be empty)
@@ -3980,59 +3979,34 @@ case "$op" in
       # absent on an open PR, the object null, or the hash null. `""` is what
       # the GitHub arm gives for anything unmerged, so a caller cannot tell the
       # backends apart.
+      #
+      # A NUMBER IS ONE `pr view`; A BRANCH IS ONE REQUEST OVER EVERY STATE.
+      # `bb_branch_query` puts open, merged and declined in one `q=` clause and
+      # returns the rows in state rank, so the first row is the answer: an open
+      # PR for a branch outranks a merged one, which outranks a declined one. A
+      # branch with several pull requests pages past the first 50 rows only
+      # where it has more than 50. Every row already matches `$ref`, so a full
+      # page is 50 real answers and needs no "full page, no match" guard.
+      #
+      # THE BRANCH ARM CARRIES `mergeCommit` TOO: `plot-pr-state.sh:33` asks
+      # `pr-state "idea/${SLUG}"` — a branch, not a number — and `:47` reads
+      # `.mergeCommit // empty` from the answer.
+      #
+      # The list CALL failing and the branch being absent FROM the list are two
+      # different things, and only the first goes through `host_miss_or_fail`:
+      # an empty list that arrived is evidence, a list that never arrived is not.
       if [[ "$ref" =~ ^[0-9]+$ ]]; then
-        if out="$(bb ${repo_args[@]+"${repo_args[@]}"} pr view "$ref" --json 2>"$HOST_ERR")"; then
-          rm -f "$HOST_ERR"
-          # `$(bb_state_row ...)` RUNS IN A SUBSHELL, so a failure inside it
-          # (a bad Jenkins answer, an unreadable row) was lost the moment its
-          # stdout was captured — `bb_fold_mergeable` always saw success. The
-          # assignment's status is the substitution's, so `|| exit $?` ends the
-          # op with it before `bb_fold_mergeable` (which cannot fail) runs.
-          state_row="$(bb_state_row "$out" "$with_checks")" || exit $?
-          bb_fold_mergeable "$state_row" "$repo_slug"
-        else
-          host_err
-          host_miss_or_fail "$err" '{"number":0,"state":"NONE","draft":false,"url":"","mergeCommit":""}' || exit $?
-        fi
+        out="$(bb ${repo_args[@]+"${repo_args[@]}"} pr view "$ref" --json 2>"$HOST_ERR")"
       else
-        # The list CALL succeeding and the branch being absent FROM the list are
-        # two different things, and only the second is a miss: an empty list that
-        # arrived is evidence, an list that never arrived is not. The `jq` NONE
-        # below is therefore kept (it reads a real answer) while the failure path
-        # goes through `host_miss_or_fail` like the others.
-        # ONE REQUEST FOR THE BRANCH OVER EVERY STATE. `bb_branch_query` puts
-        # open, merged and declined in one `q=` clause and returns the rows in
-        # state rank, so the first row is the answer: an open PR for a branch
-        # outranks a merged one, which outranks a declined one. A branch with
-        # several pull requests pages past the first 50 rows only where it has
-        # more than 50.
-        #
-        # NO "FULL PAGE, NO MATCH" GUARD HERE, unlike the single-state arms
-        # below. Every row already matches `$ref` — `bb_branch_query` filtered
-        # server-side — so a full page is 50 real answers, never a truncated
-        # non-match.
-        bb_all_states="$(bb_states_for all)" || exit 1
-        if out="$(bb_branch_query "$ref" "$bb_all_states" ${repo_args[@]+"${repo_args[@]}"} 2>"$HOST_ERR")"; then
-          rm -f "$HOST_ERR"
-          # THE BRANCH ARM CARRIES `mergeCommit` TOO, and it is the path that
-          # matters most: `plot-pr-state.sh:33` asks `pr-state "idea/${SLUG}"` —
-          # a branch, not a number — and `:47` reads `.mergeCommit // empty`
-          # from the answer. A fix touching only the numeric pair above would
-          # leave that caller reading an absent key on every Bitbucket repo.
-          #
-          # The hash rides on the page the branch query already fetched, so this
-          # costs no extra call. `bb_branch_query` already filtered to the
-          # branch, so every row in `out` already matches it.
-          #
-          # The exit status is kept through the command substitution the same
-          # way the numeric-ref arm above does — see its comment.
-          state_row="$(bb_state_row "$(jq -c '.[0] // null' <<<"$out")" "$with_checks")" || exit $?
-          bb_fold_mergeable "$state_row" "$repo_slug"
-        else
-          host_err
-          host_miss_or_fail "$err" '{"number":0,"state":"NONE","draft":false,"url":"","mergeCommit":""}' || exit $?
-        fi
-      fi
+        out="$(bb_branch_query "$ref" "$(bb_states_for all)" ${repo_args[@]+"${repo_args[@]}"} 2>"$HOST_ERR" | jq -c '.[0] // null')"
+      fi || { host_err; host_miss_or_fail "$err" '{"number":0,"state":"NONE","draft":false,"url":"","mergeCommit":""}'; exit $?; }
+      rm -f "$HOST_ERR"
+      # `$(bb_state_row ...)` RUNS IN A SUBSHELL, so a failure inside it (a bad
+      # Jenkins answer, an unreadable row) is lost once its stdout is captured.
+      # The assignment's status is the substitution's, so `|| exit $?` ends the
+      # op with it before `bb_fold_mergeable` (which cannot fail) runs.
+      state_row="$(bb_state_row "$out" "$with_checks")" || exit $?
+      bb_fold_mergeable "$state_row" "$repo_slug"
     fi
     ;;
 
@@ -4698,7 +4672,7 @@ case "$op" in
         bb_cmd=(bb_window_listing ${repo_args[@]+"${repo_args[@]}"})
       fi
       if [ "$rich" = 1 ]; then
-        if [ "$ci" = "jenkins" ] && [ "$jen_status" = ok ]; then
+        if [ "$ci$jen_status" = "jenkinsok" ]; then
           # Bitbucket PR list, `checks` filled from Jenkins — the SAME overlay
           # the GitHub arm uses, which is why it lives above the backend branch.
           # `bb`'s standing `unknown` becomes a real value where Jenkins answers.
@@ -4772,18 +4746,15 @@ case "$op" in
                   author:(.author.nickname // ""),
                   failing_checks:(if $jentry != null and $jentry.checks == "failing" then [$jentry.job] else [] end), base:(.destination.branch.name // "")
                 } + (if $jstatus == "ok" and $jentry == null then (if $broken then {checksLookup:"broken"} elif $capped then {checksLookup:"skipped"} else {} end) else {} end)' "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
-          PR_LIST_BIND_FN=""
         else
           # Bitbucket with no Jenkins that answered, `CI: jenkins` declared and
           # unreadable included: `checks` from the OPEN head commits' build
           # statuses (`bb_status_overlay`), capped per pass as the Jenkins arm is.
           # A settled row reads `unknown` and spends no lookup.
-          _bb_st_bind() { PR_LIST_JQ_ARGS=(--argjson ov "$(bb_status_overlay pr-list "$1" "$_bound_shas")"); }
-          PR_LIST_BIND_FN=_bb_st_bind
-          pr_list_states bitbucket "$limit" "$bb_states" \
-            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:"",author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then ($ov[.source.branch.name] // {}) else {} end)' \
+          _bb_st_bind() { PR_LIST_JQ_ARGS=(--arg ov "$(bb_status_overlay pr-list "$1" "$_bound_shas")"); }
+          PR_LIST_BIND_FN=_bb_st_bind pr_list_states bitbucket "$limit" "$bb_states" \
+            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:"",author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then (($ov | fromjson?)[.source.branch.name] // {}) else {} end)' \
             "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
-          PR_LIST_BIND_FN=""
         fi
       else
         pr_list_states bitbucket "$limit" "$bb_states" \
