@@ -4,8 +4,8 @@
 
 ## Status
 
-- **State:** Committed
-- **Start:** 2026-12-02
+- **State:** Active
+- **Start:** 2026-12-01
 - **End:** 2026-12-12
 - **Owner:** jwloka
 <!-- Optional. The version this sprint is working toward, named before it is
@@ -37,6 +37,11 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#3642](https://github.com/plot-pm/plot/issues/3642) The fixer does not wait 24 h on a claimed branch no desk holds
 - [ ] [#3739](https://github.com/plot-pm/plot/issues/3739) The three flaky tests pass on main without a rerun
 - [ ] [a-fleet-implements-a-plan-from-a-planning-repository] A fleet implements a plan from a planning repository <!-- pr: #3820, branch: docs/a-code-repository-implements-a-planning-repository -->
+- [ ] [#2687](https://github.com/plot-pm/plot/issues/2687) A Bitbucket plan PR's updated_on no longer counts as mergedAt
+- [ ] [#2701](https://github.com/plot-pm/plot/issues/2701) A short Bitbucket head marks a PR ready
+- [ ] [#2592](https://github.com/plot-pm/plot/issues/2592) A Bitbucket page-cap stop in pr-list names its real cause
+- [ ] [#2842](https://github.com/plot-pm/plot/issues/2842) The PR index asks a foreign branch's cross-repo reference first
+- [ ] [#2888](https://github.com/plot-pm/plot/issues/2888) The docs stop calling a bare foreign branch safe
 
 ### Could Have
 
@@ -59,6 +64,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 ### Scope Changes
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
+- 2026-12-01: started a day early so the board shows the plans the fleet already builds; added five Bitbucket and cross-repository findings from the 2026-12-02 issue sweep (#2687, #2701, #2592, #2842, #2888) as Shoulds.
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
