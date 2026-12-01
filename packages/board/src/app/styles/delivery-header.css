@@ -74,19 +74,13 @@
 .delivery-header-meter-plain { background: var(--card-meta); }
 
 /*
- * The Release group: its text in the first column and the release slot in the second. The slot's
- * column is as wide as the button and the slot sits at the group's top right, so no text length or
- * state moves the button.
+ * The Release group: one column, with the release slot under the title. The column is at least
+ * 16rem wide, the release group's own flex basis and narrower than the 262px it gets at a 320px
+ * viewport, so no viewport squeezes the version or the status line to one word per line, and none
+ * scrolls sideways.
  */
 .delivery-release-group {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 0.75rem;
-  align-items: start;
-}
-.delivery-release-slot {
-  grid-column: 2;
-  grid-row: 1;
+  min-width: min(16rem, 100%);
 }
 
 /* The Release group's bar, grey where no segment draws, and its legend, in the five-state colour map. */

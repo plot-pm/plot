@@ -6,13 +6,14 @@ import { approveRelease } from '../lib/release-approve.js';
 /**
  * The Release group's "Approve release" button.
  *
- * The button always shows. `button` comes from `releaseStatusLine`, which also writes the
- * status line, so the button and the line cannot disagree; the reason is the button's title.
+ * The button always shows. `button` and `caption` come from `releaseStatusLine`, which also writes
+ * the status line, so the button and the line cannot disagree. A disabled button's reason is its
+ * title and the visible caption under it.
  * The click runs `approveRelease` over the bound row's own PR number and head: it holds merges,
  * runs the passkey ceremony and approves, and the server re-reads the head before it merges.
  * `onDone` runs after every click, so the group re-reads the passkey.
  */
-export const ReleaseApprove = ({ button, row, onDone }: { button: ReleaseApprovable; row: AgentRow | null; onDone: () => void }) => {
+export const ReleaseApprove = ({ button, caption, row, onDone }: { button: ReleaseApprovable; caption: string | null; row: AgentRow | null; onDone: () => void }) => {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const pr = row?.pr ?? null;
@@ -33,7 +34,7 @@ export const ReleaseApprove = ({ button, row, onDone }: { button: ReleaseApprova
   };
 
   return (
-    <span className="flex min-w-0 flex-col items-end gap-1" data-testid="release-approve">
+    <span className="flex min-w-0 flex-col items-start gap-1" data-testid="release-approve">
       <button
         type="button"
         disabled={button.state === 'disabled' || busy}
@@ -43,7 +44,8 @@ export const ReleaseApprove = ({ button, row, onDone }: { button: ReleaseApprova
       >
         Approve release
       </button>
-      {message && <span className="max-w-48 break-words text-right text-xs" data-testid="release-approve-message">{message}</span>}
+      {caption !== null && <span data-release-caption className="delivery-text-muted min-w-0 break-words text-xs">{caption}</span>}
+      {message && <span className="min-w-0 break-words text-xs" data-testid="release-approve-message">{message}</span>}
     </span>
   );
 };

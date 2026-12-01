@@ -7,7 +7,7 @@ import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } fro
  * domain decides it and the status line together and is unit-tested in
  * `release-group.test.ts`; this test proves the page shows the button in the release
  * slot above Work items, enabled for a ready release and disabled with the status
- * line's reason for one whose review names another commit, that the header's You
+ * reason as a visible caption under the button and as its title for one whose review names another commit, that the header's You
  * group counts only the ready release as blocking, and that the slot sits in the
  * header's Release group, and that off `http://localhost:<port>` the button is disabled
  * with `passkeyOriginReason`'s reason as its title. It signs nothing.
@@ -65,8 +65,10 @@ describe('the Release group approves the release', () => {
 
   const slot = (page: Page) => page.locator('[data-release-slot-version="2.7.0"]');
   const status = (page: Page) => page.locator('[data-release-group] [data-release-status]');
+  const caption = (page: Page) => page.locator('[data-release-group] [data-release-caption]');
+  const title = (page: Page) => page.locator('[data-release-group] [data-release-group-title]');
 
-  it('enables the slot\'s button on a ready release PR and disables it, with the reason as the status line, where the review names another head', async () => {
+  it('enables the slot\'s button on a ready release PR and disables it, with the reason as its caption and not in the status line, where the review names another head', async () => {
     let readyBlocks = 0;
     const ready = await open(HEAD);
     try {
@@ -85,8 +87,9 @@ describe('the Release group approves the release', () => {
       const button = slot(stale).getByRole('button', { name: 'Approve release' });
       await expect.poll(() => button.count(), { timeout: 10_000 }).toBe(1);
       expect(await button.isEnabled()).toBe(false);
-      expect(await status(stale).textContent()).toMatch(/older head/);
-      expect(await button.getAttribute('title')).toBe(await status(stale).textContent());
+      expect(await status(stale).count()).toBe(0);
+      expect(await caption(stale).textContent()).toMatch(/older head/);
+      expect(await button.getAttribute('title')).toBe(await caption(stale).textContent());
       const waiting = stale.locator('[data-header-release-wait]', { hasText: 'Approve release 2.7.0' });
       await expect.poll(() => waiting.count(), { timeout: 10_000 }).toBe(1);
       expect(await waiting.textContent()).toMatch(/older head/);
@@ -141,24 +144,40 @@ describe('the Release group approves the release', () => {
     expect(await style(OTHER)).toBe('dashed');
   });
 
-  it('keeps the slot in one place whatever the length of the status line', async () => {
+  it('keeps the slot under the title whatever the length of the reason', async () => {
     const box = async (reviewSha: string) => {
       const page = await open(reviewSha);
       try {
         const button = slot(page).getByRole('button', { name: 'Approve release' });
         await expect.poll(() => button.isEnabled(), { timeout: 10_000 }).toBe(reviewSha === HEAD);
-        const group = (await page.locator('[data-release-group]').boundingBox())!;
+        const head = (await title(page).boundingBox())!;
         const at = (await slot(page).boundingBox())!;
-        return { text: (await status(page).textContent())!, right: group.x + group.width - (at.x + at.width), top: at.y - group.y };
+        const reason = (await caption(page).count()) === 0 ? '' : (await caption(page).textContent())!;
+        return { reason, left: at.x - head.x, below: at.y - (head.y + head.height) };
       } finally {
         await page.close();
       }
     };
     const short = await box(HEAD);
     const long = await box(OTHER);
-    expect(long.text.length).toBeGreaterThan(short.text.length);
-    expect(long.right).toBeCloseTo(short.right, 0);
-    expect(long.top).toBeCloseTo(short.top, 0);
+    expect(long.reason.length).toBeGreaterThan(short.reason.length);
+    expect(short.below).toBeGreaterThanOrEqual(0);
+    expect(long.left).toBeCloseTo(short.left, 0);
+    expect(long.below).toBeCloseTo(short.below, 0);
+  });
+
+  it('shows the version whole and the reason in at most two lines at 1280 px', async () => {
+    const page = await open(OTHER, { width: 1280, height: 900 });
+    try {
+      const reason = page.locator('[data-release-group]').getByText(/older head/);
+      await expect.poll(() => reason.count(), { timeout: 10_000 }).toBe(1);
+      const clipped = await title(page).evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth).length);
+      expect(clipped).toBe(0);
+      const { height, lineHeight } = await reason.evaluate((el) => ({ height: el.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(el).lineHeight) }));
+      expect(height).toBeLessThan(lineHeight * 2.5);
+    } finally {
+      await page.close();
+    }
   });
 
   it('scrolls the page no wider than 320 px', async () => {

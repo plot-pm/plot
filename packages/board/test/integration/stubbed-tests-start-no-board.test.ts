@@ -983,7 +983,8 @@ const EXPECTED_FILES = 103;
 // 763 → 764 on 2026-11-28: the one `it(` in the new `release-hold.browser.test.ts` (101 → 102 files): the release row shows the hold line, the disabled Hold with its reason and the enabled Lift. Added, not moved.
 // 764 → 765 on 2026-11-29: the one `it(` in the new `a-stale-reading-names-its-age.browser.test.ts` (102 → 103 files): a stored slice line shows `as of 2026-11-28 10:05 UTC` and a fresh one shows none. Added, not moved.
 // 765 → 766 on 2026-11-29: one `it(` added to `release-approve.browser.test.ts`: off `http://localhost:<port>` the Approve release button is disabled with the origin reason, naming the local board and an SSH tunnel, as its title. Added, not moved.
-const EXPECTED_TESTS = 766;
+// 766 → 767 on 2026-12-01: one `it(` added to `release-approve.browser.test.ts`: at 1280 px the release cell shows the version unclipped and the disabled button's reason in at most two lines. The test that held the slot at the group's top right is rewritten to hold it under the title. One added, one rewritten.
+const EXPECTED_TESTS = 767;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
