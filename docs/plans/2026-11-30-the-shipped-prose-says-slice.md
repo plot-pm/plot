@@ -68,7 +68,7 @@ Measured on `origin/main` at `3fa80163e`, 2026-11-30:
 
 ### Gate
 
-- `docs/a-gate-keeps-the-prose-on-slice` — `scripts/check-prose-says-slice.sh` refuses `wave` in a plan template or `SKILL.md` outside code spans, fenced blocks and `<!-- cohort -->` lines, and joins `Local checks` <!-- builds: check-prose-says-slice.sh, a vocabulary gate on shipped prose --> <!-- tests: a contract test that the gate refuses an unmarked wave and names file and line; passes a cohort-marked line, a code span and a fenced block; ignores README.md and docs/plans; passes on main after slices 1 to 3 merge; check-agents-md.sh passes --> <!-- waits: docs/the-plan-templates-say-slice, docs/reslice-and-pulse-say-slice, docs/the-other-skills-say-slice -->
+- `docs/a-gate-keeps-the-prose-on-slice` — `scripts/check-prose-says-slice.sh` refuses `wave` in a plan template or `SKILL.md` outside code spans, fenced blocks and `<!-- cohort -->` lines, and joins `Local checks` <!-- builds: check-prose-says-slice.sh, a vocabulary gate on shipped prose --> <!-- tests: a contract test that the gate refuses an unmarked wave and names file and line; passes a cohort-marked line, a code span and a fenced block; ignores README.md and docs/plans; passes on main after slices 1 to 3 merge; check-agents-md.sh passes --> <!-- waits: docs/the-plan-templates-say-slice, docs/reslice-and-pulse-say-slice, docs/the-other-skills-say-slice --> → #3816
 
 ## Notes
 
