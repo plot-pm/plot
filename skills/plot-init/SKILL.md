@@ -837,7 +837,7 @@ When writing a session log, include the Plot context for this session:
     skills/plot/scripts/plot-context.sh
 
 It reports the governing plan (if the current branch belongs to one), its
-phase, its wave, and its PRs — as JSON. An empty `plan_slug` means the branch
+phase, its slice (the `wave` key), and its PRs — as JSON. An empty `plan_slug` means the branch
 belongs to no plan; say that rather than guessing, since a durable log
 attributed to the wrong plan outlives the session that mis-attributed it.
 

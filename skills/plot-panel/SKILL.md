@@ -30,11 +30,11 @@ That is a **cost** measurement rather than a verdict on sequential questioning. 
 
 **Fan-out alone is a `Task` call.** What makes this worth a skill is the other three parts — one shared prompt, files rather than a transcript, and a gate that refuses a juror who did not commit.
 
-## The subject is one plan, never a wave
+## The subject is one plan, never a wave <!-- cohort -->
 
-A wave holds slices from several plans and is *"sized by the agents available, bounded by what can land"* ([DESIGN-slice.md](../../docs/stories/the-master-agent-holds-the-fleet/DESIGN-slice.md)). Four personas asked to interrogate a scheduling cohort produce four answers with no shared subject.
+A wave holds slices from several plans and is *"sized by the agents available, bounded by what can land"* ([DESIGN-slice.md](../../docs/stories/the-master-agent-holds-the-fleet/DESIGN-slice.md)). Four personas asked to interrogate a scheduling cohort produce four answers with no shared subject. <!-- cohort -->
 
-**A plan is the coherent unit.** Its slices are one deliverable split for parallelism.
+**A plan is the coherent unit.** Its slices are one deliverable, split into branches that land in heading order.
 
 ## Model Guidance
 
@@ -92,7 +92,7 @@ A Draft juror commits to `proceed|amend|reject`. A delivery juror commits to `su
 
 ### 1. Take the panel's parameters
 
-Read the subject plan. Confirm it is **one plan file** and not a wave, a sprint, or a directory. A panel over a cohort is four agents with no shared subject — refuse it and say which parameter was wrong.
+Read the subject plan. Confirm it is **one plan file** and not a wave, a sprint, or a directory. A panel over a cohort is four agents with no shared subject — refuse it and say which parameter was wrong. <!-- cohort -->
 
 Establish the panel directory:
 

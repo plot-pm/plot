@@ -257,7 +257,7 @@ The board shows `Records: N ahead of <default> · sync PR: none|#N` where a `Sta
   and `--port N` does the same for one run.
 - **This command never touches the supervisor**, and `/plot-fleet` never touches
   the board. Neither may become a dependency of the other.
-- **This command answers no estate question.** Which waves are eligible and
+- **This command answers no estate question.** Which slices are eligible and
   which branches are claimed is `/plot-pulse`'s.
 
 ## Common Mistakes

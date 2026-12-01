@@ -123,7 +123,8 @@ Verdict, per the guidance principle (name the signal, advise):
 **`--brief-only` skips this whole step.** Go straight to step 4. Create no
 branch, push no ref, cut no worktree, and do not run
 `plot-fleet-scan.sh --next`. Which branch the brief names comes from the
-plan's `## Slices` section — the wave whose every prior wave has merged,
+plan's `## Slices` section — the first slice in heading order whose every
+earlier slice has merged and whose `waits:` prerequisites have landed,
 read without claiming it. When `PLOT_BRIEF_BRANCH` is set, the brief names
 that branch instead of resolving one. The supervisor hands the slice to a free agent,
 and that agent pushes the claim when it takes the slice up.
@@ -174,20 +175,21 @@ ceremony questions now and record the answers first.
   arrive here with branches but no `Started:` records) — check it out,
   record `Started:` if missing, and re-orient as a resume.
 
-  **Which branch, and claiming it.** When the plan groups its branches
-  into waves (`### ` subheadings under `## Slices`), do not pick by
-  hand and do not take them in file order — ask:
+  **Which branch, and claiming it.** When the plan lists its branches
+  as slices (`### ` subheadings under `## Slices`), do not pick by
+  hand — ask:
 
   ```bash
   BRANCH=$(../plot/scripts/plot-fleet-scan.sh --next <slug>) || {
     echo "Nothing claimable: every eligible branch is taken, or the next
-    wave is blocked on unmerged work. Run /plot-pulse to see why."; exit 0
+    slice is blocked on unmerged work. Run /plot-pulse to see why."; exit 0
   }
   ```
 
-  A wave becomes eligible only once every non-deferred branch in every
-  **prior** wave is merged, so this never hands you work that builds on
-  an unproven seam. Exit 1 means "nothing to start" — a normal state, not
+  Heading order is the order rule: a slice becomes eligible only once
+  every non-deferred slice **above** it is merged and every branch its
+  `waits:` line names has landed, so this never hands you work that builds
+  on an unproven seam. Two slices of one plan never run at once. Exit 1 means "nothing to start" — a normal state, not
   an error.
 
   Then **claim the branch before doing any work**:
@@ -218,8 +220,9 @@ ceremony questions now and record the answers first.
   another session may be reading. `/plot-reconcile` owns cleanup and uses
   that annotation to tell deliberate abandonment from a dead worker.
 
-  Several eligible branches means several sessions may run concurrently,
-  each claiming its own. Check the fleet any time with `/plot-pulse`.
+  Eligible slices of different plans may run in concurrent sessions,
+  each claiming its own branch; within one plan, one slice is eligible at
+  a time. Check the fleet any time with `/plot-pulse`.
 - **`same-branch`** — the plan already rides the work branch; just check
   it out (or confirm you're on it). No new branches.
 - **`other-repo`** — no branches here. The hand-off brief (step 4) is the
@@ -317,7 +320,7 @@ Write these sections. They are what a brief is incomplete without, not a
 form to fill:
 
 ```markdown
-## Implementation brief — <slug>[ (wave N: <wave name>)]
+## Implementation brief — <slug>[ (slice: <slice name>)]
 
 - **Plan (canonical):** <path or URL to the plan file> on <default branch>
 - **Approved:** <approved_raw>
@@ -325,8 +328,8 @@ form to fill:
 - **Ends as:** <one PR to <base> | merge to <base> | PR in <other repo>>
 - **Review of the code:** <per repo convention / plan Notes>
 
-<If this branch belongs to a wave, one line on what waits on it or what it
-waits on — the ordering the implementer would otherwise have to infer.>
+<If this slice has a slice above or below it, or a `waits:` line, one line
+on what waits on it or what it waits on — the ordering the implementer would otherwise have to infer.>
 
 ### What to build
 
@@ -398,7 +401,7 @@ The brief also carries the bookkeeping duties for the implementing session.
 ../plot/scripts/plot-open-pr.sh --draft  # while the work is still moving
 ```
 
-It reads which plan names the branch and opens the PR with that plan's wave
+It reads which plan names the branch and opens the PR with that plan's slice
 heading as the title, the plan and the brief in the body, and a notice where
 the branch carries nothing outside a `PLOT-BLOCKED` marker. It refuses a
 branch no plan names, a plan naming it under no heading, a branch a PR
@@ -483,4 +486,4 @@ Under `--brief-only`, say that nothing was claimed and name who acts next
 > Brief written for `feature/<slug>` and `Started:` recorded. No branch,
 > no claim and no worktree: the supervisor hands this slice to a free
 > agent, which claims the branch when it takes it up. Watch it on the
-> board, or `/plot-pulse` for the wave.
+> board, or `/plot-pulse` for the slice.

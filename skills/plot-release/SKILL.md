@@ -131,7 +131,7 @@ the moment:
 ```
 Sprint the-board-tells-the-truth targets 2.5.2. All Must Haves are done.
 3 Should Haves are open:
-  [the-board-answers-agents] — wave 1 delivered, wave 2 open
+  [the-board-answers-agents] — slice 1 delivered, slice 2 open
   [plot-board-setup] — not delivered
 Cut 2.5.2 anyway?
 ```

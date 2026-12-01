@@ -343,7 +343,7 @@ It refuses wherever `--start` refuses — a missing artifact, a `node` that is n
 
 | Mistake | Effect | Prevention |
 |---------|--------|------------|
-| Running `/plot-fleet` for a wave report | Answers about processes, not slices | That is `/plot-pulse` — this name changed on 2026-09-05 |
+| Running `/plot-fleet` for a slice report | Answers about processes, not slices | That is `/plot-pulse` — this name changed on 2026-09-05 |
 | Installing the unit before `--once` passes | A crash loop with a restart policy | `--once` first; it only spends a probe run when it would hand a slice over |
 | Filling the unit under the wrong `node` | A daemon that fails after everyone stops watching | The refusal exists for this; run `nvm use` |
 | Unloading the supervisor first | The agents shut down unwatched | The script orders it; do not re-order by hand |
