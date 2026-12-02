@@ -268,8 +268,22 @@ export async function readFleetSettings(opts: ConfigReadOptions): Promise<FleetS
  * control write is a person's explicit act on the fleet, and silently dropping
  * it would leave the board rendering the old answer with no sign the write was
  * lost. The endpoint turns a throw here into a 500 the operator can see.
+ *
+ * After the `rename` it appends one line `{at, source, before, after}` to
+ * {@link fleetSettingsLogPath}. `before` is the file as read before the write,
+ * or `null` where no file existed; `after` is the clamped settings. A failed
+ * append prints one warning and does not throw.
+ *
+ * @param repoRoot - the repository root.
+ * @param controls - the settings to write; the cap is floored.
+ * @param source - who writes, recorded in the log.
+ * @throws when the controls file cannot be written.
  */
-export function writeFleetSettings(repoRoot: string, controls: FleetSettings): void {
+export const writeFleetSettings = (
+  repoRoot: string,
+  controls: FleetSettings,
+  source: FleetSettingsSource,
+): void => {
   const file = fleetSettingsPath(repoRoot);
   const clamped: FleetSettings = {
     autoDispatch: controls.autoDispatch,
@@ -279,8 +293,67 @@ export function writeFleetSettings(repoRoot: string, controls: FleetSettings): v
     autoVerify: controls.autoVerify,
     autoDesign: controls.autoDesign,
   };
+  const before = readOnDisk(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(clamped), 'utf8');
   fs.renameSync(tmp, file);
+  appendWriteLog(repoRoot, { at: new Date().toISOString(), source, before, after: clamped });
+};
+
+/** Who wrote the controls: the board's `POST /api/fleet-controls`, or a `plot-dispatch.sh` cap raise. */
+export type FleetSettingsSource = 'board' | 'dispatch';
+
+/** One line of {@link fleetSettingsLogPath}. */
+export interface FleetSettingsLogEntry {
+  /** When the write happened, as an ISO 8601 time. */
+  at: string;
+  /** Who wrote. */
+  source: FleetSettingsSource;
+  /** The file's parsed content before the write, or `null` where no file existed. */
+  before: unknown;
+  /** The clamped settings written. */
+  after: FleetSettings;
 }
+
+/**
+ * Where the write log lives: beside the controls file.
+ *
+ * @param repoRoot - the repository root.
+ * @returns the path of `.plot/state/fleet-controls.jsonl`.
+ */
+export const fleetSettingsLogPath = (repoRoot: string): string =>
+  path.join(repoRoot, '.plot', 'state', 'fleet-controls.jsonl');
+
+/**
+ * The controls file as it is on disk: its parsed JSON, its raw text where it
+ * does not parse, or `null` where no file exists.
+ */
+const readOnDisk = (file: string): unknown => {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+};
+
+/**
+ * Appends one entry to the write log. A failed append prints one warning to
+ * stderr and does not throw: the controls file is already written.
+ */
+const appendWriteLog = (repoRoot: string, entry: FleetSettingsLogEntry): void => {
+  const log = fleetSettingsLogPath(repoRoot);
+  try {
+    fs.appendFileSync(log, `${JSON.stringify(entry)}\n`, 'utf8');
+  } catch (err) {
+    process.stderr.write(
+      `plot: fleet controls written, but the write log ${log} was not appended: ${(err as Error).message}\n`,
+    );
+  }
+};

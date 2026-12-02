@@ -2922,25 +2922,11 @@ count_live_workers() {
   live_worker_branches | grep -c . || true
 }
 
-# Update the parallel-agents cap in the fleet controls file.
-# Creates the file (and directory) if needed, preserving autoDispatch if present.
+# Raise the parallel-agents cap through `board/plot-fleet-cap.mjs`, which merges
+# it onto the current settings and logs the write as `dispatch`. The exit code
+# decides: a bundle that fails raises nothing, and the caller says so.
 update_parallel_agents_cap() { # $1 = new cap
-  local new_cap="$1"
-  local auto_dispatch="false"
-
-  mkdir -p "$(dirname "$FLEET_CONTROLS_FILE")" 2>/dev/null || true
-
-  if [ -f "$FLEET_CONTROLS_FILE" ]; then
-    # Preserve the existing autoDispatch setting
-    local existing
-    existing=$(sed -nE 's/.*"autoDispatch"[[:space:]]*:[[:space:]]*(true|false).*/\1/p' "$FLEET_CONTROLS_FILE" | head -1)
-    [ -n "$existing" ] && auto_dispatch="$existing"
-  fi
-
-  # Write atomically through a temp file, the same discipline as writeFleetControls
-  local tmp="${FLEET_CONTROLS_FILE}.$$-dispatch.tmp"
-  printf '{"autoDispatch":%s,"parallelAgents":%d}' "$auto_dispatch" "$new_cap" > "$tmp"
-  mv "$tmp" "$FLEET_CONTROLS_FILE"
+  node "$script_dir/board/plot-fleet-cap.mjs" "$repo_root" "$1" >/dev/null
 }
 
 # Check if the dispatch exceeded the cap; if so, warn and raise it.
@@ -2959,8 +2945,11 @@ check_and_update_cap() { # $1 = n_started this run
     branches=$(live_worker_branches | paste -sd', ' -)
     echo "WARNING: dispatch exceeded parallel-agents cap ($cap → $live_after)"
     echo "  Slots now held by: $branches"
-    echo "  Raising cap to $live_after so auto-dispatch sees the true count"
-    update_parallel_agents_cap "$live_after"
+    if update_parallel_agents_cap "$live_after"; then
+      echo "  Raised cap to $live_after so auto-dispatch sees the true count"
+    else
+      echo "  Could not raise the cap to $live_after: plot-fleet-cap.mjs failed" >&2
+    fi
   fi
 }
 

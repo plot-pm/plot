@@ -16,6 +16,7 @@ import {
   fleetdArtifact,
   workerLoopArtifact,
   fleetSizeArtifact,
+  fleetCapArtifact,
   promptArtifact,
   dispatchCommandArtifact,
   continueCommandArtifact,
@@ -1022,6 +1023,14 @@ const shippedFleetSize = path.join(here, '../../skills/plot/scripts/board/plot-f
 
 fs.copyFileSync(fleetSizeArtifact, shippedFleetSize);
 fs.chmodSync(shippedFleetSize, 0o755);
+
+// The parallel-agents cap raise, for plot-dispatch.sh after a dispatch that
+// exceeded the cap. It writes through the fleet settings store, so the cap
+// raise keeps every switch the file holds and logs its write as `dispatch`.
+const shippedFleetCap = path.join(here, '../../skills/plot/scripts/board/plot-fleet-cap.mjs');
+
+fs.copyFileSync(fleetCapArtifact, shippedFleetCap);
+fs.chmodSync(shippedFleetCap, 0o755);
 
 // The sprint lifecycle's write, for /plot-sprint's start, commit and close.
 //
