@@ -1498,6 +1498,13 @@ export const BoardSchema = z.object({
    */
   planSource: PlanSourceSchema.default({ ref: '', resolved: false, localOnly: 0, behind: null }),
   /**
+   * Why the `Plan source` config key's clone was not read, as the domain's
+   * `planningCloneSentence` words it; the board then lists no plan. Absent
+   * where no key is declared or the clone read. Not {@link PlanSourceSchema},
+   * which reports the board's own read provenance.
+   */
+  planningRepoRefusal: z.string().optional(),
+  /**
    * How far the state branch's records are ahead of the default branch, with
    * the wording the domain's `lagLine` produced. Null where no `State branch`
    * is declared, or where the commit count could not be read.

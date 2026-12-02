@@ -45,6 +45,12 @@ export interface PlanFactsExtras {
   spendRead?: boolean;
   /** The declared `People` spellings. */
   directory?: PersonDirectory;
+  /**
+   * The `Plan source` config key's repository as `owner/repo`, for a plan the
+   * build read from that clone; absent for a plan of this repository. Not the
+   * board's read provenance, which `planSource` reports.
+   */
+  planningRepo?: string;
 }
 
 const NO_RECORDS: PlanRecordsReading = {
@@ -123,6 +129,7 @@ export const planFactsOf = (card: CardFields, extras: PlanFactsExtras = {}): Car
     story: card.story ? storyOf(card.story, extras.stories === undefined ? [] : extras.stories, extras.archived ?? new Set()) : null,
     sprint: card.sprint ? sprintOf(card.sprint, extras.sprints === undefined ? [] : extras.sprints) : null,
     notPushed: card.notPushed === true,
+    ...(extras.planningRepo === undefined ? {} : { planningRepo: extras.planningRepo }),
   }, extras.directory ?? {});
 };
 

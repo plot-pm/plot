@@ -624,6 +624,13 @@ export const presentCard = (facts: CardFacts, board: CardBoard, options: Present
 
   const meta: Part[] = [];
   if (identity.type !== null) meta.push(one(piece(identity.type, { tone: 'type', data: { type: identity.type } })));
+  if (typeof ownership.planningRepo === 'string') {
+    meta.push(one(piece(`in ${ownership.planningRepo}`, {
+      tone: 'neutral',
+      detail: `The plan file lives in ${ownership.planningRepo}, read from the declared Plan source`,
+      data: { 'planning-repo': ownership.planningRepo },
+    })));
+  }
   for (const alert of identity.alerts) {
     if (alert.kind === 'not-pushed') {
       const text = alert.commits === null ? 'not pushed' : `not pushed · ${plural(alert.commits, 'commit')}`;
