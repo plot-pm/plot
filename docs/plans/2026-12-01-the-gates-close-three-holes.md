@@ -53,7 +53,7 @@ Three review findings stay open on `origin/main`, verified on 2026-12-01:
 
 ### Heredoc
 
-- `bug/a-heredoc-hides-no-git-write` — the main-checkout gate scans command substitutions in an unquoted heredoc body and still skips a quoted heredoc body <!-- builds: a heredoc reader in main-checkout-write.ts that keeps substitutions of unquoted bodies --> <!-- tests: domain tests that fail before the fix: $(git commit -am x) and a backtick git commit inside an unquoted heredoc body are refused; the same text inside <<'EOF' and <<"EOF" passes; a plain git word in an unquoted body line, outside a substitution, passes -->
+- `bug/a-heredoc-hides-no-git-write` — the main-checkout gate scans command substitutions in an unquoted heredoc body and still skips a quoted heredoc body <!-- builds: a heredoc reader in main-checkout-write.ts that keeps substitutions of unquoted bodies --> <!-- tests: domain tests that fail before the fix: $(git commit -am x) and a backtick git commit inside an unquoted heredoc body are refused; the same text inside <<'EOF' and <<"EOF" passes; a plain git word in an unquoted body line, outside a substitution, passes --> → #3830
 
 ## Notes
 
