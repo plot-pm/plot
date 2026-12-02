@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3836
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-02, jwloka, plan-PR #3841 merged
 - **Started:** 2026-12-02, Jan Wloka, `bug/the-board-shows-an-unrecorded-slice-pr`
 - **Started:** 2026-12-02, Jan Wloka, `bug/opening-a-slice-pr-records-it`
+- **Delivered:** 2026-12-02
 
 ## Changelog
 

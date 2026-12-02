@@ -45,7 +45,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [an-in-session-plan-approves-on-its-branch] An in-session plan approves on its branch (#2528) <!-- pr: #3824, branch: bug/an-in-session-plan-approves-on-its-branch -->
 - [x] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
 - [ ] [a-person-dispatch-releases-a-refused-slice] A person's dispatch releases a refused slice (#3837) <!-- pr: #3841, branch: bug/a-person-dispatch-releases-a-refused-slice -->
-- [ ] [an-open-slice-pr-shows-on-the-board] An open slice PR shows on the board (#3836) <!-- pr: #3841, branch: bug/opening-a-slice-pr-records-it -->
+- [x] [an-open-slice-pr-shows-on-the-board] An open slice PR shows on the board (#3836) <!-- pr: #3841, branch: bug/opening-a-slice-pr-records-it -->
 
 ### Could Have
 
