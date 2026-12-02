@@ -154,7 +154,7 @@ function sandbox(
 
   const dst = path.join(root, 'skills', 'plot', 'scripts');
   fs.mkdirSync(path.join(dst, 'board'), { recursive: true });
-  for (const f of ['plot-fleetctl.sh', 'plot-worker-state.sh', 'plot-config.sh', 'plot-monitor-subject.sh', 'plot-desk-root.sh', 'plot-desk-dirt.sh', 'board/plot-desk-root.mjs', 'board/plot-old-label.mjs', 'board/plot-fleetctl-start.mjs', 'board/plot-restart-stopped-command.mjs']) {
+  for (const f of ['plot-fleetctl.sh', 'plot-worker-state.sh', 'plot-config.sh', 'plot-monitor-subject.sh', 'plot-desk-root.sh', 'plot-desk-dirt.sh', 'board/plot-desk-root.mjs', 'board/plot-old-label.mjs', 'board/plot-fleetctl-start.mjs', 'board/plot-restart-stopped-command.mjs', 'board/plot-fleet-controls.mjs']) {
     const src = path.join(scripts, f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dst, f));
   }
@@ -2693,7 +2693,7 @@ function consumerSandbox(label, { nvmrc = process.versions.node.split('.')[0], r
   const plugin = path.join(box, 'plugin-cache', 'plot', '9.9.9');
   const dst = path.join(plugin, 'skills', 'plot', 'scripts');
   fs.mkdirSync(path.join(dst, 'board'), { recursive: true });
-  for (const f of ['plot-fleetctl.sh', 'plot-worker-state.sh', 'plot-config.sh', 'plot-monitor-subject.sh', 'plot-desk-root.sh', 'plot-desk-dirt.sh', 'board/plot-desk-root.mjs', 'board/plot-old-label.mjs', 'board/plot-fleetctl-start.mjs', 'board/plot-restart-stopped-command.mjs']) {
+  for (const f of ['plot-fleetctl.sh', 'plot-worker-state.sh', 'plot-config.sh', 'plot-monitor-subject.sh', 'plot-desk-root.sh', 'plot-desk-dirt.sh', 'board/plot-desk-root.mjs', 'board/plot-old-label.mjs', 'board/plot-fleetctl-start.mjs', 'board/plot-restart-stopped-command.mjs', 'board/plot-fleet-controls.mjs']) {
     const src = path.join(scripts, f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dst, f));
   }
@@ -4371,4 +4371,85 @@ test('--agents refuses every mode but --restart', () => {
     assert.equal(r.status, 1, r.out);
     assert.match(r.out, /--agents works with --restart only/);
   }
+});
+
+// ── --start and --status print the controls in force (#3838) ─────────────────
+
+/** A sandbox whose config says Auto-dispatch false and Auto-review true, with an optional controls file. */
+const controlsSandbox = (label, file) => {
+  const s = sandbox(label);
+  fs.writeFileSync(
+    path.join(s.root, 'CLAUDE.md'),
+    '# t\n\n## Plot Config\n\n- **Auto-dispatch:** false\n- **Auto-review:** true\n- **Parallel agents:** 2\n',
+  );
+  if (file) {
+    fs.mkdirSync(path.join(s.root, '.plot', 'state'), { recursive: true });
+    fs.writeFileSync(path.join(s.root, '.plot', 'state', 'fleet-controls.json'), JSON.stringify(file));
+  }
+  return s;
+};
+const controlsOf = (out) => out.split('\n').find((l) => l.startsWith('controls: ')) ?? '';
+const controlsFile = (root) => path.join(root, '.plot', 'state', 'fleet-controls.json');
+
+test('--status prints a switch the file holds over a config that says false', () => {
+  const { root, ctl, guardBin } = controlsSandbox('controls-file', {
+    autoDispatch: true, parallelAgents: 5, machineOverride: false, autoReview: false, autoVerify: false, autoDesign: false,
+  });
+  const r = run(ctl, ['--status'], root, guardBin);
+  const line = controlsOf(r.out);
+  assert.equal(
+    line,
+    `controls: auto-dispatch on, auto-review off, auto-verify off, auto-design off, cap 5 — ${controlsFile(root)}`,
+    r.out,
+  );
+  assert.ok(r.out.indexOf(line) < r.out.indexOf('summary: '), r.out);
+});
+
+test('--status with no controls file prints every switch as (config)', () => {
+  const { root, ctl, guardBin } = controlsSandbox('controls-none');
+  const r = run(ctl, ['--status'], root, guardBin);
+  assert.equal(
+    controlsOf(r.out),
+    `controls: auto-dispatch off (config), auto-review on (config), auto-verify off (config), auto-design off (config), cap 2 — ${controlsFile(root)}`,
+    r.out,
+  );
+});
+
+test('--status with a file holding two switches marks the other four (config)', () => {
+  const { root, ctl, guardBin } = controlsSandbox('controls-half', { autoVerify: true, autoReview: false });
+  const r = run(ctl, ['--status'], root, guardBin);
+  assert.match(
+    controlsOf(r.out),
+    /^controls: auto-dispatch off \(config\), auto-review off, auto-verify on, auto-design off \(config\), cap 2 — /,
+    r.out,
+  );
+});
+
+test('--status keeps its exit code with the controls line: 1 where nothing is loaded', () => {
+  const { root, ctl, guardBin } = controlsSandbox('controls-exit');
+  const r = run(ctl, ['--status'], root, guardBin);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /^controls: /m, r.out);
+});
+
+test('--start --dry-run prints the controls line', () => {
+  const { root, box, ctl, fleetLabel, guardBin } = controlsSandbox('controls-dry');
+  const r = run(ctl, ['--start', '--dry-run'], root, guardBin, { HOME: fakeHome(box), PLOT_FLEET_LABEL: fleetLabel });
+  assert.equal(r.status, 0, r.out);
+  assert.match(controlsOf(r.out), /^controls: auto-dispatch off \(config\), auto-review on \(config\), /, r.out);
+});
+
+test('--start prints the controls line before the write probe runs', () => {
+  const { root, box, ctl, fleetLabel, guardBin } = controlsSandbox('controls-order');
+  // A probe that names itself on stdout and refuses, so the start stops before
+  // the load and stdout holds both lines in the order they printed.
+  fs.writeFileSync(
+    path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-write-probe.mjs'),
+    'console.log("probe-ran"); process.exit(1);\n',
+  );
+  const r = run(ctl, ['--start'], root, guardBin, { HOME: fakeHome(box), PLOT_FLEET_LABEL: fleetLabel });
+  assert.equal(r.status, 1, r.out);
+  const controls = r.out.indexOf('controls: ');
+  assert.ok(controls >= 0, r.out);
+  assert.ok(controls < r.out.indexOf('probe-ran'), r.out);
 });
