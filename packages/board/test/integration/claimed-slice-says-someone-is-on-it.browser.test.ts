@@ -141,6 +141,8 @@ function fleet(): Fleet {
     },
     stuck: { stuck: 0, artifact: 0, conflict: 0, unpushed: 0, ci: 0 },
     prAgeSeconds: 1, prNextInSeconds: 59, scanNextInSeconds: 4, prError: null,
+    // The server read the registry and found no agent, so a queued row says nobody holds it.
+    registry: { directory: '/garden/.plot/agents', manifestCount: 0, synthesizedCount: 0, checkoutCount: 0 },
   } as unknown as Fleet;
 }
 

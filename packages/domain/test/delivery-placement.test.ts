@@ -221,6 +221,8 @@ describe('the agent join', () => {
     expect(agentItemOf({ branch: 'feature/named', desk: '/repo/.worktrees/desk-1' }, rows)).toBe('slice:named');
     expect(agentItemOf({ branch: '', desk: '/repo/.worktrees/desk-other' }, rows)).toBeUndefined();
     expect(agentItemOf({ branch: '', desk: '' }, rows)).toBeUndefined();
+    expect(agentItemOf({ branch: 'feature/unlisted', desk: '/repo/.worktrees/desk-230e49c7' }, rows)).toBe('slice:konfiguration');
+    expect(agentItemOf({ branch: 'feature/unlisted', desk: '/repo/.worktrees/desk-other' }, rows)).toBeUndefined();
   });
 
   it('places a building item under Being built with the desk-joined running agent named', () => {
