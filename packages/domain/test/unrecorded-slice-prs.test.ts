@@ -54,7 +54,7 @@ describe('unrecordedSlicePrs', () => {
   });
 
   it('answers one PR per slice: the highest-numbered OPEN row where several share the head', () => {
-    const rows = [row({ number: 41 }), row({ number: 44, url: 'https://host/pr/44' })];
+    const rows = [row({ number: 41 }), row({ number: 44, url: 'https://host/pr/44' }), row({ number: 42 })];
     expect(unrecordedSlicePrs([{ branch: 'bug/a', recorded: [] }], rows)).toEqual([
       { branch: 'bug/a', number: 44, url: 'https://host/pr/44', recorded: false },
     ]);
