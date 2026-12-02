@@ -74,6 +74,13 @@ export interface StartOptions {
   /** Extra environment on top of the current process's, as {@link ScriptOptions.env} carries it. */
   env?: Readonly<Record<string, string>>;
   /**
+   * The checkout the script runs in; the adapter's repository by default.
+   *
+   * Another checkout gets `PLOT_REPO_ROOT` set to it, and the inherited
+   * `PLOT_REPO_ROOT` and `PLOT_GIT_COMMON_DIR` of this process are not passed on.
+   */
+  cwd?: string;
+  /**
    * Called when the child exits, with its code and the signal that killed it.
    *
    * Passing this implies {@link StartOptions.keepAlive}: a caller waiting on an
