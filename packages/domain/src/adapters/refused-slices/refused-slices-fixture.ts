@@ -33,5 +33,12 @@ export const refusedSlicesFixture = (initial: readonly string[] = []): RefusedSl
       }
       return answered(undefined);
     },
+
+    release: async (branch): Promise<PortResult<void>> => {
+      const at = branches.indexOf(branch);
+      if (at !== -1) branches.splice(at, 1);
+      refusals.delete(branch);
+      return answered(undefined);
+    },
   };
 };
