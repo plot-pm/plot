@@ -10,10 +10,10 @@ import type { Scripts, StartOptions } from '@plot-pm/domain';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import { failed, type PortResult } from '@plot-pm/domain';
 import type { RefusedSliceRecord, SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
-import { dispatchCallerOf, runHandOver } from '../../src/server/entry/dispatch-command.js';
+import { dispatchCallerOf, runHandOver, runRefusal } from '../../src/server/entry/dispatch-command.js';
 import { DISPATCH_CALLER_ENV } from '../../src/shared/action-log.js';
 import { runAutoDispatch } from '../../src/shared/auto-dispatch.js';
-import { refusalReleaseReport, releaseRefusedSlice } from '../../src/shared/dispatch-command.js';
+import { refusalDryRunLine, refusalReleaseHint, refusalReleaseReport, releaseRefusedSlice } from '../../src/shared/dispatch-command.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const BRANCH = 'bug/a';
@@ -142,6 +142,64 @@ describe('runHandOver', () => {
     }, () => {});
     expect(code).toBe(2);
     expect(out).toBe('');
+  });
+});
+
+describe('refusalReleaseHint', () => {
+  it('names the dispatch command that releases the hold', () => {
+    expect(refusalReleaseHint(SLUG, BRANCH)).toBe('a dispatch of this slice releases it: plot-dispatch-command.mjs a-plan --branch bug/a');
+  });
+});
+
+describe('refusalDryRunLine', () => {
+  const LINE = 'would dispatch bug/a → /w';
+  const HINT = 'a dispatch of this slice releases it: plot-dispatch-command.mjs a-plan --branch bug/a';
+
+  it('appends who refused, when and why, then the release sentence', () => {
+    const read: PortResult<SliceRefusal | null> = { ok: true, value: { session: 's1', reason: 'gone', at: '2026-12-01T10:00:00.000Z' } };
+    expect(refusalDryRunLine(LINE, SLUG, BRANCH, read)).toBe(
+      `${LINE}, but the supervisor holds it: refused by s1 at 2026-12-01T10:00:00.000Z (gone); ${HINT}`,
+    );
+  });
+
+  it('names a hold with no recorded detail as refused', () => {
+    const read: PortResult<SliceRefusal | null> = { ok: true, value: { session: '', reason: '', at: '' } };
+    expect(refusalDryRunLine(LINE, SLUG, BRANCH, read)).toBe(`${LINE}, but the supervisor holds it: refused; ${HINT}`);
+  });
+
+  it('prints the line alone where the record holds no line or cannot be read', () => {
+    expect(refusalDryRunLine(LINE, SLUG, BRANCH, { ok: true, value: null })).toBe(LINE);
+    expect(refusalDryRunLine(LINE, SLUG, BRANCH, failed())).toBe(LINE);
+  });
+});
+
+describe('runRefusal', () => {
+  it('prints the held line and leaves the record unchanged', async () => {
+    const { home, tsv } = seededHome();
+    const before = fs.readFileSync(tsv, 'utf8');
+    const out: string[] = [];
+    const code = await runRefusal([SLUG, BRANCH, 'would dispatch bug/a → /w'], home, refusedSlicesFile({ home }), (s) => {
+      out.push(s);
+    });
+    expect(code).toBe(0);
+    expect(out.join('')).toBe(
+      'would dispatch bug/a → /w, but the supervisor holds it: refused by sess-1 at 2026-12-01T10:00:00.000Z (the desk was refused); a dispatch of this slice releases it: plot-dispatch-command.mjs a-plan --branch bug/a\n',
+    );
+    expect(fs.readFileSync(tsv, 'utf8')).toBe(before);
+  });
+
+  it('prints the line alone on a failed read', async () => {
+    const record = { refusal: async () => failed() } as unknown as RefusedSliceRecord;
+    const out: string[] = [];
+    expect(await runRefusal([SLUG, BRANCH, 'L'], '/', record, (s) => out.push(s))).toBe(0);
+    expect(out.join('')).toBe('L\n');
+  });
+
+  it('refuses bad arguments with exit 2 and prints no line', async () => {
+    const out: string[] = [];
+    const code = await runRefusal([SLUG, BRANCH], '/', undefined, (s) => out.push(s), () => {});
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
   });
 });
 

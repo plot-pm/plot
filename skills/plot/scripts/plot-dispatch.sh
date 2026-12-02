@@ -3568,7 +3568,10 @@ if [ "$dry_run" = 1 ]; then
     # scan does not normally offer a waiting branch at all; this arm catches
     # the one that reached here because the scan could not ask the host.
     is_waits_held "$br" && continue
-    echo "would dispatch $br → $(worktree_for "$br")"
+    # The bundle adds the refused-slice hold and the dispatch that releases it;
+    # it writes nothing. A missing bundle still prints the line.
+    line="would dispatch $br → $(worktree_for "$br")"
+    node "$script_dir/board/plot-dispatch-command.mjs" --refusal "$slug" "$br" "$line" || echo "$line"
     report_in_flight "$br"
     n_dispatched=$((n_dispatched + 1))
     # The scan's eligible set, plus whatever `--allow-waiting` freed. The scan
@@ -3635,13 +3638,6 @@ for branch in ${fan_out[@]+"${fan_out[@]}"}; do
   # mark what they refused, and `sort -u` cannot merge a preflight candidate
   # with a scan-offered one where the two spellings differ.
   is_exhausted "$branch" && continue
-
-  if [ "$dry_run" = 1 ]; then
-    echo "would hand over $branch → the registry"
-    report_in_flight "$branch"
-    n_dispatched=$((n_dispatched + 1))
-    continue
-  fi
 
   # THE HELD-BRANCH GATE, and it survives the fan-out losing its writes.
   #

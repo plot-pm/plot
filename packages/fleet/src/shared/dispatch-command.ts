@@ -9,7 +9,7 @@ import { dispatchReadingForPulses, type FleetReading } from '@plot-pm/domain';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { RefusedSliceRecord, SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import type { Caller } from '@plot-pm/domain';
+import type { Caller, PortResult } from '@plot-pm/domain';
 import { originPlanHome } from './origin-desk.js';
 import { DISPATCH_SCRIPT, dispatchLogPath, refusalReleaseLine, scriptsOf, type ActOptions } from './action-log.js';
 export { DISPATCH_CALLER_ENV } from './action-log.js';
@@ -346,4 +346,41 @@ export const refusalReleaseReport = (branch: string, release: RefusalRelease): s
     case 'unread':
       return `    could not read the refused-slice record for ${branch} — nothing released`;
   }
+};
+
+/**
+ * The sentence that names how a refused slice's hold ends.
+ *
+ * Both the dry run of `plot-dispatch.sh` and fleetd's tick print it.
+ *
+ * @param slug - the plan slug, or a placeholder where the caller does not know it.
+ * @param branch - the held branch.
+ * @returns `a dispatch of this slice releases it: plot-dispatch-command.mjs <slug> --branch <branch>`.
+ */
+export const refusalReleaseHint = (slug: string, branch: string): string =>
+  `a dispatch of this slice releases it: plot-dispatch-command.mjs ${slug} --branch ${branch}`;
+
+/**
+ * A dry run's line for one branch, with the refused-slice hold where the record holds one.
+ *
+ * @param line - the line the dry run prints for the branch with no hold.
+ * @param slug - the plan slug.
+ * @param branch - the branch.
+ * @param read - the record's answer for the branch.
+ * @returns `line` where the record holds no line for the branch or could not be read; else `line`
+ *   followed by `, but the supervisor holds it: refused[ by <session>][ at <at>][ (<reason>)]; ` and
+ *   {@link refusalReleaseHint}.
+ */
+export const refusalDryRunLine = (
+  line: string,
+  slug: string,
+  branch: string,
+  read: PortResult<SliceRefusal | null>,
+): string => {
+  if (!read.ok || read.value === null) return line;
+  const { session, at, reason } = read.value;
+  const who = session !== '' ? ` by ${session}` : '';
+  const when = at !== '' ? ` at ${at}` : '';
+  const why = reason !== '' ? ` (${reason})` : '';
+  return `${line}, but the supervisor holds it: refused${who}${when}${why}; ${refusalReleaseHint(slug, branch)}`;
 };

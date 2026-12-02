@@ -102,6 +102,7 @@ import type { Host, MergedAnswer, PrListingRow } from '@plot-pm/domain/ports/hos
 import { earliestDeadline, ISSUE_REFRESH_MS, nextDeadline, PR_READ_BEAT_MS, settledRed, type NextDeadline } from '@plot-pm/domain';
 import type { FleetdLoop, HeldSlice, PortResult, StateHome, StateHomeAnswer } from '@plot-pm/domain';
 import { stateHomeOfOpts } from '../../shared/action-log.js';
+import { refusalReleaseHint } from '../../shared/dispatch-command.js';
 import { answered, failed } from '@plot-pm/domain';
 import { agentFindingsOver } from '../../shared/agent-findings.js';
 import { startFleetdHeartbeat, supervisedFrom, trackBridgeWrites } from '../../shared/fleetd-heartbeat.js';
@@ -4338,6 +4339,9 @@ const HOLD_SCOPE: Record<QueueHold, 'estate' | 'queue'> = {
  */
 const KEPT_HOLD_NAMES = 12;
 
+/** The plan slug a `refused` line's release command names: a held slice carries no slug. */
+const PLAN_SLUG_PLACEHOLDER = '<plan-slug>';
+
 /**
  * The tail of a `refused` hold's line: who refused, why and when.
  *
@@ -4438,7 +4442,8 @@ export const reportTick = (
       // `prerequisiteAnswer` answers `unmerged` or `unreachable` from the single
       // flag `listingWhole`, so it reads the same for every prerequisite this
       // branch still holds on. THE `refused` HOLD PRINTS ITS REASON TOO, through
-      // `refusalText` — who refused, why and when, where the record names them.
+      // `refusalText` — who refused, why and when, where the record names them —
+      // then `refusalReleaseHint`, which names the dispatch that ends the hold.
       for (const slice of named) {
         write(
           hold === 'waits'
@@ -4446,7 +4451,7 @@ export const reportTick = (
             : hold === 'assigned'
               ? `    ${slice.branch}: assigned to ${slice.assignedTo}\n`
               : hold === 'refused'
-                ? `    ${slice.branch}${refusalText(slice.refusal)}\n`
+                ? `    ${slice.branch}${refusalText(slice.refusal) || ' — refused'}; ${refusalReleaseHint(PLAN_SLUG_PLACEHOLDER, slice.branch)}\n`
                 : `    ${slice.branch}\n`,
         );
       }

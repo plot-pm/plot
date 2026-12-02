@@ -15,6 +15,7 @@ import {
   BRANCH_RE,
   DISPATCH_CALLER_ENV,
   dispatchHome,
+  refusalDryRunLine,
   refusalReleaseReport,
   releaseRefusedSlice,
   SLUG_RE,
@@ -60,6 +61,15 @@ import {
  * (see {@link releaseRefusedSlice}), then prints the hand-over line and the
  * in-flight report. `PLOT_UNATTENDED=1` and `PLOT_DISPATCH_CALLER=fleetd` keep
  * the line and say so.
+ *
+ * ```
+ * node plot-dispatch-command.mjs --refusal <slug> <branch> <line>
+ * ```
+ *
+ * `plot-dispatch.sh --dry-run` runs this mode for each branch it would
+ * dispatch. It reads the branch's refused-slice line and prints `<line>`, with
+ * the hold and the release sentence where the record holds one (see
+ * {@link refusalDryRunLine}). It writes nothing.
  *
  * Not listed in the controller gate's `GATED` set: this command is the caller
  * that gate admits, and it writes the receipt itself.
@@ -260,6 +270,39 @@ export const runHandOver = async (
   return 0;
 };
 
+/** The flag that selects {@link runRefusal}. */
+export const REFUSAL = '--refusal';
+
+/**
+ * Prints a dry run's line for one branch, with its refused-slice hold where
+ * the record holds one. Reads the record and writes nothing.
+ *
+ * A record that cannot be read prints `<line>` alone.
+ *
+ * @param argv - `<slug> <branch> <line>`.
+ * @param cwd - where the command runs; the record is found from it.
+ * @param record - the refused-slice record; the file adapter over the repository where absent.
+ * @param write - where the line goes.
+ * @param warn - where a usage error goes.
+ * @returns 0 once the line is printed, 2 for bad arguments.
+ */
+export const runRefusal = async (
+  argv: readonly string[],
+  cwd: string,
+  record?: RefusedSliceRecord,
+  write: Printer = (s) => process.stdout.write(s),
+  warn: Printer = (s) => process.stderr.write(s),
+): Promise<number> => {
+  const [slug, branch, line, ...extra] = argv;
+  if (slug === undefined || branch === undefined || line === undefined || extra.length > 0 || !SLUG_RE.test(slug) || !BRANCH_RE.test(branch)) {
+    warn(`plot-dispatch-command: usage: plot-dispatch-command.mjs ${REFUSAL} <plan-slug> <branch> <line>\n`);
+    return 2;
+  }
+  const read = await (record ?? refusedSlicesFile({ cwd })).refusal(branch);
+  write(`${refusalDryRunLine(line, slug, branch, read)}\n`);
+  return 0;
+};
+
 /** The flag that makes the command wait for the implement; the detached process runs with it. */
 const FOREGROUND = '--foreground';
 
@@ -353,6 +396,8 @@ if (
       ? await run(rest, process.cwd(), scriptDir)
       : first === HAND_OVER
         ? await runHandOver(rest, process.cwd())
-        : await runDetached(process.argv.slice(2), process.cwd(), scriptDir),
+        : first === REFUSAL
+          ? await runRefusal(rest, process.cwd())
+          : await runDetached(process.argv.slice(2), process.cwd(), scriptDir),
   );
 }

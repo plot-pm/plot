@@ -471,10 +471,10 @@ describe('where a tick’s report goes', () => {
     );
     const text = out.join('');
     expect(text).toContain('held on refused (1):');
-    expect(text).toContain('    bug/x — refused by sess-1: the desk reset was refused (2026-10-18T10:00:00.000Z)\n');
+    expect(text).toContain('    bug/x — refused by sess-1: the desk reset was refused (2026-10-18T10:00:00.000Z); a dispatch of this slice releases it: plot-dispatch-command.mjs <plan-slug> --branch bug/x\n');
   });
 
-  it('prints a refused hold with no recorded reason as the branch alone', () => {
+  it('prints a refused hold with no recorded reason as refused, with the release sentence', () => {
     const out: string[] = [];
     reportTick(
       heldReport([
@@ -485,7 +485,11 @@ describe('where a tick’s report goes', () => {
       () => {},
     );
     const text = out.join('');
-    expect(text).toContain('held on refused (2):\n    bug/old\n    bug/oldest\n');
+    expect(text).toContain(
+      'held on refused (2):\n'
+        + '    bug/old — refused; a dispatch of this slice releases it: plot-dispatch-command.mjs <plan-slug> --branch bug/old\n'
+        + '    bug/oldest — refused; a dispatch of this slice releases it: plot-dispatch-command.mjs <plan-slug> --branch bug/oldest\n',
+    );
     expect(text).not.toContain('undefined');
   });
 
@@ -501,7 +505,7 @@ describe('where a tick’s report goes', () => {
     );
     const text = out.join('');
     expect(text).toContain('held on no-brief (1):\n    bug/a\n');
-    expect(text).toContain('held on refused (1):\n    bug/b — refused by s: r\n');
+    expect(text).toContain('held on refused (1):\n    bug/b — refused by s: r; a dispatch of this slice releases it: plot-dispatch-command.mjs <plan-slug> --branch bug/b\n');
     expect(text.indexOf('held on refused')).toBeLessThan(text.indexOf('held on no-brief'));
   });
 
