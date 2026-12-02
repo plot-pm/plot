@@ -375,8 +375,9 @@ not a payment. The gate stores no number and has no override.
 
 ### Bookkeeping
 
-<The `→ #<number>` duty below, plus: push the first real commit as soon as
-it exists.>
+<Open the PR with `plot-open-pr.sh`, which records `→ #<number>` in the plan
+(see below) — never edit the plan by hand. Push the first real commit as soon
+as it exists.>
 
 ### Scope guard
 
@@ -413,10 +414,15 @@ opened that way because no command offered it, and each took its title from
 the last commit subject; the sprint before, fifteen branches carried finished
 work nobody could see because no PR was raised at all.
 
-**When the PR is created, append `→ #<number>`** (from another repo:
-`→ <owner>/<repo>#<number>`) to this branch's line in the plan's
-`## Slices` section — `/plot-deliver` back-fills missed ones via the
-host adapter, but written-at-creation keeps the plan current. Where a
+**The opener records the PR in the plan.** Once the PR exists,
+`plot-open-pr.sh` runs `plot-record-pr.sh`, which appends `→ #<number>`
+(`→ <owner>/<repo>#<number>` where `Plan source` names a planning
+repository) to this branch's line in the plan's `## Slices` section, and
+commits and pushes it from a disposable worktree cut from the plan's base. A
+worker never edits the plan on its own branch: that edit reaches the plan's
+base only when the PR merges. A refused record prints its reason and the
+opener still exits 0; `/plot-deliver` back-fills a missed record via the host
+adapter. Where a
 project board is configured, the same moment sets the new PR to "Ready"
 (step 5) — it is the only point at which the PR both exists and has not
 yet been worked on.
@@ -467,7 +473,7 @@ started branch's PR to "Ready" once it exists:
 
 At this point the PR usually does not exist yet — the implementing session
 opens it with `plot-open-pr.sh` (step 4). The hand-off brief carries this as
-bookkeeping alongside the `→ #<number>` annotation, so the status is set when
+bookkeeping beside the opener's `→ #<number>` record, so the status is set when
 the PR appears rather than guessed here. Skip if no project board is
 configured.
 

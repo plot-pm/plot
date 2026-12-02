@@ -116,20 +116,7 @@ brief_file=".plot/briefs/${brief}.md"
 pr_list='[]'
 pr_rows=$(bash "$script_dir/plot-host.sh" pr-list --state all --limit 200 2>/dev/null) || pr_rows=""
 if [ -n "$pr_rows" ]; then
-  pr_list=$(printf '%s\n' "$pr_rows" | PLOT_BRANCH="$branch" node -e '
-    let s = "";
-    process.stdin.on("data", (d) => (s += d)).on("end", () => {
-      const want = process.env.PLOT_BRANCH;
-      const rows = [];
-      for (const line of s.split("\n")) {
-        if (!line.trim().startsWith("{")) continue;
-        let row;
-        try { row = JSON.parse(line); } catch { continue; }
-        if (row.head === want) rows.push({ number: row.number, state: row.state });
-      }
-      process.stdout.write(JSON.stringify(rows));
-    });
-  ' 2>/dev/null) || pr_list='[]'
+  pr_list=$(printf '%s\n' "$pr_rows" | PLOT_BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const rows=[];for(const l of s.split("\n")){if(!l.trim().startsWith("{"))continue;try{const r=JSON.parse(l);if(r.head===process.env.PLOT_BRANCH)rows.push({number:r.number,state:r.state})}catch{}}process.stdout.write(JSON.stringify(rows))})' 2>/dev/null) || pr_list='[]'
 fi
 [ -n "$pr_list" ] || pr_list='[]'
 
@@ -218,20 +205,16 @@ if [ "$rc" != 0 ]; then
   exit 1
 fi
 
-title=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).title))')
-body=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).body))')
-notice=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).notice))')
-closed_prs=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write((JSON.parse(s).closedPrs||[]).map(n=>"#"+n).join(", ")))')
-
-# The notice goes to the operator too, not only into the body: a person running
-# this reads their terminal, and the branch they just opened a PR for may be one
-# they meant to finish first.
-[ "$notice" = "marker-only" ] && echo "plot-open-pr: '$branch' carries no implementation outside a PLOT-BLOCKED marker — the PR says so." >&2
-
-# A CLOSED PR CARRIED THIS BRANCH AND CARRIES IT NO LONGER. The body says so for
-# a later reader; the terminal says so for the person running this, who is the
-# one who can tell an abandoned review from a mistaken close.
-[ -n "$closed_prs" ] && echo "plot-open-pr: '$branch' had $closed_prs closed unmerged — opening a new PR" >&2
+# ONE READING OF THE ANSWER. The node call prints the two notices to the
+# operator and the title and body as quoted shell assignments for `eval`.
+#
+# The marker notice goes to the operator too, not only into the body: a person
+# running this reads their terminal, and the branch they just opened a PR for
+# may be one they meant to finish first. A CLOSED PR CARRIED THIS BRANCH AND
+# CARRIES IT NO LONGER: the body says so for a later reader; the terminal says
+# so for the person running this, who is the one who can tell an abandoned
+# review from a mistaken close.
+eval "$(printf '%s' "$answer" | PLOT_BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s),b=process.env.PLOT_BRANCH,q=v=>"\x27"+String(v).replace(/\x27/g,"\x27\\\x27\x27")+"\x27",c=(a.closedPrs||[]).map(n=>"#"+n).join(", ");if(a.notice==="marker-only")process.stderr.write(`plot-open-pr: \x27${b}\x27 carries no implementation outside a PLOT-BLOCKED marker — the PR says so.\n`);if(c)process.stderr.write(`plot-open-pr: \x27${b}\x27 had ${c} closed unmerged — opening a new PR\n`);process.stdout.write(`title=${q(a.title)}\nbody=${q(a.body)}\n`)})')"
 
 if [ "$dry_run" = 1 ]; then
   printf '%s\n' "$answer"
@@ -242,4 +225,15 @@ fi
 # host CLI. Nothing is composed here: the title and body are what came back.
 args=(pr-create --title "$title" --body "$body" --base "$base" --head "$branch")
 [ "$draft" = 1 ] && args+=(--draft)
-bash "$script_dir/plot-host.sh" "${args[@]}"
+url=$(bash "$script_dir/plot-host.sh" "${args[@]}") || exit
+printf '%s\n' "$url"
+
+# THE OPENER RECORDS THE PR IN ITS PLAN, through the same entry
+# `plot-record-pr.sh` runs: one disposable worktree cut from the plan's base, or
+# the planning clone where `Plan source` is declared. The number is the URL's
+# trailing integer; a URL without one records nothing, and no `pr-list` guesses
+# it. A refused record prints its reason and still exits 0: the PR is the
+# deliverable, a retry would meet `pr-exists`, and `/plot-deliver` back-fills.
+pr=$(printf '%s' "$url" | grep -oE '[0-9]+$')
+[ -n "$pr" ] || { echo "plot-open-pr: pr-create printed no PR number — the plan records nothing" >&2; exit 0; }
+node "$script_dir/board/plot-record-pr.mjs" "$branch" "$pr" >&2 || echo "plot-open-pr: PR #$pr is open and its plan does not record it" >&2

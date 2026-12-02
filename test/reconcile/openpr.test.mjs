@@ -430,3 +430,65 @@ test('open-pr: reaches the host only through the adapter', () => {
   assert.match(calls(), /gh api -X POST repos\/\S+\/pulls/, 'and the adapter must have made the call, over REST');
   assert.doesNotMatch(calls(), /gh pr create/, '`gh pr create` spends GraphQL and must never run');
 });
+
+// --- the opener records the PR in its plan (#3836) ----------------------------
+
+const PLAN_FILE = 'docs/plans/2026-09-09-a-plan-with-waves.md';
+
+/** The plan as origin's default branch holds it, read from the bare repository. */
+const originPlan = () => git(origin, 'show', `main:${PLAN_FILE}`);
+
+test('open-pr: the opener records the PR on origin/main and leaves the slice branch alone', () => {
+  makeRepo();
+  const tip = git(repo, 'rev-parse', 'feature/alpha').trim();
+  run([]);
+
+  assert.ok(created(), `nothing was opened:\n${calls()}`);
+  // A hand edit on the working branch would put `→ #900` in the plan file here
+  // too; the record must reach the default branch on origin instead.
+  assert.match(originPlan(), /`feature\/alpha` — the first → #900\n/, originPlan());
+  assert.equal(git(repo, 'rev-parse', 'feature/alpha').trim(), tip, 'the slice branch must not move');
+  assert.doesNotMatch(fs.readFileSync(path.join(repo, PLAN_FILE), 'utf8'), /#900/,
+    'the working tree must not carry the record');
+});
+
+test('open-pr: a refused record prints its reason and the opener still exits 0', () => {
+  makeRepo({ branch: '' });
+  fs.writeFileSync(path.join(repo, PLAN_FILE), PLAN.replace('— the first', '— the first → #12'));
+  git(repo, 'commit', '-qam', 'plan: already recorded');
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(repo, 'checkout', '-q', '-b', 'feature/alpha');
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'src', 'alpha.ts'), 'export const a = 1;\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'alpha');
+  const before = originPlan();
+
+  const { code, err } = run([]);
+
+  assert.equal(code, 0);
+  assert.equal((calls().match(/gh api -X POST repos\/\S+\/pulls/g) || []).length, 1, 'pr-create runs once');
+  assert.match(err, /plot-record-pr: .+/, `the record's reason must reach stderr:\n${err}`);
+  assert.match(err, /PR #900 is open and its plan does not record it/, err);
+  assert.equal(originPlan(), before, 'a refused record writes nothing');
+});
+
+test('open-pr: --dry-run records nothing and leaves no worktree behind', () => {
+  makeRepo();
+  const before = git(origin, 'rev-parse', 'main').trim();
+  const worktrees = git(repo, 'worktree', 'list', '--porcelain');
+  run(['--dry-run']);
+
+  assert.equal(git(origin, 'rev-parse', 'main').trim(), before, 'origin/main must not move');
+  assert.equal(git(repo, 'worktree', 'list', '--porcelain'), worktrees, 'no worktree is left behind');
+});
+
+test('open-pr: the shipped worker prompt names no plan edit', () => {
+  // The text after the front matter is what the agent reads; the header's
+  // comment about the SDK adapter appending its protocol is not prompt text.
+  const file = fs.readFileSync(path.join(here, '..', '..', 'skills', 'plot', 'templates', 'worker-prompt.md'), 'utf8');
+  const prompt = file.replace(/^---\n[\s\S]*?\n---\n/, '');
+  assert.match(prompt, /plot-open-pr\.sh/, 'the front matter must be stripped, not the prompt');
+  assert.doesNotMatch(prompt, /plot-record-pr/, 'the opener records the PR; the prompt must not ask for a second step');
+  assert.doesNotMatch(prompt, /\bappend/i, 'the prompt must not ask a worker to append the PR number by hand');
+});
