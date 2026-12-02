@@ -3352,6 +3352,13 @@ export const AgentRowSchema = z.object({
    */
   startability: StartabilityVerdictSchema.nullable().default(null),
   /**
+   * Why this branch cannot be started here, where the pulse reads it in
+   * another repository (`foreign_repo`), as the domain's `branchForeignReason`
+   * words it: `not startable here: it lives in <owner/repo>`. Absent for a
+   * native branch and from an older server.
+   */
+  foreignReason: z.string().optional(),
+  /**
    * Why this branch cannot move, or null — a fact ADDED to the row, never a
    * replacement for one.
    *

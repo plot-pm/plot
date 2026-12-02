@@ -5,6 +5,7 @@ import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } fr
 import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.js';
 import { PlanCard } from './PlanCard.js';
 import { PlanSourceLine } from './PlanSourceLine.js';
+import { PlanningRepoRefusal } from './PlanningRepoRefusal.js';
 
 export interface SwimlanesProps {
   board: Board;
@@ -154,6 +155,7 @@ export function Swimlanes({
 
   return (
     <div className="overflow-x-auto">
+      <PlanningRepoRefusal sentence={board.planningRepoRefusal} />
       <div className="min-w-[900px]">
         <div
           className="mb-2 grid gap-3 border-b border-slate-200 pb-2 dark:border-slate-800"

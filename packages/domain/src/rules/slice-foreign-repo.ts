@@ -92,3 +92,13 @@ export const sliceForeignRepo = (line: string, thisRepo: string | null, homeRepo
  */
 export const foreignStartReason = (foreignRepo?: string | null): string =>
   `not startable here: it lives in ${foreignRepo !== undefined && foreignRepo !== null && foreignRepo !== '' ? foreignRepo : 'another repository'}`;
+
+/**
+ * Why a pulse branch cannot be started here, where it is foreign.
+ *
+ * @param branch - the pulse's branch row: its `state`, and `foreign_repo` where the pulse names one.
+ * @returns {@link foreignStartReason} for a branch whose state is `foreign` or
+ *   that names a repository, otherwise `null`: the branch is native here.
+ */
+export const branchForeignReason = (branch: { state: string; foreign_repo?: string | undefined }): string | null =>
+  branch.state === 'foreign' || branch.foreign_repo !== undefined ? foreignStartReason(branch.foreign_repo) : null;

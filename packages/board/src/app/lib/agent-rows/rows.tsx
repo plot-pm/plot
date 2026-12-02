@@ -1182,6 +1182,7 @@ export function SliceRow({
     eligible: reading.dispatch,
     unsliced: group.rows[0]?.stuck?.state === 'unsliced-wave',
     reslice,
+    ...(reading.foreignReason === undefined ? {} : { foreignReason: reading.foreignReason }),
   };
   // A HELD SLICE SPEAKS FIRST, ahead of the sole row and the grouped count: its
   // branches all wait on an open `waits:`, so neither a count nor a verdict
@@ -1221,7 +1222,7 @@ export function SliceRow({
     // `work landed` over five live `blocked` slices that had never been touched.
     // A grouped slice with an unrecognised word is exactly the slice the verdict
     // describes, so it derives the same value a single-branch slice does.
-    reading.held ? reading.note
+    reading.held || reading.foreignReason !== undefined ? reading.note
       : soleRow ? soleNote
       : (groupedCount !== undefined
         ? groupedNote(groupedWord, sliceDissent(group.rows))
@@ -2338,6 +2339,17 @@ export function Row({
             >
               <span className="shrink-0 font-medium text-slate-600 dark:text-slate-300">deferred</span>
               <span className="min-w-0 max-sm:whitespace-normal">{row.deferredReason}</span>
+            </span>
+          )}
+          {row.foreignReason && (
+            <span
+              role="gridcell"
+              data-foreign-reason
+              className="flex w-full items-baseline gap-x-2 text-xs text-slate-500 sm:col-start-3 sm:col-end-[-1] dark:text-slate-400"
+              title={row.foreignReason}
+            >
+              <span className="shrink-0 font-medium text-slate-600 dark:text-slate-300">foreign</span>
+              <span className="min-w-0 max-sm:whitespace-normal">{row.foreignReason}</span>
             </span>
           )}
           {/* WHAT STANDS BETWEEN THIS ROW AND A WORKER — the brief, named where

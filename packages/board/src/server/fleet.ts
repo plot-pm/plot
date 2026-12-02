@@ -4540,6 +4540,7 @@ import {
   type PhaseMap,
 } from '@plot-pm/domain';
 import { planStateOf } from '@plot-pm/domain/entities/plan';
+import { branchForeignReason } from '@plot-pm/domain/rules/slice-foreign-repo';
 
 /** A plan's `State:` word as `AgentRow.planState`: the domain's reading, with an absent word and `none` as null. */
 const planStateOrNull = (wire: string | undefined): AgentRow['planState'] => {
@@ -7602,6 +7603,7 @@ export function rowsFromPulse(
         // whether the brief is there.
         const briefReadingState = repoRoot ? briefState(repoRoot, b.branch) : 'unknown';
         const rowStartability = startabilityVerdict(b.state, plan.phase, wave.verdict, briefReadingState);
+        const foreignReason = branchForeignReason(b);
         rows.push({
           repo,
           // WHAT THIS ROW IS — decided here, where the branch name, the PR and
@@ -7833,6 +7835,8 @@ export function rowsFromPulse(
           //
           // `brief` is computed a few lines above — the fact this field completes.
           startability: group === 'working' && unworkedStartability ? unworkedStartability : rowStartability,
+          // A FOREIGN BRANCH says where it lives, in the domain's words; a native one carries no field.
+          ...(foreignReason === null ? {} : { foreignReason }),
           // WHETHER IT CAN MOVE — a fact ADDED beside the group, never folded
           // into it. `classify` above answered what this branch IS; nothing it
           // can say means *this cannot advance without someone doing

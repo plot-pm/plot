@@ -13,7 +13,7 @@ import {
 } from '../entities/machine.js';
 import { ceilingFor } from './fleet-size.js';
 import { sliceHold, startabilityVerdict } from './verdict.js';
-import { foreignStartReason } from './slice-foreign-repo.js';
+import { branchForeignReason } from './slice-foreign-repo.js';
 
 /**
  * The planners behind auto-dispatch: which plans to fan out on a pulse, and how
@@ -751,9 +751,8 @@ export const dispatchReadingFor = (
   if (slice === undefined || found === undefined) return refuse('branch-not-in-plan', `${branch} is not a branch of plan ${slug}`);
   // A FOREIGN BRANCH IS REFUSED IN EVERY STATE: its own host may read it
   // `merged` or `unknown`, and neither makes it work for this repository.
-  if (found.state === 'foreign' || found.foreign_repo !== undefined) {
-    return refuse('branch-foreign', `${branch} is ${foreignStartReason(found.foreign_repo)}`);
-  }
+  const foreign = branchForeignReason(found);
+  if (foreign !== null) return refuse('branch-foreign', `${branch} is ${foreign}`);
   const why = slice.verdict === 'eligible' ? branchHold(found) : `its slice "${slice.name}" is ${slice.verdict}`;
   if (why !== null) return refuse('branch-not-startable', `${branch} is not startable: ${why}`);
   return { kind: 'branch', branch };

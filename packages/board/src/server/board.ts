@@ -2889,7 +2889,7 @@ const withPlanningClone = async (
   if (clone.kind === 'own') return { reads, refusal: null };
   const read = clone.kind === 'source' ? await readPlanningClonePlans(clone) : null;
   if (clone.kind === 'unknown' || read === null || !read.ok) {
-    const refusal = clone.kind === 'unknown' ? clone.sentence : `the plans of ${clone.repo} could not be read from ${clone.root}`;
+    const refusal = clone.kind === 'unknown' ? clone.sentence : `Plan source ${clone.root} holds plans of ${clone.repo} that could not be read`;
     return {
       reads: {
         ...reads,

@@ -7,6 +7,7 @@ import { COLUMN_STEP, pageColumn, showNext, type ColumnPage } from '../lib/colum
 import { ColumnPager } from './ColumnPager.js';
 import { PlanCard } from './PlanCard.js';
 import { PlanSourceLine } from './PlanSourceLine.js';
+import { PlanningRepoRefusal } from './PlanningRepoRefusal.js';
 
 /**
  * How many cards a column shows before it offers the rest behind a control.
@@ -157,6 +158,7 @@ export function BoardView({
 
   return (
     <>
+    <PlanningRepoRefusal sentence={board.planningRepoRefusal} />
     {board.phaseMapRefusal && (
       <p
         role="alert"

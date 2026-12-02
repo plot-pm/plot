@@ -14,14 +14,18 @@ export interface SliceRowReading {
   tone: WaitingOn | null;
   /** Whether the row offers a dispatch. */
   dispatch: boolean;
+  /** Why the slice does not start here, where every branch row carries the domain's foreign reason; absent otherwise. */
+  foreignReason?: string;
 }
 
 /**
  * Reads a slice row's word, note, tone and dispatch gate from its verdict and
  * branch rows.
  *
- * A held slice reads `waiting` with the held branches' notes joined by `; `.
- * Any other slice speaks its verdict.
+ * A slice whose every branch row carries a `foreignReason` reads `foreign`,
+ * with that reason as its note, and offers no dispatch. A held slice reads
+ * `waiting` with the held branches' notes joined by `; `. Any other slice
+ * speaks its verdict.
  *
  * @param verdict - the slice's verdict, as the scan reports it.
  * @param rows - the slice's branch rows; `state` and `startability` feed {@link sliceHold}.
@@ -29,8 +33,13 @@ export interface SliceRowReading {
  */
 export const sliceRowReading = (
   verdict: SliceVerdict | null,
-  rows: readonly Pick<AgentRow, 'branch' | 'state' | 'startability' | 'note'>[],
+  rows: readonly (Pick<AgentRow, 'branch' | 'state' | 'startability' | 'note'> & Partial<Pick<AgentRow, 'foreignReason'>>)[],
 ): SliceRowReading => {
+  const foreign = rows.map((r) => r.foreignReason ?? '');
+  if (foreign.length > 0 && foreign.every((r) => r !== '')) {
+    const reason = [...new Set(foreign)].join('; ');
+    return { held: false, word: 'foreign', note: reason, tone: null, dispatch: false, foreignReason: reason };
+  }
   const hold = sliceHold(
     verdict ?? '',
     rows.map((r) => ({ branch: r.branch, state: r.state, startability: r.startability })),

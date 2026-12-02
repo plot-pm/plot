@@ -193,6 +193,8 @@ export interface BranchMenuFacts {
   releaseClaim: boolean;
   /** `isStartable(row)`. */
   startable: boolean;
+  /** `row.foreignReason`: why a branch of another repository does not start here; absent or `null` for a branch of this repository. */
+  foreignReason?: string | null;
   /** `row.stuck.state === 'conflict'`. */
   conflict: boolean;
   /** `needsBrief(row)`. */
@@ -222,6 +224,8 @@ export interface SliceMenuFacts {
   eligible: boolean;
   /** Whether the board reports the slice `unsliced-wave`. */
   unsliced: boolean;
+  /** Why the slice's branches do not start here, as the domain words it; absent or `null` where they live in this repository. */
+  foreignReason?: string | null;
   dispatch?: DispatchInfo;
   reslice?: DispatchInfo;
   /** The facts of the slice's one branch; `null` where the slice holds several or none. */
@@ -371,12 +375,14 @@ const branchHead = (f: SliceMenuFacts['branch']): RowMenuItem[] => {
 
 const branchItems = (f: BranchMenuFacts): RowMenuItem[] => [
   ...branchHead(f),
-  item('start-work', 'Start work', firstReason(!f.startable && 'the branch is not startable', startReason(f.card, f.dispatch))),
+  item('start-work', 'Start work', firstReason(f.foreignReason, !f.startable && 'the branch is not startable', startReason(f.card, f.dispatch))),
   ...branchTail(f, f.card, f.implement, f.dispatch),
 ];
 
 const sliceItems = (f: SliceMenuFacts): RowMenuItem[] => [
-  item('start-work', 'Start work', firstReason(!f.eligible && 'the slice is not eligible to start', startReason(f.card, f.dispatch))),
+  item('start-work', 'Start work', firstReason(
+    f.foreignReason, f.branch?.foreignReason, !f.eligible && 'the slice is not eligible to start', startReason(f.card, f.dispatch),
+  )),
   item('reslice', 'Slice this plan', firstReason(!f.unsliced && 'the slice holds one branch', bindingReason(f.reslice, 'reslice')),
       resliceConfirm(f.slug)),
   ...branchHead(f.branch),
