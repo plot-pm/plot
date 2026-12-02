@@ -275,27 +275,56 @@ describe('the Spike approved gate', () => {
     expect(text).not.toContain('--spike <slug>');
   });
 
+  const mp = (text: string, base: string = plan('')) => ({ text, base, contained: true });
+
   it('passes a merge whose staged record equals another parent that already passed the gate', () => {
     expect(
-      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [plan('d, w, c')]),
+      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [mp(plan('d, w, c'))]),
     ).toBeNull();
   });
 
   it('matches any one of several other parents, not only the first', () => {
     expect(
-      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [plan('a, b, c'), plan('d, w, c')]),
+      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [mp(plan('a, b, c')), mp(plan('d, w, c'))]),
     ).toBeNull();
   });
 
   it('keeps requiring a receipt when the staged record matches no other parent', () => {
     expect(
-      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [plan('a, b, c')]),
+      spikeTransitionOf(path, 'plan', plan(''), plan('d, w, c'), null, [mp(plan('a, b, c'))]),
+    ).toMatchObject({ before: '', after: 'd, w, c' });
+  });
+
+  it('refuses a merge whose staged record equals the other parent when the merge base differs from HEAD', () => {
+    expect(
+      spikeTransitionOf(path, 'plan', plan('a, b, c'), plan('d, w, c'), null, [mp(plan('d, w, c'), plan('d, w, c'))]),
+    ).toMatchObject({ before: 'a, b, c', after: 'd, w, c' });
+  });
+
+  it('passes a merge that brings a new plan the other parent added with the record', () => {
+    const added = plan('d, w, c');
+    expect(spikeTransitionOf(path, 'plan', null, added, null, [mp(added, '')])).toBeNull();
+    const version = (text: string) => ({ text, link: false });
+    const reading = {
+      path,
+      kind: 'plan' as const,
+      head: null,
+      committed: version(added),
+      otherParents: [{ version: version(added), base: version(''), contained: true }],
+    };
+    expect(stateTransitionsOf([reading], 'docs/plans/', 'docs/sprints/')).toEqual([]);
+  });
+
+  it('refuses a merge that brings a new plan with the record when the merge base cannot be read', () => {
+    const added = plan('d, w, c');
+    expect(
+      spikeTransitionOf(path, 'plan', null, added, null, [{ text: added, base: null, contained: true }]),
     ).toMatchObject({ before: '', after: 'd, w, c' });
   });
 
   it('never clears a removal via the merge-equality bypass', () => {
     const noRecord = plan('');
-    expect(spikeTransitionOf(path, 'plan', plan('d, w, c'), noRecord, null, [noRecord])).toMatchObject({
+    expect(spikeTransitionOf(path, 'plan', plan('d, w, c'), noRecord, null, [mp(noRecord, plan('d, w, c'))])).toMatchObject({
       before: 'd, w, c',
       after: '',
     });

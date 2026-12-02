@@ -383,8 +383,49 @@ const stateGate: Gate = {
       // the commit that completes it, so a plain commit reads no other parents.
       const mergeParents = await refs.mergeParents();
       const otherParentShas = mergeParents.ok ? mergeParents.value : [];
+      // A merge parent proves provenance only where `origin/<main>` contains
+      // it (`no` and `unknown` count it out) and only against its merge base
+      // with `HEAD`, which tells whose move a change is. A plain commit reads
+      // neither.
+      let provenance: readonly { sha: string; base: string | null; contained: boolean }[] = [];
+      if (otherParentShas.length > 0) {
+        const stateMainRead = await scripts.config('Main branch', '');
+        let stateMain = stateMainRead.ok ? stateMainRead.value.trim() : '';
+        if (stateMain === '') {
+          const head = await refs.defaultBranch();
+          stateMain = head.ok && head.value.trim() !== '' ? head.value.trim() : 'main';
+        }
+        provenance = await Promise.all(
+          otherParentShas.map(async (sha) => {
+            const [containment, base] = await Promise.all([
+              refs.contains(sha, `origin/${stateMain}`),
+              refs.mergeBase('HEAD', sha),
+            ]);
+            return {
+              sha,
+              base: base.ok && base.value.trim() !== '' ? base.value.trim() : null,
+              contained: containment.ok && containment.value === 'yes',
+            };
+          }),
+        );
+      }
+      // A merge base that holds no such path reads as an empty text, so a file
+      // the other side added counts against `HEAD`'s side holding none; only a
+      // merge base that cannot be read reads as `null`.
+      const baseVersionAt = async (ref: string, path: string) => {
+        const version = await versionAt(ref, path);
+        if (version !== null) return version;
+        const blobs = await atRoot.listBlobs(ref, path);
+        return blobs.ok && !blobs.value.some((blob) => blob.path === path) ? { text: '', link: false } : null;
+      };
       const otherParentsOf = async (path: string) =>
-        Promise.all(otherParentShas.map((sha) => versionAt(sha, path)));
+        Promise.all(
+          provenance.map(async ({ sha, base, contained }) => ({
+            version: await versionAt(sha, path),
+            base: base === null ? null : await baseVersionAt(base, path),
+            contained,
+          })),
+        );
       const indexModes = new Map(staged.value.map((entry) => [entry.path, entry.indexMode]));
       const readings = [];
       for (const { path, carries } of carried) {

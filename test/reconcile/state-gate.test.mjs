@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -694,13 +694,18 @@ test('state gate: removing a Spike approved record is refused and no command own
 //
 // `mergeFixture` returns the merge left staged, not yet committed — the same
 // state the gate's PreToolUse hook always sees before `git commit` runs.
-function mergeFixture({ path: rel, base, ours, theirs, receiptForTheirs }) {
+// `origin` names what `refs/remotes/origin/main` points at: `side` (the
+// default) makes the other parent one `origin/main` contains, `base` makes it
+// one it does not (`no`), and `none` leaves the ref absent (`unknown`).
+function mergeFixture({ path: rel, base, ours, theirs, receiptForTheirs, origin = 'side' }) {
   const dir = repo({ committed: { [rel]: base } });
   const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  if (origin === 'base') sh('git update-ref refs/remotes/origin/main HEAD');
   sh('git checkout -qb side');
   writeFileSync(path.join(dir, rel), theirs);
   if (receiptForTheirs !== undefined) recordReceipt(dir, rel, receiptForTheirs);
   sh('git add -A && git commit -qm side --no-verify');
+  if (origin === 'side') sh('git update-ref refs/remotes/origin/main side');
   sh('git checkout -q main');
   if (ours !== undefined && ours !== base) {
     writeFileSync(path.join(dir, rel), ours);
@@ -808,12 +813,103 @@ test('state gate: an octopus merge matching only the second other parent still p
   writeFileSync(path.join(dir, rel), plan('Delivered'));
   sh('git add -A && git commit -qm side-b --no-verify');
 
+  sh('git update-ref refs/remotes/origin/main side-b');
   sh('git checkout -q main');
   sh('git merge --no-commit --no-ff side-a side-b');
   const mergeHead = readFileSync(path.join(dir, '.git', 'MERGE_HEAD'), 'utf8').trim().split('\n');
   assert.equal(mergeHead.length, 2, 'both other parents must be present for this to be an octopus case');
   const r = run(dir);
   assert.equal(r.status, 0, `the second parent's matching text must still clear it (stderr: ${r.stderr})`);
+});
+
+// A plan `origin/main` added with its spike record after the desk branched off
+// is missing at the merge base. A missing file holds no record, which equals
+// `HEAD`'s side, so the merge carries main's record with no receipt.
+const newPlanFromMain = ({ origin }) => {
+  const dir = repo({ committed: { 'README.md': 'base\n' } });
+  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  sh('git checkout -qb side');
+  mkdirSync(path.join(dir, 'docs/plans'), { recursive: true });
+  writeFileSync(path.join(dir, SPIKE_PATH), spikePlan('Design', SPIKE_RECORD));
+  sh('git add -A && git commit -qm side --no-verify');
+  sh(`git update-ref refs/remotes/origin/main ${origin === 'side' ? 'side' : 'main'}`);
+  sh('git checkout -q main');
+  writeFileSync(path.join(dir, 'README.md'), 'desk\n');
+  sh('git add -A && git commit -qm ours --no-verify');
+  sh('git merge --no-commit --no-ff side');
+  return dir;
+};
+
+test('state gate: a merge bringing a new spike-approved plan from origin/main passes', () => {
+  const r = run(newPlanFromMain({ origin: 'side' }));
+  assert.equal(r.status, 0, `a file missing at the merge base holds no record (stderr: ${r.stderr})`);
+});
+
+test('state gate: a merge bringing a new spike-approved plan origin/main does not contain is refused', () => {
+  const r = run(newPlanFromMain({ origin: 'base' }));
+  assert.equal(r.status, 2, `an uncontained parent proves nothing (stderr: ${r.stderr})`);
+});
+
+// Issues #2582 and #2601: equality with a parent is not provenance. The merge
+// base tells whose move a change is, and only a parent `origin/main` contains
+// has passed the gate.
+test('state gate: checkout --theirs of an Approved main onto a Delivered desk is refused', () => {
+  const rel = 'docs/plans/2026-01-01-x.md';
+  // Both sides edit the notes, so the path conflicts and `--theirs` takes
+  // the other parent's whole text, State line included.
+  const notes = (who) => `\n## Notes\n\n${who} wrote this\n`;
+  const dir = mergeFixture({
+    path: rel,
+    base: plan('Approved') + notes('nobody'),
+    ours: plan('Delivered') + notes('the desk'),
+    theirs: plan('Approved') + notes('main'),
+  });
+  execSync(`git checkout --theirs -- ${rel} && git add -A`, { cwd: dir, stdio: 'pipe' });
+  assert.equal(readFileSync(path.join(dir, rel), 'utf8'), plan('Approved') + notes('main'), 'the staged text equals the other parent');
+  const r = run(dir);
+  assert.equal(r.status, 2, `HEAD's own backward move needs a receipt (stderr: ${r.stderr})`);
+  assert.match(r.stderr, /Delivered -> Approved/);
+});
+
+test('state gate: a merge whose matching parent origin/main does not contain is refused', () => {
+  const dir = mergeFixture({
+    path: 'docs/plans/2026-01-01-x.md',
+    base: plan('Approved'),
+    theirs: plan('Delivered'),
+    origin: 'base',
+  });
+  const r = run(dir);
+  assert.equal(r.status, 2, `a parent outside origin/main proves nothing (stderr: ${r.stderr})`);
+  assert.match(r.stderr, /Approved -> Delivered/);
+});
+
+test('state gate: a merge whose parent containment cannot be read is refused', () => {
+  const dir = mergeFixture({
+    path: 'docs/plans/2026-01-01-x.md',
+    base: plan('Approved'),
+    theirs: plan('Delivered'),
+    origin: 'none',
+  });
+  const r = run(dir);
+  assert.equal(r.status, 2, `unknown containment counts the parent out (stderr: ${r.stderr})`);
+});
+
+test('state gate: a merge equal to HEAD only is no transition and spends no receipt', () => {
+  const rel = 'docs/plans/2026-01-01-x.md';
+  const notes = (who) => `\n## Notes\n\n${who} wrote this\n`;
+  const dir = mergeFixture({
+    path: rel,
+    base: plan('Approved') + notes('nobody'),
+    ours: plan('Delivered') + notes('the desk'),
+    theirs: plan('Approved') + notes('main'),
+  });
+  execSync(`git checkout --ours -- ${rel} && git add -A`, { cwd: dir, stdio: 'pipe' });
+  assert.equal(readFileSync(path.join(dir, rel), 'utf8'), plan('Delivered') + notes('the desk'), 'the staged text equals HEAD');
+  recordReceipt(dir, rel, 'Delivered');
+  const receipts = path.join(dir, '.plot', 'state', 'state-receipts');
+  const held = readdirSync(receipts).length;
+  assert.equal(run(dir).status, 0, 'no transition against HEAD');
+  assert.equal(readdirSync(receipts).length, held, 'the receipt was not spent');
 });
 
 test('state gate: a plain non-merge commit reads no other parents and keeps requiring a receipt', () => {
