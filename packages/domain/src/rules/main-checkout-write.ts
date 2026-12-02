@@ -8,6 +8,7 @@
  * the environment. The caller decides whether a directory is a linked worktree.
  */
 import { programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.js';
+import { readShell } from './shell-reading.js';
 import { SPAWN_CONTRACT, type SpawnContractReading } from './spawn-contract.js';
 
 /**
@@ -201,40 +202,122 @@ const writeDirOf = (
 };
 
 /**
- * `command` with the body of every unquoted heredoc (`<<EOF`, `<<-EOF`,
- * `<<'EOF'`, `<<"EOF"`) blanked out, so a git call written there is not read
- * as a command. The opener line and the delimiter line that ends it are kept;
- * only the lines between become empty. A `<<-` opener allows the delimiter
- * line to carry leading tabs or spaces.
+ * `text` with every character outside a command substitution replaced by a
+ * space, new lines kept. A substitution is `$( … )`, matched with its nested
+ * parentheses and with quotes inside it skipped, or a backtick pair. A
+ * backslash before `$`, a backtick or a backslash escapes it, as bash reads an
+ * unquoted heredoc body. A substitution with no close keeps the rest of `text`.
  *
- * @param command - the command line.
- * @returns `command` with each heredoc body replaced by blank lines.
+ * @param text - the body of an unquoted heredoc.
+ * @returns `text` with the same length, holding only its substitutions.
  */
-const withoutHeredocBodies = (command: string): string => {
-  const lines = command.split('\n');
-  const out: string[] = [];
+const onlySubstitutions = (text: string): string => {
+  const out: string[] = text.split('').map((char) => (char === '\n' ? '\n' : ' '));
+  const keep = (start: number, end: number): void => {
+    for (let k = start; k < end; k += 1) out[k] = text[k];
+  };
   let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    out.push(line);
-    const opener = line.match(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/);
-    i += 1;
-    if (!opener) continue;
-    const indented = line.includes('<<-');
-    const delimiter = opener[2];
-    while (i < lines.length) {
-      const body = lines[i];
-      const read = indented ? body.replace(/^[\t ]+/, '') : body;
-      if (read === delimiter) {
-        out.push(body);
-        i += 1;
-        break;
+  while (i < text.length) {
+    const char = text[i];
+    if (char === '\\') {
+      i += 2;
+    } else if (char === '`') {
+      let end = i + 1;
+      while (end < text.length && text[end] !== '`') end += text[end] === '\\' ? 2 : 1;
+      end = Math.min(end + 1, text.length);
+      keep(i, end);
+      i = end;
+    } else if (char === '$' && text[i + 1] === '(') {
+      let end = i + 2;
+      let depth = 1;
+      while (end < text.length && depth > 0) {
+        const at = text[end];
+        if (at === '\\') end += 1;
+        else if (at === "'" || at === '"') {
+          const close = text.indexOf(at, end + 1);
+          end = close === -1 ? text.length - 1 : close;
+        } else if (at === '(') depth += 1;
+        else if (at === ')') depth -= 1;
+        end += 1;
       }
-      out.push('');
+      end = Math.min(end, text.length);
+      keep(i, end);
+      i = end;
+    } else {
       i += 1;
     }
   }
-  return out.join('\n');
+  return out.join('');
+};
+
+/**
+ * The heredoc bodies of `command`, found line by line where {@link readShell}
+ * cannot read the command. A `<<` or `<<-` operator, never a `<<<`
+ * here-string, opens a body on the next line; the first line equal to the
+ * delimiter ends it. A `<<-` opener allows the delimiter line to carry
+ * leading tabs or spaces. A body with no terminator runs to the end.
+ *
+ * @param command - the command line.
+ * @returns the `[start, end)` offsets of each body.
+ */
+const heredocBodiesByLine = (command: string): readonly (readonly [number, number])[] => {
+  const lines = command.split('\n');
+  const spans: (readonly [number, number])[] = [];
+  let offset = 0;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    offset += line.length + 1;
+    i += 1;
+    const opener = line.match(/(?<!<)<<(-?)(?!<)\s*\\?(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/);
+    if (!opener) continue;
+    const indented = opener[1] === '-';
+    const start = Math.min(offset, command.length);
+    let end = command.length;
+    while (i < lines.length) {
+      const body = lines[i];
+      if ((indented ? body.replace(/^[\t ]+/, '') : body) === opener[3]) {
+        end = offset;
+        offset += body.length + 1;
+        i += 1;
+        break;
+      }
+      offset += body.length + 1;
+      i += 1;
+    }
+    spans.push([start, Math.min(end, command.length)]);
+  }
+  return spans;
+};
+
+/**
+ * `command` with each heredoc body reduced to what bash runs in it, so a git
+ * call is read from a body only where bash would run it. The body of a
+ * quoted heredoc (`<<'EOF'`, `<<"EOF"`, `<<\EOF`: `readShell`'s
+ * `quoted`) is data and is blanked. The body of an unquoted heredoc (`<<EOF`,
+ * `<<-EOF`) keeps only its `$( … )` and backtick substitutions
+ * ({@link onlySubstitutions}), and every other character becomes a space. The
+ * opener line and the terminator line are kept, and a `<<<` here-string opens
+ * no body. Where {@link readShell} cannot read the command, every body found
+ * line by line ({@link heredocBodiesByLine}) is read as unquoted, so an
+ * unreadable command never hides a substitution.
+ *
+ * @param command - the command line.
+ * @returns `command`, the same length, with each heredoc body reduced.
+ */
+const withoutHeredocBodies = (command: string): string => {
+  const reading = readShell(command);
+  const bodies =
+    reading === null
+      ? heredocBodiesByLine(command).map(([start, end]) => ({ start, end, quoted: false }))
+      : reading.heredocs.map((doc) => ({ start: doc.bodyStart, end: doc.bodyEnd, quoted: doc.quoted }));
+  let out = command;
+  for (const { start, end, quoted } of bodies) {
+    const body = command.slice(start, end);
+    const reduced = quoted ? body.replace(/[^\n]/g, ' ') : onlySubstitutions(body);
+    out = out.slice(0, start) + reduced + out.slice(end);
+  }
+  return out;
 };
 
 /**
@@ -359,8 +442,8 @@ export const commitCallsOf = (command: string): readonly GitCallEntry[] => gitCa
 
 /**
  * The directory of each git call in a command that mutates `HEAD`, the index,
- * or a ref. The body of an unquoted heredoc is not read ({@link
- * withoutHeredocBodies}), nor are quoted text and `#` comments. Each simple
+ * or a ref. A heredoc body is read only for the substitutions bash runs in
+ * it ({@link withoutHeredocBodies}), and quoted text and `#` comments are not read. Each simple
  * command, split on `&&`, `||`, `;`, `|`, a single `&`, new lines, `$(`,
  * backticks and parentheses, is tested on its own, with a leading shell
  * keyword (`LEADING_KEYWORDS` in `ci-suite.ts`) stripped first. Git global options
@@ -472,8 +555,8 @@ export const mutatesGitState = (command: string): boolean => gitWriteDirs(comman
 
 /**
  * The arguments of every `git push` in a command, after the word `push`. The
- * command is split the way {@link gitWriteDirs} splits it: heredoc bodies,
- * quoted text and comments are not read, and a leading shell keyword is
+ * command is split the way {@link gitWriteDirs} splits it: a heredoc body is
+ * read only for its substitutions, quoted text and comments are not read, and a leading shell keyword is
  * stripped.
  *
  * @param command - the command line.

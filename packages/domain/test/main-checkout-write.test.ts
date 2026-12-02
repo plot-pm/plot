@@ -164,6 +164,65 @@ describe('mutatesGitState', () => {
   ])('does not read a mutating git call inside a quoted heredoc delimiter: %s', (command) =>
     expect(mutatesGitState(command)).toBe(false));
 
+  it.each([
+    'cat <<EOF\n$(git commit -am x)\nEOF',
+    'cat <<EOF\nnote: `git commit -am x`\nEOF',
+  ])('reads a mutating git call in a substitution inside an unquoted heredoc body: %s', (command) =>
+    expect(mutatesGitState(command)).toBe(true));
+
+  it.each([
+    "cat <<'EOF'\n$(git commit -am x)\nEOF",
+    "cat <<'EOF'\nnote: `git commit -am x`\nEOF",
+    'cat <<"EOF"\n$(git commit -am x)\nEOF',
+    'cat <<"EOF"\nnote: `git commit -am x`\nEOF',
+    'cat <<\\EOF\n$(git commit -am x)\nEOF',
+  ])('does not read a substitution inside a quoted heredoc body: %s', (command) =>
+    expect(mutatesGitState(command)).toBe(false));
+
+  it('reads a mutating git call after a quoted ")" in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$(echo ")" && git commit -am x)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call before an unclosed quote in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$(git commit -am x; echo "a)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call after a nested "( … )" in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$( (true) && git commit -am x)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call after an escaped ")" in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$(echo \\) && git commit -am x)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call after an escaped backtick in a backtick substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n`echo \\` && git commit -am x`\nEOF')).toBe(true);
+  });
+
+  it('does not read an escaped substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n\\$(git commit -am x)\nEOF')).toBe(false);
+  });
+
+  it('reads a substitution inside a <<- heredoc body with a tab-indented terminator', () => {
+    expect(mutatesGitState('cat <<-EOF\n\t$(git commit -am x)\n\tEOF')).toBe(true);
+  });
+
+  it('reads a git write on the line after a <<< here-string as a write', () => {
+    expect(mutatesGitState('cat <<<foo\ngit commit -m x\nfoo')).toBe(true);
+  });
+
+  it('reads a substitution in an unquoted heredoc body of a command readShell cannot read', () => {
+    expect(mutatesGitState('case x in x) cat <<EOF\n$(git commit -m x)\nEOF\n;; esac')).toBe(true);
+  });
+
+  it('does not read a plain git line in an unquoted heredoc body of a command readShell cannot read', () => {
+    expect(mutatesGitState('case x in x) cat <<EOF\ngit checkout x\nEOF\n;; esac')).toBe(false);
+  });
+
+  it('reads a mutating git call on the line right after a quoted heredoc terminator', () => {
+    expect(mutatesGitState("cat <<'EOF'\ngit checkout x\nEOF\ngit commit -m y")).toBe(true);
+  });
+
   it('does not read a mutating git call inside an indented (<<-) heredoc body', () => {
     expect(mutatesGitState('cat <<-EOF\n  git checkout x\n  EOF')).toBe(false);
   });
@@ -497,6 +556,14 @@ describe('treeStrandingResetDirs', () => {
 describe('gitPushCalls', () => {
   it('reads a push with no leading option', () => {
     expect(gitPushCalls('git push origin main')).toEqual([['origin', 'main']]);
+  });
+
+  it('finds a git push in a substitution inside an unquoted heredoc body', () => {
+    expect(gitPushCalls('cat <<EOF\n$(git push origin x)\nEOF')).toEqual([['origin', 'x']]);
+  });
+
+  it('finds no git push inside a quoted heredoc body', () => {
+    expect(gitPushCalls("cat <<'EOF'\n$(git push origin x)\nEOF")).toEqual([]);
   });
 
   it('skips a value-taking global option (value as the next word) before push', () => {
