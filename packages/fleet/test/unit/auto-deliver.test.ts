@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 import { deliveryReadings, planSlug, planAutoDeliver, pruneDelivering } from '@plot-pm/domain';
-import { maybeAutoDeliver, runAutoDeliverPass, DELIVER_COMMAND_KEY } from '../../src/shared/auto-deliver.js';
+import { maybeAutoDeliver, runAutoDeliverPass, DELIVER_COMMAND_KEY, RESTRICTION_MEMO_MS, type RestrictionMemo } from '../../src/shared/auto-deliver.js';
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';
 import { allSlicesMerged } from '@plot-pm/domain';
 import {
@@ -1300,5 +1300,157 @@ describe('runAutoDeliverPass — a claim-only slice is held, not delivered', () 
     await claimOnly(ports, carried);
     await claimOnly(ports, carried);
     expect(ports.calls.commitFiles).toBe(2);
+  });
+});
+
+describe('runAutoDeliverPass — a restricted default branch with no State branch is held', () => {
+  /** Host ports whose `branchRestrictions` answers `answer`, counting each ask. */
+  const restrictedPorts = (answer: { ok: true; value: string[] } | { ok: false; why: 'unaskable' | 'failed' }) => {
+    const ports = workPorts();
+    const calls = { branchRestrictions: 0 };
+    const host = {
+      ...(ports.host as unknown as Record<string, unknown>),
+      branchRestrictions: async () => {
+        calls.branchRestrictions += 1;
+        return answer;
+      },
+    } as unknown as Host;
+    return { host, refs: ports.refs, calls };
+  };
+
+  /**
+   * Answer `State branch` with `key` from the fixture's config stub, and edit
+   * CLAUDE.md as a person declaring the key would, so the config cache misses.
+   */
+  const declareStateBranch = (opts: { repoRoot: string; scriptsDir: string }, key: string) => {
+    fs.writeFileSync(
+      path.join(opts.scriptsDir, 'plot-config.sh'),
+      `#!/usr/bin/env bash\nif [ "$2" = "State branch" ]; then printf '%s\\n' ${JSON.stringify(key)}; else printf '%s\\n' "\${3:-}"; fi\n`,
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(path.join(opts.repoRoot, 'CLAUDE.md'), `## Plot Config\n\n- **State branch:** ${key}\n`);
+  };
+
+  const twoStore = () =>
+    planStoreFixture({
+      plans: [
+        planRecord({ file: '2026-08-27-ship-it.md', phase: 'approved' }),
+        planRecord({ file: '2026-08-27-ship-too.md', phase: 'approved' }),
+      ],
+    });
+  const twoFinished = () =>
+    pulse([
+      ['2026-08-27-ship-it.md', 'approved', [slice('W', [['feature/a', 'merged']])]],
+      ['2026-08-27-ship-too.md', 'approved', [slice('W', [['feature/b', 'merged']])]],
+    ]);
+
+  const capture = async (body: () => Promise<void>): Promise<string[]> => {
+    const logs: string[] = [];
+    const origLog = console.log;
+    console.log = (...args: unknown[]) => void logs.push(args.join(' '));
+    try {
+      await body();
+    } finally {
+      console.log = origLog;
+    }
+    return logs;
+  };
+
+  it('starts nothing across five passes, leaves no mark and no failure, and logs the key once', async () => {
+    const { opts } = fixture('');
+    declareStateBranch(opts, '');
+    const fake = fakeScripts();
+    const ports = restrictedPorts({ ok: true, value: ['push', 'require_pull_request_reviews'] });
+    const o = { ...opts, scripts: fake.scripts, hostAdapter: ports.host, refs: ports.refs };
+    const heldLogged = new Set<string>();
+    const logs = await capture(async () => {
+      let now = Date.now();
+      for (let pass = 1; pass <= 5; pass++) {
+        await runAutoDeliverPass(o, finished(), now, heldLogged);
+        now += FLEET_SCAN_BUDGET_MS * 10;
+      }
+    });
+    expect(fake.started).toEqual([]);
+    expect(fs.existsSync(inFlightPath(opts.repoRoot, 'deliver'))).toBe(false);
+    expect(readInFlight(opts.repoRoot, Date.now(), 'deliver').failures).toEqual({});
+    expect(logs.some((l) => /consecutive deliver/.test(l))).toBe(false);
+    const held = logs.filter((l) => l.includes('ship-it') && l.includes('State branch'));
+    expect(held).toEqual([
+      'auto-deliver: holding ship-it (restricted main) — the default branch refuses a direct push; declare the State branch key in ## Plot Config',
+    ]);
+  });
+
+  it('delivers where State branch is declared, and asks the host nothing', async () => {
+    const { opts } = fixture('');
+    declareStateBranch(opts, 'plot/state');
+    const fake = fakeScripts();
+    const ports = restrictedPorts({ ok: true, value: ['protected'] });
+    await runAutoDeliverPass({ ...opts, scripts: fake.scripts, hostAdapter: ports.host, refs: ports.refs }, finished());
+    expect(fake.started).toEqual(['ship-it']);
+    expect(ports.calls.branchRestrictions).toBe(0);
+  });
+
+  it.each([
+    ['an unrestricted default branch', { ok: true as const, value: [] }],
+    ['an unaskable answer', { ok: false as const, why: 'unaskable' as const }],
+    ['a failed answer', { ok: false as const, why: 'failed' as const }],
+  ])('delivers as today on %s', async (_name, answer) => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const ports = restrictedPorts(answer);
+    await runAutoDeliverPass({ ...opts, scripts: fake.scripts, hostAdapter: ports.host, refs: ports.refs }, finished());
+    expect(fake.started).toEqual(['ship-it']);
+    expect(ports.calls.branchRestrictions).toBe(1);
+  });
+
+  it('asks once for two candidates and holds both', async () => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const ports = restrictedPorts({ ok: true, value: ['restrict_merges'] });
+    await runAutoDeliverPass({ ...opts, scripts: fake.scripts, planStore: twoStore(), hostAdapter: ports.host, refs: ports.refs }, twoFinished());
+    expect(fake.started).toEqual([]);
+    expect(ports.calls.branchRestrictions).toBe(1);
+  });
+
+  it('asks nothing where every candidate is already held by an earlier hold', async () => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const ports = restrictedPorts({ ok: true, value: ['push'] });
+    const store = planStoreFixture({
+      plans: [planRecord({ file: '2026-08-27-ship-it.md', phase: 'approved', rejectedRaw: '- **Rejected:** 2026-10-16' })],
+    });
+    await runAutoDeliverPass({ ...opts, scripts: fake.scripts, planStore: store, hostAdapter: ports.host, refs: ports.refs }, finished());
+    expect(ports.calls.branchRestrictions).toBe(0);
+  });
+
+  it('reuses a reading for RESTRICTION_MEMO_MS and asks again after it', async () => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const ports = restrictedPorts({ ok: true, value: ['push'] });
+    const o = { ...opts, scripts: fake.scripts, hostAdapter: ports.host, refs: ports.refs };
+    const memo: RestrictionMemo = { current: null };
+    const now = Date.now();
+    await capture(async () => {
+      await runAutoDeliverPass(o, finished(), now, new Set(), new Map(), memo);
+      await runAutoDeliverPass(o, finished(), now + RESTRICTION_MEMO_MS - 1, new Set(), new Map(), memo);
+      expect(ports.calls.branchRestrictions).toBe(1);
+      await runAutoDeliverPass(o, finished(), now + RESTRICTION_MEMO_MS, new Set(), new Map(), memo);
+    });
+    expect(ports.calls.branchRestrictions).toBe(2);
+    expect(fake.started).toEqual([]);
+  });
+
+  it('delivers on the first pass after State branch is declared, despite a kept reading', async () => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const ports = restrictedPorts({ ok: true, value: ['push'] });
+    const o = { ...opts, scripts: fake.scripts, hostAdapter: ports.host, refs: ports.refs };
+    const memo: RestrictionMemo = { current: null };
+    const now = Date.now();
+    await capture(() => runAutoDeliverPass(o, finished(), now, new Set(), new Map(), memo));
+    expect(fake.started).toEqual([]);
+    declareStateBranch(opts, 'plot/state');
+    await runAutoDeliverPass(o, finished(), now + 1, new Set(), new Map(), memo);
+    expect(fake.started).toEqual(['ship-it']);
   });
 });
