@@ -47,7 +47,7 @@ Issues #3839 and #3840, both seen on 2026-12-02, verified on `origin/main`:
 
 ### Placement
 
-- `bug/a-running-slice-worker-is-being-built` — a slice row keeps its branch, an item joins the agent its row's worker runs on, a building item with that agent sits under Being built, and an unread agent reads `agent unread` <!-- builds: the worker-to-item join of the delivery readings --> <!-- tests: tests that fail before the fix: the reported slice line with a running worker and one local commit places the item under Being built with its agent named and its branch set; a row with no branch and a running worker still joins the agent; an unread registry gives agent unread; a read registry with no agent gives no agent assigned -->
+- `bug/a-running-slice-worker-is-being-built` — a slice row keeps its branch, an item joins the agent its row's worker runs on, a building item with that agent sits under Being built, and an unread agent reads `agent unread` <!-- builds: the worker-to-item join of the delivery readings --> <!-- tests: tests that fail before the fix: the reported slice line with a running worker and one local commit places the item under Being built with its agent named and its branch set; a row with no branch and a running worker still joins the agent; an unread registry gives agent unread; a read registry with no agent gives no agent assigned --> → #3844
 
 ### Names
 
