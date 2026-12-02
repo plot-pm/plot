@@ -31,10 +31,17 @@ export const repoOfRemote = (url: string): string | null => {
  *
  * @param line - one claim line of a plan, verbatim.
  * @param thisRepo - this repository as `owner/repo`, or `null` where it is unread.
+ * @param homeRepo - the repository the plan file lives in, where that is not
+ *   this one (a `Plan source`); a short `#N` then names a PR of it. Absent, a
+ *   short `#N` names a PR of this repository.
  * @returns the first foreign reference, or `null`.
  */
-export const sliceForeignReference = (line: string, thisRepo: string | null): CrossRepoReference | null => {
-  const refs = [...line.matchAll(REFERENCE)].map((m) => ({ repo: m[1] ?? '', number: Number(m[2]) }));
+export const sliceForeignReference = (
+  line: string,
+  thisRepo: string | null,
+  homeRepo?: string,
+): CrossRepoReference | null => {
+  const refs = [...line.matchAll(REFERENCE)].map((m) => ({ repo: m[1] ?? homeRepo ?? '', number: Number(m[2]) }));
   if (refs.some((r) => r.repo === '' || same(r.repo, thisRepo))) return null;
   return refs[0] ?? null;
 };
@@ -53,18 +60,25 @@ export const sliceForeignReference = (line: string, thisRepo: string | null): Cr
  * and a false claim churns a ref in a repository that does not hold the work.
  * Repository names compare without case.
  *
+ * Where `homeRepo` is given, the plan was read from that repository (a `Plan
+ * source`), and a line is native only where it names this repository: by its
+ * `<owner>/<repo>:` prefix or by an `owner/repo#N` reference. A line that
+ * places no repository, or carries a short `#N`, reads as `homeRepo`.
+ *
  * @param line - one claim line of a plan, verbatim.
  * @param thisRepo - this repository as `owner/repo`, or `null` where it is unread.
+ * @param homeRepo - the repository the plan file lives in, where that is not
+ *   this one. Absent, an unplaced line is native.
  * @returns the foreign repository as the line spells it, or `null`.
  */
-export const sliceForeignRepo = (line: string, thisRepo: string | null): string | null => {
-  const refs = [...line.matchAll(REFERENCE)].map((m) => m[1] ?? '');
+export const sliceForeignRepo = (line: string, thisRepo: string | null, homeRepo?: string): string | null => {
+  const refs = [...line.matchAll(REFERENCE)].map((m) => m[1] ?? homeRepo ?? '');
   if (refs.some((repo) => repo === '' || same(repo, thisRepo))) return null;
   const claim = LIST_CLAIM.exec(line);
-  if (claim !== null) {
-    const description = line.slice(claim[0].length).replace(COMMENT, '');
-    const prefixed = PREFIX.exec(description)?.[1];
-    if (prefixed !== undefined && !same(prefixed, thisRepo)) return prefixed;
-  }
-  return sliceForeignReference(line, thisRepo)?.repo ?? null;
+  const prefixed = claim === null ? undefined : PREFIX.exec(line.slice(claim[0].length).replace(COMMENT, ''))?.[1];
+  if (prefixed !== undefined && !same(prefixed, thisRepo)) return prefixed;
+  const reference = sliceForeignReference(line, thisRepo, homeRepo)?.repo ?? null;
+  if (reference !== null || homeRepo === undefined) return reference;
+  // A PLAN READ FROM ANOTHER REPOSITORY places an unplaced line in that repository.
+  return prefixed !== undefined || same(homeRepo, thisRepo) ? null : homeRepo;
 };

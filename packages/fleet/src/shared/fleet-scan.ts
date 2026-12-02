@@ -15,6 +15,7 @@ import { readEstate, type Estate } from '@plot-pm/domain/workflows/plan-walk-est
 import { readBranchPlans, readDeliveredInputs, readSprints, readStories } from '@plot-pm/domain/workflows/board-card-reads';
 import { resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
+import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import type { PortResult } from '@plot-pm/domain';
 import { cachedPlans, cachedRefs, foreignPrMemo, freshWalkCache, readRefSnapshot, type WalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
 import { assemblePlanWalk, fleetReading } from '@plot-pm/domain/workflows/plan-walk-assembly';
@@ -204,6 +205,13 @@ export interface WalkPorts {
   processes: Processes;
   /** Absolute path of `plot-plan-meta.sh`; absent, no parse is cached. */
   parser?: string;
+  /**
+   * The declared `Plan source`. Where it answers a planning clone, the walk
+   * fetches that clone with this repository and reads the estate from it;
+   * where it answers `unknown`, the walk fails. Absent, or answering `own`,
+   * the walk reads this repository's plans.
+   */
+  planningClone?: PlanningCloneReader;
   /**
    * The PR index's rows for the configured backend, read from the file and
    * never from the host; empty where no index is held. Absent, the walk
@@ -877,6 +885,23 @@ export const walkOnce = async (
   const readRef = await shortSha(refs, `origin/${mainBranch}`);
   const localHead = await shortSha(refs, 'HEAD');
 
+  // A DECLARED PLAN SOURCE IS FETCHED WITH THIS REPOSITORY, on the same beat
+  // and never more often, and an unknown answer fails the beat: it is never
+  // this repository's plans and never an empty estate.
+  if (walk.planningClone !== undefined && !(held !== undefined && !held.plan.fetch)) await walk.planningClone.refresh();
+  const source = walk.planningClone === undefined ? ({ kind: 'own' } as const) : await walk.planningClone.read();
+  if (source.kind === 'unknown') {
+    record?.('walk', failedOf(source.sentence));
+    throw new Error(`fleet scan: ${source.sentence}`);
+  }
+  const estateRefs = source.kind === 'source' ? source.refs : refs;
+  const estateMain = source.kind === 'source' ? source.mainBranch : mainBranch;
+  const estateIn = source.kind === 'source'
+    ? { planDir: source.planDir, activeDir: source.activeDir, deliveredDir: source.deliveredDir, prefixes: source.prefixes, stateBranch: source.stateBranch }
+    : { planDir, activeDir, deliveredDir, prefixes, stateBranch };
+  const estatePlans = source.kind === 'source' ? source.plans(`origin/${estateMain}`) : plansAt;
+  const estatePrefixes = estateIn.prefixes.length > 0 ? estateIn.prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'];
+
   const carried = readCarriedPrStates(listing);
   const prs: BranchStagePrs = carried === null ? { kind: 'unread', said: listingSaid } : { kind: 'listed', listing: carried };
   // THE STORES ARE READ FIRST. A settled merged row answers a branch before a
@@ -885,22 +910,24 @@ export const walkOnce = async (
   const indexSettled = indexSettledMergedTips(walk.prIndexRows === undefined ? [] : await walk.prIndexRows());
   const foreignMerged = walk.foreignMerged === undefined ? new Set<string>() : await walk.foreignMerged();
   const storeReadAt = walk.storeReadTimes === undefined ? {} : await walk.storeReadTimes();
-  const estate = await readEstate(refs, plansAt, {
-    mainBranch, stateBranch, planDir, activeDir, deliveredDir, prefixes: prefixes.length > 0 ? prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'],
-  }, walk.worktree);
+  // A PLANNING CLONE IS NEVER READ FROM ITS WORKING TREE: no worktree fallback.
+  const estate = await readEstate(estateRefs, estatePlans, {
+    mainBranch: estateMain, stateBranch: estateIn.stateBranch, planDir: estateIn.planDir, activeDir: estateIn.activeDir, deliveredDir: estateIn.deliveredDir, prefixes: estatePrefixes,
+  }, source.kind === 'source' ? undefined : walk.worktree);
   if (record !== undefined) {
-    await recordCardReadings(record, refs, plansAt, estate, {
-      mainBranch,
-      planDir,
+    await recordCardReadings(record, estateRefs, estatePlans, estate, {
+      mainBranch: estateMain,
+      planDir: estateIn.planDir,
       sprintDir,
       storyDir,
-      prefixes: prefixes.length > 0 ? prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'],
-      recordSource: { stateBranch, defaultBranch: mainBranch },
+      prefixes: estatePrefixes,
+      recordSource: { stateBranch: estateIn.stateBranch, defaultBranch: estateMain },
     });
   }
   const branches = estate.ok
     ? await readBranchReadings(refs, walk.host, estate.value, {
-      mainBranch, planDir, prs, indexSettled, foreignMerged, storeReadAt,
+      mainBranch, planDir: estateIn.planDir, prs, indexSettled, foreignMerged, storeReadAt,
+      ...(source.kind === 'source' ? { homeRepo: source.repo } : {}),
       // A FOREIGN SLICE IS ASKED OF ITS OWN HOST HERE TOO (#3762): the board
       // and fleetd read their cards from this walk, and without the question a
       // merged foreign slice never settles its wave. The memo bounds the spend.
@@ -947,7 +974,7 @@ export const walkOnce = async (
     localHead,
     fetchFailed: !fetched.ok,
     fetchError: fetched.ok ? '' : 'git fetch failed',
-    planDir,
+    planDir: estateIn.planDir,
     mergeDetect: 'unaskable',
     nowSeconds: Math.floor(Date.now() / 1000),
   };

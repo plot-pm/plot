@@ -39,11 +39,14 @@ export const foreignStoreMerged = (index: ForeignPrIndex | null, backend: string
  *
  * @param plans - the parsed plans.
  * @param thisRepo - this repository as `owner/repo`, or null where unread.
+ * @param homeRepo - the planning repository the plans were read from, where
+ *   that is not this repository; a short `#N` names a PR there.
  * @returns the references, one per key.
  */
 export const namedForeignReferences = (
   plans: readonly Pick<PlanRecord, 'phase' | 'slices'>[],
   thisRepo: string | null,
+  homeRepo?: string,
 ): readonly CrossRepoReference[] => {
   const live = plans.filter((plan) => !planIsFinished(plan.phase));
   const awaited = new Set(live.flatMap((plan) => plan.slices.flatMap((s) => s.branches.flatMap((b) => b.waitsOn))));
@@ -53,7 +56,7 @@ export const namedForeignReferences = (
     for (const slice of plan.slices) {
       for (const branch of slice.branches) {
         if (branch.line === undefined || (!isLive && !awaited.has(branch.branch))) continue;
-        const reference = sliceForeignReference(branch.line, thisRepo);
+        const reference = sliceForeignReference(branch.line, thisRepo, homeRepo);
         if (reference !== null) found.set(foreignPrKey(reference), { repo: reference.repo.toLowerCase(), number: reference.number });
       }
     }
@@ -72,12 +75,14 @@ export const namedForeignReferences = (
  * @param plans - the parsed plans.
  * @param thisRepo - this repository as `owner/repo`, or null where unread.
  * @param merged - the keys the foreign PR store holds as merged ({@link foreignStoreMerged}).
+ * @param homeRepo - the repository the plans live in, where that is not this one.
  * @returns the branch names.
  */
 export const foreignMergedBranches = (
   plans: readonly Pick<PlanRecord, 'slices'>[],
   thisRepo: string | null,
   merged: ReadonlySet<string>,
+  homeRepo?: string,
 ): ReadonlySet<string> => {
   const found = new Set<string>();
   if (merged.size === 0) return found;
@@ -85,7 +90,7 @@ export const foreignMergedBranches = (
     for (const slice of plan.slices) {
       for (const branch of slice.branches) {
         if (branch.line === undefined) continue;
-        const reference = sliceForeignReference(branch.line, thisRepo);
+        const reference = sliceForeignReference(branch.line, thisRepo, homeRepo);
         if (reference !== null && merged.has(foreignPrKey(reference))) found.add(branch.branch);
       }
     }

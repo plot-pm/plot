@@ -115,6 +115,14 @@ export interface BranchStageInput {
   /** Under `askAbsent`, asks every name the list omits even where the list is complete. */
   askAlways?: boolean;
   /**
+   * The repository the estate's plan files live in, as `owner/repo`, where
+   * that is not this one (a `Plan source`). A slice line is then native only
+   * where it names this repository; a line that places no repository reads
+   * foreign, placed in `homeRepo` (`sliceForeignRepo`). Absent, the plans are
+   * this repository's own.
+   */
+  homeRepo?: string;
+  /**
    * The heads the PR index settles as merged, each to its merged rows' head
    * commits, as `indexSettledMergedTips` reads them. A branch of this
    * repository, or a `waits:` prerequisite, that `indexSettlesBranch` settles
@@ -462,9 +470,9 @@ export const readBranchReadings = async (
   for (const { record } of estate.plans) {
     for (const slice of record.slices) {
       for (const b of slice.branches) {
-        const repo = b.line === undefined ? null : sliceForeignRepo(b.line, thisRepo);
+        const repo = b.line === undefined ? input.homeRepo ?? null : sliceForeignRepo(b.line, thisRepo, input.homeRepo);
         if (repo === null || foreignOf.has(b.branch)) continue;
-        foreignOf.set(b.branch, { repo, reference: sliceForeignReference(b.line!, thisRepo) });
+        foreignOf.set(b.branch, { repo, reference: b.line === undefined ? null : sliceForeignReference(b.line, thisRepo, input.homeRepo) });
       }
     }
   }

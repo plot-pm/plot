@@ -941,6 +941,9 @@ export type QueuedBranch = Omit<
  * @param thisRepo - this repository as `owner/repo`, `null` where unread (every
  *   `owner/repo` placement then reads foreign), or `undefined` to read no line
  *   as foreign.
+ * @param homeRepo - the repository the plan file lives in, where that is not
+ *   this one (a `Plan source`): a line that places no repository then reads
+ *   foreign. Absent, the plan is this repository's own.
  * @returns one entry per branch this plan has queued, in plan order, missing
  *   the fields only a caller with the brief and the landing readings can
  *   supply.
@@ -952,10 +955,11 @@ export const planQueue = (
   listingWhole: boolean,
   base: string = '',
   thisRepo?: string | null,
+  homeRepo?: string,
 ): readonly QueuedBranch[] => {
   const slug = planIdOf(plan.file);
   const foreign = (text: string | undefined): boolean =>
-    thisRepo !== undefined && text !== undefined && sliceForeignRepo(text, thisRepo) !== null;
+    thisRepo !== undefined && (text === undefined ? homeRepo !== undefined : sliceForeignRepo(text, thisRepo, homeRepo) !== null);
 
   // OUTSTANDING IS WHAT NOBODY HAS FINISHED, AND A REF ALONE CANNOT SAY IT —
   // see `settled` above. A claimed branch stays outstanding for the ORDER,

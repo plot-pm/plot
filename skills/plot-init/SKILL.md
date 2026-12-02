@@ -518,6 +518,18 @@ the field is the silent misconfiguration `/plot-init` refuses everywhere else.
 > `PLOT-UNASKED: Which Jenkins job builds this? — default — proposed the slug from the README, job path unset; builds list at the root scope until it is added`
 > `PLOT-UNASKED: Which Jenkins instance, and which job? — refused — a Jenkinsfile was found and no doc names an instance; no key written, the connector will refuse at the first build lookup`
 
+#### The plan source
+
+**Propose no `Plan source` key from the probe.** The key names a local clone of a separate planning repository, and only a person knows that such a repository exists and where its clone lives. Write it only where the person names one:
+
+```markdown
+- **Plan source:** ~/work/acme-plans
+```
+
+The path is absolute, starts with `~/`, or is relative to this repository's root. With the key, fleetd fetches the clone's default branch on each scan beat and reads plans at the clone's `origin/<default>`, through the clone's own `Plan directory`, indexes and `Branch prefixes`. It never reads the clone's working tree. A slice line is started here only where its `owner/repo:` prefix or an `owner/repo#N` arrow names this repository. A line that names no repository belongs to the planning repository and is never started here.
+
+The scan reads no plans and names the reason where the clone does not answer: a missing path, a clone with no origin, a failed fetch, a clone of this repository (`same-repository`), or an unfinished plan still in this repository's own plan directory (`two-homes`). Move or finish this repository's own plans before you add the key.
+
 Do not ask about anything the probe answered confidently. A user who is asked
 to confirm their own git host learns that the tool is not paying attention.
 
