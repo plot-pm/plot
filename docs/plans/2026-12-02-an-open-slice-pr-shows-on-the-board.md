@@ -48,7 +48,7 @@ Issue #3836, verified on `origin/main` on 2026-12-02:
 
 ### Board
 
-- `bug/the-board-shows-an-unrecorded-slice-pr` — the board shows an open PR whose head is a slice branch on that slice and its plan card, marked not recorded in the plan <!-- builds: unrecordedSlicePrs, a domain rule joining open PR rows to slice branches by head --> <!-- tests: domain tests: a slice with no → #N and an OPEN row on its branch answers that PR with recorded false; a slice with → #N answers the recorded PR only; a MERGED or CLOSED row answers nothing; no row answers nothing; a board unit test renders the not-recorded words from the domain property -->
+- `bug/the-board-shows-an-unrecorded-slice-pr` — the board shows an open PR whose head is a slice branch on that slice and its plan card, marked not recorded in the plan <!-- builds: unrecordedSlicePrs, a domain rule joining open PR rows to slice branches by head --> <!-- tests: domain tests: a slice with no → #N and an OPEN row on its branch answers that PR with recorded false; a slice with → #N answers the recorded PR only; a MERGED or CLOSED row answers nothing; no row answers nothing; a board unit test renders the not-recorded words from the domain property --> → #3842
 
 ### Record
 
