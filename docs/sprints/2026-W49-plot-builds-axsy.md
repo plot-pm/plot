@@ -44,6 +44,8 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#2888](https://github.com/plot-pm/plot/issues/2888) The docs stop calling a bare foreign branch safe
 - [x] [an-in-session-plan-approves-on-its-branch] An in-session plan approves on its branch (#2528) <!-- pr: #3824, branch: bug/an-in-session-plan-approves-on-its-branch -->
 - [x] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
+- [ ] [a-person-dispatch-releases-a-refused-slice] A person's dispatch releases a refused slice (#3837) <!-- pr: #3841, branch: bug/a-person-dispatch-releases-a-refused-slice -->
+- [ ] [an-open-slice-pr-shows-on-the-board] An open slice PR shows on the board (#3836) <!-- pr: #3841, branch: bug/opening-a-slice-pr-records-it -->
 
 ### Could Have
 
@@ -52,6 +54,8 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#3729](https://github.com/plot-pm/plot/issues/3729) The release card reads release-candidate tags and an external release job
 - [ ] [#3730](https://github.com/plot-pm/plot/issues/3730) A branch one plan deferred to the other is not claimed twice
 - [ ] [#3726](https://github.com/plot-pm/plot/issues/3726) The bundle-drift warning says what differs and what to do
+- [ ] [the-fleet-controls-say-who-changed-them] The fleet controls say who changed them (#3838) <!-- pr: #3841, branch: bug/a-cap-raise-keeps-the-fleet-switches -->
+- [ ] [the-delivery-tab-names-the-branch-an-agent-works-on] The delivery tab names the branch an agent works on (#3839) <!-- pr: #3841, branch: bug/a-running-slice-worker-is-being-built -->
 
 ### Deferred
 
@@ -69,6 +73,10 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - 2026-12-01: started a day early so the board shows the plans the fleet already builds; added five Bitbucket and cross-repository findings from the 2026-12-01 issue sweep (#2687, #2701, #2592, #2842, #2888) as Shoulds.
 - 2026-12-01: Added [an-in-session-plan-approves-on-its-branch] to Should — from the issue sweep of 2026-12-01
 - 2026-12-01: Added [the-gates-close-three-holes] to Should — from the issue sweep of 2026-12-01
+- 2026-12-02: Added [a-person-dispatch-releases-a-refused-slice] to Should — from the ticket triage of 2026-12-02
+- 2026-12-02: Added [an-open-slice-pr-shows-on-the-board] to Should — from the ticket triage of 2026-12-02
+- 2026-12-02: Added [the-fleet-controls-say-who-changed-them] to Could — from the ticket triage of 2026-12-02
+- 2026-12-02: Added [the-delivery-tab-names-the-branch-an-agent-works-on] to Could — from the ticket triage of 2026-12-02
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
