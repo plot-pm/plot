@@ -118,6 +118,16 @@ saying "these collide" would be claiming a certainty nothing here has. If a
 candidate looks genuinely contested, the useful move is `--max N` or naming the
 branch to hold back, not a refusal.
 
+#### Read a `but the supervisor holds it` line
+
+A candidate that an agent was handed and refused stays held by the supervisor on `refused` until a person dispatches it. The dry run reads the refused-slice record and names the hold on the candidate's own line, and still counts the candidate:
+
+```
+would dispatch feature/x → …, but the supervisor holds it: refused by <session> at <time> (<reason>); a dispatch of this slice releases it: plot-dispatch-command.mjs <slug> --branch feature/x
+```
+
+The dry run releases nothing. A person's real dispatch of that slice removes the line, and fleetd's tick names the same sentence under `held on refused`. Show the line to the user: the refusal reason tells them whether a new dispatch can succeed.
+
 **One thing here *is* refused, and it is a different question.** A file two
 branches share is a prediction. A worktree that already exists *for the
 candidate itself*, holding work that has not landed, is a measurement — somebody

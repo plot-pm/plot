@@ -502,6 +502,76 @@ test('dispatch: fleetd\'s auto-dispatch keeps a refused slice\'s line', () => {
   assert.match(left, /^feature\/needs\tsess-9/m, 'an auto-dispatch must not release');
 });
 
+// A DRY RUN NAMES A REFUSED SLICE'S HOLD AND WRITES NOTHING (#3837). It asks
+// `plot-dispatch-command.mjs --refusal`, which reads the record and prints the
+// line, the hold and the dispatch that releases it.
+const refusedDryRun = (label, tsvText) => {
+  const f = repoForBrief(label, { brief: 'Real specification.\n' });
+  const home = path.join(f.tmp, 'refused');
+  fs.mkdirSync(home, { recursive: true });
+  const tsv = path.join(home, 'refused-slices.tsv');
+  if (tsvText !== null) fs.writeFileSync(tsv, tsvText);
+  const out = f.dispatch(['--offline', '--dry-run', 'b'], { timeout: 30_000, env: { PLOT_REFUSED_SLICES_HOME: home } });
+  const left = tsvText === null ? null : fs.readFileSync(tsv, 'utf8');
+  f.cleanup();
+  return { out, left };
+};
+const REFUSED_TSV = 'feature/needs-more\nfeature/needs\tsess-9\tthe desk was refused\t2026-12-01T10:00:00.000Z\n';
+const dispatchLine = (out) => out.split('\n').filter((l) => l.startsWith('would dispatch '));
+const summaryLine = (out) => out.split('\n').find((l) => l.startsWith('summary: '));
+
+test('dispatch: a dry run of a refused slice names the hold and the dispatch that releases it', () => {
+  const { out } = refusedDryRun('dry-refused', REFUSED_TSV);
+  const lines = dispatchLine(out);
+  assert.equal(lines.length, 1, out);
+  assert.match(lines[0],
+    /^would dispatch feature\/needs → \S+, but the supervisor holds it: refused by sess-9 at 2026-12-01T10:00:00\.000Z \(the desk was refused\); a dispatch of this slice releases it: plot-dispatch-command\.mjs b --branch feature\/needs$/,
+    out);
+});
+
+test('dispatch: a dry run leaves the refused-slice record byte-identical', () => {
+  const { left } = refusedDryRun('dry-unchanged', REFUSED_TSV);
+  assert.equal(left, REFUSED_TSV, 'a dry run must release nothing');
+});
+
+test('dispatch: a dry run still counts a refused slice', () => {
+  const held = refusedDryRun('dry-count-held', REFUSED_TSV).out;
+  const free = refusedDryRun('dry-count-free', null).out;
+  assert.match(summaryLine(held), /dispatched=1 /, held);
+  assert.equal(summaryLine(held), summaryLine(free));
+});
+
+test('dispatch: a dry run of a slice with no refused line prints today\'s line', () => {
+  const { out } = refusedDryRun('dry-free', 'feature/needs-more\tsess-1\tother\t2026-12-01T09:00:00.000Z\n');
+  const lines = dispatchLine(out);
+  assert.equal(lines.length, 1, out);
+  assert.match(lines[0], /^would dispatch feature\/needs → \S+\/\.worktrees\/feature-needs$/, out);
+});
+
+test('plot-dispatch-command.mjs --refusal prints the line, the hold where one exists, and writes nothing', () => {
+  const bundle = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-dispatch-command.mjs');
+  const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-refusal-bundle-')));
+  git(t, 'init', '-q');
+  const tsv = path.join(t, 'refused-slices.tsv');
+  fs.writeFileSync(tsv, REFUSED_TSV);
+  const ask = (args) => spawnSync('node', [bundle, '--refusal', ...args],
+    { encoding: 'utf8', cwd: t, env: { ...process.env, PLOT_REFUSED_SLICES_HOME: t } });
+  const held = ask(['b', 'feature/needs', 'would dispatch feature/needs → /w']);
+  assert.equal(held.status, 0, held.stderr);
+  assert.equal(held.stdout,
+    'would dispatch feature/needs → /w, but the supervisor holds it: refused by sess-9 at 2026-12-01T10:00:00.000Z (the desk was refused); a dispatch of this slice releases it: plot-dispatch-command.mjs b --branch feature/needs\n');
+  const bare = ask(['b', 'feature/needs-more', 'would dispatch feature/needs-more → /w']);
+  assert.equal(bare.stdout,
+    'would dispatch feature/needs-more → /w, but the supervisor holds it: refused; a dispatch of this slice releases it: plot-dispatch-command.mjs b --branch feature/needs-more\n');
+  const free = ask(['b', 'feature/other', 'would dispatch feature/other → /w']);
+  assert.equal(free.stdout, 'would dispatch feature/other → /w\n');
+  assert.equal(fs.readFileSync(tsv, 'utf8'), REFUSED_TSV, 'the mode must write nothing');
+  const usage = ask(['b', 'feature/needs']);
+  assert.equal(usage.status, 2);
+  assert.equal(usage.stdout, '');
+  fs.rmSync(t, { recursive: true, force: true });
+});
+
 test('dispatch: --no-brief hands over a briefless branch and says so', () => {
   // The named escape, and it keeps its meaning across the move. A gate with no
   // exit is one people route around by not using the tool — four briefs were
