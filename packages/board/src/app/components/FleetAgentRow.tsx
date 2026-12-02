@@ -5,9 +5,19 @@ import { ActivitySlot } from '../lib/agent-rows/marks.js';
 import { RoleChip } from './RoleChip.js';
 import { RowCell, StatusPills, type LinkHandlers } from './DeliveryRows.js';
 
+/**
+ * A Fleet agent row's tracks: Agent · Role · Acting on · Doing now · Tokens · Time left · details · menu.
+ *
+ * Agent is a fixed 9rem, which holds a session id and its dot. Acting on (`minmax(0,2fr)`) shares the free width
+ * with Doing now and budgets `ACTING_ON_BUDGET_REM` (16rem) for its branch and plan lines, which `agentRowCells`
+ * elides to `ACTING_ON_CHARS` characters, the count that budget holds.
+ */
+export const FLEET_AGENT_TRACKS =
+  'grid-cols-[9rem_5rem_minmax(0,2fr)_minmax(0,2fr)_4rem_6rem_1rem_var(--delivery-menu-track)]';
+
 /** The column header of a Fleet group's agent rows; `doing` reads `Waits on` in Blocked. */
 export const FleetAgentHeader = ({ blocked }: { blocked: boolean }) => (
-  <li role="row" data-fleet-agent-header className="hidden sm:grid grid-cols-[minmax(0,1.2fr)_5rem_minmax(0,1.5fr)_minmax(0,2fr)_4rem_6rem_1rem_var(--delivery-menu-track)] gap-x-3 px-3 delivery-thead">
+  <li role="row" data-fleet-agent-header className={`hidden sm:grid ${FLEET_AGENT_TRACKS} gap-x-3 px-3 delivery-thead`}>
     <span role="columnheader">{AGENT_COLUMN_LABELS.agent}</span>
     <span role="columnheader">{AGENT_COLUMN_LABELS.role}</span>
     <span role="columnheader">{AGENT_COLUMN_LABELS.actingOn}</span>
@@ -60,7 +70,7 @@ export const FleetAgentRow = ({ id, cells, handlers, role, facts, run = null, hi
     {...(facts.availability !== '' ? { 'data-agent-availability': facts.availability } : {})}
     {...(facts.undeclared ? { 'data-agent-undeclared': '' } : {})}
     {...(run !== null ? { 'data-role-run': run.role } : {})}
-    className="delivery-row grid grid-cols-[minmax(0,1.2fr)_5rem_minmax(0,1.5fr)_minmax(0,2fr)_4rem_6rem_1rem_var(--delivery-menu-track)] items-baseline gap-x-3 px-3 max-sm:grid-cols-1"
+    className={`delivery-row grid ${FLEET_AGENT_TRACKS} items-baseline gap-x-3 px-3 max-sm:grid-cols-1`}
   >
     <span role="gridcell" data-agent-cell="agent" title={cells.agentTitle ?? undefined} className="delivery-truncate">
       <span aria-hidden="true" data-agent-dot className="delivery-dot" />
@@ -70,12 +80,12 @@ export const FleetAgentRow = ({ id, cells, handlers, role, facts, run = null, hi
     <span role="gridcell" data-agent-cell="actingOn" className="delivery-truncate">
       <RowCell cell={cells.actingOn} handlers={handlers} />
       {cells.branch !== null && (
-        <span data-agent-branch={cells.branch.value} className="delivery-truncate delivery-text-muted block">
+        <span data-agent-branch={cells.branch.full ?? cells.branch.value} className="delivery-truncate delivery-text-muted block">
           <RowCell cell={cells.branch} handlers={handlers} />
         </span>
       )}
       {(cells.plan !== null || cells.sprint !== null) && (
-        <span data-agent-plan={cells.plan?.value ?? ''} className="delivery-truncate delivery-text-muted block">
+        <span data-agent-plan={cells.plan?.full ?? cells.plan?.value ?? ''} className="delivery-truncate delivery-text-muted block">
           {cells.plan !== null && <RowCell cell={cells.plan} handlers={handlers} />}
           {cells.sprint !== null && <span data-agent-sprint={cells.sprint.word} className="ml-1 inline-flex"><StatusPills pills={[cells.sprint]} handlers={handlers} /></span>}
         </span>

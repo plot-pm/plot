@@ -29,6 +29,7 @@ import type { TupleLink, TupleRow as TupleRowData, TupleSegment } from '../lib/t
 import { splitBranch, KIND_ICON_PATH,
   LINK_ICON_PATH,
   linkTuplesOf,
+  workChipSegments,
   statusTone,
 } from '../lib/tuple-row.js';
 import type { RowKind } from '../../contract/schema.js';
@@ -113,12 +114,13 @@ export const TUPLE_TRACKS =
 /**
  * A WORK ITEMS ROW's tracks, one per `WORK_ITEM_COLUMNS` entry after the marks: item, plan, status, by, age, menu.
  *
- * The item track is the one that gives way (`minmax(6rem, 1fr)`), so the branch segment of its PR+branch tuple
- * ellipsises first. The plan track grows to 12rem. The status track is at least its content (`max-content`), so no
+ * The item track is the one that gives way (`minmax(22rem, 1fr)`): its floor holds the icon, the PR+branch chip at
+ * `WORK_BRANCH_BUDGET_REM` (12rem, the branch elided to `WORK_BRANCH_CHARS` by `workChipSegments`) and the start of
+ * the item's name, which ellipsises first. The plan track keeps 6rem for the plan name and grows to 12rem. The status track is at least its content (`max-content`), so no
  * pill is cut, and grows to 16rem where the row has room, so rows whose pills fit 16rem keep one column edge.
  */
 export const WORK_GRID_TRACKS =
-  'grid-cols-[1.5rem_minmax(6rem,1fr)_minmax(0rem,12rem)_minmax(max-content,16rem)_8rem_4.5rem_var(--delivery-menu-track)]';
+  'grid-cols-[1.5rem_minmax(22rem,1fr)_minmax(6rem,12rem)_minmax(max-content,16rem)_8rem_4.5rem_var(--delivery-menu-track)]';
 
 /**
  * `true` inside the Work items section. A `TupleRowView` inside it lays its cells on `WORK_GRID_TRACKS`: no kind
@@ -302,9 +304,10 @@ const FoldedLabel = ({ head, tail, wraps = true }: { head: string; tail: string;
   </span>
 );
 
-/** A segment's label, clipped as its `fit` says. */
+/** A segment's label, clipped as its `fit` says. An `elided` segment shows `head` and names the whole label as its `title`. */
 const SegmentLabel = ({ segment }: { segment: TupleSegment }) => (
   segment.fit === 'middle' ? <FoldedLabel head={segment.head} tail={segment.tail} wraps={false} />
+    : segment.fit === 'elided' ? <span data-elided-label title={segment.label} className={`min-w-0 truncate whitespace-nowrap${segment.what === 'branch' ? ' font-mono text-[13px]' : ''}`}>{segment.head}</span>
     : <span className={segment.fit === 'whole' ? 'shrink-0 whitespace-nowrap tabular-nums' : 'min-w-0 truncate'}>{segment.label}</span>
 );
 
@@ -831,8 +834,9 @@ export function TupleRowView({
   const lead = useContext(YouLeadContext);
   const workGrid = useContext(WorkGridContext) && lead === null;
   const shownStatus = lead === null ? pills : lead.consequence;
-  const tupleViews = (keep: (what: TupleLink['what']) => boolean) => linkTuplesOf(tuple.links, ticketHref)
+  const tupleViews = (keep: (what: TupleLink['what']) => boolean, chip = false) => linkTuplesOf(tuple.links, ticketHref)
     .filter((segments) => keep(segments[0]?.what ?? 'external'))
+    .map((segments) => (chip ? workChipSegments(segments) : segments))
     .map((segments) => (
       <LinkTupleView
         key={segments.map((s) => `${s.what}:${s.label}`).join('|')}
@@ -938,8 +942,8 @@ export function TupleRowView({
         ) : null}
         {beside}
         {workGrid && (
-          <span data-item-links className="flex min-w-0 items-baseline gap-x-2 text-xs font-normal">
-            {tupleViews((what) => what !== 'plan')}
+          <span data-item-links className="flex shrink-0 items-baseline gap-x-2 text-xs font-normal">
+            {tupleViews((what) => what !== 'plan', true)}
           </span>
         )}
       </span>
