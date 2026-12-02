@@ -69,7 +69,7 @@
 
 ### Delivery
 
-- `feature/a-planning-repository-delivers-a-slice-built-elsewhere` — fleetd's auto-deliver runs the planning repository's deliver command in the planning clone once every slice the plan places in this repository has merged <!-- waits: feature/a-slice-record-lands-in-the-planning-repository --> <!-- builds: auto-deliver over a plan source --> <!-- tests: a plan with every native slice merged is delivered in the planning clone with the deliver script's state receipt; a plan with a slice in a third repository still open is not delivered -->
+- `feature/a-planning-repository-delivers-a-slice-built-elsewhere` — fleetd's auto-deliver runs the planning repository's deliver command in the planning clone once every slice the plan places in this repository has merged <!-- waits: feature/a-slice-record-lands-in-the-planning-repository --> <!-- builds: auto-deliver over a plan source --> <!-- tests: a plan with every native slice merged is delivered in the planning clone with the deliver script's state receipt; a plan with a slice in a third repository still open is not delivered --> → #3846
 
 ### Board
 
