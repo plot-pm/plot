@@ -129,6 +129,23 @@ describe('POST /api/fleet-controls: a partial write returns the resulting state'
     assert.equal(onDisk.parallelAgents, 4);
   });
 
+  it('every POST appends one log line with source board and the full objects', async () => {
+    const log = path.join(tmp, '.plot', 'state', 'fleet-controls.jsonl');
+    fs.rmSync(log, { force: true });
+    await postControls(server.port, { autoReview: true });
+    await postControls(server.port, { parallelAgents: 4 });
+    const lines = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(lines.length, 2);
+    assert.deepEqual(lines.map((l) => l.source), ['board', 'board']);
+    assert.equal(lines[0].before, null, 'a first write with no file logs before: null');
+    assert.equal(lines[0].after.autoReview, true);
+    assert.deepEqual(lines[1].before, lines[0].after);
+    assert.deepEqual(Object.keys(lines[1].after).sort(), [
+      'autoDesign', 'autoDispatch', 'autoReview', 'autoVerify', 'machineOverride', 'parallelAgents',
+    ]);
+    assert.equal(lines[1].after.parallelAgents, 4);
+  });
+
   it('a change is visible on the next /api/fleet poll', async () => {
     await postControls(server.port, { parallelAgents: 6 });
     const controls = await fleetControls(server.port);
