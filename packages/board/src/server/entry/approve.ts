@@ -1104,6 +1104,18 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     ? await inSessionPlanPrOf(ctx, slug, dirs.planDir, main, inCheckout ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile, plansOnMain)
     : undefined;
   const person = args.spike || approvalArm({ phase, review }) === 'person';
+  // The booking home, apart from the channel. `sameBranch` books in this
+  // checkout; so does an in-session `Impl: same branch` plan that this checkout
+  // holds and `origin/<main>` does not. Such a plan that neither holds is
+  // `homeless`, and refuses below before any write.
+  // `planFilesAt` reads an unreadable `origin/<main>` as empty, and empty is
+  // not absent, so such a plan refuses below rather than booking here.
+  const sessionSameBranch = inSession && impl === 'same-branch' && plan !== undefined;
+  const onMainNow = sessionSameBranch ? await plansOnMain() : [];
+  const mainUnread = sessionSameBranch && !(await ctx.refs.resolve(`origin/${main}`)).ok;
+  const homeless = sessionSameBranch && !mainUnread
+    && !onMainNow.includes(inCheckout ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile);
+  const bookHere = sameBranch || (homeless && inCheckout);
 
   const confirm =
     !args.spike && plan !== undefined && phase === 'design'
@@ -1176,9 +1188,20 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
 
   // `Impl: same branch` records in this checkout and pushes nothing, so a
   // target branch has nothing to name.
-  if (target !== '' && sameBranch) {
+  if (target !== '' && bookHere) {
     throw new Refused(`plan '${slug}' declares 'Impl: same branch' — the approval is recorded on the plan's own branch and pushed with the implementation, so --branch does not apply.\n  Nothing was merged and nothing was written. Re-run without --branch.`);
   }
+  // An in-session same-branch plan books where it lives. Read from a PR head,
+  // it lives on neither this checkout nor `origin/<main>`, and a booking cut
+  // from `origin/<main>` could not find it.
+  if (mainUnread) {
+    throw new Refused(`plan '${slug}' declares 'Review: in-session' and 'Impl: same branch', and origin/${main} cannot be read to tell whether it holds ${planFile}.\n  Fetch it and re-run: git fetch origin ${main}\n  Nothing was written.`);
+  }
+  if (homeless && !inCheckout) {
+    throw new Refused(`plan '${slug}' declares 'Review: in-session' and 'Impl: same branch', and neither this checkout nor origin/${main} holds ${planFile}.\n  The approval is recorded on the plan's own branch. Check it out and re-run: git switch ${prBranch}\n  Nothing was written.`);
+  }
+  const home = bookHere ? await ctx.trees.currentBranch(ctx.repoRoot) : undefined;
+  const homeLine = home === undefined ? '' : `step: would record the approval on ${home.ok ? home.value : 'this checkout\'s branch'} in this checkout and push nothing\n`;
   // The merge is irreversible, so a PR that would land on another branch than
   // the one the approval books on refuses before it.
   if (!inSession && !sameBranch && pr.state === 'OPEN' && pr.number !== null) {
@@ -1206,6 +1229,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
     write(`step: would fill Spike approved: ${today}, ${who}, ${spikeChannel}, ${verdict.detail.spike ?? ''} and leave the phase\n`);
     write(`step: would clear the .plot/hold entry for: ${verdict.detail.spike ?? ''}\n`);
+    write(homeLine);
     if (target !== '') write(`step: would record the approval on ${target}\n`);
     write('summary: merged=' + (inSession ? 'skipped-in-session' : 'would') + ' phase=unchanged record=would holds=would sprint=none push=would\n');
     return 0;
@@ -1223,6 +1247,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     write(`step: would clear .plot/hold entries for: ${branches.join(' ')}\n`);
     write(`step: would update the sprint annotation${sprint !== '' ? ` in ${dirs.sprintDir} (sprint ${sprint})` : ''}\n`);
     if (inSession) write('step: would append a row to .plot/state/in-session-approvals.tsv\n');
+    write(homeLine);
     if (target !== '') write(`step: would record the approval on ${target}\n`);
     write(`summary: merged=${inSession ? 'skipped-in-session' : 'would'} phase=would record=would holds=would sprint=would push=would\n`);
     return 0;
@@ -1302,11 +1327,12 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   let push: string;
   // The approved plan text the tracker write reads, and the link it carries.
   // `Impl: same branch` records in this checkout and pushes nothing, so the plan
-  // is not on the default branch and the link is the plan PR's. Otherwise the
+  // is not on the default branch and the link is the plan PR's, or the plan
+  // file where an in-session plan has no plan PR. Otherwise the
   // record is booked in a worktree cut from `origin/<main>`, and this checkout
   // need not hold the plan at all: the booking keeps a copy of what it pushed.
   let approvedPlan: { file: string; link: string; dispose: () => void };
-  if (sameBranch) {
+  if (bookHere) {
     report = await applyLocalWrites(ctx, request(ctx.repoRoot));
     await stageApproval(ctx, ctx.repoRoot, rel, report);
     const staged = await ctx.trees.hasStagedChanges(ctx.repoRoot);
@@ -1316,13 +1342,13 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     } else {
       const committed = await ctx.trees.commitStaged(ctx.repoRoot, args.spike ? `plot: approve spike of ${slug}` : `plot: approve ${slug}`);
       if (!committed.ok) {
-        throw new Refused(`could not commit the approval.\n  The PR is already merged; the local record is what is missing. See what git refused: git -C ${ctx.repoRoot} status. Then re-run this — it is idempotent.`);
+        throw new Refused(`could not commit the approval.\n  ${inSession ? 'Nothing was pushed' : 'The PR is already merged'}; the local record is what is missing. See what git refused: git -C ${ctx.repoRoot} status. Then re-run this — it is idempotent.`);
       }
       const branch = await ctx.trees.currentBranch(ctx.repoRoot);
       push = 'local';
       write(`step: recorded on ${branch.ok ? branch.value : ''} — push it with the implementation\n`);
     }
-    approvedPlan = { file: path.join(ctx.repoRoot, rel), link: pr.url || `#${pr.number}`, dispose: () => {} };
+    approvedPlan = { file: path.join(ctx.repoRoot, rel), link: inSession ? rel : pr.url || `#${pr.number}`, dispose: () => {} };
   } else {
     const mainRoot = await mainCheckoutOrRepoRoot(ctx);
     const outcome = await bookApproval(ctx, { mainRoot, main, request, args, inSession, prNumber: pr.number, who }, write, warn);
