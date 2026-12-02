@@ -1,4 +1,5 @@
 import { sliceHold } from '@plot-pm/domain';
+import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { AgentRow, SliceVerdict, WaitingOn } from '../../../contract/schema.js';
 
 /** What a slice row says about itself, before its branch or its count speak. */
@@ -53,3 +54,21 @@ export const sliceRowReading = (
       return { held: false, word: null, note: '', tone: null, dispatch: false };
   }
 };
+
+/**
+ * The words a slice row shows for each open PR on its branches that the plan
+ * names no PR for, read from the plan card's `progress.slicePrs`.
+ *
+ * @param facts - the plan card's facts; `null` or absent off-board.
+ * @param branches - the slice's branch names.
+ * @returns `#N not recorded in the plan` per such PR, joined by `; `, or `''`
+ *   where the facts carry none or were not read.
+ */
+export const unrecordedPrWords = (
+  facts: Pick<CardFacts, 'progress'> | null | undefined,
+  branches: readonly string[],
+): string =>
+  (facts?.progress.slicePrs ?? [])
+    .filter((pr) => !pr.recorded && branches.includes(pr.branch))
+    .map((pr) => `#${pr.number} not recorded in the plan`)
+    .join('; ');

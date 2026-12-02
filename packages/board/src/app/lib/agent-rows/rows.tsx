@@ -36,7 +36,7 @@ import { type BriefNote, briefGapNote, briefNote, needsBrief, waitingTone } from
 const EMPTY_PLAN_INDEX: PlanIndex = planIndexOf({});
 import { noteShown, WORK_ITEM_COLUMNS, WORK_ITEM_COLUMN_LABELS, YOU_COLUMNS, YOU_COLUMN_LABELS } from '@plot-pm/domain';
 import { type SliceGroup, groupedNote, sliceDissent } from './slices.js';
-import { sliceRowReading } from './slice-reading.js';
+import { sliceRowReading, unrecordedPrWords } from './slice-reading.js';
 import { BlockedByMark, ChangeMark, ReadingAgeLine, StuckCell, UnpushedMark, useReducedMotion } from './marks.js';
 import { BranchMenu, IssueRowActions, PlanActions, SliceActions, type SliceMenuOwn } from './menus.js';
 import { WorkerLogModal } from '../../components/WorkerLogModal.js';
@@ -1227,6 +1227,9 @@ export function SliceRow({
         ? groupedNote(groupedWord, sliceDissent(group.rows))
         : '')
         || reading.note;
+  // An open PR on one of the slice's branches that the plan names no PR for,
+  // read from the plan card's facts; `''` off-board or where none was read.
+  const unrecorded = unrecordedPrWords((card ?? menuCard)?.facts, group.rows.map((r) => r.branch));
   // The FAST pace: a slice row runs only where one of its branches is in `active`.
   const signal = activitySignal(active ? 'fast' : null, marked, reducedMotion);
   return (
@@ -1373,15 +1376,24 @@ export function SliceRow({
         // scans down a column, and this holds the sentence that explains the
         // colour. Where the slice is complete there is nothing to wait for and
         // nothing renders.
-        sliceNote ? (
-          <span
-            data-row-note
-            data-waiting-on={sliceWaitingOn ?? undefined}
-            className={`min-w-0 truncate ${waitingTone(sliceWaitingOn)}`}
-            title={sliceNote}
-          >
-            {sliceNote}
-          </span>
+        sliceNote || unrecorded ? (
+          <>
+            {sliceNote ? (
+              <span
+                data-row-note
+                data-waiting-on={sliceWaitingOn ?? undefined}
+                className={`min-w-0 truncate ${waitingTone(sliceWaitingOn)}`}
+                title={sliceNote}
+              >
+                {sliceNote}
+              </span>
+            ) : null}
+            {unrecorded ? (
+              <span data-pr-unrecorded className="min-w-0 truncate text-slate-500 dark:text-slate-400" title={unrecorded}>
+                {unrecorded}
+              </span>
+            ) : null}
+          </>
         ) : null
       }
       statusExtra={

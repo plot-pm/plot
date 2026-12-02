@@ -17,6 +17,7 @@ import type { StoryStatus } from '../entities/story.js';
 import type { CardControls } from './card-controls.js';
 import { PlanTypeSchema, type PlanStatus } from './phase.js';
 import { successorName, successorReference } from './supersede-successor.js';
+import type { UnrecordedSlicePr } from './unrecorded-slice-prs.js';
 
 /** A branch of the plan, and the pull request the host reports for it. */
 export interface PlanSliceBranch {
@@ -101,6 +102,12 @@ export interface PlanCardFactsReadings {
   spike: PlanSliceBranch | null;
   /** The plan's pull requests with their build readings. */
   prs: Known<readonly CardPrFact[]>;
+  /**
+   * Each slice's pull request from `unrecordedSlicePrs`; absent or `null` where
+   * the board read no PR rows, which leaves `progress.slicePrs` off the facts.
+   * The facts keep the branch, number and `recorded`, and drop the url.
+   */
+  slicePrs?: readonly UnrecordedSlicePr[] | null;
   /** The verification of a Delivered plan; `null` for any other plan. */
   verification: VerificationReading | null;
   /** What the plan's slices cost; `null` where the plan names no branch. */
@@ -328,6 +335,7 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
           total: readings.slices.total,
         },
       prs: 'unknown' in readings.prs ? { unknown: readings.prs.unknown } : { value: [...readings.prs.value] },
+      ...(readings.slicePrs === undefined || readings.slicePrs === null ? {} : { slicePrs: readings.slicePrs.map(({ branch, number, recorded }) => ({ branch, number, recorded })) }),
       design: underReview || readings.controls.spikeState !== null
         ? {
           rounds: underReview ? readings.rounds : null,

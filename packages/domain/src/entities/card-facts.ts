@@ -205,6 +205,18 @@ export const CardPrSchema = z.object({
 export type CardPrFact = z.infer<typeof CardPrSchema>;
 
 /**
+ * The pull request a slice branch carries: the one the plan records for it
+ * (`recorded: true`), or an open one whose head is the branch while the plan
+ * records none (`recorded: false`).
+ */
+export const SlicePrSchema = z.object({
+  branch: z.string(),
+  number: z.number(),
+  recorded: z.boolean(),
+});
+export type SlicePrFact = z.infer<typeof SlicePrSchema>;
+
+/**
  * What is true about one board item, in five facets: `identity` (what it is),
  * `lineage` (what it is part of), `progress` (how far it is), `next` (what can
  * be done now) and `ownership` (whose, since when).
@@ -237,6 +249,12 @@ export const CardFactsSchema = z.object({
         .object({ unit: WorkUnitSchema, done: knownSchema(z.number()), total: z.number() })
         .nullable(),
       prs: knownSchema(z.array(CardPrSchema)),
+      /**
+       * Each slice's pull request, from `unrecordedSlicePrs`. Absent where the
+       * board read no PR rows, and on every kind but a plan: absent means the
+       * board did not find out, never that no slice has a PR.
+       */
+      slicePrs: z.array(SlicePrSchema).optional(),
       design: z.object({
         rounds: z.number().nullable(),
         spike: SpikeCardStateSchema.nullable(),

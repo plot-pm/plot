@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sliceRowReading } from '../../src/app/lib/agent-rows/slice-reading.js';
+import { planCardFacts, cardControls } from '@plot-pm/domain';
+import { sliceRowReading, unrecordedPrWords } from '../../src/app/lib/agent-rows/slice-reading.js';
 import type { AgentRow } from '../../src/contract/schema.js';
 
 type R = Pick<AgentRow, 'branch' | 'state' | 'startability' | 'note'>;
@@ -54,5 +55,27 @@ describe('sliceRowReading', () => {
     expect(sliceRowReading('unapproved', [waiting('feature/a')])).toEqual({
       held: false, word: null, note: 'the plan needs approving first', tone: 'you', dispatch: false,
     });
+  });
+});
+
+describe('unrecordedPrWords', () => {
+  const factsWith = (slicePrs: { branch: string; number: number; url: string; recorded: boolean }[] | null) => planCardFacts({
+    slug: 'x', title: 'X', path: 'docs/plans/2026-12-02-x.md', type: 'bug', assignee: '', state: 'approved', issues: [],
+    records: { designRaw: '', approvedRaw: '', startedRaw: '', deliveredRaw: '', releasedRaw: '', supersededRaw: '' },
+    status: 'approved', controls: cardControls({ state: 'approved', status: 'approved', started: true }),
+    deliverable: false, rounds: null, slices: null, spike: null, prs: { value: [] }, verification: null,
+    cost: null, story: null, sprint: null, notPushed: false, slicePrs,
+  });
+
+  it('renders the not-recorded words from the facts\' recorded false on the slice\'s branch', () => {
+    const facts = factsWith([{ branch: 'bug/a', number: 41, url: 'u', recorded: false }]);
+    expect(unrecordedPrWords(facts, ['bug/a'])).toBe('#41 not recorded in the plan');
+  });
+
+  it('says nothing for a recorded PR, a PR on another slice\'s branch, or facts that read no PR rows', () => {
+    expect(unrecordedPrWords(factsWith([{ branch: 'bug/a', number: 12, url: '', recorded: true }]), ['bug/a'])).toBe('');
+    expect(unrecordedPrWords(factsWith([{ branch: 'bug/b', number: 41, url: '', recorded: false }]), ['bug/a'])).toBe('');
+    expect(unrecordedPrWords(factsWith(null), ['bug/a'])).toBe('');
+    expect(unrecordedPrWords(null, ['bug/a'])).toBe('');
   });
 });
