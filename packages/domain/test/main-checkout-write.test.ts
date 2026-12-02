@@ -179,6 +179,26 @@ describe('mutatesGitState', () => {
   ])('does not read a substitution inside a quoted heredoc body: %s', (command) =>
     expect(mutatesGitState(command)).toBe(false));
 
+  it('reads a mutating git call after a quoted ")" in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$(echo ")" && git commit -am x)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call before an unclosed quote in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$(git commit -am x; echo "a)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call after a nested "( … )" in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$( (true) && git commit -am x)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call after an escaped ")" in a substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n$(echo \\) && git commit -am x)\nEOF')).toBe(true);
+  });
+
+  it('reads a mutating git call after an escaped backtick in a backtick substitution inside an unquoted heredoc body', () => {
+    expect(mutatesGitState('cat <<EOF\n`echo \\` && git commit -am x`\nEOF')).toBe(true);
+  });
+
   it('does not read an escaped substitution inside an unquoted heredoc body', () => {
     expect(mutatesGitState('cat <<EOF\n\\$(git commit -am x)\nEOF')).toBe(false);
   });
