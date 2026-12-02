@@ -12,6 +12,7 @@ vi.mock('../../src/shared/auto-dispatch.js', () => ({
     dispatchMachines.push(machine);
     return own;
   },
+  briefHomeOf: async () => undefined,
 }));
 vi.mock('../../src/shared/auto-deliver.js', () => ({
   runAutoDeliverPass: () => { calls.push('deliver'); },
