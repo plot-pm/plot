@@ -2071,7 +2071,7 @@ export function AgentList({
                 {!unplacedFolded && (
                   <>
                     <p className="delivery-text-warn px-3 text-xs">
-                      Shown here, in no section, because the reading the rule needs is missing.
+                      Shown here, in no section: the reading the rule needs is missing, or the agent has stopped and holds no item.
                     </p>
                     <ul className="delivery-text-muted mt-1 px-3 text-xs">
                       {unplacedDetails(view.notPlaced).map((d, i) => (

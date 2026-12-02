@@ -19,8 +19,9 @@ import { type AgentEntry, type Fleet } from '../../src/contract/schema.js';
  * rule produced and read the screen:
  *
  * - a `quiet` row appears under Work items › Queued and not under You (#1758);
- * - a stopped agent whose desk owes nothing is absent from You and lands
- *   under Fleet › Free agents (#1743).
+ * - a stopped agent whose desk owes nothing is absent from You and from
+ *   Fleet, and lands under Not placed with its ending note (#1743, ruled
+ *   again on 2026-12-02: a stopped desk is not a free agent).
  */
 const BRANCH = 'bug/done-slice';
 const deskRoots: string[] = [];
@@ -85,14 +86,16 @@ describe('row placement (real browser renders the shipped artifact)', () => {
       over: { fleet: buildFleet({ ...envelope(), ...over }) as Fleet },
     });
     await inSection(page, 'you').waitFor({ timeout: 10_000 });
-    // Free agents is the one group collapsed by default; a stopped agent that
-    // holds no item lands there.
-    const toggle = page.locator('[data-group-toggle="free"]');
-    if (await toggle.count()) {
-      if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-    }
     await expandAgentFolds(page);
     return page;
+  };
+
+  /** The Not placed lines with the reason `stopped`, with the section unfolded first. */
+  const stoppedLines = async (page: Page) => {
+    await page.locator('[data-unplaced]').waitFor({ timeout: 10_000 });
+    const toggle = page.locator('[data-section-toggle="not-placed"]');
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    return page.locator('[data-unplaced-row][data-unplaced-reason="stopped"]');
   };
 
   it('shows a quiet-kind row under Queued, including an abandoned one', async () => {
@@ -127,13 +130,14 @@ describe('row placement (real browser renders the shipped artifact)', () => {
     relaunches: 0, state: 'stalled', ...over,
   });
 
-  it('shows a stopped agent in Fleet as stopped and names what is unknown when no ending was read', async () => {
+  it('lists a stopped agent that holds no item under Not placed, never in Fleet or You', async () => {
     const page = await open({ rows: [], agents: [stopped()] });
     try {
-      // The rule places an agent in Fleet only, never under You; with no ending read the row says so.
-      await expect.poll(() => inSection(page, 'fleet').locator('[data-agent-row]').count()).toBe(1);
+      const lines = await stoppedLines(page);
+      await expect.poll(() => lines.count()).toBe(1);
+      expect(await lines.textContent()).toContain('the process of this agent has stopped, and it holds no item');
+      expect(await inSection(page, 'fleet').locator('[data-agent-row]').count()).toBe(0);
       expect(await inSection(page, 'you').locator('[data-agent-row]').count()).toBe(0);
-      expect(await inSection(page, 'fleet').locator('[data-agent-row]').textContent()).toContain('no ending was read');
     } finally {
       await page.close();
     }
@@ -160,7 +164,7 @@ describe('row placement (real browser renders the shipped artifact)', () => {
     }
   });
 
-  it('lands a released free desk\'s note under Free agents, built via withEndedDesks over a real desk fixture', async () => {
+  it('lists a released free desk under Not placed with its ending note, built via withEndedDesks over a real desk fixture', async () => {
     const mergedRow = buildRow({ branch: BRANCH, state: 'merged', group: 'done', worker: 'failed' });
     const [withEnding] = withEndedDesks(
       [stopped({ checkout: BRANCH, worktree: await freeWaitDesk() })],
@@ -168,9 +172,11 @@ describe('row placement (real browser renders the shipped artifact)', () => {
     );
     const page = await open({ rows: [], agents: [withEnding!] });
     try {
-      await expect.poll(() => inGroup(page, 'free').locator('[data-agent-row]').count()).toBe(1);
+      const lines = await stoppedLines(page);
+      await expect.poll(() => lines.count()).toBe(1);
+      expect(await inGroup(page, 'free').locator('[data-agent-row]').count()).toBe(0);
       expect(await inSection(page, 'you').locator('[data-agent-row]').count()).toBe(0);
-      expect(await inGroup(page, 'free').textContent()).toContain(
+      expect(await lines.textContent()).toContain(
         'ended at the wait bound with no slice offered — reaped on the next pass',
       );
     } finally {
