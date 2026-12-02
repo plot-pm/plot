@@ -1,7 +1,7 @@
 import type { Cell, LinkTarget, StatusPill } from '@plot-pm/domain';
 import { RoleChip } from './RoleChip.js';
 import { LinkTupleView, type SegmentControl } from './TupleRow.js';
-import { artifactTuple } from '../lib/tuple-row.js';
+import { artifactTuple, elidedSegment } from '../lib/tuple-row.js';
 import { cellArtifact, linkLabel, resolveLink, type LinkContext, type ResolvedLink } from '../lib/agent-rows/delivery-link-targets.js';
 
 /** What the tab does when a link is clicked. */
@@ -97,12 +97,17 @@ const cellControl = (resolved: ResolvedLink, handlers: LinkHandlers): SegmentCon
  * place, the click is an action, or a filter hides the anchor (the disabled button says why). With `bare`, the
  * segment draws no glyph.
  */
-const CellLink = ({ target, label, handlers, bare }: { target: LinkTarget; label: string; handlers: LinkHandlers; bare: boolean }) => {
+const CellLink = ({ target, label, shown = label, handlers, bare }: { target: LinkTarget; label: string; shown?: string; handlers: LinkHandlers; bare: boolean }) => {
   const resolved = resolveLink(target, handlers.context);
   const artifact = cellArtifact(target, resolved, label);
   const hidden = resolved.kind === 'anchor' && (handlers.hiddenReason?.(resolved.id) ?? null) !== null;
-  if (artifact === null || hidden) return <Linked resolved={resolved} handlers={handlers}>{label}</Linked>;
-  const segments = artifactTuple(artifact, () => undefined).map((s) => (bare ? { ...s, icon: false } : s));
+  if (artifact === null || hidden) {
+    const linked = <Linked resolved={resolved} handlers={handlers}>{shown}</Linked>;
+    return shown === label ? linked : <span title={label}>{linked}</span>;
+  }
+  const segments = artifactTuple(artifact, () => undefined)
+    .map((s) => (s.label === label ? elidedSegment(s, shown) : s))
+    .map((s) => (bare ? { ...s, icon: false } : s));
   return <LinkTupleView segments={segments} controls={[cellControl(resolved, handlers)]} />;
 };
 
@@ -139,7 +144,7 @@ export const RowCell = ({ cell, handlers }: { cell: Cell | null; handlers: LinkH
   return (
     <>
       {cell.agent === undefined ? null : <><RoleChip role={cell.agent.role} />{' '}</>}
-      {first === undefined ? cell.value : <CellLink target={first} label={cell.value} handlers={handlers} bare={bare} />}
+      {first === undefined ? cell.value : <CellLink target={first} label={cell.full ?? cell.value} shown={cell.value} handlers={handlers} bare={bare} />}
       {cell.agent?.attempt == null ? null : <span data-agent-attempt>{' '}{cell.agent.attempt}</span>}
       {rest.map((target) => (
         <span key={`${target.to}-${JSON.stringify(target)}`}>

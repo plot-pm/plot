@@ -17,7 +17,7 @@
 // half of why the collapse was cheap: the hard decisions were testable without
 // a browser, and the browser only had to confirm a layout.
 import { GLYPH_PATH } from './glyphs.js';
-import { isAgentFree, planIndexOf, planRefOfRow, planReference, releaseStageViewOf, supervisionCauseWord, type PlanIndex, type PlanLinkKey } from '@plot-pm/domain';
+import { elideMiddle, WORK_BRANCH_CHARS, isAgentFree, planIndexOf, planRefOfRow, planReference, releaseStageViewOf, supervisionCauseWord, type PlanIndex, type PlanLinkKey } from '@plot-pm/domain';
 import type { LinkIconKind, PlanRef } from '@plot-pm/domain';
 import { withLivenessBasis } from '@plot-pm/domain/rules/worker-liveness';
 import type { AgentEntry, AgentRow, IssueRow, RowKind, SliceVerdict } from '../../contract/schema.js';
@@ -320,11 +320,11 @@ export interface TupleSegment {
   /** Whether the segment shows its kind's glyph. A ticket segment after another ticket segment shows none. */
   icon: boolean;
   /**
-   * How the label gives way in a narrow slot: `whole` never truncates, `middle` keeps `tail` and clips `head`, and
-   * `end` clips at the end.
+   * How the label gives way in a narrow slot: `whole` never truncates, `middle` keeps `tail` and clips `head`,
+   * `end` clips at the end, and `elided` shows `head`, the label already shortened by `elideMiddle`.
    */
-  fit: 'whole' | 'middle' | 'end';
-  /** The part of the label that may clip. The whole label where `fit` is not `middle`. */
+  fit: 'whole' | 'middle' | 'end' | 'elided';
+  /** The part of the label that may clip; the shown text where `fit` is `elided`. The whole label otherwise. */
   head: string;
   /** The part of the label that never clips. "" where `fit` is not `middle`, or where the label is short. */
   tail: string;
@@ -344,6 +344,26 @@ export const segmentOf = (link: TupleLink, tailChars: number = BRANCH_TAIL_CHARS
   if (link.what === 'branch') return { ...plain, icon: true, fit: 'middle', ...splitBranch(link.label, tailChars) };
   return { ...plain, icon: true, fit: link.what === 'pr' || link.what === 'ticket' ? 'whole' : 'end', head: link.label, tail: '' };
 };
+
+/**
+ * A segment that shows `shown` in place of its label, and keeps the whole label for its title, its hooks and its link.
+ *
+ * @param segment - the segment, as `segmentOf` drew it.
+ * @param shown - the text to show, such as `elideMiddle(segment.label, max)`.
+ * @returns the segment unchanged where `shown` is the label, else the segment with `fit: 'elided'` and `head: shown`.
+ */
+export const elidedSegment = (segment: TupleSegment, shown: string): TupleSegment =>
+  shown === segment.label ? segment : { ...segment, fit: 'elided', head: shown, tail: '' };
+
+/**
+ * A Work items chip's segments: a branch segment shows its name through `elideMiddle` at `WORK_BRANCH_CHARS`, and
+ * every other segment stays as drawn.
+ *
+ * @param segments - one tuple from `linkTuplesOf`.
+ * @returns the segments, with each branch segment elided.
+ */
+export const workChipSegments = (segments: readonly TupleSegment[]): TupleSegment[] =>
+  segments.map((s) => (s.what === 'branch' ? elidedSegment(s, elideMiddle(s.label, WORK_BRANCH_CHARS)) : s));
 
 /**
  * The tuple one artifact draws as on the Delivery tab: its segments, in order.

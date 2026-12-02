@@ -2,6 +2,7 @@
 // design's "Links by Row" table. One test per row of the table: a test that
 // checks only the slice-at-a-gate row passes with every other row wrong.
 import { describe, it, expect } from 'vitest';
+import { ACTING_ON_CHARS } from '../src/rules/elide-middle.js';
 import { youCaseOf, type AgentPlacement, type ItemPlacement, type PrReading, type YouReason } from '../src/rules/delivery-placement.js';
 import {
   youFooter,
@@ -129,6 +130,22 @@ describe('links by row', () => {
     expect(c.doing).toEqual({ value: 'person', links: [{ to: 'question', id: 'q-1' }] });
     expect(c.tokens).toBeNull();
     expect(c.timeLeft).toBeNull();
+  });
+
+  it('agent: a long branch and plan show elided at ACTING_ON_CHARS, with the full name as `full` and as the link target', () => {
+    const p: AgentPlacement = { id: 'agent-9', role: 'loop', section: 'fleet', group: 'working', actsOn: 'slice:a', linked: true, blockedOn: null };
+    const branch = 'infra/base-without-probe-and-a-much-longer-tail';
+    const plan = 'the-delivery-tab-names-the-branch-an-agent-works-on';
+    const c = agentRowCells(p, { branch, plan, slice: 'Names' });
+    expect(c.branch!.value).toHaveLength(ACTING_ON_CHARS);
+    expect(c.branch!.value.startsWith('infra/…')).toBe(true);
+    expect(c.branch!.value.endsWith('much-longer-tail')).toBe(true);
+    expect(c.branch!.full).toBe(branch);
+    expect(c.branch!.links).toEqual([{ to: 'branch', branch }]);
+    expect(c.plan!.value).toHaveLength(ACTING_ON_CHARS);
+    expect(c.plan!.value.endsWith('agent-works-on')).toBe(true);
+    expect(c.plan!.full).toBe(plan);
+    expect(c.plan!.links).toEqual([{ to: 'plan', plan, slice: 'Names' }]);
   });
 });
 
