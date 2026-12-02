@@ -52,7 +52,7 @@ Issues #3839 and #3840, both seen on 2026-12-02, verified on `origin/main`:
 
 ### Names
 
-- `bug/the-delivery-tab-keeps-a-branch-names-end` — branch and plan names elide in the middle with the full name as tooltip; the Fleet grid gives Agent a fixed width and Acting on more room; the Work items chip has a minimum width <!-- builds: elideMiddle, a domain rule for a name that keeps its end --> <!-- tests: domain tests: infra/base-without-probe at 18 characters keeps infra/ and the end; a name that fits is unchanged; a name with no slash keeps its end; board unit tests: the Fleet row and the Work items chip render the elided name and set the full name as title -->
+- `bug/the-delivery-tab-keeps-a-branch-names-end` — branch and plan names elide in the middle with the full name as tooltip; the Fleet grid gives Agent a fixed width and Acting on more room; the Work items chip has a minimum width <!-- builds: elideMiddle, a domain rule for a name that keeps its end --> <!-- tests: domain tests: infra/base-without-probe at 18 characters keeps infra/ and the end; a name that fits is unchanged; a name with no slash keeps its end; board unit tests: the Fleet row and the Work items chip render the elided name and set the full name as title --> → #3849
 
 ## Notes
 
