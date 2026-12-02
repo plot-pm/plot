@@ -54,7 +54,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#3729](https://github.com/plot-pm/plot/issues/3729) The release card reads release-candidate tags and an external release job
 - [ ] [#3730](https://github.com/plot-pm/plot/issues/3730) A branch one plan deferred to the other is not claimed twice
 - [ ] [#3726](https://github.com/plot-pm/plot/issues/3726) The bundle-drift warning says what differs and what to do
-- [ ] [the-fleet-controls-say-who-changed-them] The fleet controls say who changed them (#3838) <!-- pr: #3841, branch: bug/a-cap-raise-keeps-the-fleet-switches -->
+- [x] [the-fleet-controls-say-who-changed-them] The fleet controls say who changed them (#3838) <!-- pr: #3841, branch: bug/a-cap-raise-keeps-the-fleet-switches -->
 - [x] [the-delivery-tab-names-the-branch-an-agent-works-on] The delivery tab names the branch an agent works on (#3839) <!-- pr: #3841, branch: bug/a-running-slice-worker-is-being-built -->
 
 ### Deferred
