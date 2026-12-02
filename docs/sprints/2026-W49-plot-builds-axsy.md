@@ -42,7 +42,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#2592](https://github.com/plot-pm/plot/issues/2592) A Bitbucket page-cap stop in pr-list names its real cause
 - [ ] [#2842](https://github.com/plot-pm/plot/issues/2842) The PR index asks a foreign branch's cross-repo reference first
 - [ ] [#2888](https://github.com/plot-pm/plot/issues/2888) The docs stop calling a bare foreign branch safe
-- [ ] [an-in-session-plan-approves-on-its-branch] An in-session plan approves on its branch (#2528) <!-- pr: #3824, branch: bug/an-in-session-plan-approves-on-its-branch -->
+- [x] [an-in-session-plan-approves-on-its-branch] An in-session plan approves on its branch (#2528) <!-- pr: #3824, branch: bug/an-in-session-plan-approves-on-its-branch -->
 - [ ] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
 
 ### Could Have

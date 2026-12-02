@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #2528
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-01, jwloka, plan-PR #3824 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/an-in-session-plan-approves-on-its-branch`
+- **Delivered:** 2026-12-02
 
 ## Changelog
 
