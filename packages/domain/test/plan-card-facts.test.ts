@@ -180,6 +180,13 @@ describe('planCardFacts: progress', () => {
     expect(facts({ prs: { value: prs } }).progress.prs).toEqual({ value: prs });
   });
 
+  it('carries each slice\'s PR where the board read PR rows, and leaves the field off where it read none', () => {
+    const slicePrs = [{ branch: 'bug/a', number: 7, url: 'https://h/7', recorded: false }];
+    expect(facts({ slicePrs }).progress.slicePrs).toEqual([{ branch: 'bug/a', number: 7, recorded: false }]);
+    expect('slicePrs' in facts({ slicePrs: null }).progress).toBe(false);
+    expect('slicePrs' in facts().progress).toBe(false);
+  });
+
   it('carries rounds only while the plan is under review', () => {
     const draft = facts({ status: 'draft', controls: controls({ state: 'draft', status: 'draft' }), rounds: 2 });
     expect(draft.progress.design).toEqual({ rounds: 2, spike: null, spikeUnlicensed: null });

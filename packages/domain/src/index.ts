@@ -84,6 +84,7 @@ export * from './rules/ticket-phase.js';
 export * from './rules/ticket-card.js';
 export * from './rules/ticket-card-facts.js';
 export * from './rules/plan-card-facts.js';
+export * from './rules/unrecorded-slice-prs.js';
 export * from './rules/story-card-facts.js';
 export * from './rules/story-issue.js';
 export * from './rules/lanes-for-topic.js';
