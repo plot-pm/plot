@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #2582
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-01, jwloka, plan-PR #3824 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/a-merge-carries-no-backward-state`
 - **Started:** 2026-12-02, Jan Wloka, `bug/a-heredoc-hides-no-git-write`
+- **Delivered:** 2026-12-02
 
 ## Changelog
 
