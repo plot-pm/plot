@@ -7,8 +7,9 @@
 // `Check:` line, the order of the cost step, the review step and the ruleset
 // step, every relative link and anchor, every `/plot-*` command and its flags,
 // every `## Plot Config` key, the Node major, the git floor, no App id, no line
-// number, and one `Open question:` blockquote per open "Second operator"
-// question of the plan.
+// number, one `Open question:` blockquote per open "Second operator"
+// question of the guide's plan and per open "Bitbucket run" question of the
+// Bitbucket plan, and the Bitbucket section's keys and credential variables.
 //
 // It reads the repository and writes nothing, so it creates no temp entry.
 import { test } from 'node:test';
@@ -22,6 +23,7 @@ const repoRoot = path.join(here, '..', '..');
 const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
 const GUIDE = 'docs/adoption-guide.md';
 const PLAN = 'docs/plans/2026-11-21-a-guide-leads-from-install-to-the-first-autonomous-run.md';
+const BITBUCKET_PLAN = 'docs/plans/2026-12-02-plot-runs-in-a-bitbucket-code-repository.md';
 const guide = read(GUIDE);
 
 // A fenced block is blanked in `prose` so that a numbered line or a heading
@@ -85,7 +87,8 @@ test('the tiers link the page that defines them, and the guide holds no tier tab
 test('the first paragraph names the scope and the status of the guide', () => {
   const first = prose.slice(headings[0].at).split('\n\n')[1];
   assert.match(first, /not yet run end to end by a second person/);
-  assert.match(first, /Bitbucket, Jira and Jenkins are out of scope/);
+  assert.match(first, /Bitbucket is covered only by \[[^\]]+\]\(#a-bitbucket-code-repository\), which nobody has run on Bitbucket yet/);
+  assert.match(first, /Jira is out of scope/);
   assert.match(first, /\]\(\.\.\/README\.md#which-stacks-plot-drives\)/);
   assert.match(first, /Windows, WSL and Cursor are out of scope/);
 });
@@ -295,21 +298,81 @@ test('the git floor equals the one plot-board-probe.sh states', () => {
 // Open questions
 // ---------------------------------------------------------------------------
 
-// The plan's "Second operator" list runs from that line to the next line that
-// ends in a colon and opens another list ("Maintainers ...:").
-const secondOperator = (() => {
-  const plan = read(PLAN);
-  const start = plan.indexOf('\nSecond operator');
-  assert.notEqual(start, -1, `${PLAN} has no "Second operator" list`);
+// A plan's question list runs from its label line ("Second operator ...:",
+// "Bitbucket run ...:") to the next line that ends in a colon and opens another
+// list, or to the next heading.
+const questionList = (file, label) => {
+  const plan = read(file);
+  const start = plan.indexOf(`\n${label}`);
+  assert.notEqual(start, -1, `${file} has no "${label}" list`);
   const rest = plan.slice(start + 1).split('\n').slice(1);
   const end = rest.findIndex((l) => /^\S.*:\s*$/.test(l) || /^#/.test(l));
   return rest.slice(0, end === -1 ? undefined : end);
-})();
-const openIds = secondOperator.map((l) => l.match(/^- \[ \] `\[(question-[a-z-]+)\]`/)?.[1]).filter(Boolean);
+};
+const openIdsOf = (lines) => lines.map((l) => l.match(/^- \[ \] `\[(question-[a-z-]+)\]`/)?.[1]).filter(Boolean);
+const openIds = [
+  ...openIdsOf(questionList(PLAN, 'Second operator')),
+  ...openIdsOf(questionList(BITBUCKET_PLAN, 'Bitbucket run')),
+];
 const boxes = [...prose.matchAll(/^\s*> Open question: (.*)$/gm)].map((m) => m[1]);
 
-test('one Open question box stands for each open Second operator question', () => {
-  assert.equal(boxes.length, openIds.length, `${GUIDE} holds ${boxes.length} Open question boxes; ${PLAN} holds ${openIds.length} open Second operator questions`);
+test('one Open question box stands for each open Second operator and Bitbucket run question', () => {
+  assert.equal(boxes.length, openIds.length, `${GUIDE} holds ${boxes.length} Open question boxes; ${PLAN} and ${BITBUCKET_PLAN} hold ${openIds.length} open questions`);
   const boxed = boxes.map((b) => b.match(/\(`(question-[a-z-]+)`\)\s*$/)?.[1]);
   assert.deepEqual([...boxed].sort(), [...openIds].sort());
+});
+
+// ---------------------------------------------------------------------------
+// The Bitbucket section
+// ---------------------------------------------------------------------------
+
+// The section runs from its heading to the next heading of level 2 or the end.
+const bitbucket = (() => {
+  const at = headings.find((h) => h.level === 2 && h.text === 'A Bitbucket code repository');
+  assert.ok(at, `${GUIDE} has no section "A Bitbucket code repository"`);
+  const next = headings.find((h) => h.level <= 2 && h.at > at.at);
+  return prose.slice(at.at, next ? next.at : prose.length);
+})();
+
+test('the Bitbucket section states in its first line that it is unrun, and is no numbered step', () => {
+  const firstLine = bitbucket.split('\n\n')[1];
+  assert.match(firstLine, /^Nobody has run this section on Bitbucket yet/);
+  assert.match(bitbucket, /in place of steps 7 to 14/);
+  assert.doesNotMatch(bitbucket, /^\d+\. \*\*/m, 'the Bitbucket section holds a numbered step; the guide keeps fourteen');
+  assert.doesNotMatch(bitbucket, /tested on Bitbucket/i);
+});
+
+test('every config key the Bitbucket section names is documented by plot-config.sh', () => {
+  const config = read('skills/plot/scripts/plot-config.sh');
+  for (const key of ['CI', 'State branch', 'Worker command']) {
+    assert.ok(bitbucket.includes(`\`${key}`), `the Bitbucket section does not name \`${key}\``);
+    assert.match(config, new RegExp(`^#\\s+${key}\\s{2,}`, 'm'), `plot-config.sh documents no \`${key}\` key`);
+  }
+  assert.match(bitbucket, /`State branch: plot\/state`/);
+});
+
+// Each credential variable is named once, in the line that names the component
+// reading it, and that component still reads it.
+const CREDENTIALS = {
+  BB_EMAIL: 'packages/domain/src/adapters/host/bitbucket-api.ts',
+  BB_TOKEN: 'packages/domain/src/adapters/host/bitbucket-api.ts',
+  BITBUCKET_REVIEW_USER: 'skills/plot/scripts/plot-bitbucket-commit-status.mjs',
+  BITBUCKET_REVIEW_APP_PASSWORD: 'skills/plot/scripts/plot-bitbucket-commit-status.mjs',
+};
+
+test('the Bitbucket section names each credential variable once, with the component that reads it', () => {
+  for (const [name, reader] of Object.entries(CREDENTIALS)) {
+    const uses = [...bitbucket.matchAll(new RegExp(`\\b${name}\\b`, 'g'))];
+    assert.equal(uses.length, 1, `the Bitbucket section names ${name} ${uses.length} times`);
+    const line = bitbucket.split('\n').find((l) => new RegExp(`\\b${name}\\b`).test(l));
+    assert.ok(line.includes(reader), `the line naming ${name} does not name ${reader}`);
+    assert.ok(read(reader).includes(name), `${reader} no longer reads ${name}`);
+  }
+});
+
+test('the Bitbucket section names the board words the build-status fold gives', () => {
+  assert.match(bitbucket, /`checks unknown`/);
+  assert.match(bitbucket, /`STOPPED` status reads `unknown`/);
+  assert.match(bitbucket, /`FAILED` or `INPROGRESS` status beside it still decides the row/);
+  assert.match(bitbucket, /\]\(review-status-rollout\.md#bitbucket\)/);
 });

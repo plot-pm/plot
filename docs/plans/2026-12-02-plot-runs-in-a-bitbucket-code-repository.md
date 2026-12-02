@@ -46,6 +46,14 @@
 - [ ] `[question-budget-overrun]` The measured tick spent 1112 requests an hour against an 800 ceiling. Recommended: the run records the spend per hour from the budget record, and an overrun becomes an issue with that figure.
 - [ ] `[question-run-person]` Who runs it? Recommended: a person who did not write the guide, on a machine with no Plot state.
 
+Bitbucket run (each answer comes from the person's run in slice `docs/bitbucket-person-run`; `docs/adoption-guide.md` holds one `Open question:` blockquote per open box):
+
+- [ ] `[question-bitbucket-read-spend]` Does the fleet's spend stay under the 800 requests an hour of one user's API token once `BB_EMAIL` and `BB_TOKEN` are set?
+- [ ] `[question-bitbucket-checks-reading]` Do the board's pull request rows read the checks that the repository's CI reports, from Jenkins or from the build statuses?
+- [ ] `[question-bitbucket-state-branch]` Does fleetd auto-deliver a plan on a Bitbucket repository whose default branch restricts pushes, once `State branch: plot/state` is declared?
+- [ ] `[question-bitbucket-status-account]` Does Bitbucket accept the dedicated account's App password for the status write, or does the account need an API token?
+- [ ] `[question-bitbucket-merge-check]` Can a Bitbucket merge check require the `plot/review` build status before a merge, and which setting does it take?
+
 ## Slices
 
 ### Checks
