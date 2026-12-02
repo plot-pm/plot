@@ -74,7 +74,7 @@
 
 ### Board
 
-- `feature/the-board-shows-plans-from-the-planning-repository` — the code repository's board lists the plan source's plans, names the planning repository on each card, and shows a slice that names another repository as foreign <!-- waits: feature/a-fleet-reads-plans-from-a-planning-clone --> <!-- builds: the plan-source line on the board's plan card --> <!-- tests: a domain property names the plan source for each card; a board unit test renders it -->
+- `feature/the-board-shows-plans-from-the-planning-repository` — the code repository's board lists the plan source's plans, names the planning repository on each card, and shows a slice that names another repository as foreign <!-- waits: feature/a-fleet-reads-plans-from-a-planning-clone --> <!-- builds: the plan-source line on the board's plan card --> <!-- tests: a domain property names the plan source for each card; a board unit test renders it --> → #3851
 
 ### Docs
 
