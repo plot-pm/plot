@@ -6,7 +6,8 @@
  * The stub answers `bb api <path>` from a generated dataset the way
  * Bitbucket Cloud pages it: `pagelen` rows a page, a `size` of all matches,
  * and a `next` link on the base `https://api.bitbucket.org/2.0` until the
- * last page. The recorder writes, per case:
+ * last page. It answers `bb api .../commit/<sha>/statuses` from a generated
+ * set of build statuses the same way. The recorder writes, per case:
  *
  * - `calls`: every `bb` argv `plot-host.sh` ran and the stdout the stub printed.
  *   The corpus serves these to `plot-host.sh` through a stub `bb`.
@@ -62,6 +63,28 @@ const DATASET = [...range(1, 9, 'OPEN'), ...range(100, 130, 'MERGED'), ...range(
 // Two more rows on one branch, so a sweep over it holds several rows.
 DATASET.push({ ...pr(400, 'MERGED'), source: { branch: { name: 'feature/change-5' }, commit: { hash: sha(400) } } });
 DATASET.push({ ...pr(401, 'DECLINED'), source: { branch: { name: 'feature/change-5' }, commit: { hash: sha(401) } } });
+
+/**
+ * The build statuses of the open rows' head commits, keyed by head sha, as
+ * Bitbucket's `commit/<sha>/statuses` answers them. Row 9 reads green, row 8
+ * failing, row 7 pending, row 6 has none, row 5 holds 55 successful builds, a
+ * `plot/review` status and a stopped build over two pages, and row 3 a key
+ * whose newer build succeeded after an older one failed. A rich read names
+ * rows 9 to 5 and reads rows 4 to 1 past the cap; the rich sweep names 3 and 7.
+ */
+const build = (n, key, state, created) => ({ type: 'build', key, state, name: `build ${key}`, created_on: stamp(created), updated_on: stamp(created + 1) });
+const STATUSES = {
+  [sha(9)]: [build(9, 'ci/test', 'SUCCESSFUL', 20)],
+  [sha(8)]: [build(8, 'ci/test', 'FAILED', 21), build(8, 'ci/lint', 'SUCCESSFUL', 22)],
+  [sha(7)]: [build(7, 'ci/test', 'INPROGRESS', 23), build(7, 'ci/lint', 'SUCCESSFUL', 24)],
+  [sha(6)]: [],
+  [sha(5)]: [
+    ...Array.from({ length: 55 }, (_, i) => build(5, `ci/job-${i}`, 'SUCCESSFUL', 30 + i)),
+    build(5, 'plot/review', 'FAILED', 90),
+    build(5, 'ci/deploy', 'STOPPED', 91),
+  ],
+  [sha(3)]: [build(3, 'ci/test', 'FAILED', 25), build(3, 'ci/test', 'SUCCESSFUL', 27)],
+};
 
 /** The cases: a name, the query the port is asked, and the `plot-host.sh` arguments. */
 const CASES = [
@@ -126,6 +149,7 @@ const at = argv.indexOf('api');
 if (at === -1) { console.error('stub bb: only api is answered'); process.exit(1); }
 const path = argv[at + 1];
 const url = new URL('https://x' + path);
+const statusesOf = /\/commit\/([0-9a-f]+)\/statuses$/.exec(url.pathname);
 const q = url.searchParams.get('q');
 let states = url.searchParams.getAll('state');
 let branch = null;
@@ -137,7 +161,9 @@ if (q !== null) {
 }
 const pagelen = Number(url.searchParams.get('pagelen') ?? 10);
 const page = Number(url.searchParams.get('page') ?? 1);
-const matches = dataset
+const matches = statusesOf !== null
+  ? [...(${JSON.stringify(STATUSES)}[statusesOf[1]] ?? [])].sort((a, b) => (a.created_on < b.created_on ? 1 : -1))
+  : dataset
   .filter((row) => states.length === 0 || states.includes(row.state))
   .filter((row) => branch === null || row.source.branch.name === branch)
   .filter((row) => since === null || row.updated_on >= since)

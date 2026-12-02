@@ -178,6 +178,8 @@ describe('the in-process Bitbucket PR listing agrees with plot-host.sh pr-list',
     expect(words('state')).toEqual(new Set(['OPEN', 'MERGED', 'CLOSED']));
     expect(words('draft')).toEqual(new Set([true, false]));
     expect(words('mergeable')).toContain('unknown');
+    expect(words('checks')).toEqual(new Set(['unknown', 'green', 'failing', 'pending']));
+    expect(words('checksLookup')).toEqual(new Set(['skipped']));
     expect(rows.some((row) => row.author === '' || row.author === null)).toBe(true);
     expect(rows.some((row) => row.url === '' || row.url === null)).toBe(true);
     expect(rows.some((row) => String(row.head).includes('ünïcode'))).toBe(true);

@@ -30,6 +30,20 @@
     "/repositories/{ws}/{repo}/pullrequests?q=%28state=%22OPEN%22%29%20AND%20source.branch.name=%22feature%2Fchange-7%22&pagelen=50&fields=next,size,page,pagelen,values.id,values.title,values.state,values.draft,values.updated_on,values.links.html.href,values.author.nickname,values.source.branch.name,values.source.commit.hash,values.destination.branch.name,values.merge_commit.hash"
    ],
    "stdout": "{\"size\":1,\"page\":1,\"pagelen\":50,\"values\":[{\"id\":7,\"title\":\"Change 7\",\"state\":\"OPEN\",\"draft\":true,\"updated_on\":\"2026-10-01T07:00:00.123+00:00\",\"links\":{\"html\":{\"href\":\"https://bitbucket.org/plot-fixture/listing/pull-requests/7\"}},\"author\":{\"nickname\":\"dev3\"},\"source\":{\"branch\":{\"name\":\"feature/change-7\"},\"commit\":{\"hash\":\"538453d75384f20e5385904553862e7c5386ccb3\"}},\"destination\":{\"branch\":{\"name\":\"main\"}}}]}"
+  },
+  {
+   "argv": [
+    "api",
+    "/repositories/{ws}/{repo}/commit/538453d75384f20e5385904553862e7c5386ccb3/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on"
+   ],
+   "stdout": "{\"values\":[{\"key\":\"ci/lint\",\"state\":\"SUCCESSFUL\",\"created_on\":\"2026-10-02T00:00:00.123+00:00\",\"updated_on\":\"2026-10-02T01:00:00.123+00:00\"},{\"key\":\"ci/test\",\"state\":\"INPROGRESS\",\"created_on\":\"2026-10-01T23:00:00.123+00:00\",\"updated_on\":\"2026-10-02T00:00:00.123+00:00\"}]}"
+  },
+  {
+   "argv": [
+    "api",
+    "/repositories/{ws}/{repo}/commit/daa66d13daa70b4adaa7a981daa847b8daa8e5ef/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on"
+   ],
+   "stdout": "{\"values\":[{\"key\":\"ci/test\",\"state\":\"SUCCESSFUL\",\"created_on\":\"2026-10-02T03:00:00.123+00:00\",\"updated_on\":\"2026-10-02T04:00:00.123+00:00\"},{\"key\":\"ci/test\",\"state\":\"FAILED\",\"created_on\":\"2026-10-02T01:00:00.123+00:00\",\"updated_on\":\"2026-10-02T02:00:00.123+00:00\"}]}"
   }
  ],
  "exchanges": [
@@ -104,6 +118,44 @@
         "name": "main"
        }
       }
+     }
+    ]
+   }
+  },
+  {
+   "path": "/repositories/{ws}/{repo}/commit/538453d75384f20e5385904553862e7c5386ccb3/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on",
+   "response": {
+    "values": [
+     {
+      "key": "ci/lint",
+      "state": "SUCCESSFUL",
+      "created_on": "2026-10-02T00:00:00.123+00:00",
+      "updated_on": "2026-10-02T01:00:00.123+00:00"
+     },
+     {
+      "key": "ci/test",
+      "state": "INPROGRESS",
+      "created_on": "2026-10-01T23:00:00.123+00:00",
+      "updated_on": "2026-10-02T00:00:00.123+00:00"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/repositories/{ws}/{repo}/commit/daa66d13daa70b4adaa7a981daa847b8daa8e5ef/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on",
+   "response": {
+    "values": [
+     {
+      "key": "ci/test",
+      "state": "SUCCESSFUL",
+      "created_on": "2026-10-02T03:00:00.123+00:00",
+      "updated_on": "2026-10-02T04:00:00.123+00:00"
+     },
+     {
+      "key": "ci/test",
+      "state": "FAILED",
+      "created_on": "2026-10-02T01:00:00.123+00:00",
+      "updated_on": "2026-10-02T02:00:00.123+00:00"
      }
     ]
    }
