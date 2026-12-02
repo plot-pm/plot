@@ -6,6 +6,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   DELIVERY_LAYOUT,
+  agentItemOf,
+  itemAgentsRead,
   YOU_GROUP_MARKERS,
   isStuckReason,
   looseActions,
@@ -205,6 +207,38 @@ describe('Work items', () => {
 
     expect(p.items).toEqual([]);
     expect(p.unplaced).toEqual([{ id: 's', subject: 'item', reason: 'delivered' }]);
+  });
+});
+
+describe('the agent join', () => {
+  it('joins a row with no branch to the agent whose desk its worker reading names', () => {
+    const rows = [
+      { item: 'slice:named', branch: 'feature/named' },
+      { item: 'slice:konfiguration', branch: '', desk: '/repo/.worktrees/desk-230e49c7' },
+    ];
+
+    expect(agentItemOf({ branch: '', desk: '/repo/.worktrees/desk-230e49c7/' }, rows)).toBe('slice:konfiguration');
+    expect(agentItemOf({ branch: 'feature/named', desk: '/repo/.worktrees/desk-1' }, rows)).toBe('slice:named');
+    expect(agentItemOf({ branch: '', desk: '/repo/.worktrees/desk-other' }, rows)).toBeUndefined();
+    expect(agentItemOf({ branch: '', desk: '' }, rows)).toBeUndefined();
+  });
+
+  it('places a building item under Being built with the desk-joined running agent named', () => {
+    const rows = [{ item: 'slice:konfiguration', branch: '', desk: '/repo/.worktrees/desk-230e49c7' }];
+    const actsOn = agentItemOf({ branch: '', desk: '/repo/.worktrees/desk-230e49c7' }, rows) ?? null;
+    const p = placeDelivery(
+      { items: [item({ id: 'slice:konfiguration', stage: 'building', agentsRead: true })], agents: [agent({ id: 'agent-3344', actsOn })] },
+      input(),
+    );
+
+    expect(p.items[0]).toMatchObject({ group: 'being-built', agents: ['agent-3344'] });
+  });
+
+  it('reads the agents only where the registry was read and every row can be joined', () => {
+    expect(itemAgentsRead(true, [{ branch: 'feature/a' }])).toBe(true);
+    expect(itemAgentsRead(true, [{ branch: '', desk: '/repo/.worktrees/desk-1' }])).toBe(true);
+    expect(itemAgentsRead(true, [{ branch: '' }])).toBe(false);
+    expect(itemAgentsRead(false, [{ branch: 'feature/a' }])).toBe(false);
   });
 });
 

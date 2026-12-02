@@ -1291,6 +1291,7 @@ export function AgentList({
           rows: filteredRows,
           slices: fleet.slices ?? [],
           agents: ownAgents,
+          registryRead: fleet.registry !== undefined,
           drafts: draftPlanRows(fleet.draftPlans ?? [], fleet.rows ?? []),
           reader,
           mode,

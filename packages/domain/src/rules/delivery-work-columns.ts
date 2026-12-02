@@ -73,7 +73,7 @@ const progressPills = (facts: ItemRowFacts): StatusPill[] => [
   ...(facts.unpushed !== undefined && facts.unpushed > 0 ? [pill(plural(facts.unpushed, 'unpushed commit'), 'amber')] : []),
 ];
 
-const waitPills = (facts: ItemRowFacts, agents: readonly string[]): StatusPill[] => {
+const waitPills = (facts: ItemRowFacts, agents: readonly string[], agentsRead: boolean): StatusPill[] => {
   const claim = facts.claim === undefined ? [] : [
     pill(facts.ageMinutes === undefined ? 'claimed, no work committed' : `claimed ${claimAge(facts.ageMinutes)} ago, no work committed`, 'amber'),
     ...(facts.claim.elsewhere ? [pill('claimed on another machine', 'quiet')] : []),
@@ -86,7 +86,8 @@ const waitPills = (facts: ItemRowFacts, agents: readonly string[]): StatusPill[]
   const brief = facts.needsBrief === true ? [pill('no brief', 'grey')] : [];
   if (what !== null) return [...claim, ...brief, what];
   if (claim.length > 0 || brief.length > 0) return [...claim, ...brief];
-  return [agents.length === 0 ? pill('no agent assigned', 'grey') : pill('agent assigned', 'grey')];
+  if (agents.length > 0) return [pill('agent assigned', 'grey')];
+  return [agentsRead ? pill('no agent assigned', 'grey') : pill('agent unread', 'grey')];
 };
 
 /**
@@ -97,7 +98,8 @@ const waitPills = (facts: ItemRowFacts, agents: readonly string[]): StatusPill[]
  * - `progress`: `PR open` (linked to the PR) or `no PR yet`, then `N unpushed commits` where a count was read.
  * - `wait`: a claim that holds no work as `claimed <age> ago, no work committed`, with the quiet `claimed on another
  *   machine` where it is held elsewhere; then `no brief` where the item needs a brief; then the owed approval, the
- *   plan's phase or the earlier slice, printed once; else `no agent assigned` or `agent assigned`.
+ *   plan's phase or the earlier slice, printed once; else `agent assigned` where an agent acts, `no agent assigned`
+ *   where the placement read the agents and found none, and `agent unread` where it did not read them.
  *
  * No pill names a person: the By cell does. `sprint` adds a grey `no sprint` pill last.
  *
@@ -113,7 +115,7 @@ export const workItemPills = (
 ): StatusPill[] | null => {
   if (placement.section !== 'work-items') return null;
   const kind = WORK_GROUP_VALUE[placement.group];
-  const pills = kind === 'gate' ? gatePills(facts) : kind === 'progress' ? progressPills(facts) : waitPills(facts, placement.agents);
+  const pills = kind === 'gate' ? gatePills(facts) : kind === 'progress' ? progressPills(facts) : waitPills(facts, placement.agents, placement.agentsRead === true);
   return sprint === 'no sprint' ? [...pills, pill('no sprint', 'grey')] : pills;
 };
 

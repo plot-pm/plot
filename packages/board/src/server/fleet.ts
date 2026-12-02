@@ -7889,6 +7889,9 @@ export function rowsFromPulse(
           // and a structural test asserts it. This carries that verdict
           // outward; it does not form a second one.
           worker: b.worker,
+          // The desk whose worker reading `worker` carries, so the Delivery tab
+          // can join a row with no branch to the agent running on that desk.
+          ...(b.local_worktree ? { workerDesk: b.local_worktree } : {}),
           // WHICH KIND OF RUNNING, beside the state that says it is running at
           // all. Forwarded exactly as `worker` is — the scan sampled the child's
           // CPU once, and this carries that verdict outward rather than measuring

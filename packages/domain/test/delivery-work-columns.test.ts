@@ -13,11 +13,11 @@ import {
 } from '../src/rules/delivery-work-columns.js';
 import type { StatusPill } from '../src/rules/status-pill.js';
 
-const slice = (group: 'at-a-gate' | 'being-built' | 'queued', agents: string[] = []): ItemPlacement =>
-  ({ id: `slice:${group}`, kind: 'slice', section: 'work-items', group, reason: null, agents });
+const slice = (group: 'at-a-gate' | 'being-built' | 'queued', agents: string[] = [], agentsRead = true): ItemPlacement =>
+  ({ id: `slice:${group}`, kind: 'slice', section: 'work-items', group, reason: null, agents, ...(agentsRead ? { agentsRead: true as const } : {}) });
 
-const pills = (group: 'at-a-gate' | 'being-built' | 'queued', facts: ItemRowFacts, agents: string[] = []): StatusPill[] =>
-  workItemPills(slice(group, agents), { plan: 'p', branch: 'feature/x', ...facts }, null)!;
+const pills = (group: 'at-a-gate' | 'being-built' | 'queued', facts: ItemRowFacts, agents: string[] = [], agentsRead = true): StatusPill[] =>
+  workItemPills(slice(group, agents, agentsRead), { plan: 'p', branch: 'feature/x', ...facts }, null)!;
 
 describe('the Work items columns', () => {
   it('are one grid for every group, with no kind and no where column', () => {
@@ -117,8 +117,24 @@ describe('the progress pills', () => {
 });
 
 describe('the wait pills', () => {
-  it('read no agent assigned where nothing is waited on and no agent acts', () => {
+  it('read no agent assigned where the registry and the join were read and hold no agent', () => {
     expect(pills('queued', {})).toEqual([{ word: 'no agent assigned', tone: 'grey', href: null }]);
+  });
+
+  it('read agent unread where the registry or the join was not read', () => {
+    expect(pills('queued', {}, [], false)).toEqual([{ word: 'agent unread', tone: 'grey', href: null }]);
+  });
+
+  it('read no agent assigned from a placement whose reading read the agents, and agent unread from one that did not', () => {
+    const queued = (agentsRead: boolean) => {
+      const p = placeDelivery(
+        { items: [{ id: 'slice:q', kind: 'slice', ownership: 'mine', stage: 'building', ...(agentsRead ? { agentsRead: true as const } : {}) }], agents: [] },
+        { mine: 'off', autoReview: true, correctionBudget: 2 },
+      ).items[0]!;
+      return workItemPills(p, { plan: 'p', branch: 'feature/x' }, null)!.map((x) => x.word);
+    };
+    expect(queued(true)).toEqual(['no agent assigned']);
+    expect(queued(false)).toEqual(['agent unread']);
   });
 
   it('read agent assigned where an agent acts and nothing is read', () => {

@@ -3412,6 +3412,13 @@ export const AgentRowSchema = z.object({
    */
   desk: z.boolean().optional(),
   /**
+   * The worktree path of the desk whose worker reading this row carries —
+   * `BranchSchema.local_worktree`, forwarded unchanged. The Delivery tab joins a
+   * row whose `branch` is `''` to the registry agent whose `worktree` equals it.
+   * Absent where no worktree on this machine holds the row's branch.
+   */
+  workerDesk: z.string().optional(),
+  /**
    * Whether a `running` worker's child is doing work — `BranchSchema.
    * worker_activity`, forwarded onto the row unchanged.
    *
