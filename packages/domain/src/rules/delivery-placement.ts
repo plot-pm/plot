@@ -171,13 +171,14 @@ export interface AgentPlacement {
 
 /**
  * A subject no section holds, with the reason: `delivered` has left the fleet's
- * hands, `unread` lacks a reading, `planned` shows through its plan, and
- * `filtered` lies outside the Mine mode or the Sprint filter.
+ * hands, `unread` lacks a reading, `planned` shows through its plan,
+ * `filtered` lies outside the Mine mode or the Sprint filter, and `stopped` is
+ * an agent whose process is gone and that holds no item.
  */
 export interface Unplaced {
   id: string;
   subject: 'item' | 'agent';
-  reason: 'delivered' | 'unread' | 'planned' | 'filtered';
+  reason: 'delivered' | 'unread' | 'planned' | 'filtered' | 'stopped';
 }
 
 /** A ticket the Tickets section holds: no plan names it and it is open. `ownership` says whose it is. */
@@ -405,9 +406,9 @@ const ticketUnplaced = (item: WorkItemReading, input: DeliveryInput): Unplaced['
   return null;
 };
 
-const agentGroup = (agent: AgentPlacementReading): FleetGroup | null => {
-  if (agent.process === undefined) return null;
-  if (agent.process === 'stopped') return agent.actsOn === null ? 'free' : 'blocked';
+const agentGroup = (agent: AgentPlacementReading): FleetGroup | 'unread' | 'stopped' => {
+  if (agent.process === undefined) return 'unread';
+  if (agent.process === 'stopped') return agent.actsOn === null ? 'stopped' : 'blocked';
   if (agent.blockedOn !== null) return 'blocked';
   return agent.actsOn === null ? 'free' : 'working';
 };
@@ -419,7 +420,8 @@ const agentGroup = (agent: AgentPlacementReading): FleetGroup | null => {
  * not `'theirs'`, in every Mine mode. An item a person must act on that is
  * `'theirs'` goes to Work items › Queued, a delivered plan to test included.
  * Every other item that is not delivered goes to Work items. An agent goes to
- * Fleet. Each placement names the other side of the link: an item lists the
+ * Fleet, except a stopped agent that holds no item, which appears in `unplaced`
+ * as `stopped`: its process is gone, so it is not free. Each placement names the other side of the link: an item lists the
  * agents acting on it, and an agent carries the id of its item. An agent blocks on any gate, not only on a person.
  *
  * A release item, or an item owing a release approval, goes to `releases` and
@@ -449,8 +451,8 @@ export const placeDelivery = (readings: DeliveryReadings, input: DeliveryInput):
 
   for (const agent of readings.agents) {
     const group = agentGroup(agent);
-    if (group === null) {
-      unplaced.push({ id: agent.id, subject: 'agent', reason: 'unread' });
+    if (group === 'unread' || group === 'stopped') {
+      unplaced.push({ id: agent.id, subject: 'agent', reason: group });
       continue;
     }
     agents.push({

@@ -276,8 +276,21 @@ describe('Fleet', () => {
   it('working, free, and blocked', () => {
     expect(group(agent({ id: 'a', actsOn: 's' }))).toBe('working');
     expect(group(agent({ id: 'a' }))).toBe('free');
-    expect(group(agent({ id: 'a', process: 'stopped' }))).toBe('free');
     expect(group(agent({ id: 'a', process: 'stopped', actsOn: 's' }))).toBe('blocked');
+  });
+
+  it('places a stopped agent that holds no item under Not placed, never under Free', () => {
+    const p = placeDelivery({
+      items: [],
+      agents: [agent({ id: 'live' }), agent({ id: 'd1', process: 'stopped' }), agent({ id: 'd2', process: 'stopped' }), agent({ id: 'd3', process: 'stopped' })],
+    }, input());
+
+    expect(p.agents.filter((a) => a.group === 'free').map((a) => a.id)).toEqual(['live']);
+    expect(p.unplaced).toEqual([
+      { id: 'd1', subject: 'agent', reason: 'stopped' },
+      { id: 'd2', subject: 'agent', reason: 'stopped' },
+      { id: 'd3', subject: 'agent', reason: 'stopped' },
+    ]);
   });
 
   it.each(['ci', 'review', 'machine', 'rate-limit', 'person'] as const)('blocked on %s is Blocked, not only on a person', (gate) => {

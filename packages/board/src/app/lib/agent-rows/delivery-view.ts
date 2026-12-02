@@ -727,7 +727,7 @@ export interface UnplacedView {
 
 export interface DeliveryView {
   sections: SectionView[];
-  /** Subjects with a reading nobody took — shown in a note, never dropped. */
+  /** Subjects with a reading nobody took, and stopped agents that hold no item — shown in a note, never dropped. */
   notPlaced: UnplacedView[];
   /** The Release delivery blocks: one per target release, each holding one collapsed row per plan. */
   releaseBlocks: ReleaseBlockView[];
@@ -806,6 +806,9 @@ const itemLabel = (id: string, rows: readonly AgentRow[], draft: DraftPlan | nul
   }
   return draft === null ? id : planReference({ file: draft.planFile || undefined, slug: draft.plan, issues: draft.issues ?? [] }, index).label;
 };
+
+/** The note of an agent whose process is gone and that holds no item. */
+export const STOPPED_NOTE = 'not placed: the process of this agent has stopped, and it holds no item';
 
 const unreadNote = (subject: Unplaced['subject'], ticket = false): string =>
   subject === 'item'
@@ -1078,10 +1081,12 @@ export const deliveryView = (
     subject: u.subject,
     reason: u.reason,
     label: u.subject === 'item' ? labelOfItem(u.id) : labelOfAgent(u.id),
-    note: u.reason === 'delivered' ? 'delivered' : unreadNote(u.subject, mapping.ticketsByItem[u.id] !== undefined),
+    note: u.reason === 'delivered' ? 'delivered'
+      : u.reason === 'stopped' ? STOPPED_NOTE
+      : unreadNote(u.subject, mapping.ticketsByItem[u.id] !== undefined),
     rows: u.subject === 'item' ? mapping.rowsByItem[u.id] ?? [] : [],
   });
-  const notPlaced = placement.unplaced.filter((u) => u.reason === 'unread').map(view);
+  const notPlaced = placement.unplaced.filter((u) => u.reason === 'unread' || u.reason === 'stopped').map(view);
   const delivered = placement.unplaced.filter((u) => u.reason === 'delivered').map(view);
 
   const placedItem = new Map(itemViews.filter((v) => v.placement !== null && !leavesWorkItems(v)).map((v) => [v.placement!.id, v]));

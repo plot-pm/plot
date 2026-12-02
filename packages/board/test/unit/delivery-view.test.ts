@@ -4,7 +4,7 @@ import type { AgentRow, DraftPlan, Slice } from '../../src/contract/schema.js';
 import { countedPlanFactsOf, deliveryMapping, sliceItemId, sprintCardViewOf, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
 import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
 import { rowFormsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
-import { anchorOwner, FLEET_CONTROLS_ANCHOR, itemAnchor, releasePlanAnchor, sectionAnchor, ticketAnchor, UNPLACED_ANCHOR, deleteWords, releaseWords, youRowKindOf, groupAnchor, nestItems, placeMapping, planBlockShown, summarise, type PlacedItemView } from '../../src/app/lib/agent-rows/delivery-view.js';
+import { anchorOwner, FLEET_CONTROLS_ANCHOR, STOPPED_NOTE, itemAnchor, releasePlanAnchor, sectionAnchor, ticketAnchor, UNPLACED_ANCHOR, deleteWords, releaseWords, youRowKindOf, groupAnchor, nestItems, placeMapping, planBlockShown, summarise, type PlacedItemView } from '../../src/app/lib/agent-rows/delivery-view.js';
 
 const row = (over: Record<string, unknown>): AgentRow => ({
   branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'wip',
@@ -660,5 +660,20 @@ describe('a Fleet row names the item of its checkout', () => {
     expect(cells.branch?.value).toBe('feature/gone');
     expect(cells.plan).toBeNull();
     expect(cells.sprint).toBeNull();
+  });
+});
+
+describe('a stopped agent that holds no item', () => {
+  it('shows under Not placed with its note, and the Fleet counts it as no free agent', () => {
+    const v = view([], [
+      agent({ session: 'live', state: 'running' }),
+      agent({ session: 'gone-1', state: 'none' }),
+      agent({ session: 'gone-2', state: 'finished' }),
+    ]);
+
+    const fleet = v.sections.find((s) => s.key === 'fleet');
+    const free = fleet?.groups.find((g) => g.key === 'free');
+    expect(free?.agents.length).toBe(1);
+    expect(v.notPlaced.filter((u) => u.reason === 'stopped').map((u) => u.note)).toEqual([STOPPED_NOTE, STOPPED_NOTE]);
   });
 });
