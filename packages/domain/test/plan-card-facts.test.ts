@@ -435,3 +435,18 @@ describe('supersedeAction', () => {
     });
   });
 });
+
+describe('planCardFacts: planning repository', () => {
+  it('names the planning repository on a plan read from the Plan source clone', () => {
+    expect(facts({ planningRepo: 'acme/plans' }).ownership.planningRepo).toBe('acme/plans');
+  });
+
+  it('carries no field for a plan of this repository', () => {
+    const out = facts();
+    expect('planningRepo' in out.ownership).toBe(false);
+  });
+
+  it('carries no field for an empty repository name', () => {
+    expect('planningRepo' in facts({ planningRepo: '' }).ownership).toBe(false);
+  });
+});

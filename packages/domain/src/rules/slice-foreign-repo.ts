@@ -82,3 +82,13 @@ export const sliceForeignRepo = (line: string, thisRepo: string | null, homeRepo
   // A PLAN READ FROM ANOTHER REPOSITORY places an unplaced line in that repository.
   return prefixed !== undefined || same(homeRepo, thisRepo) ? null : homeRepo;
 };
+
+/**
+ * Why a foreign slice's branch cannot be started here.
+ *
+ * @param foreignRepo - the `owner/repo` the pulse reads for the branch
+ *   (`foreign_repo`); absent or empty where the pulse names none.
+ * @returns `not startable here: it lives in <repo>`, or `… in another repository`.
+ */
+export const foreignStartReason = (foreignRepo?: string | null): string =>
+  `not startable here: it lives in ${foreignRepo !== undefined && foreignRepo !== null && foreignRepo !== '' ? foreignRepo : 'another repository'}`;

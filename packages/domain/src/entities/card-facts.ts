@@ -289,6 +289,13 @@ export const CardFactsSchema = z.object({
     ]).nullable(),
     since: z.object({ at: z.string(), event: SinceEventSchema }).nullable(),
     source: z.union([RefSchema, z.object({ path: z.string() })]),
+    /**
+     * The `owner/repo` of the `Plan source` config key's repository, where the
+     * plan was read from that clone; absent for a plan of this repository and
+     * for every plan where no `Plan source` is declared. It names where the
+     * plan lives, not the board's read provenance.
+     */
+    planningRepo: z.string().optional(),
   }),
 });
 export type CardFacts = z.infer<typeof CardFactsSchema>;

@@ -118,6 +118,12 @@ export interface PlanCardFactsReadings {
   sprint: Known<PlanSprintReading> | null;
   /** Whether the plan exists only in the board's working tree. */
   notPushed: boolean;
+  /**
+   * The `owner/repo` of the `Plan source` config key's repository, where the
+   * board read this plan from that clone; absent for a plan of this repository.
+   * It names where the plan lives, not the board's read provenance.
+   */
+  planningRepo?: string;
 }
 
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
@@ -353,6 +359,7 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
       assignedFrom,
       since,
       source: { path: readings.path },
+      ...(typeof readings.planningRepo === 'string' && readings.planningRepo !== '' ? { planningRepo: readings.planningRepo } : {}),
     },
   };
 };
