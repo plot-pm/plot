@@ -64,7 +64,7 @@
 
 ### Records
 
-- `feature/a-slice-record-lands-in-the-planning-repository` — the Started record, the brief and the long `owner/repo#N` reference are written into the plan file in the planning clone and pushed to its default branch or its `State branch` <!-- waits: feature/a-fleet-reads-plans-from-a-planning-clone --> <!-- builds: a plan-record writer over the planning clone --> <!-- tests: a dispatched slice leaves its Started line and brief in the planning clone and none in the code repository; openSlicePr writes the long reference; a refused push leaves the slice claimed and names the planning repository -->
+- `feature/a-slice-record-lands-in-the-planning-repository` — the Started record, the brief and the long `owner/repo#N` reference are written into the plan file in the planning clone and pushed to its default branch or its `State branch` <!-- waits: feature/a-fleet-reads-plans-from-a-planning-clone --> <!-- builds: a plan-record writer over the planning clone --> <!-- tests: a dispatched slice leaves its Started line and brief in the planning clone and none in the code repository; openSlicePr writes the long reference; a refused push leaves the slice claimed and names the planning repository --> → #3834
 
 ### Delivery
 
