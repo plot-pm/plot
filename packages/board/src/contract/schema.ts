@@ -4573,6 +4573,8 @@ export const MachineBudgetSchema = z.object({
   limit: z.number().nullable(),
   remaining: z.number().nullable(),
   resetAt: z.number().nullable(),
+  /** How the reading was come by; `predicted` reads as an estimate. Optional so an older server still parses. */
+  basis: z.enum(['actual', 'predicted', 'unknown']).optional(),
 });
 export type MachineBudget = z.infer<typeof MachineBudgetSchema>;
 

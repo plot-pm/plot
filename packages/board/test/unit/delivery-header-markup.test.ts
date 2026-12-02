@@ -93,4 +93,13 @@ describe('the Delivery header markup', () => {
     expect(text(machine)).toContain('API 50 / 100 left');
     expect(text(machine)).toContain('load 2.0 of 8 cores');
   });
+
+  it('shows the word estimated on a predicted Bitbucket budget, and not on a recorded one', () => {
+    const at = (basis: 'predicted' | 'actual') => text(group(render({
+      machine: { headroom: 'clear', load1: 2, cores: 8, host: { connector: 'bitbucket', buckets: [{ bucket: '', limit: 800, remaining: 500, resetAt: null, basis }] } },
+    }), 'machine'));
+    expect(at('predicted')).toContain('API 500 / 800 left (estimated)');
+    expect(at('actual')).toContain('API 500 / 800 left');
+    expect(at('actual')).not.toContain('estimated');
+  });
 });

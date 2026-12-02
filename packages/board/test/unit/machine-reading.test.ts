@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { measureMachine } from '@plot-pm/domain';
-import { machineReader, MACHINE_REFRESH_MS } from '../../src/server/machine-reading.js';
+import { encodeEntry, measureMachine, spendRate, type BudgetEntry } from '@plot-pm/domain';
+import { machineBudgets, machineReader, MACHINE_REFRESH_MS } from '../../src/server/machine-reading.js';
 
 const reading = (spawnCostMs: number | null) =>
   measureMachine({ spawnCostMs, measuredAt: 0, sampleMs: 5, loadAverage: [2.1, 3, 4], cores: 10 });
@@ -55,5 +55,26 @@ describe('machineReader', () => {
     const t = setup();
     expect((await t.read(null)).host).toBeNull();
     expect(t.calls.budgets).toEqual([]);
+  });
+});
+
+describe('machineBudgets', () => {
+  const NOW = 1_788_269_670_000;
+  const key = (connector: string, bucket: string) => ({ connector, account: 'jwloka', bucket });
+  const rate = (entries: readonly BudgetEntry[]) =>
+    spendRate(entries.map((one) => encodeEntry(one).trimEnd()), entries[0].key, NOW);
+
+  it('estimates a predicted Bitbucket bucket from the hour\'s spend and names its basis', () => {
+    const k = key('bitbucket', 'api');
+    const line = (at: number, spent: number): BudgetEntry =>
+      ({ key: k, at, spent, limit: 800, remaining: null, resetAt: null, basis: 'predicted' });
+    const buckets = new Map([['api', rate([line(NOW - 2 * 60_000, 299), line(NOW - 60_000, 1)])]]);
+    expect(machineBudgets(buckets)).toEqual([{ bucket: 'api', limit: 800, remaining: 500, resetAt: null, basis: 'predicted' }]);
+  });
+
+  it('carries an actual GitHub bucket as the record states it', () => {
+    const k = key('github', 'core');
+    const buckets = new Map([['core', rate([{ key: k, at: NOW - 60_000, spent: 30, limit: 5000, remaining: 4990, resetAt: null, basis: 'actual' }])]]);
+    expect(machineBudgets(buckets)).toEqual([{ bucket: 'core', limit: 5000, remaining: 4990, resetAt: null, basis: 'actual' }]);
   });
 });

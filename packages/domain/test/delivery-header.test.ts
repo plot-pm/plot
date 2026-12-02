@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { deliveryHeader, type DeliveryHeaderInput } from '../src/rules/delivery-header.js';
 import type { FleetGroup } from '../src/rules/delivery-placement.js';
+import type { MachineReading } from '../src/rules/machine-health.js';
 
 const agents = (...groups: FleetGroup[]) => groups.map((group) => ({ group }));
 
@@ -227,6 +228,14 @@ describe('deliveryHeader — Machine', () => {
   it('reads "API not recorded" where the host records no bucket', () => {
     const meters = deliveryHeader(input({ machine: { headroom: 'clear', load1: 1, cores: 4, host: { connector: 'github', buckets: [] } } })).machine.meters;
     expect(meters.slice(1)).toEqual([{ key: 'api', label: 'API', share: null, text: 'API not recorded', tone: 'grey' }]);
+  });
+  it('names a predicted bucket "estimated" and keeps "not recorded" for an unread one', () => {
+    const at = (buckets: NonNullable<MachineReading['host']>['buckets']) =>
+      deliveryHeader(input({ machine: { headroom: 'clear', load1: 1, cores: 4, host: { connector: 'bitbucket', buckets } } })).machine.meters[1];
+    expect(at([{ bucket: 'api', limit: 800, remaining: 500, resetAt: null, basis: 'predicted' }]))
+      .toMatchObject({ key: 'api', text: 'api 500 / 800 left (estimated)', tone: 'green' });
+    expect(at([{ bucket: 'api', limit: 800, remaining: 500, resetAt: null, basis: 'actual' }])).toMatchObject({ text: 'api 500 / 800 left' });
+    expect(at([{ bucket: 'api', limit: 800, remaining: null, resetAt: null, basis: 'predicted' }])).toMatchObject({ text: 'api not recorded', share: null });
   });
   it('names a bucket that is not split by its own word', () => {
     const meters = deliveryHeader(input({
