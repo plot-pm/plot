@@ -13,6 +13,7 @@ import type { ReleaseUnbooked } from './release-unbooked.js';
 import type { TokenCountsRecord } from '../entities/slice-spend.js';
 import type { LastFinish } from '../entities/release-finish-record.js';
 import { tokenCountValue } from './agent-run-tokens.js';
+import { ACTING_ON_CHARS, elideMiddle } from './elide-middle.js';
 import { timeLeft, timeLeftValue } from './agent-time-left.js';
 import { FIXER_ATTEMPTS_BUDGET } from './fixer-attempts.js';
 import { TICKETS_ANCHOR } from './tickets-section.js';
@@ -59,6 +60,8 @@ export interface Cell {
   parts?: CellPart[];
   /** The agent a By cell names: its role (the chip) and, for a fixer, its attempt text such as `1/2`. Absent on every other cell. */
   agent?: { role: AgentRole; attempt: string | null };
+  /** The whole name where `value` shows it elided (`elideMiddle`), for the tooltip. Absent where `value` is whole. */
+  full?: string;
 }
 
 /** One mark of a cell, with the single place it links to; `null` where it links nowhere. */
@@ -404,6 +407,11 @@ export const rowShape = (placement: ItemPlacement, facts: ItemRowFacts): RowShap
 
 const link = (value: string, ...links: LinkTarget[]): Cell => ({ value, links });
 
+const elided = (name: string, ...links: LinkTarget[]): Cell => {
+  const value = elideMiddle(name, ACTING_ON_CHARS);
+  return value === name ? link(name, ...links) : { value, links, full: name };
+};
+
 const planLink = (facts: ItemRowFacts): LinkTarget[] =>
   facts.plan === undefined ? [] : [{ to: 'plan', plan: facts.plan, slice: facts.slice ?? null }];
 
@@ -731,6 +739,8 @@ const tokensTitle = (facts: AgentRowFacts): string | null => {
  * the gate it waits on instead ({@link agentWaitsOn}). Acting on names the
  * agent's desk while it acts on no item. Where the placement names no item and
  * `facts.actsOnItem` does, Acting on links that item instead, for display only.
+ * The branch line and the plan line show their names through `elideMiddle` at
+ * `ACTING_ON_CHARS`, with the whole name in the cell's `full` and in its link.
  * The plan line names `facts.plan`, and the sprint mark is a grey `no sprint`
  * where `facts.noSprint` holds, else a quiet pill with `facts.sprint`.
  *
@@ -763,8 +773,8 @@ export const agentRowCells = (placement: AgentPlacement, facts: AgentRowFacts): 
     actingOn: on !== null
       ? link(facts.itemName ?? on, { to: 'item', id: on })
       : placement.actsOn === null && facts.desk !== undefined ? link(facts.desk) : null,
-    branch: facts.branch !== undefined ? link(facts.branch, { to: 'branch', branch: facts.branch }) : null,
-    plan: facts.plan === undefined ? null : link(facts.plan, { to: 'plan', plan: facts.plan, slice: facts.slice ?? null }),
+    branch: facts.branch !== undefined ? elided(facts.branch, { to: 'branch', branch: facts.branch }) : null,
+    plan: facts.plan === undefined ? null : elided(facts.plan, { to: 'plan', plan: facts.plan, slice: facts.slice ?? null }),
     sprint: facts.noSprint === true ? pill(NO_SPRINT_WORD, 'grey') : facts.sprint === undefined ? null : pill(facts.sprint, 'quiet'),
     doing,
     doingDetail: !blocked && facts.lastCommit !== undefined && placement.role === 'loop' ? facts.lastCommit : null,
