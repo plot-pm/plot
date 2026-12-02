@@ -14,6 +14,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `bug/bitbucket-checks-read-build-statuses`
 - **Started:** 2026-12-02, Jan Wloka, `bug/auto-deliver-refuses-a-restricted-default-branch`
 - **Started:** 2026-12-02, Jan Wloka, `docs/adoption-guide-bitbucket-code-repository`
+- **Started:** 2026-12-02, Jan Wloka, `docs/bitbucket-person-run`
 
 ## Changelog
 
