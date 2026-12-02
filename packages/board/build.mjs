@@ -17,6 +17,7 @@ import {
   workerLoopArtifact,
   fleetSizeArtifact,
   fleetCapArtifact,
+  fleetControlsArtifact,
   promptArtifact,
   dispatchCommandArtifact,
   continueCommandArtifact,
@@ -1031,6 +1032,13 @@ const shippedFleetCap = path.join(here, '../../skills/plot/scripts/board/plot-fl
 
 fs.copyFileSync(fleetCapArtifact, shippedFleetCap);
 fs.chmodSync(shippedFleetCap, 0o755);
+
+// The controls line for plot-fleetctl.sh --start, --restart and --status, read
+// through the fleet settings store so the shell holds no second reader.
+const shippedFleetControls = path.join(here, '../../skills/plot/scripts/board/plot-fleet-controls.mjs');
+
+fs.copyFileSync(fleetControlsArtifact, shippedFleetControls);
+fs.chmodSync(shippedFleetControls, 0o755);
 
 // The sprint lifecycle's write, for /plot-sprint's start, commit and close.
 //

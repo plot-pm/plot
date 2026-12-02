@@ -16,6 +16,7 @@ export const fleetdArtifact = path.join(here, 'dist/plot-fleetd.mjs');
 export const workerLoopArtifact = path.join(here, 'dist/plot-worker-loop.mjs');
 export const fleetSizeArtifact = path.join(here, 'dist/plot-fleet-size.mjs');
 export const fleetCapArtifact = path.join(here, 'dist/plot-fleet-cap.mjs');
+export const fleetControlsArtifact = path.join(here, 'dist/plot-fleet-controls.mjs');
 export const promptArtifact = path.join(here, 'dist/plot-prompt.mjs');
 export const dispatchCommandArtifact = path.join(here, 'dist/plot-dispatch-command.mjs');
 export const continueCommandArtifact = path.join(here, 'dist/plot-continue-command.mjs');
@@ -95,6 +96,14 @@ export const buildFleetBundles = async () => {
     outfile: fleetCapArtifact,
   });
 
+  // The controls line `plot-fleetctl.sh --start`, `--restart` and `--status`
+  // print: the switches and the cap through the one store reader.
+  await esbuild.build({
+    ...SHARED_OPTIONS,
+    entryPoints: [path.join(here, 'src/server/entry/fleet-controls.ts')],
+    outfile: fleetControlsArtifact,
+  });
+
   // Which prompt an agent runs. `plot-worker-loop.sh` resolves it from its own
   // directory; packages/board/build.mjs says why it is a bundle.
   await esbuild.build({
@@ -168,5 +177,5 @@ export const buildFleetBundles = async () => {
 // Runs when invoked as `node build.mjs`, and not when imported.
 if (import.meta.url === `file://${process.argv[1]}`) {
   await buildFleetBundles();
-  console.log('Built plot-fleetd.mjs, plot-worker-loop.mjs, plot-fleet-size.mjs, plot-fleet-cap.mjs, plot-prompt.mjs, plot-dispatch-command.mjs, plot-continue-command.mjs, plot-restart-command.mjs, plot-loose-delete-command.mjs, plot-restart-stopped-command.mjs, plot-desk-loop.mjs, plot-pr-reader.mjs, plot-worker-wrapper.mjs, plot-worker-start.mjs → dist/');
+  console.log('Built plot-fleetd.mjs, plot-worker-loop.mjs, plot-fleet-size.mjs, plot-fleet-cap.mjs, plot-fleet-controls.mjs, plot-prompt.mjs, plot-dispatch-command.mjs, plot-continue-command.mjs, plot-restart-command.mjs, plot-loose-delete-command.mjs, plot-restart-stopped-command.mjs, plot-desk-loop.mjs, plot-pr-reader.mjs, plot-worker-wrapper.mjs, plot-worker-start.mjs → dist/');
 }

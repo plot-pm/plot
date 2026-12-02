@@ -275,7 +275,8 @@ supervisor_checkout() { # $1=root to compare against, default $repo_root
 # `$(( $( ) ))` out of a stranger's argv. The `lsof` cwd and the cgroup line are
 # handled the same way.
 
-# Classifies `ps axww -o pid=,ppid=,uid=,args=` rows read on stdin. Prints one
+# `plot_processes_block` pipes `ps axww -o pid=,ppid=,uid=,args=` rows into
+# `plot-fleetctl-start.mjs candidates`, which classifies them. It prints one
 # `C<TAB>pid<TAB>ppid<TAB>uid<TAB>kind<TAB>argv0<TAB>path` line per candidate,
 # where argv0 is `-` unless it holds a space (then the caller must find an
 # executable regular file there), and one `S<TAB>pid` line per `systemd --user`
@@ -283,7 +284,6 @@ supervisor_checkout() { # $1=root to compare against, default $repo_root
 # `processCandidates` in `rules/process-candidates.ts`, told the scan script's
 # name by this script; it returns text and runs nothing. A bundle that cannot
 # answer prints nothing, so the block is silent.
-plot_process_candidates() { node "$script_dir/board/plot-fleetctl-start.mjs" candidates plot-fleet-scan.sh 2>/dev/null; }
 
 # The working directory of a pid, or empty for *cannot determine*. `$1` is the
 # kernel (`uname -s`). An empty `lsof` answer is cannot-determine whatever its
@@ -339,7 +339,7 @@ plot_processes_block() { # $1=pid to skip, $2=comparison root for --stop's comma
       C) if [ "$a0" != "-" ] && ! [[ -f "$a0" && -x "$a0" ]]; then continue; fi
          verified+="C"$'\t'"$pid"$'\t'"$ppid"$'\t'"$uid"$'\t'"$kind"$'\t'"$path"$'\n' ;;
     esac
-  done < <(ps axww -o pid=,ppid=,uid=,args= 2>/dev/null | plot_process_candidates)
+  done < <(ps axww -o pid=,ppid=,uid=,args= 2>/dev/null | node "$script_dir/board/plot-fleetctl-start.mjs" candidates plot-fleet-scan.sh 2>/dev/null)
   [ -n "$verified" ] || return 0
   # A process is reported only where its parent is not of the same kind: that
   # folds a `node --watch` board's child and a scan's subshells. Orphaned is a
@@ -970,6 +970,10 @@ if [ "$mode" = "status" ]; then
   # reads an absent field as no reading, so a missing log never becomes 0.
   tick_field=""
   [ "$install_state" != running ] || [ -z "$tick_age" ] || tick_field=" tick_age=$tick_age"
+  # THE CONTROLS IN FORCE, BEFORE `summary:` AND NEVER ON IT (#3838): the
+  # switches and the cap through the store's reader, `(config)` on a switch the
+  # file does not hold, and the file's path. The bundle exits 0 on every reading.
+  node "$script_dir/board/plot-fleet-controls.mjs" "$repo_root"
   echo "summary: agents_running=$n_run agents_other=$n_other supervisor=$sup_word install=$install_state$tick_field"
   # EVERY PLOT PROCESS ON THE MACHINE, AFTER THE SUMMARY AND NEVER BEFORE IT.
   # The board reads the first `summary:` line; this block changes neither that
@@ -1113,6 +1117,10 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # path from naming the current directory.
   unit_bundle=$(supervisor_bundle_path)
   [ "$mode" = start ] || node "$script_dir/board/plot-fleetctl-start.mjs" restart "$LABEL" "$plat" "$(supervisor_loaded && echo loaded)" "$(supervisor_pid)" "$(GIT_CEILING_DIRECTORIES="${unit_bundle%/*/skills/plot/scripts/board/*}" git -C "${unit_bundle%/skills/plot/scripts/board/*}/." rev-parse --short HEAD 2>/dev/null)" "$dry_run" "$agents" "${PLOT_UNATTENDED:-0}" || exit 1
+  # THE CONTROLS IN FORCE, BEFORE THE PROBE AND THE LOAD (#3838), for a start,
+  # a restart and either dry run: an operator reads whether the fleet will
+  # dispatch before it can. `--status` prints the same line.
+  node "$script_dir/board/plot-fleet-controls.mjs" "$repo_root"
   [ "$mode" = start ] || [ "$dry_run" = 0 ] || { [ "$agents" = 0 ] || agents_pass; exit 0; }
   if [ "$dry_run" = 1 ]; then
     printf "state: %s\nwould fill and load %s (%s)\n  node:      %s (major %s, pinned %s)\n  harness:   %s (on the unit's PATH after node's directory: %s)\n  fleetd:    %s\n  repo:      %s\nwould probe: node %s/board/plot-write-probe.mjs '%s'\nwould then start agents: plot-dispatch.sh --start %s\n" "$(fleet_install_state)" "$LABEL" "$plat" "$node_bin" "$have" "$want" "$harness_bin" "$harness_dir" "$fleetd" "$repo_root" "$script_dir" "$("$script_dir/plot-config.sh" get "Worker command" "" 2>/dev/null)" "${start_count:-(default)}"
