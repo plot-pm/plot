@@ -53,7 +53,7 @@ Issue #3836, verified on `origin/main` on 2026-12-02:
 
 ### Record
 
-- `bug/opening-a-slice-pr-records-it` — `plot-open-pr.sh` records `→ #N` on the plan's branch through `plot-record-pr.mjs` after the PR opens, and the skill and both shipped worker prompts stop asking for a hand edit <!-- waits: feature/a-slice-record-lands-in-the-planning-repository --> <!-- builds: the record step of the slice PR opener --> <!-- tests: a contract test where plot-open-pr.sh against a stub host leaves the plan on origin/main with the slice line ending in → #N and the slice branch unchanged; a refused record prints its reason and exits 0; --dry-run records nothing; the shipped worker-prompt.md names no plan edit -->
+- `bug/opening-a-slice-pr-records-it` — `plot-open-pr.sh` records `→ #N` on the plan's branch through `plot-record-pr.mjs` after the PR opens, and the skill and both shipped worker prompts stop asking for a hand edit <!-- waits: feature/a-slice-record-lands-in-the-planning-repository --> <!-- builds: the record step of the slice PR opener --> <!-- tests: a contract test where plot-open-pr.sh against a stub host leaves the plan on origin/main with the slice line ending in → #N and the slice branch unchanged; a refused record prints its reason and exits 0; --dry-run records nothing; the shipped worker-prompt.md names no plan edit --> → #3847
 
 ## Notes
 
