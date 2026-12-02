@@ -212,7 +212,7 @@ const writeDirOf = (
  * @returns `text` with the same length, holding only its substitutions.
  */
 const onlySubstitutions = (text: string): string => {
-  const out = text.split('').map((char) => (char === '\n' ? '\n' : ' '));
+  const out: string[] = text.split('').map((char) => (char === '\n' ? '\n' : ' '));
   const keep = (start: number, end: number): void => {
     for (let k = start; k < end; k += 1) out[k] = text[k];
   };
