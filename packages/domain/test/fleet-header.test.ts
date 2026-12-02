@@ -64,7 +64,7 @@ describe('the Fleet counts', () => {
   const agent = (id: string, over: Partial<AgentPlacementReading>): AgentPlacementReading =>
     ({ id, role: 'loop', actsOn: 'x', blockedOn: null, process: 'running', ...over }) as AgentPlacementReading;
 
-  it('equal the agents placed in each group, and an unread process is in none', () => {
+  it('equal the agents placed in each group, and an unread process and a stopped agent with no item are in none', () => {
     const placed = placeDelivery({
       items: [],
       agents: [
@@ -75,9 +75,9 @@ describe('the Fleet counts', () => {
       ],
     } as never, { mine: 'all' } as never);
     const count = (g: string) => placed.agents.filter((a) => a.group === g).length;
-    expect([fleetCountText('working', count('working')), fleetCountText('blocked', count('blocked')), fleetCountText('free', count('free'))].join(' · ')).toBe('3 working · 1 blocked · 2 free');
+    expect([fleetCountText('working', count('working')), fleetCountText('blocked', count('blocked')), fleetCountText('free', count('free'))].join(' · ')).toBe('3 working · 1 blocked · 1 free');
     expect(count('working') + count('blocked') + count('free')).toBe(placed.agents.length);
-    expect(placed.agents).toHaveLength(6);
-    expect(placed.unplaced.map((u) => u.id)).toEqual(['u1']);
+    expect(placed.agents).toHaveLength(5);
+    expect(placed.unplaced.map((u) => [u.id, u.reason])).toEqual([['f2', 'stopped'], ['u1', 'unread']]);
   });
 });

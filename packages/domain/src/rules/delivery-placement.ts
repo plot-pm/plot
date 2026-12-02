@@ -408,7 +408,7 @@ const ticketUnplaced = (item: WorkItemReading, input: DeliveryInput): Unplaced['
 
 const agentGroup = (agent: AgentPlacementReading): FleetGroup | 'unread' | 'stopped' => {
   if (agent.process === undefined) return 'unread';
-  if (agent.process === 'stopped') return agent.actsOn === null ? 'stopped' : 'blocked';
+  if (agent.process === 'stopped') return agent.actsOn === null && agent.blockedOn === null ? 'stopped' : 'blocked';
   if (agent.blockedOn !== null) return 'blocked';
   return agent.actsOn === null ? 'free' : 'working';
 };
@@ -420,8 +420,8 @@ const agentGroup = (agent: AgentPlacementReading): FleetGroup | 'unread' | 'stop
  * not `'theirs'`, in every Mine mode. An item a person must act on that is
  * `'theirs'` goes to Work items › Queued, a delivered plan to test included.
  * Every other item that is not delivered goes to Work items. An agent goes to
- * Fleet, except a stopped agent that holds no item, which appears in `unplaced`
- * as `stopped`: its process is gone, so it is not free. Each placement names the other side of the link: an item lists the
+ * Fleet, except a stopped agent that holds no item and waits on no gate, which
+ * appears in `unplaced` as `stopped`: its process is gone, so it is not free. Each placement names the other side of the link: an item lists the
  * agents acting on it, and an agent carries the id of its item. An agent blocks on any gate, not only on a person.
  *
  * A release item, or an item owing a release approval, goes to `releases` and

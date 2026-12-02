@@ -277,6 +277,7 @@ describe('Fleet', () => {
     expect(group(agent({ id: 'a', actsOn: 's' }))).toBe('working');
     expect(group(agent({ id: 'a' }))).toBe('free');
     expect(group(agent({ id: 'a', process: 'stopped', actsOn: 's' }))).toBe('blocked');
+    expect(group(agent({ id: 'a', process: 'stopped', blockedOn: 'person' }))).toBe('blocked');
   });
 
   it('places a stopped agent that holds no item under Not placed, never under Free', () => {
