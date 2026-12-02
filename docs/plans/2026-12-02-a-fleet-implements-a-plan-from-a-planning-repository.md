@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-01, jwloka, plan-PR #3820 merged
 - **Started:** 2026-12-01, Jan Wloka, `feature/a-fleet-reads-plans-from-a-planning-clone`
 - **Started:** 2026-12-02, Jan Wloka, `feature/a-slice-record-lands-in-the-planning-repository`
+- **Started:** 2026-12-02, Jan Wloka, `feature/a-planning-repository-delivers-a-slice-built-elsewhere`
 
 ## Changelog
 
