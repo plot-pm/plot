@@ -222,7 +222,8 @@ describe('the board shows which kind of quiet a row is in', () => {
     // You, and the row still says why.
     const page = await open();
     try {
-      await expect.poll(() => group(page, 'queued').getByText('feature/shelved-with-reason').count())
+      // The chip shows the branch elided in the middle (`elideMiddle`), so the row is found by its whole name's hook.
+      await expect.poll(() => group(page, 'queued').locator('[data-branch="feature/shelved-with-reason"]').count())
         .toBeGreaterThan(0);
       await expect.poll(() => rowFor(page, 'feature/shelved-with-reason').textContent())
         .toContain('superseded by the rewrite');

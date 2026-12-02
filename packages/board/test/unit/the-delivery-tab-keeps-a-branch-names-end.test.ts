@@ -105,8 +105,8 @@ describe('the Work items chip names its branch', () => {
     expect(text(html)).not.toContain('…');
   });
 
-  it('keeps a floor under the Item column for the chip and the plan name', () => {
-    expect(WORK_GRID_TRACKS).toContain('minmax(22rem,1fr)');
+  it('keeps the chip from shrinking and a floor under the plan name', () => {
+    expect(workRow(prRow)).toMatch(/data-item-links="true" class="flex max-w-full shrink-0 /);
     expect(WORK_GRID_TRACKS).toContain('minmax(6rem,12rem)');
   });
 });
