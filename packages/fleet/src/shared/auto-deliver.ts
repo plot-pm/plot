@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
+import { chainPlanPath, deliveryHome, type DeliveryHome } from '@plot-pm/domain/rules/delivery-home';
 import {
   deliveryReadings,
   carriedWorkOf,
@@ -21,6 +22,7 @@ import {
   type FleetReading,
   type PlanStore,
   type PortResult,
+  type Refs,
 } from '@plot-pm/domain';
 import { readConfig } from './config-reader.js';
 import { usableCommand } from './usable-command.js';
@@ -192,10 +194,18 @@ export interface DeliveryHooks {
   onEnd?: (slug: string, ok: boolean) => void;
 }
 
+/** The roots of one delivery pass that delivers: {@link deliveryHome}'s answer that is not a refusal. */
+export type DeliveryRoots = Extract<DeliveryHome<Refs>, { kind: 'deliver' }>;
+
+/** The roots with no `Plan source`: every step in `repoRoot`. */
+export const ownRoots = (repoRoot: string): DeliveryRoots =>
+  deliveryHome<Refs>({ kind: 'own' }, repoRoot) as DeliveryRoots;
+
 export function runAutoDeliver(
   opts: ActOptions,
   plans: AutoDeliverPlan[],
   hooks: DeliveryHooks = {},
+  home: DeliveryRoots = ownRoots(opts.repoRoot),
 ): string[] {
   const command = deliverCommand(opts);
   const started: string[] = [];
@@ -236,7 +246,7 @@ export function runAutoDeliver(
     const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
       if (signal || code !== 0) {
         console.log(
-          `auto-deliver: ${plan.slug} exited ${signal ? `on ${signal}` : code}; ` +
+          `auto-deliver: ${plan.slug} exited ${signal ? `on ${signal}` : code}${home.where}; ` +
           'not reaping — the delivery refused, so its desks are not finished',
         );
         // A FAILED DELIVERY LEAVES THE PULSE UNCHANGED (still approved, still
@@ -245,9 +255,9 @@ export function runAutoDeliver(
         end(false);
         return;
       }
-      console.log(`auto-deliver: delivered ${plan.slug}; reaping its worktrees`);
+      console.log(`auto-deliver: delivered ${plan.slug}${home.where}; reaping its worktrees`);
       end(true);
-      reap(opts, plan.slug);
+      reap(opts, plan, home);
     };
     const onError = (err: Error): void => {
       console.error('auto-deliver failed to spawn:', err);
@@ -259,7 +269,8 @@ export function runAutoDeliver(
     // `plot-deliver.sh` call reaches the gate exactly as a master agent's does.
     // Without a receipt written before it starts, the board's legitimate
     // delivery route would be refused by the gate the board itself installs.
-    recordActionReceipt(opts.repoRoot, 'deliver', plan.slug);
+    // In the checkout the delivery runs in: its state gate reads its own directory.
+    recordActionReceipt(home.deliverRoot, 'deliver', plan.slug);
     // FIRE-AND-FORGET: a run-log write must never make a delivery wait on it.
     void runLogOf(opts).append({
       plan: plan.slug,
@@ -280,7 +291,7 @@ export function runAutoDeliver(
           role: 'auto-deliver',
           fragmentKey: DELIVER_COMMAND_KEY,
           readCfg: (o, key, fallback) => (key === DELIVER_COMMAND_KEY ? command : readConfig(o, key, fallback)),
-          tree: opts.repoRoot,
+          tree: home.deliverRoot,
           prompt: deliverPrompt(plan.slug),
           env: {
             // THE DECLARATION, not a switch. An unattended /plot-deliver must
@@ -292,6 +303,7 @@ export function runAutoDeliver(
             // main checkout by design, so the `main-checkout` gate allows it.
             [MAIN_CHECKOUT_WRITER_ENV]: '1',
             PLOT_PLAN_SLUG: plan.slug,
+            ...home.deliverEnv,
           },
           logFile: log,
           statePath: null,
@@ -308,7 +320,7 @@ export function runAutoDeliver(
         },
       );
     } else {
-      const run = scriptsOf(opts).start(DELIVER_SCRIPT, [plan.slug], { log: out, onExit, onError });
+      const run = scriptsOf(opts).start(DELIVER_SCRIPT, [plan.slug], { log: out, onExit, onError, cwd: home.deliverRoot });
       if (run.started) hooks.onStart?.(plan.slug, run.pid);
       else end(false);
     }
@@ -335,7 +347,57 @@ export function runAutoDeliver(
  * otherwise clear. A branch belonging to no plan is left for the next
  * `--dry-run`/`--yes` pair, not for this chain.
  */
-function reap(opts: ActOptions, slug: string): void {
+function reap(opts: ActOptions, plan: AutoDeliverPlan, home: DeliveryRoots): void {
+  void chainEnv(opts, plan, home).then((env) => {
+    if (env !== null) reapIn(opts, plan.slug, env);
+  });
+}
+
+/**
+ * The environment the reap and the ref release run with.
+ *
+ * For a plan in a planning clone, both links read the plan from a copy of its
+ * text at the clone's `origin/<default>`, written beside the deliver log and
+ * named by `PLOT_PLAN_FILE`. A copy that cannot be written stops the chain
+ * with a line in the daemon log and the deliver log, never silently.
+ *
+ * @returns the environment, or `null` where the chain does not run.
+ */
+const chainEnv = async (
+  opts: ActOptions,
+  plan: AutoDeliverPlan,
+  home: DeliveryRoots,
+): Promise<Readonly<Record<string, string>> | null> => {
+  const source = home.chainPlan;
+  if (source === null) return {};
+  const log = deliverLogPath(opts.repoRoot, plan.slug);
+  const file = chainPlanPath(source.planDir, plan.file);
+  let why: string;
+  try {
+    const text = await source.refs.showFile(source.ref, file);
+    if (text.ok) {
+      const copy = path.join(path.dirname(log), `plot-deliver-${plan.slug}.plan.md`);
+      fs.writeFileSync(copy, text.value, 'utf8');
+      return { PLOT_PLAN_FILE: copy };
+    }
+    why = text.why;
+  } catch (err) {
+    why = err instanceof Error ? err.message : String(err);
+  }
+  const line =
+    `auto-deliver: cannot read ${file} at ${source.ref}${home.where} (${why}); ` +
+    `not reaping ${plan.slug} — run plot-reap.sh and plot-release-refs.sh for it by hand`;
+  console.log(line);
+  try {
+    fs.appendFileSync(log, `${line}\n`, 'utf8');
+  } catch {
+    /* the daemon log above still carries the line */
+  }
+  return null;
+};
+
+/** Starts the reap of `slug`, chained to the ref release, with `env` for both. */
+const reapIn = (opts: ActOptions, slug: string, env: Readonly<Record<string, string>>): void => {
   const log = deliverLogPath(opts.repoRoot, slug);
   let out: number;
   try {
@@ -357,7 +419,8 @@ function reap(opts: ActOptions, slug: string): void {
   // refuses on. The guards are the gate here, not the exit code.
   scriptsOf(opts).start(REAP_SCRIPT, ['--yes', '--plan-slug', slug], {
     log: out,
-    onExit: () => releaseRefs(opts, slug),
+    env,
+    onExit: () => releaseRefs(opts, slug, env),
     onError: (err) => console.error('auto-deliver reap failed to spawn:', err),
   });
   // No `unref`, since 2026-08-28: the ref release is chained to THIS exit code
@@ -365,7 +428,7 @@ function reap(opts: ActOptions, slug: string): void {
   // would be reaped and no ref would ever be deleted. This is the same reason
   // the delivery above keeps its handle, arriving one link later.
   fs.closeSync(out);
-}
+};
 
 /**
  * Delete the remote refs of the delivered plan's merged branches — the third
@@ -387,7 +450,7 @@ function reap(opts: ActOptions, slug: string): void {
  * next delivery's run — or a typed one — removes, because every gate is
  * re-derived from the host and from git rather than from a progress file.
  */
-function releaseRefs(opts: ActOptions, slug: string): void {
+function releaseRefs(opts: ActOptions, slug: string, env: Readonly<Record<string, string>>): void {
   const log = deliverLogPath(opts.repoRoot, slug);
   let out: number;
   try {
@@ -398,6 +461,7 @@ function releaseRefs(opts: ActOptions, slug: string): void {
   }
   scriptsOf(opts).start(RELEASE_REFS_SCRIPT, ['--yes', slug], {
     log: out,
+    env,
     onError: (err) => console.error('auto-deliver ref release failed to spawn:', err),
   });
   fs.closeSync(out);
@@ -482,9 +546,9 @@ const sameState = (read: InFlightReading, next: InFlightFile): boolean =>
  * operator reads for an automatic delivery: the daemon's log and the plan's
  * deliver log.
  */
-const reportStopped = (opts: ActOptions, slug: string, failure: DeliveryFailure): void => {
+const reportStopped = (opts: ActOptions, slug: string, failure: DeliveryFailure, where = ''): void => {
   const line =
-    `auto-deliver: ${slug} failed ${failure.count} consecutive deliveries; ` +
+    `auto-deliver: ${slug} failed ${failure.count} consecutive deliveries${where}; ` +
     `stopped retrying — needs a person: run /plot-deliver ${slug}, or change the plan to reset the count`;
   console.log(line);
   try {
@@ -555,9 +619,16 @@ export const runAutoDeliverPass = async (
   const first = settleInFlight(opts, pulse, now);
   if (first === null) return;
   if (first.candidates.length === 0) return finishPass(opts, pulse, now, first, []);
+  // THE ROOT IS READ BEFORE ANY HOLD: a clone that does not read starts nothing,
+  // and never falls back to this repository.
+  const home = deliveryHome(await cloneAnswer(opts), opts.repoRoot);
+  if (home.kind === 'refused') {
+    console.log(`auto-deliver: ${home.sentence}; starting nothing this pass`);
+    return;
+  }
   const holds = await readHolds(planStoreOf(opts), first.candidates);
   await holdClaimOnly(opts, pulse, holds, carried);
-  await holdRestricted(opts, pulse, holds, restriction, now);
+  if (home.asksRestriction) await holdRestricted(opts, pulse, holds, restriction, now);
   const pass = settleInFlight(opts, pulse, now);
   if (pass === null) return;
   const plans: AutoDeliverPlan[] = [];
@@ -571,10 +642,23 @@ export const runAutoDeliverPass = async (
     }
     if (!heldLogged.has(candidate.slug)) {
       heldLogged.add(candidate.slug);
-      console.log(`auto-deliver: holding ${candidate.slug} (${hold}) — ${holdAdvice(hold)}`);
+      console.log(`auto-deliver: holding ${candidate.slug} (${hold})${home.where} — ${holdAdvice(hold)}`);
     }
   }
-  return finishPass(opts, pulse, now, pass, plans);
+  return finishPass(opts, pulse, now, pass, plans, home);
+};
+
+/**
+ * The planning-clone reader's answer; `own` where the fleet has no reader.
+ * A reader that throws answers `unknown`.
+ */
+const cloneAnswer = async (opts: ActOptions) => {
+  if (opts.planningClone === undefined) return { kind: 'own' } as const;
+  try {
+    return await opts.planningClone.read();
+  } catch (err) {
+    return { kind: 'unknown', sentence: `the Plan source could not be read: ${err instanceof Error ? err.message : String(err)}` } as const;
+  }
 };
 
 /** What the log line asks a person to do about a hold. */
@@ -769,6 +853,7 @@ const finishPass = (
   now: number,
   pass: SettledPass,
   plans: AutoDeliverPlan[],
+  home: DeliveryRoots = ownRoots(opts.repoRoot),
 ): void => {
   const { read, mine, live, held, failures, stopped } = pass;
   const readings = deliveryReadings(pulse);
@@ -788,7 +873,7 @@ const finishPass = (
   // Unchanged: the file already says this, so skip the write.
   const markError = sameState(read, next) ? '' : writeDeliverState(opts.repoRoot, next);
   if (markError) console.log(`auto-deliver: could not record in-flight marks: ${markError}`);
-  for (const slug of stopped) reportStopped(opts, slug, failures[slug]);
+  for (const slug of stopped) reportStopped(opts, slug, failures[slug], home.where);
   if (plans.length === 0) return;
 
   for (const plan of plans) mine.add(plan.slug);
@@ -818,8 +903,8 @@ const finishPass = (
       });
       if (error) console.log(`auto-deliver: could not record the end of ${slug}: ${error}`);
       if (failure && retryVerdict(failure, failure.reading, failure.lastAt) === 'stopped') {
-        reportStopped(opts, slug, failure);
+        reportStopped(opts, slug, failure, home.where);
       }
     },
-  });
+  }, home);
 };

@@ -4,8 +4,16 @@ import type { PortResult } from '../../port-result.js';
 import type { HostAnswer, ScriptOptions, Scripts, StartedRun } from '../../ports/scripts.js';
 import { EXIT_OK, EXIT_PARTIAL, EXIT_QUOTA, EXIT_SECONDARY, EXIT_UNASKABLE } from '../host-exit.js';
 import { killGroup, runProcess, runScript, runScriptSync } from '../run-script.js';
-import { processAnswers, withFixedEnv, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { FIXED_ENV_KEYS, processAnswers, withFixedEnv, type FixedAnswers } from '../git-dirs/git-dirs.js';
 import { scriptPath, type ShellContext } from '../scripts.js';
+
+/** `env` without the variables that name this process's checkout. */
+const withoutFixedEnv = (env: NodeJS.ProcessEnv): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && !(FIXED_ENV_KEYS as readonly string[]).includes(entry[0]),
+    ),
+  );
 
 /** The plan-format contract. */
 const PLAN_META = 'plot-plan-meta.sh';
@@ -167,12 +175,15 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
     start: (script, args, options = {}): StartedRun => {
       const stdio: ('ignore' | number)[] =
         options.log === undefined ? ['ignore', 'ignore', 'ignore'] : ['ignore', options.log, options.log];
-      const env = startEnv(script, options.env, answers.heldScriptEnv(context.repoRoot));
+      const elsewhere = options.cwd !== undefined && options.cwd !== context.repoRoot;
+      const env = elsewhere
+        ? { ...withoutFixedEnv(process.env), ...options.env, PLOT_REPO_ROOT: options.cwd as string }
+        : startEnv(script, options.env, answers.heldScriptEnv(context.repoRoot));
       const child = spawn(script.endsWith('.mjs') ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
-        cwd: context.repoRoot,
+        cwd: elsewhere ? options.cwd : context.repoRoot,
         detached: true,
         stdio,
-        ...(env ? { env: { ...process.env, ...env } } : {}),
+        ...(env ? { env: elsewhere ? env : { ...process.env, ...env } } : {}),
       });
       if (options.onError) child.on('error', options.onError);
       if (options.onExit) child.on('exit', (code, signal) => options.onExit?.(code, signal));

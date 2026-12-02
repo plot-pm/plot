@@ -1647,9 +1647,15 @@ const runReap = async (ctx: Context, args: Args, write: Printer, warn: Printer):
   // dry-run/act from `args` again.
   let mode: RunMode;
   if (args.planSlug !== null) {
-    const paths = await ctx.plans.listPlans();
-    const planPath = paths.ok ? planPathFor(paths.value, planDirRaw, args.planSlug) : null;
+    // `PLOT_PLAN_FILE` names a copy of a plan this checkout does not hold: one
+    // from a planning clone, which fleetd writes after delivering it there.
+    const given = process.env['PLOT_PLAN_FILE'] ?? '';
+    const paths = given === '' ? await ctx.plans.listPlans() : null;
+    const planPath = given !== '' ? given : paths !== null && paths.ok ? planPathFor(paths.value, planDirRaw, args.planSlug) : null;
     const planRead = planPath !== null ? await ctx.plans.readPlan(planPath) : null;
+    if (planRead === null || !planRead.ok) {
+      warn(`plot-reap: no plan found for '${args.planSlug}'${given === '' ? ` in ${planDirRaw}` : ` at ${given}`} — nothing was reaped.\n`);
+    }
     const branches = planRead !== null && planRead.ok ? planRead.value.branches : [];
     mode = { kind: 'act-scoped', branches: new Set(branches) };
   } else if (args.yes) {

@@ -122,8 +122,10 @@ DELIVERED_DIR=$(cfg "Delivered index" "docs/plans/delivered/")
 # `delivered/` directory — which is not incidental. This runs AFTER a delivery,
 # so by the time it looks the symlink has already moved, and a resolver that
 # knew only `active/` would find nothing for every plan it is called about.
+# `PLOT_PLAN_FILE` comes first: fleetd names a copy of a plan delivered in a
+# planning clone, which this checkout does not hold.
 plan_file=""
-for cand in "$PLAN_DIR"*"$slug".md "$ACTIVE_DIR$slug.md" "$DELIVERED_DIR$slug.md"; do
+for cand in "${PLOT_PLAN_FILE:-}" "$PLAN_DIR"*"$slug".md "$ACTIVE_DIR$slug.md" "$DELIVERED_DIR$slug.md"; do
   [ -e "$cand" ] && { plan_file="$cand"; break; }
 done
 [ -n "$plan_file" ] || die "no plan found for '$slug' — looked in $PLAN_DIR, $ACTIVE_DIR, $DELIVERED_DIR"
