@@ -3,6 +3,7 @@ import type { FleetReading } from '../entities/fleet.js';
 import type { PlanRecord } from '../ports/plan-store.js';
 import type { PortResult } from '../port-result.js';
 import { planSlug } from './auto-dispatch.js';
+import { restrictsPushOrMerge } from './state-branch.js';
 
 export { planSlug };
 
@@ -437,8 +438,9 @@ export const pruneDelivering = (
  * `'rejected'` names a plan whose file carries a `Rejected:` record.
  * `'unknown'` names a plan whose file, or whose merged branch's carried work, this call could not read.
  * `claim-only <branch>` names a plan with a merged branch whose merge changed no path but `PLOT-BLOCKED*` markers.
+ * `restricted <branch>` names a plan whose delivery would push to a default branch that restricts pushes or merges, with no `State branch` key declared.
  */
-export type AutoDeliverHold = 'rejected' | 'unknown' | `claim-only ${string}`;
+export type AutoDeliverHold = 'rejected' | 'unknown' | `claim-only ${string}` | `restricted ${string}`;
 
 /**
  * Whether a plan `planAutoDeliver` already marked deliverable must instead be
@@ -482,4 +484,43 @@ export const holdFromClaimOnly = (
   const empty = carried.find(([, work]) => work === false);
   if (empty !== undefined) return `claim-only ${empty[0]}`;
   return carried.some(([, work]) => work === 'unknown') ? 'unknown' : null;
+};
+
+/**
+ * Whether the host must be asked for the default branch's restrictions before
+ * an automatic delivery.
+ *
+ * A declared `State branch` key sends the delivery to the state ref, so the
+ * default branch's restrictions do not apply and the host is not asked.
+ *
+ * @param stateBranchKey - the `State branch` value as configured; `''` where absent.
+ * @returns true where the key is absent, empty or blank.
+ */
+export const restrictionReadNeeded = (stateBranchKey: string): boolean => stateBranchKey.trim() === '';
+
+/**
+ * Whether every automatic delivery must be held because the default branch
+ * refuses the push it would make.
+ *
+ * The answer is per repository, so it holds every candidate alike. Which
+ * restriction words count is {@link restrictsPushOrMerge}'s, the predicate
+ * adoption uses to propose `State branch`. A reading that did not answer
+ * (`failed` or `unaskable`) holds nothing: the delivery starts, and a refused
+ * push counts toward {@link AUTO_DELIVER_MAX_FAILURES}.
+ *
+ * @param stateBranchKey - the `State branch` value as configured; `''` where absent.
+ * @param defaultBranch - the default branch's short name, as the pulse reports it.
+ * @param restrictions - the host's restriction words for the default branch,
+ *   or `null` where the host was not asked.
+ * @returns `restricted <defaultBranch>` where the key is absent and a word
+ *   restricts a push or a merge; `null` otherwise.
+ */
+export const holdFromRestriction = (
+  stateBranchKey: string,
+  defaultBranch: string,
+  restrictions: PortResult<readonly string[]> | null,
+): AutoDeliverHold | null => {
+  if (!restrictionReadNeeded(stateBranchKey)) return null;
+  if (restrictions === null || !restrictions.ok) return null;
+  return restrictions.value.some(restrictsPushOrMerge) ? `restricted ${defaultBranch}` : null;
 };

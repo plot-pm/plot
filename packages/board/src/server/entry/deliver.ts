@@ -566,10 +566,8 @@ const runDeliver = async (
     );
 
     if ('rejected' in pushResult) {
-      warn(`plot-deliver: the delivery is committed on '${bookbr}' but could not reach ${main}.\n  Land '${bookbr}' by hand, or re-run this command once the push works.\n`);
-      // The branch STAYS — only the worktree is removed, matching the shell's
-      // `git worktree remove --force "$tmpwt"` with no `branch -D` beside it.
-      await runGit(['-C', ctx.repoRoot, 'worktree', 'remove', '--force', tmpwt]);
+      warn(`plot-deliver: the push to ${main} was refused, and nothing was delivered.\n  Re-run this command once the push works — it is idempotent.\n`);
+      await cleanup();
       write(`summary: phase=${report.phase} record=${report.record} index=${report.index} sprint=${report.sprint} push=rejected plan-state=skipped tracker=skipped\n`);
       return 1;
     }
