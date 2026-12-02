@@ -2,6 +2,7 @@ import { scriptsShell, planStoreShell, hostShell, refsGit, runLogFile, stateHome
 import type { Host, PlanStore, Refs, RunLog, Scripts, StateHome, StateHomeAnswer } from '@plot-pm/domain';
 import { agentLogPath } from './agent-log.js';
 import type { ConfigReadOptions } from './config-reader.js';
+import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 
 /** Where the fleet acts: the repository, its scripts, and optionally the ports that read/run them. */
 export interface ActOptions extends ConfigReadOptions {
@@ -17,6 +18,8 @@ export interface ActOptions extends ConfigReadOptions {
   runLog?: RunLog;
   /** The state home the process resolved at start. Absent means resolved from `repoRoot` on first use. */
   stateHome?: StateHomeAnswer;
+  /** The daemon's planning-clone reader, which the brief gate asks where briefs live. Absent reads this repository. */
+  planningClone?: Pick<PlanningCloneReader, 'read'>;
 }
 
 /**

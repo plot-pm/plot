@@ -85,6 +85,18 @@ describe('annotateSlicePr', () => {
     });
   });
 
+  it('appends the long reference where a repository is given, and no bare number', () => {
+    const content = ['## Slices', '', '- `bug/foo` — acme/code: do the thing'].join('\n');
+    const result = annotateSlicePr(content, 'bug/foo', '42', 'acme/code');
+    expect(result).toEqual({ outcome: 'annotated', content: ['## Slices', '', '- `bug/foo` — acme/code: do the thing → acme/code#42'].join('\n') });
+    expect(result.outcome === 'annotated' ? result.content : '').not.toContain('→ #42');
+  });
+
+  it('refuses a long reference already present when a repository is given', () => {
+    const content = ['## Slices', '', '- `bug/foo` — do the thing → acme/code#42'].join('\n');
+    expect(annotateSlicePr(content, 'bug/foo', '43', 'acme/code')).toEqual({ outcome: 'refused', reason: 'already-annotated' });
+  });
+
   it('refuses a branch named only outside a slice section', () => {
     const content = ['## Design', '- `bug/x` — prose'].join('\n');
     expect(annotateSlicePr(content, 'bug/x', '2')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });

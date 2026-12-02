@@ -3814,6 +3814,8 @@ export const run = async (
                 { repoRoot, scriptDir: scriptsDir },
                 refsGit({ repoRoot, scriptDir: scriptsDir }),
               ),
+              // THE SCAN'S PLANNING CLONE, so the brief gate reads briefs where the plan lives.
+              planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
             },
             warn,
             () => queueHolds.held,

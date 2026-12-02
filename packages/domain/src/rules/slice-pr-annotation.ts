@@ -38,17 +38,19 @@ export type SlicePrAnnotationResult =
 const PR_ANNOTATION = /→\s*([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]+/;
 
 /**
- * Appends ` → #{pr}` to the plan's bulleted line that names `branch` in
- * backticks, inside a slice section and outside code fences. The annotation
+ * Appends ` → #{pr}`, or ` → {repo}#{pr}` where `repo` names another
+ * repository, to the plan's bulleted line that names `branch` in backticks,
+ * inside a slice section and outside code fences. The annotation
  * check reads that line only. A branch named on several such lines is refused
  * and nothing is written.
  *
  * @param content - the whole plan file.
  * @param branch - the branch whose bulleted line should carry the PR number.
  * @param pr - the PR number to record, as a string of digits.
+ * @param repo - the PR's repository as `owner/repo`; `''` writes the short form.
  * @returns the edited content, or which refusal applies; `branch-claimed-twice` carries the one-based line numbers.
  */
-export const annotateSlicePr = (content: string, branch: string, pr: string): SlicePrAnnotationResult => {
+export const annotateSlicePr = (content: string, branch: string, pr: string, repo = ''): SlicePrAnnotationResult => {
   const lines = content.split('\n');
   const bullet = new RegExp(`^\\s*-\\s*\`${branch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``);
   const hits = sectionLines(content).filter(({ line }) => bullet.test(line));
@@ -58,6 +60,6 @@ export const annotateSlicePr = (content: string, branch: string, pr: string): Sl
   if (PR_ANNOTATION.test(lines[hit])) return { outcome: 'refused', reason: 'already-annotated' };
 
   const out = [...lines];
-  out[hit] = out[hit].replace(/\s*$/, '') + ` → #${pr}`;
+  out[hit] = out[hit].replace(/\s*$/, '') + ` → ${repo}#${pr}`;
   return { outcome: 'annotated', content: out.join('\n') };
 };

@@ -156,6 +156,11 @@ export interface SlicePrReadings {
   /** The brief's path, or `''` where the slice has none. */
   readonly briefFile: string;
   /**
+   * The planning repository as `owner/repo` where the plan and the brief live
+   * there and not in the PR's repository; absent or `''` for this repository.
+   */
+  readonly planRepo?: string;
+  /**
    * Every `pr-list` row whose head is this branch, in the host's order.
    *
    * THE RULE DECIDES WHICH ROW CARRIES THE BRANCH, AND THE ADAPTER DOES NOT.
@@ -260,9 +265,19 @@ const bodyFor = (
   notice: WorkNotice,
   closedPrs: readonly number[],
 ): string => {
-  const parts = [`Slice of [${readings.planSlug}](${readings.planFile}): **${readings.sliceName}**.`];
+  // A plan in a planning repository is named by the long reference
+  // `owner/repo:path`: a relative link would resolve in the PR's repository.
+  const planRepo = readings.planRepo ?? '';
+  const parts =
+    planRepo === ''
+      ? [`Slice of [${readings.planSlug}](${readings.planFile}): **${readings.sliceName}**.`]
+      : [`Slice of ${readings.planSlug} in \`${planRepo}:${readings.planFile}\`: **${readings.sliceName}**.`];
   if (readings.briefFile !== '') {
-    parts.push(`Brief: [\`${readings.briefFile}\`](${readings.briefFile}).`);
+    parts.push(
+      planRepo === ''
+        ? `Brief: [\`${readings.briefFile}\`](${readings.briefFile}).`
+        : `Brief: \`${planRepo}:${readings.briefFile}\`.`,
+    );
   }
   if (closedPrs.length > 0) {
     parts.push(closedPrNotice(closedPrs));

@@ -40,7 +40,38 @@ import { briefPath } from './brief-path.js';
 export { briefPath };
 
 /**
- * Branches from `candidates` whose brief does not exist on `origin/main`.
+ * Where the brief gate reads briefs: a declared planning clone's refs, or
+ * `origin/main` of the repository itself where the value is absent.
+ */
+export interface BriefHome {
+  /** The clone's absolute path, where git is run. */
+  readonly root: string;
+  /** The planning repository as `owner/repo`. */
+  readonly repo: string;
+  /** The clone's default branch, which the brief ask pins. */
+  readonly main: string;
+  /** The refs a brief may be on: the clone's `State branch` where declared, then its default branch. */
+  readonly refs: readonly string[];
+}
+
+/**
+ * The brief home for a pass: the planning clone where `Plan source` reads as a
+ * source, else `undefined`, which reads this repository as before. An unknown
+ * answer gives no plans to the pulse, so it has no candidate to read.
+ *
+ * @param opts - where the fleet acts; `planningClone` is the daemon's reader.
+ * @returns the clone's brief home, or `undefined`.
+ */
+export const briefHomeOf = async (opts: Pick<ActOptions, 'planningClone'>): Promise<BriefHome | undefined> => {
+  const source = opts.planningClone === undefined ? undefined : await opts.planningClone.read();
+  if (source === undefined || source.kind !== 'source') return undefined;
+  const state = source.stateBranch === '' ? [] : [`origin/${source.stateBranch}`];
+  return { root: source.root, repo: source.repo, main: source.mainBranch, refs: [...state, `origin/${source.mainBranch}`] };
+};
+
+/**
+ * Branches from `candidates` whose brief does not exist on `origin/main`, or
+ * on any of a planning clone's brief refs where `home` names one.
  *
  * Reads git, not the filesystem, so the board cannot be wrong about main
  * even when its own checkout lags. Measured cost: ~8-27 ms per branch, so
@@ -52,28 +83,30 @@ export { briefPath };
  *
  * @param repoRoot The repository root where git is run
  * @param candidates Branches to check
+ * @param home The planning clone whose refs hold the briefs; absent reads `origin/main` of `repoRoot`
  * @returns The subset of candidates whose brief is missing
  */
-export function findMissingBriefs(repoRoot: string, candidates: string[]): Set<string> {
+export const findMissingBriefs = (repoRoot: string, candidates: string[], home?: BriefHome): Set<string> => {
   const missing = new Set<string>();
+  const refs = refsGit(shellContext(home?.root ?? repoRoot));
+  const onRefs = home?.refs ?? ['origin/main'];
   for (const branch of candidates) {
     try {
       // Presence, asked without reading the content. Synchronous, which is fine:
       // this is already on the scan's success path and the cost is measured and
-      // bounded.
-      const read = refsGit(shellContext(repoRoot)).fileExistsSync(
-        'origin/main',
-        briefPath(branch),
-      );
-      // A failed reading and an absent object both count as missing — the
-      // worker would face the same problem either way.
-      if (!isAnswered(read) || !read.value) missing.add(branch);
+      // bounded. A failed reading and an absent object both count as missing —
+      // the worker would face the same problem either way.
+      const present = onRefs.some((ref) => {
+        const read = refs.fileExistsSync(ref, briefPath(branch));
+        return isAnswered(read) && read.value;
+      });
+      if (!present) missing.add(branch);
     } catch {
       missing.add(branch);
     }
   }
   return missing;
-}
+};
 
 
 /**
@@ -212,6 +245,7 @@ export function maybeAutoDispatch(
   nowEpoch: number = Math.floor(Date.now() / 1000),
   briefEnds: Map<string, number> = new Map(),
   briefSpent: Set<string> = new Set(),
+  briefHome?: BriefHome,
 ): Set<string> {
   // THE ASK RECORD IS MUTATED, NOT RETURNED, and that is the one asymmetry in
   // this signature. The in-flight set is returned because its contents are
@@ -385,7 +419,7 @@ export function maybeAutoDispatch(
   // have refused starts that should have happened.
   const candidates = controls.autoDispatch ? dispatchCandidates(pulse, allInFlight) : [];
   const missingBriefs = controls.autoDispatch
-    ? findMissingBriefs(opts.repoRoot, candidates)
+    ? findMissingBriefs(opts.repoRoot, candidates, briefHome)
     : new Set<string>();
 
   // Log which branches auto-dispatch is skipping for missing briefs, once per
@@ -532,10 +566,10 @@ export function maybeAutoDispatch(
         // `asked` waits for its run or its reset; `spent` waits for a person.
         if (briefAskState(branch, askReadings) !== 'free') continue;
         if (sha === undefined) {
-          sha = remoteMainSha(opts.repoRoot, pulse.main);
+          sha = remoteMainSha(briefHome?.root ?? opts.repoRoot, briefHome?.main ?? pulse.main);
           if (sha === null) {
             console.log(
-              `auto-dispatch: could not read origin/${pulse.main}; asking for no brief this pass`,
+              `auto-dispatch: could not read origin/${briefHome?.main ?? pulse.main}${briefHome === undefined ? '' : ` of ${briefHome.repo}`}; asking for no brief this pass`,
             );
           }
         }
@@ -544,7 +578,7 @@ export function maybeAutoDispatch(
           opts,
           command,
           plan.slug,
-          briefAskPrompt(plan.slug, branch, pulse.main, sha),
+          briefAskPrompt(plan.slug, branch, briefHome?.main ?? pulse.main, sha, briefHome),
           // A second wait replaces the first: the map holds one epoch per branch.
           (resetEpoch) => briefWaits.set(branch, resetEpoch),
           // AN END WITH NO RESET SPENDS ONE ASK, whatever its code: a run that

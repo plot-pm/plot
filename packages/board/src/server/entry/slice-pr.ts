@@ -8,7 +8,10 @@ import {
   type SlicePrState,
 } from '@plot-pm/domain/rules/slice-pr';
 import { realpathSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
+import { briefPath } from '@plot-pm/domain/rules/brief-path';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { answerRecordFile } from '@plot-pm/domain/adapters/answer-record/answer-record-file';
 import { shellContext } from '@plot-pm/domain/adapters/scripts';
@@ -40,8 +43,9 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
  * so a script asking the board to open its PR would be a script calling an
  * artifact that calls the script. Every reading about the branch, its plan and
  * its PRs arrives on stdin, taken by the shell that owns the git and host
- * calls. The one reading the entry takes itself is the answers given to the
- * slice's desk, through the Trees port and the answer-record adapter.
+ * calls. The entry takes two readings itself: the answers given to the
+ * slice's desk, through the Trees port and the answer-record adapter, and the
+ * declared planning clone, which names a plan and brief that live there.
  *
  * **JSON IN, JSON OUT**, where the transition entries take tab-separated words:
  * the answer carries a multi-line markdown body, and a tab-separated wire would
@@ -199,6 +203,64 @@ export const readAnswers = async (
   }
 };
 
+/** A planning clone that holds the slice's plan, as the body names it. */
+export interface PlanPlace {
+  /** The clone's absolute path. */
+  readonly root: string;
+  /** The planning repository as `owner/repo`. */
+  readonly repo: string;
+  /** Whether the clone's `origin/<default>` holds a file. */
+  readonly held: (file: string) => boolean;
+}
+
+/**
+ * The readings with a plan in a planning clone named there: `planRepo` set,
+ * `planFile` relative to the clone, and `briefFile` the clone's brief where
+ * its `origin/<default>` holds one. A plan file outside the clone leaves the
+ * readings as given.
+ *
+ * @param readings - what the shell measured.
+ * @param place - the declared planning clone, or `undefined`.
+ * @returns the readings the rule decides by.
+ */
+export const placedReadings = (readings: SlicePrReadings, place: PlanPlace | undefined): SlicePrReadings => {
+  if (place === undefined) return readings;
+  const prefix = place.root.endsWith('/') ? place.root : `${place.root}/`;
+  if (!readings.planFile.startsWith(prefix)) return readings;
+  const brief = briefPath(readings.branch);
+  return {
+    ...readings,
+    planRepo: place.repo,
+    planFile: readings.planFile.slice(prefix.length),
+    briefFile: place.held(brief) ? brief : '',
+  };
+};
+
+/**
+ * The declared planning clone, read offline.
+ *
+ * @param repoRoot - this repository.
+ * @param scriptDir - the directory holding `plot-*.sh`.
+ * @returns the clone's place, or `undefined` where no clone reads as a source.
+ */
+export const readPlace = async (repoRoot: string, scriptDir: string): Promise<PlanPlace | undefined> => {
+  try {
+    const source = await planningCloneGit({ repoRoot, scriptDir }).read({ offline: true });
+    if (source.kind !== 'source') return undefined;
+    const ref = `origin/${source.mainBranch}`;
+    return {
+      root: source.root,
+      repo: source.repo,
+      held: (file) => {
+        const read = source.refs.fileExistsSync(ref, file);
+        return read.ok && read.value;
+      },
+    };
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Decide one slice PR.
  *
@@ -222,12 +284,14 @@ export const decide = (request: Request): SlicePrResult =>
  * @param text - the whole of stdin.
  * @param write - where the answer goes.
  * @param answers - the desk's answers, which the body reports.
+ * @param place - the declared planning clone that may hold the plan.
  * @returns the process exit code — 0 decided, 1 refused, 2 unreadable input.
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
   answers: readonly SlicePrAnswer[] = [],
+  place?: PlanPlace,
 ): number => {
   let request: Request;
   try {
@@ -236,7 +300,7 @@ export const run = (
     process.stderr.write(`plot-slice-pr: ${(err as Error).message}\n`);
     return 2;
   }
-  const result = decide({ ...request, readings: { ...request.readings, answers } });
+  const result = decide({ ...request, readings: { ...placedReadings(request.readings, place), answers } });
   write(`${JSON.stringify(result)}\n`);
   if (isSlicePrRefusal(result)) {
     process.stderr.write(`${result.reason}\t${result.detail}\n`);
@@ -266,6 +330,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   } catch {
     // run() reports the unreadable input.
   }
-  const answers = await readAnswers(branch, process.env.PLOT_REPO_ROOT ?? process.cwd());
-  void endEntry(run(text, (s) => process.stdout.write(s), answers));
+  const repoRoot = process.env.PLOT_REPO_ROOT ?? process.cwd();
+  const answers = await readAnswers(branch, repoRoot);
+  const scriptDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const place = await readPlace(repoRoot, scriptDir);
+  void endEntry(run(text, (s) => process.stdout.write(s), answers, place));
 }

@@ -85,6 +85,22 @@ describe('openSlicePr', () => {
     expect(result.body).toContain("A slice's PR is opened by the fleet, not by hand");
   });
 
+  it('names the plan and the brief by owner/repo:path where the plan lives in a planning repository', () => {
+    const result = openSlicePr(readings({ planRepo: 'acme/plans' }), { draft: false });
+
+    if (isSlicePrRefusal(result)) throw new Error('expected a decision');
+    expect(result.body).toContain('`acme/plans:docs/plans/2026-09-08-the-master-agent-uses-the-controllers.md`');
+    expect(result.body).toContain('Brief: `acme/plans:.plot/briefs/a-pr-is-opened-by-a-controller.md`');
+  });
+
+  it('names the plan by its bare path where no planning repository is given', () => {
+    const result = openSlicePr(readings({ planRepo: '' }), { draft: false });
+
+    if (isSlicePrRefusal(result)) throw new Error('expected a decision');
+    expect(result.body).toBe((openSlicePr(readings(), { draft: false }) as { body: string }).body);
+    expect(result.body).not.toContain('acme/plans:');
+  });
+
   it('omits the brief line where the slice has none', () => {
     const result = openSlicePr(readings({ briefFile: '' }), { draft: false });
 
