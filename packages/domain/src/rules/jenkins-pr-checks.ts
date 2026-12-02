@@ -1,3 +1,7 @@
+import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.js';
+
+export { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.js';
+
 /**
  * A Jenkins build as `plot-host.sh`'s sha-bound read reports it.
  */
@@ -22,20 +26,6 @@ export interface BoundChecks {
   checksSha: string;
 }
 
-/**
- * A PR row of the host's list, reduced to what binding needs.
- */
-export interface PrRowHead {
-  /** The row's head branch. */
-  headRefName: string;
-  /** The row's head commit, or absent where the host reported none. */
-  headRefOid?: string | null;
-  /** The host's last-change stamp of the row, or absent. */
-  updatedAt?: string | null;
-}
-
-/** How many rows one `pr-list` pass reads by sha, at most. */
-export const SHA_LOOKUPS_PER_PASS = 5;
 
 /**
  * The rows whose branch colour cannot settle the head's check.
@@ -75,18 +65,10 @@ export const rowsToBind = (
   limit: number = SHA_LOOKUPS_PER_PASS,
   bound: Readonly<Record<string, string>> = {},
 ): Array<{ branch: string; sha: string; job: string }> =>
-  [...rows]
-    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
-    .flatMap((row) => {
-      const sha = row.headRefOid ?? '';
-      const entry = colours[row.headRefName];
-      const ambiguous = entry?.checks === 'green' || entry?.checks === 'failing';
-      return sha !== '' && ambiguous
-        ? [{ branch: row.headRefName, sha, job: entry.job ?? row.headRefName }]
-        : [];
-    })
-    .sort((a, b) => Number(bound[a.branch] === a.sha) - Number(bound[b.branch] === b.sha))
-    .slice(0, limit);
+  rotateLookups(rows, (row) => {
+    const entry = colours[row.headRefName];
+    return entry?.checks === 'green' || entry?.checks === 'failing' ? entry.job ?? row.headRefName : null;
+  }, limit, bound).map(({ branch, sha, pick }) => ({ branch, sha, job: pick }));
 
 /**
  * The check of a row's head commit, read from the builds Jenkins reported for it.

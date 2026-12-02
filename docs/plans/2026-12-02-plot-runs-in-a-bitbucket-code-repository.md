@@ -39,7 +39,7 @@
 
 ### Open Questions
 
-- [ ] `[question-checks-source]` Build statuses or Jenkins where both exist? Recommended: Jenkins where `CI: jenkins` is declared and readable, build statuses otherwise, and the board names which one it read.
+- [x] `[question-checks-source]` Build statuses or Jenkins where both exist? Decided: Jenkins where `CI: jenkins` is declared and its build map answers `ok`; the head commit's build statuses otherwise, `CI: jenkins` declared and unreadable included. `CI: jenkins` with no Jenkins instance still exits 3 on `pr-list`. The board does not name which source it read: a PR row stores no source field, and adding one is outside the Checks slice.
 - [ ] `[question-deliver-refusal]` Refuse or open a records pull request on a restricted default branch? Recommended: refuse and name `State branch`; a records pull request is a second write path.
 - [ ] `[question-budget-overrun]` The measured tick spent 1112 requests an hour against an 800 ceiling. Recommended: the run records the spend per hour from the budget record, and an overrun becomes an issue with that figure.
 - [ ] `[question-run-person]` Who runs it? Recommended: a person who did not write the guide, on a machine with no Plot state.
@@ -69,3 +69,6 @@
 ## Notes
 
 Created on 2026-12-02 for the sprint plot-builds-axsy.
+
+- A build status `STOPPED` reads `unknown`, because a row's `checks` has no `cancelled` word; a `FAILED` or `INPROGRESS` status beside it still decides the row. Jenkins `ABORTED` reads `unknown` for the same reason.
+- A head commit with no build status reads `unknown` with `checksSha: ''`. The `plot/review` status is not a build and never counts.

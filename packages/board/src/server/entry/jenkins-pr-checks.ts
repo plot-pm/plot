@@ -7,6 +7,7 @@ import {
   type PrRowHead,
 } from '@plot-pm/domain/rules/jenkins-pr-checks';
 import { bitbucketPrState, bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
+import { bindStatusRows, rowsToRead, type BuildStatus } from '@plot-pm/domain/rules/bitbucket-build-statuses';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -30,9 +31,24 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * Two more verbs fold what the shell read for Bitbucket (`pr-state`, `pr-review`):
  *
  * ```
- * printf '<pr json|null>\n<colours json|null>\n<bound json|null>\n' | plot-jenkins-pr-checks.mjs state
+ * printf '<pr json|null>\n<colours json|null>\n<bound json|null>\n<status-bind answer|null>\n' | plot-jenkins-pr-checks.mjs state
  * printf '<sha>\n<statuses json>\n<comments json>\n' | plot-jenkins-pr-checks.mjs review
  * ```
+ *
+ * Two verbs fold a Bitbucket head commit's build statuses where no Jenkins
+ * answered (`pr-list`, `pr-state --with-checks`):
+ *
+ * ```
+ * plot-jenkins-pr-checks.mjs status-rows '<open rows json>' '<bound json|null>'
+ * <branch>\t<sha>                             # one row to read statuses for
+ * printf '<branch>\t<statuses json>\n' | plot-jenkins-pr-checks.mjs status-bind '<open rows json>' '<bound json|null>'
+ * {"<branch>":{"checks":"failing","checksSha":"<sha>","failing_checks":["<key>"]}}
+ * ```
+ *
+ * `status-bind` answers every OPEN row: a named row with no array line reads
+ * `checksLookup: 'broken'`, a row past the cap `checksLookup: 'skipped'`.
+ * `state`'s fourth line is that answer, and its entry for the row's head
+ * replaces the row's check fields.
  *
  * `state` reads the row as named for a sha lookup where `rowsToBind` names it
  * from `colours` alone — the same answer `rows` gave the shell for this one
@@ -78,20 +94,40 @@ export const run = (
   warn: (s: string) => void = (s) => process.stderr.write(s),
 ): number => {
   const verb = argv[0];
-  if (verb !== 'rows' && verb !== 'bind' && verb !== 'state' && verb !== 'review') {
-    warn('plot-jenkins-pr-checks: usage: plot-jenkins-pr-checks.mjs <rows|bind|state|review> < readings\n');
+  if (!['rows', 'bind', 'state', 'review', 'status-rows', 'status-bind'].includes(verb ?? '')) {
+    warn('plot-jenkins-pr-checks: usage: plot-jenkins-pr-checks.mjs <rows|bind|state|review|status-rows|status-bind> < readings\n');
     return EXIT.usage;
   }
   const lines = stdin.split('\n');
+  if (verb === 'status-rows' || verb === 'status-bind') {
+    const parsedRows = parseLine(argv[1] ?? '');
+    const rows = Array.isArray(parsedRows) ? (parsedRows as PrRowHead[]) : [];
+    const parsedBound = parseLine(argv[2] ?? '');
+    const bound = parsedBound !== null && typeof parsedBound === 'object' ? (parsedBound as Record<string, string>) : {};
+    if (verb === 'status-rows') {
+      for (const r of rowsToRead(rows, bound)) write(`${r.branch}\t${r.sha}\n`);
+      return EXIT.ok;
+    }
+    const answers: Record<string, BuildStatus[]> = {};
+    for (const line of lines) {
+      const [branch, statuses] = line.split('\t');
+      const parsed = parseLine(statuses ?? '');
+      if (branch !== undefined && Array.isArray(parsed)) answers[branch] = parsed as BuildStatus[];
+    }
+    write(`${JSON.stringify(bindStatusRows(rows, bound, answers))}\n`);
+    return EXIT.ok;
+  }
   if (verb === 'state') {
-    const [pr, colours, bound] = [0, 1, 2].map((i) => parseLine(lines[i] ?? ''));
+    const [pr, colours, bound, overlay] = [0, 1, 2, 3].map((i) => parseLine(lines[i] ?? ''));
     const head = pr as { source?: { branch?: { name?: string }; commit?: { hash?: string } } } | null;
     const wasNamed = head !== null && colours !== null && typeof colours === 'object'
       && rowsToBind(
         [{ headRefName: head.source?.branch?.name ?? '', headRefOid: head.source?.commit?.hash ?? '' }],
         colours as Record<string, { checks?: string; job?: string }>,
       ).length > 0;
-    write(`${JSON.stringify(bitbucketPrState(pr as never, colours as never, bound as never, wasNamed))}\n`);
+    const row = bitbucketPrState(pr as never, colours as never, bound as never, wasNamed);
+    const statusChecks = (overlay as Record<string, object> | null)?.[row.head ?? ''] ?? {};
+    write(`${JSON.stringify({ ...row, ...statusChecks })}\n`);
     return EXIT.ok;
   }
   if (verb === 'review') {
