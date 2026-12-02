@@ -52,7 +52,7 @@ Issue #3837, verified on `origin/main` on 2026-12-02:
 
 ### Report
 
-- `bug/the-dry-run-names-a-refused-hold` — `plot-dispatch.sh --dry-run` and the tick's `held on refused` line name who refused, when, and that a dispatch of the slice releases it <!-- builds: the refused-hold remedy sentence shared by the dry run and the tick --> <!-- tests: a dry run of a refused slice prints the hold and the release sentence and still counts the slice; the tick line for a refused slice ends with the release sentence; a slice with no line prints today's output -->
+- `bug/the-dry-run-names-a-refused-hold` — `plot-dispatch.sh --dry-run` and the tick's `held on refused` line name who refused, when, and that a dispatch of the slice releases it <!-- builds: the refused-hold remedy sentence shared by the dry run and the tick --> <!-- tests: a dry run of a refused slice prints the hold and the release sentence and still counts the slice; the tick line for a refused slice ends with the release sentence; a slice with no line prints today's output --> → #3848
 
 ## Notes
 
