@@ -48,7 +48,7 @@ Issue #3838, verified on `origin/main` on 2026-12-02. The operator switched Auto
 
 ### Writer
 
-- `bug/a-cap-raise-keeps-the-fleet-switches` — the dispatch cap raise merges onto the current settings through `writeFleetSettings`, and every write appends `{at, source, before, after}` to `.plot/state/fleet-controls.jsonl` <!-- builds: the fleet-controls write log and the dispatch cap-raise bundle --> <!-- tests: a test that fails before the fix: a file with autoReview false and autoVerify false keeps both after a dispatch cap raise; every write through the board POST and the cap raise appends one line with its source and both values; a failed append leaves the write in place and warns -->
+- `bug/a-cap-raise-keeps-the-fleet-switches` — the dispatch cap raise merges onto the current settings through `writeFleetSettings`, and every write appends `{at, source, before, after}` to `.plot/state/fleet-controls.jsonl` <!-- builds: the fleet-controls write log and the dispatch cap-raise bundle --> <!-- tests: a test that fails before the fix: a file with autoReview false and autoVerify false keeps both after a dispatch cap raise; every write through the board POST and the cap raise appends one line with its source and both values; a failed append leaves the write in place and warns --> → #3845
 
 ### Status
 
