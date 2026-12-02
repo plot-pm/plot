@@ -1,5 +1,5 @@
 import { scriptsShell, planStoreShell, hostShell, refsGit, runLogFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
-import type { Host, PlanStore, Refs, RunLog, Scripts, StateHome, StateHomeAnswer } from '@plot-pm/domain';
+import type { Caller, Host, PlanStore, Refs, RunLog, RunLogLine, Scripts, StateHome, StateHomeAnswer } from '@plot-pm/domain';
 import { agentLogPath } from './agent-log.js';
 import type { ConfigReadOptions } from './config-reader.js';
 import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
@@ -78,8 +78,34 @@ export const refsOf = (opts: ActOptions): Refs =>
  */
 export const runLogOf = (opts: ActOptions): RunLog => opts.runLog ?? runLogFile({ cwd: opts.repoRoot });
 
+/**
+ * The run-log receipt for a person's dispatch that ended a refused slice's hold.
+ *
+ * @param plan - the plan slug.
+ * @param branch - the branch whose refused-slice line was removed.
+ * @param session - the session the removed line named; `''` where it named none.
+ * @param caller - who dispatched.
+ * @param at - when, ISO 8601.
+ * @returns a `dispatch` line whose outcome reads `moved: released refusal, session <session>, by <caller>`.
+ */
+export const refusalReleaseLine = (plan: string, branch: string, session: string, caller: Caller, at: string): RunLogLine => ({
+  plan,
+  branch,
+  pr: '',
+  head: '',
+  step: 'dispatch',
+  outcome: `moved: released refusal, session ${session === '' ? '-' : session}, by ${caller}`,
+  at,
+});
+
 /** The fan-out Plot ships — the one this package starts, never a path a caller holds. */
 export const DISPATCH_SCRIPT = 'plot-dispatch.sh';
+
+/**
+ * The environment variable fleetd's auto-dispatch sets to `fleetd` on
+ * {@link DISPATCH_SCRIPT}, so the hand-over keeps a refused slice's line.
+ */
+export const DISPATCH_CALLER_ENV = 'PLOT_DISPATCH_CALLER';
 
 /**
  * Where a dispatch writes its output, for a click and for the fleet alike.

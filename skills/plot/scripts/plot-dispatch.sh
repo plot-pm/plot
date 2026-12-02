@@ -3752,8 +3752,12 @@ for branch in ${fan_out[@]+"${fan_out[@]}"}; do
   # §10 spent two revisions rejecting, and `DESIGN-agent.md:173` states it from
   # the other side — *"a dispatch never asks the machine for capacity"*. **The
   # queue absorbs the timing.** A queue longer than the pool is the normal case.
-  echo "handed over $branch → the registry"
-  [ -n "$in_flight" ] && printf '%s\n' "$in_flight"
+  #
+  # THE BUNDLE PRINTS THE HAND-OVER and, for a person's dispatch, first ends the
+  # branch's refused-slice hold (`releaseRefusedSlice`). fleetd's auto-dispatch
+  # sets PLOT_DISPATCH_CALLER=fleetd and PLOT_UNATTENDED=1 keeps the line too.
+  # A missing bundle still reports the hand-over.
+  node "$script_dir/board/plot-dispatch-command.mjs" --hand-over "$slug" "$branch" "$in_flight" || echo "handed over $branch → the registry"
   n_dispatched=$((n_dispatched + 1))
   # AFTER the hand-over rather than after a claim. A `Started:` record now
   # states that the slice was handed to the fleet, which is what this run did;
