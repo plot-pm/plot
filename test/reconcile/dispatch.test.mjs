@@ -466,6 +466,42 @@ test('dispatch: a branch WITH a brief is handed to the registry', () => {
   f.cleanup();
 });
 
+// A REFUSED SLICE'S HOLD ENDS ON A PERSON'S DISPATCH AND ON NO OTHER (#3837).
+// The hand-over arm asks `plot-dispatch-command.mjs --hand-over`, which removes
+// the branch's line from the refused-slice record for a person and keeps it for
+// `PLOT_UNATTENDED=1` and for fleetd's auto-dispatch.
+const refusedHandOver = (label, env) => {
+  const f = repoForBrief(label, { brief: 'Real specification.\n' });
+  const home = path.join(f.tmp, 'refused');
+  fs.mkdirSync(home, { recursive: true });
+  const tsv = path.join(home, 'refused-slices.tsv');
+  fs.writeFileSync(tsv, 'feature/needs-more\nfeature/needs\tsess-9\tthe desk was refused\t2026-12-01T10:00:00.000Z\n');
+  const out = f.dispatch(['--offline', 'b'], { timeout: 30_000, env: { PLOT_REFUSED_SLICES_HOME: home, ...env } });
+  const left = fs.readFileSync(tsv, 'utf8');
+  f.cleanup();
+  return { out, left };
+};
+
+test('dispatch: a person hands over a refused slice and its line is gone', () => {
+  const { out, left } = refusedHandOver('refused-person', {});
+  assert.match(out, /released the refusal of feature\/needs by session sess-9\n.*handed over feature\/needs → the registry/s,
+    `the release must be reported before the hand-over:\n${out}`);
+  assert.equal(left, 'feature/needs-more\n', 'only the exact branch line is removed');
+});
+
+test('dispatch: an unattended dispatch keeps a refused slice\'s line and says so', () => {
+  const { out, left } = refusedHandOver('refused-unattended', { PLOT_UNATTENDED: '1' });
+  assert.match(out, /kept the refusal of feature\/needs/, `the kept line must be named:\n${out}`);
+  assert.match(out, /handed over feature\/needs → the registry/, `the hand-over still happens:\n${out}`);
+  assert.match(left, /^feature\/needs\tsess-9/m, 'an unattended dispatch must not release');
+});
+
+test('dispatch: fleetd\'s auto-dispatch keeps a refused slice\'s line', () => {
+  const { out, left } = refusedHandOver('refused-fleetd', { PLOT_DISPATCH_CALLER: 'fleetd' });
+  assert.match(out, /kept the refusal of feature\/needs/, `the kept line must be named:\n${out}`);
+  assert.match(left, /^feature\/needs\tsess-9/m, 'an auto-dispatch must not release');
+});
+
 test('dispatch: --no-brief hands over a briefless branch and says so', () => {
   // The named escape, and it keeps its meaning across the move. A gate with no
   // exit is one people route around by not using the tool — four briefs were

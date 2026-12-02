@@ -21,9 +21,9 @@ export interface SliceRefusal {
  * removes a finished desk, and a record written to one is destroyed by the
  * reap that measured it.
  *
- * **A SET, NOT A LOG.** A branch appears at most once. A person ends the hold
- * by removing the line, and nothing ages it out; the next refusal of that
- * branch writes the line again.
+ * **A SET, NOT A LOG.** A branch appears at most once. A person's dispatch
+ * ends the hold through {@link RefusedSliceRecord.release}, and nothing ages
+ * it out; the next refusal of that branch writes the line again.
  *
  * **READ BY BRANCH, NEVER BY WORKTREE.** `rules/queue.ts`'s `refused` reading
  * asks this record about a branch, because the desk that refused it may carry
@@ -63,4 +63,18 @@ export interface RefusedSliceRecord {
    *   resolved or the write could not land. Never throws.
    */
   record(branch: string, detail?: { session: string; reason: string }): Promise<PortResult<void>>;
+
+  /**
+   * Removes the branch's line and keeps every other line byte for byte.
+   *
+   * Removes only the line whose first column equals `branch` exactly. Writes
+   * a temporary file in the record's directory and renames it over the
+   * record, so a reader sees the old record or the new one.
+   *
+   * @param branch - the branch whose hold ends.
+   * @returns nothing on success, and also where the record holds no line for
+   *   the branch or the file is missing; `failed` where the path could not be
+   *   resolved, or the read or the write failed. Never throws.
+   */
+  release(branch: string): Promise<PortResult<void>>;
 }

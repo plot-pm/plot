@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import { answered, failed, type PortResult } from '../../port-result.js';
@@ -51,7 +51,7 @@ const branchesIn = (text: string): readonly string[] => linesIn(text).map(branch
 const oneColumn = (text: string): string => text.replace(/[\t\r\n]+/g, ' ').trim();
 
 /**
- * Reads and appends `.plot/state/refused-slices.tsv` for ONE repository.
+ * Reads, appends and releases `.plot/state/refused-slices.tsv` for ONE repository.
  *
  * **THE PATH COMES FROM `--git-common-dir`**, resolved against `cwd`, so a
  * desk and the main checkout name the same file. See {@link RefusedSliceRecord}.
@@ -129,6 +129,26 @@ export const refusedSlicesFile = (options: RefusedSlicesFileOptions = {}): Refus
         await appendFile(path, `${lead}${branch}${columns}\n`, { encoding: 'utf8' });
         return answered(undefined);
       } catch {
+        return failed<void>();
+      }
+    },
+
+    release: async (branch): Promise<PortResult<void>> => {
+      const dir = await dirOf();
+      if (dir === null) return failed<void>();
+      const path = join(dir, FILE);
+      const text = await textOf(path);
+      if (text === null) return failed<void>();
+      const kept = text.split('\n').filter((line) => line.trim() === '' || branchOf(line) !== branch);
+      const next = kept.join('\n');
+      if (next === text) return answered(undefined);
+      const temp = `${path}.${process.pid}.${Date.now()}.tmp`;
+      try {
+        await writeFile(temp, next, { encoding: 'utf8' });
+        await rename(temp, path);
+        return answered(undefined);
+      } catch {
+        await unlink(temp).catch(() => undefined);
         return failed<void>();
       }
     },

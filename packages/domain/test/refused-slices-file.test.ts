@@ -2,7 +2,7 @@
 // `record_refused_slice` (#1251). Measured 2026-10-03: one refused slice went
 // to free agents 250 times while nothing recorded the refusal.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -122,3 +122,44 @@ describe('refusedSlicesFile', () => {
     expect(lines()).toEqual([BRANCH, 'bug/two']);
   });
 });
+
+describe('refusedSlicesFile release', () => {
+  const seed = (text: string): void => {
+    mkdirSync(join(main, '.git', '.plot', 'state'), { recursive: true });
+    writeFileSync(record, text);
+  };
+
+  it('removes only the named branch and keeps every other line byte for byte', async () => {
+    const before = `bug/ab\tsess-2\tother\t2026-10-18T10:00:00.000Z\nbug/a\tsess-1\tthe reason\t2026-10-18T09:00:00.000Z\nbug/old\n`;
+    seed(before);
+    answer(await fromDesk().release('bug/a'));
+    expect(readFileSync(record, 'utf8')).toBe('bug/ab\tsess-2\tother\t2026-10-18T10:00:00.000Z\nbug/old\n');
+    expect(answer(await fromDesk().has('bug/a'))).toBe(false);
+    expect(answer(await fromDesk().has('bug/ab'))).toBe(true);
+  });
+
+  it('answers for an absent branch and leaves the file unchanged', async () => {
+    const before = 'bug/ab\nbug/two';
+    seed(before);
+    answer(await fromDesk().release('bug/a'));
+    expect(readFileSync(record, 'utf8')).toBe(before);
+  });
+
+  it('answers for a missing file and creates none', async () => {
+    answer(await fromDesk().release(BRANCH));
+    expect(existsSync(record)).toBe(false);
+  });
+
+  it('leaves no temporary file beside the record', async () => {
+    seed(`${BRANCH}\nbug/two\n`);
+    answer(await fromDesk().release(BRANCH));
+    expect(readdirSync(join(main, '.git', '.plot', 'state'))).toEqual(['refused-slices.tsv']);
+  });
+
+  it('answers failed on a read error and never throws', async () => {
+    // A directory where the file belongs makes the read fail with EISDIR.
+    mkdirSync(record, { recursive: true });
+    expect(isAnswered(await fromDesk().release(BRANCH))).toBe(false);
+  });
+});
+

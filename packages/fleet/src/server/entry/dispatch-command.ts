@@ -4,14 +4,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import { fleetStateVouched } from '@plot-pm/domain/adapters/fleet-state/fleet-state-file';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import type { DetachedProcess, FleetReading, Scripts } from '@plot-pm/domain';
+import { refusedSlicesFile } from '@plot-pm/domain/adapters/refused-slices/refused-slices-file';
+import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
+import { callerOf, type Caller, type DetachedProcess, type FleetReading, type RefusedSliceRecord, type RunLog, type Scripts } from '@plot-pm/domain';
 import { agentLogPath } from '../../shared/agent-log.js';
 import { parseRunMarker, type BoardConfigReader } from '../../shared/board-run.js';
 import { implementLogPath, implementStatePath } from '../../shared/implement-run.js';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import {
   BRANCH_RE,
+  DISPATCH_CALLER_ENV,
   dispatchHome,
+  refusalReleaseReport,
+  releaseRefusedSlice,
   SLUG_RE,
   startReadingFromPulse,
   startDispatch,
@@ -45,6 +50,16 @@ import {
  * winner's log whole.
  * {@link run} is the detached process's body: it waits for the implement and
  * its exit code reports whether the dispatch started.
+ *
+ * ```
+ * node plot-dispatch-command.mjs --hand-over <slug> <branch> [<in-flight report>]
+ * ```
+ *
+ * `plot-dispatch.sh`'s hand-over arm runs this mode for each branch it hands
+ * over. It ends the branch's refused-slice hold where a person dispatches
+ * (see {@link releaseRefusedSlice}), then prints the hand-over line and the
+ * in-flight report. `PLOT_UNATTENDED=1` and `PLOT_DISPATCH_CALLER=fleetd` keep
+ * the line and say so.
  *
  * Not listed in the controller gate's `GATED` set: this command is the caller
  * that gate admits, and it writes the receipt itself.
@@ -185,6 +200,66 @@ export const run = async (
   return 0;
 };
 
+/** The flag that selects {@link runHandOver}. */
+export const HAND_OVER = '--hand-over';
+
+/** The seams {@link runHandOver} replaces in a test. */
+export interface HandOverDeps {
+  /** The refused-slice record; the file adapter over the repository where absent. */
+  record?: RefusedSliceRecord;
+  /** The run log; the file adapter over the repository where absent. */
+  runLog?: RunLog;
+  /** Who dispatches; read from the environment where absent. */
+  caller?: Caller;
+}
+
+/**
+ * Reads who dispatches from the environment.
+ *
+ * @param env - the process environment.
+ * @returns `fleetd` where {@link DISPATCH_CALLER_ENV} says so, else `unattended` for `PLOT_UNATTENDED=1`, else `person`.
+ */
+export const dispatchCallerOf = (env: Record<string, string | undefined>): Caller =>
+  env[DISPATCH_CALLER_ENV] === 'fleetd' ? 'fleetd' : callerOf({ unattended: env.PLOT_UNATTENDED === '1' });
+
+/**
+ * Reports one branch's hand-over, after ending its refused-slice hold where a
+ * person dispatches.
+ *
+ * A failed read or rewrite of the record releases nothing, is reported, and
+ * does not stop the hand-over.
+ *
+ * @param argv - `<slug> <branch> [<in-flight report>]`.
+ * @param cwd - where the command runs; the record is found from it.
+ * @param deps - test seams.
+ * @param write - where the report goes.
+ * @param warn - where a usage error goes.
+ * @returns 0 once the hand-over is reported, 2 for bad arguments.
+ */
+export const runHandOver = async (
+  argv: readonly string[],
+  cwd: string,
+  deps: HandOverDeps = {},
+  write: Printer = (s) => process.stdout.write(s),
+  warn: Printer = (s) => process.stderr.write(s),
+): Promise<number> => {
+  const [slug, branch, inFlight = '', ...extra] = argv;
+  if (slug === undefined || branch === undefined || extra.length > 0 || !SLUG_RE.test(slug) || !BRANCH_RE.test(branch)) {
+    warn(`plot-dispatch-command: usage: plot-dispatch-command.mjs ${HAND_OVER} <plan-slug> <branch> [<in-flight report>]\n`);
+    return 2;
+  }
+  const release = await releaseRefusedSlice({
+    record: deps.record ?? refusedSlicesFile({ cwd }),
+    runLog: deps.runLog ?? runLogFile({ cwd }),
+    slug,
+    branch,
+    caller: deps.caller ?? dispatchCallerOf(process.env),
+  });
+  const report = refusalReleaseReport(branch, release);
+  write(`${report === '' ? '' : `${report}\n`}handed over ${branch} → the registry\n${inFlight === '' ? '' : `${inFlight}\n`}`);
+  return 0;
+};
+
 /** The flag that makes the command wait for the implement; the detached process runs with it. */
 const FOREGROUND = '--foreground';
 
@@ -276,6 +351,8 @@ if (
   void endEntry(
     first === FOREGROUND
       ? await run(rest, process.cwd(), scriptDir)
-      : await runDetached(process.argv.slice(2), process.cwd(), scriptDir),
+      : first === HAND_OVER
+        ? await runHandOver(rest, process.cwd())
+        : await runDetached(process.argv.slice(2), process.cwd(), scriptDir),
   );
 }

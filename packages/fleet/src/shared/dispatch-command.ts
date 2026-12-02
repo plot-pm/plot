@@ -7,8 +7,12 @@ import {
 } from '@plot-pm/domain/rules/auto-dispatch';
 import { dispatchReadingForPulses, type FleetReading } from '@plot-pm/domain';
 import type { Refs } from '@plot-pm/domain/ports/refs';
+import type { RefusedSliceRecord, SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import type { Caller } from '@plot-pm/domain';
 import { originPlanHome } from './origin-desk.js';
-import { DISPATCH_SCRIPT, dispatchLogPath, scriptsOf, type ActOptions } from './action-log.js';
+import { DISPATCH_SCRIPT, dispatchLogPath, refusalReleaseLine, scriptsOf, type ActOptions } from './action-log.js';
+export { DISPATCH_CALLER_ENV } from './action-log.js';
 import { recordActionReceipt } from './action-receipt.js';
 import { migrateAgentLogs } from './agent-log.js';
 import type { BoardConfigReader } from './board-run.js';
@@ -263,4 +267,83 @@ export const startDispatch = (input: DispatchInput): DispatchStart => {
       : { kind: 'failed', error: started.failure.detail };
   }
   return { kind: 'started', implementLog, dispatchLog, ended };
+};
+
+/** What {@link releaseRefusedSlice} came to. */
+export type RefusalRelease =
+  /** The record held a line for the branch, and the line is gone. */
+  | { kind: 'released'; refusal: SliceRefusal }
+  /** The record holds no line for the branch; nothing was written. */
+  | { kind: 'none' }
+  /** The caller is not a person, so the line stays. */
+  | { kind: 'kept'; caller: Exclude<Caller, 'person'>; refusal: SliceRefusal }
+  /** The record could not be read; nothing was written. */
+  | { kind: 'unread' }
+  /** The record held a line and the rewrite failed; the line stays. */
+  | { kind: 'failed'; refusal: SliceRefusal };
+
+/** What {@link releaseRefusedSlice} needs. */
+export interface RefusalReleaseInput {
+  /** The refused-slice record. */
+  record: RefusedSliceRecord;
+  /** The run log the receipt goes to. */
+  runLog: RunLog;
+  /** The plan the branch belongs to. */
+  slug: string;
+  /** The branch handed over. */
+  branch: string;
+  /** Who dispatches; only `person` releases. */
+  caller: Caller;
+  /** The clock stamped on the receipt; the system clock where absent. */
+  now?: () => Date;
+}
+
+/**
+ * Ends a refused slice's hold for a branch a person hands over.
+ *
+ * Reads the branch's refusal first. Where the record holds a line and the
+ * caller is `person`, removes the line through
+ * {@link RefusedSliceRecord.release} and appends one `dispatch` receipt to the
+ * run log naming the branch, the removed session and the caller. Writes
+ * nothing for any other caller, for an absent line, or where the read fails.
+ * A failed receipt append does not undo the release.
+ *
+ * @param input - the record, the run log, the branch and the caller.
+ * @returns what the release came to. Never throws.
+ */
+export const releaseRefusedSlice = async (input: RefusalReleaseInput): Promise<RefusalRelease> => {
+  const read = await input.record.refusal(input.branch);
+  if (!read.ok) return { kind: 'unread' };
+  const refusal = read.value;
+  if (refusal === null) return { kind: 'none' };
+  if (input.caller !== 'person') return { kind: 'kept', caller: input.caller, refusal };
+  const released = await input.record.release(input.branch);
+  if (!released.ok) return { kind: 'failed', refusal };
+  await input.runLog
+    .append(refusalReleaseLine(input.slug, input.branch, refusal.session, input.caller, (input.now?.() ?? new Date()).toISOString()))
+    .catch(() => undefined);
+  return { kind: 'released', refusal };
+};
+
+/**
+ * The line a hand-over prints about a branch's refused-slice hold.
+ *
+ * @param branch - the branch handed over.
+ * @param release - what {@link releaseRefusedSlice} came to.
+ * @returns one line, or `''` where the record held no line for the branch.
+ */
+export const refusalReleaseReport = (branch: string, release: RefusalRelease): string => {
+  const session = (r: SliceRefusal): string => (r.session === '' ? 'an unnamed session' : `session ${r.session}`);
+  switch (release.kind) {
+    case 'none':
+      return '';
+    case 'released':
+      return `    released the refusal of ${branch} by ${session(release.refusal)}`;
+    case 'kept':
+      return `    kept the refusal of ${branch} by ${session(release.refusal)} — a ${release.caller} dispatch does not release it`;
+    case 'failed':
+      return `    could not release the refusal of ${branch} by ${session(release.refusal)} — the record could not be rewritten`;
+    case 'unread':
+      return `    could not read the refused-slice record for ${branch} — nothing released`;
+  }
 };

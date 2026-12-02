@@ -33,7 +33,7 @@ import {
   type Machine as MachineEntity,
 } from '@plot-pm/domain';
 import type { AgentEntry } from './registry.js';
-import { DISPATCH_SCRIPT, dispatchLogPath, scriptsOf, runLogOf, type ActOptions } from './action-log.js';
+import { DISPATCH_CALLER_ENV, DISPATCH_SCRIPT, dispatchLogPath, scriptsOf, runLogOf, type ActOptions } from './action-log.js';
 import { readInFlight, writeInFlight } from './in-flight-store.js';
 import { briefPath } from './brief-path.js';
 
@@ -194,8 +194,11 @@ export function runAutoDispatch(
       outcome: 'moved',
       at: new Date().toISOString(),
     });
+    // `fleetd` as the caller: the hand-over keeps a refused slice's line, so
+    // only a person's dispatch ends that hold.
     scriptsOf(opts).start(DISPATCH_SCRIPT, ['--max', String(plan.max), plan.slug], {
       log: out,
+      env: { [DISPATCH_CALLER_ENV]: 'fleetd' },
       onError: (err) => console.error('auto-dispatch failed to spawn:', err),
     });
     fs.closeSync(out);
