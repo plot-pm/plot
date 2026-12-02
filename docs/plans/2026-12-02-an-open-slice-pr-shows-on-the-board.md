@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-02, jwloka, plan-PR #3841 merged
+- **Started:** 2026-12-02, Jan Wloka, `bug/the-board-shows-an-unrecorded-slice-pr`
 
 ## Changelog
 
