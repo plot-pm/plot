@@ -1,6 +1,6 @@
 # From install to the first autonomous run
 
-This guide lists every step from the plugin install to the first autonomous run, in the order a person performs them. Each step has a `Do:` line with the command or the settings page, and a `Check:` line that shows the step worked. The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket, Jira and Jenkins are out of scope, and [Which stacks Plot drives](../README.md#which-stacks-plot-drives) names what Plot supports there. Windows, WSL and Cursor are out of scope. The guide is not yet run end to end by a second person: each blockquote that starts with "Open question:" marks a step that a second operator still has to prove.
+This guide lists every step from the plugin install to the first autonomous run, in the order a person performs them. Each step has a `Do:` line with the command or the settings page, and a `Check:` line that shows the step worked. The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket is covered only by [the Bitbucket section](#a-bitbucket-code-repository), which nobody has run on Bitbucket yet. Jira is out of scope, and Jenkins is covered only as that section's `CI` source. [Which stacks Plot drives](../README.md#which-stacks-plot-drives) names what Plot supports there. Windows, WSL and Cursor are out of scope. The guide is not yet run end to end by a second person: each blockquote that starts with "Open question:" marks a step that a second operator still has to prove.
 
 > Open question: How long does the path take from install to the first autonomous run? [docs/fleet-user-test.md](fleet-user-test.md) budgets 60 to 90 minutes for a guided first fleet run on a project that has the prerequisites, and level 4 adds the Apps, the ruleset and the passkey. (`question-path-duration`)
 
@@ -242,3 +242,63 @@ Level 3 ends here. The fleet works, and a person reviews and merges every pull r
 ## Back to a person
 
 `/plot-fleet --stop` stops the fleet. Removing the `Merger app` line makes the merge a person's act on GitHub, and fleetd then holds `merger-app-missing`. Removing a plan from the active sprint takes it out of scope. [The two global levers](automation-spectrum.md#the-two-global-levers) name what each lever stops.
+
+## A Bitbucket code repository
+
+Nobody has run this section on Bitbucket yet: each `Open question:` blockquote in it marks a step that the first person's run still has to prove. It covers a Bitbucket-hosted code repository whose plans live in the same repository. Do steps 1 to 6 as written, step 6's cost and risk included where the agents run through `Worker command`. Then follow this section in place of steps 7 to 14, which name GitHub Apps, a GitHub ruleset and GitHub statuses. Step 7's `/plot-fleet --once` and `/plot-fleet --status` start and read the fleet here too, after the credentials below are set.
+
+### Credentials
+
+Do: set two credentials, in the environment fleetd starts with or in the main checkout's `.env`.
+
+- **The read credential.** fleetd's Bitbucket client (`packages/domain/src/adapters/host/bitbucket-api.ts`) reads `BB_EMAIL` and `BB_TOKEN`, an Atlassian account's email and its API token. With neither set, fleetd reads through the shell and its log says so: `host reads: shell (no credentials: …)`. A user's API token allows 800 requests an hour, and `bb` refuses a request above that ceiling until the hour turns. Plan `the-bitbucket-client-sends-an-access-token` is not delivered, so an access token is not a credential this client sends.
+- **The status credential.** `skills/plot/scripts/plot-bitbucket-commit-status.mjs` reads `BITBUCKET_REVIEW_USER` and `BITBUCKET_REVIEW_APP_PASSWORD`, a dedicated account's name and its App password. It exits 4 and names both variables where one of them is missing.
+
+Check: the fleetd log's `host reads:` line names no missing credential. The run records which credential it used and the spend per hour.
+
+> Open question: Does the fleet's spend stay under the 800 requests an hour of one user's API token once the read credential is set? (`question-bitbucket-read-spend`)
+
+### The `CI` key
+
+The checks of a pull request come from one of two sources. Where `CI: jenkins` is declared and Jenkins answers its build map, the checks are Jenkins's. Otherwise the checks are the head commit's build statuses on Bitbucket, and that includes a declared Jenkins that does not answer. `CI: jenkins` with no Jenkins instance configured is a configuration error: `plot-host.sh pr-list` exits 3 and names the repair.
+
+Do: declare `CI: jenkins` only where a Jenkins instance is configured for this repository. Otherwise leave `CI` out, and the build statuses that the CI posts on each commit decide the checks.
+
+Check: a pull request whose CI finished reads `green` or `failing` on the board, not `checks unknown`.
+
+> Open question: Do the board's pull request rows read the checks that the repository's CI reports, from Jenkins or from the build statuses? (`question-bitbucket-checks-reading`)
+
+### The `State branch` key
+
+Where the default branch restricts pushes or merges and no `State branch` is declared, fleetd holds each auto-delivery and logs one line that names the key: `auto-deliver: holding <slug> (restricted …) — the default branch refuses a direct push; declare the State branch key in ## Plot Config`. fleetd does not open a pull request for the records.
+
+Do: declare `State branch: plot/state` in `## Plot Config`.
+
+Check: `$PLOT_SCRIPTS/plot-config.sh get "State branch"` echoes `plot/state`, and the fleetd log holds no `auto-deliver: holding` line with `restricted`.
+
+> Open question: Does fleetd auto-deliver a plan on a Bitbucket repository whose default branch restricts pushes, once `State branch: plot/state` is declared? (`question-bitbucket-state-branch`)
+
+### The `plot/review` status
+
+Bitbucket has no Review App. `plot-host.sh commit-status` writes the `plot/review` and `plot/main` statuses on Bitbucket as build statuses, through the status credential above, as the dedicated account and not as the identity `bb` is signed in as. That account is a Bitbucket user that the team creates for Plot's statuses, with write access to the repository, so a status names that account and not a person. A Bitbucket merge check that requires the status is untested ([Rolling out the `plot/review` required check](review-status-rollout.md#bitbucket), section "Bitbucket").
+
+Do: create the account, give it write access to the repository, and set the status credential to its name and App password.
+
+Check: after fleetd reviews a slice pull request, the pull request's head commit carries a `plot/review` build status written by the account.
+
+> Open question: Does Bitbucket accept the account's App password for the status write, or does the account need an API token? (`question-bitbucket-status-account`)
+
+> Open question: Can a Bitbucket merge check require the `plot/review` build status before a merge, and which setting does it take? (`question-bitbucket-merge-check`)
+
+### What the board shows
+
+A pull request row on Bitbucket shows these check words:
+
+- A head commit with no build status reads `checks unknown`.
+- A `SUCCESSFUL` status on every key reads `green`.
+- A `FAILED` status on any key reads `failing`, whatever stands beside it.
+- An `INPROGRESS` status with no `FAILED` beside it reads `pending`.
+- A `STOPPED` status reads `unknown`, because a row has no word for a cancelled build. A `FAILED` or `INPROGRESS` status beside it still decides the row.
+- The `plot/review` status is not a build and never counts as a check.
+
+The board does not name which source it read the checks from.
