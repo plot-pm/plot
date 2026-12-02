@@ -2130,7 +2130,7 @@ jenkins_bind_rows() {
 # every row `unknown`.
 bb_status_overlay() {
   local _b _s _rows="$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:(.source.commit.hash // ""),updatedAt:.updated_on}]' <<<"$2")"
-  node "$here/board/plot-jenkins-pr-checks.mjs" status-rows "$_rows" "${3:-null}" 2>/dev/null | while IFS=$'\t' read -r _b _s; do
+  node "$here/board/plot-jenkins-pr-checks.mjs" status-rows "$_rows" "${3:-null}" </dev/null 2>/dev/null | while IFS=$'\t' read -r _b _s; do
     printf '%s\t%s\n' "$_b" "$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$_s/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on" "bitbucket $1" "the row reads checksLookup: broken" "" ${repo_args[@]+"${repo_args[@]}"} </dev/null)"
   done | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind "$_rows" "${3:-null}" 2>/dev/null
 }

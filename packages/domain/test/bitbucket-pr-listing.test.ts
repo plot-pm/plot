@@ -139,7 +139,8 @@ describe('the mergeability of an open row', () => {
   it('runs one merge-tree for a head and base it has already read', async () => {
     const refs = fakeRefs();
     const row = pr(7);
-    const { listing } = await serve([page([row]), page([row])], refs);
+    // Each rich read lists, then reads the open row's build statuses.
+    const { listing } = await serve([page([row]), page([]), page([row]), page([])], refs);
     const first = await listing.prListing({ state: 'open', rich: true });
     expect(first.rows[0]?.mergeable).toBe('mergeable');
     const headProbes = refs.resolved.filter((ref) => ref.endsWith('^{commit}')).length;
@@ -154,7 +155,7 @@ describe('the mergeability of an open row', () => {
     let baseSha = SHA('b');
     const refs = fakeRefs();
     const moving = { ...refs.refs, resolve: async (ref: string) => (ref.startsWith('origin/') ? { ok: true as const, value: baseSha } : refs.refs.resolve(ref)) };
-    const { listing } = await serve([page([pr(7)]), page([pr(7)])], { ...refs, refs: moving });
+    const { listing } = await serve([page([pr(7)]), page([]), page([pr(7)]), page([])], { ...refs, refs: moving });
     await listing.prListing({ state: 'open', rich: true });
     baseSha = SHA('c');
     await listing.prListing({ state: 'open', rich: true });
@@ -180,6 +181,65 @@ describe('the mergeability of an open row', () => {
     const read = await listing.prListing({ state: 'open', rich: true });
     expect(read.rows[0]?.mergeable).toBe('unknown');
     expect(merges).toEqual([]);
+  });
+});
+
+describe('the build statuses of an open row', () => {
+  const status = (key: string, state: string, at: string) => ({ key, state, created_on: at, updated_on: at });
+
+  it('folds the head commit\'s statuses into the row and leaves a settled row alone', async () => {
+    const { listing, sent } = await serve([
+      page([pr(7), pr(8, { state: 'MERGED' })]),
+      page([status('ci/test', 'FAILED', '2026-10-01T01:00:00Z'), status('plot/review', 'SUCCESSFUL', '2026-10-01T02:00:00Z')]),
+    ]);
+    const read = await listing.prListing({ state: 'all', rich: true, limit: 50 });
+    expect(read.rows[0]).toMatchObject({ checks: 'failing', checksSha: SHA('a'), failing_checks: ['ci/test'] });
+    expect(read.rows[1]).toMatchObject({ checks: 'unknown', failing_checks: [] });
+    expect(read.rows[1]).not.toHaveProperty('checksSha');
+    expect(sent).toHaveLength(2);
+    expect(decodeURIComponent(sent[1] ?? '')).toContain(`/commit/${SHA('a')}/statuses?sort=-created_on&pagelen=50&fields=next,values.key`);
+  });
+
+  it('walks every page of statuses', async () => {
+    const { listing, sent } = await serve((base) => [
+      page([pr(7)]),
+      page([status('ci/a', 'SUCCESSFUL', '2026-10-01T01:00:00Z')], { next: `${base}/repositories/ws/repo/commit/${SHA('a')}/statuses?page=2` }),
+      page([status('ci/b', 'INPROGRESS', '2026-10-01T01:00:00Z')]),
+    ]);
+    const read = await listing.prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).toMatchObject({ checks: 'pending', checksSha: SHA('a') });
+    expect(sent).toHaveLength(3);
+  });
+
+  it('reads a row whose statuses read failed broken, and keeps the listing answered', async () => {
+    const { listing } = await serve([page([pr(7)]), { status: 500, body: { error: 'boom' } }]);
+    const read = await listing.prListing({ state: 'open', rich: true });
+    expect(read.answer).toBe('answered');
+    expect(read.rows[0]).toMatchObject({ checks: 'unknown', checksSha: '', checksLookup: 'broken' });
+  });
+
+  it('reads no statuses for a plain listing', async () => {
+    const { listing, sent } = await serve([page([pr(7)])]);
+    await listing.prListing({ state: 'open' });
+    expect(sent).toHaveLength(1);
+  });
+
+  it('reads statuses where the CI reader\'s colour map did not answer ok', async () => {
+    const replayed = await serve([page([pr(7)]), page([status('ci/test', 'SUCCESSFUL', '2026-10-01T01:00:00Z')])]);
+    const runs: string[] = [];
+    const ci = {
+      colours: async () => ({ ok: true as const, reading: { status: 'failed' as const, map: {} } }),
+      runs: async (branch: string) => {
+        runs.push(branch);
+        return null;
+      },
+    };
+    const { api, cleanup } = bitbucketReplayClient(replay?.base ?? '');
+    cleanups.push(cleanup);
+    const read = await bitbucketPrListing(api, fakeRefs().refs, ci).prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).toMatchObject({ checks: 'green', checksSha: SHA('a') });
+    expect(runs).toEqual([]);
+    expect(replayed.sent).toHaveLength(2);
   });
 });
 

@@ -2,6 +2,7 @@ import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrL
 import type { Refs } from '../../ports/refs.js';
 import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPrRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.js';
 import { bitbucketMergeable, type MergeableReading } from '../../rules/bitbucket-mergeable.js';
+import { bindStatusRows, rowsToRead, type BuildStatus } from '../../rules/bitbucket-build-statuses.js';
 import { listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListedPage } from '../../rules/listing-page.js';
 import type { BitbucketApi } from './bitbucket-api.js';
 import { overlayCiRows, type CiBuildReader } from './ci-overlay.js';
@@ -44,6 +45,13 @@ export const BITBUCKET_LIST_FIELDS = [
   'values.destination.branch.name',
   'values.merge_commit.hash',
 ].join(',');
+
+/**
+ * The path of one head commit's build statuses (`bb_status_overlay` in
+ * `plot-host.sh`): newest first, the fields `foldStatuses` reads.
+ */
+const statusesPath = (sha: string): string =>
+  `/repositories/{ws}/{repo}/commit/${sha}/statuses?sort=-created_on&pagelen=${BITBUCKET_REQUEST_PAGELEN}&fields=next,values.key,values.state,values.created_on,values.updated_on`;
 
 /** The rank of a row's state: a listing orders its rows open, merged, declined, superseded, as one request per state did. */
 const STATE_RANK: Readonly<Record<string, number>> = { OPEN: 0, MERGED: 1, DECLINED: 2, SUPERSEDED: 3 };
@@ -152,11 +160,19 @@ const queryPath = (states: readonly string[], branch: string | null, since: stri
  * as `plot-host.sh` does: the open rows' branch colours bound to their head
  * commits, and every row's `checks`, `checksSha`, `failing_checks` and
  * `checksLookup` set from them. A reader that cannot proceed answers `failed`
- * with its reason and no rows.
+ * with its reason and no rows. A reader whose colour map did not answer `ok`
+ * leaves the rows to the build statuses below, as the shell's Jenkins arm does.
+ *
+ * With no `ci` reader, or one whose colour map did not answer `ok`, a rich
+ * read folds the OPEN rows' head commits' build statuses (`rowsToRead`,
+ * `bindStatusRows`): at most `SHA_LOOKUPS_PER_PASS` heads, one paged walk of
+ * `commit/<sha>/statuses` each, in the rule's rotation order. A walk that
+ * fails, or reads more than {@link BITBUCKET_BRANCH_QUERY_PAGE_CAP} pages,
+ * reads that row `checksLookup: 'broken'`.
  *
  * @param api - the in-process Bitbucket client.
  * @param refs - the clone the mergeability reading runs against.
- * @param ci - the CI reads; absent, a rich row's `checks` stays `unknown`.
+ * @param ci - the CI reads; absent, a rich row's checks come from its head commit's build statuses.
  * @returns the listing.
  */
 export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve' | 'conflictPaths'>, ci?: CiBuildReader): BitbucketPrListing => {
@@ -282,15 +298,59 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
     return output as PrListingRow;
   };
 
+  /** The build statuses of one commit, every page, or null where a page failed or the walk passed its cap. */
+  const statusesOf = async (sha: string): Promise<BuildStatus[] | null> => {
+    const statuses: BuildStatus[] = [];
+    let path = statusesPath(sha);
+    for (let page = 1; path !== ''; page += 1) {
+      if (page > BITBUCKET_BRANCH_QUERY_PAGE_CAP) return null;
+      const answer = await fetchPage(path, `pr-list statuses ${sha}, page ${page}`);
+      if (!answer.ok) return null;
+      const values = record(answer.reply.body).values;
+      if (Array.isArray(values)) statuses.push(...(values as BuildStatus[]));
+      const link = nextOf(answer.reply.body);
+      if (link === '') break;
+      const next = api.nextPath(link);
+      if (!next.ok) return null;
+      path = next.path;
+    }
+    return statuses;
+  };
+
+  /** The rows with each OPEN row's check fields read from its head commit's build statuses. */
+  const overlayStatuses = async (rows: readonly PrListingRow[], bound: Readonly<Record<string, string>>): Promise<PrListingRow[]> => {
+    const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+    const heads = rows
+      .filter((row) => row.state === 'OPEN')
+      .map((row) => ({ headRefName: text(row.head), headRefOid: text(row.headSha), updatedAt: text(row.updatedAt) }));
+    const answers: Record<string, readonly BuildStatus[]> = {};
+    for (const { branch, sha } of rowsToRead(heads, bound)) {
+      const statuses = await statusesOf(sha);
+      if (statuses !== null) answers[branch] = statuses;
+    }
+    const checks = bindStatusRows(heads, bound, answers);
+    return rows.map((row) => (row.state === 'OPEN' ? { ...row, ...(checks[text(row.head)] ?? {}) } : row));
+  };
+
   const listing = async (query: PrListingQuery): Promise<PrListing> => {
     const read = await listed(query);
-    if (ci === undefined || (query.rich !== true && query.richOpen !== true) || read.answer === 'failed' || read.answer === 'unaskable') return read;
-    const overlaid = await overlayCiRows(read.rows, ci, 'broken-lookup', query.boundShas);
-    if (!overlaid.ok) {
-      const complete: Record<string, PrListingCompleteness> = { [query.state]: 'possibly-truncated' };
-      return { answer: 'failed', rows: [], complete, refusal: { kind: 'failed', said: overlaid.said } };
+    if ((query.rich !== true && query.richOpen !== true) || read.answer === 'failed' || read.answer === 'unaskable') return read;
+    if (ci !== undefined) {
+      const colours = await ci.colours();
+      if (!colours.ok) {
+        const complete: Record<string, PrListingCompleteness> = { [query.state]: 'possibly-truncated' };
+        return { answer: 'failed', rows: [], complete, refusal: { kind: 'failed', said: colours.said } };
+      }
+      if (colours.reading.status === 'ok') {
+        const overlaid = await overlayCiRows(read.rows, { colours: async () => colours, runs: (branch, sha) => ci.runs(branch, sha) }, 'broken-lookup', query.boundShas);
+        if (!overlaid.ok) {
+          const complete: Record<string, PrListingCompleteness> = { [query.state]: 'possibly-truncated' };
+          return { answer: 'failed', rows: [], complete, refusal: { kind: 'failed', said: overlaid.said } };
+        }
+        return { ...read, rows: overlaid.rows };
+      }
     }
-    return { ...read, rows: overlaid.rows };
+    return { ...read, rows: await overlayStatuses(read.rows, query.boundShas ?? {}) };
   };
 
   const listed = async (query: PrListingQuery): Promise<PrListing> => {

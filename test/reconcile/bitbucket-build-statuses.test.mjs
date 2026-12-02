@@ -8,7 +8,7 @@
 // and logs every call, so a test counts the status requests a pass made.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -126,6 +126,22 @@ test('bitbucket build statuses: each state folds into the row on pr-list', () =>
   assert.deepEqual(pick(rows.get('b3')), { checks: 'pending', checksSha: 'ccc333', failing_checks: [] });
   assert.deepEqual(pick(rows.get('b4')), { checks: 'unknown', checksSha: 'ddd444', failing_checks: [] });
   for (const r of rows.values()) assert.equal(r.checksLookup, undefined);
+});
+
+test('bitbucket build statuses: pr-list answers while its own stdin stays open', async () => {
+  // A caller that never closes the op's stdin (a terminal, a parent holding a
+  // pipe) must not wait on it: the status read takes its rows from argv.
+  const stub = makeBbStub({ prs: [pr({ id: 1, sha: 'aaa111' })], statuses: { aaa111: [status('ci/build', 'SUCCESSFUL')] } });
+  const env = { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: '', PLOT_BUDGET_HOME: path.join(stub.dir, 'budget-home'), PLOT_BUDGET_ACCOUNT: 'bitbucket-build-statuses-test' };
+  const child = spawn('bash', [adapter, 'pr-list', '--rich'], { cwd: makeRepo(), env, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '';
+  child.stdout.on('data', (d) => (stdout += d));
+  const timer = setTimeout(() => child.kill('SIGKILL'), 20_000);
+  const code = await new Promise((resolve) => child.on('close', (c) => resolve(c)));
+  clearTimeout(timer);
+  child.stdin.destroy();
+  assert.equal(code, 0, 'pr-list waited on its open stdin and was killed');
+  assert.equal(JSON.parse(stdout.trim().split('\n')[0]).checks, 'green');
 });
 
 test('bitbucket build statuses: a head with no status reads unknown, never none or green', () => {
