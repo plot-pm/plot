@@ -97,21 +97,20 @@ describe('a desk no manifest names (real browser renders the shipped artifact)',
     }
   });
 
-  it('names the desk idle when its process is not live', async () => {
+  it('lists an idle desk no manifest names under Not placed by its worktree, not in Fleet', async () => {
     const synthesized = agent({
       session: '', identity: 'synthesized', branch: '', checkout: 'bug/y',
       worktree: '/wt/plot-wt-bug-y', state: 'stalled',
     });
     const page = await open(fleet([synthesized]));
     try {
-      const row = page.locator('[data-agent-row][data-agent-undeclared]');
-      await expect.poll(() => row.count()).toBe(1);
-      const label = unnamedDeskLabel({ checkout: 'bug/y', live: false });
-      // THE SENTENCE IS THE AGENT CELL'S TOOLTIP, and the row text does not carry it.
-      const cell = page.locator('[data-fleet-agent-row] [data-agent-cell="agent"]');
-      await expect.poll(() => cell.count()).toBe(1);
-      expect(await cell.getAttribute('title')).toContain(label);
-      expect(await row.textContent()).not.toContain(label);
+      await page.locator('[data-unplaced]').waitFor({ timeout: 10_000 });
+      const toggle = page.locator('[data-section-toggle="not-placed"]');
+      if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+      const line = page.locator('[data-unplaced-row][data-unplaced-reason="stopped"]');
+      await expect.poll(() => line.count()).toBe(1);
+      expect(await line.textContent()).toContain('/wt/plot-wt-bug-y');
+      expect(await page.locator('[data-agent-row][data-agent-undeclared]').count()).toBe(0);
     } finally {
       await page.close();
     }

@@ -810,6 +810,10 @@ const itemLabel = (id: string, rows: readonly AgentRow[], draft: DraftPlan | nul
 /** The note of an agent whose process is gone and that holds no item. */
 export const STOPPED_NOTE = 'not placed: the process of this agent has stopped, and it holds no item';
 
+/** {@link STOPPED_NOTE}, followed by the agent's own ending note where the desk recorded one. */
+export const stoppedNote = (ending: string | undefined): string =>
+  ending ? `${STOPPED_NOTE} — ${ending}` : STOPPED_NOTE;
+
 const unreadNote = (subject: Unplaced['subject'], ticket = false): string =>
   subject === 'item'
     ? ticket
@@ -1082,7 +1086,7 @@ export const deliveryView = (
     reason: u.reason,
     label: u.subject === 'item' ? labelOfItem(u.id) : labelOfAgent(u.id),
     note: u.reason === 'delivered' ? 'delivered'
-      : u.reason === 'stopped' ? STOPPED_NOTE
+      : u.reason === 'stopped' ? stoppedNote(mapping.agentsById[u.id]?.ended?.note)
       : unreadNote(u.subject, mapping.ticketsByItem[u.id] !== undefined),
     rows: u.subject === 'item' ? mapping.rowsByItem[u.id] ?? [] : [],
   });
