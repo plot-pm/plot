@@ -30,7 +30,7 @@ describe('readSwitch', () => {
 
   it('reads the state file in preference to the config key', async () => {
     const base = await defaultFleetSettings(opts());
-    writeFleetSettings(root, { ...base, autoVerify: true });
+    writeFleetSettings(root, { ...base, autoVerify: true }, 'board');
     expect(readSwitch(opts(), 'autoVerify')).toBe(true);
     expect(readSwitch(opts(), 'autoDesign')).toBe(false);
   });
@@ -45,7 +45,7 @@ describe('readSwitch', () => {
 describe('writeFleetSettings', () => {
   it('round-trips the three switches beside auto-dispatch', async () => {
     const base = await defaultFleetSettings(opts());
-    writeFleetSettings(root, { ...base, autoReview: true, autoDesign: true });
+    writeFleetSettings(root, { ...base, autoReview: true, autoDesign: true }, 'board');
     const read = await readFleetSettings(opts());
     expect(read).toMatchObject({ autoDispatch: false, autoReview: true, autoVerify: false, autoDesign: true });
   });

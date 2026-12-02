@@ -125,7 +125,7 @@ export async function handleFleetSettings(
   };
 
   try {
-    writeFleetSettings(opts.repoRoot, next);
+    writeFleetSettings(opts.repoRoot, next, 'board');
   } catch (err) {
     // A control write is a person's explicit act on the fleet — a swallowed
     // failure would leave the board showing the old answer with no sign the
