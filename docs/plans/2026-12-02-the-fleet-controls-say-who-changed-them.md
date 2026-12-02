@@ -53,7 +53,7 @@ Issue #3838, verified on `origin/main` on 2026-12-02. The operator switched Auto
 
 ### Status
 
-- `bug/fleetctl-prints-the-fleet-controls` — `plot-fleetctl.sh --start` and `--status` print the controls in force, naming a switch read from config and the file's path <!-- builds: the controls line of plot-fleetctl status --> <!-- tests: contract tests: --status with a file holding autoDispatch true prints auto-dispatch on; with no file prints each switch as (config); --start prints the line before the supervisor loads -->
+- `bug/fleetctl-prints-the-fleet-controls` — `plot-fleetctl.sh --start` and `--status` print the controls in force, naming a switch read from config and the file's path <!-- builds: the controls line of plot-fleetctl status --> <!-- tests: contract tests: --status with a file holding autoDispatch true prints auto-dispatch on; with no file prints each switch as (config); --start prints the line before the supervisor loads --> → #3850
 
 ## Notes
 
