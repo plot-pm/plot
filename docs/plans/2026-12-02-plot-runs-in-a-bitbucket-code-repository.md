@@ -53,7 +53,7 @@
 
 ### Delivery
 
-- `bug/auto-deliver-refuses-a-restricted-default-branch` — fleetd asks `Host.branchRestrictions` before an auto-delivery and skips it with one log line naming `State branch` where the default branch is restricted and the key is absent; a failed delivery removes its worktree and its local branch <!-- builds: the restricted-branch refusal of auto-deliver --> <!-- tests: a restricted default branch with no State branch starts no delivery and logs the key; a refused push leaves no worktree and no plot/deliver branch -->
+- `bug/auto-deliver-refuses-a-restricted-default-branch` — fleetd asks `Host.branchRestrictions` before an auto-delivery and skips it with one log line naming `State branch` where the default branch is restricted and the key is absent; a failed delivery removes its worktree and its local branch <!-- builds: the restricted-branch refusal of auto-deliver --> <!-- tests: a restricted default branch with no State branch starts no delivery and logs the key; a refused push leaves no worktree and no plot/deliver branch --> → #3832
 
 ### Guide
 
