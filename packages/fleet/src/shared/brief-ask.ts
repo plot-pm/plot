@@ -72,13 +72,30 @@ export const briefCommand = (opts: ActOptions): string =>
  * @param slug - the plan slug, as `/plot-implement` takes it.
  * @param branch - the branch whose brief is missing.
  * @param main - the default branch's name, as the pulse reports it.
+ * **A PLAN IN A PLANNING CLONE IS READ AND BOOKED THERE.** With `home`, the
+ * sha and `main` are the clone's, and the prompt names the clone's path and
+ * repository: `--at <sha>` resolves only in the clone, and the gate reads the
+ * clone's refs.
+ *
  * @param sha - the commit `origin/<main>` named when the pass read it.
+ * @param home - the planning clone that holds the plan; absent for a plan in this repository.
  * @returns the prompt, as one argument.
  */
-export const briefAskPrompt = (slug: string, branch: string, main: string, sha: string): string =>
-  `/plot-implement ${slug} --at ${sha} — write the hand-off brief for branch \`${branch}\` at ` +
-  `${briefPath(branch)}, then commit and push it to ${main}. The dispatch gate reads ` +
-  `that path on origin/${main}, so a brief left uncommitted is invisible to it.`;
+export const briefAskPrompt = (
+  slug: string,
+  branch: string,
+  main: string,
+  sha: string,
+  home?: { readonly root: string; readonly repo: string },
+): string =>
+  home === undefined
+    ? `/plot-implement ${slug} --at ${sha} — write the hand-off brief for branch \`${branch}\` at ` +
+      `${briefPath(branch)}, then commit and push it to ${main}. The dispatch gate reads ` +
+      `that path on origin/${main}, so a brief left uncommitted is invisible to it.`
+    : `/plot-implement ${slug} --at ${sha} — the plan lives in the planning repository ${home.repo}, ` +
+      `in its clone at ${home.root}: run this in that clone, where ${sha} resolves. Write the hand-off brief ` +
+      `for branch \`${branch}\` at ${briefPath(branch)} there, then commit and push it to ${main} of ${home.repo}. ` +
+      `The dispatch gate reads that path on the clone's origin/${main}, so a brief left uncommitted is invisible to it.`;
 
 /**
  * Where `askForBrief` writes its log for one plan. `brief-ask-log.ts` reads

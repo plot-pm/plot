@@ -11,15 +11,17 @@
 // caller's tree decides (`planBaseFor`): a plan that only a sprint branch holds
 // is recorded on that sprint branch.
 //
+// With `Plan source` declared, the record goes to the planning clone's plan
+// file, in the long form `→ owner/repo#N` with this repository's `owner/repo`,
+// and is pushed to the clone's origin. An unreadable clone writes nothing.
+//
 // Exit 0 recorded, 1 refused, 2 usage.
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
-import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
-import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { PlanStore } from '@plot-pm/domain';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
 import { annotateSlicePr } from '@plot-pm/domain/rules/slice-pr-annotation';
+import { recordReference, type RecordHome } from '@plot-pm/domain/rules/record-home';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -27,6 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { commitAndPush, cutBooking, Refused, type LadderContext, type Printer } from './ladder.js';
 import { findPlanForBranch, planBaseFor } from './plan-lookup.js';
+import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
 
 const USAGE = 'usage: plot-record-pr.sh [--branch <name>] <branch> <pr-number>';
 
@@ -38,6 +41,8 @@ export interface RecordPrContext extends LadderContext {
   pid: number;
   /** The ref reader `planBaseFor` asks where the plan file is held. */
   refs: Pick<Refs, 'defaultBranch' | 'fileExistsSync' | 'branchTips' | 'contains'>;
+  /** The planning clone the record goes to; absent records in this repository. */
+  source?: RecordSource;
 }
 
 /** The arguments, validated. */
@@ -99,17 +104,24 @@ const resolveMain = async (ctx: RecordPrContext): Promise<string> => {
 };
 
 /** The plan file in `tmpwt` whose slices name `branch`, as `planDir` spells it, or a refusal. */
-const findPlan = async (store: PlanStore, planDir: string, branch: string): Promise<string> => {
+const findPlan = async (store: PlanStore, planDir: string, branch: string, where: string): Promise<string> => {
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) throw new Refused(`no plan in ${planDir} names branch '${branch}'`);
+  if (found === undefined) throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
   return found.file;
 };
 
-/** Appends ` → #<pr>` to the branch's bullet in `tmpwt` and stages it, or refuses. */
-const annotate = async (store: PlanStore, ctx: RecordPrContext, tmpwt: string, rel: string, args: RecordPrArgs): Promise<void> => {
+/** Appends ` → <repo>#<pr>` to the branch's bullet in `tmpwt` and stages it, or refuses. */
+const annotate = async (
+  store: PlanStore,
+  ctx: RecordPrContext,
+  tmpwt: string,
+  rel: string,
+  args: RecordPrArgs,
+  repo: string,
+): Promise<void> => {
   const read = await store.readText(rel);
   if (!read.ok || read.value === null) throw new Refused(`could not read ${rel} in ${tmpwt}`);
-  const result = annotateSlicePr(read.value, args.branch, args.pr);
+  const result = annotateSlicePr(read.value, args.branch, args.pr, repo);
   if (result.outcome === 'refused') {
     if (result.reason === 'branch-claimed-twice') {
       throw new Refused(`${rel} names ${args.branch} on lines ${result.lines.join(', ')} — refusing to pick one`);
@@ -137,9 +149,14 @@ const annotate = async (store: PlanStore, ctx: RecordPrContext, tmpwt: string, r
  * @returns the process exit code; a refusal is thrown as {@link Refused}.
  */
 export const recordPr = async (ctx: RecordPrContext, args: RecordPrArgs, write: Printer): Promise<number> => {
-  const home = args.target ?? (await planHome(ctx, args.branch));
+  const reference = recordReference(ctx.source === undefined ? { kind: 'own' } : { kind: 'source', root: ctx.repoRoot, ...ctx.source }, ctx.source?.codeRepo ?? null);
+  if (reference.kind === 'refused') throw new Refused(reference.sentence);
+  const where = ctx.source === undefined ? '' : ` of ${ctx.source.repo}`;
+  // A planning clone's plan is recorded on its default branch: the sprint
+  // lookup reads this repository's refs, which hold no such plan.
+  const home = args.target ?? (ctx.source === undefined ? await planHome(ctx, args.branch) : '');
   const named = home !== '';
-  const main = named ? home : await resolveMain(ctx);
+  const main = named ? home : (ctx.source?.mainBranch ?? (await resolveMain(ctx)));
   await ctx.trees.fetch(ctx.repoRoot, main);
 
   const mainRootRead = await ctx.trees.mainRoot(ctx.repoRoot);
@@ -160,10 +177,10 @@ export const recordPr = async (ctx: RecordPrContext, args: RecordPrArgs, write: 
     // Read inside the booking worktree, so the search sees origin/<main>'s
     // plan directory and nothing a dirty main checkout holds.
     const store = ctx.planStoreAt(tmpwt);
-    const planDir = await configured(store, 'Plan directory', 'docs/plans/');
-    const planFile = await findPlan(store, planDir, args.branch);
+    const planDir = ctx.source?.planDir ?? (await configured(store, 'Plan directory', 'docs/plans/'));
+    const planFile = await findPlan(store, planDir, args.branch, where);
     const rel = path.relative(tmpwt, path.resolve(tmpwt, planFile));
-    const reapply = (wt: string): Promise<void> => annotate(ctx.planStoreAt(wt), ctx, wt, rel, args);
+    const reapply = (wt: string): Promise<void> => annotate(ctx.planStoreAt(wt), ctx, wt, rel, args, reference.repo);
     await reapply(tmpwt);
 
     const userName = await ctx.trees.userName(ctx.repoRoot);
@@ -174,16 +191,16 @@ export const recordPr = async (ctx: RecordPrContext, args: RecordPrArgs, write: 
       bookbr,
       main,
       who,
-      `plot: record PR #${args.pr} for ${slugPart}`,
+      `plot: record PR ${reference.repo}#${args.pr} for ${slugPart}`,
       'PR record',
-      `nothing to commit — ${rel} may already carry PR #${args.pr}`,
+      `nothing to commit — ${rel} may already carry PR ${reference.repo}#${args.pr}`,
       reapply,
       write,
       undefined,
       undefined,
       named ? 'named' : 'default',
     );
-    if ('rejected' in landed) throw new Refused(`the PR record for ${args.branch} could not reach ${main}; re-run this once the push works`);
+    if ('rejected' in landed) throw new Refused(`the PR record for ${args.branch} could not reach ${main}${where}; re-run this once the push works`);
     if (landed.pushed === 'nothing-to-commit') return 1;
     return 0;
   } finally {
@@ -220,15 +237,13 @@ export const run = async (
     return 1;
   }
   const repoRoot = probe.value;
-  const context = { repoRoot, scriptDir };
-  const ctx: RecordPrContext = {
-    repoRoot,
-    scripts: scriptsShell(context),
-    trees: treesGit(context),
-    planStoreAt: (root) => planStoreShell({ repoRoot: root, scriptDir }),
-    pid: process.pid,
-    refs: refsGit(context),
-  };
+  const home: RecordHome = await readRecordHome({ repoRoot, scriptDir });
+  if (home.kind === 'refused') {
+    warn(`plot-record-pr: ${home.sentence}\n`);
+    return 1;
+  }
+  const ladder = await recordLadder(repoRoot, scriptDir, home);
+  const ctx: RecordPrContext = { ...ladder, pid: process.pid, refs: refsGit({ repoRoot: ladder.repoRoot, scriptDir }) };
 
   try {
     return await recordPr(ctx, args, write);

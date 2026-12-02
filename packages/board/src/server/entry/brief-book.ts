@@ -14,25 +14,28 @@
 // for a plan that lives on an integration branch such as a sprint branch.
 // It bypasses a declared `State branch`, as `plot-deliver.mjs --branch` does.
 //
+// With `Plan source` declared, the booking goes to the planning clone: the
+// worktree is cut from the clone's `origin/<default>` (or its `State branch`)
+// and the push goes to the clone's origin. An unreadable clone writes nothing.
+//
 // <brief-file> is a path to the brief's text, written by the caller OUTSIDE
 // the repository — a scratch file, not a path under the checkout. Exit 0
 // booked (or already booked — nothing to commit is still success), 1
 // refused, 2 usage.
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
-import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
-import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { PlanStore } from '@plot-pm/domain';
 import { briefPath } from '@plot-pm/domain/rules/brief-path';
 import { briefNeedsWrite, insertStartedLine } from '@plot-pm/domain/rules/brief-booking';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import type { RecordHome } from '@plot-pm/domain/rules/record-home';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { commitAndPush, cutBooking, localDate, Refused, type LadderContext, type Printer } from './ladder.js';
 import { findPlanForBranch } from './plan-lookup.js';
+import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
 
 const USAGE = 'usage: plot-brief-book.mjs [--branch <name>] <slug> <branch> <brief-file>';
 
@@ -42,6 +45,8 @@ export interface BriefBookContext extends LadderContext {
   planStoreAt: (root: string) => PlanStore;
   /** Names the booking worktree apart from a concurrent run's. */
   pid: number;
+  /** The planning clone the booking goes to; absent books in this repository. */
+  source?: RecordSource;
 }
 
 /** The arguments, validated. */
@@ -99,9 +104,9 @@ const resolveMain = async (ctx: BriefBookContext): Promise<string> => {
 };
 
 /** The plan file in `tmpwt` whose slices name `branch`, as `planDir` spells it, or a refusal. */
-const findPlan = async (store: PlanStore, planDir: string, branch: string): Promise<string> => {
+const findPlan = async (store: PlanStore, planDir: string, branch: string, where: string): Promise<string> => {
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) throw new Refused(`no plan in ${planDir} names branch '${branch}'`);
+  if (found === undefined) throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
   return found.file;
 };
 
@@ -161,7 +166,8 @@ const bookInto = async (
  * @returns the process exit code; a refusal is thrown as {@link Refused}.
  */
 export const bookBrief = async (ctx: BriefBookContext, args: BriefBookArgs, write: Printer): Promise<number> => {
-  const main = args.target ?? (await resolveMain(ctx));
+  const main = args.target ?? ctx.source?.mainBranch ?? (await resolveMain(ctx));
+  const where = ctx.source === undefined ? '' : ` of ${ctx.source.repo}`;
   await ctx.trees.fetch(ctx.repoRoot, main);
 
   const mainRootRead = await ctx.trees.mainRoot(ctx.repoRoot);
@@ -179,8 +185,8 @@ export const bookBrief = async (ctx: BriefBookContext, args: BriefBookArgs, writ
   if (!added.ok) throw new Refused(`could not prepare a booking worktree at ${tmpwt}`);
   try {
     const store = ctx.planStoreAt(tmpwt);
-    const planDir = await configured(store, 'Plan directory', 'docs/plans/');
-    const planFile = await findPlan(store, planDir, args.branch);
+    const planDir = ctx.source?.planDir ?? (await configured(store, 'Plan directory', 'docs/plans/'));
+    const planFile = await findPlan(store, planDir, args.branch, where);
     const planRel = path.relative(tmpwt, path.resolve(tmpwt, planFile));
     const briefRel = briefPath(args.branch);
     const date = localDate();
@@ -208,7 +214,7 @@ export const bookBrief = async (ctx: BriefBookContext, args: BriefBookArgs, writ
       undefined,
       args.target === undefined ? 'default' : 'named',
     );
-    if ('rejected' in landed) throw new Refused(`the brief booking for ${args.branch} could not reach ${main}; re-run this once the push works`);
+    if ('rejected' in landed) throw new Refused(`the brief booking for ${args.branch} could not reach ${main}${where}; re-run this once the push works`);
     return 0;
   } finally {
     await ctx.trees.removeWithBranch(tmpwt, bookbr);
@@ -244,14 +250,12 @@ export const run = async (
     return 1;
   }
   const repoRoot = probe.value;
-  const context = { repoRoot, scriptDir };
-  const ctx: BriefBookContext = {
-    repoRoot,
-    scripts: scriptsShell(context),
-    trees: treesGit(context),
-    planStoreAt: (root) => planStoreShell({ repoRoot: root, scriptDir }),
-    pid: process.pid,
-  };
+  const home: RecordHome = await readRecordHome({ repoRoot, scriptDir });
+  if (home.kind === 'refused') {
+    warn(`plot-brief-book: ${home.sentence}\n`);
+    return 1;
+  }
+  const ctx: BriefBookContext = { ...(await recordLadder(repoRoot, scriptDir, home)), pid: process.pid };
 
   try {
     return await bookBrief(ctx, args, write);

@@ -10,7 +10,7 @@ import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
 import { runAutoDeliverPass } from './auto-deliver.js';
 import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
 import { runAutoDesignPass } from './auto-design.js';
-import { maybeAutoDispatch } from './auto-dispatch.js';
+import { briefHomeOf, maybeAutoDispatch } from './auto-dispatch.js';
 import { readAllBriefSpent } from './brief-spent.js';
 import type { ActOptions } from './action-log.js';
 import { readMachine, readOnce } from './machine-reading.js';
@@ -101,7 +101,7 @@ export const fleetAutoWrites = (
         const eligible = controls.autoDispatch && pulse.plans.some(
           (p) => dispatchPhase(p.phase) && p.slices.some((w) => w.verdict === 'eligible'),
         );
-        own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits, undefined, briefEnds, briefSpent);
+        own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits, undefined, briefEnds, briefSpent, await briefHomeOf(opts));
       }
       await runAutoDeliverPass(opts, pulse, undefined, deliverHeldLogged, deliverCarried);
       await runAutoProgressPass(opts, pulse, progressSent);
