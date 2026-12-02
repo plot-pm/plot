@@ -6,6 +6,8 @@ import {
   carriedWorkOf,
   holdFromClaimOnly,
   holdFromRejection,
+  holdFromRestriction,
+  restrictionReadNeeded,
   planSlug,
   planAutoDeliver,
   pruneDelivering,
@@ -18,6 +20,7 @@ import {
   type DeliveryFailure,
   type FleetReading,
   type PlanStore,
+  type PortResult,
 } from '@plot-pm/domain';
 import { readConfig } from './config-reader.js';
 import { usableCommand } from './usable-command.js';
@@ -528,8 +531,15 @@ const reportStopped = (opts: ActOptions, slug: string, failure: DeliveryFailure)
  * caller's, because a merge commit cannot change; an `'unknown'` answer is not
  * kept and is asked again on the next pass.
  *
+ * A candidate the holds above leave is held while the default branch
+ * restricts pushes or merges and no `State branch` key is declared:
+ * {@link holdFromRestriction}. The host is asked at most once per pass, only
+ * when such a candidate remains and the key is absent, and the answer is kept
+ * in `restriction` for {@link RESTRICTION_MEMO_MS}.
+ *
  * @param heldLogged - slugs already logged as held; mutated with any new ones.
  * @param carried - merged branch to whether its merge carried work; mutated with new answers.
+ * @param restriction - the last restriction reading; replaced with each new one.
  */
 export const runAutoDeliverPass = async (
   opts: ActOptions,
@@ -537,6 +547,7 @@ export const runAutoDeliverPass = async (
   now: number = Date.now(),
   heldLogged: Set<string> = new Set(),
   carried: Map<string, boolean> = new Map(),
+  restriction: RestrictionMemo = { current: null },
 ): Promise<void> => {
   // THE PLAN READS COME FIRST, and the in-flight record is read again after
   // them. A delivery's exit can update the record while the reads wait; a pass
@@ -546,6 +557,7 @@ export const runAutoDeliverPass = async (
   if (first.candidates.length === 0) return finishPass(opts, pulse, now, first, []);
   const holds = await readHolds(planStoreOf(opts), first.candidates);
   await holdClaimOnly(opts, pulse, holds, carried);
+  await holdRestricted(opts, pulse, holds, restriction, now);
   const pass = settleInFlight(opts, pulse, now);
   if (pass === null) return;
   const plans: AutoDeliverPlan[] = [];
@@ -559,10 +571,76 @@ export const runAutoDeliverPass = async (
     }
     if (!heldLogged.has(candidate.slug)) {
       heldLogged.add(candidate.slug);
-      console.log(`auto-deliver: holding ${candidate.slug} (${hold}) — needs a person to deliver it`);
+      console.log(`auto-deliver: holding ${candidate.slug} (${hold}) — ${holdAdvice(hold)}`);
     }
   }
   return finishPass(opts, pulse, now, pass, plans);
+};
+
+/** What the log line asks a person to do about a hold. */
+const holdAdvice = (hold: AutoDeliverHold): string =>
+  hold.startsWith('restricted ')
+    ? 'the default branch refuses a direct push; declare the State branch key in ## Plot Config'
+    : 'needs a person to deliver it';
+
+/** How long a restriction reading is reused across passes. */
+export const RESTRICTION_MEMO_MS = 10 * 60_000;
+
+/** The `State branch` key this fleet reads from the config. */
+export const STATE_BRANCH_KEY = 'State branch';
+
+/**
+ * The last restriction reading of the default branch, kept by the caller
+ * across passes. `key` is the `State branch` value the reading was asked
+ * under, `at` its epoch milliseconds.
+ */
+export interface RestrictionMemo {
+  current: { key: string; branch: string; at: number; answer: PortResult<readonly string[]> } | null;
+}
+
+/**
+ * Fold the restriction hold into `holds` for each candidate not yet held.
+ *
+ * Asks nothing where no candidate is left or the `State branch` key is
+ * declared. Reuses `memo` while it was asked under the same key and branch
+ * and is younger than {@link RESTRICTION_MEMO_MS}. A `failed` answer is not
+ * kept. A throwing adapter reads as `failed`.
+ *
+ * @param holds - the holds read so far; a `null` entry may become a hold.
+ * @param memo - the reading kept across passes; replaced with a new answer.
+ */
+const holdRestricted = async (
+  opts: ActOptions,
+  pulse: FleetReading | null,
+  holds: Map<string, AutoDeliverHold | null>,
+  memo: RestrictionMemo,
+  now: number,
+): Promise<void> => {
+  const open = [...holds].filter(([, hold]) => hold === null).map(([slug]) => slug);
+  const branch = pulse?.main ?? '';
+  if (open.length === 0 || branch === '') return;
+  const key = readConfig(opts, STATE_BRANCH_KEY, '');
+  if (!restrictionReadNeeded(key)) return;
+  const kept = memo.current;
+  let answer: PortResult<readonly string[]>;
+  if (kept !== null && kept.key === key && kept.branch === branch && now - kept.at < RESTRICTION_MEMO_MS) {
+    answer = kept.answer;
+  } else {
+    answer = await askRestrictions(opts, branch);
+    memo.current = answer.ok || answer.why === 'unaskable' ? { key, branch, at: now, answer } : null;
+  }
+  const hold = holdFromRestriction(key, branch, answer);
+  if (hold === null) return;
+  for (const slug of open) holds.set(slug, hold);
+};
+
+/** The host's restriction words for `branch`; a throwing adapter answers `failed`. */
+const askRestrictions = async (opts: ActOptions, branch: string): Promise<PortResult<readonly string[]>> => {
+  try {
+    return await hostOf(opts).branchRestrictions(branch);
+  } catch {
+    return { ok: false, why: 'failed' };
+  }
 };
 
 /** What one read of the in-flight record decides before any plan is started. */

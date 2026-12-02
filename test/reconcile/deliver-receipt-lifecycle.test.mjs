@@ -156,3 +156,18 @@ test('a completed delivery spends the action receipt; an interrupted run keeps i
     'an interrupted run must keep its action receipt — re-running is the repair',
   );
 });
+
+test('a refused push leaves no booking worktree and no plot/deliver branch', () => {
+  const { dir } = makeRepo(['## Status', '', '- **State:** Approved', ''].join('\n'), { rejectPush: true });
+  const r = run(dir, ['receipted']);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /push=rejected/);
+  const branches = execFileSync('git', ['-C', dir, 'branch', '--list', 'plot/deliver-*'], { encoding: 'utf8' });
+  assert.equal(branches.trim(), '', `the booking branch must be gone:\n${branches}`);
+  const trees = execFileSync('git', ['-C', dir, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' })
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '));
+  assert.equal(trees.length, 1, `only the checkout itself may remain:\n${trees.join('\n')}`);
+  assert.doesNotMatch(r.out, /by hand/);
+  assert.match(r.out, /Re-run this command once the push works/);
+});

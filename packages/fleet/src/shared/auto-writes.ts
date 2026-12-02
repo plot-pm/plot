@@ -7,7 +7,7 @@ import { runAutoFixerPass } from './auto-fixer.js';
 import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.js';
 import { runAutoTicketPass } from './auto-ticket.js';
 import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
-import { runAutoDeliverPass } from './auto-deliver.js';
+import { runAutoDeliverPass, type RestrictionMemo } from './auto-deliver.js';
 import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
 import { runAutoDesignPass } from './auto-design.js';
 import { maybeAutoDispatch } from './auto-dispatch.js';
@@ -63,6 +63,8 @@ export const fleetAutoWrites = (
   const deliverHeldLogged = new Set<string>();
   // WHETHER A MERGED BRANCH CARRIED WORK, for the daemon's life: a merge commit cannot change.
   const deliverCarried = new Map<string, boolean>();
+  // THE DEFAULT BRANCH'S RESTRICTION READING, reused for 10 minutes under one State branch value.
+  const deliverRestriction: RestrictionMemo = { current: null };
   const progressSent = new Map<string, string>();
   // THE (PR, HEAD) PAIRS THE HOST REFUSED TO MERGE, for the daemon's life: a restart asks once more.
   const mergeRefused = new Map<number, string>();
@@ -103,7 +105,7 @@ export const fleetAutoWrites = (
         );
         own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits, undefined, briefEnds, briefSpent);
       }
-      await runAutoDeliverPass(opts, pulse, undefined, deliverHeldLogged, deliverCarried);
+      await runAutoDeliverPass(opts, pulse, undefined, deliverHeldLogged, deliverCarried, deliverRestriction);
       await runAutoProgressPass(opts, pulse, progressSent);
       // A FIXER IS AN AGENT, so a stop skips its start as it skips dispatch.
       if (!stopped()) {

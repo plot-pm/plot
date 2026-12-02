@@ -76,8 +76,14 @@ const GIVES_UP: readonly string[] = [
   'the delete-restriction offer',
 ];
 
-/** Whether one restriction word stops a push or adds a merge check. */
-const restrictsPushOrMerge = (word: string): boolean =>
+/**
+ * Whether one restriction word stops a push or adds a merge check.
+ *
+ * @param word - one restriction word, as `Host.branchRestrictions` reports it.
+ * @returns true for `protected`, `push`, `restrict_merges`,
+ *   `enforce_merge_checks` and every `require_*` word.
+ */
+export const restrictsPushOrMerge = (word: string): boolean =>
   word === 'protected' || word === 'push' || word === 'restrict_merges' || word === 'enforce_merge_checks' || word.startsWith('require_');
 
 /**
