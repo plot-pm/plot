@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3839, #3840
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-02, jwloka, plan-PR #3841 merged
 - **Started:** 2026-12-02, Jan Wloka, `bug/a-running-slice-worker-is-being-built`
 - **Started:** 2026-12-02, Jan Wloka, `bug/the-delivery-tab-keeps-a-branch-names-end`
+- **Delivered:** 2026-12-02
 
 ## Changelog
 
