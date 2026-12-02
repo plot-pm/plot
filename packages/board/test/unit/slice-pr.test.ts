@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readAnswers, readingsFrom, requestFrom } from '../../src/server/entry/slice-pr.js';
+import { placedReadings, readAnswers, readingsFrom, requestFrom } from '../../src/server/entry/slice-pr.js';
 
 /**
  * THE ENTRY IS AN ADAPTER AND THESE TEST THE ADAPTATION.
@@ -119,5 +119,32 @@ describe('readAnswers', () => {
   it('answers none for an empty branch or a repository with no such desk', async () => {
     expect(await readAnswers('', process.cwd())).toEqual([]);
     expect(await readAnswers('feature/no-such-desk-anywhere', process.cwd())).toEqual([]);
+  });
+});
+
+describe('placedReadings — a plan in a planning clone', () => {
+  const base = readingsFrom({
+    branch: 'feature/a-slice',
+    planSlug: 'a-plan',
+    planFile: '/clones/plans/docs/plans/2026-12-01-a-plan.md',
+    briefFile: '',
+  });
+  const place = (held: boolean) => ({ root: '/clones/plans', repo: 'acme/plans', held: () => held });
+
+  it('names the planning repository, makes the plan path relative, and finds the brief in the clone', () => {
+    const placed = placedReadings(base, place(true));
+    expect(placed.planRepo).toBe('acme/plans');
+    expect(placed.planFile).toBe('docs/plans/2026-12-01-a-plan.md');
+    expect(placed.briefFile).toBe('.plot/briefs/a-slice.md');
+  });
+
+  it('names no brief where the clone holds none', () => {
+    expect(placedReadings(base, place(false)).briefFile).toBe('');
+  });
+
+  it('leaves a plan of this repository as it was', () => {
+    const own = readingsFrom({ branch: 'feature/a-slice', planFile: 'docs/plans/x.md', briefFile: '.plot/briefs/a-slice.md' });
+    expect(placedReadings(own, place(true))).toEqual(own);
+    expect(placedReadings(own, undefined)).toEqual(own);
   });
 });
