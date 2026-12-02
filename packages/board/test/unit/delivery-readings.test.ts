@@ -604,3 +604,28 @@ describe('the unbooked release', () => {
     }
   });
 });
+
+describe('the agent join of a row with no branch', () => {
+  const desk = '/repo/.worktrees/desk-230e49c7';
+  const branchless = row({ branch: '', plan: 'p', wave: 'Konfiguration', kind: 'slice', state: 'wip', worker: 'running', workerDesk: desk });
+  const running = agent({ session: 's-3344', branch: '', worktree: desk, pid: 3344, state: 'running' });
+
+  it('places a running slice under Being built with the agent whose desk its worker reading names', () => {
+    const m = deliveryMapping(input({ rows: [branchless], slices: [slice('Konfiguration')], agents: [running], registryRead: true }));
+    const placed = place(m).items.find((i) => i.id === sliceItemId('p', 'Konfiguration'));
+
+    expect(placed).toMatchObject({ section: 'work-items', group: 'being-built' });
+    expect(placed?.agents).toEqual([m.readings.agents[0]!.id]);
+  });
+
+  it('reads the item as holding no agent only where the registry and the join were read', () => {
+    const queued = (over: Partial<DeliveryMapInput>, r: AgentRow) =>
+      deliveryMapping(input({ rows: [r], slices: [slice('Konfiguration')], ...over })).readings.items[0]!.agentsRead;
+    const named = row({ branch: 'feature/k', plan: 'p', wave: 'Konfiguration', kind: 'slice', state: 'wip' });
+
+    expect(queued({ registryRead: true }, named)).toBe(true);
+    expect(queued({ registryRead: true }, branchless)).toBe(true);
+    expect(queued({}, named)).toBeUndefined();
+    expect(queued({ registryRead: true }, row({ branch: '', plan: 'p', wave: 'Konfiguration', kind: 'slice', state: 'wip' }))).toBeUndefined();
+  });
+});

@@ -205,6 +205,8 @@ export const fleet = (over: Partial<FleetInput> = {}): Fleet => {
      * scenario that is ABOUT the registry — a session id, an order, an agent
      * whose branch has no row.
      */
+    // The server always reads the registry; a catalogue fleet reads one that holds no file.
+    registry: { directory: '/garden/.plot/agents', manifestCount: 0, synthesizedCount: 0, checkoutCount: 0 },
     agents: rows
       .filter((r) => (r.group ?? ROW_DEFAULTS.group) === 'working')
       .map((r) => agent({ session: `s-${r.branch}`, branch: r.branch })),

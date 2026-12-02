@@ -1,4 +1,6 @@
 import {
+  agentItemOf,
+  itemAgentsRead,
   ownership,
   placeDelivery,
   type AgentPlacementReading,
@@ -91,6 +93,8 @@ export interface DeliveryMapInput {
   releaseUnbooked?: ReleaseUnbooked | 'none' | 'unaskable' | undefined;
   /** The person hold of a release from the board payload; absent reads as no reading, which marks no row held. */
   releaseHold?: ReleaseHoldView | undefined;
+  /** Whether the server read the agent registry (`fleet.registry` present); absent reads as not read, so no item says it holds no agent. */
+  registryRead?: boolean | undefined;
 }
 
 /**
@@ -275,7 +279,11 @@ const looseOf = (rows: readonly AgentRow[], manifests: ReadonlySet<string>): Wor
   return loose;
 };
 
-const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined, reader: Reader, held: ReadonlySet<string> = new Set()): WorkItemReading => {
+/** The facts of a row the agent join reads: its branch, and the desk its worker reading names. */
+const joinRowOf = (row: AgentRow): { branch: string; desk?: string } =>
+  row.workerDesk === undefined ? { branch: row.branch } : { branch: row.branch, desk: row.workerDesk };
+
+const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined, reader: Reader, held: ReadonlySet<string> = new Set(), registryRead = false): WorkItemReading => {
   const first = rows[0]!;
   const open = rows.find(hasOpenPr);
   const item: WorkItemReading = {
@@ -283,6 +291,7 @@ const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined
     kind: first.kind === 'release' ? 'release' : !rowInSlice(first) ? (first.pr ? 'pr' : 'branch') : 'slice',
     ownership: ownershipOfRows(rows, reader),
   };
+  if (itemAgentsRead(registryRead, rows.map(joinRowOf))) item.agentsRead = true;
   const phase = phaseOf(first.planState);
   if (phase !== undefined) item.phase = phase;
   if (rows.some((r) => r.question !== null && r.question !== undefined)) item.blockedMarker = true;
@@ -382,7 +391,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
   const items: WorkItemReading[] = Object.entries(rowsByItem).map(([id, rows]) => {
     const first = rows[0]!;
     const slice = rowInSlice(first) ? sliceByKey.get(sliceKeyOf(first.plan, first.wave)) : undefined;
-    return rowItem(id, rows, slice, input.reader, heldBranches);
+    return rowItem(id, rows, slice, input.reader, heldBranches, input.registryRead === true);
   });
 
   const withRow = new Set(input.rows.map((r) => r.plan).filter((p) => p !== ''));
@@ -414,8 +423,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     items.push({ id, kind: 'release', ownership: 'unknown', unbooked: owed });
   }
 
-  const itemOfBranch = new Map<string, string>();
-  for (const row of input.rows) if (row.branch !== '') itemOfBranch.set(row.branch, itemIdOfRow(row));
+  const joinRows = input.rows.map((row) => ({ ...joinRowOf(row), item: itemIdOfRow(row), row }));
 
   const agentsById: Record<string, RegistryAgent> = {};
   const agents: AgentPlacementReading[] = [];
@@ -429,15 +437,16 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     const reading: AgentPlacementReading = {
       id,
       role: agent.role ?? 'loop',
-      actsOn: agent.branch === '' ? null : itemOfBranch.get(agent.branch) ?? branchItemId(agent.branch),
+      actsOn: agentItemOf({ branch: agent.branch, desk: agent.worktree ?? '' }, joinRows) ?? (agent.branch === '' ? null : branchItemId(agent.branch)),
       blockedOn: agent.state === 'waiting' ? 'person' : null,
       startedAt: Number.isNaN(startedAt) ? null : startedAt,
     };
     // A running loop agent with an item names the gate it waits on; the reviewer
     // and the fixer are the agents that pass those gates and never wait on them.
     if (reading.blockedOn === null && reading.role === 'loop' && reading.actsOn !== null && agent.state !== 'waiting' && processOf(agent.state) === 'running') {
-      const row = input.rows.find((r) => r.branch === agent.branch && r.branch !== '');
-      reading.blockedOn = loopGateOf(row?.pr ?? null, input.rateLimit);
+      const row = (agent.branch === '' ? undefined : joinRows.find((r) => r.branch === agent.branch))
+        ?? joinRows.find((r) => agentItemOf({ branch: '', desk: agent.worktree ?? '' }, [r]) !== undefined);
+      reading.blockedOn = loopGateOf(row?.row.pr ?? null, input.rateLimit);
     }
     const process = processOf(agent.state);
     if (process !== undefined) reading.process = process;

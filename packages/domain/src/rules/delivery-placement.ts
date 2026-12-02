@@ -83,6 +83,8 @@ export interface WorkItemReading {
   loose?: LooseReading;
   /** A merged release that still owes bookings: set only on a `release` item, absent where nobody read it. */
   unbooked?: ReleaseUnbooked;
+  /** The registry and the item's agent join were both read, so an item no agent acts on holds none. Absent where either was not read. */
+  agentsRead?: true;
 }
 
 /**
@@ -156,7 +158,7 @@ export type YouReason =
 
 export type ItemPlacement =
   | { id: string; kind: ItemKind; section: 'you'; group: YouGroup; marker: YouMarker; reason: YouReason; agents: string[] }
-  | { id: string; kind: ItemKind; section: 'work-items'; group: WorkItemGroup; reason: null; agents: string[] };
+  | { id: string; kind: ItemKind; section: 'work-items'; group: WorkItemGroup; reason: null; agents: string[]; agentsRead?: true };
 
 export interface AgentPlacement {
   id: string;
@@ -377,6 +379,9 @@ export const youCaseOfItem = (
   return null;
 };
 
+/** `agentsRead` as the placement carries it: present only where the item's reading holds it. */
+const agentsReadOf = (item: WorkItemReading): { agentsRead?: true } => (item.agentsRead === true ? { agentsRead: true } : {});
+
 /** The Work items group of an item no person must act on first, or `null` where a needed reading is absent. */
 const workGroup = (item: WorkItemReading, live: number): WorkItemGroup | null => {
   if (item.heldBy !== undefined) return 'at-a-gate';
@@ -499,7 +504,7 @@ export const placeDelivery = (readings: DeliveryReadings, input: DeliveryInput):
       continue;
     }
     if (you !== null) {
-      items.push({ id: item.id, kind: item.kind, section: 'work-items', group: 'queued', reason: null, agents: names });
+      items.push({ id: item.id, kind: item.kind, section: 'work-items', group: 'queued', reason: null, agents: names, ...agentsReadOf(item) });
       continue;
     }
     if (item.delivered === true) {
@@ -511,8 +516,63 @@ export const placeDelivery = (readings: DeliveryReadings, input: DeliveryInput):
       unplaced.push({ id: item.id, subject: 'item', reason: 'unread' });
       continue;
     }
-    items.push({ id: item.id, kind: item.kind, section: 'work-items', group, reason: null, agents: names });
+    items.push({ id: item.id, kind: item.kind, section: 'work-items', group, reason: null, agents: names, ...agentsReadOf(item) });
   }
 
   return { items, tickets, releases, agents, unplaced };
 };
+
+/** The facts of one fleet row that the agent join reads. */
+export interface AgentJoinRow {
+  /** The work item the row belongs to. */
+  item: string;
+  /** The row's branch; `''` where the row names none. */
+  branch: string;
+  /** The worktree path of the desk whose worker reading the row carries; absent where the scan named no desk. */
+  desk?: string;
+}
+
+/** The facts of one agent that the agent join reads. */
+export interface AgentJoinAgent {
+  /** The branch the agent's entry names; `''` where it names none. */
+  branch: string;
+  /** The worktree path of the agent's desk; `''` where its entry names none. */
+  desk: string;
+}
+
+/** A worktree path without a trailing `/`, so two spellings of one desk compare equal. */
+const deskKey = (path: string): string => path.replace(/\/+$/, '');
+
+/**
+ * The work item an agent acts on, joined through the fleet rows.
+ *
+ * The row that names the agent's branch wins. Else a row that names no branch
+ * joins the agent whose desk its worker reading names, so a row the scan read
+ * no branch for still finds the agent running on it.
+ *
+ * @param agent - the agent's branch and desk.
+ * @param rows - the fleet rows, each with its item id.
+ * @returns the item id, or `undefined` where no row joins the agent.
+ */
+export const agentItemOf = (agent: AgentJoinAgent, rows: readonly AgentJoinRow[]): string | undefined => {
+  if (agent.branch !== '') {
+    const byBranch = rows.find((r) => r.branch === agent.branch);
+    if (byBranch !== undefined) return byBranch.item;
+  }
+  if (agent.desk === '') return undefined;
+  const desk = deskKey(agent.desk);
+  return rows.find((r) => r.branch === '' && r.desk !== undefined && r.desk !== '' && deskKey(r.desk) === desk)?.item;
+};
+
+/**
+ * Whether the agents of an item were read: the registry was read, and every
+ * row of the item can be joined to an agent. A row with a branch joins by its
+ * branch; a row with no branch joins only through the desk its worker reading
+ * names, so a row with neither cannot be joined.
+ *
+ * @param registryRead - whether the agent registry was read.
+ * @param rows - the item's rows.
+ * @returns `true` where an empty agent list means no agent acts on the item.
+ */
+export const itemAgentsRead = (registryRead: boolean, rows: readonly Omit<AgentJoinRow, 'item'>[]): boolean =>
+  registryRead && rows.every((r) => r.branch !== '' || (r.desk !== undefined && r.desk !== ''));
