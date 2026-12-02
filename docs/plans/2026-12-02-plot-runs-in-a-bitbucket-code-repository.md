@@ -58,7 +58,7 @@
 
 ### Guide
 
-- `docs/adoption-guide-bitbucket-code-repository` — a Bitbucket section in `docs/adoption-guide.md`: credentials, `CI`, `State branch`, the `plot/review` status without an App, and what the board shows for each <!-- waits: bug/bitbucket-checks-read-build-statuses, bug/auto-deliver-refuses-a-restricted-default-branch --> <!-- builds: the Bitbucket section of the adoption guide --> <!-- tests: test/reconcile/adoption-guide.test.mjs passes with every key of the section known to plot-config.sh -->
+- `docs/adoption-guide-bitbucket-code-repository` — a Bitbucket section in `docs/adoption-guide.md`: credentials, `CI`, `State branch`, the `plot/review` status without an App, and what the board shows for each <!-- waits: bug/bitbucket-checks-read-build-statuses, bug/auto-deliver-refuses-a-restricted-default-branch --> <!-- builds: the Bitbucket section of the adoption guide --> <!-- tests: test/reconcile/adoption-guide.test.mjs passes with every key of the section known to plot-config.sh --> → #3835
 
 ### Run
 
