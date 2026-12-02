@@ -47,7 +47,7 @@ Issue #3837, verified on `origin/main` on 2026-12-02:
 
 ### Release
 
-- `bug/a-person-dispatch-releases-a-refused-slice` — `RefusedSliceRecord.release`, called by the dispatch controller and by `plot-dispatch.sh`'s hand-over for each branch a person hands over; fleetd's auto-dispatch never calls it <!-- builds: RefusedSliceRecord.release, the removal of one refused line --> <!-- tests: domain tests that fail before the fix: release removes only the named branch's line and keeps the others; release of an absent branch answers answered; a person's dispatch of a refused slice leaves no line and the next queue pass reads it ready; an auto-dispatch pass leaves the line; an unattended dispatch leaves the line -->
+- `bug/a-person-dispatch-releases-a-refused-slice` — `RefusedSliceRecord.release`, called by the dispatch controller and by `plot-dispatch.sh`'s hand-over for each branch a person hands over; fleetd's auto-dispatch never calls it <!-- builds: RefusedSliceRecord.release, the removal of one refused line --> <!-- tests: domain tests that fail before the fix: release removes only the named branch's line and keeps the others; release of an absent branch answers answered; a person's dispatch of a refused slice leaves no line and the next queue pass reads it ready; an auto-dispatch pass leaves the line; an unattended dispatch leaves the line --> → #3843
 
 ### Report
 
