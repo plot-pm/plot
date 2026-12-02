@@ -133,7 +133,7 @@ describe('links by row', () => {
   });
 
   it('agent: a long branch and plan show elided at ACTING_ON_CHARS, with the full name as `full` and as the link target', () => {
-    const p: AgentPlacement = { id: 'agent-9', role: 'loop', section: 'fleet', group: 'working', actsOn: 'slice:a', linked: true };
+    const p: AgentPlacement = { id: 'agent-9', role: 'loop', section: 'fleet', group: 'working', actsOn: 'slice:a', linked: true, blockedOn: null };
     const branch = 'infra/base-without-probe-and-a-much-longer-tail';
     const plan = 'the-delivery-tab-names-the-branch-an-agent-works-on';
     const c = agentRowCells(p, { branch, plan, slice: 'Names' });

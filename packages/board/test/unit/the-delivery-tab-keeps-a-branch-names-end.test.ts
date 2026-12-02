@@ -31,7 +31,7 @@ const BRANCH = 'infra/base-without-probe-and-a-much-longer-tail';
 const PLAN = 'the-delivery-tab-names-the-branch-an-agent-works-on';
 
 const fleetRow = (): string => {
-  const placement: AgentPlacement = { id: 'agent-9', role: 'loop', section: 'fleet', group: 'working', actsOn: 'slice:a', linked: true };
+  const placement: AgentPlacement = { id: 'agent-9', role: 'loop', section: 'fleet', group: 'working', actsOn: 'slice:a', linked: true, blockedOn: null };
   const cells = agentRowCells(placement, { branch: BRANCH, plan: PLAN, slice: 'Names' });
   return renderToStaticMarkup(createElement(FleetAgentRow, {
     id: 'agent-9',
