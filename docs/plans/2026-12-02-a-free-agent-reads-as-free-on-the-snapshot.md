@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3818
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-01, jwloka, plan-PR #3820 merged
 - **Started:** 2026-12-01, Jan Wloka, `bug/board-free-desks-unknown`
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-bitbucket-api-budget-reads-an-estimate`
+- **Delivered:** 2026-12-02
 
 ## Changelog
 
