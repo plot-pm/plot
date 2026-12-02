@@ -157,6 +157,14 @@ platform() { case "$(uname -s)" in
 # The major PLOT pins. `.nvmrc` is the one place that says it; the two
 # `engines` blocks say `>=26`, which is a floor rather than the pin.
 #
+# PLOT'S PIN, NOT THE CONSUMER'S. The unit runs Plot's bundle, so Plot's pin is
+# the one that decides whether the interpreter fits. Read from `$repo_root`,
+# a consumer with no `.nvmrc` got an empty pin and refusal 2 was skipped
+# without a word — the one refusal that keeps a wrong node out of a unit.
+pinned_major() {
+  tr -d ' \tv\n' < "$plot_nvmrc" 2>/dev/null | cut -d. -f1
+}
+
 # Is the label loaded? Answered by the init system, never by a pidfile: a
 # pidfile outlives its process, and this question has an authoritative answer.
 #
@@ -267,7 +275,8 @@ supervisor_checkout() { # $1=root to compare against, default $repo_root
 # `$(( $( ) ))` out of a stranger's argv. The `lsof` cwd and the cgroup line are
 # handled the same way.
 
-# Classifies `ps axww -o pid=,ppid=,uid=,args=` rows read on stdin. Prints one
+# `plot_processes_block` pipes `ps axww -o pid=,ppid=,uid=,args=` rows into
+# `plot-fleetctl-start.mjs candidates`, which classifies them. It prints one
 # `C<TAB>pid<TAB>ppid<TAB>uid<TAB>kind<TAB>argv0<TAB>path` line per candidate,
 # where argv0 is `-` unless it holds a space (then the caller must find an
 # executable regular file there), and one `S<TAB>pid` line per `systemd --user`
@@ -275,7 +284,6 @@ supervisor_checkout() { # $1=root to compare against, default $repo_root
 # `processCandidates` in `rules/process-candidates.ts`, told the scan script's
 # name by this script; it returns text and runs nothing. A bundle that cannot
 # answer prints nothing, so the block is silent.
-plot_process_candidates() { node "$script_dir/board/plot-fleetctl-start.mjs" candidates plot-fleet-scan.sh 2>/dev/null; }
 
 # The working directory of a pid, or empty for *cannot determine*. `$1` is the
 # kernel (`uname -s`). An empty `lsof` answer is cannot-determine whatever its
@@ -331,7 +339,7 @@ plot_processes_block() { # $1=pid to skip, $2=comparison root for --stop's comma
       C) if [ "$a0" != "-" ] && ! [[ -f "$a0" && -x "$a0" ]]; then continue; fi
          verified+="C"$'\t'"$pid"$'\t'"$ppid"$'\t'"$uid"$'\t'"$kind"$'\t'"$path"$'\n' ;;
     esac
-  done < <(ps axww -o pid=,ppid=,uid=,args= 2>/dev/null | plot_process_candidates)
+  done < <(ps axww -o pid=,ppid=,uid=,args= 2>/dev/null | node "$script_dir/board/plot-fleetctl-start.mjs" candidates plot-fleet-scan.sh 2>/dev/null)
   [ -n "$verified" ] || return 0
   # A process is reported only where its parent is not of the same kind: that
   # folds a `node --watch` board's child and a scan's subshells. Orphaned is a
@@ -1011,11 +1019,7 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # AN ABSENT PIN REFUSES. `.nvmrc` is tracked in Plot's repository and ships
   # in the plugin, so its absence is a broken installation — and reading it as
   # "no pin" is exactly how this refusal went silent in every consumer.
-  # PLOT'S PIN, NOT THE CONSUMER'S. The unit runs Plot's bundle, so Plot's pin is
-  # the one that decides whether the interpreter fits. Read from `$repo_root`,
-  # a consumer with no `.nvmrc` got an empty pin and refusal 2 was skipped
-  # without a word — the one refusal that keeps a wrong node out of a unit.
-  want=$(tr -d ' \tv\n' < "$plot_nvmrc" 2>/dev/null | cut -d. -f1)
+  want=$(pinned_major)
   if [ -z "$want" ]; then
     printf "plot-fleetctl: cannot read Plot's node pin at %s\n  The unit bakes '%s' in permanently, and without the pin nothing checks it.\n  Plot tracks .nvmrc in git, so this is a broken or partial installation of Plot.\n  Reinstall or update the Plot plugin, then run this again.\n" "$plot_nvmrc" "$node_bin" >&2
     exit 1
