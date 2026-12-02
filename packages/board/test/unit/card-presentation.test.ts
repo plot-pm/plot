@@ -278,6 +278,25 @@ describe('presentCard: the PR list', () => {
   });
 });
 
+describe('presentCard: an unrecorded slice PR', () => {
+  it('renders *not recorded in the plan* from the facts\' recorded false', () => {
+    const slicePrs = [{ branch: 'bug/a', number: 41, url: 'https://host/pr/41', recorded: false }];
+    const part = sections({ slicePrs }).status.signals.find((p) => p.kind === 'piece' && 'pr-unrecorded' in p.piece.data);
+    expect(part).toMatchObject({
+      piece: { text: '#41 not recorded in the plan', ref: { kind: 'slice', plan: 'x', branch: 'bug/a', pr: 41 } },
+    });
+  });
+
+  it('a recorded slice PR adds no unrecorded words', () => {
+    const slicePrs = [{ branch: 'bug/a', number: 12, url: '', recorded: true }];
+    expect(allWords(sections({ slicePrs })).some((w) => w.includes('not recorded'))).toBe(false);
+  });
+
+  it('facts with no slice PRs read add no unrecorded words', () => {
+    expect(allWords(sections()).some((w) => w.includes('not recorded'))).toBe(false);
+  });
+});
+
 describe('presentCard: the footer\'s actions', () => {
   it('shows two secondaries and puts the rest, in order, behind More actions', () => {
     const base = planCardFacts(reading());

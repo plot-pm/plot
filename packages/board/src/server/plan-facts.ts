@@ -10,6 +10,7 @@ import {
   type PlanSlicesReading,
   type PlanSprintReading,
   type PlanStoryReading,
+  type UnrecordedSlicePr,
 } from '@plot-pm/domain';
 import type { CardFacts, Known } from '@plot-pm/domain/entities/card-facts';
 import type { Card, Column, DispatchInfo, SprintCard, StoryCard } from '../contract/schema.js';
@@ -32,6 +33,8 @@ export interface PlanFactsExtras {
   spike?: PlanSliceBranch | null;
   /** Each PR's head branch by number; absent reads as `''`. */
   prHeads?: ReadonlyMap<number, string>;
+  /** Each slice's PR from `unrecordedSlicePrs`; absent or `null` where no PR rows were read. */
+  slicePrs?: readonly UnrecordedSlicePr[] | null;
   /** The board's stories, archived included; `null` where they could not be read; absent reads as none. */
   stories?: readonly StoryCard[] | null;
   /** The slugs of the archived stories. */
@@ -110,6 +113,7 @@ export const planFactsOf = (card: CardFields, extras: PlanFactsExtras = {}): Car
         checksLookup: pr.checksLookup ?? null,
       })),
     },
+    slicePrs: extras.slicePrs ?? null,
     verification: card.verification ? { state: card.verification.state, refuted: card.verification.refuted } : null,
     cost: cost === undefined || cost.slices === 0
       ? null

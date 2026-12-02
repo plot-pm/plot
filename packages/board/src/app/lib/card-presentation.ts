@@ -482,6 +482,19 @@ const prParts = (prs: CardFacts['progress']['prs'], plan: string): Part[] => {
 };
 
 /**
+ * The open PRs on slice branches that the plan names no PR for: one piece per
+ * PR, `#N not recorded in the plan`, linked to the slice's PR. A recorded PR
+ * shows in the PR list and adds nothing here; absent facts add nothing.
+ */
+const unrecordedPrParts = (slicePrs: CardFacts['progress']['slicePrs'], plan: string): Part[] =>
+  (slicePrs ?? []).filter((pr) => !pr.recorded).map((pr) => one(piece(`#${pr.number} not recorded in the plan`, {
+    tone: 'neutral',
+    detail: `PR #${pr.number} is open on ${pr.branch}, and the plan's line for the slice names no PR`,
+    ref: { kind: 'slice', plan, branch: pr.branch, pr: pr.number },
+    data: { 'pr-unrecorded': String(pr.number) },
+  })));
+
+/**
  * The cost as coverage: how many slices were measured here, never a summed
  * counter. The four counters ride on the detail, listed apart. `null` where
  * nothing was measured or the record could not be read: that reading belongs
@@ -633,7 +646,7 @@ export const presentCard = (facts: CardFacts, board: CardBoard, options: Present
     .filter((r) => !(r === 'stories' || r === 'sprints') || !hide.has(r))
     .flatMap((r) => relationParts(r, lineage[r], facts)));
 
-  const { work, prs, design, verification, successor, cost } = progress;
+  const { work, prs, slicePrs, design, verification, successor, cost } = progress;
   let workPart: Extract<Part, { kind: 'work' }> | null = null;
   if (work !== null) {
     const unit = work.total === 1 ? work.unit.slice(0, -1) : work.unit;
@@ -641,7 +654,7 @@ export const presentCard = (facts: CardFacts, board: CardBoard, options: Present
       ? { kind: 'work', done: null, total: work.total, bar: workBar(null, work.total), piece: piece(`${work.total} ${unit} · progress unknown`, { tone: 'unknown', detail: 'no fleet scan has read this plan yet', data: { work: 'unknown' } }) }
       : { kind: 'work', done: work.done.value, total: work.total, bar: workBar(work.done.value, work.total), piece: piece(`${work.done.value}/${work.total} ${unit}`, { detail: work.unit === 'plans' ? `${work.done.value} of ${plural(work.total, 'plan')} delivered or released` : null, data: { work: 'known' } }) };
   }
-  const signals: Part[] = [...prParts(prs, identity.id)];
+  const signals: Part[] = [...prParts(prs, identity.id), ...unrecordedPrParts(slicePrs, identity.id)];
   if (design !== null) {
     if (design.spike !== null) {
       signals.push(one(piece(spikeLine(design.spike, design.spikeUnlicensed), { tone: 'muted', data: { 'spike-state': design.spike } })));

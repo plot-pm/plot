@@ -28,6 +28,7 @@ import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotO
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
+import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
 import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch-plans';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
@@ -3199,6 +3200,16 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
       slices: slicesFromPulse(meta, pulse, prByHead),
       spike: spikeBranch === undefined ? null : { branch: spikeBranch, pr: prByHead.get(spikeBranch) ?? null },
       prHeads,
+      // Each slice's PR, joined by head: a recorded `→ #N` is matched to its
+      // branch through the PR's own head, and an OPEN PR on a slice branch the
+      // plan names no PR for shows as unrecorded. `null` until the first PR map
+      // lands: the board did not find out, which is not *no PR*.
+      slicePrs: prLinks === null ? null : unrecordedSlicePrs(
+        meta.slices.flatMap((slice) => slice.branches).map(({ branch }) => ({
+          branch, recorded: meta.prs.filter((number) => prHeads.get(number) === branch),
+        })),
+        [...prLinks.values()],
+      ),
       spendRead: spendLines !== null,
       directory,
     });
