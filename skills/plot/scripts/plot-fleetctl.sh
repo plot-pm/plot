@@ -157,14 +157,6 @@ platform() { case "$(uname -s)" in
 # The major PLOT pins. `.nvmrc` is the one place that says it; the two
 # `engines` blocks say `>=26`, which is a floor rather than the pin.
 #
-# PLOT'S PIN, NOT THE CONSUMER'S. The unit runs Plot's bundle, so Plot's pin is
-# the one that decides whether the interpreter fits. Read from `$repo_root`,
-# a consumer with no `.nvmrc` got an empty pin and refusal 2 was skipped
-# without a word — the one refusal that keeps a wrong node out of a unit.
-pinned_major() {
-  tr -d ' \tv\n' < "$plot_nvmrc" 2>/dev/null | cut -d. -f1
-}
-
 # Is the label loaded? Answered by the init system, never by a pidfile: a
 # pidfile outlives its process, and this question has an authoritative answer.
 #
@@ -970,6 +962,10 @@ if [ "$mode" = "status" ]; then
   # reads an absent field as no reading, so a missing log never becomes 0.
   tick_field=""
   [ "$install_state" != running ] || [ -z "$tick_age" ] || tick_field=" tick_age=$tick_age"
+  # THE CONTROLS IN FORCE, BEFORE `summary:` AND NEVER ON IT (#3838): the
+  # switches and the cap through the store's reader, `(config)` on a switch the
+  # file does not hold, and the file's path. The bundle exits 0 on every reading.
+  node "$script_dir/board/plot-fleet-controls.mjs" "$repo_root"
   echo "summary: agents_running=$n_run agents_other=$n_other supervisor=$sup_word install=$install_state$tick_field"
   # EVERY PLOT PROCESS ON THE MACHINE, AFTER THE SUMMARY AND NEVER BEFORE IT.
   # The board reads the first `summary:` line; this block changes neither that
@@ -1015,7 +1011,11 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # AN ABSENT PIN REFUSES. `.nvmrc` is tracked in Plot's repository and ships
   # in the plugin, so its absence is a broken installation — and reading it as
   # "no pin" is exactly how this refusal went silent in every consumer.
-  want=$(pinned_major)
+  # PLOT'S PIN, NOT THE CONSUMER'S. The unit runs Plot's bundle, so Plot's pin is
+  # the one that decides whether the interpreter fits. Read from `$repo_root`,
+  # a consumer with no `.nvmrc` got an empty pin and refusal 2 was skipped
+  # without a word — the one refusal that keeps a wrong node out of a unit.
+  want=$(tr -d ' \tv\n' < "$plot_nvmrc" 2>/dev/null | cut -d. -f1)
   if [ -z "$want" ]; then
     printf "plot-fleetctl: cannot read Plot's node pin at %s\n  The unit bakes '%s' in permanently, and without the pin nothing checks it.\n  Plot tracks .nvmrc in git, so this is a broken or partial installation of Plot.\n  Reinstall or update the Plot plugin, then run this again.\n" "$plot_nvmrc" "$node_bin" >&2
     exit 1
@@ -1113,6 +1113,10 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # path from naming the current directory.
   unit_bundle=$(supervisor_bundle_path)
   [ "$mode" = start ] || node "$script_dir/board/plot-fleetctl-start.mjs" restart "$LABEL" "$plat" "$(supervisor_loaded && echo loaded)" "$(supervisor_pid)" "$(GIT_CEILING_DIRECTORIES="${unit_bundle%/*/skills/plot/scripts/board/*}" git -C "${unit_bundle%/skills/plot/scripts/board/*}/." rev-parse --short HEAD 2>/dev/null)" "$dry_run" "$agents" "${PLOT_UNATTENDED:-0}" || exit 1
+  # THE CONTROLS IN FORCE, BEFORE THE PROBE AND THE LOAD (#3838), for a start,
+  # a restart and either dry run: an operator reads whether the fleet will
+  # dispatch before it can. `--status` prints the same line.
+  node "$script_dir/board/plot-fleet-controls.mjs" "$repo_root"
   [ "$mode" = start ] || [ "$dry_run" = 0 ] || { [ "$agents" = 0 ] || agents_pass; exit 0; }
   if [ "$dry_run" = 1 ]; then
     printf "state: %s\nwould fill and load %s (%s)\n  node:      %s (major %s, pinned %s)\n  harness:   %s (on the unit's PATH after node's directory: %s)\n  fleetd:    %s\n  repo:      %s\nwould probe: node %s/board/plot-write-probe.mjs '%s'\nwould then start agents: plot-dispatch.sh --start %s\n" "$(fleet_install_state)" "$LABEL" "$plat" "$node_bin" "$have" "$want" "$harness_bin" "$harness_dir" "$fleetd" "$repo_root" "$script_dir" "$("$script_dir/plot-config.sh" get "Worker command" "" 2>/dev/null)" "${start_count:-(default)}"

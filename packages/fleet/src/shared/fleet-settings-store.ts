@@ -252,6 +252,33 @@ export async function readFleetSettings(opts: ConfigReadOptions): Promise<FleetS
   }
 }
 
+/** The current settings, and which switches the controls file holds. */
+export interface SourcedFleetSettings {
+  /** The settings {@link readFleetSettings} answers. */
+  settings: FleetSettings;
+  /** The switches the file holds as a boolean; every other switch is the config's value. */
+  fromFile: readonly SwitchName[];
+}
+
+/**
+ * The current settings, read as {@link readFleetSettings} reads them, and which
+ * switches the controls file holds. A missing file, a file that does not parse
+ * and a file that holds no object hold no switch.
+ *
+ * @param opts - the repository and scripts directory to read through.
+ * @returns the settings and the switches the file answers.
+ */
+export const readFleetSettingsSourced = async (opts: ConfigReadOptions): Promise<SourcedFleetSettings> => {
+  const fallback = await defaultFleetSettings(opts);
+  const onDisk = readOnDisk(fleetSettingsPath(opts.repoRoot));
+  const obj = typeof onDisk === 'object' && onDisk !== null ? (onDisk as Record<string, unknown>) : {};
+  const names = Object.keys(SWITCH_KEYS) as SwitchName[];
+  return {
+    settings: coerce(onDisk, fallback),
+    fromFile: names.filter((name) => typeof obj[name] === 'boolean'),
+  };
+};
+
 /**
  * Write the settings, atomically, so two board processes on one repo cannot
  * hand each other a torn file.

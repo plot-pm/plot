@@ -79,6 +79,7 @@ skills/plot/scripts/board/plot-desk-root.mjs -merge
 skills/plot/scripts/board/plot-empty-claim.mjs -merge
 skills/plot/scripts/board/plot-fleet-size.mjs -merge
 skills/plot/scripts/board/plot-fleet-cap.mjs -merge
+skills/plot/scripts/board/plot-fleet-controls.mjs -merge
 skills/plot/scripts/board/plot-fleetd.mjs -merge
 skills/plot/scripts/board/plot-fleetctl-start.mjs -merge
 skills/plot/scripts/board/plot-issue-source.mjs -merge
