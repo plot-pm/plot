@@ -21,4 +21,11 @@ describe('releasePrOfSubject', () => {
   it('names no PR where no form is given', () => {
     expect(releasePrOfSubject('Merge pull request #3825 from plot-pm/changeset-release/main', [])).toBeNull();
   });
+
+  it('skips a form that names no branch or no number', () => {
+    const subject = 'Merge pull request #3825 from plot-pm/changeset-release/main';
+    expect(releasePrOfSubject(subject, ['Merge pull request #<number> from plot-pm/changeset-release/main'])).toBeNull();
+    expect(releasePrOfSubject(subject, ['Merge pull request #3825 from <owner>/<branch>'])).toBeNull();
+    expect(releasePrOfSubject(subject, ['Merge pull request #<number>', ...forms])).toBe(3825);
+  });
 });
