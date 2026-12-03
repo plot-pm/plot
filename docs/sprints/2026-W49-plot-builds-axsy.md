@@ -11,7 +11,7 @@
 <!-- Optional. The version this sprint is working toward, named before it is
      cut. With it, /plot-release refuses to cut past an unfinished Must Have
      and asks about unfinished Should Haves. Without it, nothing changes. -->
-- **Release:** 2.40.0
+- **Release:** 2.41.0
 
 ## Sprint Goal
 
@@ -77,6 +77,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - 2026-12-02: Added [an-open-slice-pr-shows-on-the-board] to Should — from the ticket triage of 2026-12-02
 - 2026-12-02: Added [the-fleet-controls-say-who-changed-them] to Could — from the ticket triage of 2026-12-02
 - 2026-12-02: Added [the-delivery-tab-names-the-branch-an-agent-works-on] to Could — from the ticket triage of 2026-12-02
+- 2026-12-03: Moved the release target from 2.40.0 to 2.41.0 — 2.40.0 shipped on 2026-12-02 with three Must and Should plans still open; the sprint stays open until 2026-12-12
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
