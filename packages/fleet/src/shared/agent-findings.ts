@@ -24,14 +24,14 @@ import type { DeskStageReadings } from '@plot-pm/domain/workflows/plan-walk-desk
  * @param context - the repository and its scripts.
  * @param warn - receives one line when a pass throws; the scan goes on.
  * @param now - the clock; `Date.now` by default.
- * @param ports - the desk files and the host; the repository's own by default.
+ * @param ports - the desk files, the host and the refs; the repository's own by default.
  * @returns the walk's `findings` hook.
  */
 export const agentFindingsOver = (
   context: ShellContext,
   warn: (line: string) => void,
   now: () => number = Date.now,
-  ports: AgentFindingPorts = { desk: deskFs(treesGit(context)), host: hostShell(context) },
+  ports: AgentFindingPorts = { desk: deskFs(treesGit(context)), host: hostShell(context), refs: refsGit(context) },
 ): ((branches: BranchStageReadings, desks: DeskStageReadings) => Promise<void>) => {
   const states = new Map<string, WorkerState>();
   return async (branches, desks) => {

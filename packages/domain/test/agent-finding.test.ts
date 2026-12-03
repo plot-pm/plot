@@ -5,6 +5,7 @@ import {
   agentFinding,
   agentFindingLine,
   changesetReading,
+  changesetsUseOf,
   finalPassDue,
   lookupPrAnswer,
   needsPrAnswer,
@@ -23,6 +24,7 @@ const settled = (over: Partial<AgentFindingReadings> = {}): AgentFindingReadings
   commitsAhead: 2,
   pr: 'has',
   changeset: 'has',
+  usesChangesets: 'uses',
   ...over,
 });
 
@@ -97,11 +99,33 @@ describe('agentFinding', () => {
   it('reads owes a review and not owes a gate on a branch with no PR and no changeset', () => {
     expect(agentFinding(settled({ pr: 'none', changeset: 'none' }))).toMatchObject({ finding: 'owes a review' });
   });
+
+  it('reads no owes a gate in a repository without Changesets, and owes a gate in one with them', () => {
+    expect(agentFinding(settled({ changeset: 'none', usesChangesets: 'none' }))).toBeNull();
+    expect(agentFinding(settled({ changeset: 'none', usesChangesets: 'uses' }))).toMatchObject({ finding: 'owes a gate' });
+  });
+
+  it('reads unknown, not null, where the Changesets reading is unknown', () => {
+    expect(agentFinding(settled({ changeset: 'none', usesChangesets: 'unknown' }))).toBe('unknown');
+  });
+
+  it('still reads owes a review in a repository without Changesets', () => {
+    expect(agentFinding(settled({ pr: 'none', changeset: 'none', usesChangesets: 'none' }))).toMatchObject({ finding: 'owes a review' });
+  });
+});
+
+describe('changesetsUseOf', () => {
+  it('reads uses for a held config, none for a read that lacks it, unknown for a failed read', () => {
+    expect(changesetsUseOf({ '.changeset/config.json': { mode: '100644', sha: 'a' } })).toBe('uses');
+    expect(changesetsUseOf({ '.changeset/config.json': null })).toBe('none');
+    expect(changesetsUseOf('unknown')).toBe('unknown');
+    expect(changesetsUseOf({})).toBe('unknown');
+  });
 });
 
 describe('needsPrAnswer', () => {
   it('is true only for a clean, pushed desk with commits and no marker', () => {
-    const { pr: _pr, ...base } = settled();
+    const { pr: _pr, usesChangesets: _uses, ...base } = settled();
     expect(needsPrAnswer(base)).toBe(true);
     expect(needsPrAnswer({ ...base, markers: ['PLOT-BLOCKED.md'] })).toBe(false);
     expect(needsPrAnswer({ ...base, dirty: ['a'] })).toBe(false);

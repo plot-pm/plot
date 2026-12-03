@@ -24,6 +24,17 @@ const hostOf = (answers: Record<string, PortResult<unknown>>, asked: string[] = 
     },
   }) as unknown as Host;
 
+/** Refs whose default branch is `main` and whose `entriesAt` answers the Changesets config, recording each ref asked. */
+const refsOf = (use: 'uses' | 'none' | 'unknown', asked: string[] = []): Refs =>
+  ({
+    defaultBranch: async () => answered('main'),
+    entriesAt: async (ref: string, paths: readonly string[]) => {
+      asked.push(ref);
+      if (use === 'unknown') return failed();
+      return answered(Object.fromEntries(paths.map((path) => [path, use === 'uses' ? { mode: '100644', sha: 'c0' } : null])));
+    },
+  }) as unknown as Refs;
+
 const branchesOf = (...entries: Array<{ branch: string; pr?: string; ahead?: number; paths?: string[] }>): BranchStageReadings =>
   ({
     branches: entries.map(({ branch, pr, ahead, paths }) => ({
@@ -59,7 +70,7 @@ describe('writeAgentFindings', () => {
     const { calls, desk } = fresh();
     const asked: string[] = [];
     const written = await writeAgentFindings(
-      { desk, host: hostOf({}, asked) },
+      { desk, refs: refsOf('uses'), host: hostOf({}, asked) },
       new Map(),
       branchesOf({ branch: 'feature/a', pr: 'none' }, { branch: 'feature/b', paths: ['src/b.ts'] }, { branch: 'feature/c' }),
       stage(deskOf('feature/a'), deskOf('feature/b'), deskOf('feature/c', { desk: agentDesk({ markers: ['PLOT-BLOCKED.md'] }) })),
@@ -76,14 +87,14 @@ describe('writeAgentFindings', () => {
 
   it('writes no owes a review on a per-pass read with no licensed none', async () => {
     const { calls, desk } = fresh();
-    await writeAgentFindings({ desk, host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a', pr: 'unreadable' }), stage(deskOf('feature/a')), AT);
+    await writeAgentFindings({ desk, refs: refsOf('uses'), host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a', pr: 'unreadable' }), stage(deskOf('feature/a')), AT);
     expect(calls.agentFindings).toEqual([]);
   });
 
   it('runs the final pass with one host pr-state when a running worker ends, and once only', async () => {
     const { calls, desk } = fresh();
     const asked: string[] = [];
-    const ports = { desk, host: hostOf({}, asked) };
+    const ports = { desk, refs: refsOf('uses'), host: hostOf({}, asked) };
     const states = new Map<string, WorkerState>();
     const branches = branchesOf({ branch: 'feature/a', pr: 'unreadable' });
     await writeAgentFindings(ports, states, branches, stage(deskOf('feature/a')), AT);
@@ -99,14 +110,14 @@ describe('writeAgentFindings', () => {
   it('asks the host nothing on a final pass the PR answer cannot change', async () => {
     const asked: string[] = [];
     const { calls, desk } = fresh();
-    await writeAgentFindings({ desk, host: hostOf({}, asked) }, new Map(), branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a', { dirty: ['x'] }, 'finished')), AT);
+    await writeAgentFindings({ desk, refs: refsOf('uses'), host: hostOf({}, asked) }, new Map(), branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a', { dirty: ['x'] }, 'finished')), AT);
     expect(asked).toEqual([]);
     expect(calls.agentFindings.map((c) => c.finding.finding)).toEqual(['holds unlanded work']);
   });
 
   it('runs the final pass for a desk first read ended, as at fleetd start', async () => {
     const asked: string[] = [];
-    await writeAgentFindings({ desk: fresh().desk, host: hostOf({}, asked) }, new Map(), branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a', {}, 'ended')), AT);
+    await writeAgentFindings({ desk: fresh().desk, refs: refsOf('uses'), host: hostOf({}, asked) }, new Map(), branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a', {}, 'ended')), AT);
     expect(asked).toEqual(['feature/a']);
   });
 
@@ -114,7 +125,7 @@ describe('writeAgentFindings', () => {
     const { calls, desk } = fresh();
     const host = hostOf({ 'feature/a': failed(), 'feature/b': unaskable('gh is not signed in'), 'feature/c': unaskable() });
     await writeAgentFindings(
-      { desk, host },
+      { desk, refs: refsOf('uses'), host },
       new Map(),
       branchesOf({ branch: 'feature/a', pr: 'none' }, { branch: 'feature/b', pr: 'none' }, { branch: 'feature/c', pr: 'none' }),
       stage(deskOf('feature/a', {}, 'finished'), deskOf('feature/b', {}, 'finished'), deskOf('feature/c', {}, 'finished')),
@@ -135,17 +146,17 @@ describe('writeAgentFindings', () => {
     };
     const other: Finding = { ...held, monitor: 'WorkerMonitor', finding: 'gone' };
     const holding = fresh({ '/w/feature-a': [other, held] });
-    await writeAgentFindings({ desk: holding.desk, host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a', pr: 'none' }), stage(deskOf('feature/a')), AT);
+    await writeAgentFindings({ desk: holding.desk, refs: refsOf('uses'), host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a', pr: 'none' }), stage(deskOf('feature/a')), AT);
     expect(holding.calls.agentFindings).toEqual([]);
     const paid = fresh({ '/w/feature-a': [held] });
-    await writeAgentFindings({ desk: paid.desk, host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a')), AT);
+    await writeAgentFindings({ desk: paid.desk, refs: refsOf('uses'), host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a')), AT);
     expect(paid.calls.agentFindings.map((c) => c.finding.finding)).toEqual(['clear']);
   });
 
   it('skips a desk whose findings cannot be read, or whose branch the stage did not read', async () => {
     const { calls, desk } = fresh({}, ['/w/feature-a']);
     await writeAgentFindings(
-      { desk, host: hostOf({}) },
+      { desk, refs: refsOf('uses'), host: hostOf({}) },
       new Map(),
       branchesOf({ branch: 'feature/a', pr: 'none' }),
       stage(deskOf('feature/a'), deskOf('feature/z')),
@@ -156,13 +167,44 @@ describe('writeAgentFindings', () => {
 
   it('drops the state of a desk the pass no longer reads', async () => {
     const states = new Map<string, WorkerState>([['/w/gone', 'running']]);
-    await writeAgentFindings({ desk: fresh().desk, host: hostOf({}) }, states, branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a')), AT);
+    await writeAgentFindings({ desk: fresh().desk, refs: refsOf('uses'), host: hostOf({}) }, states, branchesOf({ branch: 'feature/a' }), stage(deskOf('feature/a')), AT);
     expect([...states]).toEqual([['/w/feature-a', 'running']]);
+  });
+
+  it('writes no owes a gate where the default branch holds no Changesets config, read once per pass from origin/main', async () => {
+    const { calls, desk } = fresh();
+    const asked: string[] = [];
+    const written = await writeAgentFindings(
+      { desk, refs: refsOf('none', asked), host: hostOf({}) },
+      new Map(),
+      branchesOf({ branch: 'feature/a', paths: ['src/a.ts'] }, { branch: 'feature/b', paths: ['src/b.ts'] }, { branch: 'feature/c', pr: 'none' }),
+      stage(deskOf('feature/a'), deskOf('feature/b'), deskOf('feature/c')),
+      AT,
+    );
+    expect(written.map((f) => [f.branch, f.finding])).toEqual([['feature/c', 'owes a review']]);
+    expect(calls.agentFindings).toHaveLength(1);
+    expect(asked).toEqual(['origin/main']);
+  });
+
+  it('keeps the held owes a gate where the Changesets config cannot be read', async () => {
+    const held: Finding = {
+      monitor: 'AgentMonitor', branch: 'feature/a', worktree: '/w/feature-a', finding: 'owes a gate',
+      since: AT, evidence: 'e', measuredAt: AT,
+    };
+    const { calls, desk } = fresh({ '/w/feature-a': [held] });
+    await writeAgentFindings(
+      { desk, refs: refsOf('unknown'), host: hostOf({}) },
+      new Map(),
+      branchesOf({ branch: 'feature/a', paths: ['src/a.ts'] }),
+      stage(deskOf('feature/a')),
+      AT,
+    );
+    expect(calls.agentFindings).toEqual([]);
   });
 
   it('skips a line the desk refuses to take', async () => {
     const desk = { ...fresh().desk, publishAgentFinding: async () => failed<void>() };
-    const written = await writeAgentFindings({ desk, host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a', pr: 'none' }), stage(deskOf('feature/a')), AT);
+    const written = await writeAgentFindings({ desk, refs: refsOf('uses'), host: hostOf({}) }, new Map(), branchesOf({ branch: 'feature/a', pr: 'none' }), stage(deskOf('feature/a')), AT);
     expect(written).toEqual([]);
   });
 });
@@ -177,6 +219,8 @@ describe('finalAgentFinding', () => {
     changed?: PortResult<readonly string[]>;
     pr?: PortResult<unknown>;
     asked?: string[];
+    use?: 'uses' | 'none' | 'unknown';
+    entriesAsked?: string[];
   } = {}) => {
     const { calls, desk } = fresh();
     return {
@@ -193,6 +237,7 @@ describe('finalAgentFinding', () => {
           defaultBranch: async () => over.main ?? answered('main'),
           commitSubjects: async () => over.subjects ?? answered([{ subject: 'work', tree: 't1', parents: 1, at: 1 }]),
           changedFiles: async () => over.changed ?? answered(['done.txt']),
+          entriesAt: refsOf(over.use ?? 'uses', over.entriesAsked).entriesAt,
         } as unknown as Refs,
       },
     };
@@ -212,6 +257,32 @@ describe('finalAgentFinding', () => {
     expect(
       await finalAgentFinding(ports({ pr: answered({ state: 'OPEN' }), changed: answered(['.changeset/a.md']) }).ports, { branch: 'feature/x', worktree: WT, at: AT, who: 'w' }),
     ).toBeNull();
+  });
+
+  it('writes no owes a gate where origin/main holds no Changesets config, and nothing where it cannot be read', async () => {
+    const entriesAsked: string[] = [];
+    expect(
+      await finalAgentFinding(ports({ pr: answered({ state: 'OPEN' }), use: 'none', entriesAsked }).ports, { branch: 'feature/x', worktree: WT, at: AT, who: 'w' }),
+    ).toBeNull();
+    expect(entriesAsked).toEqual(['origin/main']);
+    expect(
+      await finalAgentFinding(ports({ pr: answered({ state: 'OPEN' }), use: 'unknown' }).ports, { branch: 'feature/x', worktree: WT, at: AT, who: 'w' }),
+    ).toBeNull();
+  });
+
+  it('clears a held owes a gate where origin/main holds no Changesets config, and keeps it where the read fails', async () => {
+    const held: Finding = {
+      monitor: 'AgentMonitor', branch: 'feature/x', worktree: WT, finding: 'owes a gate',
+      since: AT, evidence: 'e', measuredAt: AT,
+    };
+    const run = async (use: 'none' | 'unknown') => {
+      const { calls, ports: p } = ports({ pr: answered({ state: 'OPEN' }), use });
+      const holding = fresh({ [WT]: [held] });
+      await finalAgentFinding({ ...p, desk: holding.desk }, { branch: 'feature/x', worktree: WT, at: AT, who: 'w' });
+      return [...calls.agentFindings, ...holding.calls.agentFindings].map((c) => c.finding.finding);
+    };
+    expect(await run('none')).toEqual(['clear']);
+    expect(await run('unknown')).toEqual([]);
   });
 
   it('writes nothing where the default branch, the commits or the changed paths cannot be read', async () => {
