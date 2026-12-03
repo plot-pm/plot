@@ -51,7 +51,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Retry wording
 
-- `bug/an-unknown-auto-deliver-hold-says-it-retries` — `holdAdvice` names a retry for an `unknown` hold, and `heldLogged` logs again when a slug's hold changes <!-- tests: unit tests: an unknown hold logs the retry sentence; a claim-only hold logs the person sentence; a slug whose hold moves from unknown to claim-only logs twice; the same hold on two passes logs once -->
+- `bug/an-unknown-auto-deliver-hold-says-it-retries` — `holdAdvice` names a retry for an `unknown` hold, and `heldLogged` logs again when a slug's hold changes <!-- tests: unit tests: an unknown hold logs the retry sentence; a claim-only hold logs the person sentence; a slug whose hold moves from unknown to claim-only logs twice; the same hold on two passes logs once --> → #3867
 
 ## Notes
 
