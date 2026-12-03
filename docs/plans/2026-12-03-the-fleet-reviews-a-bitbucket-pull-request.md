@@ -42,7 +42,7 @@ On 2026-12-03 Ralph Bänziger ran the Bitbucket run sheet in a Bitbucket code re
 
 ### Base
 
-- `bug/bitbucket-pr-rows-carry-their-base` — both Bitbucket PR readers keep `base` on every row (`plot-host.sh` `bb_fold_mergeable_stream`, `bitbucket-pr-listing.ts` `project`), the corpus fixtures are re-recorded, and the review and fixer passes log the count of rows dropped as `base-unread` once per pass <!-- builds: the base field on a Bitbucket PR row --> <!-- tests: the Bitbucket listing corpus tests pass against re-recorded fixtures with base on every row on both sides; a contract test of plot-host.sh pr-list --rich over a stubbed bb prints base; fleetScopeRow answers in-scope for a Bitbucket slice row into the default branch; a review pass over a row with no base logs one base-unread line -->
+- `bug/bitbucket-pr-rows-carry-their-base` — both Bitbucket PR readers keep `base` on every row (`plot-host.sh` `bb_fold_mergeable_stream`, `bitbucket-pr-listing.ts` `project`), the corpus fixtures are re-recorded, and the review and fixer passes log the count of rows dropped as `base-unread` once per pass <!-- builds: the base field on a Bitbucket PR row --> <!-- tests: the Bitbucket listing corpus tests pass against re-recorded fixtures with base on every row on both sides; a contract test of plot-host.sh pr-list --rich over a stubbed bb prints base; fleetScopeRow answers in-scope for a Bitbucket slice row into the default branch; a review pass over a row with no base logs one base-unread line --> → #3864
 
 ## Notes
 
