@@ -614,7 +614,7 @@ export function RowActions({
   const hasChangedFiles = offersChangedFiles(row.stuck);
   const facts: BranchMenuFacts = {
     kind: 'branch', branch: row.branch, card, openUrl, openLabel: openLabel(row), releaseClaim: hasReleaseClaim,
-    startable: isStartable(row), conflict: row.stuck?.state === 'conflict', needsBrief: needsBrief(row), runUrl,
+    startable: isStartable(row), foreignReason: row.foreignReason ?? null, conflict: row.stuck?.state === 'conflict', needsBrief: needsBrief(row), runUrl,
     runLabel: runLinkLabel(row), hasLog, hasStatus, changedFiles: hasChangedFiles && row.stuck ? row.stuck.changedPaths.length : null,
     dispatch, implement,
   };
@@ -672,7 +672,7 @@ export function RowActions({
 }
 
 /** A slice row's own facts, which `SliceActions` and a slice row's `BranchMenu` pass to `rowMenuOf`. */
-export type SliceMenuOwn = Pick<SliceMenuFacts, 'wave' | 'slug' | 'eligible' | 'unsliced' | 'reslice'>;
+export type SliceMenuOwn = Pick<SliceMenuFacts, 'wave' | 'slug' | 'eligible' | 'unsliced' | 'reslice' | 'foreignReason'>;
 
 /**
  * The trigger of a slice row's `⋯`: `data-slice-actions` names the slice, and the button carries the slice label.

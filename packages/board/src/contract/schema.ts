@@ -1498,6 +1498,13 @@ export const BoardSchema = z.object({
    */
   planSource: PlanSourceSchema.default({ ref: '', resolved: false, localOnly: 0, behind: null }),
   /**
+   * Why the `Plan source` config key's clone was not read, as the domain's
+   * `planningCloneSentence` words it; the board then lists no plan. Absent
+   * where no key is declared or the clone read. Not {@link PlanSourceSchema},
+   * which reports the board's own read provenance.
+   */
+  planningRepoRefusal: z.string().optional(),
+  /**
    * How far the state branch's records are ahead of the default branch, with
    * the wording the domain's `lagLine` produced. Null where no `State branch`
    * is declared, or where the commit count could not be read.
@@ -3344,6 +3351,13 @@ export const AgentRowSchema = z.object({
    * which is the word this plan exists to remove.
    */
   startability: StartabilityVerdictSchema.nullable().default(null),
+  /**
+   * Why this branch cannot be started here, where the pulse reads it in
+   * another repository (`foreign_repo`), as the domain's `branchForeignReason`
+   * words it: `not startable here: it lives in <owner/repo>`. Absent for a
+   * native branch and from an older server.
+   */
+  foreignReason: z.string().optional(),
   /**
    * Why this branch cannot move, or null — a fact ADDED to the row, never a
    * replacement for one.

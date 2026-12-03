@@ -364,3 +364,22 @@ describe('a Fleet agent row', () => {
     expect(rowMenuOf({ ...working, branch: '' })).toEqual({ kind: 'items', items: [], trigger: 'none' });
   });
 });
+
+describe('Start work on a branch of another repository', () => {
+  const REASON = 'not startable here: it lives in acme/tools';
+
+  it('a foreign branch lists Start work disabled with the domain reason', () => {
+    const item = find(rowMenuOf({ ...branchOn, startable: false, foreignReason: REASON }), 'start-work');
+    expect(item.reason).toBe(REASON);
+  });
+
+  it('a branch of this repository stays startable', () => {
+    const item = find(rowMenuOf({ ...branchOn, foreignReason: null }), 'start-work');
+    expect(item.reason).toBeNull();
+  });
+
+  it('a foreign slice lists Start work disabled with the domain reason', () => {
+    const item = find(rowMenuOf({ ...sliceOn, eligible: false, foreignReason: REASON }), 'start-work');
+    expect(item.reason).toBe(REASON);
+  });
+});

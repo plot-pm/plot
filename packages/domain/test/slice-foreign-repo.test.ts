@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.js';
+import { branchForeignReason, foreignStartReason, repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.js';
 
 const HERE = 'plot-pm/plot';
 
@@ -54,5 +54,30 @@ describe('repoOfRemote — the repository a remote names', () => {
     expect(repoOfRemote('')).toBeNull();
     expect(repoOfRemote('/tmp/repo')).toBeNull();
     expect(repoOfRemote('https://github.com/plot-pm')).toBeNull();
+  });
+});
+
+describe('foreignStartReason — why a foreign branch cannot start here', () => {
+  it('names the repository the pulse reads', () => {
+    expect(foreignStartReason('acme/tools')).toBe('not startable here: it lives in acme/tools');
+  });
+
+  it('names another repository where the pulse names none', () => {
+    expect(foreignStartReason(undefined)).toBe('not startable here: it lives in another repository');
+    expect(foreignStartReason('')).toBe('not startable here: it lives in another repository');
+  });
+});
+
+describe('branchForeignReason — a pulse branch row read as foreign or native', () => {
+  it('words a foreign branch with the repository it lives in', () => {
+    expect(branchForeignReason({ state: 'foreign', foreign_repo: 'acme/tools' })).toBe('not startable here: it lives in acme/tools');
+  });
+
+  it('reads a branch carrying a foreign repository as foreign whatever its state', () => {
+    expect(branchForeignReason({ state: 'open', foreign_repo: 'acme/tools' })).toBe('not startable here: it lives in acme/tools');
+  });
+
+  it('answers null for a branch of this repository', () => {
+    expect(branchForeignReason({ state: 'open' })).toBeNull();
   });
 });

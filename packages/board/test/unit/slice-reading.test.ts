@@ -79,3 +79,21 @@ describe('unrecordedPrWords', () => {
     expect(unrecordedPrWords(null, ['bug/a'])).toBe('');
   });
 });
+
+describe('sliceRowReading — a slice of another repository', () => {
+  const foreign = (branch: string): R & Pick<AgentRow, 'foreignReason'> =>
+    ({ branch, state: 'foreign', startability: null, note: '', foreignReason: 'not startable here: it lives in acme/tools' });
+
+  it('reads a slice whose every branch is foreign as foreign, with the reason as its note, and no dispatch', () => {
+    expect(sliceRowReading('eligible', [foreign('feature/a')])).toEqual({
+      held: false, word: 'foreign', note: 'not startable here: it lives in acme/tools', tone: null, dispatch: false,
+      foreignReason: 'not startable here: it lives in acme/tools',
+    });
+  });
+
+  it('reads a slice of this repository by its verdict, with no foreign reason', () => {
+    const r = sliceRowReading('eligible', [open('feature/a')]);
+    expect(r.dispatch).toBe(true);
+    expect(r.foreignReason).toBeUndefined();
+  });
+});

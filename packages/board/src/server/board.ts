@@ -36,6 +36,8 @@ import { sprintRecordOf, UNADMITTED_STATE as DOMAIN_UNADMITTED_STATE } from '@pl
 import { storyRecordOf, unquoteScalar as domainUnquoteScalar } from '@plot-pm/domain/rules/story-record';
 import { refutedBadge, refutedClaims, verificationOf, verificationText } from '@plot-pm/domain/rules/verification-record';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
+import { readPlanningClonePlans } from '@plot-pm/domain/workflows/planning-clone-plans';
+import { planningCloneGit, type PlanningCloneAnswer, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/snapshot';
 import type { StoryRecord } from '@plot-pm/domain/entities/board-readings';
 import {
@@ -140,6 +142,11 @@ export interface BuildBoardOptions {
    * code.
    */
   refs?: Refs;
+  /**
+   * Where the declared `Plan source` clone is read from. Absent means
+   * `planningCloneGit` over this repository, read offline.
+   */
+  planningClone?: PlanningCloneReader;
   /**
    * Where worktree questions are answered from. Absent means this machine.
    *
@@ -2366,7 +2373,7 @@ export function storyTopicInput(s: StoryCard): StoryDocument {
 export async function buildBoard(opts: BuildBoardOptions): Promise<Board> {
   const { refs, cache } = await heldRefsFor(opts);
   cache?.begin();
-  const board = await buildBoardOver(opts, refs);
+  const board = await buildBoardOver(opts, refs, undefined, await planningCloneOf(opts));
   // Swept only after a completed build: a build that threw touched part of its
   // keys, and sweeping on it would drop the rest.
   cache?.sweep();
@@ -2405,6 +2412,12 @@ interface EstateReads {
   /** The stories the default branch carries, live and archived; null where the ref could not be read. */
   refStories: { live: RefStory[]; archived: RefStory[] } | null;
   checkoutClean: boolean | null;
+  /**
+   * The `Plan source` config key's repository as `owner/repo`, by the
+   * repository-relative path of each plan read from that clone. Empty where no
+   * key is declared. Not the board's read provenance, which `planSource` reports.
+   */
+  planningRepo: ReadonlyMap<string, string>;
 }
 
 /** What both estate readers read from config. */
@@ -2632,6 +2645,7 @@ const readOwnEstate = async (
     refSprints,
     refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, false), archived: refStoriesIn(storyFiles, true) },
     checkoutClean,
+    planningRepo: new Map(),
   };
 };
 
@@ -2851,6 +2865,62 @@ const readServedEstate = async (
     })),
     refStories: { live: served.stories.live.map(storyOf), archived: served.stories.archived.map(storyOf) },
     checkoutClean: await heldCheckoutClean(opts, repoRoot),
+    planningRepo: new Map(),
+  };
+};
+
+/**
+ * The estate with a declared planning clone's plans added.
+ *
+ * `own` returns the estate as read. A `source` clone adds each of its plans
+ * that this repository does not hold at the same path, tagged with the clone's
+ * `owner/repo`, its author and its Delivered inputs. `unknown`, and a clone
+ * whose plans do not read, list no plan at all: neither the clone's nor this
+ * repository's `docs/plans/` as a substitute.
+ *
+ * @param reads - this repository's own estate.
+ * @param clone - the planning-clone answer.
+ * @returns the estate, and the sentence naming why the clone was not read, or `null`.
+ */
+const withPlanningClone = async (
+  reads: EstateReads,
+  clone: PlanningCloneAnswer,
+): Promise<{ reads: EstateReads; refusal: string | null }> => {
+  if (clone.kind === 'own') return { reads, refusal: null };
+  const read = clone.kind === 'source' ? await readPlanningClonePlans(clone) : null;
+  if (clone.kind === 'unknown' || read === null || !read.ok) {
+    const refusal = clone.kind === 'unknown' ? clone.sentence : `Plan source ${clone.root} holds plans of ${clone.repo} that could not be read`;
+    return {
+      reads: {
+        ...reads,
+        localOnlyPaths: new Set(),
+        metas: [],
+        delivered: new Map(),
+        openQuestions: new Map(),
+        superseded: new Map(),
+        refSprints: [],
+        refStories: null,
+        planningRepo: new Map(),
+      },
+      refusal,
+    };
+  }
+  const ownPaths = new Set(reads.metas.map((meta) => meta.file));
+  const added = read.value.plans.filter((plan) => !ownPaths.has(plan.file));
+  const delivered = new Map(reads.delivered);
+  for (const plan of added) {
+    const input = read.value.delivered[plan.file];
+    if (input !== undefined) delivered.set(plan.file, { text: verificationText(input.claimLines), deliveryCommit: input.deliveryCommit });
+  }
+  return {
+    reads: {
+      ...reads,
+      metas: [...reads.metas, ...added.map((plan) => planMetaOf(plan))],
+      delivered,
+      planAuthors: new Map([...reads.planAuthors, ...Object.entries(read.value.authors).filter(([file]) => !ownPaths.has(file))]),
+      planningRepo: new Map(added.map((plan) => [plan.file, read.value.repo])),
+    },
+    refusal: null,
   };
 };
 
@@ -2866,11 +2936,41 @@ export const buildBoardFrom = async (opts: BuildBoardOptions, served: BoardInput
   // NO `begin`/`sweep`: this build reads few cached entries, and a sweep after
   // it would drop the parses and listings the PR beat's `planMetasAtDefault`
   // holds in the same cache, so the next beat would read and parse them again.
+  // A DECLARED PLAN SOURCE IS READ HERE ON BOTH PATHS. fleetd's snapshot then
+  // holds the clone's estate alone, so the board reads this repository's own
+  // plans and the clone's itself, and lists the same plans with no fleetd.
+  const clone = await planningCloneOf(opts);
+  if (clone.kind !== 'own') return buildBoardOver(opts, (await heldRefsFor(opts)).refs, undefined, clone);
   const held = await heldRefsFor(opts, served.refs);
-  return buildBoardOver(opts, servedRefs(held.refs, served.refs), served);
+  return buildBoardOver(opts, servedRefs(held.refs, served.refs), served, clone);
 };
 
-async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: BoardInputs): Promise<Board> {
+/** One planning-clone reader per repository, so its config reads are not rebuilt per request. */
+const planningReaders = new Map<string, PlanningCloneReader>();
+
+/**
+ * Where this repository's plans are read, offline: the board never fetches the
+ * clone, and fleetd owns the fetch cadence.
+ *
+ * @param opts - where the repository and the scripts are.
+ * @returns `own` where no `Plan source` is declared, the clone where it reads,
+ *   or `unknown` with the refusal's sentence.
+ */
+const planningCloneOf = async (opts: BuildBoardOptions): Promise<PlanningCloneAnswer> => {
+  if (opts.planningClone !== undefined) return opts.planningClone.read({ offline: true });
+  if ((await readConfigAsync(opts, 'Plan source', '')).trim() === '') return { kind: 'own' };
+  const repoRoot = resolvedRepoRoot(opts);
+  const reader = planningReaders.get(repoRoot) ?? planningCloneGit({ repoRoot, scriptDir: opts.scriptsDir });
+  planningReaders.set(repoRoot, reader);
+  return reader.read({ offline: true });
+};
+
+async function buildBoardOver(
+  opts: BuildBoardOptions,
+  refs: Refs,
+  served: BoardInputs | undefined,
+  clone: PlanningCloneAnswer,
+): Promise<Board> {
   // SIX INDEPENDENT CONFIG READS, ASKED TOGETHER. Each is its own
   // `plot-config.sh` spawn and none needs another's answer, so awaiting them
   // in sequence would serialise five ~58 ms waits for nothing. They are off
@@ -2892,9 +2992,10 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
   const stateBranch = await stateBranchOf(opts);
   // THE PLAN ESTATE: read from fleetd's snapshot where the board serves it,
   // else read here. Either path hands the assembly below the same reads.
-  const reads = served === undefined
+  const ownReads = served === undefined
     ? await readOwnEstate(opts, refs, { repoRoot, planDir, sprintDir, storyDir, stateBranch })
     : await readServedEstate(opts, refs, served, { repoRoot, planDir, stateBranch });
+  const { reads, refusal: planningRepoRefusal } = await withPlanningClone(ownReads, clone);
   const { defaultBranch, planSource, localOnlyPaths, metas, planAuthors, checkoutClean } = reads;
   // The declared `People` spellings, read once per process; plan and story
   // cards resolve their owner through it.
@@ -3212,6 +3313,7 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
       ),
       spendRead: spendLines !== null,
       directory,
+      ...(reads.planningRepo.has(relPath) ? { planningRepo: reads.planningRepo.get(relPath) } : {}),
     });
     cards.push(card);
   }
@@ -3276,6 +3378,7 @@ async function buildBoardOver(opts: BuildBoardOptions, refs: Refs, served?: Boar
     // exactly what made a wrong badge and a refusing Deliver button mysteries
     // rather than diagnoses on 2026-08-27.
     planSource,
+    ...(planningRepoRefusal === null ? {} : { planningRepoRefusal }),
     ...recordFindings,
     // Unavailable until the server says otherwise: this walker reads plans and
     // knows nothing about the socket the board is bound to, and "can I start
