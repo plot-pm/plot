@@ -4,7 +4,7 @@ import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-wr
 import { chainPlanPath, deliveryHome, type DeliveryHome } from '@plot-pm/domain/rules/delivery-home';
 import {
   deliveryReadings,
-  carriedWorkOf,
+  carriedWorkOrCommits,
   holdFromClaimOnly,
   holdFromRejection,
   holdFromRestriction,
@@ -626,8 +626,8 @@ export const runAutoDeliverPass = async (
     console.log(`auto-deliver: ${home.sentence}; starting nothing this pass`);
     return;
   }
-  const holds = await readHolds(planStoreOf(opts), first.candidates);
-  await holdClaimOnly(opts, pulse, holds, carried);
+  const { holds, commits } = await readHolds(planStoreOf(opts), first.candidates);
+  await holdClaimOnly(opts, pulse, holds, carried, commits);
   if (home.asksRestriction) await holdRestricted(opts, pulse, holds, restriction, now);
   const pass = settleInFlight(opts, pulse, now);
   if (pass === null) return;
@@ -775,16 +775,18 @@ const settleInFlight = (opts: ActOptions, pulse: FleetReading | null, now: numbe
  * Fold the claim-only hold into `holds` for each candidate not yet held.
  *
  * Reads every merged branch of the candidate's plan through
- * {@link carriedWorkOf}, except those `carried` already answers.
+ * {@link carriedWorkOrCommits}, except those `carried` already answers.
  *
  * @param holds - the holds read so far; a `null` entry may become a hold.
  * @param carried - the per-branch answers kept across passes; gains each `true`/`false` read here.
+ * @param commits - per candidate slug, the commits each branch of its plan names; a branch absent here names none.
  */
 const holdClaimOnly = async (
   opts: ActOptions,
   pulse: FleetReading | null,
   holds: Map<string, AutoDeliverHold | null>,
   carried: Map<string, boolean>,
+  commits: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>,
 ): Promise<void> => {
   const ports = { host: hostOf(opts), refs: refsOf(opts) };
   for (const plan of pulse?.plans ?? []) {
@@ -798,7 +800,7 @@ const holdClaimOnly = async (
         answers.push([branch, known]);
         continue;
       }
-      const read = await carriedWorkOf(ports, branch);
+      const read = await carriedWorkOrCommits(ports, branch, commits.get(slug)?.get(branch) ?? []);
       if (read !== 'unknown') carried.set(branch, read);
       answers.push([branch, read]);
     }
@@ -816,15 +818,21 @@ const holdClaimOnly = async (
  *
  * @param planStore - the store to read; fleetd's reads the ref the pulse read.
  * @param candidates - the plans `planAutoDeliver` named.
- * @returns the hold per candidate slug, `null` for a plan that is not held.
+ * @returns the hold per candidate slug, `null` for a plan that is not held;
+ *   and per candidate slug whose plan was read, the commits each branch that
+ *   names any names.
  */
 const readHolds = async (
   planStore: PlanStore,
   candidates: readonly AutoDeliverPlan[],
-): Promise<Map<string, AutoDeliverHold | null>> => {
+): Promise<{
+  holds: Map<string, AutoDeliverHold | null>;
+  commits: Map<string, Map<string, readonly string[]>>;
+}> => {
   const holds = new Map<string, AutoDeliverHold | null>(candidates.map((c) => [c.slug, 'unknown']));
+  const commits = new Map<string, Map<string, readonly string[]>>();
   const listing = await planStore.listPlans();
-  if (!listing.ok) return holds;
+  if (!listing.ok) return { holds, commits };
   const pathOf = new Map<string, string>();
   for (const file of listing.value) {
     const known = pathOf.get(path.basename(file));
@@ -833,12 +841,19 @@ const readHolds = async (
   const slugOf = new Map(candidates.map((c) => [path.basename(c.file), c.slug] as const));
   const wanted = candidates.flatMap((c) => pathOf.get(path.basename(c.file)) ?? []);
   const read = await planStore.readPlans(wanted);
-  if (!read.ok) return holds;
+  if (!read.ok) return { holds, commits };
   for (const record of read.value) {
     const slug = slugOf.get(path.basename(record.file));
-    if (slug !== undefined) holds.set(slug, holdFromRejection(answered(record)));
+    if (slug === undefined) continue;
+    holds.set(slug, holdFromRejection(answered(record)));
+    const named = new Map<string, readonly string[]>();
+    for (const b of record.slices.flatMap((s) => s.branches)) {
+      if (b.commits === undefined || b.commits.length === 0) continue;
+      named.set(b.branch, [...new Set([...(named.get(b.branch) ?? []), ...b.commits])]);
+    }
+    commits.set(slug, named);
   }
-  return holds;
+  return { holds, commits };
 };
 
 /**

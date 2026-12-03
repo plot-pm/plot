@@ -1,6 +1,6 @@
 import { deliver, refused, type DeliverBranchReading } from '@plot-pm/domain';
 import type { Host, PlanStore, Refs } from '@plot-pm/domain';
-import { carriedWorkOf } from '@plot-pm/domain/rules/claim-only-slice';
+import { carriedWorkOrCommits } from '@plot-pm/domain/rules/claim-only-slice';
 import { commitVerdict, isForeignCommit } from '@plot-pm/domain/rules/commit-evidence';
 import { crossRepoReferences, type CrossRepoReference } from '@plot-pm/domain/rules/cross-repo-reference';
 import { mergedRowByHead } from '@plot-pm/domain/rules/merged-row';
@@ -348,10 +348,8 @@ export const deliverabilityOf = async (
     // an unmerged one refuses the delivery outright, so neither is worth a host
     // call — which is what keeps this inside the per-branch budget delivery
     // already spends.
-    // A commit-backed slice carries its work in the named commits, and no PR
-    // exists to ask about.
     const carriedWork = didMerge && !b.deferred
-      ? (b.commits.length > 0 ? true : await carriedWorkOf(ports, b.branch))
+      ? await carriedWorkOrCommits(ports, b.branch, b.commits)
       : 'unknown';
     branches.push({ branch: b.branch, deferred: b.deferred, merged: didMerge, carriedWork });
   }

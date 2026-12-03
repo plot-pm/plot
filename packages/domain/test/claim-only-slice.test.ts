@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carriedWorkOf, holdFromClaimOnly } from '../src/index.js';
+import { carriedWorkOf, carriedWorkOrCommits, holdFromClaimOnly } from '../src/index.js';
 import type { Host, Refs } from '../src/index.js';
 
 const ports = (sha: { ok: boolean; value?: string }, files: { ok: boolean; value?: string[] }) =>
@@ -23,6 +23,38 @@ describe('carriedWorkOf', () => {
     expect(await carriedWorkOf(ports({ ok: false }, { ok: true, value: ['a'] }), 'b')).toBe('unknown');
     expect(await carriedWorkOf(ports({ ok: true, value: '' }, { ok: true, value: ['a'] }), 'b')).toBe('unknown');
     expect(await carriedWorkOf(ports({ ok: true, value: 'abc' }, { ok: false }), 'b')).toBe('unknown');
+  });
+});
+
+describe('carriedWorkOrCommits', () => {
+  const counted = (files: string[]) => {
+    const calls = { prMergeCommit: 0 };
+    const host = {
+      prMergeCommit: async () => {
+        calls.prMergeCommit += 1;
+        return { ok: true, value: 'abc' };
+      },
+    } as unknown as Host;
+    const refs = { commitFiles: async () => ({ ok: true, value: files }) } as unknown as Refs;
+    return { ports: { host, refs }, calls };
+  };
+  it('is true with no host call for a branch that names a commit', async () => {
+    const { ports: p, calls } = counted([]);
+    expect(await carriedWorkOrCommits(p, 'b', ['abc1234'])).toBe(true);
+    expect(calls.prMergeCommit).toBe(0);
+  });
+  it('is true with no host call for a commit in another repository', async () => {
+    const { ports: p, calls } = counted([]);
+    expect(await carriedWorkOrCommits(p, 'b', ['owner/repo@abc1234'])).toBe(true);
+    expect(calls.prMergeCommit).toBe(0);
+  });
+  it('asks the host for a branch that names no commit', async () => {
+    const { ports: p, calls } = counted([]);
+    expect(await carriedWorkOrCommits(p, 'b', [])).toBe(false);
+    expect(calls.prMergeCommit).toBe(1);
+  });
+  it('is unknown for a branch with no commits the host cannot answer', async () => {
+    expect(await carriedWorkOrCommits(ports({ ok: true, value: '' }, { ok: true, value: ['a'] }), 'b', [])).toBe('unknown');
   });
 });
 
