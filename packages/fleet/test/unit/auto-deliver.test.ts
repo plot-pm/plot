@@ -1303,6 +1303,87 @@ describe('runAutoDeliverPass — a claim-only slice is held, not delivered', () 
   });
 });
 
+describe('runAutoDeliverPass — a commit-named slice carries its work', () => {
+  const FILE = '2026-08-27-ship-it.md';
+
+  /** A host answering `sha` for every branch, recording which branch each ask named. */
+  const askedPorts = (sha: string) => {
+    const asked: string[] = [];
+    const host = {
+      prMergeCommit: async (branch: string) => {
+        asked.push(branch);
+        return { ok: true, value: sha };
+      },
+    } as unknown as Host;
+    const refs = { commitFiles: async () => ({ ok: true, value: ['src/a.ts'] }) } as unknown as Refs;
+    return { host, refs, asked };
+  };
+
+  /** A plan store holding the approved plan, each branch naming the commits `commits` gives it. */
+  const storeWith = (commits: Record<string, readonly string[]>) =>
+    planStoreFixture({
+      plans: [
+        planRecord({
+          file: FILE,
+          phase: 'approved',
+          slices: Object.entries(commits).map(([branch, named], i) => ({
+            name: `W${i}`,
+            branches: [{
+              branch, deferred: false, deferredReason: '', claimed: '', waitsOn: [],
+              ...(named.length > 0 ? { commits: named } : {}),
+            }],
+          })),
+        }),
+      ],
+    });
+
+  const pass = async (
+    commits: Record<string, readonly string[]>,
+    ports: ReturnType<typeof askedPorts>,
+    logs: string[] = [],
+    carried = new Map<string, boolean>(),
+  ) => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const p = pulse([[FILE, 'approved', Object.keys(commits).map((b, i) => slice(`W${i}`, [[b, 'merged']]))]]);
+    const log = console.log;
+    console.log = (...args: unknown[]) => void logs.push(args.join(' '));
+    try {
+      await runAutoDeliverPass(
+        { ...opts, scripts: fake.scripts, planStore: storeWith(commits), hostAdapter: ports.host, refs: ports.refs },
+        p, Date.now(), new Set(), carried,
+      );
+    } finally {
+      console.log = log;
+    }
+    return { started: fake.started, carried };
+  };
+
+  it('delivers a plan whose merged slices all name commits with no prMergeCommit call', async () => {
+    const ports = askedPorts('');
+    const { started, carried } = await pass({ 'feature/a': ['abc1234'], 'feature/b': ['owner/repo@def5678'] }, ports);
+    expect(started).toEqual(['ship-it']);
+    expect(ports.asked).toEqual([]);
+    expect(carried.get('feature/a')).toBe(true);
+  });
+
+  it('asks the host once, for the PR-merged branch only', async () => {
+    const ports = askedPorts('abc1234');
+    const { started } = await pass({ 'feature/a': ['abc1234'], 'feature/b': [] }, ports);
+    expect(ports.asked).toEqual(['feature/b']);
+    expect(started).toEqual(['ship-it']);
+  });
+
+  it('holds as unknown a merged slice with no commits that the host names no merge for', async () => {
+    const ports = askedPorts('');
+    const logs: string[] = [];
+    const { started } = await pass({ 'feature/a': ['abc1234'], 'feature/b': [] }, ports, logs);
+    expect(started).toEqual([]);
+    expect(ports.asked).toEqual(['feature/b']);
+    expect(logs.join('\n')).toContain('holding ship-it (unknown)');
+  });
+});
+
 describe('runAutoDeliverPass — a restricted default branch with no State branch is held', () => {
   /** Host ports whose `branchRestrictions` answers `answer`, counting each ask. */
   const restrictedPorts = (answer: { ok: true; value: string[] } | { ok: false; why: 'unaskable' | 'failed' }) => {

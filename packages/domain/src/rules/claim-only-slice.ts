@@ -43,3 +43,25 @@ export const carriedWorkOf = async (
   if (!files.ok) return 'unknown';
   return files.value.some((path) => !isBlockedMarker(path));
 };
+
+/**
+ * Whether a merged branch carried work, answered from the commits its slice
+ * line names before the host is asked.
+ *
+ * A branch that names at least one commit — `abc1234` in this repository or
+ * `owner/repo@abc1234` in another — answers `true` with no host call. Whether
+ * such a commit landed is not this rule's question. Every other branch goes to
+ * {@link carriedWorkOf}.
+ *
+ * @param ports - the host and refs {@link carriedWorkOf} reads
+ * @param branch - the merged branch to ask about
+ * @param commits - the commit references the branch's slice line names; empty
+ *   where it names none
+ * @returns `true` for a branch that names a commit, else what
+ *   {@link carriedWorkOf} answers
+ */
+export const carriedWorkOrCommits = async (
+  ports: { host: Host; refs: Refs },
+  branch: string,
+  commits: readonly string[],
+): Promise<boolean | 'unknown'> => (commits.length > 0 ? true : carriedWorkOf(ports, branch));
