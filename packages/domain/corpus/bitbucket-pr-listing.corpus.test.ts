@@ -166,6 +166,18 @@ describe('the in-process Bitbucket PR listing agrees with plot-host.sh pr-list',
     expect(found.map(report)).toEqual([]);
   });
 
+  it('carries the base branch on every rich row, on both sides', () => {
+    const missing: string[] = [];
+    for (const { fixture, inProcess, shell } of reads) {
+      if (fixture.query.rich !== true && fixture.query.richOpen !== true) continue;
+      for (const [side, rows] of [['in-process', inProcess.rows], ['shell', shell.rows]] as const) {
+        for (const row of rows) if (typeof row.base !== 'string' || row.base === '') missing.push(`${fixture.name} ${side} #${String(row.number)}`);
+      }
+    }
+    expect(reads.some((r) => r.fixture.query.rich === true)).toBe(true);
+    expect(missing).toEqual([]);
+  });
+
   it('returns the same completeness word for every state', () => {
     const found: Disagreement[] = [];
     for (const { fixture, inProcess, shell } of reads) compareField(found, fixture.name, 'complete', inProcess.complete, shell.complete);

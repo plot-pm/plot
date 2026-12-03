@@ -156,6 +156,16 @@ describe('the in-process Bitbucket listing with the Jenkins overlay agrees with 
     expect(found.map(report)).toEqual([]);
   });
 
+  it('carries the base branch on every row, on both sides', () => {
+    const missing: string[] = [];
+    for (const { fixture, inProcess, shell } of reads) {
+      for (const [side, rows] of [['in-process', inProcess.rows], ['shell', shell.rows]] as const) {
+        for (const row of rows) if (typeof row.base !== 'string' || row.base === '') missing.push(`${fixture.name} ${side} #${String(row.number)}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
   it('returns the same completeness word', () => {
     const found: Disagreement[] = [];
     for (const { fixture, inProcess, shell } of reads) compareField(found, fixture.name, 'complete', inProcess.complete, shell.complete);

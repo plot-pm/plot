@@ -191,14 +191,16 @@ test('host: bitbucket pr-list --rich distinguishes a clean branch from a conflic
   assert.equal(cRows.find((r) => r.number === 11)?.mergeable, 'conflicting');
 });
 
-test('host: pr-list --rich on bitbucket never leaks the temporary base key', () => {
+test('host: pr-list --rich on bitbucket prints each row with its base branch, as a GitHub row has', () => {
   const sandbox = makeSandboxRepo();
-  const rows = `[${prRow({ id: 12, branch: 'clean-branch', headSha: sandbox.cleanSha })}]`;
+  const rows = `[${prRow({ id: 12, branch: 'clean-branch', headSha: sandbox.cleanSha })},${prRow({ id: 13, state: 'MERGED', branch: 'conflict-branch', baseBranch: 'sprint/one', headSha: sandbox.conflictSha })}]`;
   const { dir } = makeCountingBbStub(rows);
-  const out = runInRepo(['pr-list', '--rich'], { repo: sandbox.workDir, stubDir: dir });
+  const out = runInRepo(['pr-list', '--rich', '--state', 'all'], { repo: sandbox.workDir, stubDir: dir });
   assert.equal(out.code, 0, out.stderr);
-  const row = out.stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((r) => r.number === 12);
-  assert.equal(row.base, undefined);
+  const printed = out.stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(printed.find((r) => r.number === 12)?.base, 'main');
+  assert.equal(printed.find((r) => r.number === 12)?.mergeable, 'mergeable');
+  assert.equal(printed.find((r) => r.number === 13)?.base, 'sprint/one');
 });
 
 test('host: an unreachable head sha reads unknown with a reason, never conflicting', () => {
@@ -311,7 +313,7 @@ test('host: a fold with no reading keeps the pr-state and pr-list --rich rows un
   const row = JSON.parse(list.stdout.trim());
   assert.equal(row.number, 62);
   assert.equal(row.mergeable, 'unknown');
-  assert.equal(row.base, undefined);
+  assert.equal(row.base, 'main');
 
   const state = runInRepo(['pr-state', 'clean-branch'], { repo: sandbox.workDir, stubDir: dir, env });
   assert.equal(state.code, 0, state.stderr);

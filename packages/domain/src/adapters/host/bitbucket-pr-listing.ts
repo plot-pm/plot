@@ -294,8 +294,7 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
     if (!rich) return bitbucketPlainRow(pr) as PrListingRow;
     const row: BitbucketPrRow = bitbucketRichRow(pr);
     const folded = row.state === 'OPEN' ? { ...row, ...(await mergeableOf(String(row.headSha), String(row.base))) } : row;
-    const { base: _base, ...output } = folded;
-    return output as PrListingRow;
+    return folded as PrListingRow;
   };
 
   /** The build statuses of one commit, every page, or null where a page failed or the walk passed its cap. */
