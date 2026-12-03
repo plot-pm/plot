@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3837
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-02, Jan Wloka, `bug/a-person-dispatch-releases-a-refused-slice`
 - **Started:** 2026-12-02, Jan Wloka, `bug/the-dry-run-names-a-refused-hold`
 - **Delivered:** 2026-12-02
+- **Released:** 2026-12-02, v2.40.0
 
 ## Changelog
 
