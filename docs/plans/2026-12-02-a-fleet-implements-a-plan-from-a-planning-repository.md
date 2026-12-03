@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** plot-builds-axsy
 - **Issue:**
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-02, Jan Wloka, `feature/a-planning-repository-delivers-a-slice-built-elsewhere`
 - **Started:** 2026-12-02, Jan Wloka, `feature/the-board-shows-plans-from-the-planning-repository`
 - **Started:** 2026-12-03, Jan Wloka, `docs/a-code-repository-implements-a-planning-repository`
+- **Delivered:** 2026-12-03
 
 ## Changelog
 

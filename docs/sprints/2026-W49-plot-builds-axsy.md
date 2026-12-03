@@ -36,7 +36,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [#3727](https://github.com/plot-pm/plot/issues/3727) A conflicting PR with no worker gets a working action
 - [ ] [#3642](https://github.com/plot-pm/plot/issues/3642) The fixer does not wait 24 h on a claimed branch no desk holds
 - [ ] [#3739](https://github.com/plot-pm/plot/issues/3739) The three flaky tests pass on main without a rerun
-- [ ] [a-fleet-implements-a-plan-from-a-planning-repository] A fleet implements a plan from a planning repository <!-- pr: #3820, branch: docs/a-code-repository-implements-a-planning-repository -->
+- [x] [a-fleet-implements-a-plan-from-a-planning-repository] A fleet implements a plan from a planning repository <!-- pr: #3820, branch: docs/a-code-repository-implements-a-planning-repository -->
 - [ ] [#2687](https://github.com/plot-pm/plot/issues/2687) A Bitbucket plan PR's updated_on no longer counts as mergedAt
 - [ ] [#2701](https://github.com/plot-pm/plot/issues/2701) A short Bitbucket head marks a PR ready
 - [ ] [#2592](https://github.com/plot-pm/plot/issues/2592) A Bitbucket page-cap stop in pr-list names its real cause
