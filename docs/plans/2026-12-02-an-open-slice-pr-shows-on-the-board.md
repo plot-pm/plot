@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3836
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-02, Jan Wloka, `bug/the-board-shows-an-unrecorded-slice-pr`
 - **Started:** 2026-12-02, Jan Wloka, `bug/opening-a-slice-pr-records-it`
 - **Delivered:** 2026-12-02
+- **Released:** 2026-12-02, v2.40.0
 
 ## Changelog
 
