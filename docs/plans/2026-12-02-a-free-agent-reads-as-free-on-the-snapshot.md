@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3818
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `bug/board-free-desks-unknown`
 - **Started:** 2026-12-01, Jan Wloka, `bug/the-bitbucket-api-budget-reads-an-estimate`
 - **Delivered:** 2026-12-02
+- **Released:** 2026-12-02, v2.40.0
 
 ## Changelog
 
