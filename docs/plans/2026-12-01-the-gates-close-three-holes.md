@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #2582
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-01, Jan Wloka, `bug/a-merge-carries-no-backward-state`
 - **Started:** 2026-12-02, Jan Wloka, `bug/a-heredoc-hides-no-git-write`
 - **Delivered:** 2026-12-02
+- **Released:** 2026-12-02, v2.40.0
 
 ## Changelog
 
