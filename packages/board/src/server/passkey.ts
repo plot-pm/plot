@@ -12,7 +12,8 @@ import { recordActionReceipt } from './action-receipt.js';
 import type { BuildBoardOptions } from './board.js';
 import { declaredOrigins, isSameOrigin, readJsonBody } from './dispatch.js';
 import { finishContextFor, mergePortsFor } from './entry/merge-ports.js';
-import { finishRelease } from './entry/release-finish.js';
+import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.js';
+import { prRecordKey } from '@plot-pm/domain/entities/release-finish-record';
 import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.js';
 import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.js';
 import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.js';
@@ -341,18 +342,46 @@ export const handlePasskeyRegister = async (
   respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt, replaced: true });
 };
 
-/** Runs the finish after a merge, logging to the release-approve log; its words are the record. */
-const startFinish = (opts: BuildBoardOptions, pr: number): void => {
+/**
+ * Runs the finish after a merge, logging to the release-approve log.
+ *
+ * A thrown error is logged as `finish failed: <message>` and recorded under
+ * `.plot/state/release-finish/pr-<pr>.json` as `refused` with the reason
+ * `finish-threw` and the message as detail. A failed record write is logged
+ * and never throws out.
+ *
+ * @param opts - the board options.
+ * @param pr - the merged release PR.
+ * @param contextFor - builds the finish's context; the real ports where absent.
+ * @returns a promise that settles when the finish ends; it never rejects.
+ */
+export const startFinish = (
+  opts: BuildBoardOptions,
+  pr: number,
+  contextFor: (opts: BuildBoardOptions) => Promise<FinishContext> = async (o) => finishContextFor(o, await mergePortsFor(o, 'person')),
+): Promise<void> => {
   const log = agentLogPath(opts.repoRoot, 'release', `approve-${pr}`, 'log');
   const line = (s: string): void => {
     try { fs.appendFileSync(log, s, 'utf8'); } catch { /* the log is a convenience */ }
   };
-  void (async () => {
+  return (async () => {
+    let ctx: FinishContext | null = null;
     try {
-      const ports = await mergePortsFor(opts, 'person');
-      await finishRelease(finishContextFor(opts, ports), pr, line, line);
+      ctx = await contextFor(opts);
+      await finishRelease(ctx, pr, line, line);
     } catch (err) {
-      line(`finish failed: ${err instanceof Error ? err.message : String(err)}\n`);
+      const message = err instanceof Error ? err.message : String(err);
+      line(`finish failed: ${message}\n`);
+      try {
+        await recordedOutcome(
+          ctx ?? { repoRoot: opts.repoRoot, caller: 'person' },
+          prRecordKey(pr),
+          { outcome: 'refused', reason: 'finish-threw', detail: message },
+          line,
+        );
+      } catch {
+        // The log line above names the throw; a record that cannot be built leaves only it.
+      }
     }
   })();
 };
@@ -409,6 +438,6 @@ export const handleReleaseApprove = async (
     await lift();
     return respond(res, 409, result);
   }
-  (deps.finish ?? startFinish)(opts, result.pr);
+  void (deps.finish ?? startFinish)(opts, result.pr);
   respond(res, 200, { ...result, credentialId: proof.kind === 'verified' ? proof.credentialId : undefined });
 };

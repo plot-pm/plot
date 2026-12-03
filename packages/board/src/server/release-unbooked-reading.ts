@@ -9,7 +9,9 @@ import {
   type ReleaseUnbookedShown,
 } from '@plot-pm/domain/rules/release-unbooked';
 import { releaseUnbookedReadingsFor } from '@plot-pm/fleet/shared/release-world';
-import { lastFinishOf, type LastFinish } from '@plot-pm/domain/entities/release-finish-record';
+import { lastFinishOf, prRecordKey, validVersion, type LastFinish } from '@plot-pm/domain/entities/release-finish-record';
+import { MERGE_SUBJECT_FORMS } from '@plot-pm/domain/adapters/host/merge-subjects';
+import { releasePrOfSubject } from '@plot-pm/domain/rules/release-pr-of-subject';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
 import type { BuildBoardOptions } from './board.js';
 import { readConfigAsync } from './board.js';
@@ -22,17 +24,49 @@ export interface ReleaseUnbookedWithFinish extends ReleaseUnbookedShown {
   readonly lastFinish: LastFinish | null;
 }
 
+/** The release PR a version's tag was merged from, or `null` where none reads. */
+export type ReleasePrOf = (version: string) => Promise<number | null>;
+
+/**
+ * The release PR a version's tag was merged from, read from the subject of the commit the tag resolves to.
+ *
+ * @param opts - the board options.
+ * @returns a reader answering the PR number, or `null` where the version is not
+ *   `vN.N.N`, the tag does not read, or its commit's subject names no
+ *   `changeset-release/` PR in any host's merge-subject form.
+ */
+export const releasePrOfTag = (opts: BuildBoardOptions): ReleasePrOf => async (version) => {
+  if (!validVersion(version)) return null;
+  const subjects = await realEstate(opts).refs.commitSubjects(`refs/tags/${version}^!`);
+  const subject = subjects.ok ? subjects.value[0]?.subject : undefined;
+  return subject === undefined ? null : releasePrOfSubject(subject, Object.values(MERGE_SUBJECT_FORMS).flat());
+};
+
 /**
  * The last recorded finish of the release an answer owes.
  *
+ * Reads the version's record first. Only where that read answers no record, it
+ * reads the record of the release PR the version's tag was merged from.
+ *
  * @param shown - the answer and its source.
  * @param records - the release-finish record store.
- * @returns `{ at, outcome, reason }` of the record; `null` where nothing is owed, no record reads, or the read failed.
+ * @param releasePrOf - names the release PR of a version.
+ * @returns `{ at, outcome, reason }` of the record; `null` where nothing is owed,
+ *   no record reads, a read failed, or no release PR reads.
  */
-const lastFinishFor = async (shown: ReleaseUnbookedShown, records: ReleaseFinishRecordStore): Promise<LastFinish | null> => {
+const lastFinishFor = async (
+  shown: ReleaseUnbookedShown,
+  records: ReleaseFinishRecordStore,
+  releasePrOf: ReleasePrOf,
+): Promise<LastFinish | null> => {
   if (typeof shown.answer === 'string') return null;
   const read = await records.read(shown.answer.version).catch(() => ({ ok: false as const }));
-  return read.ok ? lastFinishOf(read.value) : null;
+  if (!read.ok) return null;
+  if (read.value !== null) return lastFinishOf(read.value);
+  const pr = await releasePrOf(shown.answer.version).catch(() => null);
+  if (pr === null) return null;
+  const prRead = await records.read(prRecordKey(pr)).catch(() => ({ ok: false as const }));
+  return prRead.ok ? lastFinishOf(prRead.value) : null;
 };
 
 /** How long the board reuses its own reading, in milliseconds. */
@@ -79,6 +113,7 @@ const memo = new Map<string, { at: number; answer: ReleaseUnbookedAnswer }>();
  *
  * @param own - the board's own reading.
  * @param records - the release-finish record store; the file store under the state home where absent.
+ * @param releasePrOf - names the release PR of a version; the tag's commit subject where absent.
  * @returns the answer, its source, and the owed release's last recorded finish.
  */
 export const releaseUnbookedFor = async (
@@ -87,9 +122,10 @@ export const releaseUnbookedFor = async (
   now: number,
   own: OwnUnbookedRead = ownUnbookedRead,
   records: ReleaseFinishRecordStore = releaseFinishRecordIn(stateHomeFor(opts)),
+  releasePrOf: ReleasePrOf = releasePrOfTag(opts),
 ): Promise<ReleaseUnbookedWithFinish> => {
   const shown = await shownFor(opts, heartbeat, now, own);
-  return { ...shown, lastFinish: await lastFinishFor(shown, records) };
+  return { ...shown, lastFinish: await lastFinishFor(shown, records, releasePrOf) };
 };
 
 /** The answer and its source, before the last finish is read. */
