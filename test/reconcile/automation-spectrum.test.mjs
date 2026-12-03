@@ -249,6 +249,7 @@ const EXCLUDED_KEYS = {
   'Main branch': { page: PAGE_REASON_LAYOUT },
   People: { page: 'maps handles to names for the board; it moves no station' },
   'Plan directory': { page: PAGE_REASON_LAYOUT },
+  'Plan source': { page: PAGE_REASON_LAYOUT },
   'Release directory': { page: PAGE_REASON_LAYOUT },
   'Sprint directory': { page: PAGE_REASON_LAYOUT },
   'State branch': { page: PAGE_REASON_LAYOUT },

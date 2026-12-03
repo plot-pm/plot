@@ -478,6 +478,13 @@
 #   Release directory   the directory the board reads release notes from.
 #                       Default `docs/releases/` (`DEFAULT_RELEASE_DIR`,
 #                       packages/domain/src/rules/state-sync.ts; board.ts).
+#   Plan source         the local clone of a separate planning repository:
+#                       an absolute path, a `~/` path, or a path relative to
+#                       the repository root. fleetd and the board read plans
+#                       at the clone's `origin/<default>`
+#                       (packages/domain/src/adapters/plan-store/
+#                       planning-clone-git.ts; board.ts). Absent or blank =
+#                       plans are read from this repository.
 #
 # `Plan template` is a repo-root-relative path to the plan template /plot-idea
 # instantiates; when absent, /plot-idea falls back to the shipped template.
