@@ -9,7 +9,7 @@ import type { Agents } from '../src/ports/agents.js';
 import type { Host } from '../src/ports/host.js';
 import type { Refs } from '../src/ports/refs.js';
 import type { Trees } from '../src/ports/trees.js';
-import { finalAgentFinding, writeAgentFindings } from '../src/workflows/agent-findings.js';
+import { finalAgentFinding, readChangesetsUse, writeAgentFindings } from '../src/workflows/agent-findings.js';
 import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
 import type { DeskReading, DeskStageReadings } from '../src/workflows/plan-walk-desks.js';
 
@@ -64,6 +64,19 @@ const fresh = (findings: Record<string, readonly Finding[]> = {}, unreadable: st
   const calls: DeskFixtureCalls = deskFixtureCalls();
   return { calls, desk: deskFixture({ calls, findings, unreadableFindings: unreadable }) };
 };
+
+describe('readChangesetsUse', () => {
+  it('reads the config at origin/<default>, and answers unknown where the default branch cannot be read', async () => {
+    const asked: string[] = [];
+    expect(await readChangesetsUse(refsOf('uses', asked))).toBe('uses');
+    expect(await readChangesetsUse(refsOf('none', asked))).toBe('none');
+    expect(await readChangesetsUse(refsOf('unknown', asked))).toBe('unknown');
+    expect(asked).toEqual(['origin/main', 'origin/main', 'origin/main']);
+    const unread = { ...refsOf('uses', asked), defaultBranch: async () => failed<string>() } as unknown as Refs;
+    expect(await readChangesetsUse(unread)).toBe('unknown');
+    expect(asked).toHaveLength(3);
+  });
+});
 
 describe('writeAgentFindings', () => {
   it('writes a per-pass finding from the pass readings and asks the host nothing', async () => {
