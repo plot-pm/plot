@@ -530,6 +530,10 @@ The path is absolute, starts with `~/`, or is relative to this repository's root
 
 The scan reads no plans and names the reason where the clone does not answer: a missing path, a clone with no origin, a failed fetch, a clone of this repository (`same-repository`), or an unfinished plan still in this repository's own plan directory (`two-homes`). Move or finish this repository's own plans before you add the key.
 
+The fleet writes the slice's records into the clone: the `Started:` record, the brief and the long `→ owner/repo#N` reference go into the plan file there and are pushed to the clone's default branch, or to its `State branch` where it declares one. Delivery stays an action of the planning repository: once every slice has merged, the fleet runs `plot-deliver.sh` in the clone. This repository's board lists the plan source's plans, and each card names the planning repository. The refusals and the native rule are in the hub skill's [Plans from a planning repository](../plot/SKILL.md#plans-from-a-planning-repository).
+
+Three cases stay out: a plan source on another machine or reached only through the host API, two plan sources in one fleet, and a repository that holds its own unfinished plans and a plan source at once (`two-homes`).
+
 Do not ask about anything the probe answered confidently. A user who is asked
 to confirm their own git host learns that the tool is not paying attention.
 

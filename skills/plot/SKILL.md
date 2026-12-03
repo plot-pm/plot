@@ -331,7 +331,7 @@ A plan whose `Impl:` is `other repo` claims branches that live outside this one.
 - `<branch>` — <repo>: <description> → owner/repo#N
 ```
 
-The backticked branch keeps the same claim-line shape every slice uses, read identically regardless of which repository it names. `<repo>` is free prose for a human reader — the parser does not read it — naming which repository the branch lives in. `→ owner/repo#N` is the reference that makes the slice checked against that repository's own PR rather than this one's. A Bitbucket repository has no literal "owner": use the workspace slug in its place —
+The backticked branch keeps the same claim-line shape every slice uses, read identically regardless of which repository it names. `<repo>` names the repository the branch lives in. Written as an `owner/repo:` prefix at the start of the description — after the backticked branch, its comments and its separator — the parser reads it as the slice's repository (`sliceForeignRepo`, `rules/slice-foreign-repo.ts`). Any other prose there, and a repository named later in the description, is for a human reader and the parser does not read it. `→ owner/repo#N` is the reference that makes the slice checked against that repository's own PR rather than this one's. A Bitbucket repository has no literal "owner": use the workspace slug in its place —
 
 ```markdown
 - `feature/x` — ewz-kus-portal (Bitbucket): the slice → ewz-kus-ws/ewz-kus-portal#42
@@ -342,6 +342,37 @@ The backticked branch keeps the same claim-line shape every slice uses, read ide
 **The pulse reads an arrowed foreign slice from its own repository's host.** The fleet scan asks that host once per scan for the PR `→ owner/repo#N` names. The slice reads `merged` where that PR merged, so it can complete and the slice below it can open; `foreign` where the PR is open or closed, or where the line has no arrow; and `unknown` where that host cannot answer. The fleet never claims or dispatches a foreign slice, in any of these states.
 
 **`owner/repo@branch` is not a form.** `@` already names a commit in another repository (above); a second meaning for `@` would make that line ambiguous. A foreign branch without a PR yet stays bare — no arrow, not `@branch`.
+
+### Plans from a planning repository
+
+**`Plan source` names a local clone of a separate planning repository.** A code repository declares it in its own `## Plot Config`: `- **Plan source:** ~/work/acme-plans`. The value is a path — absolute, starting with `~/`, or relative to the repository root — and never an `owner/repo`. With no `Plan source` key, plans come from this repository and nothing in this section applies.
+
+**The fleet runs in the code repository.** The desk, the claim, the CI run, the pull request, the review and the merge live in the code repository's git and host. Only the plan read and the record writes cross into the planning clone: fleetd fetches the clone's default branch and reads plans at its `origin/<default>`, through the clone's own `Plan directory`, indexes and `Branch prefixes`.
+
+**A line is native in the code repository where it names that repository.** Its `owner/repo:` prefix or its `owner/repo#N` reference must name the code repository. A line that places no repository belongs to the planning repository and is never started from the code repository. So the same line is foreign in the planning repository and native in the code repository it names:
+
+```markdown
+- `feature/login` — acme/portal: the login form → acme/portal#42
+```
+
+In `acme/plans` this line is foreign; in `acme/portal`, with `Plan source` pointing at a clone of `acme/plans`, the fleet claims and dispatches it.
+
+**Records land in the planning clone.** The `Started:` record, the brief and the `→ owner/repo#N` reference are written into the plan file in the planning clone and pushed to its default branch, or to its `State branch` where it declares one. Nothing is recorded in the code repository. The reference is always the long form (`→ acme/portal#42`), because a short `#N` in the planning repository names a pull request of the planning repository.
+
+**Delivery stays an action of the planning repository.** Once every slice has merged, as the code repository's host answers through `mergedAt`, the fleet runs `plot-deliver.sh` in the planning clone, so the `State:` line carries that script's receipt there. A slice in a third repository whose pull request is still open keeps the plan out of delivery.
+
+**A clone that does not answer refuses by name.** The fleet scan reads no plans and names one of these reasons (`rules/planning-clone.ts`):
+
+- `clone-unreadable` — the path holds no git repository that answers.
+- `no-origin` — the clone has no `origin`, or its URL names no `owner/repo`.
+- `no-default-branch` — the clone's `origin/<default>` does not resolve.
+- `not-fetched` — this process has not fetched the clone yet.
+- `fetch-failed` — the last fetch of the clone failed.
+- `own-plans-unread` — this repository's own plans could not be read, so `two-homes` cannot be ruled out.
+- `same-repository` — the clone is this repository.
+- `two-homes` — this repository still holds an unfinished plan of its own.
+
+An unreadable clone reads as *not known*, never as *this repository*: the fleet claims, delivers and records nothing.
 
 ## Troubleshooting
 
