@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
@@ -70,7 +71,18 @@ import { unpushedAfterMerge } from '@plot-pm/domain/workflows/unpushed-after-mer
 import { FLEETD_START_VERSION, type FleetdStart } from '@plot-pm/domain/entities/fleetd-start';
 import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
 import type { ProbePrompt, WriteProbe } from '@plot-pm/domain/ports/write-probe';
-import { writeProbeNeeded, writeProbeOutcome } from '@plot-pm/domain/rules/write-probe';
+import {
+  type WriteProbeHeld,
+  type WriteProbeReading,
+  writeProbeBackoff,
+  writeProbeCombined,
+  writeProbeNeeded,
+  writeProbeNextAt,
+  writeProbeOutcome,
+  writeProbeResultReading,
+  writeProbeRetryNote,
+  writeProbeReusable,
+} from '@plot-pm/domain/rules/write-probe';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
 import type { Clock } from '@plot-pm/domain/ports/clock';
 import type { Watch } from '@plot-pm/domain/ports/watch';
@@ -2016,11 +2028,19 @@ const workspacePackagesIn = async (repoRoot: string): Promise<readonly string[]>
  * answer; this only refuses an OBSERVED failure to write. A stale print
  * proceeds and reports its fix (`writeProbeOutcome`).
  *
+ * **ONE PROBE PER COMMAND AND PROMPT FILE, THEN A BACKOFF.** `memo` holds
+ * each file's last answer under the command and the hash of the file's
+ * content. `writeProbeReusable` decides whether it is reused; a reused `no`
+ * still refuses, and a reused `unanswerable` still proceeds. A refused charter
+ * and a file that cannot be read are probed every time.
+ *
  * @param report - what the tick decided.
  * @param probe - what runs the prompt files once, in a scratch desk.
  * @param readWorkerCommand - reads the configured `Worker command`.
  * @param warn - where a refusal is reported.
  * @param promptsOf - resolves the prompt of each `worker-start` write, in order.
+ * @param memory - the held answers, the file hash reader and the clock; a call
+ *   without `memo` holds nothing across calls.
  * @returns `true` to let `startAgents` proceed, `false` to skip it entirely.
  */
 export const probeBeforeStarting = async (
@@ -2029,6 +2049,7 @@ export const probeBeforeStarting = async (
   readWorkerCommand: () => Promise<string>,
   warn: (s: string) => void,
   promptsOf: (writes: readonly { readonly branch: string; readonly worktree: string }[]) => Promise<readonly ProbePrompt[]>,
+  memory: WriteProbeMemory = {},
 ): Promise<boolean> => {
   const starts = (report.handOver?.writes ?? []).flatMap((item) => (item.kind === 'worker-start' ? [item] : []));
   if (starts.length === 0) return true;
@@ -2036,9 +2057,84 @@ export const probeBeforeStarting = async (
   const command = await readWorkerCommand();
   if (!writeProbeNeeded(command)) return true;
 
-  const outcome = writeProbeOutcome(await probe.check(command, await promptsOf(starts)));
-  if (outcome.message !== undefined) warn(`plot-fleetd: ${outcome.message}\n`);
+  const prompts = await promptsOf(starts);
+  if (prompts.length === 0) {
+    const outcome = writeProbeOutcome(await probe.check(command, prompts));
+    if (outcome.message !== undefined) warn(`plot-fleetd: ${outcome.message}\n`);
+    return outcome.answer === 'proceed';
+  }
+
+  const memo = memory.memo ?? new Map<string, WriteProbeMemoEntry>();
+  const hashOf = memory.hashOf ?? promptFileHash;
+  const now = (memory.now ?? Date.now)();
+  const results: { result: PortResult<WriteProbeReading>; nextAt: number | undefined }[] = [];
+  const probed = new Set<string>();
+  for (const prompt of prompts) {
+    if ('refused' in prompt) {
+      results.push({ result: await probe.check(command, [prompt]), nextAt: undefined });
+      continue;
+    }
+    if (probed.has(prompt.file)) continue;
+    probed.add(prompt.file);
+    const key = `${command}\0${prompt.file}`;
+    const hash = await hashOf(prompt.file);
+    const held = memo.get(key);
+    if (held !== undefined && writeProbeReusable(held.held, hash, now)) {
+      results.push({ result: held.result, nextAt: writeProbeNextAt(held.held) });
+      continue;
+    }
+    const result = await probe.check(command, [prompt]);
+    if (hash === undefined) {
+      memo.delete(key);
+      results.push({ result, nextAt: undefined });
+      continue;
+    }
+    const reading = writeProbeResultReading(result);
+    const next: WriteProbeHeld = { reading, hash, at: now, backoffMs: writeProbeBackoff(held?.held, hash, reading) };
+    memo.set(key, { held: next, result });
+    results.push({ result, nextAt: writeProbeNextAt(next) });
+  }
+
+  const combined = writeProbeCombined(results.map((r) => r.result));
+  const outcome = writeProbeOutcome(combined);
+  if (outcome.message !== undefined) {
+    const note =
+      outcome.answer === 'refuse'
+        ? ` ${writeProbeRetryNote(results.find((r) => r.result === combined)?.nextAt, now)}`
+        : '';
+    warn(`plot-fleetd: ${outcome.message}${note}\n`);
+  }
   return outcome.answer === 'proceed';
+};
+
+/** One held probe answer and the port result it came from, so a reused answer reports what the probe reported. */
+export interface WriteProbeMemoEntry {
+  readonly held: WriteProbeHeld;
+  readonly result: PortResult<WriteProbeReading>;
+}
+
+/** What `probeBeforeStarting` reads to reuse an earlier probe answer. */
+export interface WriteProbeMemory {
+  /** Held answers keyed by `Worker command` and prompt file; fleetd keeps one for its lifetime. */
+  readonly memo?: Map<string, WriteProbeMemoEntry>;
+  /** The hash of a prompt file's content, or `undefined` where it cannot be read. */
+  readonly hashOf?: (file: string) => Promise<string | undefined>;
+  /** The wall clock, epoch milliseconds. */
+  readonly now?: () => number;
+}
+
+/**
+ * The SHA-256 of a prompt file's content.
+ *
+ * @param file - the absolute path of the prompt file.
+ * @returns the hex digest, or `undefined` where the file cannot be read.
+ */
+export const promptFileHash = async (file: string): Promise<string | undefined> => {
+  try {
+    return createHash('sha256').update(await readFile(file)).digest('hex');
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -3361,6 +3457,8 @@ export const run = async (
   // SAME REASON: the probe cuts and removes its own scratch desk only when
   // `startAgents` below actually calls it, ahead of the first `worker-start`.
   const probe = writeProbeShell({ repoRoot, scriptDir: scriptsDir });
+  // fleetd's probe answers, held for its lifetime; a restart probes once more.
+  const writeProbeMemo = new Map<string, WriteProbeMemoEntry>();
   // ONE STORE FOR THE DAEMON'S WHOLE LIFE, so the `--git-common-dir` lookup is
   // forked once rather than every tick — the adapter caches it per instance, and
   // a store rebuilt per tick would throw that away 1,440 times a day.
@@ -4088,6 +4186,7 @@ export const run = async (
           };
           return writes.map((write) => startPromptOf(write, readings));
         },
+        { memo: writeProbeMemo },
       ))
     ) {
       await startAgents(report, performer, handOverWorld, write, warn);
