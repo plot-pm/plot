@@ -46,7 +46,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Commit-named slices
 
-- `bug/auto-deliver-reads-commit-named-slices` — auto-deliver answers `true` for a merged slice that names commits, from the plan the pass already reads, through one domain rule the board's deliverability also calls <!-- builds: carriedWorkOrCommits, the shared carried-work answer for a named-commit slice --> <!-- tests: unit tests that fail before the fix: a candidate whose merged slices all name commits delivers with zero prMergeCommit calls; a plan with one commit-named and one PR-merged slice asks the host once; a subject-merged slice with no commits still holds as unknown; the board's deliverability tests pass unchanged -->
+- `bug/auto-deliver-reads-commit-named-slices` — auto-deliver answers `true` for a merged slice that names commits, from the plan the pass already reads, through one domain rule the board's deliverability also calls <!-- builds: carriedWorkOrCommits, the shared carried-work answer for a named-commit slice --> <!-- tests: unit tests that fail before the fix: a candidate whose merged slices all name commits delivers with zero prMergeCommit calls; a plan with one commit-named and one PR-merged slice asks the host once; a subject-merged slice with no commits still holds as unknown; the board's deliverability tests pass unchanged --> → #3862
 
 ### Retry wording
 
