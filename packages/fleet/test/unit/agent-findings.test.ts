@@ -91,7 +91,7 @@ describe('the AgentMonitor findings fleetd writes', () => {
 
   it('writes the same lines as plot-agent-monitor.sh --once over four desks, timestamps masked', async () => {
     const asked: string[] = [];
-    const findings = agentFindingsOver({ repoRoot: built.repo, scriptDir: SCRIPTS }, () => undefined, Date.now, { desk: deskOf(), host: stubHost(asked) });
+    const findings = agentFindingsOver({ repoRoot: built.repo, scriptDir: SCRIPTS }, () => undefined, Date.now, { desk: deskOf(), host: stubHost(asked), refs: refsGit({ repoRoot: built.repo, scriptDir: SCRIPTS }) });
     await findings(...(await stages(built, DESK_NAMES, 'finished')));
     for (const name of DESK_NAMES) {
       const { worktree } = built.desks[name];
@@ -106,7 +106,7 @@ describe('the AgentMonitor findings fleetd writes', () => {
       const solo = buildAgentDesks(fresh);
       const desk = solo.desks.review;
       const asked: string[] = [];
-      const findings = agentFindingsOver({ repoRoot: solo.repo, scriptDir: SCRIPTS }, () => undefined, Date.now, { desk: deskOf(), host: stubHost(asked) });
+      const findings = agentFindingsOver({ repoRoot: solo.repo, scriptDir: SCRIPTS }, () => undefined, Date.now, { desk: deskOf(), host: stubHost(asked), refs: refsGit({ repoRoot: solo.repo, scriptDir: SCRIPTS }) });
       const unread = () => 'unreadable';
       await findings(...(await stages(solo, ['review'], 'running', unread)));
       expect(linesOf(desk.worktree)).toEqual([]);
@@ -185,7 +185,7 @@ describe('the worker wrapper final pass', () => {
       expect(asked).toEqual([]);
       expect(linesOf(worktree)).toEqual([]);
 
-      const findings = agentFindingsOver({ repoRoot: repo, scriptDir: SCRIPTS }, () => undefined, Date.now, { desk: deskOf(), host: stubHost(asked) });
+      const findings = agentFindingsOver({ repoRoot: repo, scriptDir: SCRIPTS }, () => undefined, Date.now, { desk: deskOf(), host: stubHost(asked), refs: refsGit({ repoRoot: repo, scriptDir: SCRIPTS }) });
       const branches = { mainSha: '', branches: [{ plan: 'p', branch, readings: { pr: 'unreadable', realCommitsAhead: 1 }, landed: [], changedPaths: ['done.txt'] }] } as unknown as BranchStageReadings;
       const reading = { branch, worktree, desk: { question: '', markers: [], pid: '', exit: '0' }, locked: false, unpushed: [], quietSeconds: 1, dirty: [] };
       await findings(branches, { mainSha: '', desks: [{ ...reading, process: { state: 'running', pid: '41', exitCode: '', activity: '' } }] });
