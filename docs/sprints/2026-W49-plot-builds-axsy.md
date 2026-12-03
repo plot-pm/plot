@@ -28,6 +28,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
 - [ ] [plot-runs-in-a-bitbucket-code-repository] Plot runs in a Bitbucket code repository (#3731) <!-- pr: #3820, branch: bug/auto-deliver-refuses-a-restricted-default-branch -->
 - [x] [a-free-agent-reads-as-free-on-the-snapshot] A free agent reads as free on the snapshot (#3818) <!-- pr: #3820, branch: bug/board-free-desks-unknown -->
+- [ ] [the-fleet-reviews-a-bitbucket-pull-request] The fleet reviews a Bitbucket pull request <!-- pr: #3858, branch: bug/bitbucket-pr-rows-carry-their-base -->
 
 ### Should Have
 
@@ -46,6 +47,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
 - [x] [a-person-dispatch-releases-a-refused-slice] A person's dispatch releases a refused slice (#3837) <!-- pr: #3841, branch: bug/a-person-dispatch-releases-a-refused-slice -->
 - [x] [an-open-slice-pr-shows-on-the-board] An open slice PR shows on the board (#3836) <!-- pr: #3841, branch: bug/opening-a-slice-pr-records-it -->
+- [ ] [a-bitbucket-run-reads-what-the-repository-has] A Bitbucket run reads what the repository has <!-- pr: #3858, branch: bug/a-merged-slice-offers-no-restart -->
 
 ### Could Have
 
@@ -78,6 +80,8 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - 2026-12-02: Added [the-fleet-controls-say-who-changed-them] to Could — from the ticket triage of 2026-12-02
 - 2026-12-02: Added [the-delivery-tab-names-the-branch-an-agent-works-on] to Could — from the ticket triage of 2026-12-02
 - 2026-12-03: Moved the release target from 2.40.0 to 2.41.0 — 2.40.0 shipped on 2026-12-02 with three Must and Should plans still open; the sprint stays open until 2026-12-12
+- 2026-12-03: Added [the-fleet-reviews-a-bitbucket-pull-request] to Must — from the Bitbucket run of 2026-12-03
+- 2026-12-03: Added [a-bitbucket-run-reads-what-the-repository-has] to Should — from the Bitbucket run of 2026-12-03
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
