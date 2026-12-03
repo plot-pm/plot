@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3838
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-02, Jan Wloka, `bug/a-cap-raise-keeps-the-fleet-switches`
 - **Started:** 2026-12-02, Jan Wloka, `bug/fleetctl-prints-the-fleet-controls`
 - **Delivered:** 2026-12-02
+- **Released:** 2026-12-02, v2.40.0
 
 ## Changelog
 
