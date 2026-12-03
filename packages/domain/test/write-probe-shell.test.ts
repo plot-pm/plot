@@ -481,3 +481,97 @@ describe('writeProbeShell — the scratch desk is not the claim', () => {
     }
   });
 });
+
+describe('writeProbeShell — the loop\'s environment, not the caller\'s (#2778)', () => {
+  /** A run seen by the probe: the command, its arguments, and the options it was given. */
+  type Seen = { command: string; args: string[]; options: Parameters<typeof runProcess>[2] };
+
+  /** Runs the shipped template's print with real bash and a stubbed harness, under `callerEnv`. */
+  const probeTemplate = async (
+    callerEnv: Record<string, string | undefined>,
+    settings: string,
+    command = 'claude -p',
+  ): Promise<Seen[]> => {
+    const root = await mkdtempAsync(join(tmpdir(), 'plot-write-probe-env-'));
+    const seen: Seen[] = [];
+    try {
+      await mkdir(join(root, '.plot'), { recursive: true });
+      await copyFile(templatePath, join(root, '.plot', 'worker-prompt.sh'));
+      const probe = writeProbeShell(shellContext(root), {
+        callerEnv,
+        agentSettings: async () => settings,
+        run: async (cmd, args, options): Promise<ScriptRun> => {
+          seen.push({ command: cmd, args: [...args], options });
+          if (cmd === 'bash') return runProcess(cmd, args, options);
+          return { code: 0, stdout: '', stderr: '' };
+        },
+      });
+      await probe.check(command, fallbackOf(root));
+      return seen;
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  };
+
+  const caller = (extra: Record<string, string>): Record<string, string | undefined> => ({
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    ...extra,
+  });
+
+  it('prints no --session-id under a caller that carries PLOT_SESSION_ID', async () => {
+    const seen = await probeTemplate(caller({ PLOT_SESSION_ID: 'live-session', PLOT_SESSION_FLAG: '--resume' }), '');
+    const harness = seen.find((s) => s.command !== 'bash');
+    expect(harness?.command).toBe('claude');
+    expect(harness?.args).not.toContain('--session-id');
+    expect(harness?.args).not.toContain('--resume');
+    expect(harness?.args).not.toContain('live-session');
+  });
+
+  it('gives the harness run no caller PLOT_MODEL, PLOT_CAPABILITIES or PLOT_SESSION_ID', async () => {
+    const seen = await probeTemplate(
+      caller({ PLOT_MODEL: 'haiku', PLOT_CAPABILITIES: 'read-only', PLOT_SESSION_ID: 'live-session', PLOT_FUTURE: 'x' }),
+      '',
+    );
+    expect(seen.map((s) => s.command)).toEqual(['bash', 'claude']);
+    for (const run of seen) {
+      expect(run.options?.inheritEnv).toBe(false);
+      const keys = Object.keys(run.options?.env ?? {});
+      expect(keys).not.toContain('PLOT_MODEL');
+      expect(keys).not.toContain('PLOT_CAPABILITIES');
+      expect(keys).not.toContain('PLOT_SESSION_ID');
+      expect(keys).not.toContain('PLOT_FUTURE');
+      expect(run.options?.env?.PATH).toBe(process.env.PATH);
+      expect(run.options?.env?.HOME).toBe(process.env.HOME);
+    }
+    expect(seen[1].args).not.toContain('--model');
+    expect(seen[1].args).not.toContain('Write,Edit,NotebookEdit,Bash,Agent,Task');
+  });
+
+  it('passes the Agent settings file the loop resolves, so the print carries --settings', async () => {
+    const seen = await probeTemplate(caller({ PLOT_AGENT_SETTINGS: '/caller/settings.json' }), '/repo/.plot/agent-settings.json');
+    const harness = seen.find((s) => s.command !== 'bash');
+    const at = harness?.args.indexOf('--settings') ?? -1;
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(harness?.args[at + 1]).toBe('/repo/.plot/agent-settings.json');
+    expect(harness?.options?.env?.PLOT_AGENT_SETTINGS).toBe('/repo/.plot/agent-settings.json');
+  });
+
+  it('passes no --settings where the loop resolves none, whatever the caller carries', async () => {
+    const seen = await probeTemplate(caller({ PLOT_AGENT_SETTINGS: '/caller/settings.json' }), '');
+    const harness = seen.find((s) => s.command !== 'bash');
+    expect(harness?.args).not.toContain('--settings');
+  });
+
+  it('applies the prompt keys the Worker command assigns ahead of its command word', async () => {
+    const seen = await probeTemplate(
+      caller({ PLOT_MODEL: 'haiku' }),
+      '',
+      'PLOT_UNATTENDED=1 PLOT_MODEL=opus skills/plot/scripts/plot-worker-loop.sh',
+    );
+    const harness = seen.find((s) => s.command !== 'bash');
+    const at = harness?.args.indexOf('--model') ?? -1;
+    expect(harness?.args[at + 1]).toBe('opus');
+    expect(harness?.options?.env?.PLOT_UNATTENDED).toBeUndefined();
+  });
+});
