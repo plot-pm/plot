@@ -31,7 +31,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Approach
 
-- **The record keeps what did not restart.** The domain classifies each restart answer as `done` (restarted, or refused for a reason that a retry cannot change: `worker-finished`, `pr-in-review`, `no-work`, `reached-review`) or `kept` (every other refusal and `failed`). `restartRecorded` writes back the `kept` branches with their desks, and clears the file only when none remain. An unattended pass keeps every branch.
+- **The record keeps what did not restart.** The domain classifies each restart answer as `done` (restarted, or refused for a reason that a retry cannot change: `worker-finished`, `pr-open`, `reached-review`, `no-work`) or `kept` (every other refusal and `failed`). `restartRecorded` writes back the `kept` branches with their desks, and clears the file only when none remain. An unattended pass keeps every branch.
 - **A stop merges into the record.** `record` reads the existing record and writes the union of its branches and the new ones, with the newer desk path for a branch in both. An empty stdin writes nothing.
 - **A marker refuses in every state.** `restartWorker` refuses `blocked-marker` where `blockedMarker !== ''`, before the state checks for `failed` and `ended`. The `running`, `finished` and `loop-alive` refusals keep their order.
 
