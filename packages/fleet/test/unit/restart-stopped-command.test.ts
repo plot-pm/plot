@@ -157,7 +157,7 @@ describe('the restart-stopped entry — on a repository', () => {
     ]);
   });
 
-  it('surfaces a refusal by name per branch, rather than skipping or silently succeeding, and still clears the record', async () => {
+  it('surfaces a refusal by name per branch, rather than skipping or silently succeeding, and keeps the refused branch', async () => {
     const repo = repoFixture();
     await fleetStoppedFile(repo).write({
       v: FLEET_STOPPED_VERSION,
@@ -190,6 +190,64 @@ describe('the restart-stopped entry — on a repository', () => {
     expect(seen).toEqual(['feature/live', 'feature/also']);
     expect(warned.join('')).toContain('feature/live: refused loop-alive: pid 123 is already running in this worktree');
     expect(written.join('')).toContain('feature/also: restarted pid 555');
+    const read = await fleetStoppedFile(repo).read();
+    expect(read).toMatchObject({ ok: true, value: { branches: ['feature/live'] } });
+  });
+
+  const recordOf = async (repo: string, branches: string[], worktrees: Record<string, string> = {}) =>
+    fleetStoppedFile(repo).write({ v: FLEET_STOPPED_VERSION, branches, worktrees, at: '2026-10-27T00:00:00.000Z' });
+  const started: DeskContinuation = { kind: 'started', pid: '555', previousPid: '', prompt: '', log: '' } as DeskContinuation;
+  const refusedFor = (reason: string): DeskContinuation =>
+    ({ kind: 'refused', status: 409, reason, detail: reason }) as DeskContinuation;
+  const pass = (repo: string, answer: (branch: string) => DeskContinuation, caller: 'person' | 'unattended' = 'person') =>
+    run([], repo, '/nonexistent', '', () => {}, () => {}, {
+      pulse: null,
+      caller,
+      restartBranch: async (input) => answer(input.branch),
+    });
+
+  it('keeps every branch and its desk path through an unattended pass', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/a', 'feature/b'], { 'feature/a': '/desks/a' });
+    expect(await pass(repo, () => refusedFor('unattended'), 'unattended')).toBe(0);
+    const read = await fleetStoppedFile(repo).read();
+    expect(read).toMatchObject({
+      ok: true,
+      value: { branches: ['feature/a', 'feature/b'], worktrees: { 'feature/a': '/desks/a' } },
+    });
+  });
+
+  it('keeps a branch whose restart failed, with its desk path', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/a', 'feature/b'], { 'feature/a': '/desks/a', 'feature/b': '/desks/b' });
+    const failed: DeskContinuation = { kind: 'failed', error: 'cannot open the log' };
+    expect(await pass(repo, (branch) => (branch === 'feature/a' ? failed : started))).toBe(0);
+    const read = await fleetStoppedFile(repo).read();
+    expect(read.ok && read.value).toEqual({
+      v: FLEET_STOPPED_VERSION,
+      branches: ['feature/a'],
+      worktrees: { 'feature/a': '/desks/a' },
+      at: '2026-10-27T00:00:00.000Z',
+    });
+  });
+
+  it('drops a restarted branch and a reached-review refusal, and keeps a pr-unanswerable one', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/started', 'feature/review', 'feature/unknown']);
+    const answers: Record<string, DeskContinuation> = {
+      'feature/started': started,
+      'feature/review': refusedFor('reached-review'),
+      'feature/unknown': refusedFor('pr-unanswerable'),
+    };
+    expect(await pass(repo, (branch) => answers[branch] as DeskContinuation)).toBe(0);
+    const read = await fleetStoppedFile(repo).read();
+    expect(read).toMatchObject({ ok: true, value: { branches: ['feature/unknown'] } });
+  });
+
+  it('clears the record when every branch restarted', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/a', 'feature/b'], { 'feature/a': '/desks/a' });
+    expect(await pass(repo, () => started)).toBe(0);
     const read = await fleetStoppedFile(repo).read();
     expect(read).toMatchObject({ ok: true, value: null });
   });

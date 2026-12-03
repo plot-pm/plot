@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fleetStateVouched, fleetStoppedFile } from '@plot-pm/domain/adapters';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { callerOf, type Caller, type FleetReading } from '@plot-pm/domain';
+import { callerOf, restartKept, type Caller, type FleetReading } from '@plot-pm/domain';
 import { FLEET_STOPPED_VERSION } from '@plot-pm/domain';
 import { restartBranch as realRestartBranch, type RestartBranchInput } from '../../shared/restart-command.js';
 import type { DeskContinuation } from '../../shared/continuation.js';
@@ -25,7 +25,8 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  *
  * With no arguments, restarts every branch that file lists, each through the
  * restart controller {@link restartBranch} wraps, reports each branch's
- * outcome by name, and clears the file once the pass is done. A recorded desk
+ * outcome by name, and writes back every branch {@link restartKept} keeps,
+ * with its recorded desk path; the file is cleared only when none is kept. A recorded desk
  * path reaches the controller as `worktree`, so a branch restarts without a
  * fresh pulse. A branch's refusal is reported and does not stop the rest of
  * the list. An absent or unparseable file restarts nothing and exits 0 —
@@ -77,13 +78,15 @@ export interface RestartRecordedDeps {
 }
 
 /**
- * Restarts every branch the stopped-branches record lists, then clears it.
+ * Restarts every branch the stopped-branches record lists, then writes back
+ * the branches {@link restartKept} keeps, or clears the record when none is kept.
  *
  * @param repoRoot - the repository root.
  * @param scriptDir - where the helper scripts are.
  * @param deps - the restart controller and the readings it needs; the real
  *   bridged pulse, `PLOT_UNATTENDED` and {@link realRestartBranch} where absent.
- * @returns the process exit code — 0 whether or not any branch was listed.
+ * @returns the process exit code — 0 whether or not any branch was listed,
+ *   and 0 when the write-back fails, which it reports.
  */
 const restartRecorded = async (
   repoRoot: string,
@@ -104,6 +107,7 @@ const restartRecorded = async (
   // maps to 'unattended', never to 'fleetd'.
   const caller = deps ? deps.caller : callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' });
   const restart = deps ? deps.restartBranch : realRestartBranch;
+  const kept: string[] = [];
   for (const branch of found.branches) {
     const worktree = found.worktrees?.[branch];
     const started = await restart({
@@ -120,8 +124,20 @@ const restartRecorded = async (
     } else {
       write(`${branch}: restarted pid ${started.pid} (replaces ${started.previousPid || 'none'})\n`);
     }
+    if (restartKept(started) === 'kept') kept.push(branch);
   }
-  await store.clear();
+  if (kept.length === 0) {
+    await store.clear();
+    return 0;
+  }
+  const worktrees = Object.fromEntries(
+    kept.flatMap((branch) => {
+      const worktree = found.worktrees?.[branch];
+      return worktree ? [[branch, worktree]] : [];
+    }),
+  );
+  const written = await store.write({ v: FLEET_STOPPED_VERSION, branches: kept, worktrees, at: found.at });
+  if (!written.ok) warn('plot-restart-stopped-command: could not write back the branches still stopped\n');
   return 0;
 };
 
