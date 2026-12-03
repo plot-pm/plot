@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3839, #3840
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-02, Jan Wloka, `bug/a-running-slice-worker-is-being-built`
 - **Started:** 2026-12-02, Jan Wloka, `bug/the-delivery-tab-keeps-a-branch-names-end`
 - **Delivered:** 2026-12-02
+- **Released:** 2026-12-02, v2.40.0
 
 ## Changelog
 
