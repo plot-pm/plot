@@ -79,7 +79,7 @@
 
 ### Docs
 
-- `docs/a-code-repository-implements-a-planning-repository` — `skills/plot/SKILL.md` "Slices in Another Repository" and `skills/plot-init/SKILL.md` describe `Plan source`, the native rule and where records land, with one changeset <!-- waits: feature/a-planning-repository-delivers-a-slice-built-elsewhere --> <!-- builds: the Plan source section of the hub skill --> <!-- tests: the plan-routes and helper-table gates pass -->
+- `docs/a-code-repository-implements-a-planning-repository` — `skills/plot/SKILL.md` "Slices in Another Repository" and `skills/plot-init/SKILL.md` describe `Plan source`, the native rule and where records land, with one changeset <!-- waits: feature/a-planning-repository-delivers-a-slice-built-elsewhere --> <!-- builds: the Plan source section of the hub skill --> <!-- tests: the plan-routes and helper-table gates pass --> → #3855
 
 ## Notes
 
