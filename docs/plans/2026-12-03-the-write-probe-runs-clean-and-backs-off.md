@@ -44,7 +44,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Clean environment
 
-- `bug/the-write-probe-runs-with-the-loop-environment` — one domain function names the prompt environment, the worker loop and `writeProbeShell` both use it, and the probe drops the caller's `PLOT_SESSION_ID`, `PLOT_CAPABILITIES` and `PLOT_MODEL` <!-- builds: promptEnvOf, the environment a prompt file receives --> <!-- tests: unit tests that fail before the fix: a probe run under a caller with PLOT_SESSION_ID set prints no --session-id; the harness run receives no caller PLOT_MODEL; PLOT_AGENT_SETTINGS from the loop readings reaches the print as --settings; the worker loop's prompt environment is unchanged -->
+- `bug/the-write-probe-runs-with-the-loop-environment` — one domain function names the prompt environment, the worker loop and `writeProbeShell` both use it, and the probe drops the caller's `PLOT_SESSION_ID`, `PLOT_CAPABILITIES` and `PLOT_MODEL` <!-- builds: promptEnvOf, the environment a prompt file receives --> <!-- tests: unit tests that fail before the fix: a probe run under a caller with PLOT_SESSION_ID set prints no --session-id; the harness run receives no caller PLOT_MODEL; PLOT_AGENT_SETTINGS from the loop readings reaches the print as --settings; the worker loop's prompt environment is unchanged --> → #3861
 
 ### Backoff
 
