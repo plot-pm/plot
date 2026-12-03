@@ -46,7 +46,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Restart record
 
-- `bug/a-failed-restart-keeps-its-branch` — `restartRecorded` writes back every branch whose restart was refused for a retryable reason or failed, through a domain classification of restart answers <!-- builds: restartKept, the retryable-restart classification --> <!-- tests: unit tests that fail before the fix: an unattended pass keeps every branch; a failed restart keeps its branch and desk; a restarted branch and a reached-review refusal leave the record; a pass that restarts every branch clears the file -->
+- `bug/a-failed-restart-keeps-its-branch` — `restartRecorded` writes back every branch whose restart was refused for a retryable reason or failed, through a domain classification of restart answers <!-- builds: restartKept, the retryable-restart classification --> <!-- tests: unit tests that fail before the fix: an unattended pass keeps every branch; a failed restart keeps its branch and desk; a restarted branch and a reached-review refusal leave the record; a pass that restarts every branch clears the file --> → #3860
 
 ### Stop record
 
