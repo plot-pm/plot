@@ -852,6 +852,28 @@ const launchFixer = async (
   });
 };
 
+/**
+ * The one `fleetd.log` line for the open rows a pass drops as `base-unread`.
+ *
+ * Counts the rows `fleetScopeRow` answers `base-unread` for: a row with no
+ * `base`, or every row where the default branch's name is unread.
+ *
+ * @param pass - the pass that drops the rows, `review` or `fixer`.
+ * @param rows - the open rows the pass reads.
+ * @param defaultBranchName - the default branch's name; absent where unread.
+ * @returns the line, or `null` where no row is `base-unread`.
+ */
+export const baseUnreadLine = (
+  pass: 'review' | 'fixer',
+  rows: readonly PrIndexRow[],
+  defaultBranchName: string | undefined,
+): string | null => {
+  const count = rows.filter((row) => fleetScopeRow(row, defaultBranchName) === 'base-unread').length;
+  if (count === 0) return null;
+  const what = defaultBranchName === undefined || defaultBranchName === '' ? 'the default branch name is unread' : 'the row carries no base';
+  return `auto-${pass}: ${String(count)} of ${String(rows.length)} open PRs dropped as base-unread (${what}); asking again next pass`;
+};
+
 /** What one fixer pass acts on: the open rows and the readings that do not depend on a row. */
 export interface FixerPassReading {
   readonly rows: readonly PrIndexRow[];
@@ -862,6 +884,7 @@ export interface FixerPassReading {
  * Reads what one fixer pass acts on: the PR index's open rows, the default
  * branch reading, the default branch's name and `Claim stale after`. A failed
  * name read leaves `defaultBranchName` absent, so every row answers `base-unread`.
+ * Logs one {@link baseUnreadLine} where any row answers `base-unread`.
  *
  * @param opts - where the fleet acts.
  * @param now - epoch milliseconds.
@@ -881,6 +904,8 @@ export const readFixerPass = async (opts: ActOptions, now: number): Promise<Fixe
   const defaultBranch: DefaultBranchReading | null = reading.ok ? reading.value : null;
   const name = await refsOf(opts).defaultBranch();
   const claimStaleMs = claimStaleMsOf(await readConfigAsync(opts, 'Claim stale after', '24'));
+  const unread = baseUnreadLine('fixer', rows, name.ok ? name.value : undefined);
+  if (unread !== null) console.log(unread);
   return {
     rows,
     readings: {

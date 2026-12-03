@@ -35,7 +35,7 @@ import { readRepair } from '@plot-pm/domain/workflows/merge';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { commonGitDir } from './agent-log.js';
-import { readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
+import { baseUnreadLine, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
 import { readConfigAsync, type ConfigReadOptions } from './config-reader.js';
 import { readSwitch } from './fleet-settings-store.js';
 import { pidAlive } from './fleet-run.js';
@@ -308,7 +308,8 @@ export const readRepairReview = async (
  * branch reading, the default branch's name, `Claim stale after`, and the
  * repair record through {@link readRepairReview}. A failed name read leaves
  * `defaultBranchName` absent, so every row the repair record does not name
- * answers `base-unread`.
+ * answers `base-unread`. Logs one `baseUnreadLine` where any such row answers
+ * `base-unread`.
  *
  * @param opts - where the fleet acts.
  * @param now - epoch milliseconds.
@@ -328,6 +329,9 @@ export const readReviewPass = async (opts: ActOptions, now: number): Promise<Rev
   const name = await refsOf(opts).defaultBranch();
   const claimStaleMs = claimStaleMsOf(await readConfigAsync(opts, 'Claim stale after', '24'));
   const repairMerge = await readRepairReview(rows, defaultBranch, { repair: repairRecordFile(home), refs: refsOf(opts) });
+  const scoped = rows.filter((row) => !repairAdmits({ row, repairMerge }));
+  const unread = baseUnreadLine('review', scoped, name.ok ? name.value : undefined);
+  if (unread !== null) console.log(unread);
   return {
     rows,
     claimStaleMs,
