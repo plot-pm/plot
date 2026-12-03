@@ -665,7 +665,12 @@ test('--stop records a confirmed-stopped branch, and --start restarts it through
     // path the controller refuses `no-pulse` instead.
     assert.match(out, /feature\/a: refused unattended/,
       `the recorded desk path did not carry the branch past the worktree lookup:\n${out}`);
-    assert.equal(fs.existsSync(recordPath), false, 'the record survived a restart pass');
+    // `unattended` is not a final refusal (restartKept), so the pass writes the
+    // branch back with its desk path for a later attended --start.
+    assert.ok(fs.existsSync(recordPath), 'an unattended refusal dropped the record');
+    const kept = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+    assert.deepEqual(kept.branches, ['feature/a'], 'the refused branch left the record');
+    assert.deepEqual(kept.worktrees, { 'feature/a': desk }, 'the kept branch lost its desk path');
   } finally {
     signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
     fs.rmSync(desk, { recursive: true, force: true });
