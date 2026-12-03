@@ -251,6 +251,7 @@ import { readDeskLoop } from '../../shared/desk-loop.js';
 import type { Desk } from '@plot-pm/domain/ports/desk';
 import { randomUUID } from 'node:crypto';
 import type { Agents } from '@plot-pm/domain/ports/agents';
+import { readChangesetsUse } from '@plot-pm/domain/workflows/agent-findings';
 
 /**
  * `plot-fleetd` — the supervisor, one per repository.
@@ -786,6 +787,7 @@ export const worldForRepo = (
     // the daemon runs reaches the next tick, not the next restart.
     planLine: async (branch) => (await planLinesThisTick()).get(branch) ?? null,
     workspacePackages: async () => workspacePackagesIn(repoRoot),
+    usesChangesets: () => readChangesetsUse(refs),
     madeProgress: async (worktree) => {
       // COMMITS THE BRANCH HOLDS THAT THE DEFAULT BRANCH DOES NOT — the whole
       // of them, pushed or not. The bound separates *ran out of time* from *was

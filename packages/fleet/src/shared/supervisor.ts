@@ -9,6 +9,7 @@ import {
 import { headroomFor, type Headroom } from '@plot-pm/domain/entities/machine';
 import {
   ALL_GATES,
+  changesetGate,
   planAnnotatedGate,
   type ChangesetFile,
   type DeskReadings,
@@ -16,6 +17,7 @@ import {
   type PlanBranchLine,
 } from '@plot-pm/domain/rules/gates';
 import type { DeskMergeReading } from '@plot-pm/domain/rules/gates';
+import type { ChangesetsUse } from '@plot-pm/domain/rules/agent-finding';
 import { needsHeadroom, type SupervisionReadings } from '@plot-pm/domain/rules/supervision';
 import { deskManifest, type ManifestReading } from '@plot-pm/domain/rules/desk-manifest';
 import type { RegisteredTreeReadings } from '@plot-pm/domain/rules/unclaimed';
@@ -63,6 +65,11 @@ export interface SupervisorWorld {
   changesets(worktree: string): Promise<readonly ChangesetFile[]>;
   /** The workspace's package names, for the changeset gate. */
   workspacePackages(): Promise<readonly string[]>;
+  /**
+   * Whether the repository uses Changesets, read at the default branch and
+   * asked once per tick; only `uses` runs the changeset gate.
+   */
+  usesChangesets(): Promise<ChangesetsUse>;
   /** The plan's line for this branch, or null where no plan or no reading. */
   planLine(branch: string): Promise<PlanBranchLine | null>;
   /** Whether the desk's branch holds commits the last worker made. */
@@ -161,10 +168,11 @@ export const readTick = async (
   let headroom: Promise<Headroom> | undefined;
   const askHeadroom = (): Promise<Headroom> => (headroom ??= world.headroom());
   const workspacePackages = await world.workspacePackages();
+  const usesChangesets = await world.usesChangesets();
   const agents: SupervisionReadings[] = [];
 
   for (const entry of entries) {
-    agents.push(await readAgent(entry, world, askHeadroom, workspacePackages));
+    agents.push(await readAgent(entry, world, askHeadroom, workspacePackages, usesChangesets));
   }
 
   // THE REGISTRY LIST IS THE ONE THE AGENTS WERE SUPERVISED FROM. Reading the
@@ -213,6 +221,7 @@ export const readTick = async (
  * @param world - what to read the estate through.
  * @param askHeadroom - the machine's answer, taken at most once for the whole tick.
  * @param workspacePackages - the workspace's package names.
+ * @param usesChangesets - whether the repository uses Changesets, read once for the tick.
  * @returns everything the rule reads about this agent.
  */
 const readAgent = async (
@@ -220,6 +229,7 @@ const readAgent = async (
   world: SupervisorWorld,
   askHeadroom: () => Promise<Headroom>,
   workspacePackages: readonly string[],
+  usesChangesets: ChangesetsUse,
 ): Promise<SupervisionReadings> => {
   const { branch, worktree } = entry;
   const [workerAlive, merge, dirtyPath, blockedMarker, changesets, planLine, madeProgress] =
@@ -253,7 +263,7 @@ const readAgent = async (
     workerAlive,
     declaration: declarationOf(worktree, world),
     desk,
-    gates: gatesFor(planLine),
+    gates: gatesFor(planLine, usesChangesets),
     resume: {
       resumeId: entry.resumeId,
       transcriptFound:
@@ -301,13 +311,21 @@ export const declarationOf = (worktree: string, world: SupervisorWorld): Declara
  * wrong, and a supervisor that corrects an agent for work it did is worse than
  * one that does not notice the work.
  *
+ * The changeset gate runs only where the default branch holds
+ * `.changeset/config.json`. A repository without one refuses a changeset, and
+ * a reading that failed is one the gate must not claim.
+ *
  * @param planLine - the plan's line for the branch, or null.
- * @returns every gate, or every gate but the annotation one.
+ * @param usesChangesets - whether the repository uses Changesets.
+ * @returns every gate, less the annotation gate where the line's PRs are
+ *   unread and less the changeset gate where the reading is not `uses`.
  */
-export const gatesFor = (planLine: PlanBranchLine | null): readonly Gate[] =>
-  planLine === null || planLine.prs.length === 0
-    ? ALL_GATES.filter((gate) => gate !== planAnnotatedGate)
-    : ALL_GATES;
+export const gatesFor = (planLine: PlanBranchLine | null, usesChangesets: ChangesetsUse): readonly Gate[] => {
+  const annotated = planLine !== null && planLine.prs.length > 0;
+  return ALL_GATES.filter(
+    (gate) => (annotated || gate !== planAnnotatedGate) && (usesChangesets === 'uses' || gate !== changesetGate),
+  );
+};
 
 /**
  * Reads the estate through this machine.
@@ -332,6 +350,8 @@ export interface WorldOptions {
   planLine(branch: string): Promise<PlanBranchLine | null>;
   /** The workspace's package names. */
   workspacePackages(): Promise<readonly string[]>;
+  /** Whether the repository uses Changesets, read at the default branch. */
+  usesChangesets(): Promise<ChangesetsUse>;
   /** Whether the branch holds commits its last worker made. */
   madeProgress(worktree: string, branch: string): Promise<boolean>;
   /** The machine's spawn cost, in milliseconds; null when unmeasured. */
@@ -383,6 +403,7 @@ export const worldFrom = (options: WorldOptions): SupervisorWorld => ({
     (await options.markers(worktree, BLOCKED_PREFIX))[0] ?? '',
   changesets: async (worktree) => changesetsIn(worktree),
   workspacePackages: () => options.workspacePackages(),
+  usesChangesets: () => options.usesChangesets(),
   planLine: (branch) => options.planLine(branch),
   madeProgress: (worktree, branch) => options.madeProgress(worktree, branch),
   headroom: async () => headroomFor(await options.spawnCostMs()),
