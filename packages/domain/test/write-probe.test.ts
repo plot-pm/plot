@@ -20,6 +20,7 @@ import {
   writeProbeBackoff,
   writeProbeCombined,
   writeProbeNextAt,
+  writeProbeResultReading,
   writeProbeRetryNote,
   writeProbeReusable,
 } from '../src/rules/write-probe.js';
@@ -203,6 +204,16 @@ describe('writeProbeReusable — one probe per prompt file, then a backoff', () 
 
   it('starts at 5 minutes after a yes', () => {
     expect(writeProbeBackoff(held({ reading: 'yes', backoffMs: 80 * MIN }), 'h1', 'no')).toBe(WRITE_PROBE_BACKOFF_START_MS);
+  });
+
+  it('reads an answered result as its value and every other result as unanswerable', () => {
+    expect(writeProbeResultReading(answered<WriteProbeReading>('no'))).toBe('no');
+    expect(writeProbeResultReading(unaskable<WriteProbeReading>('x'))).toBe('unanswerable');
+    expect(writeProbeResultReading(failed<WriteProbeReading>())).toBe('unanswerable');
+  });
+
+  it('says the next start probes again where no answer is held', () => {
+    expect(writeProbeRetryNote(undefined, 0)).toBe('The next start probes again.');
   });
 
   it('names the next probe and the time left', () => {
