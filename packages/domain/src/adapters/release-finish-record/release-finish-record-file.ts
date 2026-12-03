@@ -5,49 +5,50 @@ import { answered, failed, type PortResult } from '../../port-result.js';
 import {
   decodeReleaseFinishRecord,
   encodeReleaseFinishRecord,
-  validVersion,
+  validRecordKey,
   type ReleaseFinishRecord,
 } from '../../entities/release-finish-record.js';
 import type { StateHome } from '../../entities/state-home.js';
 import type { ReleaseFinishRecordStore } from '../../ports/release-finish-record.js';
 
 /**
- * Where the finish record of one version lives under a state home.
+ * Where the finish record of one key lives under a state home.
  *
  * @param home - the state home.
- * @param version - the tag spelling `vN.N.N`; the caller checks it with {@link validVersion}.
- * @returns `.plot/state/release-finish/<version>.json` under `home`.
+ * @param key - `vN.N.N` or `pr-<n>`; the caller checks it with {@link validRecordKey}.
+ * @returns `.plot/state/release-finish/<key>.json` under `home`.
  */
-export const releaseFinishRecordPath = (home: StateHome, version: string): string =>
-  join(home, '.plot', 'state', 'release-finish', `${version}.json`);
+export const releaseFinishRecordPath = (home: StateHome, key: string): string =>
+  join(home, '.plot', 'state', 'release-finish', `${key}.json`);
 
 /**
- * Keeps release finish records in `.plot/state/release-finish/<version>.json`.
+ * Keeps release finish records in `.plot/state/release-finish/<key>.json`,
+ * where the key is `vN.N.N` or `pr-<n>`.
  *
- * A version that {@link validVersion} refuses has no file: it reads as no
- * record and refuses a write. A file whose `version` is not the one asked
+ * A key that {@link validRecordKey} refuses has no file: it reads as no
+ * record and refuses a write. A file whose `version` is not the key asked
  * reads as no record.
  *
  * @param home - the state home the files live under.
  * @returns a `ReleaseFinishRecordStore` over those files.
  */
 export const releaseFinishRecordFile = (home: StateHome): ReleaseFinishRecordStore => ({
-  read: async (version: string): Promise<PortResult<ReleaseFinishRecord | null>> => {
-    if (!validVersion(version)) return answered<ReleaseFinishRecord | null>(null);
+  read: async (key: string): Promise<PortResult<ReleaseFinishRecord | null>> => {
+    if (!validRecordKey(key)) return answered<ReleaseFinishRecord | null>(null);
     let text: string;
     try {
-      text = await readFile(releaseFinishRecordPath(home, version), 'utf8');
+      text = await readFile(releaseFinishRecordPath(home, key), 'utf8');
     } catch (error) {
       // No file is no record, which is an answer; any other error is a failure.
       if ((error as { code?: string }).code === 'ENOENT') return answered<ReleaseFinishRecord | null>(null);
       return failed<ReleaseFinishRecord | null>();
     }
     const record = decodeReleaseFinishRecord(text);
-    return answered(record !== null && record.version === version ? record : null);
+    return answered(record !== null && record.version === key ? record : null);
   },
 
   write: async (record: ReleaseFinishRecord): Promise<PortResult<void>> => {
-    if (!validVersion(record.version)) return failed<void>();
+    if (!validRecordKey(record.version)) return failed<void>();
     const path = releaseFinishRecordPath(home, record.version);
     // Whole or not at all: the rename is atomic within a directory.
     const temp = `${path}.${process.pid}.tmp`;

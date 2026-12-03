@@ -696,6 +696,7 @@ describe('finishRelease against a real remote', () => {
       expect(first).toMatchObject({ v: 1, version: 'v1.2.3', caller: 'person', outcome: 'booked', reason: '', sprintClosed: 's' });
       expect([...(first?.booked as string[])].sort()).toEqual(['alpha', 'beta', 'gamma']);
       expect(Number.isNaN(Date.parse(String(first?.at)))).toBe(false);
+      expect(recordOf(repo, 'pr-9')).toBeNull();
 
       expect((await runVersion(ctx, '1.2.3')).outcome.outcome).toBe('already-released');
       expect(recordOf(repo, 'v1.2.3')).toMatchObject({ outcome: 'already-released', reason: '', booked: [], sprintClosed: null });
@@ -708,6 +709,48 @@ describe('finishRelease against a real remote', () => {
       expect((await runVersion(ctx, '1.2.3')).code).toBe(1);
 
       expect(recordOf(repo, 'v1.2.3')).toMatchObject({ outcome: 'refused', reason: 'default-branch-unfetched' });
+    });
+
+    describe('a PR finish that refuses before it reads a version', () => {
+      const unaskable = (ctx: FinishContext): FinishContext => ({
+        ...ctx,
+        host: { prState: async () => failed() } as unknown as Host,
+      });
+      const unfetched = (ctx: FinishContext, repo: string): FinishContext => {
+        git(repo, 'remote', 'set-url', 'origin', path.join(path.dirname(repo), 'no-such-origin.git'));
+        return ctx;
+      };
+      const unread = (ctx: FinishContext): FinishContext => ({
+        ...ctx,
+        refs: { ...ctx.refs, showFile: async () => answered('{"name":"x"}\n') },
+      });
+
+      it.each([
+        ['unaskable', (ctx: FinishContext) => unaskable(ctx)],
+        ['default-branch-unfetched', (ctx: FinishContext, repo: string) => unfetched(ctx, repo)],
+        ['version-unread', (ctx: FinishContext) => unread(ctx)],
+      ] as const)('writes refused and %s under the PR key, and no version record', async (reason, arrange) => {
+        const { repo, ctx } = estate({ tagged: true });
+
+        expect((await run(arrange(ctx, repo))).code).toBe(1);
+
+        expect(recordOf(repo, 'pr-9')).toMatchObject({
+          v: 1, version: 'pr-9', caller: 'person', outcome: 'refused', reason, booked: [], notes: [], sprintClosed: null,
+        });
+        expect(recordOf(repo, 'v1.2.3')).toBeNull();
+      });
+
+      it('keeps the refusal of a PR record whose write fails, and names the failure', async () => {
+        const { repo, ctx } = estate({ tagged: true });
+        const broken = { read: async () => failed(), write: async () => failed<void>() };
+
+        const { code, err } = await run({ ...unaskable(ctx), records: broken });
+
+        expect(code).toBe(1);
+        expect(err).toContain('unaskable');
+        expect(err).toContain('record-unwritten: the outcome of pr-9');
+        expect(recordOf(repo, 'pr-9')).toBeNull();
+      });
     });
 
     it('writes nothing for version-invalid', async () => {

@@ -8,7 +8,7 @@ import { planSlug, type ReleaseChangeset } from '@plot-pm/domain';
 import { releaseFinish, type FinishSprint, type ScopePlan } from '@plot-pm/domain/workflows/release-finish';
 import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord } from '@plot-pm/domain/rules/plan-record-edit';
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
-import { RELEASE_FINISH_RECORD_VERSION } from '@plot-pm/domain/entities/release-finish-record';
+import { prRecordKey, RELEASE_FINISH_RECORD_VERSION } from '@plot-pm/domain/entities/release-finish-record';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
 
 import { releaseFinishRecordIn, stateHomeFor } from '../state-home.js';
@@ -109,28 +109,29 @@ export type FinishOutcome =
  */
 export const finishExitCode = (outcome: FinishOutcome): number => (outcome.outcome === 'refused' ? 1 : 0);
 
+/** What a finish record's write reads from the finish's context. */
+export type FinishRecordContext = Pick<FinishContext, 'repoRoot' | 'caller' | 'records' | 'now'>;
+
 /**
- * Writes the record of one finish's outcome to `.plot/state/release-finish/<version>.json`, replacing any earlier one.
+ * Writes the record of one finish's outcome to `.plot/state/release-finish/<key>.json`, replacing any earlier one.
  *
- * A failed write prints one line through `warn` and does not change the outcome.
+ * A failed or throwing write prints one line through `warn` and does not change the outcome.
  *
- * @param ctx - the finish's context; `records` and `now` are read.
- * @param version - the tag spelling `vN.N.N`.
+ * @param ctx - the finish's context; `repoRoot`, `caller`, `records` and `now` are read.
+ * @param key - the tag spelling `vN.N.N`, or `pr-<n>` for a finish that has no version.
  * @param outcome - the finish's outcome.
  * @param warn - where a failed write is named.
  * @returns `outcome`, unchanged.
  */
-const recordedOutcome = async (
-  ctx: FinishContext,
-  version: string,
+export const recordedOutcome = async (
+  ctx: FinishRecordContext,
+  key: string,
   outcome: FinishOutcome,
   warn: Printer,
 ): Promise<FinishOutcome> => {
-  const records = ctx.records ?? releaseFinishRecordIn(stateHomeFor({ repoRoot: ctx.repoRoot }));
-  const written = await records
-    .write({
+  const write = async () => (ctx.records ?? releaseFinishRecordIn(stateHomeFor({ repoRoot: ctx.repoRoot }))).write({
       v: RELEASE_FINISH_RECORD_VERSION,
-      version,
+      version: key,
       at: (ctx.now ?? (() => new Date()))().toISOString(),
       caller: ctx.caller,
       outcome: outcome.outcome,
@@ -138,9 +139,9 @@ const recordedOutcome = async (
       booked: outcome.outcome === 'booked' ? outcome.booked : [],
       notes: outcome.outcome === 'booked' ? outcome.notes : [],
       sprintClosed: outcome.outcome === 'booked' ? outcome.sprintClosed : null,
-    })
-    .catch(() => ({ ok: false as const }));
-  if (!written.ok) warn(`plot-ask: release-finish: record-unwritten: the outcome of ${version} was not recorded under .plot/state/release-finish/.\n`);
+    });
+  const written = await write().catch(() => ({ ok: false as const }));
+  if (!written.ok) warn(`plot-ask: release-finish: record-unwritten: the outcome of ${key} was not recorded under .plot/state/release-finish/.\n`);
   return outcome;
 };
 
@@ -205,7 +206,7 @@ export const releaseVersionArg = (given: string): string | null =>
  * {@link finishReleaseVersion} does, from the PR's merge commit. Every outcome
  * past the version read is recorded as {@link finishReleaseVersion} records it;
  * `unaskable`, `default-branch-unfetched` and `version-unread` have no version
- * and record nothing.
+ * and are recorded under the PR's key, `.plot/state/release-finish/pr-<n>.json`.
  *
  * @param ctx - the ports, the caller and the wait bound.
  * @param prNumber - the merged release PR.
@@ -227,14 +228,15 @@ const finishReleaseOfPr = async (
   warn: Printer,
 ): Promise<FinishOutcome> => {
   const label = 'release-approve';
+  const prKey = prRecordKey(prNumber);
   const mainBranch = await mainBranchOf(ctx);
   const pr = await ctx.host.prState(prNumber);
   if (!pr.ok || pr.value === null) {
-    return refusedWith(label, warn, 'unaskable', `the host did not answer for PR #${prNumber}; the finish writes nothing.`);
+    return recordedOutcome(ctx, prKey, refusedWith(label, warn, 'unaskable', `the host did not answer for PR #${prNumber}; the finish writes nothing.`), warn);
   }
   const fetched = await ctx.trees.fetch(ctx.repoRoot, mainBranch);
   if (!fetched.ok) {
-    return refusedWith(label, warn, 'default-branch-unfetched', `could not fetch '${mainBranch}' from origin, so the released version is unknown. The finish writes nothing; run it again once the fetch works.`);
+    return recordedOutcome(ctx, prKey, refusedWith(label, warn, 'default-branch-unfetched', `could not fetch '${mainBranch}' from origin, so the released version is unknown. The finish writes nothing; run it again once the fetch works.`), warn);
   }
   const shown = await ctx.refs.showFile(`origin/${mainBranch}`, 'package.json');
   const version = (() => {
@@ -245,7 +247,7 @@ const finishReleaseOfPr = async (
     }
   })();
   if (version === '') {
-    return refusedWith(label, warn, 'version-unread', 'cannot read a version from package.json; the finish writes nothing.');
+    return recordedOutcome(ctx, prKey, refusedWith(label, warn, 'version-unread', 'cannot read a version from package.json; the finish writes nothing.'), warn);
   }
   const tag = version.startsWith('v') ? version : `v${version}`;
   const { tagExists, tagDate } = await awaitTag(ctx, mainBranch, tag, ctx.tagWaitMs);

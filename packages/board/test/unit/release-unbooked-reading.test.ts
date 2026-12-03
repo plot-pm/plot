@@ -13,8 +13,10 @@ import type { BuildBoardOptions } from '../../src/server/board.js';
 import {
   RELEASE_UNBOOKED_READ_MS,
   forgetReleaseUnbooked,
+  releasePrOfTag,
   releaseUnbookedFor,
 } from '../../src/server/release-unbooked-reading.js';
+import { execFileSync } from 'node:child_process';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const live = { beatAt: NOW - 1_000 } as unknown as FleetdHeartbeat;
@@ -108,9 +110,94 @@ describe('releaseUnbookedFor', () => {
       expect(without.lastFinish).toBeNull();
     });
 
+    describe('the release PR\'s record', () => {
+      const prRecord = {
+        v: RELEASE_FINISH_RECORD_VERSION, version: 'pr-3825', at: '2026-11-24T10:30:00.000Z', caller: 'person' as const,
+        outcome: 'refused' as const, reason: 'version-unread', booked: [], notes: [], sprintClosed: null,
+      };
+      const withPrRecord = async (): Promise<{ home: StateHome; records: ReleaseFinishRecordStore }> => {
+        const home = mkdtempSync(path.join(tmpdir(), 'plot-unbooked-finish-')) as StateHome;
+        homes.push(home);
+        const records = releaseFinishRecordFile(home);
+        await records.write(prRecord);
+        return { home, records };
+      };
+      const named = (pr: number | null) => {
+        const asked: string[] = [];
+        return { asked, of: async (version: string) => { asked.push(version); return pr; } };
+      };
+
+      it('shows the PR record of the version\'s release PR where no version record reads', async () => {
+        const { records } = await withPrRecord();
+        const pr = named(3825);
+        const shown = await releaseUnbookedFor(opts(), null, NOW, async () => owed, records, pr.of);
+        expect(shown.lastFinish).toEqual({ at: '2026-11-24T10:30:00.000Z', outcome: 'refused', reason: 'version-unread' });
+        expect(pr.asked).toEqual(['v2.36.0']);
+      });
+
+      it('shows the version record where both exist, and asks for no release PR', async () => {
+        const { records } = await withPrRecord();
+        await records.write({
+          v: RELEASE_FINISH_RECORD_VERSION, version: 'v2.36.0', at: '2026-11-24T11:00:00.000Z', caller: 'person',
+          outcome: 'refused', reason: 'tag-absent', booked: [], notes: [], sprintClosed: null,
+        });
+        const pr = named(3825);
+        const shown = await releaseUnbookedFor(opts(), null, NOW, async () => owed, records, pr.of);
+        expect(shown.lastFinish).toEqual({ at: '2026-11-24T11:00:00.000Z', outcome: 'refused', reason: 'tag-absent' });
+        expect(pr.asked).toEqual([]);
+      });
+
+      it('shows no last finish where the release PR does not read, its reader throws, or another PR is named', async () => {
+        const { records } = await withPrRecord();
+        expect((await releaseUnbookedFor(opts(), null, NOW, async () => owed, records, named(null).of)).lastFinish).toBeNull();
+        forgetReleaseUnbooked();
+        const throwing = async (): Promise<number | null> => { throw new Error('git failed'); };
+        expect((await releaseUnbookedFor(opts(), null, NOW, async () => owed, records, throwing)).lastFinish).toBeNull();
+        forgetReleaseUnbooked();
+        expect((await releaseUnbookedFor(opts(), null, NOW, async () => owed, records, named(3826).of)).lastFinish).toBeNull();
+      });
+
+      it('shows no PR record where the version record\'s read fails', async () => {
+        const { records } = await withPrRecord();
+        const versionFails: ReleaseFinishRecordStore = {
+          read: async (key) => (key === 'v2.36.0' ? failed() : records.read(key)),
+          write: records.write,
+        };
+        const pr = named(3825);
+        expect((await releaseUnbookedFor(opts(), null, NOW, async () => owed, versionFails, pr.of)).lastFinish).toBeNull();
+        expect(pr.asked).toEqual([]);
+      });
+    });
+
     it('reads no record where no release is owed', async () => {
       const { records } = await recorded();
       expect((await releaseUnbookedFor(opts(), null, NOW, async () => 'none', records)).lastFinish).toBeNull();
     });
+  });
+});
+
+describe('releasePrOfTag', () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+  const git = (cwd: string, ...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: 'pipe' });
+
+  it('names the release PR from the subject of the commit a version tag resolves to', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'plot-release-pr-of-tag-'));
+    roots.push(root);
+    git(root, 'init', '-q', '-b', 'main');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'release: 2.36.0');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'Merge pull request #3825 from plot-pm/changeset-release/main');
+    git(root, 'tag', 'v2.36.0');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'Merge pull request #3826 from plot-pm/bug/x');
+    git(root, 'tag', 'v2.37.0');
+    const prOf = releasePrOfTag({ repoRoot: root, scriptsDir: '/s' } as unknown as BuildBoardOptions);
+
+    expect(await prOf('v2.36.0')).toBe(3825);
+    expect(await prOf('v2.37.0')).toBeNull();
+    expect(await prOf('v9.9.9')).toBeNull();
+    expect(await prOf('../x')).toBeNull();
   });
 });

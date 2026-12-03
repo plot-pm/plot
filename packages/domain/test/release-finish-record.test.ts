@@ -8,6 +8,8 @@ import {
   encodeReleaseFinishRecord,
   lastFinishOf,
   RELEASE_FINISH_RECORD_VERSION,
+  prRecordKey,
+  validRecordKey,
   validVersion,
   type ReleaseFinishRecord,
 } from '../src/entities/release-finish-record.js';
@@ -53,6 +55,21 @@ describe('the release-finish record', () => {
     expect(validVersion('2.36.0')).toBe(false);
     expect(validVersion('')).toBe(false);
     expect(validVersion('v2.36.0/../x')).toBe(false);
+  });
+
+  it('accepts vN.N.N and pr-<n> as record keys, and refuses every other text', () => {
+    expect(validRecordKey('v2.36.0')).toBe(true);
+    expect(validRecordKey('pr-3825')).toBe(true);
+    expect(prRecordKey(3825)).toBe('pr-3825');
+    for (const bad of ['pr-../x', 'pr-', 'pr-1e3', 'pr-0', 'pr-012', 'pr--1', 'pr-1/../x', '../x', '']) {
+      expect(validRecordKey(bad)).toBe(false);
+    }
+  });
+
+  it('round-trips a PR record and refuses a key that is neither spelling', () => {
+    const pr = record({ version: 'pr-3825', outcome: 'refused', reason: 'unaskable', booked: [], notes: [], sprintClosed: null });
+    expect(decodeReleaseFinishRecord(encodeReleaseFinishRecord(pr))).toEqual(pr);
+    expect(decodeReleaseFinishRecord(JSON.stringify({ ...pr, version: 'pr-1e3' }))).toBeNull();
   });
 
   it('gives the row the time, outcome and reason, and null for no record', () => {
@@ -115,5 +132,31 @@ describe('the release-finish record file', () => {
     mkdirSync(join(h, '.plot', 'state', 'release-finish'), { recursive: true });
     writeFileSync(releaseFinishRecordPath(h, 'v1.0.0'), encodeReleaseFinishRecord(record()));
     expect(await releaseFinishRecordFile(h).read('v1.0.0')).toEqual({ ok: true, value: null });
+  });
+
+  it('keeps a PR record beside the version record, at .plot/state/release-finish/pr-<n>.json', async () => {
+    const h = home();
+    const store = releaseFinishRecordFile(h);
+    const pr = record({ version: 'pr-3825', outcome: 'refused', reason: 'unaskable', booked: [], notes: [], sprintClosed: null });
+    expect((await store.write(pr)).ok).toBe(true);
+    expect((await store.write(record())).ok).toBe(true);
+    expect(await store.read('pr-3825')).toEqual({ ok: true, value: pr });
+    expect(await store.read('v2.36.0')).toEqual({ ok: true, value: record() });
+    expect(releaseFinishRecordPath(h, 'pr-3825')).toBe(join(h, '.plot', 'state', 'release-finish', 'pr-3825.json'));
+  });
+
+  it('refuses a write and answers null for a PR key that could reach a path', async () => {
+    const store = releaseFinishRecordFile(home());
+    for (const bad of ['pr-../x', 'pr-', 'pr-1e3']) {
+      expect((await store.write(record({ version: bad }))).ok).toBe(false);
+      expect(await store.read(bad)).toEqual({ ok: true, value: null });
+    }
+  });
+
+  it('reads a version record filed under a PR key as no record', async () => {
+    const h = home();
+    mkdirSync(join(h, '.plot', 'state', 'release-finish'), { recursive: true });
+    writeFileSync(releaseFinishRecordPath(h, 'pr-3825'), encodeReleaseFinishRecord(record()));
+    expect(await releaseFinishRecordFile(h).read('pr-3825')).toEqual({ ok: true, value: null });
   });
 });
