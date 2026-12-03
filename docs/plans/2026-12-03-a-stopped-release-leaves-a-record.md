@@ -47,7 +47,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Finish record
 
-- `bug/a-stopped-release-finish-leaves-a-record` — `finishReleaseOfPr` records `unaskable`, `default-branch-unfetched` and `version-unread` under a PR key, `startFinish` records a throw as `finish-threw`, and the unbooked-release row shows the PR record where no version record exists <!-- builds: a PR-keyed release-finish record --> <!-- tests: unit tests that fail before the fix: each of the three early refusals writes a refused record keyed by the PR; a throwing finish writes `finish-threw` with the message; a booked finish writes the version record as today; release-unbooked-reading shows the PR record's reason and prefers a version record -->
+- `bug/a-stopped-release-finish-leaves-a-record` — `finishReleaseOfPr` records `unaskable`, `default-branch-unfetched` and `version-unread` under a PR key, `startFinish` records a throw as `finish-threw`, and the unbooked-release row shows the PR record where no version record exists <!-- builds: a PR-keyed release-finish record --> <!-- tests: unit tests that fail before the fix: each of the three early refusals writes a refused record keyed by the PR; a throwing finish writes `finish-threw` with the message; a booked finish writes the version record as today; release-unbooked-reading shows the PR record's reason and prefers a version record --> → #3863
 
 ### Release run
 
