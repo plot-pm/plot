@@ -45,9 +45,8 @@ import {
 import { HARNESS_LIMIT_LINES } from '@plot-pm/domain/adapters/harness/limit-lines';
 import { promptExit } from '@plot-pm/domain/rules/prompt-exit';
 import { fragmentStrictMcp } from '@plot-pm/domain/rules/fragment-strict-mcp';
-import { backgroundGateEnv } from '@plot-pm/domain/rules/agent-run-env';
+import { promptEnvOf } from '@plot-pm/domain/rules/prompt-env';
 import { sliceBaseRef } from '@plot-pm/domain/rules/slice-base';
-import { spawnContractEnv } from '@plot-pm/domain/rules/spawn-contract';
 import { restartAnswer, type LoopRestartReadings } from '@plot-pm/domain/rules/loop-restart';
 import { DEFAULT_SLICE_MAX_RUNS } from '@plot-pm/domain/rules/run-limit';
 import { DEFAULT_AGENT_CONTEXT_WINDOW, DEFAULT_AGENT_MAX_TURNS, agentRunSettings } from '@plot-pm/domain/rules/agent-models';
@@ -1787,18 +1786,21 @@ const runPrompt = async (
     return { ended: 'exit', status: 1, exit: { answer: 'unstarted' }, permissionDenials: 'unanswerable', finalText: '', handBack: null, sessionId: handle };
   }
   const spoken = await deps.idle.transcript.spoken(worktree, handle);
+  // THE SETTINGS FILE, OR THE VARIABLE UNSET: an inherited value must not
+  // reach a prompt this loop resolved no settings file for.
+  const settings = deps.agentSettings ?? '';
   const env: Record<string, string> = {
-    PLOT_BRANCH: manifest.branch,
-    PLOT_WORKTREE: worktree,
-    PLOT_SESSION_FLAG: spoken.ok && spoken.value === true ? '--resume' : '--session-id',
-    PLOT_SESSION_ID: handle,
-    PLOT_CORRECTION_FILE: join(worktree, 'PLOT-CORRECTION.md'),
-    // THE ANSWER NAMES ITS OWN ENTRY: `PLOT-CORRECTION.md` only grows, so the
-    // prompt names the heading a person's answer sits under; empty otherwise.
-    PLOT_CONTINUATION_HEADING: resume !== null && resume.continuation ? continuationHeading(resume.text) : '',
-    ...(deps.scriptDir ? { PLOT_SCRIPT_DIR: deps.scriptDir } : {}),
-    ...backgroundGateEnv(),
-    ...spawnContractEnv(),
+    ...promptEnvOf({
+      branch: manifest.branch,
+      worktree,
+      session: { flag: spoken.ok && spoken.value === true ? '--resume' : '--session-id', id: handle },
+      correctionFile: join(worktree, 'PLOT-CORRECTION.md'),
+      // THE ANSWER NAMES ITS OWN ENTRY: `PLOT-CORRECTION.md` only grows, so the
+      // prompt names the heading a person's answer sits under; empty otherwise.
+      continuationHeading: resume !== null && resume.continuation ? continuationHeading(resume.text) : '',
+      scriptDir: deps.scriptDir ?? '',
+      agentSettings: settings,
+    }),
   };
 
   // A FRESH OUTPUT FILE PER PROMPT, as the shell's `rm -f` before each run: the
@@ -1824,11 +1826,6 @@ const runPrompt = async (
     const ahead = deps.ports.refs.countAheadSync(manifest.branch);
     return held.afterWait && ahead.ok ? Math.max(0, ahead.value - held.aheadAtWait) : 0;
   };
-
-  // THE SETTINGS FILE, OR THE VARIABLE UNSET: an inherited value must not
-  // reach a prompt this loop resolved no settings file for.
-  const settings = deps.agentSettings ?? '';
-  if (settings !== '') env.PLOT_AGENT_SETTINGS = settings;
 
   if (sdk !== undefined) {
     const request: AgentRunRequest = {
