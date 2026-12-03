@@ -1,6 +1,6 @@
 # From install to the first autonomous run
 
-This guide lists every step from the plugin install to the first autonomous run, in the order a person performs them. Each step has a `Do:` line with the command or the settings page, and a `Check:` line that shows the step worked. The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket is covered only by [the Bitbucket section](#a-bitbucket-code-repository), which nobody has run on Bitbucket yet. Jira is out of scope, and Jenkins is covered only as that section's `CI` source. [Which stacks Plot drives](../README.md#which-stacks-plot-drives) names what Plot supports there. Windows, WSL and Cursor are out of scope. The guide is not yet run end to end by a second person: each blockquote that starts with "Open question:" marks a step that a second operator still has to prove.
+This guide lists every step from the plugin install to the first autonomous run, in the order a person performs them. Each step has a `Do:` line with the command or the settings page, and a `Check:` line that shows the step worked. The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket is covered only by [the Bitbucket section](#a-bitbucket-code-repository), which one person ran on Bitbucket on 2026-12-03, from install to one merged slice pull request. Jira is out of scope, and Jenkins is covered only as that section's `CI` source. [Which stacks Plot drives](../README.md#which-stacks-plot-drives) names what Plot supports there. Windows, WSL and Cursor are out of scope. The guide is not yet run end to end by a second person: each blockquote that starts with "Open question:" marks a step that a second operator still has to prove.
 
 > Open question: How long does the path take from install to the first autonomous run? [docs/fleet-user-test.md](fleet-user-test.md) budgets 60 to 90 minutes for a guided first fleet run on a project that has the prerequisites, and level 4 adds the Apps, the ruleset and the passkey. (`question-path-duration`)
 
@@ -245,7 +245,7 @@ Level 3 ends here. The fleet works, and a person reviews and merges every pull r
 
 ## A Bitbucket code repository
 
-Nobody has run this section on Bitbucket yet: each `Open question:` blockquote in it marks a step that the first person's run still has to prove. It covers a Bitbucket-hosted code repository whose plans live in the same repository. Do steps 1 to 6 as written, step 6's cost and risk included where the agents run through `Worker command`. Then follow this section in place of steps 7 to 14, which name GitHub Apps, a GitHub ruleset and GitHub statuses. Step 7's `/plot-fleet --once` and `/plot-fleet --status` start and read the fleet here too, after the credentials below are set.
+One person ran this section on Bitbucket on 2026-12-03, from install to one merged slice pull request: the fleet built the slice, and a person wrote its brief, reviewed the pull request and merged it. Each `Open question:` blockquote in it marks a step that the run did not reach. It covers a Bitbucket-hosted code repository whose plans live in the same repository. Do steps 1 to 6 as written, step 6's cost and risk included where the agents run through `Worker command`. Then follow this section in place of steps 7 to 14, which name GitHub Apps, a GitHub ruleset and GitHub statuses. Step 7's `/plot-fleet --once` and `/plot-fleet --status` start and read the fleet here too, after the credentials below are set.
 
 ### Credentials
 
@@ -256,7 +256,7 @@ Do: set two credentials, in the environment fleetd starts with or in the main ch
 
 Check: the fleetd log's `host reads:` line names no missing credential. The run records which credential it used and the spend per hour.
 
-> Open question: Does the fleet's spend stay under the 800 requests an hour of one user's API token once the read credential is set? (`question-bitbucket-read-spend`)
+One fleet with one agent spent at most 182 Bitbucket requests in a rolling hour on 2026-12-03, against the 800 ceiling. The person's own `bb` calls spend from the same ceiling when the read credential is their own token. `~/.plot/state/budget.tsv` holds the spend.
 
 ### The `CI` key
 
@@ -266,7 +266,11 @@ Do: declare `CI: jenkins` only where a Jenkins instance is configured for this r
 
 Check: a pull request whose CI finished reads `green` or `failing` on the board, not `checks unknown`.
 
-> Open question: Do the board's pull request rows read the checks that the repository's CI reports, from Jenkins or from the build statuses? (`question-bitbucket-checks-reading`)
+With `CI: jenkins`, the head commit's sha read runs `jen api`, which `jen` 0.5.0 has and 0.4.0 does not. With 0.4.0 every row reads `checks unknown`, and the build statuses do not decide, because Jenkins answered the build map. fleetd reads the Jenkins credential from `JEN_TOKEN` or from the files under `~/.config/jen/`, and not from the macOS keychain where `jen` stores it by default. The `Jenkins instance` key names one job. Where the default branch builds in another job, fleetd logs `default-branch read skipped — CI did not answer` on every pass, and no default-branch hold applies.
+
+Do: with `CI: jenkins`, install `jen` 0.5.0 or later, and give fleetd the Jenkins credential through `JEN_TOKEN` or as files under `~/.config/jen/` with mode 600.
+
+Check: `plot-host.sh pr-state <number> --with-checks` answers `"checks":"green"` or `"checks":"failing"` for a pull request whose CI finished.
 
 ### The `State branch` key
 

@@ -87,7 +87,7 @@ test('the tiers link the page that defines them, and the guide holds no tier tab
 test('the first paragraph names the scope and the status of the guide', () => {
   const first = prose.slice(headings[0].at).split('\n\n')[1];
   assert.match(first, /not yet run end to end by a second person/);
-  assert.match(first, /Bitbucket is covered only by \[[^\]]+\]\(#a-bitbucket-code-repository\), which nobody has run on Bitbucket yet/);
+  assert.match(first, /Bitbucket is covered only by \[[^\]]+\]\(#a-bitbucket-code-repository\), which one person ran on Bitbucket on 2026-12-03, from install to one merged slice pull request/);
   assert.match(first, /Jira is out of scope/);
   assert.match(first, /\]\(\.\.\/README\.md#which-stacks-plot-drives\)/);
   assert.match(first, /Windows, WSL and Cursor are out of scope/);
@@ -334,9 +334,9 @@ const bitbucket = (() => {
   return prose.slice(at.at, next ? next.at : prose.length);
 })();
 
-test('the Bitbucket section states in its first line that it is unrun, and is no numbered step', () => {
+test('the Bitbucket section states in its first line when one person ran it, and is no numbered step', () => {
   const firstLine = bitbucket.split('\n\n')[1];
-  assert.match(firstLine, /^Nobody has run this section on Bitbucket yet/);
+  assert.match(firstLine, /^One person ran this section on Bitbucket on 2026-12-03, from install to one merged slice pull request/);
   assert.match(bitbucket, /in place of steps 7 to 14/);
   assert.doesNotMatch(bitbucket, /^\d+\. \*\*/m, 'the Bitbucket section holds a numbered step; the guide keeps fourteen');
   assert.doesNotMatch(bitbucket, /tested on Bitbucket/i);
