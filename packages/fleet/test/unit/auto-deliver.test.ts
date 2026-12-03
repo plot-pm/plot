@@ -1303,6 +1303,52 @@ describe('runAutoDeliverPass — a claim-only slice is held, not delivered', () 
   });
 });
 
+describe('runAutoDeliverPass — the hold log line names what happens next', () => {
+  const pass = async (ports: ReturnType<typeof workPorts>, heldLogged: Set<string>, logs: string[]) => {
+    const { opts } = fixture('');
+    const fake = fakeScripts();
+    const log = console.log;
+    console.log = (...args: unknown[]) => void logs.push(args.join(' '));
+    try {
+      await runAutoDeliverPass({ ...opts, scripts: fake.scripts, hostAdapter: ports.host, refs: ports.refs }, finished(), Date.now(), heldLogged, new Map());
+    } finally {
+      console.log = log;
+    }
+  };
+  const held = (logs: string[]) => logs.filter((l) => l.includes('holding ship-it'));
+
+  it('tells an unknown hold that the next pass asks again', async () => {
+    const logs: string[] = [];
+    await pass(workPorts('fail'), new Set(), logs);
+    expect(held(logs)).toEqual(['auto-deliver: holding ship-it (unknown) — the host did not answer; the next pass asks again']);
+  });
+
+  it('sends a claim-only hold to a person', async () => {
+    const logs: string[] = [];
+    await pass(workPorts([]), new Set(), logs);
+    expect(held(logs)).toEqual(['auto-deliver: holding ship-it (claim-only feature/a) — needs a person to deliver it']);
+  });
+
+  it('logs again when the hold of a slug moves from unknown to claim-only', async () => {
+    const heldLogged = new Set<string>();
+    const logs: string[] = [];
+    await pass(workPorts('fail'), heldLogged, logs);
+    await pass(workPorts([]), heldLogged, logs);
+    expect(held(logs)).toEqual([
+      'auto-deliver: holding ship-it (unknown) — the host did not answer; the next pass asks again',
+      'auto-deliver: holding ship-it (claim-only feature/a) — needs a person to deliver it',
+    ]);
+  });
+
+  it('logs the same hold once across two passes', async () => {
+    const heldLogged = new Set<string>();
+    const logs: string[] = [];
+    await pass(workPorts('fail'), heldLogged, logs);
+    await pass(workPorts('fail'), heldLogged, logs);
+    expect(held(logs)).toHaveLength(1);
+  });
+});
+
 describe('runAutoDeliverPass — a commit-named slice carries its work', () => {
   const FILE = '2026-08-27-ship-it.md';
 
