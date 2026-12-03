@@ -1293,6 +1293,99 @@ describe('probeBeforeStarting — a refused write never reaches startAgents', ()
     expect(proceed).toBe(true);
   });
 
+  describe('the memo — one probe per command and prompt file, then a backoff', () => {
+    const MIN = 60_000;
+    /** A memory over a fixed hash per file and a settable clock. */
+    const memoryOf = (hashes: Record<string, string>, clock: { now: number }) => ({
+      memo: new Map(),
+      hashOf: async (file: string) => hashes[file],
+      now: () => clock.now,
+    });
+
+    it('runs one probe over two ticks after a no, and the second tick still refuses', async () => {
+      const asked: string[] = [];
+      const warned: string[] = [];
+      const clock = { now: Date.UTC(2026, 11, 4, 10, 0, 0) };
+      const memory = memoryOf({ '/repo/.plot/worker-prompt.sh': 'h1' }, clock);
+      const probe = probeAnswering({ ok: true, value: 'no' }, asked);
+      const first = await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', (s) => warned.push(s), promptsOf, memory);
+      clock.now += MIN;
+      const second = await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', (s) => warned.push(s), promptsOf, memory);
+      expect([first, second]).toEqual([false, false]);
+      expect(asked).toHaveLength(1);
+      expect(warned).toHaveLength(2);
+      expect(warned[1]).toMatch(/refused every write/);
+      expect(warned[1]).toContain('in 4 min');
+    });
+
+    it('probes again once the backoff has passed', async () => {
+      const asked: string[] = [];
+      const clock = { now: 0 };
+      const memory = memoryOf({ '/repo/.plot/worker-prompt.sh': 'h1' }, clock);
+      const probe = probeAnswering({ ok: true, value: 'no' }, asked);
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      clock.now = 5 * MIN;
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      expect(asked).toHaveLength(2);
+    });
+
+    it('runs one probe over two ticks after an unanswerable, and both proceed', async () => {
+      const asked: string[] = [];
+      const clock = { now: 0 };
+      const memory = memoryOf({ '/repo/.plot/worker-prompt.sh': 'h1' }, clock);
+      const probe = probeAnswering({ ok: false, why: 'unaskable' }, asked);
+      const first = await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      clock.now += MIN;
+      const second = await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      expect([first, second]).toEqual([true, true]);
+      expect(asked).toHaveLength(1);
+    });
+
+    it('probes again at once when the prompt file is edited between two ticks', async () => {
+      const asked: string[] = [];
+      const hashes = { '/repo/.plot/worker-prompt.sh': 'h1' };
+      const memory = memoryOf(hashes, { now: 0 });
+      const probe = probeAnswering({ ok: true, value: 'no' }, asked);
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      hashes['/repo/.plot/worker-prompt.sh'] = 'h2';
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      expect(asked).toHaveLength(2);
+    });
+
+    it('probes again at once when the Worker command changes between two ticks', async () => {
+      const asked: string[] = [];
+      const memory = memoryOf({ '/repo/.plot/worker-prompt.sh': 'h1' }, { now: 0 });
+      const probe = probeAnswering({ ok: true, value: 'no' }, asked);
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p --model opus', () => {}, promptsOf, memory);
+      expect(asked).toEqual(['claude -p', 'claude -p --model opus']);
+    });
+
+    it('probes every tick where the prompt file cannot be read', async () => {
+      const asked: string[] = [];
+      const memory = memoryOf({}, { now: 0 });
+      const probe = probeAnswering({ ok: true, value: 'no' }, asked);
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      await probeBeforeStarting(withStarts(1), probe, async () => 'claude -p', () => {}, promptsOf, memory);
+      expect(asked).toHaveLength(2);
+    });
+
+    it('names the next probe time and that editing the prompt file probes at once', async () => {
+      const warned: string[] = [];
+      const memory = memoryOf({ '/repo/.plot/worker-prompt.sh': 'h1' }, { now: Date.UTC(2026, 11, 4, 10, 0, 0) });
+      await probeBeforeStarting(
+        withStarts(1),
+        probeAnswering({ ok: true, value: 'no' }),
+        async () => 'claude -p',
+        (s) => warned.push(s),
+        promptsOf,
+        memory,
+      );
+      expect(warned.join('')).toContain('The next probe runs at 2026-12-04T10:05:00.000Z (in 5 min)');
+      expect(warned.join('')).toContain('editing the prompt file probes at once');
+    });
+  });
+
   describe('the prompt each start sources', () => {
     /** A tick whose hand-over starts the given writes. */
     const startingWrites = (writes: { branch: string; worktree: string }[]): TickReport => {
