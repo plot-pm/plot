@@ -71,7 +71,7 @@ Bitbucket run (each answer comes from the person's run in slice `docs/bitbucket-
 
 ### Run
 
-- `docs/bitbucket-person-run` — a person runs the guide in the measured case from install to one merged slice pull request, and this plan's Notes hold the dated record: each step passed, failed or not run with its reason, the merged pull request, and the spend per hour <!-- waits: docs/adoption-guide-bitbucket-code-repository --> <!-- builds: the dated Bitbucket run record --> <!-- tests: the Notes hold the record; the guide's open-question count matches -->
+- `docs/bitbucket-person-run` — a person runs the guide in the measured case from install to one merged slice pull request, and this plan's Notes hold the dated record: each step passed, failed or not run with its reason, the merged pull request, and the spend per hour <!-- waits: docs/adoption-guide-bitbucket-code-repository --> <!-- builds: the dated Bitbucket run record --> <!-- tests: the Notes hold the record; the guide's open-question count matches --> → #3857
 
 ### Fixes
 
