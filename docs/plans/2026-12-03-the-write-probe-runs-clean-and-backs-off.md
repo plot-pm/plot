@@ -49,7 +49,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Backoff
 
-- `bug/fleetd-backs-off-a-refused-write-probe` — fleetd reuses a probe answer per prompt file by content hash, with a doubling backoff from 5 minutes to 6 hours after `no` or `unanswerable`, and the warning names the next probe <!-- builds: writeProbeReusable, the probe reuse rule --> <!-- tests: domain tests for the reuse rule: yes is reused until the hash changes; no is reused inside the backoff and not after it; the backoff doubles and stops at the bound; a changed hash ends the backoff; a fleetd test: two ticks with a start after a no run one probe -->
+- `bug/fleetd-backs-off-a-refused-write-probe` — fleetd reuses a probe answer per prompt file by content hash, with a doubling backoff from 5 minutes to 6 hours after `no` or `unanswerable`, and the warning names the next probe <!-- builds: writeProbeReusable, the probe reuse rule --> <!-- tests: domain tests for the reuse rule: yes is reused until the hash changes; no is reused inside the backoff and not after it; the backoff doubles and stops at the bound; a changed hash ends the backoff; a fleetd test: two ticks with a start after a no run one probe --> → #3866
 
 ## Notes
 
