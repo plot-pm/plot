@@ -104,6 +104,21 @@ describe('a process reports its exit code rather than throwing', () => {
   });
 });
 
+describe('a process environment', () => {
+  it('merges env over the current process environment by default', async () => {
+    const run = await runProcess(process.execPath, ['-e', 'process.stdout.write(String(process.env.PATH !== undefined) + process.env.PLOT_X)'], { env: { PLOT_X: 'y' } });
+    expect(run.stdout).toBe('truey');
+  });
+
+  it('runs with env alone where inheritEnv is false', async () => {
+    const run = await runProcess(process.execPath, ['-e', 'process.stdout.write(JSON.stringify(Object.keys(process.env).sort()))'], {
+      env: { PLOT_X: 'y' },
+      inheritEnv: false,
+    });
+    expect(JSON.parse(run.stdout).filter((k: string) => !k.startsWith('__CF'))).toEqual(['PLOT_X']);
+  });
+});
+
 describe('the parsers read what the scripts print', () => {
   it('reads one JSON document', () => {
     expect(asJson<{ a: number }>('{"a":1}')).toEqual({ a: 1 });

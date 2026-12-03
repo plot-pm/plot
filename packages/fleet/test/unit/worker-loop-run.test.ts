@@ -673,6 +673,27 @@ describe('runWorkerLoop — a prompt', () => {
     expect(without.runs[0].args.slice(0, 4)).toEqual(['-u', 'PLOT_REPO_ROOT', '-u', 'PLOT_AGENT_SETTINGS']);
   });
 
+  it('runs the prompt with exactly the environment it gave before promptEnvOf (#2778)', async () => {
+    const r = rig(ASSIGNED, [{ during: () => fs.writeFileSync(path.join(r.wt, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: q\n') }], {
+      agentSettings: '/repo/.plot/agent-settings.json',
+    });
+    r.deps = { ...r.deps, scriptDir: '/opt/plot/skills/plot/scripts' };
+    await runWorkerLoop(r.deps);
+    expect(r.runs[0].env).toEqual({
+      PLOT_BRANCH: BRANCH,
+      PLOT_WORKTREE: r.wt,
+      PLOT_SESSION_FLAG: '--session-id',
+      PLOT_SESSION_ID: '',
+      PLOT_CORRECTION_FILE: path.join(r.wt, 'PLOT-CORRECTION.md'),
+      PLOT_CONTINUATION_HEADING: '',
+      PLOT_SCRIPT_DIR: '/opt/plot/skills/plot/scripts',
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+      PLOT_BACKGROUND_DENY: 'Monitor,ScheduleWakeup,CronCreate,TaskStop,ListAgents',
+      PLOT_SPAWN_CONTRACT: '5',
+      PLOT_AGENT_SETTINGS: '/repo/.plot/agent-settings.json',
+    });
+  });
+
   it('reads a run killed by a signal the bound did not send (status null) as 124', async () => {
     const r = rig(ASSIGNED, []);
     r.deps = {

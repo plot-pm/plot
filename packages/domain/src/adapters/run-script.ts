@@ -29,8 +29,10 @@ export interface ScriptRun {
 export interface RunOptions {
   /** The directory to run in; the process's own when omitted. */
   cwd?: string;
-  /** Extra environment on top of the current process's. */
+  /** Extra environment on top of the current process's; with `inheritEnv: false`, the whole environment. */
   env?: Readonly<Record<string, string>>;
+  /** `false` runs the process with `env` alone and nothing of the current process's; defaults to `true`. */
+  inheritEnv?: boolean;
   /** How long to wait before killing it, in milliseconds. */
   timeoutMs?: number;
   /** How much stdout to keep, in bytes. */
@@ -45,6 +47,10 @@ export interface RunOptions {
    */
   stdin?: string;
 }
+
+/** The environment a run receives: `env` over the current process's, or `env` alone where `inheritEnv` is `false`. */
+const envOf = (options: RunOptions): NodeJS.ProcessEnv =>
+  options.inheritEnv === false ? { ...options.env } : options.env ? { ...process.env, ...options.env } : process.env;
 
 /** Ten megabytes: the fleet scan's JSON over a large estate exceeds the default. */
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
@@ -123,7 +129,7 @@ export const runProcess = (
     // this process's group and a timeout could signal only `bash`.
     const child = spawn(command, [...args], {
       cwd: options.cwd,
-      env: options.env ? { ...process.env, ...options.env } : process.env,
+      env: envOf(options),
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -187,7 +193,7 @@ export const runProcessSync = (
   try {
     const stdout = execFileSync(command, [...args], {
       cwd: options.cwd,
-      env: options.env ? { ...process.env, ...options.env } : process.env,
+      env: envOf(options),
       timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
       encoding: 'utf8',
@@ -249,7 +255,7 @@ export const runBytes = (
       [...args],
       {
         cwd: options.cwd,
-        env: options.env ? { ...process.env, ...options.env } : process.env,
+        env: envOf(options),
         timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
         encoding: 'buffer',
