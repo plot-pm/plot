@@ -124,3 +124,22 @@ export const bitbucketReplayClient = (base: string): { api: BitbucketApi; cleanu
   });
   return { api, cleanup: () => rmSync(home, { recursive: true, force: true }) };
 };
+
+/**
+ * Reads the destination branch each recorded page names, by PR number.
+ *
+ * @param exchanges - the recorded exchanges.
+ * @returns the PR numbers whose page names a non-empty destination branch, mapped to that branch.
+ */
+export const recordedBases = (exchanges: readonly BitbucketExchange[]): ReadonlyMap<number, string> => {
+  const bases = new Map<number, string>();
+  for (const { response } of exchanges) {
+    const values = (response as { values?: unknown } | null)?.values;
+    if (!Array.isArray(values)) continue;
+    for (const value of values as { id?: unknown; destination?: { branch?: { name?: unknown } | null } | null }[]) {
+      const name = value.destination?.branch?.name;
+      if (typeof value.id === 'number' && typeof name === 'string' && name !== '') bases.set(value.id, name);
+    }
+  }
+  return bases;
+};
