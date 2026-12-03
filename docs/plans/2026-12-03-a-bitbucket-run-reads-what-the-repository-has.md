@@ -51,7 +51,7 @@ On 2026-12-03 Ralph Bänziger ran the Bitbucket run sheet in a Bitbucket code re
 
 ### Changesets
 
-- `bug/a-repository-without-changesets-owes-none` — with no `.changeset/config.json` on the default branch, `agentFinding` reports no `owes a gate`, the supervisor runs no `changesetGate`, and the board's `openGateOf` names no gate <!-- builds: the uses-changesets reading --> <!-- tests: domain tests that fail before the fix: a PR branch with no changeset in a repository without config.json yields no finding; the same branch with config.json still yields owes a gate; gateFailures without the changeset gate passes a desk with no changeset -->
+- `bug/a-repository-without-changesets-owes-none` — with no `.changeset/config.json` on the default branch, `agentFinding` reports no `owes a gate`, the supervisor runs no `changesetGate`, and the board's `openGateOf` names no gate <!-- builds: the uses-changesets reading --> <!-- tests: domain tests that fail before the fix: a PR branch with no changeset in a repository without config.json yields no finding; the same branch with config.json still yields owes a gate; gateFailures without the changeset gate passes a desk with no changeset --> → #3865
 
 ### Guide
 
