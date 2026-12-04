@@ -16,6 +16,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `docs/the-bitbucket-guide-names-its-keys`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-stopped-fleet-reads-as-stopped`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-merged-slice-offers-no-restart`
+- **Started:** 2026-12-04, Jan Wloka, `bug/the-bitbucket-run-messages-name-the-repair`
 
 ## Changelog
 
