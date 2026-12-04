@@ -7,6 +7,8 @@ import { openCatalogue, type Catalogue } from '../catalogue/index.js';
  * once per window, and polls as before when no event ever arrives.
  */
 const POLL_MS = 30_000;
+/** How far ahead of the page's own time `pauseAt` stops the clock; well inside the 2 s welcome window. */
+const PAUSE_STEP_MS = 10;
 
 /** Replaces `EventSource` with one the test drives through `window.__emit`. */
 const FAKE_EVENT_SOURCE = `
@@ -40,6 +42,9 @@ describe('the page hears the channel', () => {
     // Reload so the fake and the fake clock are in place before the page's own scripts run.
     await page.reload();
     await page.waitForLoadState('networkidle');
+    // Pause so only `runFor` moves page time: a running clock drifts the throttle window under load.
+    // The clock belongs to the context, so a second page of the same context is paused as well.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + PAUSE_STEP_MS);
     return { page, boardRequests: () => count };
   };
 
@@ -56,16 +61,16 @@ describe('the page hears the channel', () => {
         ),
       );
       await page.clock.runFor(2_500);
-      expect(boardRequests()).toBe(before);
+      await expect.poll(boardRequests, { message: 'first welcome refetches nothing' }).toBe(before);
       for (let i = 0; i < 5; i += 1) await emit(page);
-      await expect.poll(boardRequests).toBe(before + 1);
+      await expect.poll(boardRequests, { message: 'burst refetches once' }).toBe(before + 1);
       // Past the window: the dropped events owe exactly one trailing refetch.
       await page.clock.runFor(2_500);
-      await expect.poll(boardRequests).toBe(before + 2);
+      await expect.poll(boardRequests, { message: 'trailing refetch at window end' }).toBe(before + 2);
       await page.clock.runFor(2_500);
-      expect(boardRequests()).toBe(before + 2);
+      await expect.poll(boardRequests, { message: 'quiet window refetches nothing' }).toBe(before + 2);
       await emit(page);
-      await expect.poll(boardRequests).toBe(before + 3);
+      await expect.poll(boardRequests, { message: 'later event refetches once' }).toBe(before + 3);
     } finally {
       await page.close();
     }
@@ -91,14 +96,14 @@ describe('the page hears the channel', () => {
       // The follower opened no stream and still refetches on the leader's event.
       const before = followerRequests();
       await emit(leader);
-      await expect.poll(followerRequests).toBe(before + 1);
+      await expect.poll(followerRequests, { message: 'follower refetches on relayed event' }).toBe(before + 1);
       // Closing the leader hands the stream to the follower, which opens its own.
       await leader.close();
-      await expect.poll(() => opened(follower)).toBe(1);
+      await expect.poll(() => opened(follower), { message: 'follower opens its own stream' }).toBe(1);
       await emit(follower);
       // The handover event may fall inside the window the relayed event opened.
       await follower.clock.runFor(2_500);
-      await expect.poll(followerRequests).toBe(before + 2);
+      await expect.poll(followerRequests, { message: 'follower refetches on its own event' }).toBe(before + 2);
     } finally {
       if (!second.isClosed()) await second.close();
       if (!page.isClosed()) await page.close();
@@ -110,9 +115,9 @@ describe('the page hears the channel', () => {
     try {
       const before = boardRequests();
       await page.clock.runFor(POLL_MS - 1_000);
-      expect(boardRequests()).toBe(before);
+      await expect.poll(boardRequests, { message: 'no poll before 30 s' }).toBe(before);
       await page.clock.runFor(1_500);
-      await expect.poll(boardRequests).toBe(before + 1);
+      await expect.poll(boardRequests, { message: 'poll at 30 s' }).toBe(before + 1);
     } finally {
       await page.close();
     }
@@ -124,7 +129,7 @@ describe('the page hears the channel', () => {
       const before = boardRequests();
       await page.evaluate(() => (window as unknown as { __fail(): void }).__fail());
       await page.clock.runFor(POLL_MS + 500);
-      await expect.poll(boardRequests).toBe(before + 1);
+      await expect.poll(boardRequests, { message: 'poll continues after stream error' }).toBe(before + 1);
       expect(await page.locator('article').count()).toBeGreaterThan(0);
       expect(await page.locator('[data-unreachable-overlay]').count()).toBe(0);
     } finally {
