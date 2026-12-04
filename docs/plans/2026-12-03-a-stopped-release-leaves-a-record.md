@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:**
 - **Issue:** #3853, #2873, #2890, #2593
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-03, Jan Wloka, `bug/a-stopped-release-finish-leaves-a-record`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-board-restart-frees-a-plan-release`
 - **Started:** 2026-12-04, Jan Wloka, `docs/the-release-skills-name-what-the-code-says`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
