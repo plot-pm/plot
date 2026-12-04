@@ -7,6 +7,7 @@ import { unsprintedPlans } from './release-plan-rows.js';
 import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
 import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.js';
 import type { BarSegment, SprintCardSprint } from './sprint-card.js';
+import type { ReleaseUnbooked, ReleaseUnbookedAnswer } from './release-unbooked.js';
 
 /** The sprint fields a release card reads. */
 export type ReleaseCardSprint = Pick<SprintCardSprint, 'slug' | 'release' | 'ownerHandle' | 'members'>;
@@ -29,6 +30,30 @@ export interface ReleaseCarried {
   readonly approved: readonly string[];
   /** The counted slices per plan key, `undefined` where a plan's merge answer is unread. */
   readonly slicesByPlan: ReadonlyMap<string, readonly CountedSlice[] | undefined>;
+}
+
+/** One `v<semver>` release tag merged into the default branch, and the date of its commit as `YYYY-MM-DD`. */
+export interface ReleaseTag {
+  readonly tag: string;
+  readonly date: string;
+}
+
+/** The release tags as read; an empty list where none exists, `'unaskable'` where the read failed. */
+export type ReleaseTagsReading = readonly ReleaseTag[] | 'unaskable';
+
+/** What a card reads to tell a released version: the release tags and `releaseUnbooked`'s answer. */
+export interface ReleaseCardTagReadings {
+  readonly tags: ReleaseTagsReading;
+  /** `undefined` where the payload carried no answer. */
+  readonly unbooked: ReleaseUnbookedAnswer | undefined;
+}
+
+/** A card whose version a tag released: the tag, its date, and the booking it still owes. */
+export interface ReleaseCardReleased {
+  readonly tag: string;
+  readonly date: string;
+  /** The `releaseUnbooked` answer that Book as Released finishes, where it names plans for this tag; `null` otherwise. */
+  readonly book: ReleaseUnbooked | null;
 }
 
 /** `targeted`: Active sprints name the release. `untargeted`: a release row no sprint names. `none`: neither exists. */
@@ -61,15 +86,34 @@ export interface ReleaseCardView {
   readonly people: number;
   /** `1 person`, `2 people`; `''` for a card no sprint names. */
   readonly peopleText: string;
-  /** `release PR #300 open`, `planned · no release PR yet`, or `''` for `none`. */
+  /** `release PR #300 open`, `planned · no release PR yet`, `released v1.2.0 · 2026-12-03`, or `''` for `none`. */
   readonly stateText: string;
   /** The work item id of the bound release row, `null` where none binds. */
   readonly rowId: string | null;
-  /** Why the Approve button is disabled before any PR reading, `''` where a row binds. */
+  /** Why the Approve button is disabled before any PR reading, `''` where a row binds or a tag released the version. */
   readonly unboundReason: string;
+  /** The tag that released the version where no row binds; `null` otherwise. A released card offers no approval. */
+  readonly released: ReleaseCardReleased | null;
 }
 
 const bare = (version: string): string => normalizeVersion(version).replace(/^v/, '');
+
+/**
+ * The release state of a card no row binds.
+ *
+ * @param version - the card's version without its `v`.
+ * @param readings - the tag reading and `releaseUnbooked`'s answer.
+ * @returns the tag that carries the version through `normalizeVersion`, its date, and the booking where
+ *   `releaseUnbooked` names plans for it; `null` where the tag read failed or no tag carries the version.
+ */
+export const releasedCard = (version: string, readings: ReleaseCardTagReadings): ReleaseCardReleased | null => {
+  if (readings.tags === 'unaskable' || version === '') return null;
+  const tag = readings.tags.find((t) => bare(t.tag) === version);
+  if (tag === undefined) return null;
+  const owed = readings.unbooked;
+  const book = typeof owed === 'object' && bare(owed.version) === version && owed.plans.length > 0 ? owed : null;
+  return { tag: normalizeVersion(tag.tag), date: tag.date, book };
+};
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -120,6 +164,8 @@ export const peopleOf = (handles: readonly string[], directory: PersonDirectory)
  * @param readings - the work items and agents as measured, in Mine mode `all`.
  * @param input - the `Auto-review` key and the `Correction budget`.
  * @param carried - the Release delivery section's plans and counted slices; absent reads as none.
+ * @param tagged - the release tags and `releaseUnbooked`'s answer; absent reads the tags as unaskable. A
+ *   targeted card no row binds whose version a tag carries reads `released` (`releasedCard`); a bound row wins.
  */
 export const releaseCards = (
   sprints: readonly ReleaseCardSprint[],
@@ -129,6 +175,7 @@ export const releaseCards = (
   readings: DeliveryReadings,
   input: DeliveryInput,
   carried: ReleaseCarried = { approved: [], slicesByPlan: new Map() },
+  tagged: ReleaseCardTagReadings = { tags: 'unaskable', unbooked: undefined },
 ): ReleaseCardView[] => {
   const targets: { version: string; sprints: ReleaseCardSprint[] }[] = [];
   for (const sprint of sprints) {
@@ -144,6 +191,7 @@ export const releaseCards = (
     if (row !== undefined) bound.add(row.id);
     const counts = countSliceStatesOver(slicesByPlan, named.flatMap(planKeysOf), readings, input);
     const people = peopleOf(named.map((s) => s.ownerHandle), directory);
+    const released = row === undefined ? releasedCard(version, tagged) : null;
     return {
       key: `release:${version}`,
       kind: 'targeted',
@@ -156,9 +204,10 @@ export const releaseCards = (
       missingText: counts === undefined ? RELEASE_READING_MISSING : '',
       people,
       peopleText: plural(people, 'person', 'people'),
-      stateText: row === undefined ? 'planned · no release PR yet' : stateOf(row),
+      stateText: released !== null ? `released ${released.tag} · ${released.date}` : row === undefined ? 'planned · no release PR yet' : stateOf(row),
       rowId: row?.id ?? null,
-      unboundReason: row === undefined ? `no release PR carries ${version}` : '',
+      unboundReason: row === undefined && released === null ? `no release PR carries ${version}` : '',
+      released,
     };
   });
   const unsprinted = unsprintedPlans(sprints.map((s) => ({ release: s.release, members: s.members.map((m) => m.slug) })), carried.approved);
@@ -184,6 +233,7 @@ export const releaseCards = (
       stateText: stateOf(row),
       rowId: row.id,
       unboundReason: '',
+      released: null,
     });
   }
   if (cards.length > 0) return cards;
@@ -202,6 +252,7 @@ export const releaseCards = (
     stateText: '',
     rowId: null,
     unboundReason: 'no release PR exists',
+    released: null,
   }];
 };
 

@@ -40,6 +40,18 @@ describe('releaseCardsOf', () => {
     expect(cards[1]!.rowId).toBeNull();
   });
 
+  it('reads the payload\'s release tags: a tagged version with no release row reads released, and the group offers its booking', () => {
+    const owed = { version: 'v1.2.0', plans: ['a'], sprintOpen: 's-1.2.0' };
+    const over = { releaseTags: [{ tag: 'v1.2.0', date: '2026-12-03' }], releaseUnbooked: owed };
+    const { cards } = releaseCardsOf([sprint('1.2.0')], directory, input(over));
+    expect(cards[0]).toMatchObject({ stateText: 'released v1.2.0 · 2026-12-03', released: { tag: 'v1.2.0', book: owed } });
+    const { group } = releaseGroupOf({ kind: 'release', sprints: [{ ...sprint('1.2.0'), title: 'Sprint 1.2.0', end: '' }] }, reader, input(over), undefined, null);
+    expect(cards).toHaveLength(1);
+    expect(group.candidates.map((c) => c.key)).toEqual(['release:1.2.0']);
+    expect(releaseStatusLine(group, {}, { registered: true }, null).released?.book).toEqual(owed);
+    expect(releaseCardsOf([sprint('1.2.0')], directory, input({})).cards[0]!.released).toBeNull();
+  });
+
   it('gives a release row with no Active sprint a card of its own', () => {
     const { cards } = releaseCardsOf([], directory, input({ rows: [releaseRow('2.35.0', 300)] }));
     expect(cards.map((c) => [c.kind, c.title])).toEqual([['untargeted', 'Release 2.35.0 · no sprint targets it']]);

@@ -1,19 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SLICE_STATE_WORDS, releaseStatusLine } from '@plot-pm/domain';
+import { bookReleasedAction } from '@plot-pm/domain/rules/delivery-row-form';
+import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import { releaseHoldRowLine } from '@plot-pm/domain/rules/release-hold-person';
 import type { ReleaseGroupOf } from '../lib/agent-rows/delivery-readings.js';
 import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.js';
 import { readRegistration } from '../lib/passkey-client.js';
+import { finishReleaseVersion } from '../lib/release-finish.js';
 import { artifactTuple } from '../lib/tuple-row.js';
 import { LinkTupleView } from './TupleRow.js';
 import { ReleaseApprove } from './ReleaseApprove.js';
 
 const noTicket = () => undefined;
 
+/** The slot's Book as Released button for a released version that still owes bookings; `bookReleasedAction` decides it. */
+const BookReleased = ({ unbooked }: { unbooked: ReleaseUnbooked }) => {
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const action = bookReleasedAction(unbooked, busy);
+  const click = async () => {
+    if (!action.enabled) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      setMessage(await finishReleaseVersion(action.version));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <button type="button" disabled={!action.enabled} title={action.reason ?? undefined} onClick={click} data-testid="release-book-as-released">
+        {action.label}
+      </button>
+      {message && <span className="max-w-48 break-words text-xs" data-testid="release-book-as-released-message">{message}</span>}
+    </span>
+  );
+};
+
 /**
  * The Delivery tab header's Release group: one title, scope line, five-state bar and legend over
  * every sprint in scope, the status line, the hold line, and the "Approve release" button in a slot under the title.
+ * A slot a tag released holds Book as Released where `line.released.book` is set, and no action otherwise.
  *
  * Every word and count comes from `releaseGroup` and `releaseStatusLine`; this component decides
  * nothing. It holds the passkey answer, `null` until `readRegistration` answers, and reads it
@@ -50,8 +81,10 @@ export const ReleaseGroup = ({ view }: { view: ReleaseGroupOf }) => {
           )}
           <span data-release-group-scope-line className="delivery-text-muted min-w-0 break-words">{group.scopeLine}</span>
         </div>
-        <div data-release-slot data-release-slot-version={line.slot.version} className="delivery-release-slot">
-          <ReleaseApprove button={line.button} caption={line.caption} row={slotRow} onDone={reread} />
+        <div data-release-slot data-release-slot-version={line.slot.version} data-release-slot-released={line.released?.tag} className="delivery-release-slot">
+          {line.released === null
+            ? <ReleaseApprove button={line.button} caption={line.caption} row={slotRow} onDone={reread} />
+            : line.released.book !== null && <BookReleased unbooked={line.released.book} />}
         </div>
         {group.sprints.length > 0 && (
           <p className="flex min-w-0 flex-wrap gap-1.5">
