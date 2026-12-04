@@ -47,7 +47,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [a-runner-failure-costs-no-correction] A runner failure costs no correction attempt (#3876) <!-- pr: #3877, branch: bug/a-failed-run-names-its-cause -->
 - [x] [a-recorded-slice-pr-reaches-the-index-in-one-pass] A recorded slice PR reaches the index in one pass (#3879) <!-- pr: #3880, branch: bug/a-slice-row-reads-its-recorded-pr -->
 - [x] [a-conflicting-pr-with-no-holder-gets-the-fixer] A conflicting PR with no holder gets the fixer (#3642) <!-- pr: #3881, branch: bug/a-fresh-claim-with-no-holder-gets-the-fixer -->
-- [ ] [the-flaky-tests-depend-on-nothing-shared] The flaky tests depend on nothing shared (#3739) <!-- pr: #3881, branch: bug/the-gone-line-hop-test-names-what-it-saw -->
+- [x] [the-flaky-tests-depend-on-nothing-shared] The flaky tests depend on nothing shared (#3739) <!-- pr: #3881, branch: bug/the-gone-line-hop-test-names-what-it-saw -->
 - [x] [the-bitbucket-release-chain-seeds-no-update-time] The Bitbucket release chain seeds no update time (#2687) <!-- pr: #3881, branch: bug/the-bitbucket-first-hop-seeds-no-update-time -->
 - [x] [a-short-bitbucket-head-marks-a-pr-ready] A short Bitbucket head marks a PR ready (#2701) <!-- pr: #3881, branch: bug/a-short-bitbucket-head-marks-a-pr-ready -->
 - [x] [a-page-cap-stop-names-its-cause] A page-cap stop names its cause (#2592) <!-- pr: #3881, branch: bug/a-page-cap-stop-names-its-cause -->
