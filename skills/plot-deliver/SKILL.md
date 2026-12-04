@@ -465,14 +465,16 @@ The `tracker=` field reports the issue status write:
 |-------|---------|
 | `none` | No write was owed: the plan names no issue, or `Tracker delivered status` is not set |
 | `written` | The status reached the tracker |
+| `already` | The issue already holds the wanted status, compared without regard to case, so no write was made |
 | `no-target` | The tracker is reachable and has nowhere to put the status (a GitHub tracker has no issue status; a number is no Jira key) |
+| `unreachable` | No transition the tracker offers on the issue reaches the wanted status, so the status stays as it was |
 | `unaskable` | The repository declares no `Tracker` |
 | `failed` | The write broke; the `tracker:` lines above the summary name why |
 | `skipped` | The push was rejected, so the delivery did not land and no status is owed |
 
 **A `failed` tracker write is reported to the operator and never re-runs the delivery.** The plan is delivered; the tracker holds a copy of one fact about it. The status word comes from the `Tracker delivered status` config key and is never a literal. The script closes no issue and creates none; the tracker port's `issueOpen` write belongs to the verify workflow and delivery never calls it.
 
-The `plan-state=` field reports the plan-state write through `plot-plan-state.sh`: a `plan:delivered` label and Plot's one marked comment on each issue, edited in place. It takes the same values as `tracker=`. A `failed` write, including a run that exits non-zero, prints its reason on the `plan-state:` lines above the summary and never re-runs the delivery.
+The `plan-state=` field reports the plan-state write through `plot-plan-state.sh`: a `plan:delivered` label and Plot's one marked comment on each issue, edited in place. It takes the values `none`, `written`, `no-target`, `unaskable` and `failed`, each with the meaning the table above gives, and `skipped` where the push was rejected. A run that exits non-zero, or prints no `summary: tracker=` line, reads `failed`. A `failed` write, including a run that exits non-zero, prints its reason on the `plan-state:` lines above the summary and never re-runs the delivery.
 
 > **Why the index writes are best-effort.** A repo with no `active/` link (a plan
 > written directly), no `delivered/` directory (a fresh adopter), or a read-only

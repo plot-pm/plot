@@ -503,37 +503,38 @@ For each plan currently at `State: Delivered`:
    what tells the operator whether each one worked is the call's own outcome,
    never the count of calls sent. The two call shapes report it differently:
 
-   - **No board:** `plot-deliver.sh --release` runs in the foreground and
-     returns when the plan is done. Read its exit code and its `summary:`
-     footer line directly — `summary: phase=... record=... push=<bool>
-     tracker=<outcome>` on exit 0, or a `Refused` message on stderr and a
-     non-zero exit when the plan was left alone.
-   - **A board is running:** `POST /api/release` answers `202` before the
-     script has finished — it only starts the job. Poll
-     `GET /api/release/<slug>` on an interval until it reports a terminal
-     state, the same idiom the board's own approve card already polls
-     against `GET /api/approve/<slug>`: `{"state":"running"}` means keep
-     waiting, `{"state":"done"}` means this plan released, and
-     `{"state":"failed","message":"..."}` means it did not — `message` is
-     already the job's own last lines, the same text a foreground run would
-     have printed to stderr.
+   - **No board:** `plot-deliver.sh --release` runs in the foreground and returns when the plan is done. Read its exit code first, then its output. Exit 0 prints two footer lines: `summary: phase=<…> record=<…> index=skipped sprint=none push=<…> tracker=<outcome>` and `summary: issues closed=<N> left-open=<M> (<reason>=<count> …)`. Exit 1 means the plan was left alone or the release did not reach the default branch. A refusal prints `plot-deliver: <reason>` on stderr and no `summary:` line. A push that every retry lost prints `plot-deliver: the release is committed on '<booking branch>' but could not reach <default branch>.` on stderr and `summary: … push=rejected tracker=skipped` on stdout. Exit 2 means the launcher found no bundle and prints `plot-deliver: cannot find <bundle> — …` on stderr.
+   - **A board is running:** read the POST's own HTTP status first. Poll `GET /api/release/<slug>` only after a `202`; every other status means no run started for this call.
 
-   **Print one line per plan that did NOT release, carrying that plan's own
-   message — never a bare count.** A sweep where 3 of 53 plans failed names
-   those 3 slugs and what each one said:
+     | POST status | Body | What it means |
+     |-------------|------|---------------|
+     | `202` | `{slug, version, log}` | The route started the release script. Poll the GET below. |
+     | `400` | `{error}` | The body is not JSON, the slug is not a plan slug, or the version is not a version such as `1.2.3` or `v1.2.3`. Nothing started. |
+     | `403` | `{error}` or `{ok:false, slug, reason, detail}` | The request is cross-origin (`error`), or the board refused a passkey proof the body carried (`reason` and `detail` name the failed check). Nothing started. |
+     | `409` | `{ok:false, slug, reason:"already-running", detail}` | A release of this slug is still running. `detail` reads ``a release for `<slug>` is already running — wait for it to finish; see <log>``. Nothing started; poll the GET for the run that holds the slug. |
+     | `500` | `{error}` | The board cannot open the run's log (`cannot open <log>: …`). Nothing started. |
+
+     After a `202`, poll `GET /api/release/<slug>` every 5 seconds for at most 10 minutes. The GET answers `{state, message, log}`, the same idiom the board's approve card polls against `GET /api/approve/<slug>`:
+
+     | GET `state` | What it means |
+     |-------------|---------------|
+     | `running` | The release script still runs. Poll again. |
+     | `done` | The script exited 0. The plan released. |
+     | `failed` | The script exited non-zero, or ended while no board observed it. `message` is the last three non-empty lines of the run's log, cut to its last 400 characters, or ``the release command exited <code>`` where the log is empty. A run that ended while no board observed it reads ``the release command ended while no board observed it, so no exit code was recorded — see <log>``. |
+     | `unknown` | The board finds neither the run's log nor its state file. Report it as a failure, naming the `log` path, and do not keep waiting: no run the board can read exists for this slug. |
+
+     Where 10 minutes pass and the GET still reads `running`, stop polling and report the plan as not released, with the text `still running after 10 minutes — see <log>`. Do not send a second POST for that slug: it answers `409 already-running` while the first run lives.
+
+   **Print one line per plan that did NOT release, carrying that plan's own message — never a bare count.** A sweep where 3 of 53 plans failed names those 3 slugs and what each one said: the POST's `error` or `detail` where no run started, and the GET's `message` where a run ended `failed`:
 
    ```
    Not released:
-     some-plan     plan 'some-plan' names no '→ #N' annotation on a slice that was not deferred
-     other-plan    a release for `other-plan` is already running — wait for it to finish
+     some-plan     plot-deliver: plan 'some-plan' names no '→ #N' annotation on a slice that was not deferred — the version cannot be resolved from a merge commit that does not exist.
+     other-plan    409 already-running: a release for `other-plan` is already running — wait for it to finish; see <log>
+     third-plan    the release command ended while no board observed it, so no exit code was recorded — see <log>
    ```
 
-   **Back-to-back `POST /api/release` calls across a sweep are safe.** Each
-   plan's call is a separate job the route refuses to double-run
-   (`already-running`), and each writes to its own log and state file — so
-   sending the next plan's call before the previous one has answered no
-   longer risks the truncated logs and lost outcomes a 53-plan sweep hit on
-   2026-10-28.
+   **Back-to-back `POST /api/release` calls across a sweep are safe.** Each slug has its own log and its own state file, so one plan's run never truncates another plan's record. Within one slug, `handleRelease` checks the `already-running` guard before it removes the state file and truncates the log: a second POST for a slug that still runs answers `409` and leaves the first run's log and state as they were. A sweep can therefore send the next plan's call before the previous one has answered.
 
 4. **Four refusals, each on stderr, and each a repair rather than a guess:**
    no `→ #N` annotation or no merge commit (the PR never merged, or the host
