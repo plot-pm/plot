@@ -77,7 +77,7 @@ The rule stays synchronous over readings (the domain takes readings as values); 
 
 ### Reading
 
-- `bug/a-failed-run-reads-its-steps` — the build connector returns jobs and steps for a head's `failure` or `cancelled` runs, with a job-timeout fact; the fixer's build world reads through it. <!-- builds: per-step job reading on runsForSha -->
+- `bug/a-failed-run-reads-its-steps` — the build connector returns jobs and steps for a head's `failure` or `cancelled` runs, with a job-timeout fact; the fixer's build world reads through it. <!-- builds: per-step job reading on runsForSha --> → #3889
 
 ### Rerun
 
