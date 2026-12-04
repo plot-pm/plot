@@ -8,6 +8,7 @@ import {
   SLUG_RE,
 } from './dispatch.js';
 import { recordActionReceipt } from './action-receipt.js';
+import { NO_EXIT_RECORD, processStartedAt, readRunState, runMarker, STOPPED_RECORD, writeState } from './board-run.js';
 import { optionalProof, type PasskeyDeps } from './passkey.js';
 
 /**
@@ -86,19 +87,25 @@ function lastLines(text: string, max = 3, maxChars = 400): string {
   return tail.length > maxChars ? `…${tail.slice(-maxChars)}` : tail;
 }
 
-/** Read back what an earlier POST started. Never spawns, never blocks. */
-export function releaseStatus(opts: BuildBoardOptions, slug: string): ReleaseStatus {
+/**
+ * Read back what an earlier POST started. Never spawns, never blocks.
+ *
+ * The route marks a run with the release script's own pid and the `detached`
+ * flag, because the script leads its own process group and outlives a board
+ * stop. `running` holds while that pid lives. A gone pid with no exit code
+ * reads `failed`: the script ended while no board observed it.
+ */
+export const releaseStatus = (opts: BuildBoardOptions, slug: string): ReleaseStatus => {
   const log = releaseLogPath(opts.repoRoot, slug);
-  const statePath = releaseStatePath(opts.repoRoot, slug);
-  let recorded = '';
-  try {
-    recorded = fs.readFileSync(statePath, 'utf8').trim();
-  } catch {
-    return fs.existsSync(log)
-      ? { state: 'running', message: '', log }
-      : { state: 'unknown', message: '', log };
+  const { state, recorded } = readRunState(releaseStatePath(opts.repoRoot, slug), log);
+  if (state !== 'failed') return { state, message: '', log };
+  if (recorded === NO_EXIT_RECORD || recorded === STOPPED_RECORD) {
+    return {
+      state: 'failed',
+      message: `the release command ended while no board observed it, so no exit code was recorded — see ${log}`,
+      log,
+    };
   }
-  if (recorded === '0') return { state: 'done', message: '', log };
   let text = '';
   try {
     text = fs.readFileSync(log, 'utf8');
@@ -110,7 +117,7 @@ export function releaseStatus(opts: BuildBoardOptions, slug: string): ReleaseSta
     message: lastLines(text) || `the release command exited ${recorded}`,
     log,
   };
-}
+};
 
 /**
  * Handle `POST /api/release`. Refuses, or spawns and answers 202 — never both,
@@ -197,20 +204,23 @@ export async function handleRelease(
   }
 
   const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
+    writeState(statePath, signal ? 1 : code ?? 1);
+    if (!signal) return;
     try {
-      fs.writeFileSync(statePath, String(signal ? `signal ${signal}` : code ?? 1), 'utf8');
+      // The signal's name is the more useful record; any non-numeric record reads `failed`.
+      fs.writeFileSync(statePath, `signal ${signal}`, 'utf8');
     } catch {
-      /* the state file is a convenience; the log is the record */
+      /* the numeric record written above still reads `failed` */
     }
   };
   const onError = (err: Error): void => {
     console.error('release failed to spawn:', err);
     try {
       fs.appendFileSync(log, `\n${err.message}\n`, 'utf8');
-      fs.writeFileSync(statePath, '1', 'utf8');
     } catch {
-      /* nothing further to do */
+      /* the state file still records the outcome */
     }
+    writeState(statePath, 1);
   };
   // ABOVE THE SPAWN, because the controller's authorisation precedes the
   // write it authorises. `plot-controller-gate.sh` refuses `plot-deliver.sh
@@ -219,12 +229,27 @@ export async function handleRelease(
   // note in `action-receipt.ts` on why `release` is a distinct action sharing
   // this script.
   recordActionReceipt(opts.repoRoot, 'release', proof.kind === 'verified' ? `${slug} passkey:${proof.credentialId}` : slug);
-  scriptsFor(opts).start(RELEASE_SCRIPT, ['--release', version, slug], {
+  const started = scriptsFor(opts).start(RELEASE_SCRIPT, ['--release', version, slug], {
     log: out,
     onExit,
     onError,
     ...(proof.kind === 'verified' ? { env: { PLOT_UNATTENDED: '0' } } : {}),
   });
+  // THE SCRIPT'S OWN PID, marked `detached`, BEFORE the 202. `start` spawns
+  // the script as the leader of its own process group, so it outlives a board
+  // stop or restart. A marker naming the board would read `failed` while the
+  // script still runs, and let a second release of the slug start beside it.
+  // This marker reads `running` while the script lives and `failed` with no
+  // exit record once it is gone. The board does not hold the marker, so a
+  // board exit writes nothing over it; `onExit` records the code while the
+  // board lives. A failed spawn leaves the marker to `onError`.
+  if (started.started) {
+    try {
+      fs.writeFileSync(statePath, `${runMarker(started.pid, processStartedAt(started.pid) ?? Date.now())} detached`, 'utf8');
+    } catch (err) {
+      console.error(`release could not mark ${statePath}:`, err);
+    }
+  }
   // `detached` WITHOUT `unref` — see `approve.ts` for why both matter and
   // neither substitutes for the other.
   fs.closeSync(out);

@@ -288,6 +288,8 @@ export function startServer(cwd, env = {}) {
       };
       resolve({
         port: Number(match[1]),
+        /** The server's own pid, for a test that stops the server alone and leaves its detached children running. */
+        pid: proc.pid,
         // THE TREE, NOT ONLY THE SERVER. The server's SIGTERM handler removes
         // only its own stage directories (`packages/domain/src/adapters/stage-dirs.ts`), so the scripts it
         // is running — a `plot-host.sh pr-list` waiting on `gh`,
