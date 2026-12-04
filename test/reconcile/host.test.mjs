@@ -2702,7 +2702,7 @@ function makeJenStub({
     name: 'continuous-build-multi',
   }),
   apiAnswers = null, // path (without query string) -> { body, exit, stderr }
-  apiMissing = false, // every `api` call answers `unknown command: api`, exit 1
+  apiMissing = false, // every `api` call answers `unknown command: api`, exit 1; a string answers that text, exit 127
   apiSleep = null, // seconds to sleep before answering an `api` call
 } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jenbin-')));
@@ -2753,8 +2753,8 @@ if [ "$group" = job ] && [ "$sub" = list ]; then
   exit ${jobListExit}
 fi
 ${apiMissing ? `if [ "$group" = api ]; then
-  printf '%s\\n' 'error: unknown command: api' >&2
-  exit 1
+  printf '%s\\n' '${apiMissing === true ? 'error: unknown command: api' : apiMissing}' >&2
+  exit ${apiMissing === true ? 1 : 127}
 fi` : ''}
 if [ "$group" = api ]; then
   ${apiSleep ? `sleep ${apiSleep}` : ':'}
@@ -5174,9 +5174,28 @@ test('host: pr-list --rich surfaces a Jenkins sha-lookup failure on stderr rathe
   const jen = makeJenStub({ jobsJson: JEN_JOBS, apiMissing: true });
   const res = runJenkinsAllowFail(['pr-list', '--rich'], { repo, hostStubs, jen });
   assert.equal(res.code, 0, 'a failed sha lookup must not blank the PR list');
-  assert.match(res.stderr, /the sha read needs jen 0\.4\.0 or later with `api`/,
+  assert.match(res.stderr, /the sha read needs jen 0\.5\.0 or later with `api`/,
     'the lookup failure reaches stderr instead of being discarded');
 });
+
+for (const [said, missing] of [
+  ['has no `api`', true],
+  ['is not installed', 'bash: jen: command not found'],
+]) {
+  test(`host: pr-state --with-checks names jen 0.5.0 where jen ${said}`, () => {
+    // `api` ships in jen 0.5.0. A run with 0.4.0 installed read the old
+    // message as satisfied and still read every check as `unknown`.
+    const env = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok', ...jenkinsHome() };
+    delete env.JENKINS_INSTANCE;
+    const hostStubs = makeStubs({ bbJson: JSON.stringify(BB_RED_PR) });
+    const jen = makeJenStub({ jobsJson: JEN_JOBS, apiMissing: missing });
+    env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
+    const res = spawnSync('bash', [adapter, 'pr-state', '5', '--with-checks'],
+      { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
+    assert.match(res.stderr, /the sha read needs jen 0\.5\.0 or later with `api`/);
+    assert.doesNotMatch(res.stderr, /0\.4\.0/);
+  });
+}
 
 test('host: runs on Jenkins with no instance configured exits 3, naming the three repairs', () => {
   // EXIT 3, NOT 4, and the difference is which person acts. A `CI: jenkins`
