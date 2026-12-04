@@ -104,7 +104,7 @@ describe('the worker log panel: offered by a WORKING row, four outcomes, four an
     try {
       await menu.click({ timeout: 5_000 });
     } catch (err) {
-      const box = await menu.boundingBox().catch(() => null);
+      const box = await menu.boundingBox({ timeout: 1_000 }).catch(() => null);
       const scrollY = await page.evaluate(() => window.scrollY).catch(() => null);
       throw new Error(
         `the Fleet row's menu button took no click: boundingBox=${JSON.stringify(box)} ` +
