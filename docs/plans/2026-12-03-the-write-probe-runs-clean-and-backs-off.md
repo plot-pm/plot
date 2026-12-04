@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:**
 - **Issue:** #2778
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-03, jwloka, plan-PR #3859 merged
 - **Started:** 2026-12-03, Jan Wloka, `bug/the-write-probe-runs-with-the-loop-environment`
 - **Started:** 2026-12-04, Jan Wloka, `bug/fleetd-backs-off-a-refused-write-probe`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
