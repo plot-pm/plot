@@ -1,4 +1,5 @@
 import type { AgentState } from '../entities/agent.js';
+import { sameCommit } from './same-commit.js';
 
 /** What `markReadyDecision` reads to decide whether to mark a PR ready. */
 export interface MarkReadyReadings {
@@ -24,9 +25,12 @@ export interface MarkReadyReadings {
  * own readings.
  *
  * Answers `true` only where the worker state is `finished`, the PR is open,
- * the PR is a draft, and the PR's head equals the agent's last push. Every
- * other worker state, a closed or non-draft PR, and a missing or mismatched
- * head all answer `false`.
+ * the PR is a draft, and the PR's head names the agent's last push by
+ * {@link sameCommit}'s rule: both are hex of at least 7 characters, case is
+ * ignored, and one is a prefix of the other, so a 12-character host head
+ * matches a 40-character push. Every other worker state, a closed or
+ * non-draft PR, a missing head, a non-hex or too-short head, and a head that
+ * names another commit all answer `false`.
  *
  * @param readings - the worker state and the PR's draft flag, open state and head.
  * @returns whether to mark the PR ready.
@@ -36,4 +40,4 @@ export const markReadyDecision = (readings: MarkReadyReadings): boolean =>
   readings.prOpen &&
   readings.draft &&
   readings.headSha !== undefined &&
-  readings.headSha === readings.lastPushSha;
+  sameCommit(readings.headSha, readings.lastPushSha);
