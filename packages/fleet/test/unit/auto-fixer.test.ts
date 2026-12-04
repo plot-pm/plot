@@ -64,7 +64,6 @@ const rerunSeen = (head: string, record: FixerAttemptsRecord = { v: 1, pr: 7, at
 const baseReadings: FixerTickReadings = {
   newestMerged: null,
   defaultBranchName: 'main',
-  claimStaleMs: 24 * 3_600_000,
   reviewRun: null,
   reviewStarts: null,
   verdict: { read: 'absent' },
@@ -77,11 +76,11 @@ const baseReadings: FixerTickReadings = {
 interface WorldOptions {
   /** `forBranch`'s answer; a worktree present on this machine, none, or a failed listing. */
   deskPath?: string | null | 'fail';
-  /** The commits `commitSubjects` answers; one fresh claim marker by default, so the branch is desk-owned. */
+  /** The commits `commitSubjects` answers; one fresh claim marker by default. */
   claims?: { at: number; subject: string; tree: string; parentTree: string }[] | 'fail';
   /** Every range `commitSubjects` was asked about. */
   claimRanges?: string[];
-  /** The branches the registry's manifests name; none by default. */
+  /** The branches the registry's manifests name; `feature/x` by default, so the branch is desk-owned. */
   manifests?: string[] | 'fail';
   workerState?: 'running' | 'waiting' | 'finished' | 'failed' | 'ended' | 'none' | 'elsewhere' | 'fail';
   endingText?: string | null;
@@ -270,7 +269,7 @@ const world = (opts: WorldOptions = {}): FixerTickWorld => {
       declared: async () =>
         opts.manifests === 'fail'
           ? { ok: false, why: 'failed' }
-          : { ok: true, value: (opts.manifests ?? []).map((branch) => ({ branch }) as never) },
+          : { ok: true, value: (opts.manifests ?? ['feature/x']).map((branch) => ({ branch }) as never) },
     }),
     refs: () => ({
       defaultBranch: async () => ({ ok: true, value: 'main' }),
@@ -955,7 +954,7 @@ describe('fixerTick bounds the fixer', () => {
     const opts = fixture();
     let check: PidCheck = 'alive';
     const starts: Started[] = [];
-    const w = world({ pidCheck: () => check, agentRunStarts: starts });
+    const w = world({ pidCheck: () => check, agentRunStarts: starts, manifests: ['feature/x', 'feature/y'] });
     const [first, second] = await fixerTick([highRow, secondRow], bothInScope, opts, w);
     expect(first!.started?.started).toBe(true);
     expect(second!.started).toEqual({ started: false, why: 'fixer-busy' });
@@ -1122,7 +1121,7 @@ describe('fixerTick reads the fixer scope', () => {
   it('starts a fixer on a red PR no agent owns once its head stands for an hour', async () => {
     const starts: Started[] = [];
     const claimRanges: string[] = [];
-    const [result] = await fixerTick([deskless], baseReadings, fixture(), world({ claims: [work], agentRunStarts: starts, claimRanges, attempts: rerunSeen(HEAD) }));
+    const [result] = await fixerTick([deskless], baseReadings, fixture(), world({ claims: [work], manifests: [], agentRunStarts: starts, claimRanges, attempts: rerunSeen(HEAD) }));
     expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'ci-red' });
     expect(result!.started).toEqual({ started: true, pid: 9001 });
     expect(claimRanges).toEqual(['origin/main..origin/feature/x']);
@@ -1131,7 +1130,7 @@ describe('fixerTick reads the fixer scope', () => {
   it('holds a red PR no agent owns while a person pushed its head within the hour', async () => {
     const starts: Started[] = [];
     const recent: PrIndexRow = { ...ciRedRow, headSince: new Date(NOW - 10 * 60_000).toISOString() };
-    const [result] = await fixerTick([recent], baseReadings, fixture(), world({ claims: [work], agentRunStarts: starts }));
+    const [result] = await fixerTick([recent], baseReadings, fixture(), world({ claims: [work], manifests: [], agentRunStarts: starts }));
     expect(result!.step).toEqual({ step: 'none', why: 'person-pushed-recently', leftMs: 50 * 60_000 });
     expect(starts).toHaveLength(0);
   });

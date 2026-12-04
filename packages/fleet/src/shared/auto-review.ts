@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  claimStaleMsOf,
   fleetScopeRow,
   repairAdmits,
   REVIEW_START_BUDGET,
@@ -36,7 +35,7 @@ import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { commonGitDir } from './agent-log.js';
 import { baseUnreadLine, declaredOnce, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
-import { readConfigAsync, type ConfigReadOptions } from './config-reader.js';
+import type { ConfigReadOptions } from './config-reader.js';
 import { readSwitch } from './fleet-settings-store.js';
 import { pidAlive } from './fleet-run.js';
 
@@ -246,14 +245,12 @@ export interface ReviewOwnerPorts extends HeadOwnerPorts {
  *
  * @param rows - the open rows.
  * @param readings - the pass's readings.
- * @param claimStaleMs - `Claim stale after`, in milliseconds; `null` where the key does not parse.
  * @param ports - the worktree listing, the registry, the commit reader and the attempts record.
  * @returns the owner reading per PR number.
  */
 export const readReviewOwners = async (
   rows: readonly PrIndexRow[],
-  readings: Pick<ReviewPassReadings, 'defaultBranchName' | 'repairMerge' | 'baseRepairMerge' | 'now'>,
-  claimStaleMs: number | null,
+  readings: Pick<ReviewPassReadings, 'defaultBranchName' | 'repairMerge' | 'baseRepairMerge'>,
   ports: ReviewOwnerPorts,
 ): Promise<Map<number, ReviewOwnerReading>> => {
   const owners = new Map<number, ReviewOwnerReading>();
@@ -261,19 +258,17 @@ export const readReviewOwners = async (
   for (const row of rows) {
     if (repairAdmits({ row, repairMerge: readings.repairMerge, baseRepairMerge: readings.baseRepairMerge })) continue;
     if (fleetScopeRow(row, readings.defaultBranchName) !== null) continue;
-    const { owner } = await readHeadOwner(once, row, claimStaleMs, readings.now);
+    const { owner } = await readHeadOwner(once, row);
     const asked = await ports.attempts.read(row.number);
     owners.set(row.number, { owner, fixer: fixerReadingOf(asked.ok ? asked.value : 'unreadable', row.headSha ?? '') });
   }
   return owners;
 };
 
-/** What one review pass acts on: the open rows, the readings that do not depend on a row, and `Claim stale after`. */
+/** What one review pass acts on: the open rows and the readings that do not depend on a row. */
 export interface ReviewPassReading {
   readonly rows: readonly PrIndexRow[];
   readonly readings: ReviewPassReadings;
-  /** `Claim stale after`, in milliseconds; `null` where the key does not parse. */
-  readonly claimStaleMs: number | null;
 }
 
 /**
@@ -306,10 +301,9 @@ export const readRepairReview = async (
 
 /**
  * Reads what one review pass acts on: the PR index's open rows, the default
- * branch reading, the default branch's name, `Claim stale after`, and the
- * repair record through {@link readRepairReview}. A failed name read leaves
- * `defaultBranchName` absent, so every row the repair record does not name
- * answers `base-unread`. Logs one `baseUnreadLine` where any such row answers
+ * branch reading, the default branch's name, and the repair record through
+ * {@link readRepairReview}. A failed name read leaves `defaultBranchName`
+ * absent, so every row the repair record does not name answers `base-unread`. Logs one `baseUnreadLine` where any such row answers
  * `base-unread`.
  *
  * @param opts - where the fleet acts.
@@ -328,14 +322,12 @@ export const readReviewPass = async (opts: ActOptions, now: number): Promise<Rev
   const reading = await defaultBranchFile(home).read();
   const defaultBranch: DefaultBranchReading | null = reading.ok ? reading.value : null;
   const name = await refsOf(opts).defaultBranch();
-  const claimStaleMs = claimStaleMsOf(await readConfigAsync(opts, 'Claim stale after', '24'));
   const repairMerge = await readRepairReview(rows, defaultBranch, { repair: repairRecordFile(home), refs: refsOf(opts) });
   const scoped = rows.filter((row) => !repairAdmits({ row, repairMerge }));
   const unread = baseUnreadLine('review', scoped, name.ok ? name.value : undefined);
   if (unread !== null) console.log(unread);
   return {
     rows,
-    claimStaleMs,
     readings: {
       ...(repairMerge === undefined ? {} : { repairMerge }),
       ...(name.ok ? { defaultBranchName: name.value } : {}),
@@ -488,7 +480,7 @@ export const runAutoReviewPass = async (
   if (!world.autoReview(opts)) return null;
   const reading = await read(opts, now);
   if (reading === null) return null;
-  const owners = await readReviewOwners(reading.rows, { ...reading.readings, now }, reading.claimStaleMs, world.owners(opts));
+  const owners = await readReviewOwners(reading.rows, reading.readings, world.owners(opts));
   const stateDir = path.join(opts.repoRoot, '.plot', 'state');
   fs.mkdirSync(stateDir, { recursive: true });
   const logFile = path.join(stateDir, 'slice-review.log');

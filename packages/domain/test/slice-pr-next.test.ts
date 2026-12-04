@@ -7,6 +7,7 @@ import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { RepairMergeReading } from '../src/rules/repair-pr.js';
 import type { FixerAttemptsRecord, FixerRerun } from '../src/entities/fixer-attempts.js';
 import { fixerReadingOf } from '../src/rules/fixer-attempts.js';
+import { fleetOwner } from '../src/rules/fleet-scope.js';
 import { ciRedArm, ciRerunArm, conflictArm, fixerPrNext, highArm, mergeArm, nextMerge, repairAdmits, restatusArm, reviewArm, reviewPendingStale, reviewPrNext, slicePrNext, type ReviewPrNextReadings, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 
 const HEAD = 'a'.repeat(40);
@@ -467,6 +468,27 @@ describe('the conflict arm', () => {
     const red = row({ base: 'main', mergeable: 'conflicting', ciChecks: 'failing', checksSha: HEAD, headSince: new Date(NOW - 7_200_000).toISOString() });
     const { scope: _s, ...rest } = readings({ row: red, fixer: fresh, desk: dead, baseTip: tip, defaultBranchName: 'main' });
     expect(fixerPrNext({ ...rest, owner: 'none' })).toEqual({ step: 'fixer', head: HEAD, evidence: 'conflict' });
+  });
+
+  describe('a fresh claim with no worktree here and no manifest (#3642)', () => {
+    const owner = fleetOwner({
+      worktree: 'absent',
+      manifest: false,
+      claims: [{ at: NOW - 2 * 3_600_000, subject: `plot: claim ${BRANCH}`, tree: 't', parentTree: 't' }],
+    });
+    const at = (ms: number) => row({ base: 'main', mergeable: 'conflicting', headSince: new Date(NOW - ms).toISOString() });
+    const step = (r: PrIndexRow) => {
+      const { scope: _s, ...rest } = readings({ row: r, fixer: fresh, desk: { dead: false, why: 'elsewhere' }, baseTip: tip, defaultBranchName: 'main' });
+      return fixerPrNext({ ...rest, owner });
+    };
+
+    it('starts the fixer with conflict evidence once the head is older than the hour', () => {
+      expect(step(at(61 * 60_000))).toEqual({ step: 'fixer', head: HEAD, evidence: 'conflict' });
+    });
+
+    it('answers person-pushed-recently while the head is 59 minutes old', () => {
+      expect(step(at(59 * 60_000))).toEqual({ step: 'none', why: 'person-pushed-recently', leftMs: 60_000 });
+    });
   });
 
   describe('one attempt per head and base tip, two per PR', () => {

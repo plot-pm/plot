@@ -254,7 +254,6 @@ describe('runAutoReviewPass', () => {
   const reading = (rows: readonly PrIndexRow[]): ReviewPassReading => ({
     rows: rows.map((r) => ({ headSince: OLD_HEAD, ...r })),
     readings: passReadings(NOW),
-    claimStaleMs: 24 * 3_600_000,
   });
 
   it('starts one review on an in-scope green head with no plot/review, and logs the start', async () => {
@@ -613,12 +612,11 @@ describe('readReviewPass', () => {
     expect(written.ok).toBe(true);
   };
 
-  it('reads no sprint scope, the default branch name and Claim stale after', async () => {
+  it('reads no sprint scope and the default branch name', async () => {
     await writeIndex();
     const out = await readReviewPass(passOpts({ ok: true, value: 'trunk' }) as never, NOW);
     expect(out?.rows.map((r) => r.number)).toEqual([7]);
     expect(out?.readings.defaultBranchName).toBe('trunk');
-    expect(out?.claimStaleMs).toBe(24 * 3_600_000);
     expect(out?.readings).not.toHaveProperty('scope');
   });
 

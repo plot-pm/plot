@@ -83,14 +83,13 @@ describe('the review pass reads the registry once per pass', () => {
     const commitSubjects = vi.fn(async () => ({ ok: true as const, value: [] }));
     const owners = await readReviewOwners(
       [1, 2, 3, 4, 5].map((n) => row(n)),
-      { defaultBranchName: 'main', now: NOW } as unknown as Parameters<typeof readReviewOwners>[1],
-      null,
+      { defaultBranchName: 'main' } as unknown as Parameters<typeof readReviewOwners>[1],
       {
         trees: { forBranch: async () => ({ ok: true as const, value: null }) },
         agents: { declared },
         refs: { commitSubjects },
         attempts: { read: async () => ({ ok: true as const, value: 'none' as const }) },
-      } as unknown as Parameters<typeof readReviewOwners>[3],
+      } as unknown as Parameters<typeof readReviewOwners>[2],
     );
     expect(owners.size).toBe(5);
     expect(declared).toHaveBeenCalledTimes(1);

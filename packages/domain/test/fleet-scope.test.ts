@@ -43,7 +43,7 @@ const claim = (at: number): ClaimCommit => ({ at, subject: 'plot: claim feature/
 const work = (at: number): ClaimCommit => ({ at, subject: 'fix: a thing', tree: 't2', parentTree: 't' });
 
 const owner = (over: Partial<FleetOwnerInput> = {}): ReturnType<typeof fleetOwner> =>
-  fleetOwner({ worktree: 'absent', manifest: false, claims: [], claimStaleMs: 24 * HOUR, now: NOW, ...over });
+  fleetOwner({ worktree: 'absent', manifest: false, claims: [], ...over });
 
 describe('fleetScope', () => {
   it.each([
@@ -111,13 +111,23 @@ describe('fleetOwner', () => {
     expect(owner({ worktree: 'here', claims: [work(NOW - HOUR)] })).toBe('none');
   });
 
-  it('answers none for a stale claim elsewhere and desk for a fresh one', () => {
+  it('answers none for a claim with no worktree here and no manifest, stale or fresh', () => {
     expect(owner({ claims: [claim(NOW - 24 * HOUR), work(NOW - HOUR)] })).toBe('none');
-    expect(owner({ claims: [claim(NOW - 23 * HOUR)] })).toBe('desk');
+    expect(owner({ claims: [claim(NOW - 23 * HOUR)] })).toBe('none');
+    expect(owner({ claims: [claim(NOW - MIN)] })).toBe('none');
   });
 
-  it('never stales a claim where the bound did not parse', () => {
-    expect(owner({ claims: [claim(NOW - 1000 * HOUR)], claimStaleMs: null })).toBe('desk');
+  it('answers desk for a fresh claim held by a worktree here', () => {
+    expect(owner({ worktree: 'here', claims: [claim(NOW - 23 * HOUR)] })).toBe('desk');
+  });
+
+  it('answers desk for a fresh claim with a manifest and no worktree here', () => {
+    expect(owner({ manifest: true, claims: [claim(NOW - 23 * HOUR)] })).toBe('desk');
+  });
+
+  it('reads no claim age: an old and a just-made deskless claim both answer none', () => {
+    expect(owner({ claims: [claim(NOW - 1000 * HOUR)] })).toBe('none');
+    expect(owner({ claims: [claim(NOW)] })).toBe('none');
   });
 
   it('answers unread where any reading failed', () => {
