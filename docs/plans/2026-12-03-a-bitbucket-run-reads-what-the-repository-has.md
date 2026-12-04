@@ -56,7 +56,7 @@ On 2026-12-03 Ralph Bänziger ran the Bitbucket run sheet in a Bitbucket code re
 
 ### Guide
 
-- `docs/the-bitbucket-guide-names-its-keys` — the adoption guide's Bitbucket section names `jen` 0.5.0, `JEN_SECRET_BACKEND=file`, `Implement command`, `Brief command` and `Default branch job`, and `/plot-init` proposes `Implement command` <!-- tests: test/reconcile/adoption-guide.test.mjs passes with every key the section names known to plot-config.sh -->
+- `docs/the-bitbucket-guide-names-its-keys` — the adoption guide's Bitbucket section names `jen` 0.5.0, `JEN_SECRET_BACKEND=file`, `Implement command`, `Brief command` and `Default branch job`, and `/plot-init` proposes `Implement command` <!-- tests: test/reconcile/adoption-guide.test.mjs passes with every key the section names known to plot-config.sh --> → #3870
 
 ### Stop
 
