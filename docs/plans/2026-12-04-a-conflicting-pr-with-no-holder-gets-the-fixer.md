@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3642, #3727
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-fresh-claim-with-no-holder-gets-the-fixer`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-conflict-action-names-the-fixer`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
