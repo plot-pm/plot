@@ -65,7 +65,7 @@ None of the four failed in a first attempt after 2026-11-23. Four other re-runs 
 
 ### Worker log
 
-- `bug/the-worker-log-wheel-test-sees-its-menu` — the backdrop-wheel test sets a viewport that holds the row menu, and `openPanel` reports the button's position when it cannot click it <!-- tests: the test passes at its new viewport; 20 consecutive runs of worker-log.browser.test.ts pass -->
+- `bug/the-worker-log-wheel-test-sees-its-menu` — the backdrop-wheel test sets a viewport that holds the row menu, and `openPanel` reports the button's position when it cannot click it <!-- tests: the test passes at its new viewport; 20 consecutive runs of worker-log.browser.test.ts pass --> → #3894
 
 ### Page channel
 
