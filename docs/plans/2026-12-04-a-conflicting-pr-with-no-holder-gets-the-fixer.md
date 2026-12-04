@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-fresh-claim-with-no-holder-gets-the-fixer`
+- **Started:** 2026-12-04, Jan Wloka, `bug/the-conflict-action-names-the-fixer`
 
 ## Changelog
 
