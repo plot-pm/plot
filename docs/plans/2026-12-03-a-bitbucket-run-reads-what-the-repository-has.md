@@ -61,7 +61,7 @@ On 2026-12-03 Ralph Bänziger ran the Bitbucket run sheet in a Bitbucket code re
 
 ### Stop
 
-- `bug/a-stopped-fleet-reads-as-stopped` — `plot-fleetctl.sh --stop` writes a stop marker when the supervisor unloads, `--start` removes it, and `--status` reports `install=stopped` for a unit file with a stop marker <!-- builds: the fleet stop marker --> <!-- tests: contract tests in test/reconcile: --status after --stop prints install=stopped and no interrupted text; a --start that did not finish still reads interrupted; --start after --stop removes the marker -->
+- `bug/a-stopped-fleet-reads-as-stopped` — `plot-fleetctl.sh --stop` writes a stop marker when the supervisor unloads, `--start` removes it, and `--status` reports `install=stopped` for a unit file with a stop marker <!-- builds: the fleet stop marker --> <!-- tests: contract tests in test/reconcile: --status after --stop prints install=stopped and no interrupted text; a --start that did not finish still reads interrupted; --start after --stop removes the marker --> → #3872
 
 ### Merged
 
