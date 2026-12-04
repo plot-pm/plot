@@ -7,6 +7,22 @@ const PREFIX = /^\s*(?:[—–-]|:)?\s*([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+):/;
 /** HTML comments on a claim line: `<!-- deferred: … -->`, `<!-- waits: … -->` and the rest. */
 const COMMENT = /<!--[\s\S]*?-->/g;
 
+/** A code span on one line: a backtick run to the next backtick run of the same length. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g;
+
+/**
+ * A claim line's text with its HTML comments and code spans removed: the text a
+ * reference is read from.
+ *
+ * Comments go first, so a backtick inside a comment never opens a span past it.
+ * An unterminated backtick run opens no span, and the text after it stays.
+ *
+ * @param line - one claim line of a plan, verbatim.
+ * @returns the line with every `<!-- … -->` and every terminated code span
+ *   replaced by a space.
+ */
+const unquoted = (line: string): string => line.replace(COMMENT, ' ').replace(CODE_SPAN, ' ');
+
 const same = (a: string, b: string | null): boolean => b !== null && a.toLowerCase() === b.toLowerCase();
 
 /**
@@ -26,7 +42,8 @@ export const repoOfRemote = (url: string): string | null => {
 /**
  * The PR in another repository that a claim line's arrow names.
  *
- * Reads `→ owner/repo#N` and `PR: owner/repo#N`. A line that also names a PR of
+ * Reads `→ owner/repo#N` and `PR: owner/repo#N` outside the line's HTML
+ * comments and code spans; a quoted reference is not one. A line that also names a PR of
  * this repository — `→ #N`, or `→ <thisRepo>#N` — is claimed here, and answers `null`.
  *
  * @param line - one claim line of a plan, verbatim.
@@ -41,7 +58,7 @@ export const sliceForeignReference = (
   thisRepo: string | null,
   homeRepo?: string,
 ): CrossRepoReference | null => {
-  const refs = [...line.matchAll(REFERENCE)].map((m) => ({ repo: m[1] ?? homeRepo ?? '', number: Number(m[2]) }));
+  const refs = [...unquoted(line).matchAll(REFERENCE)].map((m) => ({ repo: m[1] ?? homeRepo ?? '', number: Number(m[2]) }));
   if (refs.some((r) => r.repo === '' || same(r.repo, thisRepo))) return null;
   return refs[0] ?? null;
 };
@@ -72,7 +89,7 @@ export const sliceForeignReference = (
  * @returns the foreign repository as the line spells it, or `null`.
  */
 export const sliceForeignRepo = (line: string, thisRepo: string | null, homeRepo?: string): string | null => {
-  const refs = [...line.matchAll(REFERENCE)].map((m) => m[1] ?? homeRepo ?? '');
+  const refs = [...unquoted(line).matchAll(REFERENCE)].map((m) => m[1] ?? homeRepo ?? '');
   if (refs.some((repo) => repo === '' || same(repo, thisRepo))) return null;
   const claim = LIST_CLAIM.exec(line);
   const prefixed = claim === null ? undefined : PREFIX.exec(line.slice(claim[0].length).replace(COMMENT, ''))?.[1];
