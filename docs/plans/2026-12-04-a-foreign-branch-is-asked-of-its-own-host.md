@@ -52,7 +52,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Quoted references
 
-- `bug/a-quoted-reference-places-no-branch` — `sliceForeignRepo` and `sliceForeignReference` (`rules/slice-foreign-repo.ts`) read a cross-repository reference only from the line's description outside HTML comments and backticked code spans, as the prefix form already strips comments, so a slice line that quotes an example reference stays native <!-- tests: slice-foreign-repo unit cases that fail before the fix: a native slice line whose tests comment quotes an arrow reference to PR 7 of other/repo reads as native; the same reference in a code span reads as native; a line whose description carries a real arrow reference to another repository still reads as that repository -->
+- `bug/a-quoted-reference-places-no-branch` — `sliceForeignRepo` and `sliceForeignReference` (`rules/slice-foreign-repo.ts`) read a cross-repository reference only from the line's description outside HTML comments and backticked code spans, as the prefix form already strips comments, so a slice line that quotes an example reference stays native <!-- tests: slice-foreign-repo unit cases that fail before the fix: a native slice line whose tests comment quotes an arrow reference to PR 7 of other/repo reads as native; the same reference in a code span reads as native; a line whose description carries a real arrow reference to another repository still reads as that repository --> → #3902
 
 ## Notes
 
