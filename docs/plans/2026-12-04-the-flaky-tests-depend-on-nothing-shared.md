@@ -60,7 +60,7 @@ None of the four failed in a first attempt after 2026-11-23. Four other re-runs 
 
 ### Fleet store
 
-- `bug/the-merged-rows-tests-read-no-ambient-store` — the two `mergedBranches` limit tests in `registryd-main.test.ts` pass an explicit empty store <!-- tests: the two tests pass with PLOT_PR_INDEX_HOME pointed at a complete current store (which fails them before the fix); 20 consecutive full runs of pnpm --filter @plot-pm/fleet exec vitest run pass -->
+- `bug/the-merged-rows-tests-read-no-ambient-store` — the two `mergedBranches` limit tests in `registryd-main.test.ts` pass an explicit empty store <!-- tests: the two tests pass with PLOT_PR_INDEX_HOME pointed at a complete current store (which fails them before the fix); 20 consecutive full runs of pnpm --filter @plot-pm/fleet exec vitest run pass --> → #3892
 
 ### Worker log
 
