@@ -222,7 +222,16 @@ export const run = async (
 ): Promise<number> => {
   const context = { repoRoot, scriptDir };
   const reads = await composeReads(context, args.connector);
-  warn(`plot-pr-reader: ${hostTransportLine(reads.choice)}\n`);
+  // THE TRANSPORT LINE IS WRITTEN AT START AND AGAIN ONLY WHEN THE CHOICE
+  // CHANGES: a line per pass would bury the log a person reads it from.
+  let lastTransport: string | null = null;
+  const logTransport = (): void => {
+    const line = `plot-pr-reader: ${hostTransportLine(reads.choice)}\n`;
+    if (line === lastTransport) return;
+    lastTransport = line;
+    warn(line);
+  };
+  logTransport();
   const lock = readerLockFile({ home: args.lockDir });
   const heartbeatName = `reader.${process.pid}`;
   const prLock: PrLock = { lock, name: heartbeatName };
@@ -261,6 +270,7 @@ export const run = async (
       });
   const readPrs = async (): Promise<void> => {
     await prPass();
+    logTransport();
     try {
       await mainPass?.();
     } catch (e) {

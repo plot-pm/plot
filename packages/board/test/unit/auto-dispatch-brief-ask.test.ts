@@ -423,6 +423,23 @@ describe('maybeAutoDispatch — asking for the brief', () => {
     log.mockRestore();
   });
 
+  it('THE NO-BRIEF LINE NAMES THE REF THE GATE READ, origin/develop for a develop clone', async () => {
+    // The gate read the planning clone's `origin/develop`; a line naming
+    // `origin/main` sends the reader to a branch the repository does not use.
+    const f = fixture([]);
+    const home = { root: f.opts.repoRoot, repo: 'acme/plans', main: 'develop', refs: ['origin/develop'] };
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    maybeAutoDispatch(
+      f.opts, brieflessPulse(), on(5), [], new Set(), undefined, new Set(), new Map(), undefined, new Map(), new Set(), home,
+    );
+    await settle(() => f.askArgv().length, 0);
+    const lines = log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('with no brief on'));
+    log.mockRestore();
+    expect(lines).toEqual([
+      'auto-dispatch: skipping branch(es) with no brief on origin/develop (run /plot-implement first): feature/needs-a-brief',
+    ]);
+  });
+
   it('`none` SPAWNS NOTHING AND STILL LOGS THE SKIP', async () => {
     // `none` is the repo's spelling for *asked, and we do this by hand*. Running
     // it would spawn `none: command not found` and log that as the reason a

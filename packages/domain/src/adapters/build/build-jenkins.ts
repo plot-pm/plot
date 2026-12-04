@@ -1,7 +1,7 @@
 import type { BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { BuildPort, BuildSystem } from '../../ports/build.js';
+import type { BuildJob, BuildPort, BuildSystem } from '../../ports/build.js';
 import { runProcess } from '../run-script.js';
 import { scriptPath, type ShellContext } from '../scripts.js';
 import { buildReads, runOf, shaRunOf, workflowShaRunOf } from './build-shell.js';
@@ -131,21 +131,29 @@ export const buildJenkins = (context: ShellContext, client?: JenkinsApi): BuildP
     return value;
   };
 
+  /** The job a branch builds in, with the precedence `plot-host.sh` applies, and the setting that named it. */
+  const jobOf = async (branch: string, instance: string): Promise<BuildJob> => {
+    if ((process.env.PLOT_JENKINS_JOB ?? '') !== '') return { job: process.env.PLOT_JENKINS_JOB as string, from: 'PLOT_JENKINS_JOB' };
+    const defaultJob = await config('Default branch job');
+    if (defaultJob !== '') {
+      const head = await runProcess('git', ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], { cwd: context.repoRoot });
+      if (branch === head.stdout.trim().replace(/^origin\//, '')) return { job: defaultJob, from: 'Default branch job' };
+    }
+    const slash = instance.indexOf('/');
+    return { job: slash < 0 ? '' : instance.slice(slash + 1), from: 'Jenkins instance' };
+  };
+
+  /** The configured Jenkins instance, `<slug>[/<job path>]`, or `''`. */
+  const instanceOf = async (): Promise<string> => (await config('Jenkins instance')) || process.env.JENKINS_INSTANCE || '';
+
   /** The job a branch builds in, with the precedence `plot-host.sh` applies, or why none is named. */
   const targetOf = async (branch: string): Promise<{ ok: true; target: Target } | { ok: false; result: PortResult<never> }> => {
-    const instance = (await config('Jenkins instance')) || process.env.JENKINS_INSTANCE || '';
+    const instance = await instanceOf();
     if (instance === '') {
       inProcessRefusal = 'plot-host: CI is jenkins but no Jenkins instance is configured';
       return { ok: false, result: failed() };
     }
-    const slash = instance.indexOf('/');
-    let job = slash < 0 ? '' : instance.slice(slash + 1);
-    const defaultJob = await config('Default branch job');
-    if (defaultJob !== '') {
-      const head = await runProcess('git', ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], { cwd: context.repoRoot });
-      if (branch === head.stdout.trim().replace(/^origin\//, '')) job = defaultJob;
-    }
-    if ((process.env.PLOT_JENKINS_JOB ?? '') !== '') job = process.env.PLOT_JENKINS_JOB as string;
+    const { job } = await jobOf(branch, instance);
     if (job === '') {
       inProcessRefusal = 'plot-host: the Jenkins instance names no job path; a sha lives in a job\'s builds, so it must be <slug>/<job/path>, not a bare host';
       return { ok: false, result: unaskable(inProcessRefusal) };
@@ -175,6 +183,8 @@ export const buildJenkins = (context: ShellContext, client?: JenkinsApi): BuildP
 
   return {
     system: (): BuildSystem => SYSTEM,
+
+    jobOf: async (branch: string): Promise<BuildJob> => jobOf(branch, await instanceOf()),
 
     runs: async (branch, limit): Promise<PortResult<readonly BuildRun[]>> => {
       if (api === null) return scripted(() => reads.runs(branch, limit));

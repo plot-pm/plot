@@ -21,7 +21,7 @@ import {
 import type { WorkflowShaRun } from '@plot-pm/domain/entities/build';
 import { candidatesFromCommits, failingJobsOf } from '@plot-pm/domain/rules/repair';
 import { keepsRepairRecord } from '@plot-pm/domain/rules/repair-pr';
-import type { BuildPort } from '@plot-pm/domain/ports/build';
+import type { BuildJob, BuildPort } from '@plot-pm/domain/ports/build';
 import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import type { Refs } from '@plot-pm/domain/ports/refs';
@@ -144,14 +144,29 @@ export const runTiming = (): RunTiming => {
   };
 };
 
+/**
+ * The clause a skipped read appends to name the job it read: the job and the
+ * setting that named it, and that `Default branch job` is unset where the
+ * Jenkins instance named the job.
+ *
+ * @param job - the job the connector names for the branch; absent on a system with no jobs.
+ * @returns the clause with its leading space, or `''` where `job` is absent.
+ */
+export const jobClause = (job: BuildJob | undefined): string => {
+  if (job === undefined) return '';
+  const unset = job.from === 'Jenkins instance' ? 'Default branch job is unset' : '';
+  if (job.job === '') return ` (no job: ${unset} and Jenkins instance names no job path)`;
+  return ` (job '${job.job}' from ${job.from}${unset === '' ? '' : `; ${unset}`})`;
+};
+
 /** What one refresh is read and written through. */
 export interface DefaultBranchWorld {
   /** The default branch's name. */
   branch(): Promise<string | null>;
   /** The remote tip reader and the local first-parent walk. */
   refs: Pick<Refs, 'remoteSha' | 'firstParentLine' | 'firstParentCommits'>;
-  /** The CI connector: `system` and `runsForSha`. */
-  build: Pick<BuildPort, 'system' | 'runsForSha'>;
+  /** The CI connector: `system`, `runsForSha` and, on a system that reads runs per job, `jobOf`. */
+  build: Pick<BuildPort, 'system' | 'runsForSha' | 'jobOf'>;
   /** The reading's file. One process writes it: fleetd while its heartbeat reads `live`, else the board's elected PR reader. */
   store: DefaultBranchStore;
   /**
@@ -412,8 +427,9 @@ export const refreshDefaultBranch = async (
 
   const asked = await world.slot(() => world.build.runsForSha(branch, sha, world.checks));
   if (!asked.ok && asked.why === 'unaskable') {
-    warn(`plot-fleetd: default-branch read skipped — CI did not answer for '${branch}' at ${sha}`);
-    world.record?.('defaultBranch', failedOf(`CI did not answer for '${branch}' at ${sha}`, now));
+    const why = `CI did not answer for '${branch}' at ${sha}${jobClause(await world.build.jobOf?.(branch))}`;
+    warn(`plot-fleetd: default-branch read skipped — ${why}`);
+    world.record?.('defaultBranch', failedOf(why, now));
     return 'unreadable';
   }
 

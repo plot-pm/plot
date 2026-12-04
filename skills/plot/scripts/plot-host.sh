@@ -1954,7 +1954,7 @@ jenkins_job_url_path() { # $1 = job path, $2 = branch or ""
 # Plot reaches Jenkins only through `jen`; `jen api` carries the sha through
 # `tree=` in one round trip. Measured 2026-09-10: a `jen build list --json`
 # entry carries no sha, so Jenkins' REST API answers it at
-# `actions[].lastBuiltRevision.SHA1`, and `jen api <path>` (jen 0.4.0) is the
+# `actions[].lastBuiltRevision.SHA1`, and `jen api <path>` (jen 0.5.0) is the
 # raw passthrough that reaches it with the proxy's own auth headers.
 #
 # A BRANCH IS A JOB SEGMENT ON A MULTIBRANCH JOB AND NOT ON A PLAIN ONE, and no
@@ -2063,9 +2063,9 @@ jenkins_sha_runs() {
       echo "plot-host: $op — Jenkins has no branch '$branch' indexed for '$job'" >&2
     else
       if grep -qi 'unknown command: api' "$err_branch" "$err_root" 2>/dev/null; then
-        echo "plot-host: $op — the sha read needs jen 0.4.0 or later with \`api\`" >&2
+        echo "plot-host: $op — the sha read needs jen 0.5.0 or later with \`api\`" >&2
       elif grep -qiE 'command not found|no such file or directory' "$err_branch" "$err_root" 2>/dev/null; then
-        echo "plot-host: $op — \`jen\` is not installed; the sha read needs jen 0.4.0 or later with \`api\`" >&2
+        echo "plot-host: $op — \`jen\` is not installed; the sha read needs jen 0.5.0 or later with \`api\`" >&2
       else
         printf '%s\n' "plot-host: $op — Jenkins did not answer for Jenkins instance '$slug'" >&2
         # Each path's first `error:` line, branch path first; a path with none shows nothing.

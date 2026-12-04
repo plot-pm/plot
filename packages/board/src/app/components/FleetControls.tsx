@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { workingCounts } from '@plot-pm/domain';
+import { parallelAgentsCapText, workingCounts } from '@plot-pm/domain';
 import type { Fleet, RegistryInfo, Supervisor } from '../../contract/schema.js';
 import type { NotWorkingEntry } from '../lib/agent-rows/working-agents.js';
 
@@ -207,15 +207,16 @@ export function ParallelAgentsStepper({ value }: { value: number }) {
   };
 
   const atFloor = count <= MIN_PARALLEL_AGENTS;
+  const words = parallelAgentsCapText(count);
 
   return (
     <span
       role="spinbutton"
       data-fleet-parallel-agents
-      aria-label="parallel agents cap"
+      aria-label={words.label}
       aria-valuenow={count}
       aria-valuemin={MIN_PARALLEL_AGENTS}
-      aria-valuetext={`${count} agents cap`}
+      aria-valuetext={words.valueText}
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === 'ArrowUp') {
@@ -233,10 +234,10 @@ export function ParallelAgentsStepper({ value }: { value: number }) {
         right-aligned column, so whichever of its own children is last lands on
         the section's right edge — and that edge should hold the `+` a reader
         aims at, not the words explaining it. Reading order is unchanged:
-        *parallel agents* then the value.
+        *parallel agents cap* then the value.
       */}
-      <span aria-hidden className="mr-0.5">
-        parallel agents
+      <span aria-hidden data-fleet-parallel-label className="mr-0.5">
+        {words.label}
       </span>
       <button
         type="button"
