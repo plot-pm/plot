@@ -1221,6 +1221,7 @@ export function AgentList({
     ? bundleDriftEntry(
         bundleDriftDetected(spawnContract.bundleHash, spawnContract.runningBundleHash),
         spawnContract.bundlePath,
+        spawnVerdict,
       )
     : null;
   if (driftEntry) statuses.push(driftEntry);

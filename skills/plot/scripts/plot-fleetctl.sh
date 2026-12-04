@@ -831,7 +831,7 @@ if [ "$mode" = "status" ]; then
     old_label_action serves
     # A pid is not a tick: measured 2026-09-23, this arm printed `running`
     # over a 25-hour-old log. The age is evidence and the state word stays.
-    [ -z "$tick_age" ] || echo "  last tick: ${tick_age}s ago (evidence, not the verdict — a busy tick writes at most every 60s)"
+    [ -z "$tick_age" ] || echo "  last tick: ${tick_age}s ago (a busy tick writes at most every 60 s)"
     # THE RUNNING PROCESS ALREADY HOLDS THE OLD FILE OPEN, so a bundle removed
     # out from under it is invisible to the pid check above — the process does
     # not notice until it next restarts and the file is gone. Named here rather
@@ -866,7 +866,7 @@ if [ "$mode" = "status" ]; then
     # the daemon last wrote, and a healthy supervisor between ticks has not
     # written for up to 60 s — so a reader gets the number and this derives
     # nothing from it.
-    [ -z "$tick_age" ] || echo "  last tick: ${tick_age}s ago (evidence, not the verdict — a busy tick writes at most every 60s)"
+    [ -z "$tick_age" ] || echo "  last tick: ${tick_age}s ago (a busy tick writes at most every 60 s)"
     printf '  Most often a crash loop: KeepAlive restarts it and it exits again, so the label stays held.\n  Read why before restarting: %s (startup and crash output: fleetd.err, or the journal under systemd)\n  then repair it: /plot-fleet --stop, then /plot-fleet --start\n' "$repo_root/.plot/logs/fleetd.log"
   else
     # THREE STATES WHERE THERE WERE TWO, AND THE REPAIR IS PRINTED. The two

@@ -178,7 +178,7 @@ export const spawnerStatusText = (verdict: SpawnerStatusVerdict): string => {
  * Whether a running bundle's hash differs from the one a spawner recorded at
  * its own start.
  *
- * **EVIDENCE, NEVER THE VERDICT.** A content-hash difference is never
+ * **A HASH DIFFERENCE IS NEVER STALE.** A content-hash difference is never
  * `stale` by itself — only a different `SPAWN_CONTRACT` number is. This is
  * why {@link spawnerStatus} and this function take separate inputs and
  * produce separate lines: folding them together would let a rebuild with an
@@ -192,14 +192,18 @@ export const bundleDriftDetected = (recordedHash: string | null, runningHash: st
   recordedHash !== null && runningHash !== null && recordedHash !== runningHash;
 
 /**
- * Renders the bundle-drift evidence line, separate from
- * {@link spawnerStatusText} — its own tone, never folded into
- * stale/current/unknown.
+ * Renders the bundle-drift line, separate from {@link spawnerStatusText} —
+ * its own tone, never folded into stale/current/unknown. It names the cause
+ * and the action, and adds that the spawn contract still matches only where
+ * the verdict is `current`: `stale` differs, and `unknown` compared nothing.
  *
  * @param bundlePath - the path the spawner recorded its hash against.
- * @returns the evidence line.
+ * @param verdict - the spawner's own contract verdict.
+ * @returns the drift line.
  */
-export const bundleDriftText = (bundlePath: string): string => `bundle differs from ${bundlePath} (evidence, not the verdict)`;
+export const bundleDriftText = (bundlePath: string, verdict: SpawnerStatusVerdict): string =>
+  `The board runs older code than ${bundlePath}: the file changed after the board started. Restart the board to load it.` +
+  (verdict.kind === 'current' ? ' Its spawn contract still matches, so the runs it starts are not affected.' : '');
 
 /**
  * Renders the `--status` lines `plot-boardctl.sh` and `plot-fleetctl.sh` print
@@ -242,15 +246,16 @@ export const spawnerStatusEntry = (verdict: SpawnerStatusVerdict): BoardStatus |
  * @param drifted - whether the running bundle's hash differs from the one
  *   recorded at start.
  * @param bundlePath - the path the drift was measured against.
+ * @param verdict - the spawner's own contract verdict, see {@link bundleDriftText}.
  * @returns an amber status entry while drifted; null otherwise.
  */
-export const bundleDriftEntry = (drifted: boolean, bundlePath: string): BoardStatus | null =>
+export const bundleDriftEntry = (drifted: boolean, bundlePath: string, verdict: SpawnerStatusVerdict): BoardStatus | null =>
   drifted
     ? {
         key: 'spawn-contract-bundle-drift',
         severity: 10,
         tone: 'amber',
-        text: bundleDriftText(bundlePath),
+        text: bundleDriftText(bundlePath, verdict),
       }
     : null;
 

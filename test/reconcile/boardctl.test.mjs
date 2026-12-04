@@ -562,7 +562,7 @@ test('status: a board whose spawn contract is behind the gate prints the stale l
     spawnContract: 1, bundlePath: BOARD_BUNDLE, bundleHash: 'abc', runningBundleHash: 'def', gateNumber: 2, gatePath: '/g/plot-gate.mjs',
   });
   assert.match(out, /^ {2}spawn contract: stale: spawn contract 1, gate expects 2$/m, out);
-  assert.match(out, new RegExp(`^ {2}bundle differs from ${BOARD_BUNDLE} \\(evidence, not the verdict\\)$`, 'm'), out);
+  assert.match(out, new RegExp(`^ {2}The board runs older code than ${BOARD_BUNDLE}: the file changed after the board started\\. Restart the board to load it\\.$`, 'm'), out);
 });
 
 test('status: a board whose spawn contract matches the gate prints current and no drift line', async () => {
@@ -570,5 +570,5 @@ test('status: a board whose spawn contract matches the gate prints current and n
     spawnContract: 1, bundlePath: BOARD_BUNDLE, bundleHash: 'abc', runningBundleHash: 'abc', gateNumber: 1, gatePath: '/g/plot-gate.mjs',
   });
   assert.match(out, /^ {2}spawn contract: current$/m, out);
-  assert.doesNotMatch(out, /bundle differs/, out);
+  assert.doesNotMatch(out, /runs older code/, out);
 });

@@ -277,7 +277,7 @@ describe('plot-ask spawner --from-board', () => {
       },
     });
     expect(out).toBe(
-      '  spawn contract: stale: spawn contract 7, gate expects 9\n  bundle differs from skills/plot/scripts/board/board-server.mjs (evidence, not the verdict)\n',
+      '  spawn contract: stale: spawn contract 7, gate expects 9\n  The board runs older code than skills/plot/scripts/board/board-server.mjs: the file changed after the board started. Restart the board to load it.\n',
     );
   });
 
@@ -337,5 +337,8 @@ describe('plot-ask spawner --from-board', () => {
     expect(code).toBe(0);
     expect(body.status).toBe('current');
     expect(body.bundleDrift).toBe(true);
+    expect(body.bundleDriftText).toBe(
+      'The board runs older code than skills/plot/scripts/board/board-server.mjs: the file changed after the board started. Restart the board to load it. Its spawn contract still matches, so the runs it starts are not affected.',
+    );
   });
 });
