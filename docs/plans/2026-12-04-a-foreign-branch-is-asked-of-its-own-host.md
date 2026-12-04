@@ -47,7 +47,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Foreign-slice docs
 
-- `docs/a-bare-foreign-branch-is-asked-here` — `skills/plot/SKILL.md` "Slices in Another Repository", `skills/plot-idea/SKILL.md` and `skills/plot/templates/plan.md` say a foreign branch with no reference is checked against this repository's host, with a changeset bumping `plot` and `plot-idea` <!-- tests: the existing template tests (branchClaims, crossRepoReferences, unread_branch_items) still pass on the documented example; grep shows no "no arrow at all" or "stays bare" left in shipped skills -->
+- `docs/a-bare-foreign-branch-is-asked-here` — `skills/plot/SKILL.md` "Slices in Another Repository", `skills/plot-idea/SKILL.md` and `skills/plot/templates/plan.md` say a foreign branch with no reference is checked against this repository's host, with a changeset bumping `plot` and `plot-idea` <!-- tests: the existing template tests (branchClaims, crossRepoReferences, unread_branch_items) still pass on the documented example; grep shows no "no arrow at all" or "stays bare" left in shipped skills --> → #3901
 
 ### Quoted references
 
