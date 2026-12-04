@@ -37,6 +37,22 @@ after(() => {
   for (const dir of made) rmSync(dir, { recursive: true, force: true });
 });
 
+// Every git command this file starts reads this global config, which adds
+// `maintenance.auto=false` to the one it replaces. Otherwise `git commit`,
+// `fetch` and a push's `receive-pack` each start a detached `git maintenance
+// run --auto` in a scratch repository, and that daemon can still write there
+// when `after()` removes it. `GIT_CONFIG_COUNT` does not reach a local push's
+// `receive-pack`, which git starts with its config variables cleared.
+{
+  const home = process.env.HOME ?? '';
+  const xdg = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
+  const replaced = process.env.GIT_CONFIG_GLOBAL;
+  const includes = replaced ? [replaced] : [path.join(xdg, 'git', 'config'), path.join(home, '.gitconfig')];
+  const global = path.join(scratch('plot-pushmain-gitconfig-'), 'gitconfig');
+  writeFileSync(global, `[include]\n${includes.map((p) => `\tpath = ${p}\n`).join('')}[maintenance]\n\tauto = false\n`);
+  process.env.GIT_CONFIG_GLOBAL = global;
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const helper = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-push-main.sh');
 const writerHelper = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-push-writer-app.mjs');
@@ -348,6 +364,16 @@ test('push-main: a readable but non-PEM Writer app key is caught and named, not 
 // Serialisation (#1349). The lock is a directory under the common git dir, so
 // every worktree of a repository takes the same one.
 const lockDir = (work) => path.join(work, '.git', 'plot-push-main.lock');
+// Frees a lock a waiter is polling for. `rmSync` empties the directory before it
+// removes it, and a waiter's `renameSync(staging, lock)` replaces an EMPTY
+// directory, so a waiter that takes the lock in that gap makes `rmSync` throw
+// ENOTEMPTY (#3899). The rename here is atomic: the waiter takes a fresh path,
+// and the moved directory is one no waiter writes to.
+const freeLock = (work) => {
+  const moved = `${lockDir(work)}.freed`;
+  renameSync(lockDir(work), moved);
+  rmSync(moved, { recursive: true, force: true });
+};
 const pushWith = (work, env, branch = 'plot/tmp') =>
   spawnSync('bash', [helper, branch, 'main'], { cwd: work, encoding: 'utf8', env: { ...process.env, ...env } });
 const prepared = () => {
@@ -361,7 +387,7 @@ test('push-main: a second writer waits for the lock and lands after the holder r
   const { work, bare } = prepared();
   mkdirSync(lockDir(work));
   writeFileSync(path.join(lockDir(work), 'owner'), `${process.pid}\t${Date.now()}\tholder\n`);
-  setTimeout(() => rmSync(lockDir(work), { recursive: true, force: true }), 1500);
+  setTimeout(() => freeLock(work), 1500);
   const started = Date.now();
   const r = await new Promise((resolve) => {
     const child = spawn('bash', [helper, 'plot/tmp', 'main'], { cwd: work });
@@ -476,16 +502,21 @@ test('plot-push-lock.mjs take: a wait outlives PLOT_PUSH_LOCK_WAIT while the hol
     cwd: work,
     env: { ...process.env, PLOT_PUSH_LOCK_WAIT: '1' },
   });
-  const closed = new Promise((resolve) => waiter.on('close', resolve));
+  // Resolves with the exit code, or the signal's name where a signal ended it.
+  const closed = new Promise((resolve) => waiter.on('close', (code, signal) => resolve(code ?? signal)));
   try {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     assert.equal(waiter.exitCode, null, 'the waiter is still waiting 2.5s into a 1s no-progress bound');
     clearInterval(handOver);
-    rmSync(lockDir(work), { recursive: true, force: true });
+    freeLock(work);
     assert.equal(await closed, 0, 'the waiter takes the lock once it is free');
   } finally {
     clearInterval(handOver);
-    if (waiter.exitCode === null) waiter.kill();
+    if (waiter.exitCode === null && waiter.signalCode === null) waiter.kill();
+    // The waiter writes inside lockDir(work); `after()` removes that directory,
+    // so the waiter must have exited before this test returns.
+    await closed;
+    assert.ok(waiter.exitCode !== null || waiter.signalCode !== null, 'the waiter has exited before cleanup');
     lockRelease(work, String(process.pid));
   }
 });
@@ -729,12 +760,13 @@ test('land: with no key, HEAD merges origin/main and lands on main through the p
   assert.equal(fsExistsSync(path.join(repo, '.git', 'plot-push-main.lock')), false, 'the push lock was released');
 });
 
-test('land: with no key, a lock another writer holds past the bound refuses with exit 6 and pushes nothing', () => {
+test('land: with no key, a lock another writer holds past the bound refuses with exit 6 and pushes nothing', async () => {
   const { origin, repo } = stateSandbox('');
   git(repo, 'checkout', '-q', 'main');
   commitFile(repo, 'record.txt', 'record\n', 'sprint: close a-sprint');
   const before = git(repo, 'ls-remote', origin, 'refs/heads/main').trim();
   const holder = spawn('sleep', ['30']);
+  const holderClosed = new Promise((resolve) => holder.on('close', resolve));
   try {
     assert.equal(lockTake(repo, String(holder.pid), 'push plot/other').status, 0);
     const land = run('node', [stateCut, '--land'], { cwd: repo, env: cleanEnv({ PLOT_PUSH_LOCK_WAIT: '1' }) });
@@ -743,6 +775,7 @@ test('land: with no key, a lock another writer holds past the bound refuses with
   } finally {
     lockRelease(repo, String(holder.pid));
     holder.kill();
+    await holderClosed;
   }
 });
 
