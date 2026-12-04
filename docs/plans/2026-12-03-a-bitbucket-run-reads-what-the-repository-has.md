@@ -71,7 +71,7 @@ On 2026-12-03 Ralph Bänziger ran the Bitbucket run sheet in a Bitbucket code re
 
 ### Messages
 
-- `bug/the-bitbucket-run-messages-name-the-repair` — `plot-host.sh` asks for `jen` 0.5.0, the no-brief line names `origin/<default>`, the default-branch skip line names `Default branch job`, the board labels the parallel-agents cap as a cap beside the free count, and `pr-reader.log` gains a `host reads:` line on each change of mode <!-- tests: a contract test of pr-state --with-checks against a stub jen without api prints 0.5.0; the no-brief line names origin/develop for a repository whose default branch is develop; the skip line names Default branch job; a board test reads the cap label; the reader logs a second host reads line after its transport changes -->
+- `bug/the-bitbucket-run-messages-name-the-repair` — `plot-host.sh` asks for `jen` 0.5.0, the no-brief line names `origin/<default>`, the default-branch skip line names `Default branch job`, the board labels the parallel-agents cap as a cap beside the free count, and `pr-reader.log` gains a `host reads:` line on each change of mode <!-- tests: a contract test of pr-state --with-checks against a stub jen without api prints 0.5.0; the no-brief line names origin/develop for a repository whose default branch is develop; the skip line names Default branch job; a board test reads the cap label; the reader logs a second host reads line after its transport changes --> → #3875
 
 ## Notes
 
