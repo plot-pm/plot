@@ -635,6 +635,9 @@ export const sprintCardViewOf = (
   return sprintCards(sprints, reader, countedSlicesByPlan(whole.readings.items, input), whole.readings, whole.input);
 };
 
+/** A release work item a release PR row stands for; an unbooked release's item carries no release PR. */
+const isReleasePrItem = (item: WorkItemReading): boolean => item.kind === 'release' && item.unbooked === undefined;
+
 /** The tag readings a release card reads, from the mapping input. */
 const tagReadingsOf = (input: DeliveryMapInput): ReleaseCardTagReadings => ({ tags: input.releaseTags ?? 'unaskable', unbooked: input.releaseUnbooked });
 
@@ -666,7 +669,7 @@ export const releaseCardsOf = (
 ): ReleaseCardsOf => {
   const whole = deliveryMapping({ ...input, mode: 'all' });
   const rows: Record<string, AgentRow> = {};
-  const readings = whole.readings.items.filter((item) => item.kind === 'release').map((item) => {
+  const readings = whole.readings.items.filter(isReleasePrItem).map((item) => {
     const row = whole.rowsByItem[item.id]?.[0];
     if (row !== undefined) rows[item.id] = row;
     return { id: item.id, version: row?.version ?? '', pr: row?.pr?.number ?? null };
@@ -709,7 +712,7 @@ export const releaseGroupOf = (
   const whole = deliveryMapping({ ...input, mode: 'all' });
   const rows: Record<string, AgentRow> = {};
   const prReading: Record<string, ReleasePrReading | null> = {};
-  const readings = whole.readings.items.filter((item) => item.kind === 'release').map((item) => {
+  const readings = whole.readings.items.filter(isReleasePrItem).map((item) => {
     const row = whole.rowsByItem[item.id]?.[0];
     if (row !== undefined) rows[item.id] = row;
     prReading[item.id] = releaseReadingOf(row?.pr ?? null);

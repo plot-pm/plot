@@ -75,8 +75,8 @@ export interface ReleaseCandidate {
   readonly pr: number | null;
   /** Why the button is disabled before any PR reading, `''` where a row binds or a tag released the version. */
   readonly unboundReason: string;
-  /** The card's `released`: the tag that released the version where no row binds, `null` otherwise. */
-  readonly released: ReleaseCardReleased | null;
+  /** The card's `released`: the tag that released the version where no row binds; `null` or absent otherwise. */
+  readonly released?: ReleaseCardReleased | null;
 }
 
 /** The Delivery tab header's Release group over every sprint in scope. */
@@ -233,15 +233,16 @@ export const releaseStatusLine = (
   const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
   const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
-  const button: ReleaseApprovable = slot.released !== null
+  const released = slot.released ?? null;
+  const button: ReleaseApprovable = released !== null
     ? { state: 'disabled', reason: '' }
     : slot.rowId === null
     ? { state: 'disabled', reason: away ?? slot.unboundReason }
     : releaseApproveButton(origin, passkey, readingOf(slot.rowId), hold);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;
-  const releasedLine = slot.released === null ? null : `Released ${slot.released.tag} on ${slot.released.date}`;
+  const releasedLine = released === null ? null : `Released ${released.tag} on ${released.date}`;
   const text = group.readingMissing ? RELEASE_READING_MISSING : releasedLine ?? readyLine;
-  const caption = button.state === 'disabled' && slot.released === null ? button.reason : null;
-  return { text, caption, slot, button, released: slot.released, others, more: others.length === 0 ? null : `+${others.length} more ready` };
+  const caption = button.state === 'disabled' && released === null ? button.reason : null;
+  return { text, caption, slot, button, released, others, more: others.length === 0 ? null : `+${others.length} more ready` };
 };
