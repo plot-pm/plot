@@ -41,6 +41,10 @@ describe('record keeps the release checklist', () => {
       execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'pipe' });
     git(root, 'init', '-q', '--bare', '-b', 'main', origin);
     git(root, 'init', '-q', '-b', 'main', repo);
+    // `git commit`, `fetch` and the push's `receive-pack` otherwise start a
+    // detached `git maintenance run --auto` in each repository. That daemon
+    // outlives the test and can write into `root` after `afterEach` removed it.
+    for (const dir of [origin, repo]) git(dir, 'config', 'maintenance.auto', 'false');
     git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
     git(repo, 'remote', 'add', 'origin', origin);
     git(repo, 'push', '-q', 'origin', 'main');
