@@ -100,7 +100,18 @@ describe('the worker log panel: offered by a WORKING row, four outcomes, four an
   async function openPanel(page: Page) {
     // The AGENT's row, in Fleet. The branch's own row under Work items carries
     // a menu too, and it comes first in the document.
-    await page.locator('[data-section="fleet"] [data-row-actions]').first().click();
+    const menu = page.locator('[data-section="fleet"] [data-row-actions]').first();
+    try {
+      await menu.click({ timeout: 5_000 });
+    } catch (err) {
+      const box = await menu.boundingBox({ timeout: 1_000 }).catch(() => null);
+      const scrollY = await page.evaluate(() => window.scrollY).catch(() => null);
+      throw new Error(
+        `the Fleet row's menu button took no click: boundingBox=${JSON.stringify(box)} ` +
+          `scrollY=${scrollY} viewport=${JSON.stringify(page.viewportSize())}`,
+        { cause: err },
+      );
+    }
     await page.locator('[data-worker-log-open]').first().click();
     await page.locator('[data-worker-log]').waitFor({ timeout: 5_000 });
     await expect
@@ -376,6 +387,7 @@ describe('the worker log panel: offered by a WORKING row, four outcomes, four an
   it('does not scroll the list behind it when the backdrop takes a wheel', async () => {
     const page = await open(ok());
     try {
+      await page.setViewportSize({ width: 1280, height: 1400 });
       await makeScrollable(page);
       await openPanel(page);
       // With the page locked, the frozen document sits at the viewport top; the
