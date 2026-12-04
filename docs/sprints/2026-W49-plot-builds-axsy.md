@@ -61,7 +61,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [the-delivery-tab-names-the-branch-an-agent-works-on] The delivery tab names the branch an agent works on (#3839) <!-- pr: #3841, branch: bug/a-running-slice-worker-is-being-built -->
 - [x] [a-released-version-reads-released-on-its-card] A released version reads released on its card (#3729) <!-- pr: #3881, branch: bug/a-released-version-reads-released-on-its-card -->
 - [x] [a-deferred-branch-is-not-claimed-twice] A deferred branch is not claimed twice (#3730) <!-- pr: #3881, branch: bug/a-deferred-branch-is-not-claimed-twice -->
-- [ ] [the-bundle-drift-line-says-what-to-do] The bundle-drift line says what to do (#3726) <!-- pr: #3881, branch: bug/the-bundle-drift-line-says-what-to-do -->
+- [x] [the-bundle-drift-line-says-what-to-do] The bundle-drift line says what to do (#3726) <!-- pr: #3881, branch: bug/the-bundle-drift-line-says-what-to-do -->
 
 ### Deferred
 
