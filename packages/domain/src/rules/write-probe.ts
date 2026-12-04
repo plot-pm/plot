@@ -163,3 +163,104 @@ export const probeRunReading = (run: ProbeRun, markerExists: boolean): WriteProb
   if (run.interrupted !== undefined || run.code !== 0) return 'unanswerable';
   return 'no';
 };
+
+/** The first backoff after a non-`yes` probe answer: 5 minutes. */
+export const WRITE_PROBE_BACKOFF_START_MS = 5 * 60 * 1000;
+
+/** The longest backoff between two probes of one prompt file: 6 hours. */
+export const WRITE_PROBE_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
+
+/** One probe answer held for one `Worker command` and one prompt file. */
+export interface WriteProbeHeld {
+  /** What the probe answered. */
+  readonly reading: WriteProbeReading;
+  /** The hash of the prompt file's content when the probe ran. */
+  readonly hash: string;
+  /** When the probe ran, epoch milliseconds. */
+  readonly at: number;
+  /** How long a non-`yes` answer is reused, in milliseconds. */
+  readonly backoffMs: number;
+}
+
+/**
+ * The reading a probe result holds: the observed value, or `unanswerable`
+ * where the probe did not run to a conclusion.
+ *
+ * @param result - what the `WriteProbe` port returned.
+ * @returns the reading.
+ */
+export const writeProbeResultReading = (result: PortResult<WriteProbeReading>): WriteProbeReading =>
+  result.ok ? result.value : 'unanswerable';
+
+/**
+ * Whether a held probe answer is reused instead of probing the prompt file again.
+ *
+ * A `yes` is reused at any age while the file's hash is unchanged. A `no` or
+ * `unanswerable` is reused while the hash is unchanged and `now - held.at` is
+ * below `held.backoffMs`.
+ *
+ * @param held - the answer held for the command and file, or `undefined` where none is held.
+ * @param hash - the hash of the file's current content, or `undefined` where the file cannot be read.
+ * @param now - the wall clock, epoch milliseconds.
+ * @returns true where `held` is reused; false where nothing is held, where the
+ *   file cannot be read, where the hash changed, where `held.at` lies ahead of
+ *   `now`, and where a non-`yes` answer reached its backoff.
+ */
+export const writeProbeReusable = (held: WriteProbeHeld | undefined, hash: string | undefined, now: number): boolean => {
+  if (held === undefined || hash === undefined || held.hash !== hash) return false;
+  if (held.reading === 'yes') return true;
+  return held.at <= now && now - held.at < held.backoffMs;
+};
+
+/**
+ * The backoff a new probe answer holds.
+ *
+ * A non-`yes` answer that repeats a held non-`yes` answer for the same hash
+ * doubles the held backoff, up to {@link WRITE_PROBE_BACKOFF_MAX_MS}. Every
+ * other answer starts at {@link WRITE_PROBE_BACKOFF_START_MS}.
+ *
+ * @param held - the answer held before this probe, or `undefined` where none is held.
+ * @param hash - the hash of the file's content when this probe ran.
+ * @param reading - what this probe answered.
+ * @returns the backoff in milliseconds.
+ */
+export const writeProbeBackoff = (held: WriteProbeHeld | undefined, hash: string, reading: WriteProbeReading): number =>
+  reading !== 'yes' && held !== undefined && held.hash === hash && held.reading !== 'yes'
+    ? Math.min(held.backoffMs * 2, WRITE_PROBE_BACKOFF_MAX_MS)
+    : WRITE_PROBE_BACKOFF_START_MS;
+
+/**
+ * When the next probe of a held non-`yes` answer runs.
+ *
+ * @param held - the answer held for the command and file.
+ * @returns epoch milliseconds.
+ */
+export const writeProbeNextAt = (held: WriteProbeHeld): number => held.at + held.backoffMs;
+
+/**
+ * The note a refusal adds: when the next probe runs, and that an edit of the
+ * prompt file probes at once.
+ *
+ * @param nextAt - when the next probe runs, epoch milliseconds; `undefined`
+ *   where no answer is held and the next start probes again.
+ * @param now - the wall clock, epoch milliseconds.
+ * @returns the note.
+ */
+export const writeProbeRetryNote = (nextAt: number | undefined, now: number): string => {
+  if (nextAt === undefined) return 'The next start probes again.';
+  const minutes = Math.max(0, Math.ceil((nextAt - now) / 60_000));
+  return `The next probe runs at ${new Date(nextAt).toISOString()} (in ${minutes} min); editing the prompt file probes at once.`;
+};
+
+/**
+ * Combines one result per prompt file into the one result a start acts on.
+ *
+ * @param results - one result per probed prompt, in order.
+ * @returns the first `no`; otherwise the first result that is not `yes`; `yes`
+ *   where every result is `yes`.
+ */
+export const writeProbeCombined = (
+  results: readonly PortResult<WriteProbeReading>[],
+): PortResult<WriteProbeReading> =>
+  results.find((r) => r.ok && r.value === 'no') ??
+  results.find((r) => !(r.ok && r.value === 'yes')) ?? { ok: true, value: 'yes' };

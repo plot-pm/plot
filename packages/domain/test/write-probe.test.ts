@@ -14,6 +14,15 @@ import {
   writeProbeNeeded,
   writeProbeOutcome,
   writeProbeRefusal,
+  type WriteProbeHeld,
+  WRITE_PROBE_BACKOFF_MAX_MS,
+  WRITE_PROBE_BACKOFF_START_MS,
+  writeProbeBackoff,
+  writeProbeCombined,
+  writeProbeNextAt,
+  writeProbeResultReading,
+  writeProbeRetryNote,
+  writeProbeReusable,
 } from '../src/rules/write-probe.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -135,5 +144,92 @@ describe('probeRunReading — only a clean exit without the marker is no (#2778)
   it('answers yes whenever the marker exists', () => {
     expect(probeRunReading({ code: 0 }, true)).toBe('yes');
     expect(probeRunReading({ code: 1 }, true)).toBe('yes');
+  });
+});
+
+describe('writeProbeReusable — one probe per prompt file, then a backoff', () => {
+  const MIN = 60_000;
+  const held = (over: Partial<WriteProbeHeld> = {}): WriteProbeHeld => ({
+    reading: 'no',
+    hash: 'h1',
+    at: 0,
+    backoffMs: WRITE_PROBE_BACKOFF_START_MS,
+    ...over,
+  });
+
+  it('exports a 5 minute start and a 6 hour bound', () => {
+    expect(WRITE_PROBE_BACKOFF_START_MS).toBe(5 * MIN);
+    expect(WRITE_PROBE_BACKOFF_MAX_MS).toBe(6 * 60 * MIN);
+  });
+
+  it('reuses a yes at any age until the hash changes', () => {
+    const yes = held({ reading: 'yes' });
+    expect(writeProbeReusable(yes, 'h1', 30 * 24 * 60 * MIN)).toBe(true);
+    expect(writeProbeReusable(yes, 'h2', 1)).toBe(false);
+  });
+
+  it('reuses a no inside the backoff and not after it', () => {
+    expect(writeProbeReusable(held(), 'h1', 5 * MIN - 1)).toBe(true);
+    expect(writeProbeReusable(held(), 'h1', 5 * MIN)).toBe(false);
+  });
+
+  it('reuses an unanswerable inside the backoff and not after it', () => {
+    const u = held({ reading: 'unanswerable' });
+    expect(writeProbeReusable(u, 'h1', MIN)).toBe(true);
+    expect(writeProbeReusable(u, 'h1', 5 * MIN)).toBe(false);
+  });
+
+  it('reuses nothing where nothing is held, the file cannot be read, or the answer lies ahead of now', () => {
+    expect(writeProbeReusable(undefined, 'h1', 0)).toBe(false);
+    expect(writeProbeReusable(held(), undefined, 0)).toBe(false);
+    expect(writeProbeReusable(held({ at: 10 * MIN }), 'h1', 0)).toBe(false);
+  });
+
+  it('doubles the backoff on each repeated non-yes answer and stops at the bound', () => {
+    const seen: number[] = [];
+    let h: WriteProbeHeld | undefined;
+    for (let i = 0; i < 10; i += 1) {
+      const backoffMs = writeProbeBackoff(h, 'h1', i % 2 === 0 ? 'no' : 'unanswerable');
+      seen.push(backoffMs / MIN);
+      h = { reading: 'no', hash: 'h1', at: 0, backoffMs };
+    }
+    expect(seen).toEqual([5, 10, 20, 40, 80, 160, 320, 360, 360, 360]);
+  });
+
+  it('ends the backoff at once on a changed hash and starts the next at 5 minutes', () => {
+    const long = held({ backoffMs: WRITE_PROBE_BACKOFF_MAX_MS });
+    expect(writeProbeReusable(long, 'h2', MIN)).toBe(false);
+    expect(writeProbeBackoff(long, 'h2', 'no')).toBe(WRITE_PROBE_BACKOFF_START_MS);
+  });
+
+  it('starts at 5 minutes after a yes', () => {
+    expect(writeProbeBackoff(held({ reading: 'yes', backoffMs: 80 * MIN }), 'h1', 'no')).toBe(WRITE_PROBE_BACKOFF_START_MS);
+  });
+
+  it('reads an answered result as its value and every other result as unanswerable', () => {
+    expect(writeProbeResultReading(answered<WriteProbeReading>('no'))).toBe('no');
+    expect(writeProbeResultReading(unaskable<WriteProbeReading>('x'))).toBe('unanswerable');
+    expect(writeProbeResultReading(failed<WriteProbeReading>())).toBe('unanswerable');
+  });
+
+  it('says the next start probes again where no answer is held', () => {
+    expect(writeProbeRetryNote(undefined, 0)).toBe('The next start probes again.');
+  });
+
+  it('names the next probe and the time left', () => {
+    const h = held({ at: Date.UTC(2026, 11, 4, 10, 0, 0), backoffMs: 20 * MIN });
+    const note = writeProbeRetryNote(writeProbeNextAt(h), h.at + 5 * MIN);
+    expect(note).toContain('2026-12-04T10:20:00.000Z');
+    expect(note).toContain('in 15 min');
+    expect(note).toContain('editing the prompt file probes at once');
+  });
+
+  it('combines per-file results the way the port does: no wins, then the first non-yes', () => {
+    const yes = answered<WriteProbeReading>('yes');
+    const no = answered<WriteProbeReading>('no');
+    const u = unaskable<WriteProbeReading>('x');
+    expect(writeProbeCombined([yes, u, no])).toBe(no);
+    expect(writeProbeCombined([yes, u])).toBe(u);
+    expect(writeProbeCombined([yes, yes])).toEqual(yes);
   });
 });
