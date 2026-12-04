@@ -70,6 +70,14 @@ export const briefHomeOf = async (opts: Pick<ActOptions, 'planningClone'>): Prom
 };
 
 /**
+ * The refs the brief gate reads a brief from.
+ *
+ * @param home - the planning clone's brief home; absent reads `origin/main` of the repository itself.
+ * @returns the refs, in the order the gate tries them.
+ */
+export const briefRefsOf = (home?: BriefHome): readonly string[] => home?.refs ?? ['origin/main'];
+
+/**
  * Branches from `candidates` whose brief does not exist on `origin/main`, or
  * on any of a planning clone's brief refs where `home` names one.
  *
@@ -89,7 +97,7 @@ export const briefHomeOf = async (opts: Pick<ActOptions, 'planningClone'>): Prom
 export const findMissingBriefs = (repoRoot: string, candidates: string[], home?: BriefHome): Set<string> => {
   const missing = new Set<string>();
   const refs = refsGit(shellContext(home?.root ?? repoRoot));
-  const onRefs = home?.refs ?? ['origin/main'];
+  const onRefs = briefRefsOf(home);
   for (const branch of candidates) {
     try {
       // Presence, asked without reading the content. Synchronous, which is fine:
@@ -481,7 +489,7 @@ export function maybeAutoDispatch(
   if (controls.autoDispatch && missingBriefs.size > 0) {
     const missing = [...missingBriefs];
     console.log(
-      `auto-dispatch: skipping branch(es) with no brief on origin/main ` +
+      `auto-dispatch: skipping branch(es) with no brief on ${briefRefsOf(briefHome).join(' or ')} ` +
       `(run /plot-implement first): ${missing.join(', ')}`,
     );
   }
