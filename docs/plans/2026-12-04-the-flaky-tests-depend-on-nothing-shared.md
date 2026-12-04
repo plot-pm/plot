@@ -15,6 +15,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-worker-log-wheel-test-sees-its-menu`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-page-channel-test-moves-only-fake-time`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-gone-line-hop-test-names-what-it-saw`
+- **Started:** 2026-12-04, Jan Wloka, `bug/a-test-waits-for-its-children-before-cleanup`
 
 ## Changelog
 
