@@ -18,6 +18,8 @@ import {
   fixerReadingOf,
   fixerRerunAnswer,
   rerunOnHead,
+  runnerRerunNext,
+  RUNNER_RERUNS_PER_HEAD,
 } from '../src/rules/fixer-attempts.js';
 
 const record = (over: Partial<FixerAttemptsRecord> = {}): FixerAttemptsRecord => ({
@@ -335,5 +337,60 @@ describe('the re-run on a head', () => {
   it('adds the re-run to the fixer reading only when a clock is given', () => {
     expect(fixerReadingOf(withRerun({}), HEAD)).not.toHaveProperty('rerun');
     expect(fixerReadingOf(withRerun({}), HEAD, '', clock)).toMatchObject({ rerun: 'running' });
+  });
+});
+
+describe('the re-runs of a runner failure on a head', () => {
+  const HEAD = 'a'.repeat(40);
+  const AT = '2026-11-23T12:00:00.000Z';
+  const CLEARED = '2026-11-23T12:05:00.000Z';
+  const WAIT = 3_600_000;
+  const runner = (over: Record<string, unknown> = {}) => ({ headSha: HEAD, at: AT, answer: 'asked' as const, cause: 'runner' as const, ...over });
+  const withReruns = (...reruns: ReturnType<typeof runner>[]): FixerAttemptsRecord => record({ reruns });
+  const clock = (now: string | number) => ({ now: typeof now === 'number' ? now : Date.parse(now), checksWaitMs: WAIT });
+
+  it('round-trips a re-run entry with cause runner, and reads another cause as unreadable', () => {
+    const r = withReruns(runner({ cleared: CLEARED }));
+    expect(decodeFixerAttempts(encodeFixerAttempts(r))).toEqual(r);
+    expect(decodeFixerAttempts(JSON.stringify(withReruns(runner({ cause: 'change' }))))).toBe('unreadable');
+  });
+
+  it('re-runs where no runner re-run is recorded on the head', () => {
+    expect(runnerRerunNext('none', HEAD, clock(AT))).toEqual({ step: 'rerun' });
+    expect(runnerRerunNext(record({ reruns: [{ headSha: HEAD, at: AT, answer: 'asked' }] }), HEAD, clock(AT))).toEqual({ step: 'rerun' });
+    expect(runnerRerunNext(withReruns(runner({ headSha: 'b'.repeat(40) })), HEAD, clock(AT))).toEqual({ step: 'rerun' });
+  });
+
+  it('waits Checks wait after the first runner re-run cleared before the second', () => {
+    const one = withReruns(runner({ cleared: CLEARED }));
+    expect(runnerRerunNext(one, HEAD, clock(Date.parse(CLEARED) + WAIT - 1))).toEqual({ step: 'hold', reason: 'ci-rerun-waiting' });
+    expect(runnerRerunNext(one, HEAD, clock(Date.parse(CLEARED) + WAIT))).toEqual({ step: 'rerun' });
+  });
+
+  it('counts the wait from the re-run time where no reading cleared it', () => {
+    const one = withReruns(runner());
+    expect(runnerRerunNext(one, HEAD, clock(Date.parse(AT) + WAIT - 1))).toEqual({ step: 'hold', reason: 'ci-rerun-waiting' });
+    expect(runnerRerunNext(one, HEAD, clock(Date.parse(AT) + WAIT))).toEqual({ step: 'rerun' });
+  });
+
+  it('holds ci-runner-failure once two runner re-runs ran on the head, whatever the time', () => {
+    expect(RUNNER_RERUNS_PER_HEAD).toBe(2);
+    const two = withReruns(runner({ cleared: CLEARED }), runner({ at: '2026-11-23T13:10:00.000Z', cleared: '2026-11-23T13:15:00.000Z' }));
+    expect(runnerRerunNext(two, HEAD, clock(Date.parse(AT) + 10 * WAIT))).toEqual({ step: 'hold', reason: 'ci-runner-failure' });
+  });
+
+  it('holds ci-runner-failure for an unparseable time and unread for an unreadable record', () => {
+    expect(runnerRerunNext(withReruns(runner({ at: 'not a time' })), HEAD, clock(AT))).toEqual({ step: 'hold', reason: 'ci-runner-failure' });
+    expect(runnerRerunNext('unreadable', HEAD, clock(AT))).toEqual({ step: 'hold', reason: 'unread' });
+  });
+
+  it('reads the last entry on the head for the re-run state and answer', () => {
+    const two = withReruns(runner({ cleared: CLEARED }), runner({ at: '2026-11-23T13:10:00.000Z', answer: 'unaskable' as never }));
+    expect(rerunOnHead(withReruns(runner({ cleared: CLEARED }), runner({ at: '2026-11-23T13:10:00.000Z' })), HEAD, clock('2026-11-23T13:11:00.000Z'))).toBe('running');
+    expect(fixerRerunAnswer(two, HEAD)).toBe('unaskable');
+  });
+
+  it('spends no fixer attempt for a runner re-run', () => {
+    expect(fixerAttemptsSpent(record({ attempts: [], reruns: [runner(), runner({ at: '2026-11-23T13:10:00.000Z' })] }), 'ci')).toBe(0);
   });
 });

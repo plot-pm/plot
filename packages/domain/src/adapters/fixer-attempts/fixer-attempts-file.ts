@@ -146,8 +146,9 @@ export const fixerAttemptsFile = (repoRoot: string): FixerAttemptsStore => {
       }
       if (existing === 'unreadable') return failed<void>();
       const record: FixerAttemptsRecord = existing === 'none' ? { v: FIXER_ATTEMPTS_VERSION, pr, attempts: [] } : existing;
-      const kept = (record.reruns ?? []).filter((entry) => entry.headSha !== rerun.headSha);
-      return write(pr, { ...record, reruns: [...kept, rerun] });
+      const reruns = record.reruns ?? [];
+      const same = reruns.findIndex((entry) => entry.headSha === rerun.headSha && entry.at === rerun.at);
+      return write(pr, { ...record, reruns: same === -1 ? [...reruns, rerun] : reruns.map((entry, i) => (i === same ? rerun : entry)) });
     },
 
     markRerunCleared: async (pr: number, head: string, at: string): Promise<PortResult<void>> => {
@@ -159,8 +160,9 @@ export const fixerAttemptsFile = (repoRoot: string): FixerAttemptsStore => {
       }
       if (existing === 'none' || existing === 'unreadable') return failed<void>();
       const reruns = existing.reruns ?? [];
-      if (!reruns.some((entry) => entry.headSha === head)) return failed<void>();
-      const changed = reruns.map((entry): FixerRerun => (entry.headSha === head && entry.cleared === undefined ? { ...entry, cleared: at } : entry));
+      const last = reruns.reduce((found, entry, i) => (entry.headSha === head ? i : found), -1);
+      if (last === -1) return failed<void>();
+      const changed = reruns.map((entry, i): FixerRerun => (i === last && entry.cleared === undefined ? { ...entry, cleared: at } : entry));
       return write(pr, { ...existing, reruns: changed });
     },
 

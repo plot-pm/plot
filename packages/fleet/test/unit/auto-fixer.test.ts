@@ -6,13 +6,15 @@
 // each step. A later tick clears the mark and removes the worktree once the
 // fixer's process has ended.
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
+import { FIXER_BOUND_SECONDS, fixerAttemptsSpent } from '@plot-pm/domain/rules/fixer-attempts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/domain/entities/fixer-attempts';
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
+import type { ShaRun } from '@plot-pm/domain/entities/build';
+import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.js';
 import { runLogFixture } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
@@ -71,6 +73,7 @@ const baseReadings: FixerTickReadings = {
   config: { autoReview: false, reviewBoundMs: 3_600_000, startBudget: 3, checksWaitMs: 3_600_000 },
   now: NOW,
   slot: { held: [], headroom: async () => 'clear' as const, machineOverride: false },
+  steps: { runnerSteps: [], aggregateSteps: [] },
 };
 
 interface WorldOptions {
@@ -134,6 +137,8 @@ interface WorldOptions {
   rerunMarkOk?: boolean;
   /** What `runsForSha` answers: the runs' conclusions, or a refusal; one `failure` run by default. */
   shaRuns?: readonly (string | null)[] | 'unaskable' | 'failed';
+  /** Whole runs, with their jobs, `runsForSha` answers; takes precedence over `shaRuns`. */
+  runs?: readonly ShaRun[];
 }
 
 const STARTER_PID = 4100;
@@ -229,14 +234,18 @@ const world = (opts: WorldOptions = {}): FixerTickWorld => {
         opts.order?.push(`rerun-${rerun.answer}`);
         if (opts.rerunMarkOk === false || record === 'unreadable') return { ok: false, why: 'failed' };
         const base: FixerAttemptsRecord = record === 'none' ? { v: 1, pr, attempts: [] } : record;
-        records.set(pr, { ...base, reruns: [...(base.reruns ?? []).filter((r) => r.headSha !== rerun.headSha), rerun] });
+        const reruns = base.reruns ?? [];
+        const same = reruns.findIndex((r) => r.headSha === rerun.headSha && r.at === rerun.at);
+        records.set(pr, { ...base, reruns: same === -1 ? [...reruns, rerun] : reruns.map((r, i) => (i === same ? rerun : r)) });
         return { ok: true, value: undefined };
       },
       markRerunCleared: async (pr, head, at) => {
         const record = recordOf(pr);
         opts.order?.push('rerun-cleared');
         if (record === 'none' || record === 'unreadable' || !(record.reruns ?? []).some((r) => r.headSha === head)) return { ok: false, why: 'failed' };
-        records.set(pr, { ...record, reruns: (record.reruns ?? []).map((r) => (r.headSha === head && r.cleared === undefined ? { ...r, cleared: at } : r)) });
+        const reruns = record.reruns ?? [];
+        const last = reruns.reduce((found, r, i) => (r.headSha === head ? i : found), -1);
+        records.set(pr, { ...record, reruns: reruns.map((r, i) => (i === last && r.cleared === undefined ? { ...r, cleared: at } : r)) });
         return { ok: true, value: undefined };
       },
       markStart: async (pr, index) => {
@@ -250,6 +259,7 @@ const world = (opts: WorldOptions = {}): FixerTickWorld => {
     build: () => ({
       runsForSha: async (_branch, sha) => {
         opts.order?.push('runs-read');
+        if (opts.runs !== undefined) return { ok: true, value: opts.runs.map((run) => ({ ...run, workflow: 'CI' })) };
         const runs = opts.shaRuns ?? ['failure'];
         if (runs === 'unaskable' || runs === 'failed') return { ok: false, why: runs };
         return { ok: true, value: runs.map((conclusion) => ({ sha, status: conclusion === null ? 'in_progress' : 'completed', conclusion, url: '', startedAt: '', workflow: 'CI' })) };
@@ -1418,5 +1428,120 @@ describe('fixerTick re-runs a red head once before a fixer starts', () => {
     expect(result!.step).toEqual({ step: 'rerun', head: OTHER_HEAD });
     expect(rerunCalls).toEqual([`feature/x@${OTHER_HEAD}`]);
     expect(appendCalls).toEqual([]);
+  });
+});
+
+describe('fixerTick re-runs a runner failure and spends no fixer attempt', () => {
+  const PLAYWRIGHT = 'Install Playwright system packages';
+  const AGGREGATE = 'Require the selected jobs';
+  const runnerReadings: FixerTickReadings = { ...baseReadings, steps: { runnerSteps: [PLAYWRIGHT], aggregateSteps: [AGGREGATE] } };
+  const at = (ms: number): FixerTickReadings => ({ ...runnerReadings, now: ms });
+  const dead = (o: WorldOptions = {}): WorldOptions => ({ deskPath: path.join(os.tmpdir(), 'desk'), workerState: 'failed', ...o });
+  const pendingRow: PrIndexRow = { ...ciRedRow, ciChecks: 'pending' };
+  const recordOf = async (w: FixerTickWorld, opts: ReturnType<typeof fixture>): Promise<FixerAttemptsRecord> => {
+    const read = await w.attempts(opts).read(7);
+    if (!read.ok || read.value === 'none') throw new Error('no record');
+    return read.value;
+  };
+  const changeRun: ShaRun = {
+    ...RUN_47238382825_ATTEMPT_2,
+    jobs: [
+      {
+        name: 'unit',
+        conclusion: 'failure',
+        steps: ['success', 'failure', 'success'],
+        stepNames: ['Set up job', 'Unit tests', 'Complete job'],
+      },
+    ],
+  };
+
+  it.each([
+    ['attempt 1, a cancelled run whose gates job hit its time limit', RUN_47238382825_ATTEMPT_1],
+    ['attempt 2, a failed Playwright step', RUN_47238382825_ATTEMPT_2],
+  ])('replays run 47238382825 %s: re-runs, records cause runner, spends no ci attempt', async (_label, run) => {
+    const opts = fixture();
+    const rerunCalls: string[] = [];
+    const starts: Started[] = [];
+    const w = world(dead({ runs: [run], rerunCalls, agentRunStarts: starts }));
+    const [result] = await fixerTick([ciRedRow], runnerReadings, opts, w);
+    expect(result!.step).toEqual({ step: 'rerun', head: HEAD });
+    expect(rerunCalls).toEqual([`feature/x@${HEAD}`]);
+    expect(starts).toHaveLength(0);
+    const record = await recordOf(w, opts);
+    expect(record.reruns).toEqual([{ headSha: HEAD, at: new Date(NOW).toISOString(), answer: 'asked', cause: 'runner' }]);
+    expect(fixerAttemptsSpent(record, 'ci')).toBe(0);
+    expect(opts.runLog.lines.map((l) => [l.step, l.outcome])).toEqual([['ci-rerun', 'moved: asked, cause runner']]);
+  });
+
+  it('reads the Playwright step as the change where Runner steps is unset, and starts the fixer naming that cause', async () => {
+    const opts = fixture();
+    const starts: Started[] = [];
+    const w = world(dead({ runs: [RUN_47238382825_ATTEMPT_2], agentRunStarts: starts }));
+    const unset: FixerTickReadings = { ...baseReadings, steps: { runnerSteps: [], aggregateSteps: [AGGREGATE] } };
+    await fixerTick([ciRedRow], unset, opts, w);
+    await fixerTick([pendingRow], { ...unset, now: NOW + 60_000 }, opts, w);
+    const [third] = await fixerTick([ciRedRow], { ...unset, now: NOW + 120_000 }, opts, w);
+    expect(third!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'ci-red' });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!.prompt).toContain(`fleetd read the failed jobs' steps on ${HEAD}: at least one job failed in a step of the change, not in a runner step.`);
+    const record = await recordOf(w, opts);
+    expect(record.reruns?.[0]?.cause).toBeUndefined();
+    expect(fixerAttemptsSpent(record, 'ci')).toBe(1);
+  });
+
+  it('reads a run with no job facts as unknown, and starts the fixer with one attempt naming that cause', async () => {
+    const opts = fixture();
+    const starts: Started[] = [];
+    const { jobs: _, ...bare } = RUN_47238382825_ATTEMPT_2;
+    const w = world(dead({ runs: [bare], agentRunStarts: starts }));
+    await fixerTick([ciRedRow], runnerReadings, opts, w);
+    await fixerTick([pendingRow], at(NOW + 60_000), opts, w);
+    const [third] = await fixerTick([ciRedRow], at(NOW + 120_000), opts, w);
+    expect(third!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'ci-red' });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!.prompt).toContain(`fleetd could not tell from the failed jobs' steps on ${HEAD} whether the change or the runner caused the failure.`);
+    expect(fixerAttemptsSpent(await recordOf(w, opts), 'ci')).toBe(1);
+  });
+
+  it('re-runs a runner failure twice, the second not before Checks wait after the first cleared, then holds ci-runner-failure', async () => {
+    const opts = fixture();
+    const rerunCalls: string[] = [];
+    const starts: Started[] = [];
+    const w = world(dead({ runs: [RUN_47238382825_ATTEMPT_2], rerunCalls, agentRunStarts: starts }));
+    const wait = runnerReadings.config.checksWaitMs;
+    const cleared = NOW + 60_000;
+    const [first] = await fixerTick([ciRedRow], at(NOW), opts, w);
+    expect(first!.step).toEqual({ step: 'rerun', head: HEAD });
+    await fixerTick([pendingRow], at(cleared), opts, w);
+    const [early] = await fixerTick([ciRedRow], at(cleared + wait - 1), opts, w);
+    expect(early!.step).toEqual({ step: 'hold', reason: 'ci-rerun-waiting' });
+    expect(rerunCalls).toHaveLength(1);
+    const [second] = await fixerTick([ciRedRow], at(cleared + wait), opts, w);
+    expect(second!.step).toEqual({ step: 'rerun', head: HEAD });
+    expect(rerunCalls).toHaveLength(2);
+    await fixerTick([pendingRow], at(cleared + wait + 60_000), opts, w);
+    const [third] = await fixerTick([ciRedRow], at(cleared + wait + 120_000), opts, w);
+    expect(third!.step).toEqual({ step: 'hold', reason: 'ci-runner-failure' });
+    expect(rerunCalls).toHaveLength(2);
+    expect(starts).toHaveLength(0);
+    const record = await recordOf(w, opts);
+    expect(record.reruns?.map((r) => r.cause)).toEqual(['runner', 'runner']);
+    expect(fixerAttemptsSpent(record, 'ci')).toBe(0);
+    expect(opts.runLog.lines.map((l) => [l.step, l.outcome])).toContainEqual(['ci-rerun', 'held: ci-runner-failure']);
+  });
+
+  it('starts the fixer with exactly one attempt where the head reads as the change after a runner re-run', async () => {
+    const opts = fixture();
+    const starts: Started[] = [];
+    const w = world(dead({ runs: [RUN_47238382825_ATTEMPT_2], agentRunStarts: starts }));
+    await fixerTick([ciRedRow], runnerReadings, opts, w);
+    await fixerTick([pendingRow], at(NOW + 60_000), opts, w);
+    const changed = world(dead({ runs: [changeRun], agentRunStarts: starts, attempts: await recordOf(w, opts) }));
+    const [result] = await fixerTick([ciRedRow], at(NOW + 120_000), opts, changed);
+    expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'ci-red' });
+    expect(starts).toHaveLength(1);
+    const record = await recordOf(changed, opts);
+    expect(record.attempts).toHaveLength(1);
+    expect(fixerAttemptsSpent(record, 'ci')).toBe(1);
   });
 });

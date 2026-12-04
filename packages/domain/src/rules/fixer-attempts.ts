@@ -1,4 +1,4 @@
-import type { FixerAttemptsRecord, FixerFinding, FixerRerunAnswer } from '../entities/fixer-attempts.js';
+import type { FixerAttemptsRecord, FixerFinding, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.js';
 import type { FixerReading } from './slice-pr-next.js';
 
 /** How many fixer attempts a PR may spend before the HIGH goes to a ticket instead. */
@@ -115,33 +115,73 @@ export interface RerunClock {
   readonly checksWaitMs: number;
 }
 
+/** The re-run entries naming `head`, in the order they were asked; none for an empty head. */
+const rerunsOn = (record: FixerAttemptsRecord, head: string): readonly FixerRerun[] =>
+  head === '' ? [] : (record.reruns ?? []).filter((entry) => entry.headSha === head);
+
 /**
- * What the record holds for the re-run of one head's failed CI jobs.
+ * What the record holds for the last re-run of one head's failed CI jobs.
  *
  * @param record - the decoded record, or `'none'`/`'unreadable'`.
  * @param head - the PR's current head SHA.
- * @returns the entry's answer; `'none'` where no entry names `head`, `head` is
+ * @returns the last entry's answer; `'none'` where no entry names `head`, `head` is
  *   empty, or the record is missing or unreadable.
  */
 export const fixerRerunAnswer = (record: AttemptsReading, head: string): FixerRerunAnswer | 'none' => {
-  if (record === 'none' || record === 'unreadable' || head === '') return 'none';
-  return record.reruns?.find((entry) => entry.headSha === head)?.answer ?? 'none';
+  if (record === 'none' || record === 'unreadable') return 'none';
+  return rerunsOn(record, head).at(-1)?.answer ?? 'none';
 };
 
+/** How many re-runs of one head the tick asks for where it reads the failed runs as caused by the runner. */
+export const RUNNER_RERUNS_PER_HEAD = 2;
+
+/** What {@link runnerRerunNext} answers for a head whose failed runs read as caused by the runner. */
+export type RunnerRerunStep =
+  | { readonly step: 'rerun' }
+  | { readonly step: 'hold'; readonly reason: 'ci-runner-failure' | 'ci-rerun-waiting' | 'unread' };
+
 /**
- * Where the re-run of one head's failed CI jobs stands.
+ * The next step for a head whose failed runs `runFailureCause` read as `runner`.
+ *
+ * Counts the head's re-run entries that carry `cause: 'runner'`, whatever
+ * their answer. With none, the step is a re-run. With fewer than
+ * {@link RUNNER_RERUNS_PER_HEAD}, the step is a re-run once `Checks wait` has
+ * passed since the last such entry's `cleared` time, or its `at` where it
+ * carries no `cleared`, and `ci-rerun-waiting` before that. With
+ * {@link RUNNER_RERUNS_PER_HEAD} or more, or a time that does not parse, the
+ * step is the hold `ci-runner-failure`. A re-run spends no fixer attempt.
  *
  * @param record - the decoded record, or `'none'`/`'unreadable'`.
  * @param head - the PR's current head SHA.
  * @param clock - the tick's time and `Checks wait`.
- * @returns `none` where no entry names `head`; `done` where the entry is
+ * @returns a re-run, or a hold; `unread` for an unreadable record, because a
+ *   re-run count that cannot be read must not free a re-run loop.
+ */
+export const runnerRerunNext = (record: AttemptsReading, head: string, clock: RerunClock): RunnerRerunStep => {
+  if (record === 'unreadable') return { step: 'hold', reason: 'unread' };
+  const runner = record === 'none' ? [] : rerunsOn(record, head).filter((entry) => entry.cause === 'runner');
+  const last = runner.at(-1);
+  if (last === undefined) return { step: 'rerun' };
+  if (runner.length >= RUNNER_RERUNS_PER_HEAD) return { step: 'hold', reason: 'ci-runner-failure' };
+  const since = Date.parse(last.cleared ?? last.at);
+  if (Number.isNaN(since)) return { step: 'hold', reason: 'ci-runner-failure' };
+  return clock.now - since >= clock.checksWaitMs ? { step: 'rerun' } : { step: 'hold', reason: 'ci-rerun-waiting' };
+};
+
+/**
+ * Where the last re-run of one head's failed CI jobs stands.
+ *
+ * @param record - the decoded record, or `'none'`/`'unreadable'`.
+ * @param head - the PR's current head SHA.
+ * @param clock - the tick's time and `Checks wait`.
+ * @returns `none` where no entry names `head`; `done` where the last entry is
  *   cleared or answered `failed` or `unaskable`; `unseen` where it answered
  *   `asked`, is not cleared, and `Checks wait` has passed since its `at` or
  *   `at` does not parse; `running` otherwise.
  */
 export const rerunOnHead = (record: AttemptsReading, head: string, clock: RerunClock): RerunOnHead => {
-  if (record === 'none' || record === 'unreadable' || head === '') return 'none';
-  const entry = record.reruns?.find((rerun) => rerun.headSha === head);
+  if (record === 'none' || record === 'unreadable') return 'none';
+  const entry = rerunsOn(record, head).at(-1);
   if (entry === undefined) return 'none';
   if (entry.cleared !== undefined || entry.answer !== 'asked') return 'done';
   const at = Date.parse(entry.at);

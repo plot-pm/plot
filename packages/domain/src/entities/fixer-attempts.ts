@@ -81,22 +81,37 @@ export type FixerAttempt = z.infer<typeof FixerAttemptSchema>;
 
 /**
  * What the host answered when the tick asked it to re-run a head's failed CI
- * jobs; `no-failed-run` where the head had no concluded `failure` run to re-run.
+ * jobs; `no-failed-run` where the head had no run concluded `failure` or
+ * `cancelled` to re-run.
  */
-// plot-state: reading — the answer of the one re-run call on a head; the tick
+// plot-state: reading — the answer of one re-run call on a head; the tick
 //   writes `asked` before the call and rewrites it once with the call's answer,
-//   or writes `no-failed-run` with no call where no run concluded `failure`.
+//   or writes `no-failed-run` with no call where no run concluded `failure` or
+//   `cancelled`.
 export const FixerRerunAnswerSchema = z.enum(['asked', 'failed', 'unaskable', 'no-failed-run']);
 export type FixerRerunAnswer = z.infer<typeof FixerRerunAnswerSchema>;
 
 /**
- * One re-run of a head's failed CI jobs, recorded once per head.
+ * What the tick read as the cause of the failed runs it re-ran: `runner`
+ * where `runFailureCause` answered `runner`.
+ */
+// plot-state: reading — `runFailureCause` over the head's runs, read once by the
+//   tick that writes the re-run entry and never rewritten; the tick counts the
+//   `runner` entries on a head to bound the re-runs it asks for that head.
+export const FixerRerunCauseSchema = z.literal('runner');
+export type FixerRerunCause = z.infer<typeof FixerRerunCauseSchema>;
+
+/**
+ * One re-run of a head's failed CI jobs. A head can carry several; the last
+ * entry naming a head is the current one.
  *
  * Written with `answer: 'asked'` before the call, and rewritten as `failed` or
- * `unaskable` where the call answers so. Written as `no-failed-run`, with no
- * call, where no run on `headSha` concluded `failure`. `cleared` is the time the tick first
- * read `pending` or `green` on `headSha` after `at`. A re-run spends no fixer
- * attempt.
+ * `unaskable` where the call answers so; the rewrite keeps `headSha` and `at`.
+ * Written as `no-failed-run`, with no call, where no run on `headSha`
+ * concluded `failure` or `cancelled`. `cleared` is the time the tick first
+ * read `pending` or `green` on `headSha` after `at`. `cause` is `runner` where
+ * the tick read the failed runs as caused by the runner. A re-run spends no
+ * fixer attempt.
  */
 export const FixerRerunSchema = z
   .object({
@@ -107,6 +122,12 @@ export const FixerRerunSchema = z
     answer: FixerRerunAnswerSchema,
     /** ISO-8601: the first `pending` or `green` reading on `headSha` after `at`. */
     cleared: z.string().min(1).optional(),
+    /**
+     * `runner` where the tick read the failed runs as caused by the runner;
+     * absent otherwise. Optional, so a record written before the field existed
+     * still decodes at version 1.
+     */
+    cause: FixerRerunCauseSchema.optional(),
   })
   .strict();
 export type FixerRerun = z.infer<typeof FixerRerunSchema>;
@@ -124,7 +145,7 @@ export const FixerAttemptsRecordSchema = z
     v: z.literal(FIXER_ATTEMPTS_VERSION),
     pr: z.number().int().positive(),
     attempts: z.array(FixerAttemptSchema),
-    /** The CI re-runs, at most one per head; absent where none was recorded. */
+    /** The CI re-runs, in the order they were asked; absent where none was recorded. */
     reruns: z.array(FixerRerunSchema).optional(),
   })
   .strict();

@@ -76,6 +76,26 @@ describe('fixerPrompt', () => {
   });
 });
 
+describe('fixerPrompt names the cause of a CI-red failure', () => {
+  const ciRed = (cause?: 'change' | 'unknown' | 'runner') => ({ kind: 'ci-red' as const, failingChecks: ['test'], rerun: 'asked' as const, ...(cause === undefined ? {} : { cause }) });
+
+  it('names a failure in the change', () => {
+    expect(textOf(fixerPrompt({ ...base, evidence: ciRed('change') }))).toContain(
+      `fleetd read the failed jobs' steps on ${HEAD}: at least one job failed in a step of the change, not in a runner step.`,
+    );
+  });
+
+  it('names a cause it could not tell', () => {
+    expect(textOf(fixerPrompt({ ...base, evidence: ciRed('unknown') }))).toContain(
+      `fleetd could not tell from the failed jobs' steps on ${HEAD} whether the change or the runner caused the failure.`,
+    );
+  });
+
+  it('names no cause where none was read', () => {
+    expect(textOf(fixerPrompt({ ...base, evidence: ciRed() }))).not.toContain("failed jobs' steps");
+  });
+});
+
 describe('fixerPrompt for a conflict', () => {
   const TIP = 'c'.repeat(40);
   const conflict = { kind: 'conflict', base: 'main', baseTip: TIP } as const;

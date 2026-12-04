@@ -81,8 +81,8 @@ export interface FixerAttemptsStore {
   markPushed(pr: number, index: number, sha: string): Promise<PortResult<void>>;
 
   /**
-   * Records the re-run of one head's failed CI jobs, replacing any entry for
-   * the same head.
+   * Records the re-run of one head's failed CI jobs: replaces the entry with
+   * the same `headSha` and `at`, or appends the entry where none has both.
    *
    * Creates a version-1 record with `attempts: []` where the PR has none.
    *
@@ -94,7 +94,7 @@ export interface FixerAttemptsStore {
   markRerun(pr: number, rerun: FixerRerun): Promise<PortResult<void>>;
 
   /**
-   * Sets `cleared` on the re-run entry of one head; an entry already cleared keeps its time.
+   * Sets `cleared` on the last re-run entry of one head; an entry already cleared keeps its time.
    *
    * @param pr - the PR number.
    * @param head - the head whose entry is cleared.

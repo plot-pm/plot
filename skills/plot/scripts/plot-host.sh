@@ -4981,8 +4981,8 @@ case "$op" in
     ;;
 
   rerun-failed|rerun-all)
-    # `rerun-failed` re-runs the failed jobs of every concluded-red run for ONE
-    # sha; `rerun-all` re-runs every job of every run for it, whatever each
+    # `rerun-failed` re-runs the failed jobs of every run for ONE sha that
+    # concluded `failure` or `cancelled`; `rerun-all` re-runs every job of every run for it, whatever each
     # concluded. GitHub resets a re-run run's `startedAt` to the new attempt.
     # Exit 4 is *cannot be asked*: any CI but GitHub Actions on GitHub, and a
     # failing `gh`. Exit 1 is `rerun-all` matching no run for the sha: nothing
@@ -4992,7 +4992,7 @@ case "$op" in
     # Empty for `rerun-all`; non-empty, and so `--failed` below, for `rerun-failed`.
     _failed_only=${op#rerun-all}
     _ids=$(gh run list --branch "$branch" --limit 50 --json headSha,conclusion,databaseId \
-      --jq ".[] | select(.headSha == \"$sha\" and (\"$_failed_only\" == \"\" or .conclusion == \"failure\")) | .databaseId" 2>/dev/null) || exit 4
+      --jq ".[] | select(.headSha == \"$sha\" and (\"$_failed_only\" == \"\" or .conclusion == \"failure\" or .conclusion == \"cancelled\")) | .databaseId" 2>/dev/null) || exit 4
     [ -n "$_ids$_failed_only" ] || exit 1
     for _id in $_ids; do gh run rerun "$_id" ${_failed_only:+--failed} >/dev/null 2>&1 || exit 4; done
     ;;

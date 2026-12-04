@@ -182,6 +182,8 @@ export type HoldReason =
   | 'review-writer-unchecked'
   | 'fixer-in-flight'
   | 'ci-red-attempts-spent'
+  | 'ci-runner-failure'
+  | 'ci-rerun-waiting'
   | 'conflict-attempted'
   | 'conflict-attempts-spent'
   | 'rerun-running'

@@ -20,8 +20,12 @@ import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import { fixerPrompt, endedFixerAttempts, type FixerEvidence } from '@plot-pm/domain/rules/fixer-start';
 import type { FixerAttemptsRecord, FixerFinding, FixerInFlight, FixerRerunAnswer } from '@plot-pm/domain/entities/fixer-attempts';
 import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
-import { fixerReadingOf, fixerRerunAnswer, rerunOnHead, FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
+import { fixerReadingOf, fixerRerunAnswer, rerunOnHead, runnerRerunNext, FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
+import { runFailureCause, type RunFailureCause, type RunFailureReadings } from '@plot-pm/domain/rules/run-failure-cause';
+import { checkNamesOf, checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
+import type { ShaRun } from '@plot-pm/domain/entities/build';
+import type { PortResult } from '@plot-pm/domain';
 import { fixerAdmission, fixerRanToBound, runningFixers } from '@plot-pm/domain/rules/fixer-concurrency';
 import { askWithHeadroom, type MachineSlot } from './machine-reading.js';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
@@ -59,6 +63,7 @@ import { mainCheckout } from './main-checkout.js';
 import { roleFilesAt } from './role-files.js';
 import { commonGitDir } from './agent-log.js';
 import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { readConfigAsync } from './config-reader.js';
 
 /** What the fixer tick reads and acts through; a test replaces each. */
 export interface FixerTickWorld {
@@ -98,6 +103,8 @@ export type FixerTickReadings = Omit<
 > & {
   /** The queue and machine readings a start takes its slot from; `null` reads as `queue-unread`. */
   readonly slot: MachineSlot | null;
+  /** The `Runner steps` and `Aggregate steps` config values `runFailureCause` reads. */
+  readonly steps: RunFailureReadings;
 };
 
 /** Why a fixer start was refused, beyond a `PortResult`'s own `'failed'`/`'unaskable'`. */
@@ -505,13 +512,30 @@ export const fixerTick = async (
       ...(baseTip === undefined ? {} : { baseTip }),
     });
     if (step.step === 'rerun' && attempts !== 'unreadable') {
-      await rerunFailedJobs(world, opts, row, step.head, readings.now);
+      const runs = await world.build(opts).runsForSha(row.head, step.head);
+      await rerunFailedJobs(world, opts, row, step.head, readings.now, runs, causeOf(runs, readings.steps));
       results.push({ pr: row.number, step });
       continue;
     }
     if (step.step !== 'fixer' || attempts === 'unreadable') {
       results.push({ pr: row.number, step });
       continue;
+    }
+    let cause: RunFailureCause | undefined;
+    if (step.evidence === 'ci-red') {
+      const runs = await world.build(opts).runsForSha(row.head, step.head);
+      cause = causeOf(runs, readings.steps);
+      if (cause === 'runner') {
+        const next = runnerRerunNext(attempts, step.head, clock);
+        if (next.step === 'rerun') {
+          await rerunFailedJobs(world, opts, row, step.head, readings.now, runs, cause);
+          results.push({ pr: row.number, step: { step: 'rerun', head: step.head } });
+        } else {
+          await logRunnerHold(opts, row, step.head, next.reason, logged, readings.now);
+          results.push({ pr: row.number, step: { step: 'hold', reason: next.reason } });
+        }
+        continue;
+      }
     }
     if (failedStartHolds(attempts, step, tip)) {
       const held: FixerStartOutcome = { started: false, why: 'fixer-start-failed' };
@@ -531,7 +555,7 @@ export const fixerTick = async (
             (answer) => answer.admit,
           );
     const started: FixerStartOutcome = admission.admit
-      ? await startFixer(world, opts, row, step, tip, index, readings.now, logged)
+      ? await startFixer(world, opts, row, step, tip, index, readings.now, logged, cause)
       : { started: false, why: admission.why };
     await logStart(opts, row, step.head, started, logged, readings.now);
     results.push({ pr: row.number, step, started });
@@ -560,47 +584,82 @@ const clearSeenRerun = async (
   return marked.ok;
 };
 
+/** The cause of a head's failed runs; `unknown` where the runs could not be read. */
+const causeOf = (runs: PortResult<readonly ShaRun[]>, steps: RunFailureReadings): RunFailureCause =>
+  runs.ok ? runFailureCause(runs.value, steps) : 'unknown';
+
+/** Whether the CI system re-runs a run's failed jobs: one that concluded `failure` or `cancelled`. */
+const rerunnable = (run: ShaRun): boolean => run.conclusion === 'failure' || run.conclusion === 'cancelled';
+
 /**
- * Carries out a `rerun` step: reads the head's CI runs, records the re-run as
- * `asked`, then asks the CI system to re-run the head's failed jobs once.
+ * Logs a hold of a head whose failed runs read as caused by the runner, once
+ * per PR, head and reason for as long as `logged` lives.
+ */
+const logRunnerHold = async (
+  opts: ActOptions,
+  row: PrIndexRow,
+  head: string,
+  reason: string,
+  logged: Set<string>,
+  now: number,
+): Promise<void> => {
+  const key = `${row.number}:${head}:${reason}`;
+  if (logged.has(key)) return;
+  logged.add(key);
+  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', `held: ${reason}`, now));
+};
+
+/**
+ * Carries out a re-run of a head's failed jobs over the runs the tick read:
+ * records the re-run as `asked`, then asks the CI system to re-run them once.
  *
- * The CI system re-runs only a run that concluded `failure`. A run on the head
- * that has not concluded holds the step with no record, so the next tick asks
- * again once every run has ended. Where no run concluded `failure`, the entry
- * is written as `no-failed-run` and no call is made, so the fixer starts on
- * the next tick. A read that fails or cannot be asked writes `failed` or
- * `unaskable`, with no call.
+ * The CI system re-runs a run that concluded `failure` or `cancelled`. A run
+ * on the head that has not concluded holds the step with no record, so the
+ * next tick asks again once every run has ended. Where no run concluded
+ * `failure` or `cancelled`, the entry is written as `no-failed-run` and no
+ * call is made, so the fixer starts on the next tick. A read that fails or
+ * cannot be asked writes `failed` or `unaskable`, with no call. Where `cause`
+ * is `runner`, every entry written carries `cause: 'runner'`.
  *
  * A record that does not land asks nothing, so a crash or a failed write never
  * leads to a second call. An `unaskable` answer rewrites the entry as
  * `unaskable` and a failed call as `failed`. Each re-run is logged with the PR,
  * the head and the answer.
  */
-const rerunFailedJobs = async (world: FixerTickWorld, opts: ActOptions, row: PrIndexRow, head: string, now: number): Promise<void> => {
+const rerunFailedJobs = async (
+  world: FixerTickWorld,
+  opts: ActOptions,
+  row: PrIndexRow,
+  head: string,
+  now: number,
+  runs: PortResult<readonly ShaRun[]>,
+  cause: RunFailureCause,
+): Promise<void> => {
   const at = new Date(now).toISOString();
   const store = world.attempts(opts);
   const build = world.build(opts);
-  const runs = await build.runsForSha(row.head, head);
+  const tag = cause === 'runner' ? { cause: 'runner' as const } : {};
   if (runs.ok && runs.value.some((run) => run.conclusion === null)) {
     await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', 'held: run-not-concluded', now));
     return;
   }
   let unrerunnable: FixerRerunAnswer | null = null;
   if (!runs.ok) unrerunnable = runs.why === 'unaskable' ? 'unaskable' : 'failed';
-  else if (!runs.value.some((run) => run.conclusion === 'failure')) unrerunnable = 'no-failed-run';
+  else if (!runs.value.some(rerunnable)) unrerunnable = 'no-failed-run';
   if (unrerunnable !== null) {
-    const written = await store.markRerun(row.number, { headSha: head, at, answer: unrerunnable });
+    const written = await store.markRerun(row.number, { headSha: head, at, answer: unrerunnable, ...tag });
     await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', written.ok ? `failed: ${unrerunnable}` : 'failed: record-not-written', now));
     return;
   }
-  if (!(await store.markRerun(row.number, { headSha: head, at, answer: 'asked' })).ok) {
+  if (!(await store.markRerun(row.number, { headSha: head, at, answer: 'asked', ...tag })).ok) {
     await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', 'failed: record-not-written', now));
     return;
   }
   const asked = await build.rerunFailed(row.head, head);
   const answer = asked.ok ? 'asked' : asked.why === 'unaskable' ? 'unaskable' : 'failed';
-  if (answer !== 'asked') await store.markRerun(row.number, { headSha: head, at, answer });
-  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', answer === 'asked' ? 'moved: asked' : `failed: ${answer}`, now));
+  if (answer !== 'asked') await store.markRerun(row.number, { headSha: head, at, answer, ...tag });
+  const moved = cause === 'runner' ? 'moved: asked, cause runner' : 'moved: asked';
+  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', answer === 'asked' ? moved : `failed: ${answer}`, now));
 };
 
 /**
@@ -644,6 +703,8 @@ const findingFor = (evidence: FixerEvidence, head: string): FixerFinding =>
  * @param baseTip - the base tip the tick read; the conflict attempt's finding records it.
  * @param index - the position the appended attempt takes in the record.
  * @param now - epoch milliseconds of the tick.
+ * @param logged - the refusals already logged.
+ * @param cause - the cause `runFailureCause` read for a CI-red start; the prompt names it.
  * @returns whether a process started, and its pid, or why not.
  */
 const startFixer = async (
@@ -655,6 +716,7 @@ const startFixer = async (
   index: number,
   now: number,
   logged: Set<string>,
+  cause?: RunFailureCause,
 ): Promise<FixerStartOutcome> => {
   const main = mainCheckout(opts.repoRoot);
   const trees = world.trees(opts);
@@ -685,7 +747,12 @@ const startFixer = async (
     evidence = { kind: 'conflict', base: row.base ?? '', baseTip };
   } else {
     const attempts = await readAttempts(world, opts, row.number);
-    evidence = { kind: 'ci-red', failingChecks: row.failing_checks ?? [], rerun: fixerRerunAnswer(attempts, step.head) };
+    evidence = {
+      kind: 'ci-red',
+      failingChecks: row.failing_checks ?? [],
+      rerun: fixerRerunAnswer(attempts, step.head),
+      ...(cause === undefined ? {} : { cause }),
+    };
   }
   const prompt = fixerPrompt({ pr: row.number, url: row.url, branch: row.head, head: step.head, evidence });
   if (prompt.read !== 'prompt') return { started: false, why: prompt.why };
@@ -911,6 +978,11 @@ export const readFixerPass = async (opts: ActOptions, now: number): Promise<Fixe
   const name = await refsOf(opts).defaultBranch();
   const unread = baseUnreadLine('fixer', rows, name.ok ? name.value : undefined);
   if (unread !== null) console.log(unread);
+  const checksWaitMs = checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600'));
+  const steps: RunFailureReadings = {
+    runnerSteps: checkNamesOf(await readConfigAsync(opts, 'Runner steps', '')),
+    aggregateSteps: checkNamesOf(await readConfigAsync(opts, 'Aggregate steps', '')),
+  };
   return {
     rows,
     readings: {
@@ -921,9 +993,10 @@ export const readFixerPass = async (opts: ActOptions, now: number): Promise<Fixe
       verdict: { read: 'absent' },
       defaultBranch,
       backend: backend.value,
-      config: { autoReview: false, reviewBoundMs: 0, startBudget: 0, checksWaitMs: 0 },
+      config: { autoReview: false, reviewBoundMs: 0, startBudget: 0, checksWaitMs },
       now,
       slot: null,
+      steps,
     },
   };
 };
