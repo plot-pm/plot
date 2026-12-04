@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:**
 - **Issue:** #2806, #2803
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-03, Jan Wloka, `bug/a-failed-restart-keeps-its-branch`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-second-stop-keeps-the-stopped-list`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-restart-refuses-a-blocked-desk-in-any-state`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
