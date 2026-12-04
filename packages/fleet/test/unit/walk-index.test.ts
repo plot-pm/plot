@@ -5,7 +5,7 @@ import { planRecord } from '@plot-pm/domain/adapters/plan-store/plan-store-fixtu
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 
-import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, storeReadTimesOf } from '../../src/shared/walk-index.js';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, recordedPrNumbersOf, storeReadTimesOf } from '../../src/shared/walk-index.js';
 
 const host = (backend: string | null) => ({ backend: async () => (backend === null ? failed() : answered(backend)) }) as unknown as Host;
 
@@ -71,5 +71,33 @@ describe('the walk index readers', () => {
     tip = 'b'.repeat(40);
     await read();
     expect(reads).toBe(2);
+  });
+
+  it('answers the recorded own-repository numbers of a record pushed to origin/<main> on the first read after the tip moves, with no fetch', async () => {
+    let tip = 'a'.repeat(40);
+    let line = '- `feature/p` — x';
+    const asked: string[] = [];
+    const read = recordedPrNumbersOf({
+      scripts: { config: async (_key: string, fallback: string) => answered(fallback) },
+      refs: { defaultBranch: async () => answered('main'), resolve: async (ref: string) => { asked.push(ref); return answered(tip); }, remoteUrl: async () => answered('git@bitbucket.org:acme/repo.git') },
+      plans: () => ({
+        listPlans: async () => answered(['a.md']),
+        readPlans: async () => answered([planRecord({ phase: 'approved', slices: [{ name: 's', branches: [{ branch: 'feature/p', deferred: false, deferredReason: '', claimed: '', waitsOn: [], line }] }] })]),
+      }) as unknown as PlanStore,
+    } as never);
+    expect(await read()).toEqual([]);
+    line = '- `feature/p` — x → #77 → ws/portal#31';
+    tip = 'b'.repeat(40);
+    expect(await read()).toEqual([77]);
+    expect(asked).toEqual(['origin/main', 'origin/main']);
+  });
+
+  it('answers null for the recorded numbers where the plans cannot be read', async () => {
+    const read = recordedPrNumbersOf({
+      scripts: { config: async (_key: string, fallback: string) => answered(fallback) },
+      refs: { defaultBranch: async () => answered('main'), resolve: async () => answered(''), remoteUrl: async () => failed() },
+      plans: () => ({ listPlans: async () => failed(), readPlans: async () => answered([]) }) as unknown as PlanStore,
+    } as never);
+    expect(await read()).toBeNull();
   });
 });
