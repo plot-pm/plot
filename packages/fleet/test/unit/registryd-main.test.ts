@@ -2637,11 +2637,20 @@ describe('mergedBranches asks the merged-PR limit backend chooses', () => {
     const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []);
     return { dir, calls };
   };
+  // AN EXPLICIT EMPTY STORE: the default `prIndexFile` reads
+  // `PLOT_PR_INDEX_HOME`, which another test file can leave pointing at a
+  // complete store, and a complete store turns the full read into a delta.
+  // A store that answers `null` means "ask the host".
+  const empty: PrIndexStore = {
+    location: async () => answered(''),
+    read: async () => answered(null),
+    write: async () => answered(undefined),
+  };
 
   it('asks GitHub for 500 merged rows', async () => {
     const { dir, calls } = stubBackend('github');
     try {
-      const queue = queueWorldForRepo(dir, dir, { calls: 0 });
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, empty);
       await queue.mergedBranches();
       expect(calls().filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 500']);
     } finally {
@@ -2652,7 +2661,7 @@ describe('mergedBranches asks the merged-PR limit backend chooses', () => {
   it('asks Bitbucket for 50 merged rows, not 500', async () => {
     const { dir, calls } = stubBackend('bitbucket');
     try {
-      const queue = queueWorldForRepo(dir, dir, { calls: 0 });
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, empty);
       await queue.mergedBranches();
       expect(calls().filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 50']);
     } finally {
