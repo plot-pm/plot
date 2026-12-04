@@ -11,7 +11,8 @@ import { HOST_TRANSPORT_ENV, hostTransportLine, shellReasonOf } from '@plot-pm/d
 import { fleetPrs, type PrLock } from '../../shared/fleet-clock.js';
 import { freshPrState, type PrState, type PrWorld } from '../../shared/pr-refresh.js';
 import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
-import { namedForeignPrsOf } from '../../shared/walk-index.js';
+import { namedForeignPrsOf, recordedPrNumbersOf, type NamedForeignPrsPorts } from '../../shared/walk-index.js';
+import { recordedPrWorld } from '../../shared/recorded-pr-refresh.js';
 import { PR_REFRESH_MS } from '../../shared/fleet-scan.js';
 import { refreshOnChange, type DefaultBranchOutcome } from '../../shared/default-branch-refresh.js';
 import { defaultBranchWorldFor, readerMainPass, tipMovedFor } from '../../shared/default-branch-world.js';
@@ -238,6 +239,11 @@ export const run = async (
   const state: PrState = freshPrState();
   state.backend = args.connector;
   const scripts = scriptsShell(context);
+  const planReadPorts: NamedForeignPrsPorts = {
+    scripts: scriptsConfigCached(scripts, repoRoot),
+    refs: refsGit(context),
+    plans: (ref, planDir) => planStoreRef(refsGit(context), context, ref, planDir),
+  };
   const world: PrWorld = {
     scripts,
     host: reads.host,
@@ -245,10 +251,9 @@ export const run = async (
     hostClaimsSlot: true,
     store: prIndexFile({ cwd: repoRoot }),
     // THE FOREIGN PR STORE'S ONE WRITER runs in this pass, under the reader lock, as on fleetd's.
-    foreign: foreignPrWorld(
-      foreignPrIndexFile({ cwd: repoRoot }),
-      namedForeignPrsOf({ scripts: scriptsConfigCached(scripts, repoRoot), refs: refsGit(context), plans: (ref, planDir) => planStoreRef(refsGit(context), context, ref, planDir) }),
-    ),
+    foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
+    // A PR A PLAN RECORDS is asked on the next beat the lock is won, as on fleetd's.
+    recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts)),
   };
   const prPass = fleetPrs(world, state, prLock, warn);
   // THE DEFAULT BRANCH RIDES THE PR PASS, as on fleetd's PR beat: one writer

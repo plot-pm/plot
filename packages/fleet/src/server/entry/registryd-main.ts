@@ -153,7 +153,8 @@ import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
 import { parseManifest, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type AgentEntry } from '../../shared/registry.js';
 import { fleetPrs, fleetScan, startFleetClock } from '../../shared/fleet-clock.js';
 import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
-import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, storeReadTimesOf } from '../../shared/walk-index.js';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, recordedPrNumbersOf, storeReadTimesOf, type NamedForeignPrsPorts } from '../../shared/walk-index.js';
+import { recordedPrWorld } from '../../shared/recorded-pr-refresh.js';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
@@ -3635,6 +3636,13 @@ export const run = async (
   });
   // SHARED BY THE MERGE PASS (WRITER) AND THE PR PASS (READER), for the daemon's life.
   const conversationHolds: ConversationHolds = new Map();
+  const planReadPorts: NamedForeignPrsPorts = {
+    // HELD CONFIG ANSWERS: the pass reads its keys from the cache, not from a `plot-config.sh` start.
+    scripts: scriptsConfigCached(scripts, repoRoot),
+    refs: refsGit({ repoRoot, scriptDir: scriptsDir }),
+    plans: (ref, planDir) => planStoreRef(refsGit({ repoRoot, scriptDir: scriptsDir }), { repoRoot, scriptDir: scriptsDir }, ref, planDir),
+    planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
+  };
   const readPrs = fleetPrs(
     {
       conversationHolds: () => conversationHolds,
@@ -3647,16 +3655,9 @@ export const run = async (
       issueGate: issueGateOf(issueStore),
       record: recordSnapshot,
       // THE FOREIGN PR STORE'S ONE WRITER runs in this pass, under the reader lock.
-      foreign: foreignPrWorld(
-        foreignPrIndexFile({ cwd: repoRoot }),
-        namedForeignPrsOf({
-          // HELD CONFIG ANSWERS: the pass reads its keys from the cache, not from a `plot-config.sh` start.
-          scripts: scriptsConfigCached(scripts, repoRoot),
-          refs: refsGit({ repoRoot, scriptDir: scriptsDir }),
-          plans: (ref, planDir) => planStoreRef(refsGit({ repoRoot, scriptDir: scriptsDir }), { repoRoot, scriptDir: scriptsDir }, ref, planDir),
-          planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
-        }),
-      ),
+      foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
+      // A PR A PLAN RECORDS is asked on the next beat the lock is won, not at the next listing.
+      recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts)),
     },
     prState,
     { lock: prReaderLock },

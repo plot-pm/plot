@@ -17,7 +17,8 @@ import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 import type { FleetState, ScanAttempt } from '@plot-pm/domain/ports/fleet-state';
 
 import { processStartedAt } from './board-run.js';
-import { prGateOpen, refreshPrs, resolveBackend, type PrState, type PrWorld } from './pr-refresh.js';
+import { countedCall, prGateOpen, refreshPrs, resolveBackend, withHostSlot, type PrState, type PrWorld } from './pr-refresh.js';
+import { refreshRecordedPrs, type RecordedPrWorld } from './recorded-pr-refresh.js';
 import { PR_REFRESH_MS, REFRESH_MS, scanOnce, writeScan, type ScanState, type ScanWorld } from './fleet-scan.js';
 
 /**
@@ -266,6 +267,11 @@ const adoptReaderState = (state: PrState, published: { prError: string | null; p
  * the lock and passes the gate also publishes this reader's cadence, so a
  * following board renders its latest reading without asking the host itself.
  *
+ * Every pass that holds the lock then runs `refreshRecordedPrs` where
+ * `world.recorded` is present, whether or not the listing gate was open, so a
+ * PR a plan records reaches the index on the next beat rather than at the next
+ * listing.
+ *
  * A `failed` lock (its directory itself unwritable) skips the pass and warns
  * once per distinct cause, not once per beat, the same shape
  * `warnDefaultBranchOnce` in `registryd-main.ts` uses for its own repeating
@@ -309,22 +315,53 @@ export const fleetPrs = (
       const published = await prLock.lock.readerState(key);
       if (published.ok && published.value !== null) adoptReaderState(state, published.value);
     }
-    if (!prGateOpen(state.prNextAt, state.prNextIsBackoff)) return;
-    try {
-      await refreshPrs({ ...world, fenceFold: () => fenceFold(prLock, key) }, state);
-    } catch (e) {
-      warn(`plot-fleetd: PR read failed: ${e instanceof Error ? e.message : String(e)}\n`);
+    if (prGateOpen(state.prNextAt, state.prNextIsBackoff)) {
+      try {
+        await refreshPrs({ ...world, fenceFold: () => fenceFold(prLock, key) }, state);
+      } catch (e) {
+        warn(`plot-fleetd: PR read failed: ${e instanceof Error ? e.message : String(e)}\n`);
+      }
+      await prLock.lock.writeReaderState(key, {
+        v: 1,
+        prError: state.prError,
+        prNextAt: state.prNextAt,
+        prNextIsBackoff: state.prNextIsBackoff,
+        prFullReadFailedAt: state.prFullReadFailedAt,
+        prAt: state.prAt,
+        at: now(),
+      });
     }
-    await prLock.lock.writeReaderState(key, {
-      v: 1,
-      prError: state.prError,
-      prNextAt: state.prNextAt,
-      prNextIsBackoff: state.prNextIsBackoff,
-      prFullReadFailedAt: state.prFullReadFailedAt,
-      prAt: state.prAt,
-      at: now(),
-    });
+    if (world.recorded !== undefined) await askRecorded(world, world.recorded, state, () => fenceFold(prLock, key), now(), warn);
   };
+};
+
+/**
+ * Runs the recorded-PR pass on a beat the reader lock was won, whether or not
+ * the listing was due: the listing interval is what leaves a new PR unread.
+ */
+const askRecorded = async (
+  world: PrWorld,
+  recorded: RecordedPrWorld,
+  state: PrState,
+  fence: () => Promise<boolean>,
+  at: number,
+  warn: (line: string) => void,
+): Promise<void> => {
+  try {
+    const backend = await resolveBackend(state, world.host);
+    await refreshRecordedPrs(recorded, state, {
+      host: world.host,
+      backend,
+      store: world.store,
+      ask: (call) => (world.hostClaimsSlot === true ? countedCall(state, call) : withHostSlot(state, call)),
+      issueGate: (await world.issueGate?.()) ?? null,
+      fenceFold: fence,
+      ...(world.conversationHolds === undefined ? {} : { holds: world.conversationHolds() }),
+      now: at,
+    });
+  } catch (e) {
+    warn(`plot-fleetd: recorded PR read failed: ${e instanceof Error ? e.message : String(e)}\n`);
+  }
 };
 
 /**
