@@ -187,7 +187,7 @@ describe('fixerAttemptsFile re-runs', () => {
     });
   });
 
-  it('markRerun replaces the entry of the same head and keeps the attempts', async () => {
+  it('markRerun replaces the entry of the same head and time and keeps the attempts', async () => {
     const store = fixerAttemptsFile(root);
     await store.append(42, attempt);
     await store.markRerun(42, { headSha: HEAD, at: AT, answer: 'asked' });
@@ -223,6 +223,27 @@ describe('fixerAttemptsFile re-runs', () => {
     expect((await store.markRerunCleared(42, HEAD, '2026-11-23T12:05:00.000Z')).ok).toBe(true);
     expect((await store.markRerunCleared(42, HEAD, '2026-11-23T12:09:00.000Z')).ok).toBe(true);
     expect(await store.read(42)).toMatchObject({ ok: true, value: { reruns: [{ headSha: HEAD, cleared: '2026-11-23T12:05:00.000Z' }] } });
+  });
+
+  it('markRerun appends a second entry on the same head at a later time, and markRerunCleared clears only the last', async () => {
+    const store = fixerAttemptsFile(root);
+    const later = '2026-11-23T13:10:00.000Z';
+    await store.markRerun(42, { headSha: HEAD, at: AT, answer: 'asked', cause: 'runner' });
+    await store.markRerunCleared(42, HEAD, '2026-11-23T12:05:00.000Z');
+    await store.markRerun(42, { headSha: HEAD, at: later, answer: 'asked', cause: 'runner' });
+    await store.markRerunCleared(42, HEAD, '2026-11-23T13:15:00.000Z');
+    expect(await store.read(42)).toEqual({
+      ok: true,
+      value: {
+        v: 1,
+        pr: 42,
+        attempts: [],
+        reruns: [
+          { headSha: HEAD, at: AT, answer: 'asked', cause: 'runner', cleared: '2026-11-23T12:05:00.000Z' },
+          { headSha: HEAD, at: later, answer: 'asked', cause: 'runner', cleared: '2026-11-23T13:15:00.000Z' },
+        ],
+      },
+    });
   });
 
   it('markRerun refuses an unreadable record rather than overwriting it', async () => {
