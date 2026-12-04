@@ -6,7 +6,4 @@ A branch that one plan marks deferred and another plan holds live no longer show
 
 <!--
 plan: docs/plans/2026-12-04-a-deferred-branch-is-not-claimed-twice.md
-bumps:
-  skills:
-    plot: patch
 -->
