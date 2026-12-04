@@ -227,7 +227,9 @@ describe('plot-ask spawner [pid]', () => {
     expect(code).toBe(0);
     expect(body.status).toBe('current');
     expect(body.bundleDrift).toBe(true);
-    expect(body.bundleDriftText).toContain(bundlePath);
+    expect(body.bundleDriftText).toBe(
+      `fleetd runs older code than ${bundlePath}: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start. Its spawn contract still matches, so the runs it starts are not affected.`,
+    );
   });
 
   it('reports no bundle drift when the recorded hash matches the bundle on disk', async () => {

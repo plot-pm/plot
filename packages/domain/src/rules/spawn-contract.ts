@@ -196,14 +196,23 @@ export const bundleDriftDetected = (recordedHash: string | null, runningHash: st
  * its own tone, never folded into stale/current/unknown. It names the cause
  * and the action, and adds that the spawn contract still matches only where
  * the verdict is `current`: `stale` differs, and `unknown` compared nothing.
+ * The subject names the process that runs the bundle and the restart that
+ * loads it: the board for `plot-boardctl.sh --status` and the board panel,
+ * fleetd for `plot-fleetctl.sh --status`.
  *
+ * @param subject - the process that runs the bundle.
  * @param bundlePath - the path the spawner recorded its hash against.
  * @param verdict - the spawner's own contract verdict.
  * @returns the drift line.
  */
-export const bundleDriftText = (bundlePath: string, verdict: SpawnerStatusVerdict): string =>
-  `The board runs older code than ${bundlePath}: the file changed after the board started. Restart the board to load it.` +
+export const bundleDriftText = (subject: BundleDriftSubject, bundlePath: string, verdict: SpawnerStatusVerdict): string =>
+  (subject === 'board'
+    ? `The board runs older code than ${bundlePath}: the file changed after the board started. Restart the board to load it.`
+    : `fleetd runs older code than ${bundlePath}: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start.`) +
   (verdict.kind === 'current' ? ' Its spawn contract still matches, so the runs it starts are not affected.' : '');
+
+/** The process whose bundle drifted: the board or fleetd. */
+export type BundleDriftSubject = 'board' | 'fleetd';
 
 /**
  * Renders the `--status` lines `plot-boardctl.sh` and `plot-fleetctl.sh` print
@@ -255,7 +264,7 @@ export const bundleDriftEntry = (drifted: boolean, bundlePath: string, verdict: 
         key: 'spawn-contract-bundle-drift',
         severity: 10,
         tone: 'amber',
-        text: bundleDriftText(bundlePath, verdict),
+        text: bundleDriftText('board', bundlePath, verdict),
       }
     : null;
 

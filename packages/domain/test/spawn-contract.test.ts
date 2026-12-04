@@ -144,19 +144,27 @@ describe('bundleDriftDetected', () => {
 
 describe('bundleDriftText', () => {
   it('names the cause and the action, and says the runs are unaffected where the contract numbers are equal', () => {
-    expect(bundleDriftText('/tmp/bundle.mjs', { kind: 'current' })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it. Its spawn contract still matches, so the runs it starts are not affected.');
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'current' })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it. Its spawn contract still matches, so the runs it starts are not affected.');
   });
 
   it('claims nothing about the runs where the contract numbers differ', () => {
-    expect(bundleDriftText('/tmp/bundle.mjs', { kind: 'stale', spawnerNumber: 1, gateNumber: 2 })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.');
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'stale', spawnerNumber: 1, gateNumber: 2 })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.');
   });
 
   it('claims nothing about the runs where nothing was compared', () => {
-    expect(bundleDriftText('/tmp/bundle.mjs', { kind: 'unknown' })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.');
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'unknown' })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.');
   });
 
   it('never carries the implementer label', () => {
-    expect(bundleDriftText('/tmp/bundle.mjs', { kind: 'current' })).not.toContain('evidence, not the verdict');
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'current' })).not.toContain('evidence, not the verdict');
+  });
+
+  it('names fleetd and its restart for the fleetd bundle', () => {
+    expect(bundleDriftText('fleetd', '/tmp/plot-fleetd.mjs', { kind: 'current' })).toBe('fleetd runs older code than /tmp/plot-fleetd.mjs: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start. Its spawn contract still matches, so the runs it starts are not affected.');
+  });
+
+  it('never names the board for the fleetd bundle', () => {
+    expect(bundleDriftText('fleetd', '/tmp/plot-fleetd.mjs', { kind: 'stale', spawnerNumber: 1, gateNumber: 2 })).toBe('fleetd runs older code than /tmp/plot-fleetd.mjs: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start.');
   });
 });
 

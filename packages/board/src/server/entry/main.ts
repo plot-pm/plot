@@ -484,7 +484,7 @@ export const run = async (
     const verdict = spawnerStatus(identity, 1, parsed?.gateNumber ?? null);
     const drifted = parsed ? bundleDriftDetected(parsed.bundleHash, parsed.runningBundleHash) : false;
     if (argv.includes('--lines')) {
-      if (parsed) write(spawnerStatusLines(verdict, drifted ? bundleDriftText(parsed.bundlePath, verdict) : null));
+      if (parsed) write(spawnerStatusLines(verdict, drifted ? bundleDriftText('board', parsed.bundlePath, verdict) : null));
       return 0;
     }
     write(`${JSON.stringify({
@@ -492,7 +492,7 @@ export const run = async (
       verdict,
       bundlePath: parsed?.bundlePath ?? null,
       bundleDrift: drifted,
-      bundleDriftText: drifted && parsed ? bundleDriftText(parsed.bundlePath, verdict) : null,
+      bundleDriftText: drifted && parsed ? bundleDriftText('board', parsed.bundlePath, verdict) : null,
       gatePath: parsed?.gatePath ?? null,
       gateNumber: parsed?.gateNumber ?? null,
     })}\n`);
@@ -531,7 +531,7 @@ export const run = async (
       runningHash = hashed.ok ? hashed.value.get(record.value.bundlePath) ?? null : null;
     }
     const drifted = record.ok && record.value ? bundleDriftDetected(record.value.bundleHash, runningHash) : false;
-    const driftText = drifted && record.ok && record.value ? bundleDriftText(record.value.bundlePath, verdict) : null;
+    const driftText = drifted && record.ok && record.value ? bundleDriftText('fleetd', record.value.bundlePath, verdict) : null;
     if (argv.includes('--lines')) {
       // The transport fleetd published with its heartbeat: in-process or shell, and why.
       const home = stateHomeFor(opts);
