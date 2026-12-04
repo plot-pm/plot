@@ -556,3 +556,47 @@ describe('deliverabilityOf reads every cross-repo reference a branch names, not 
     expect(answer.merged).toBe(1);
   });
 });
+
+describe('deliverabilityOf asks a referenced branch of its own repository, never this repository\'s PR store', () => {
+  const branch = 'feature/x';
+  const text = ['# X', '', '## Slices', '', `- \`${branch}\` — the work → other/repo#7`, ''].join('\n');
+  const portsWithText = (host: Host, prIndex: PrIndexStore): DeliverabilityPorts => ({
+    planStore: planStoreFixture({ plans: [plan([branch])], files: { [FILE]: text } }),
+    host,
+    refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
+    prIndex,
+  });
+
+  it('refuses, naming the open reference, when the store holds a MERGED row under the same head name', async () => {
+    const asked: unknown[] = [];
+    const host: Host = {
+      ...throwingHostExceptMergeCommit(),
+      prState: async (ref, opts) => {
+        asked.push([ref, opts]);
+        return { ok: true, value: { state: 'OPEN' } } as never;
+      },
+    };
+    const answer = await deliverabilityOf(portsWithText(host, prIndexFixture(store([mergedRow(1, branch)]))), SLUG, FILE);
+
+    expect(asked).toEqual([[7, { repo: 'other/repo' }]]);
+    expect(answer.deliverable).toBe(false);
+    expect(answer.reason).toBe('branches-unmerged');
+    expect(answer.unmerged).toEqual([`other/repo#7 (${branch})`]);
+  });
+
+  it('delivers when the referenced PR is MERGED and the store holds only an OPEN row under the same head name', async () => {
+    const asked: unknown[] = [];
+    const host: Host = {
+      ...throwingHostExceptMergeCommit(),
+      prState: async (ref, opts) => {
+        asked.push([ref, opts]);
+        return { ok: true, value: { state: 'MERGED' } } as never;
+      },
+    };
+    const answer = await deliverabilityOf(portsWithText(host, prIndexFixture(store([openRow(1, branch)]))), SLUG, FILE);
+
+    expect(asked).toEqual([[7, { repo: 'other/repo' }]]);
+    expect(answer.deliverable).toBe(true);
+    expect(answer.merged).toBe(1);
+  });
+});
