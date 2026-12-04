@@ -41,7 +41,7 @@ None.
 
 ### Deferred lines
 
-- `bug/a-deferred-branch-is-not-claimed-twice` — `doubleClaimedBranches` skips a deferred branch entry <!-- tests: pulse.test.ts cases: plan A holds feature/x deferred and plan B holds it live gives no entry (fails before the fix); both live still names both plans; both deferred gives no entry; stuck-display.test.ts shows no claimed twice for the deferred case -->
+- `bug/a-deferred-branch-is-not-claimed-twice` — `doubleClaimedBranches` skips a deferred branch entry <!-- tests: pulse.test.ts cases: plan A holds feature/x deferred and plan B holds it live gives no entry (fails before the fix); both live still names both plans; both deferred gives no entry; stuck-display.test.ts shows no claimed twice for the deferred case --> → #3885
 
 ## Notes
 
