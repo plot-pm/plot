@@ -560,9 +560,19 @@ describe('the You row', () => {
   it('links the verb of every reason to the row menu, never to an action', () => {
     for (const r of all) {
       const cells = youRowCells(you(r, 'blocks-delivery', [], kindOf(r)), { ...facts, slices: 2 })!;
-      expect(cells.verb, r).toEqual({ value: REASON_DO[r].verb, links: [{ to: 'menu', id: 'slice:a' }] });
+      const verb = r === 'merge-conflict' ? 'fixer not read' : REASON_DO[r].verb;
+      expect(cells.verb, r).toEqual({ value: verb, links: [{ to: 'menu', id: 'slice:a' }] });
       expect(cells.menu!.links, r).toEqual([{ to: 'menu', id: 'slice:a' }]);
     }
+  });
+
+  it('words a merge conflict by what the fleet does, never as a Resolve link', () => {
+    const conflict = you('merge-conflict', 'blocks-delivery', [], kindOf('merge-conflict'));
+    const fixer = { does: 'fixer running', reason: 'a fleet fixer merges the default branch in now' };
+    expect(youRowCells(conflict, { ...facts, conflictAction: fixer })!.verb).toEqual({ value: 'fixer running', links: [{ to: 'menu', id: 'slice:a' }] });
+    expect(itemRowCells(conflict, { ...facts, conflictAction: fixer })!.do).toEqual({ value: 'fixer running', links: [] });
+    // ABSENT IS NOT FALSE: no reading names the unread fixer, never a start.
+    expect(itemRowCells(conflict, facts)!.do).toEqual({ value: 'fixer not read', links: [] });
   });
 
   it('words the consequence with the slice count and the age, and with no number where nobody counted', () => {

@@ -540,7 +540,8 @@ describe('a stuck branch says so in its row', () => {
       const resolve = row.locator('[role="menu"] [data-menu-item="resolve-conflict"]');
       await expect.poll(() => resolve.count()).toBe(1);
       expect(await resolve.getAttribute('aria-disabled')).toBe('true');
-      expect(await resolve.getAttribute('data-menu-reason') ?? '').toMatch(/localhost|worktree|machine/i);
+      // The item never starts a desk, so its reason is the fleet's answer, not the binding.
+      expect(await resolve.getAttribute('data-menu-reason') ?? '').toMatch(/fixer|agent|fleet/i);
       expect(await resolve.locator('button').count()).toBe(0);
     } finally {
       await page.close();

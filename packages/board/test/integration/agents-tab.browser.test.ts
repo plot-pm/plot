@@ -3027,9 +3027,9 @@ describe('tiny-garden: the Agents tab (real browser renders the shipped artifact
       const text = (await li.textContent()) ?? '';
       // The words `PR #158` are gone — the glyph and the number replaced them.
       expect(text).not.toContain('PR #158');
-      // A conflicting PR is a You row: the verb `Resolve` states the condition,
-      // and no state word repeats it.
-      expect(await li.locator('[data-you-verb]').textContent()).toBe('Resolve ›');
+      // A conflicting PR is a You row: the verb states what the fleet does about
+      // the conflict, and no state word repeats it.
+      expect(await li.locator('[data-you-verb]').textContent()).toBe('fixer not read ›');
       expect(text.match(/conflicts/g) ?? []).toHaveLength(0);
     } finally {
       await page.close();
@@ -3055,13 +3055,13 @@ describe('tiny-garden: the Agents tab (real browser renders the shipped artifact
     }
   });
 
-  it('says `Resolve` where the PR conflicts, and `CI passed` At a gate where it has no checks', async () => {
+  it('says what the fleet does where the PR conflicts, and `CI passed` At a gate where it has no checks', async () => {
     // The pairing that matters: one label for both is the defect, and renaming
     // all of them to `conflicts` is the same defect mirrored. The distinction
     // is settled in the FIELD by wave 1; this asserts the cell prints it.
-    // A conflicting PR sits under You, where the verb `Resolve` says it; a PR
+    // A conflicting PR sits under You, where the verb names the fixer; a PR
     // with no checks has passed its CI gate (`ciOf`), so At a gate its pill says `CI passed`.
-    for (const [state, word] of [['conflicts', 'Resolve ›'], ['none', 'CI passed']] as const) {
+    for (const [state, word] of [['conflicts', 'fixer not read ›'], ['none', 'CI passed']] as const) {
       const page = await openAgents(withPr(
         { number: 149, url: 'https://github.com/tiny/garden/pull/149', draft: false, state },
         'awaiting review',

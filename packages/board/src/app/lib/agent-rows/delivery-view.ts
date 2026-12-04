@@ -1,5 +1,7 @@
 import {
   agentActsOnBranch,
+  conflictActionOf,
+  type ConflictAction,
   headerCountParts,
   headerCounts,
   type HeaderCountPart,
@@ -197,6 +199,8 @@ export interface BranchMenuFacts {
   foreignReason?: string | null;
   /** `row.stuck.state === 'conflict'`. */
   conflict: boolean;
+  /** `rowConflictAction(row)`: what the fleet does about the conflict; absent where nobody read it. */
+  conflictAction?: ConflictAction;
   /** `needsBrief(row)`. */
   needsBrief: boolean;
   /** The last run's address; `''` where the row carries none. */
@@ -349,12 +353,15 @@ const startReason = (card: Card | null, dispatch: DispatchInfo | undefined): str
   return bindingReason(dispatch, 'dispatch') ?? startRefusal(card, dispatch as DispatchInfo) ?? null;
 };
 
+const UNREAD_CONFLICT = conflictActionOf({ fixer: 'unread', fleet: 'unread', liveWorker: false });
+
 /** The branch items after Start work, in menu order. */
-const branchTail = (f: SliceMenuFacts['branch'], card: Card | null, implement: DispatchInfo | undefined, dispatch: DispatchInfo | undefined): RowMenuItem[] => {
+const branchTail = (f: SliceMenuFacts['branch'], card: Card | null, implement: DispatchInfo | undefined): RowMenuItem[] => {
   const none = f === null ? NO_BRANCH : null;
   return [
+    // NEVER A START: dispatch refuses a branch whose ref exists, so the item names what the fleet does instead.
     item('resolve-conflict', 'Resolve conflict',
-      firstReason(none, f !== null && !f.conflict && 'the branch has no merge conflict', card === null ? NO_CARD : null, bindingReason(dispatch, 'dispatch'))),
+      firstReason(none, f !== null && !f.conflict && 'the branch has no merge conflict', (f?.conflictAction ?? UNREAD_CONFLICT).reason)),
     item('write-brief', 'Write brief',
       firstReason(none, f !== null && !f.needsBrief && 'the branch needs no brief', card === null ? NO_CARD : null, bindingReason(implement, 'implement'))),
     item('open-run', f?.runLabel || 'Open last run', firstReason(none, f !== null && f.runUrl === '' && 'no run to open')),
@@ -378,7 +385,7 @@ const branchHead = (f: SliceMenuFacts['branch']): RowMenuItem[] => {
 const branchItems = (f: BranchMenuFacts): RowMenuItem[] => [
   ...branchHead(f),
   item('start-work', 'Start work', firstReason(f.foreignReason, !f.startable && 'the branch is not startable', startReason(f.card, f.dispatch))),
-  ...branchTail(f, f.card, f.implement, f.dispatch),
+  ...branchTail(f, f.card, f.implement),
 ];
 
 const sliceItems = (f: SliceMenuFacts): RowMenuItem[] => [
@@ -388,7 +395,7 @@ const sliceItems = (f: SliceMenuFacts): RowMenuItem[] => [
   item('reslice', 'Slice this plan', firstReason(!f.unsliced && 'the slice holds one branch', bindingReason(f.reslice, 'reslice')),
       resliceConfirm(f.slug)),
   ...branchHead(f.branch),
-  ...branchTail(f.branch, f.card, f.branch?.implement, f.dispatch),
+  ...branchTail(f.branch, f.card, f.branch?.implement),
 ];
 
 /** Why a slice line's state keeps Start work from acting, or `null` where the state lets it act. */

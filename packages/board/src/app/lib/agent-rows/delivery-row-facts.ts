@@ -1,10 +1,12 @@
 import {
   agentActsOnBranch,
   boundSecondsOf,
+  conflictActionOf,
   deliveryRowForms,
   groupHeader,
   identityWasDeclared,
   type AgentRowFacts,
+  type ConflictAction,
   type DeliveryPlacement,
   type DeliveryRowForms,
   type DeliverySwitches,
@@ -27,6 +29,25 @@ const youngest = (values: readonly (number | null | undefined)[]): number | unde
 
 const openPr = (rows: readonly AgentRow[]): AgentRow | undefined =>
   rows.find((r) => r.pr !== null && r.state !== 'merged' && r.pr.state !== 'closed' && r.pr.open !== false);
+
+/**
+ * What the fleet does about a row's merge conflict, from what the row carries.
+ *
+ * The board reads no fixer step and no supervisor reading per row, so both are
+ * `unread`; a row whose `fixerInFlight` is `true` passes the `fixer-in-flight`
+ * hold, and a `running` worker names the agent on the branch.
+ *
+ * @param row - the payload row of the conflicting branch or PR.
+ * @returns the wording `conflictActionOf` gives.
+ */
+export const rowConflictAction = (row: Pick<AgentRow, 'worker' | 'fixerInFlight'>): ConflictAction =>
+  conflictActionOf({
+    fixer: row.fixerInFlight === true ? { step: 'hold', reason: 'fixer-in-flight' } : 'unread',
+    fleet: 'unread',
+    liveWorker: row.worker === 'running',
+  });
+
+const conflicts = (row: AgentRow): boolean => row.stuck?.state === 'conflict' || row.pr?.state === 'conflicts';
 
 /** The person a plan or row names, as written: the assignee, else the approver, else the author. */
 const ownerOf = (rows: readonly AgentRow[], draft: { assignee: string; approver: string; author: string } | undefined): string => {
@@ -98,6 +119,8 @@ export const itemRowFactsOf = (mapping: DeliveryMapping, id: string): ItemRowFac
     };
   });
   if (agents.length > 0) facts.agents = agents;
+  const conflicting = rows.find(conflicts);
+  if (conflicting !== undefined) facts.conflictAction = rowConflictAction(conflicting);
   return facts;
 };
 
