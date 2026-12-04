@@ -41,7 +41,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### First hop
 
-- `bug/the-bitbucket-first-hop-seeds-no-update-time` — `walkReleaseChain` seeds the first hop with no merge time on a Bitbucket backend <!-- tests: board unit tests in release-chain.test.ts that fail before the fix: prSource bb, the plan PR's mergedAt later than the one unknown-containment candidate's, resolves the hop instead of dead-end; with two such candidates refuses ambiguous; a GitHub plan PR keeps its merged_at floor and still filters an earlier candidate -->
+- `bug/the-bitbucket-first-hop-seeds-no-update-time` — `walkReleaseChain` seeds the first hop with no merge time on a Bitbucket backend <!-- tests: board unit tests in release-chain.test.ts that fail before the fix: prSource bb, the plan PR's mergedAt later than the one unknown-containment candidate's, resolves the hop instead of dead-end; with two such candidates refuses ambiguous; a GitHub plan PR keeps its merged_at floor and still filters an earlier candidate --> → #3887
 
 ## Notes
 
