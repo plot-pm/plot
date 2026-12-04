@@ -41,7 +41,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Released card
 
-- `bug/a-released-version-reads-released-on-its-card` — `releaseCards` reads the `v<version>` tag and gives a released card with no Approve action, pointing to Book as Released where plans are still Delivered <!-- tests: release-card.test.ts cases: a sprint names 1.2.0, no row binds it, tag v1.2.0 exists — the card reads released with the tag date and no approve action (fails before the fix); the same with Delivered plans owed offers Book as Released; no tag and no row keeps the disabled approve with its reason; a bound release PR still wins over a tag -->
+- `bug/a-released-version-reads-released-on-its-card` — `releaseCards` reads the `v<version>` tag and gives a released card with no Approve action, pointing to Book as Released where plans are still Delivered <!-- tests: release-card.test.ts cases: a sprint names 1.2.0, no row binds it, tag v1.2.0 exists — the card reads released with the tag date and no approve action (fails before the fix); the same with Delivered plans owed offers Book as Released; no tag and no row keeps the disabled approve with its reason; a bound release PR still wins over a tag --> → #3888
 
 ## Notes
 
