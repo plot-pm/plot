@@ -143,8 +143,28 @@ describe('bundleDriftDetected', () => {
 });
 
 describe('bundleDriftText', () => {
-  it('names the path and marks itself as evidence, not the verdict', () => {
-    expect(bundleDriftText('/tmp/bundle.mjs')).toBe('bundle differs from /tmp/bundle.mjs (evidence, not the verdict)');
+  it('names the cause and the action, and says the runs are unaffected where the contract numbers are equal', () => {
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'current' })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it. Its spawn contract still matches, so the runs it starts are not affected.');
+  });
+
+  it('claims nothing about the runs where the contract numbers differ', () => {
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'stale', spawnerNumber: 1, gateNumber: 2 })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.');
+  });
+
+  it('claims nothing about the runs where nothing was compared', () => {
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'unknown' })).toBe('The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.');
+  });
+
+  it('never carries the implementer label', () => {
+    expect(bundleDriftText('board', '/tmp/bundle.mjs', { kind: 'current' })).not.toContain('evidence, not the verdict');
+  });
+
+  it('names fleetd and its restart for the fleetd bundle', () => {
+    expect(bundleDriftText('fleetd', '/tmp/plot-fleetd.mjs', { kind: 'current' })).toBe('fleetd runs older code than /tmp/plot-fleetd.mjs: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start. Its spawn contract still matches, so the runs it starts are not affected.');
+  });
+
+  it('never names the board for the fleetd bundle', () => {
+    expect(bundleDriftText('fleetd', '/tmp/plot-fleetd.mjs', { kind: 'stale', spawnerNumber: 1, gateNumber: 2 })).toBe('fleetd runs older code than /tmp/plot-fleetd.mjs: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start.');
   });
 });
 
@@ -154,23 +174,23 @@ describe('spawnerStatusLines', () => {
   });
 
   it('prints the drift line after the verdict line when the bundle drifted', () => {
-    expect(spawnerStatusLines({ kind: 'stale', spawnerNumber: 1, gateNumber: 2 }, 'bundle differs from /b.mjs (evidence, not the verdict)')).toBe(
-      '  spawn contract: stale: spawn contract 1, gate expects 2\n  bundle differs from /b.mjs (evidence, not the verdict)\n',
+    expect(spawnerStatusLines({ kind: 'stale', spawnerNumber: 1, gateNumber: 2 }, 'The board runs older code than /b.mjs: the file changed after the board started. Restart the board to load it.')).toBe(
+      '  spawn contract: stale: spawn contract 1, gate expects 2\n  The board runs older code than /b.mjs: the file changed after the board started. Restart the board to load it.\n',
     );
   });
 });
 
 describe('bundleDriftEntry', () => {
   it('is null when not drifted', () => {
-    expect(bundleDriftEntry(false, '/tmp/bundle.mjs')).toBeNull();
+    expect(bundleDriftEntry(false, '/tmp/bundle.mjs', { kind: 'current' })).toBeNull();
   });
 
   it('is an amber entry when drifted', () => {
-    expect(bundleDriftEntry(true, '/tmp/bundle.mjs')).toEqual({
+    expect(bundleDriftEntry(true, '/tmp/bundle.mjs', { kind: 'unknown' })).toEqual({
       key: 'spawn-contract-bundle-drift',
       severity: 10,
       tone: 'amber',
-      text: 'bundle differs from /tmp/bundle.mjs (evidence, not the verdict)',
+      text: 'The board runs older code than /tmp/bundle.mjs: the file changed after the board started. Restart the board to load it.',
     });
   });
 });
