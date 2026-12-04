@@ -1622,6 +1622,11 @@ describe('skippedClaimedBranches — the refusal, named once per pulse', () => {
   it('names an eligible approved branch whose ref is held, and not one in flight', () => {
     expect(skippedClaimedBranches(p, new Set(['feature/mine']))).toEqual(['feature/held']);
   });
+
+  it('leaves out a claimed branch whose PR is open and keeps one with no PR', () => {
+    expect(skippedClaimedBranches(p, new Set(), new Set(['feature/mine']))).toEqual(['feature/held']);
+    expect(skippedClaimedBranches(p, new Set(), new Set(['feature/held', 'feature/mine']))).toEqual([]);
+  });
 });
 
 describe('firstBrieflessBranch — the branch the prompt names', () => {

@@ -766,16 +766,23 @@ export const dispatchReadingFor = (
  * reported once per pulse: a budget that buys nothing is the failure this slice
  * removes, and a budget WITHHELD for a stated reason is a decision the operator
  * can act on. Skips branches already in flight — those are this board's own
- * dispatches, not a claim it is declining.
+ * dispatches, not a claim it is declining. Skips a branch whose PR is open
+ * too: the conflict fixer, not dispatch, acts on it.
+ *
+ * @param pulse - the fleet reading.
+ * @param inFlight - the branches this fleet already dispatched.
+ * @param openPr - the head branches of the PRs the PR index holds as open; a
+ *   branch absent from it stays in the answer.
+ * @returns the skipped branches, in pulse order.
  */
-export const skippedClaimedBranches = (pulse: FleetReading, inFlight: Set<string>): string[] => {
+export const skippedClaimedBranches = (pulse: FleetReading, inFlight: Set<string>, openPr: ReadonlySet<string> = new Set()): string[] => {
   const out: string[] = [];
   for (const plan of pulse.plans) {
     if (!dispatchPhase(plan.phase)) continue;
     for (const wave of plan.slices) {
       if (wave.verdict !== 'eligible') continue;
       for (const b of wave.branches) {
-        if (refBlocksClaim(b) && !inFlight.has(b.branch)) out.push(b.branch);
+        if (refBlocksClaim(b) && !inFlight.has(b.branch) && !openPr.has(b.branch)) out.push(b.branch);
       }
     }
   }

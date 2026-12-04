@@ -3,7 +3,7 @@ import { askForBrief, askForBriefLogPath, briefAskPrompt, briefCommand } from '.
 import { readBriefSpent, removeBriefSpent, writeBriefSpent } from './brief-spent.js';
 import { recordActionReceipt } from './action-receipt.js';
 import type { FleetSettings } from './fleet-settings-store.js';
-import { refsGit, shellContext } from '@plot-pm/domain/adapters';
+import { prIndexFile, refsGit, shellContext } from '@plot-pm/domain/adapters';
 import {
   LIVE_STATES,
   isAnswered,
@@ -33,11 +33,26 @@ import {
   type Machine as MachineEntity,
 } from '@plot-pm/domain';
 import type { AgentEntry } from './registry.js';
-import { DISPATCH_CALLER_ENV, DISPATCH_SCRIPT, dispatchLogPath, scriptsOf, runLogOf, type ActOptions } from './action-log.js';
+import { DISPATCH_CALLER_ENV, DISPATCH_SCRIPT, dispatchLogPath, hostOf, scriptsOf, runLogOf, type ActOptions } from './action-log.js';
 import { readInFlight, writeInFlight } from './in-flight-store.js';
 import { briefPath } from './brief-path.js';
 
 export { briefPath };
+
+/**
+ * The head branches of the PRs the PR index holds as OPEN, read from the file
+ * and never from the host.
+ *
+ * @param opts - the repository.
+ * @returns the head branches; the empty set where the backend or the index cannot be read.
+ */
+export const openPrHeadsOf = async (opts: ActOptions): Promise<ReadonlySet<string>> => {
+  const backend = await hostOf(opts).backend();
+  if (!backend.ok) return new Set();
+  const store = await prIndexFile({ cwd: opts.repoRoot }).read(backend.value);
+  if (!store.ok || store.value === null) return new Set();
+  return new Set(store.value.rows.filter((row) => row.state === 'OPEN').map((row) => row.head));
+};
 
 /**
  * Where the brief gate reads briefs: a declared planning clone's refs, or
@@ -257,6 +272,7 @@ export function maybeAutoDispatch(
   briefEnds: Map<string, number> = new Map(),
   briefSpent: Set<string> = new Set(),
   briefHome?: BriefHome,
+  openPr: ReadonlySet<string> = new Set(),
 ): Set<string> {
   // THE ASK RECORD IS MUTATED, NOT RETURNED, and that is the one asymmetry in
   // this signature. The in-flight set is returned because its contents are
@@ -408,7 +424,7 @@ export function maybeAutoDispatch(
   // Logged here, off the cap path, so a cap refusal and a claim skip are two
   // distinct sentences and neither repeats the other. One call per pulse.
   if (controls.autoDispatch) {
-    const skipped = skippedClaimedBranches(pulse, allInFlight);
+    const skipped = skippedClaimedBranches(pulse, allInFlight, openPr);
     if (skipped.length > 0) {
       console.log(
         `auto-dispatch: skipping claimed branch(es) a dispatch cannot start ` +
