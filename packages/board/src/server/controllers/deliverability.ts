@@ -140,14 +140,19 @@ const commitMergeState = async (
 };
 
 /**
- * Which of these branches merged, the store asked first and the host asked
- * only for what it could not answer.
+ * Which of these branches merged.
+ *
+ * A branch that names commits is decided by those commits. A branch with a
+ * cross-repo reference is asked of the repository each reference names, through
+ * `Host.prState`, and this repository's store is not read for it. A branch with
+ * no reference is read from this repository's store first, and the host is
+ * asked only for what the store could not answer.
  *
  * THE STORE NEVER SAYS NO. A branch with no row, a row that is not a terminal
  * `MERGED`, or no store at all all mean *ask the host* — never *not merged* —
  * which is `PrIndexStore`'s own contract and *A Decision Reads The Index* in
  * `CLAUDE.md`. Only a branch the store answers from a `MERGED` row costs no
- * host call; every other branch asks `Host.prMerged`, ONE CALL PER BRANCH,
+ * host call; every other unreferenced branch asks `Host.prMerged`, ONE CALL PER BRANCH,
  * because that port is the question the domain already owns and a controller
  * may not spawn to answer it itself.
  *
@@ -155,7 +160,7 @@ const commitMergeState = async (
  * `deliverabilityOf` exists to fix: silence from the host is not permission to
  * refuse a delivery as unmerged, it is a reason to refuse as `cannot-tell`.
  *
- * @param ports - the store to read first, and the host to ask for the rest.
+ * @param ports - the store to read for an unreferenced branch, and the host to ask for the rest.
  * @param connector - which connector's store to read (the host's own backend word).
  * @param branches - the plan's branch names.
  * @returns one state per branch, keyed by branch name.
@@ -180,10 +185,6 @@ const mergedBranches = async (
     // slice open.
     if (commits.length > 0) {
       set(branch, await commitMergeState(ports, commits));
-      continue;
-    }
-    if (held !== null && mergedRowByHead(held, branch) !== undefined) {
-      set(branch, 'merged');
       continue;
     }
     // A CROSS-REPO REFERENCE NAMES A PR ON A DIFFERENT HOST THAN THIS
@@ -214,6 +215,13 @@ const mergedBranches = async (
           ? [branch]
           : prRefs.filter((_, i) => refStates[i] === state).map((ref) => `${ref.repo}#${ref.number} (${branch})`),
       });
+      continue;
+    }
+    // A BRANCH WITH NO REFERENCE IS READ FROM THIS REPOSITORY'S STORE. A row
+    // there describes a PR of this repository, so it answers only for a branch
+    // whose PR lives here.
+    if (held !== null && mergedRowByHead(held, branch) !== undefined) {
+      set(branch, 'merged');
       continue;
     }
     const answer = await ports.host.prMerged(branch);
