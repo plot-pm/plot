@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, readFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { ALL_GATES, planAnnotatedGate } from '@plot-pm/domain/rules/gates';
+import { ALL_GATES, changesetGate, gateFailures, planAnnotatedGate } from '@plot-pm/domain/rules/gates';
 import { MAX_ATTEMPTS } from '@plot-pm/domain/rules/supervision';
 
 import {
@@ -85,6 +85,7 @@ const world = (over: Partial<SupervisorWorld> = {}): SupervisorWorld => ({
   blockedMarker: async () => '',
   changesets: async () => [{ path: '.changeset/tidy.md', text: GOOD_CHANGESET }],
   workspacePackages: async () => ['plot', '@plot-pm/board', '@plot-pm/domain'],
+  usesChangesets: async () => 'uses' as const,
   planLine: async () => ({ prs: [692], deferred: false, deferredReason: '' }),
   madeProgress: async () => true,
   headroom: async () => 'clear',
@@ -370,16 +371,16 @@ describe('the annotation gate is dropped where its reading is unavailable', () =
    * Running the gate on that reading fails every correctly annotated branch.
    */
   it('runs all five when the line’s PRs were read', () => {
-    expect(gatesFor({ prs: [692], deferred: false, deferredReason: '' })).toEqual(ALL_GATES);
+    expect(gatesFor({ prs: [692], deferred: false, deferredReason: '' }, 'uses')).toEqual(ALL_GATES);
   });
 
   it('drops the annotation gate when no plan names the branch', () => {
-    expect(gatesFor(null)).not.toContain(planAnnotatedGate);
-    expect(gatesFor(null)).toHaveLength(ALL_GATES.length - 1);
+    expect(gatesFor(null, 'uses')).not.toContain(planAnnotatedGate);
+    expect(gatesFor(null, 'uses')).toHaveLength(ALL_GATES.length - 1);
   });
 
   it('drops it when the line carries no PR numbers', () => {
-    expect(gatesFor({ prs: [], deferred: false, deferredReason: '' })).not.toContain(
+    expect(gatesFor({ prs: [], deferred: false, deferredReason: '' }, 'uses')).not.toContain(
       planAnnotatedGate,
     );
   });
@@ -390,6 +391,49 @@ describe('the annotation gate is dropped where its reading is unavailable', () =
       world: world({ planLine: async () => null }),
     });
     expect(report.decision.detail.reaping).toEqual(['feature/one']);
+  });
+});
+
+describe('the changeset gate runs only where the default branch holds the Changesets config', () => {
+  const line = { prs: [692], deferred: false, deferredReason: '' };
+
+  it('runs all five on a uses reading, and drops the changeset gate on none and on unknown', () => {
+    expect(gatesFor(line, 'uses')).toEqual(ALL_GATES);
+    expect(gatesFor(line, 'none')).toEqual(ALL_GATES.filter((gate) => gate !== changesetGate));
+    expect(gatesFor(line, 'unknown')).toEqual(ALL_GATES.filter((gate) => gate !== changesetGate));
+    expect(gatesFor(null, 'none')).toEqual(ALL_GATES.filter((gate) => gate !== changesetGate && gate !== planAnnotatedGate));
+  });
+
+  it('reads the Changesets answer once per tick and filters the gate from every agent on none', async () => {
+    let asked = 0;
+    const readings = await readTick(
+      [manifest(), manifest({ branch: 'feature/two', worktree: '/estate/.worktrees/feature-two' })],
+      world({
+        changesets: async () => [],
+        usesChangesets: async () => {
+          asked += 1;
+          return 'none';
+        },
+      }),
+    );
+    expect(asked).toBe(1);
+    for (const agent of readings.agents) {
+      expect(agent.gates).not.toContain(changesetGate);
+      expect(gateFailures(agent.desk, agent.gates)).toEqual([]);
+    }
+  });
+
+  it('reaps a desk with no changeset in a repository without Changesets, and corrects it in one with them', async () => {
+    const none = await tick({
+      registry: async () => [manifest()],
+      world: world({ changesets: async () => [], usesChangesets: async () => 'none' as const }),
+    });
+    expect(none.decision.detail.reaping).toEqual(['feature/one']);
+    const uses = await tick({
+      registry: async () => [manifest()],
+      world: world({ changesets: async () => [], usesChangesets: async () => 'uses' as const }),
+    });
+    expect(uses.decision.detail.correcting).toEqual(['feature/one']);
   });
 });
 
@@ -448,6 +492,7 @@ describe('the world joins what the ports answer', () => {
     markers: async () => ['PLOT-BLOCKED.md'],
     planLine: async () => null,
     workspacePackages: async () => ['plot'],
+    usesChangesets: async () => 'uses' as const,
     madeProgress: async () => true,
     spawnCostMs: async () => 4,
     recordedPid: () => 4242,

@@ -214,6 +214,7 @@ describe('a world may hold a reading for one tick and no longer', () => {
       blockedMarker: async () => '',
       changesets: async () => [],
       workspacePackages: async () => ['plot'],
+      usesChangesets: async () => 'uses' as const,
       planLine: async () => {
         if (memo === null) {
           walks += 1;
@@ -257,6 +258,7 @@ describe('a world may hold a reading for one tick and no longer', () => {
       markers: async () => [],
       planLine: async () => null,
       workspacePackages: async () => [],
+      usesChangesets: async () => 'uses' as const,
       madeProgress: async () => true,
       spawnCostMs: async () => 4,
       recordedPid: () => null,
@@ -280,6 +282,7 @@ describe('a world may hold a reading for one tick and no longer', () => {
         order.push('read');
         return [];
       },
+      usesChangesets: async () => 'uses' as const,
       planLine: async () => null,
       madeProgress: async () => true,
       headroom: async () => {
@@ -3581,6 +3584,7 @@ describe('unblockWorldForRepo and unblockPortsFor — the production wiring', ()
           blockedMarker: async () => '',
           changesets: async () => [],
           workspacePackages: async () => [],
+          usesChangesets: async () => 'uses' as const,
           planLine: async () => ({ prs: [], deferred: false, deferredReason: '' }),
           madeProgress: async () => true,
           headroom: async () => 'clear',

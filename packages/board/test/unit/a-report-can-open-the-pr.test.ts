@@ -23,6 +23,9 @@ import {
 
 const BRANCH = 'feature/the-ports-have-adapters';
 
+/** The default branch's tree in a repository that uses Changesets. */
+const USES_CHANGESETS = { 'origin/main': [{ mode: '100644', sha: 'c0', path: '.changeset/config.json' }] };
+
 const finding = (over: Partial<Finding> = {}): Finding => ({
   monitor: 'AgentMonitor',
   branch: BRANCH,
@@ -47,7 +50,7 @@ const ports = (
     opened,
     ports: {
       host: hostFixture({ opened, prs: over.prs, prCreateFails: over.prCreateFails }),
-      refs: refsFixture({ changedFiles: over.changedFiles ?? { [BRANCH]: ['.changeset/x.md', 'src/a.ts'] } }),
+      refs: refsFixture({ trees: USES_CHANGESETS, changedFiles: over.changedFiles ?? { [BRANCH]: ['.changeset/x.md', 'src/a.ts'] } }),
     },
   };
 };
@@ -165,7 +168,7 @@ describe('the body names any open gate', () => {
   });
 
   it('claims no gate it could not measure', async () => {
-    const refs = refsFixture({});
+    const refs = refsFixture({ trees: USES_CHANGESETS });
     // A fixture with no entry answers `[]`, which is a real empty diff. What
     // must not happen is a claim from a FAILED read, so the rule is asserted
     // where the failure is expressible.
@@ -175,6 +178,35 @@ describe('the body names any open gate', () => {
     );
 
     expect(gate).toBe('');
+  });
+
+  it('names the gate only where origin/main holds the Changesets config', async () => {
+    const changedFiles = { [BRANCH]: ['src/a.ts'] };
+    const asked: string[] = [];
+    const watch = (refs: ReturnType<typeof refsFixture>) => ({
+      ...refs,
+      entriesAt: (ref: string, paths: readonly string[]) => {
+        asked.push(ref);
+        return refs.entriesAt(ref, paths);
+      },
+    });
+
+    expect(await openGateOf(watch(refsFixture({ trees: USES_CHANGESETS, changedFiles })), BRANCH)).toContain('changeset');
+    expect(await openGateOf(watch(refsFixture({ trees: { 'origin/main': [] }, changedFiles })), BRANCH)).toBe('');
+    expect(await openGateOf(watch(refsFixture({ changedFiles })), BRANCH)).toBe('');
+    expect(asked).toEqual(['origin/main', 'origin/main', 'origin/main']);
+  });
+
+  it('names no gate in the PR body of a repository without Changesets', async () => {
+    const opened: PrCreateRequest[] = [];
+    const p: ActingPorts = {
+      host: hostFixture({ opened }),
+      refs: refsFixture({ trees: { 'origin/main': [] }, changedFiles: { [BRANCH]: ['src/a.ts'] } }),
+    };
+
+    await actOnFinding(p, newActedMemory(), finding());
+
+    expect(opened[0].body).not.toContain('Open gate');
   });
 });
 

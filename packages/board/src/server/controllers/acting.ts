@@ -1,4 +1,5 @@
 import { actOn, isAct, type Act, type ActDecision, type Finding, type Host, type Refs } from '@plot-pm/domain';
+import { readChangesetsUse } from '@plot-pm/domain/workflows/agent-findings';
 
 /**
  * The one act a monitor finding may take, taken through the controller.
@@ -64,6 +65,9 @@ export const newActedMemory = (): ActedMemory => ({ branches: new Set() });
  * owing a review and the gate is invisible until the PR exists. The body has
  * to name a gate the finding did not.
  *
+ * The gate exists only where the default branch holds `.changeset/config.json`:
+ * a repository without one answers `''`.
+ *
  * A refs call that fails answers `''` — the PR is opened either way, and a gate
  * this could not measure is one it must not claim.
  *
@@ -72,6 +76,7 @@ export const newActedMemory = (): ActedMemory => ({ branches: new Set() });
  * @returns the sentence naming the open gate, or `''`
  */
 export const openGateOf = async (refs: Refs, branch: string): Promise<string> => {
+  if ((await readChangesetsUse(refs)) !== 'uses') return '';
   const changed = await refs.changedFiles(branch);
   if (!changed.ok) return '';
   const hasChangeset = changed.value.some(

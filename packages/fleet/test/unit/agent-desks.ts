@@ -32,7 +32,7 @@ const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /**
- * Builds a repository with an `origin` and four desks under `root`:
+ * Builds a repository that uses Changesets, with an `origin` and four desks under `root`:
  * `blocked` holds a `PLOT-BLOCKED.md` marker, `dirty` an untracked file,
  * `review` a pushed commit, and `gate` a pushed commit with no changeset.
  *
@@ -47,7 +47,9 @@ export const buildAgentDesks = (given: string): AgentDesks => {
   git(root, 'init', '--quiet', '--bare', '-b', 'main', origin);
   git(repo, 'init', '--quiet', '-b', 'main');
   writeFileSync(join(repo, 'README.md'), 'readme\n');
-  git(repo, 'add', 'README.md');
+  mkdirSync(join(repo, '.changeset'));
+  writeFileSync(join(repo, '.changeset', 'config.json'), '{}\n');
+  git(repo, 'add', 'README.md', '.changeset/config.json');
   git(repo, 'commit', '--quiet', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', origin);
   git(repo, 'push', '--quiet', '-u', 'origin', 'main');

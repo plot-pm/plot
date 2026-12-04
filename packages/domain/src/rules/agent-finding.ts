@@ -4,6 +4,30 @@ import type { Finding } from '../entities/finding.js';
 /** The four findings the AgentMonitor reports about a desk. */
 export type AgentFindingName = 'owes an answer' | 'holds unlanded work' | 'owes a review' | 'owes a gate';
 
+/**
+ * Whether the repository uses Changesets: `.changeset/config.json` exists on
+ * the default branch, a read of the default branch lacks it, or the read failed.
+ */
+export type ChangesetsUse = 'uses' | 'none' | 'unknown';
+
+/** The file whose presence on the default branch means the repository uses Changesets. */
+export const CHANGESETS_CONFIG = '.changeset/config.json';
+
+/**
+ * The Changesets answer of one read of {@link CHANGESETS_CONFIG} at the default branch.
+ *
+ * @param entries - the read's answer: the entries by path, where `null` means
+ *   the revision does not hold the path; `'unknown'` where the read failed.
+ * @returns `uses` where the config is held; `none` only where a successful read
+ *   lacks it; `unknown` where the read failed.
+ */
+export const changesetsUseOf = (entries: Readonly<Record<string, unknown>> | 'unknown'): ChangesetsUse => {
+  if (entries === 'unknown') return 'unknown';
+  const entry = entries[CHANGESETS_CONFIG];
+  if (entry === undefined) return 'unknown';
+  return entry === null ? 'none' : 'uses';
+};
+
 /** Whether the branch has a pull request: one exists, none exists, or the answer is not licensed. */
 export type PrAnswer = 'has' | 'none' | 'unaskable';
 
@@ -23,6 +47,8 @@ export interface AgentFindingReadings {
   readonly pr: PrAnswer;
   /** Whether the branch adds a `.changeset/*.md` file. */
   readonly changeset: 'has' | 'none' | 'unknown';
+  /** Whether the repository uses Changesets, read at the default branch. */
+  readonly usesChangesets: ChangesetsUse;
 }
 
 /** One finding and the measurement behind it. */
@@ -33,7 +59,8 @@ export interface AgentFindingAnswer {
 
 /**
  * The finding a desk holds, in the AgentMonitor's order: marker, dirty tree,
- * unpushed commits, no commits, no PR, no changeset.
+ * unpushed commits, no commits, no PR, no changeset. A repository that does
+ * not use Changesets owes no changeset.
  *
  * A reading the next arm needs that is unknown answers `unknown`, which
  * keeps the finding the desk already holds.
@@ -43,7 +70,7 @@ export interface AgentFindingAnswer {
  *   `unknown` where a reading the answer needs is unknown.
  */
 export const agentFinding = (readings: AgentFindingReadings): AgentFindingAnswer | null | 'unknown' => {
-  const { worktree, markers, dirty, unpushed, commitsAhead, pr, changeset } = readings;
+  const { worktree, markers, dirty, unpushed, commitsAhead, pr, changeset, usesChangesets } = readings;
   if (markers.length > 0) {
     return {
       finding: 'owes an answer',
@@ -73,6 +100,8 @@ export const agentFinding = (readings: AgentFindingReadings): AgentFindingAnswer
       evidence: 'the branch carries commits, the tree is clean and no PR exists; finished work is invisible',
     };
   }
+  if (usesChangesets === 'unknown') return 'unknown';
+  if (usesChangesets === 'none') return null;
   if (changeset === 'unknown') return 'unknown';
   if (changeset === 'none') {
     return {
@@ -87,10 +116,10 @@ export const agentFinding = (readings: AgentFindingReadings): AgentFindingAnswer
  * Whether the finding depends on the PR answer: no marker, a clean and pushed
  * tree, and commits ahead.
  *
- * @param readings - the desk's readings; `pr` is not read.
+ * @param readings - the desk's readings; `pr` and `usesChangesets` are not read.
  * @returns true where only the PR answer and the changeset decide the finding.
  */
-export const needsPrAnswer = (readings: Omit<AgentFindingReadings, 'pr'>): boolean =>
+export const needsPrAnswer = (readings: Omit<AgentFindingReadings, 'pr' | 'usesChangesets'>): boolean =>
   readings.markers.length === 0 &&
   readings.dirty !== 'unknown' &&
   readings.dirty.length === 0 &&

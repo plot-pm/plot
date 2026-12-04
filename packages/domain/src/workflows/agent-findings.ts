@@ -9,23 +9,46 @@ import type { Trees } from '../ports/trees.js';
 import {
   agentFinding,
   agentFindingLine,
+  CHANGESETS_CONFIG,
   changesetReading,
+  changesetsUseOf,
   finalPassDue,
   lookupPrAnswer,
   needsPrAnswer,
   passPrAnswer,
   type AgentFindingReadings,
+  type ChangesetsUse,
   type PrAnswer,
 } from '../rules/agent-finding.js';
 import { realCommits } from '../rules/empty-claim.js';
 import { CHANGED_PATHS_CAP, type BranchStageReadings } from './plan-walk-branches.js';
 import type { DeskStageReadings } from './plan-walk-desks.js';
 
+/** The refs a Changesets reading asks. */
+export type ChangesetsRefs = Pick<Refs, 'defaultBranch' | 'entriesAt'>;
+
 /** The ports a findings pass writes and asks through. */
 export interface AgentFindingPorts {
   readonly desk: Desk;
   readonly host: Host;
+  /** The refs the Changesets reading asks. */
+  readonly refs: ChangesetsRefs;
 }
+
+/**
+ * Whether the repository uses Changesets: one read of
+ * `.changeset/config.json` at `origin/<default>`, never the working tree.
+ *
+ * @param refs - the default branch's name and the entries at a revision.
+ * @returns `uses`; `none` only where the read succeeded and lacks the file;
+ *   `unknown` where the default branch or the entry could not be read.
+ */
+export const readChangesetsUse = async (refs: ChangesetsRefs): Promise<ChangesetsUse> => {
+  const main = await refs.defaultBranch();
+  if (!main.ok) return 'unknown';
+  const entries = await refs.entriesAt(`origin/${main.value}`, [CHANGESETS_CONFIG]);
+  return changesetsUseOf(entries.ok ? entries.value : 'unknown');
+};
 
 /** One desk's finding pass: its subject and its readings. */
 interface DeskPass {
@@ -69,9 +92,11 @@ const writeLine = async (ports: AgentFindingPorts, pass: DeskPass, at: string): 
  * answer. A desk whose worker ended since the last pass, or that is first
  * read ended, takes its PR answer from one host `pr-state` instead where the
  * finding depends on it; a refused
- * lookup writes a desk log line. Appends a line only when the finding changes.
+ * lookup writes a desk log line. Reads whether the repository uses Changesets
+ * at most once per pass, and only where a desk's finding reaches that arm.
+ * Appends a line only when the finding changes.
  *
- * @param ports - the desk files and the host.
+ * @param ports - the desk files, the host and the refs.
  * @param states - the worker state each desk read on the previous pass, by
  *   worktree; updated in place, and desks the pass did not read are dropped.
  * @param branches - the pass's branch stage.
@@ -89,6 +114,8 @@ export const writeAgentFindings = async (
   const byBranch = new Map(branches.branches.map((entry) => [entry.branch, entry] as const));
   const read = new Set<string>();
   const written: Finding[] = [];
+  let changesetsUse: Promise<ChangesetsUse> | undefined;
+  const usesChangesets = (): Promise<ChangesetsUse> => (changesetsUse ??= readChangesetsUse(ports.refs));
   for (const desk of desks.desks) {
     read.add(desk.worktree);
     const previous = states.get(desk.worktree);
@@ -107,7 +134,8 @@ export const writeAgentFindings = async (
       finalPassDue(previous, desk.process.state) && needsPrAnswer(readings)
         ? await askHost(ports, desk.branch, desk.worktree, 'plot-fleetd')
         : passPrAnswer(entry.readings.pr);
-    const line = await writeLine(ports, { branch: desk.branch, worktree: desk.worktree, readings: { ...readings, pr } }, at);
+    const uses = pr === 'has' && needsPrAnswer(readings) ? await usesChangesets() : 'unknown';
+    const line = await writeLine(ports, { branch: desk.branch, worktree: desk.worktree, readings: { ...readings, pr, usesChangesets: uses } }, at);
     if (line !== null) written.push(line);
   }
   for (const worktree of [...states.keys()]) if (!read.has(worktree)) states.delete(worktree);
@@ -139,8 +167,8 @@ const orUnknown = <T>(result: PortResult<T>): T | 'unknown' => (result.ok ? resu
 /**
  * Runs one final pass over a desk whose agent ended: reads the desk's marker,
  * dirt, unpushed commits, the commits and changed paths of its `HEAD` against
- * the default branch, and one host `pr-state` where the finding depends on
- * it, and appends the AgentMonitor line where the finding changed.
+ * the default branch, one host `pr-state` where the finding depends on it,
+ * and whether the default branch holds `.changeset/config.json`, and appends the AgentMonitor line where the finding changed.
  *
  * @param ports - the desk files, the worktrees, the refs and the host.
  * @param input - the branch, the desk, the time and the writer.
@@ -168,5 +196,6 @@ export const finalAgentFinding = async (ports: FinalPassPorts, input: FinalPassI
     changeset: changed !== null && changed.ok ? changesetReading(changed.value, Number.POSITIVE_INFINITY) : ('unknown' as const),
   };
   const pr = needsPrAnswer(readings) ? await askHost(ports, branch, worktree, who) : 'unaskable';
-  return writeLine(ports, { branch, worktree, readings: { ...readings, pr } }, at);
+  const usesChangesets = pr === 'has' ? await readChangesetsUse(ports.refs) : 'unknown';
+  return writeLine(ports, { branch, worktree, readings: { ...readings, pr, usesChangesets } }, at);
 };

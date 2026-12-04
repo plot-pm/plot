@@ -51,6 +51,7 @@ const quietWorld: SupervisorWorld = {
   blockedMarker: async () => '',
   changesets: async () => [],
   workspacePackages: async () => [],
+  usesChangesets: async () => 'uses' as const,
   planLine: async () => ({ prs: [], deferred: false, deferredReason: '' }),
   madeProgress: async () => true,
   headroom: async () => 'clear',
