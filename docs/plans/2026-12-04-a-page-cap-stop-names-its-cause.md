@@ -43,7 +43,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04, all in `skills/plot/scri
 
 ### Truncation text
 
-- `bug/a-page-cap-stop-names-its-cause` — `host_failure_kind` reads `possibly truncated` as `truncated`, and `pr_list_failed` prints it once with no login advice <!-- tests: a host.test.mjs contract test that fails before the fix: pr-list with PR_LIST_BRANCHES=feature/x against a stub serving 21 full pages exits 3, prints /page cap 20/ once, prints no /bb auth (status|login)/ and no /plot-host: pr-list: plot-host:/; the existing timeout and failed advice tests still pass -->
+- `bug/a-page-cap-stop-names-its-cause` — `host_failure_kind` reads `possibly truncated` as `truncated`, and `pr_list_failed` prints it once with no login advice <!-- tests: a host.test.mjs contract test that fails before the fix: pr-list with PR_LIST_BRANCHES=feature/x against a stub serving 21 full pages exits 3, prints /page cap 20/ once, prints no /bb auth (status|login)/ and no /plot-host: pr-list: plot-host:/; the existing timeout and failed advice tests still pass --> → #3884
 
 ## Notes
 
