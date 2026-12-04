@@ -56,7 +56,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Blocked marker
 
-- `bug/a-restart-refuses-a-blocked-desk-in-any-state` — `restartWorker` refuses `blocked-marker` for a `failed` or `ended` worker whose desk holds a `PLOT-BLOCKED` marker <!-- tests: domain tests that fail before the fix: a failed worker with a marker refuses blocked-marker; an ended worker with a marker refuses blocked-marker; a failed worker with no marker restarts; a running worker with a marker still refuses worker-alive -->
+- `bug/a-restart-refuses-a-blocked-desk-in-any-state` — `restartWorker` refuses `blocked-marker` for a `failed` or `ended` worker whose desk holds a `PLOT-BLOCKED` marker <!-- tests: domain tests that fail before the fix: a failed worker with a marker refuses blocked-marker; an ended worker with a marker refuses blocked-marker; a failed worker with no marker restarts; a running worker with a marker still refuses worker-alive --> → #3871
 
 ## Notes
 
