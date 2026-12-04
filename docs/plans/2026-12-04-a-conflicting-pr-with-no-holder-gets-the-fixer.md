@@ -46,7 +46,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Fixer owner
 
-- `bug/a-fresh-claim-with-no-holder-gets-the-fixer` — `fleetOwner` answers `none` for a claimed branch with no worktree here and no manifest, whatever the claim's age <!-- tests: domain tests that fail before the fix: fleet-scope.test.ts inverts "answers none for a stale claim elsewhere and desk for a fresh one" so a fresh claim with no tree and no manifest answers none; a fresh claim with a worktree here still answers desk; slice-pr-next.test.ts: a conflicting row with a fresh claim, no tree and no manifest gives a fixer step; a head pushed in the last hour still answers person-pushed-recently -->
+- `bug/a-fresh-claim-with-no-holder-gets-the-fixer` — `fleetOwner` answers `none` for a claimed branch with no worktree here and no manifest, whatever the claim's age <!-- tests: domain tests that fail before the fix: fleet-scope.test.ts inverts "answers none for a stale claim elsewhere and desk for a fresh one" so a fresh claim with no tree and no manifest answers none; a fresh claim with a worktree here still answers desk; slice-pr-next.test.ts: a conflicting row with a fresh claim, no tree and no manifest gives a fixer step; a head pushed in the last hour still answers person-pushed-recently --> → #3882
 
 ### Board conflict action
 
