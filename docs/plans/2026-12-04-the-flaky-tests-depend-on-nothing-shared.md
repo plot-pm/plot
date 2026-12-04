@@ -75,7 +75,7 @@ None of the four failed in a first attempt after 2026-11-23. Four other re-runs 
 
 ### Dispatch hop
 
-- `bug/the-gone-line-hop-test-names-what-it-saw` — diagnostic: every assertion of the gone-line hop test reports the wrapper log, both findings files and the manifest's worktree at SIGTERM, and the slice fixes the race where that detail names it <!-- tests: the test still passes; a forced failure (manifest left on the launch desk) prints all four readings; 20 consecutive runs of the test pass -->
+- `bug/the-gone-line-hop-test-names-what-it-saw` — diagnostic: every assertion of the gone-line hop test reports the wrapper log, both findings files and the manifest's worktree at SIGTERM, and the slice fixes the race where that detail names it <!-- tests: the test still passes; a forced failure (manifest left on the launch desk) prints all four readings; 20 consecutive runs of the test pass --> → #3900
 
 ### Cleanup races
 
