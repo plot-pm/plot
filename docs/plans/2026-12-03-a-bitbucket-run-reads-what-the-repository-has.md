@@ -66,7 +66,7 @@ On 2026-12-03 Ralph Bänziger ran the Bitbucket run sheet in a Bitbucket code re
 
 ### Merged
 
-- `bug/a-merged-slice-offers-no-restart` — `--status`, the stop summary and the restart controller read the PR index's MERGED row for a claimed slice's branch: the status line names the merged PR, the stop summary offers no restart, and the restart controller refuses `merged` <!-- builds: the merged refusal of the restart controller --> <!-- tests: a restart of a branch with a MERGED index row refuses merged; a branch with an OPEN row or no row is unchanged; --status prints merged for a dead worker whose branch has a MERGED row -->
+- `bug/a-merged-slice-offers-no-restart` — `--status`, the stop summary and the restart controller read the PR index's MERGED row for a claimed slice's branch: the status line names the merged PR, the stop summary offers no restart, and the restart controller refuses `merged` <!-- builds: the merged refusal of the restart controller --> <!-- tests: a restart of a branch with a MERGED index row refuses merged; a branch with an OPEN row or no row is unchanged; --status prints merged for a dead worker whose branch has a MERGED row --> → #3873
 
 ### Messages
 
