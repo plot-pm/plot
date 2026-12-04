@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-merged-rows-tests-read-no-ambient-store`
+- **Started:** 2026-12-04, Jan Wloka, `bug/the-worker-log-wheel-test-sees-its-menu`
 
 ## Changelog
 
