@@ -146,6 +146,10 @@ describe('supervisorState — which stop it is, read beside the code and never f
     }
   });
 
+  it('reads stopped, the state a confirmed --stop leaves, as down and never died', () => {
+    expect(supervisorState(reading({ exitCode: 1, install: 'stopped' }))).toBe('down');
+  });
+
   it('reads an ABSENT install field as down — the compatibility contract', () => {
     // THE PIN THIS SLICE OWES, and nothing else enforces it. A board running
     // against a script that predates the field must behave exactly as it did

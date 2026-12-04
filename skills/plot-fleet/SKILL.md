@@ -283,7 +283,9 @@ the branch is reported still running and the run carries on to the next.
 
 **The supervisor's unload is verified to the same bound.** After `bootout` the
 run polls until the init system reports the label gone, and only a confirmed
-unload clears the start marker. At the bound the run reports the supervisor
+unload clears the start marker and writes the stop marker
+`.plot/state/fleet-stopped`. `--status` then reports `install=stopped` and names
+`/plot-fleet --start`; `--start` removes the stop marker before it works. At the bound the run reports the supervisor
 still loaded, names its pid, and keeps the marker — the supervisor is reported,
 never killed, because ending a wedged process is a person's call.
 
