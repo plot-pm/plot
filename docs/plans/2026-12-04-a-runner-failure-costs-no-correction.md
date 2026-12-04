@@ -82,7 +82,7 @@ The rule stays synchronous over readings (the domain takes readings as values); 
 
 ### Rerun
 
-- `bug/a-runner-failure-costs-no-correction` — the fixer tick reruns a `cancelled` or `runner` run, records the cause on the rerun entry, spends no attempt on it, and holds as `ci-runner-failure` after the bound. <!-- builds: ci-runner-failure hold in the fixer tick -->
+- `bug/a-runner-failure-costs-no-correction` — the fixer tick reruns a `cancelled` or `runner` run, records the cause on the rerun entry, spends no attempt on it, and holds as `ci-runner-failure` after the bound. <!-- builds: ci-runner-failure hold in the fixer tick --> → #3895
 
 ## Notes
 
