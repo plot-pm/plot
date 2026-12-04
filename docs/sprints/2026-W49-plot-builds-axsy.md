@@ -47,7 +47,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
 - [x] [a-person-dispatch-releases-a-refused-slice] A person's dispatch releases a refused slice (#3837) <!-- pr: #3841, branch: bug/a-person-dispatch-releases-a-refused-slice -->
 - [x] [an-open-slice-pr-shows-on-the-board] An open slice PR shows on the board (#3836) <!-- pr: #3841, branch: bug/opening-a-slice-pr-records-it -->
-- [ ] [a-bitbucket-run-reads-what-the-repository-has] A Bitbucket run reads what the repository has <!-- pr: #3858, branch: bug/a-merged-slice-offers-no-restart -->
+- [x] [a-bitbucket-run-reads-what-the-repository-has] A Bitbucket run reads what the repository has <!-- pr: #3858, branch: bug/a-merged-slice-offers-no-restart -->
 
 ### Could Have
 
