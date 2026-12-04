@@ -144,6 +144,40 @@ describe('doubleClaimedBranches — a branch belongs to one plan', () => {
     ]));
     expect(collisions.size).toBe(0);
   });
+
+  it('reports no claim when one plan defers the branch and another holds it live', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x', { deferred: true })])]),
+      plan('2026-01-02-beta.md', [slice('S', [branch('feature/x')])]),
+    ]));
+    expect(collisions.has('feature/x')).toBe(false);
+    expect(collisions.size).toBe(0);
+  });
+
+  it('still names both plans when both hold the branch live', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      plan('2026-01-02-beta.md', [slice('S', [branch('feature/x', { deferred: false })])]),
+      plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x', { deferred: false })])]),
+    ]));
+    expect(collisions.get('feature/x')).toEqual(['alpha', 'beta']);
+  });
+
+  it('reports no claim when both plans defer the branch', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x', { deferred: true })])]),
+      plan('2026-01-02-beta.md', [slice('S', [branch('feature/x', { deferred: true })])]),
+    ]));
+    expect(collisions.size).toBe(0);
+  });
+
+  it('counts only the live plans when a third plan defers the branch', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x')])]),
+      plan('2026-01-02-beta.md', [slice('S', [branch('feature/x', { deferred: true })])]),
+      plan('2026-01-03-gamma.md', [slice('S', [branch('feature/x')])]),
+    ]));
+    expect(collisions.get('feature/x')).toEqual(['alpha', 'gamma']);
+  });
 });
 
 describe('readingLoss — what the fleet stopped seeing', () => {

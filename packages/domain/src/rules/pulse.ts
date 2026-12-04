@@ -84,8 +84,13 @@ export const sliceReadings = (reading: FleetReading): SliceReading[] => {
  * plans rather than counting them — a reader who is told *2* has to open a
  * terminal to find out which two.
  *
+ * A deferred branch line is not a claim: a plan that marks the line deferred
+ * does not count toward the branch, and an absent flag counts as live. So a
+ * branch one plan defers and one plan holds live has no entry, a branch every
+ * plan defers has no entry, and two or more live plans still collide.
+ *
  * @param reading - the fleet's reading.
- * @returns branch to the plans naming it, sorted, for branches named more than once.
+ * @returns branch to the live plans naming it, sorted, for branches more than one plan holds live.
  */
 export const doubleClaimedBranches = (reading: FleetReading): Map<string, string[]> => {
   const byBranch = new Map<string, Set<string>>();
@@ -93,6 +98,7 @@ export const doubleClaimedBranches = (reading: FleetReading): Map<string, string
     const slug = planSlugOf(plan.file);
     for (const slice of plan.slices) {
       for (const branch of slice.branches) {
+        if (branch.deferred) continue;
         const seen = byBranch.get(branch.branch) ?? new Set<string>();
         seen.add(slug);
         byBranch.set(branch.branch, seen);
