@@ -47,6 +47,10 @@ export interface ResolvePorts {
  * brought the host's merge subject for the previous step's PR. The second
  * test proves a hop across a branch that was rewritten after the PR merged.
  *
+ * On Bitbucket the first hop has no merge-time floor: the host reports the
+ * PR's `updated_on`, which a later comment moves past the carrier's merge.
+ * A backend read that fails keeps `input.mergedAt` as the floor.
+ *
  * @param input - the PR, its merge commit, merge time, base and head, and the default branch.
  * @param ports - the host and refs ports the walk reads.
  * @param warn - where a host refusal's own words go.
@@ -57,10 +61,11 @@ export const walkReleaseChain = async (
   ports: ResolvePorts,
   warn: (s: string) => void,
 ): Promise<Exclude<ReleaseChainStep, { outcome: 'ask' }>> => {
+  const backend = await ports.host.backend();
+  const mergedAt = backend.ok && backend.value === 'bitbucket' ? '' : input.mergedAt;
   let subjectReading: SubjectReading | undefined;
   const subjectReadingOf = async (): Promise<SubjectReading> => {
     if (subjectReading === undefined) {
-      const backend = await ports.host.backend();
       const url = await ports.refs.remoteUrl('origin');
       subjectReading = {
         forms: backend.ok ? mergeSubjectForms(backend.value) : [],
@@ -75,7 +80,7 @@ export const walkReleaseChain = async (
   for (;;) {
     const step = releaseChainStep({
       defaultBranch: input.defaultBranch,
-      planCommit: planPr === undefined ? { commit: input.mergeCommit, mergedAt: input.mergedAt } : { commit: input.mergeCommit, mergedAt: input.mergedAt, pr: planPr },
+      planCommit: planPr === undefined ? { commit: input.mergeCommit, mergedAt } : { commit: input.mergeCommit, mergedAt, pr: planPr },
       destination: input.base,
       hops,
     });
