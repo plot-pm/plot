@@ -9,6 +9,8 @@ import {
   type ReleaseUnbookedShown,
 } from '@plot-pm/domain/rules/release-unbooked';
 import { releaseUnbookedReadingsFor } from '@plot-pm/fleet/shared/release-world';
+import type { ReleaseTag, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
+import { normalizeVersion } from '@plot-pm/domain/entities/version';
 import { lastFinishOf, prRecordKey, validVersion, type LastFinish } from '@plot-pm/domain/entities/release-finish-record';
 import { MERGE_SUBJECT_FORMS } from '@plot-pm/domain/adapters/host/merge-subjects';
 import { releasePrOfSubject } from '@plot-pm/domain/rules/release-pr-of-subject';
@@ -153,6 +155,50 @@ const shownFor = async (
  * @param repoRoot - the repository whose reading to forget; every repository where absent.
  */
 export const forgetReleaseUnbooked = (repoRoot?: string): void => {
-  if (repoRoot === undefined) memo.clear();
-  else memo.delete(repoRoot);
+  if (repoRoot === undefined) {
+    memo.clear();
+    tagMemo.clear();
+    return;
+  }
+  memo.delete(repoRoot);
+  for (const key of tagMemo.keys()) if (key.startsWith(`${repoRoot}\n`)) tagMemo.delete(key);
+};
+
+const tagMemo = new Map<string, { at: number; reading: ReleaseTagsReading }>();
+
+/**
+ * The release tags merged into `origin/<default branch>` that carry one of the named versions, each with its date.
+ *
+ * Reads at most once per {@link RELEASE_UNBOOKED_READ_MS} per repository and set of versions.
+ *
+ * @param opts - the board options.
+ * @param versions - the versions the Active sprints name, with or without their `v`; compared through `normalizeVersion`.
+ * @param now - the current time, epoch milliseconds.
+ * @returns the matching tags, oldest version first, empty where none matches; `'unaskable'` where the default
+ *   branch, the tag list or any matching tag's date does not read.
+ */
+export const releaseTagsFor = async (opts: BuildBoardOptions, versions: readonly string[], now: number): Promise<ReleaseTagsReading> => {
+  const wanted = new Set(versions.map(normalizeVersion).filter((v) => v !== ''));
+  if (wanted.size === 0) return [];
+  const key = `${opts.repoRoot}\n${[...wanted].sort().join(' ')}`;
+  const held = tagMemo.get(key);
+  if (held !== undefined && now - held.at >= 0 && now - held.at < RELEASE_UNBOOKED_READ_MS) return held.reading;
+  const reading = await readReleaseTags(opts, wanted).catch((): ReleaseTagsReading => 'unaskable');
+  tagMemo.set(key, { at: now, reading });
+  return reading;
+};
+
+const readReleaseTags = async (opts: BuildBoardOptions, wanted: ReadonlySet<string>): Promise<ReleaseTagsReading> => {
+  const { refs } = realEstate(opts);
+  const branch = await refs.defaultBranch();
+  if (!branch.ok) return 'unaskable';
+  const tags = await refs.releaseTagsMerged(`origin/${branch.value}`);
+  if (!tags.ok) return 'unaskable';
+  const found: ReleaseTag[] = [];
+  for (const tag of tags.value.filter((t) => wanted.has(normalizeVersion(t)))) {
+    const date = await refs.tagDate(tag);
+    if (!date.ok) return 'unaskable';
+    found.push({ tag, date: date.value });
+  }
+  return found;
 };

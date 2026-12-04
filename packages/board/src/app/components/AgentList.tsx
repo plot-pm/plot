@@ -1303,6 +1303,7 @@ export function AgentList({
           sprints: (fleet.sprints ?? []).map((s) => ({ release: s.release, started: s.start ?? '' })),
           releaseTickets: fleet.releaseTickets,
           releaseUnbooked: fleet.releaseUnbooked?.answer,
+          releaseTags: fleet.releaseTags,
           roleRuns: fleet.roleRuns ?? [],
           rateLimit: rateLimitOf(fleet.machine?.host, Date.now()),
           bounds: fleet.bounds,

@@ -5068,6 +5068,13 @@ export const FleetShape = z.object({
    */
   releaseUnbooked: ReleaseUnbookedShownSchema.optional(),
   /**
+   * The release tags merged into the default branch that carry a version an
+   * Active sprint names, each `{ tag, date }`; `'unaskable'` where the read
+   * failed. A release card no release PR binds whose version a tag carries
+   * reads released. Optional so an older server reads as unaskable.
+   */
+  releaseTags: z.union([z.array(z.object({ tag: z.string(), date: z.string() })).readonly(), z.literal('unaskable')]).optional(),
+  /**
    * The issues the Tickets section's scope groups read, from the same open and
    * closed sets as `releaseTickets`, with no `ISSUE_LIMIT` cut: each row a plan
    * names, each row whose title is a review finding title, and each row a

@@ -12,6 +12,7 @@ import {
   RELEASE_READING_MISSING,
   peopleOf,
   type ReleaseCardKind,
+  type ReleaseCardReleased,
   type ReleaseCardView,
   type ReleaseRowReading,
 } from './release-card.js';
@@ -72,8 +73,10 @@ export interface ReleaseCandidate {
   readonly rowId: string | null;
   /** The bound row's PR number, `null` where none binds or the row carries none. */
   readonly pr: number | null;
-  /** Why the button is disabled before any PR reading, `''` where a row binds. */
+  /** Why the button is disabled before any PR reading, `''` where a row binds or a tag released the version. */
   readonly unboundReason: string;
+  /** The card's `released`: the tag that released the version where no row binds, `null` otherwise. */
+  readonly released: ReleaseCardReleased | null;
 }
 
 /** The Delivery tab header's Release group over every sprint in scope. */
@@ -151,7 +154,7 @@ export const releaseGroup = (group: ReleaseGroupInput): ReleaseGroupView => {
     : `${sprints.length === 1 ? 'my sprint' : 'my sprints'} · ${names.join(', ')}`;
   const prOf = (rowId: string | null): number | null => group.rows.find((r) => r.id === rowId)?.pr ?? null;
   const candidates = (cards.length > 0 ? cards : group.cards.filter((c) => c.kind === 'none')).map((c) => ({
-    key: c.key, anchor: c.anchor, version: c.version, rowId: c.rowId, pr: prOf(c.rowId), unboundReason: c.unboundReason,
+    key: c.key, anchor: c.anchor, version: c.version, rowId: c.rowId, pr: prOf(c.rowId), unboundReason: c.unboundReason, released: c.released,
   }));
   return {
     scope,
@@ -162,7 +165,7 @@ export const releaseGroup = (group: ReleaseGroupInput): ReleaseGroupView => {
     bar,
     total: bar === null ? 0 : bar.reduce((n, s) => n + s.count, 0),
     readingMissing,
-    candidates: candidates.length > 0 ? candidates : [{ key: 'release:none', anchor: 'release-card-none', version: '', rowId: null, pr: null, unboundReason: 'no release PR exists' }],
+    candidates: candidates.length > 0 ? candidates : [{ key: 'release:none', anchor: 'release-card-none', version: '', rowId: null, pr: null, unboundReason: 'no release PR exists', released: null }],
     unknownOwners: group.unknownOwners,
   };
 };
@@ -178,14 +181,16 @@ export interface ReleaseReadyOther {
 
 /** The Release group's status line and its button, decided together. */
 export interface ReleaseStatusLine {
-  /** The status line: `Release PR #300 ready`, `RELEASE_READING_MISSING`, or `null` where neither holds. It never carries the button's reason. */
+  /** The status line: `RELEASE_READING_MISSING`, `Released v1.2.0 on 2026-12-03`, `Release PR #300 ready`, or `null` where none holds. It never carries the button's reason. */
   readonly text: string | null;
   /** The disabled button's reason as visible text beside the button, `null` where the button is enabled. */
   readonly caption: string | null;
   /** The candidate the action slot holds. */
   readonly slot: ReleaseCandidate;
-  /** The button's state and reason. */
+  /** The button's state and reason; disabled with no reason where the slot is released. */
   readonly button: ReleaseApprovable;
+  /** The slot's `released`. Where it is set the slot offers no Approve: Book as Released where `book` is set, else no action. */
+  readonly released: ReleaseCardReleased | null;
   /** The other ready release PRs, lowest version first. */
   readonly others: readonly ReleaseReadyOther[];
   /** `+1 more ready`, `null` where `others` is empty. */
@@ -202,7 +207,8 @@ export interface ReleaseStatusLine {
  * slot's reading, `passkey` and `hold`, so a `null` passkey reads as unread (`APPROVE_PENDING`), never
  * as unregistered, and a `null` hold view disables it. The text is `Release PR #N ready` where the
  * slot holds a ready PR, `RELEASE_READING_MISSING` where the group's reading is missing, and `null`
- * otherwise; the button keeps its answer in every case. The caption is the disabled button's reason,
+ * otherwise; the button keeps its answer in every case. A slot a tag released reads `Released <tag> on <date>`
+ * where the reading is not missing, and its button is disabled with no reason and no caption. The caption is the disabled button's reason,
  * so the reason shows once, beside the button.
  *
  * @param group - the Release group.
@@ -227,12 +233,15 @@ export const releaseStatusLine = (
   const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
   const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
-  const button: ReleaseApprovable = slot.rowId === null
+  const button: ReleaseApprovable = slot.released !== null
+    ? { state: 'disabled', reason: '' }
+    : slot.rowId === null
     ? { state: 'disabled', reason: away ?? slot.unboundReason }
     : releaseApproveButton(origin, passkey, readingOf(slot.rowId), hold);
   const others = ready.filter((c) => c !== slot).map((c) => ({ key: c.key, version: c.version, rowId: c.rowId!, pr: c.pr! }));
   const readyLine = ready[0] === slot ? `Release PR #${slot.pr} ready` : null;
-  const text = group.readingMissing ? RELEASE_READING_MISSING : readyLine;
-  const caption = button.state === 'disabled' ? button.reason : null;
-  return { text, caption, slot, button, others, more: others.length === 0 ? null : `+${others.length} more ready` };
+  const releasedLine = slot.released === null ? null : `Released ${slot.released.tag} on ${slot.released.date}`;
+  const text = group.readingMissing ? RELEASE_READING_MISSING : releasedLine ?? readyLine;
+  const caption = button.state === 'disabled' && slot.released === null ? button.reason : null;
+  return { text, caption, slot, button, released: slot.released, others, more: others.length === 0 ? null : `+${others.length} more ready` };
 };
