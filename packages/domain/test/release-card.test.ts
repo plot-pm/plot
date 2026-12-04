@@ -20,6 +20,8 @@ import {
   type DeliveryReadings,
   type ReleaseCardSprint,
   type ReleaseRowReading,
+  type ReleaseTagsReading,
+  type ReleaseUnbookedAnswer,
   type WorkItemReading,
 } from '../src/index.js';
 import { countedSlicesByPlan } from '../src/rules/counted-slices.js';
@@ -343,5 +345,59 @@ describe('releaseCards with a delivered docs member', () => {
     expect(card!.missingText).not.toBe(RELEASE_READING_MISSING);
     expect(card!.bar).not.toBeNull();
     expect(card!.bar!.find((s) => s.state === 'delivered')!.count).toBe(1);
+  });
+});
+
+describe('releaseCards for a version a tag already released', () => {
+  const tagged = (tags: ReleaseTagsReading, unbooked: ReleaseUnbookedAnswer = 'none', rows: ReleaseRowReading[] = []) =>
+    releaseCards([sprint({ release: '1.2.0' })], rows, directory, noPlans, none, input, undefined, { tags, unbooked });
+  const tag120 = { tag: 'v1.2.0', date: '2026-12-03' };
+
+  it('reads released with the tag date and no approve action where tag v1.2.0 exists and no row binds', () => {
+    const [card] = tagged([tag120]);
+    expect(card).toMatchObject({ rowId: null, unboundReason: '', stateText: 'released v1.2.0 · 2026-12-03' });
+    expect(card!.released).toEqual({ tag: 'v1.2.0', date: '2026-12-03', book: null });
+  });
+
+  it('offers Book as Released where releaseUnbooked names Delivered plans for that tag', () => {
+    const owed = { version: 'v1.2.0', plans: ['a-plan'], sprintOpen: 's1' };
+    expect(tagged([tag120], owed)[0]!.released).toEqual({ tag: 'v1.2.0', date: '2026-12-03', book: owed });
+  });
+
+  it('offers no booking where releaseUnbooked names no plan, or names another version', () => {
+    expect(tagged([tag120], { version: 'v1.2.0', plans: [], sprintOpen: 's1' })[0]!.released?.book).toBeNull();
+    expect(tagged([tag120], { version: 'v1.3.0', plans: ['a-plan'], sprintOpen: null })[0]!.released?.book).toBeNull();
+    expect(tagged([tag120], 'unaskable')[0]!.released?.book).toBeNull();
+  });
+
+  it('keeps the disabled approve and its reason where no tag and no row exist', () => {
+    const [card] = tagged([]);
+    expect(card).toMatchObject({ released: null, unboundReason: 'no release PR carries 1.2.0', stateText: 'planned · no release PR yet' });
+    expect(releaseCardApprovable(card!, ready, { registered: true })).toEqual({ state: 'disabled', reason: 'no release PR carries 1.2.0' });
+  });
+
+  it('keeps the disabled approve where the tag read is unaskable, never reading it as released', () => {
+    const [card] = tagged('unaskable');
+    expect(card).toMatchObject({ released: null, unboundReason: 'no release PR carries 1.2.0' });
+  });
+
+  it('lets a bound release PR win over a tag, and Approve keeps its releaseApprovable answer', () => {
+    const [card] = tagged([tag120], 'none', [releaseRow({ version: '1.2.0' })]);
+    expect(card).toMatchObject({ released: null, rowId: 'row:release', stateText: 'release PR #300 open' });
+    expect(releaseCardApprovable(card!, ready, { registered: true })).toEqual({ state: 'enabled', reason: '' });
+  });
+
+  it('reads an older card released where its tag is not the newest', () => {
+    const [card] = tagged([tag120, { tag: 'v1.3.0', date: '2026-12-04' }]);
+    expect(card!.released).toMatchObject({ tag: 'v1.2.0', date: '2026-12-03' });
+  });
+
+  it('compares the tag and the card version through normalizeVersion', () => {
+    const all = releaseCards([sprint({ release: 'v1.2.0' })], [], directory, noPlans, none, input, undefined, { tags: [{ tag: 'v1.2.0', date: '2026-12-03' }], unbooked: 'none' });
+    expect(all[0]).toMatchObject({ version: '1.2.0', released: { tag: 'v1.2.0' } });
+  });
+
+  it('owes the to-do list no approval entry for a released card', () => {
+    expect(releaseTodoEntries(tagged([tag120]), {}, { registered: true })).toEqual([]);
   });
 });

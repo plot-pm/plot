@@ -48,3 +48,19 @@ describe('markReadyDecision — absent is not false read as true', () => {
     expect(markReadyDecision(readings({ headSha: undefined }))).toBe(false);
   });
 });
+
+describe('markReadyDecision — a short host head against a full push', () => {
+  const FULL = '0123456789abcdef0123456789abcdef01234567';
+
+  it('answers true for a 12-character head that prefixes the 40-character push', () => {
+    expect(markReadyDecision(readings({ headSha: FULL.slice(0, 12), lastPushSha: FULL }))).toBe(true);
+  });
+
+  it('answers false for a 12-character head that does not prefix the push', () => {
+    expect(markReadyDecision(readings({ headSha: 'fedcba987654', lastPushSha: FULL }))).toBe(false);
+  });
+
+  it('answers false for a 6-character head below the prefix floor', () => {
+    expect(markReadyDecision(readings({ headSha: FULL.slice(0, 6), lastPushSha: FULL }))).toBe(false);
+  });
+});

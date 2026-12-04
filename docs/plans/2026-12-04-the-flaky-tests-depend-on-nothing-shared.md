@@ -11,6 +11,8 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
+- **Started:** 2026-12-04, Jan Wloka, `bug/the-merged-rows-tests-read-no-ambient-store`
+- **Started:** 2026-12-04, Jan Wloka, `bug/the-worker-log-wheel-test-sees-its-menu`
 
 ## Changelog
 
@@ -59,11 +61,11 @@ None of the four failed in a first attempt after 2026-11-23. Four other re-runs 
 
 ### Fleet store
 
-- `bug/the-merged-rows-tests-read-no-ambient-store` — the two `mergedBranches` limit tests in `registryd-main.test.ts` pass an explicit empty store <!-- tests: the two tests pass with PLOT_PR_INDEX_HOME pointed at a complete current store (which fails them before the fix); 20 consecutive full runs of pnpm --filter @plot-pm/fleet exec vitest run pass -->
+- `bug/the-merged-rows-tests-read-no-ambient-store` — the two `mergedBranches` limit tests in `registryd-main.test.ts` pass an explicit empty store <!-- tests: the two tests pass with PLOT_PR_INDEX_HOME pointed at a complete current store (which fails them before the fix); 20 consecutive full runs of pnpm --filter @plot-pm/fleet exec vitest run pass --> → #3892
 
 ### Worker log
 
-- `bug/the-worker-log-wheel-test-sees-its-menu` — the backdrop-wheel test sets a viewport that holds the row menu, and `openPanel` reports the button's position when it cannot click it <!-- tests: the test passes at its new viewport; 20 consecutive runs of worker-log.browser.test.ts pass -->
+- `bug/the-worker-log-wheel-test-sees-its-menu` — the backdrop-wheel test sets a viewport that holds the row menu, and `openPanel` reports the button's position when it cannot click it <!-- tests: the test passes at its new viewport; 20 consecutive runs of worker-log.browser.test.ts pass --> → #3894
 
 ### Page channel
 

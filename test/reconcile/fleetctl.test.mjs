@@ -2385,7 +2385,7 @@ test('--status prints no tick age outside the running arm', () => {
   });
   assert.equal(up.status, 0);
   const tickLine = (out) => (/^\s+last tick: .*$/m.exec(out) ?? [''])[0].replace(/\d+s ago/, 'Ns ago');
-  const caveat = '  last tick: Ns ago (evidence, not the verdict — a busy tick writes at most every 60s)';
+  const caveat = '  last tick: Ns ago (a busy tick writes at most every 60 s)';
   assert.equal(tickLine(r.out), caveat, 'the loaded-not-running arm changed its wording');
   assert.equal(tickLine(up.out), caveat, 'the running arm words its tick line differently');
 });

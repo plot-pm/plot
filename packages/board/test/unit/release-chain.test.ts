@@ -16,12 +16,12 @@ const input = {
 const ports = (
   dests: Readonly<Record<string, readonly MergeDest[]>>,
   tags: PortResult<readonly string[]>,
-  over: { contains?: 'yes' | 'no' | 'unknown'; subjects?: readonly string[] } = {},
+  over: { contains?: 'yes' | 'no' | 'unknown'; subjects?: readonly string[]; backend?: string } = {},
 ): ResolvePorts => ({
   host: {
     prMergeDests: async (branch) => answered(dests[branch] ?? []),
     lastRefusal: () => null,
-    backend: async () => answered('github'),
+    backend: async () => answered(over.backend ?? 'github'),
   },
   refs: {
     contains: async () => answered(over.contains ?? 'unknown'),
@@ -127,3 +127,30 @@ describe('the owner the subject names', () => {
   });
 });
 
+
+describe('the first hop\'s merge-time floor', () => {
+  const commented = { ...input, mergedAt: '2026-10-05T00:00:00Z' };
+  const earlier: MergeDest = { ...hop, mergedAt: '2026-10-02T00:00:00Z' };
+
+  it('resolves a Bitbucket hop whose one carrier merged before the plan PR\'s updated_on', async () => {
+    const line = await resolveRelease(commented, ports({ 'feature/x': [earlier] }, answered(['v5.24.0']), { backend: 'bitbucket' }), () => {});
+    expect(line).toBe('shipped\tv5.24.0 via feature/x');
+  });
+
+  it('refuses ambiguous on Bitbucket where two carriers of unknown containment remain', async () => {
+    const other: MergeDest = { ...earlier, number: 3492, mergeCommit: '7a1b2c3d', mergedAt: '2026-10-06T00:00:00Z' };
+    const line = await resolveRelease(commented, ports({ 'feature/x': [earlier, other] }, answered(['v5.24.0']), { backend: 'bitbucket' }), () => {});
+    expect(line).toBe("finding\tdelivered, PR #3488 merged into 'feature/x' → cannot tell (ambiguous at 'feature/x': 2 merged PRs qualify)");
+  });
+
+  it('keeps a GitHub plan PR\'s merged_at floor and filters an earlier carrier', async () => {
+    const line = await resolveRelease(commented, ports({ 'feature/x': [earlier] }, answered(['v5.24.0']), { backend: 'github' }), () => {});
+    expect(line).toBe("finding\tdelivered, PR #3488 merged into 'feature/x' → cannot resolve (dead-end at 'feature/x')");
+  });
+
+  it('keeps the floor where the backend read fails', async () => {
+    const unread: ResolvePorts = { ...ports({ 'feature/x': [earlier] }, answered(['v5.24.0'])), host: { prMergeDests: async () => answered([earlier]), lastRefusal: () => null, backend: async () => failed() } };
+    const line = await resolveRelease(commented, unread, () => {});
+    expect(line).toBe("finding\tdelivered, PR #3488 merged into 'feature/x' → cannot resolve (dead-end at 'feature/x')");
+  });
+});

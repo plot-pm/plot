@@ -143,7 +143,7 @@ describe('the Delivery tab renders the five sections', () => {
       const built = await words('being-built');
       const queued = await words('queued');
       expect(built.length + queued.length, `pills ${JSON.stringify({ built, queued })}`).toBeGreaterThan(0);
-      for (const t of built) expect(t).toMatch(/^(no PR yet|PR open|\d+ unpushed commits?|no sprint)$/);
+      for (const t of built) expect(t).toMatch(/^(no PR yet|PR unread|PR open|PR #\d+ recorded|\d+ unpushed commits?|no sprint)$/);
       for (const t of queued) expect(t).toMatch(/^(claimed .*no work committed|claimed on another machine|(plan|spike|release) approval|plan in (Draft|Design)|waits on .+|no agent assigned|agent unread|agent assigned|no sprint)$/);
     } finally {
       await page.close();

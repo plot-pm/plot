@@ -45,12 +45,12 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [a-bitbucket-run-reads-what-the-repository-has] A Bitbucket run reads what the repository has <!-- pr: #3858, branch: bug/a-merged-slice-offers-no-restart -->
 - [x] [a-restart-keeps-its-records] A restart keeps its records (#2806) <!-- pr: #3859, branch: bug/a-failed-restart-keeps-its-branch -->
 - [ ] [a-runner-failure-costs-no-correction] A runner failure costs no correction attempt (#3876) <!-- pr: #3877, branch: bug/a-failed-run-names-its-cause -->
-- [ ] [a-recorded-slice-pr-reaches-the-index-in-one-pass] A recorded slice PR reaches the index in one pass (#3879) <!-- pr: #3880, branch: bug/a-slice-row-reads-its-recorded-pr -->
+- [x] [a-recorded-slice-pr-reaches-the-index-in-one-pass] A recorded slice PR reaches the index in one pass (#3879) <!-- pr: #3880, branch: bug/a-slice-row-reads-its-recorded-pr -->
 - [ ] [a-conflicting-pr-with-no-holder-gets-the-fixer] A conflicting PR with no holder gets the fixer (#3642) <!-- pr: #3881, branch: bug/a-fresh-claim-with-no-holder-gets-the-fixer -->
 - [ ] [the-flaky-tests-depend-on-nothing-shared] The flaky tests depend on nothing shared (#3739) <!-- pr: #3881, branch: bug/the-gone-line-hop-test-names-what-it-saw -->
-- [ ] [the-bitbucket-release-chain-seeds-no-update-time] The Bitbucket release chain seeds no update time (#2687) <!-- pr: #3881, branch: bug/the-bitbucket-first-hop-seeds-no-update-time -->
-- [ ] [a-short-bitbucket-head-marks-a-pr-ready] A short Bitbucket head marks a PR ready (#2701) <!-- pr: #3881, branch: bug/a-short-bitbucket-head-marks-a-pr-ready -->
-- [ ] [a-page-cap-stop-names-its-cause] A page-cap stop names its cause (#2592) <!-- pr: #3881, branch: bug/a-page-cap-stop-names-its-cause -->
+- [x] [the-bitbucket-release-chain-seeds-no-update-time] The Bitbucket release chain seeds no update time (#2687) <!-- pr: #3881, branch: bug/the-bitbucket-first-hop-seeds-no-update-time -->
+- [x] [a-short-bitbucket-head-marks-a-pr-ready] A short Bitbucket head marks a PR ready (#2701) <!-- pr: #3881, branch: bug/a-short-bitbucket-head-marks-a-pr-ready -->
+- [x] [a-page-cap-stop-names-its-cause] A page-cap stop names its cause (#2592) <!-- pr: #3881, branch: bug/a-page-cap-stop-names-its-cause -->
 - [ ] [a-foreign-branch-is-asked-of-its-own-host] A foreign branch is asked of its own host (#2842) <!-- pr: #3881, branch: bug/delivery-asks-the-foreign-reference-first -->
 
 ### Could Have
@@ -59,9 +59,9 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 
 - [x] [the-fleet-controls-say-who-changed-them] The fleet controls say who changed them (#3838) <!-- pr: #3841, branch: bug/a-cap-raise-keeps-the-fleet-switches -->
 - [x] [the-delivery-tab-names-the-branch-an-agent-works-on] The delivery tab names the branch an agent works on (#3839) <!-- pr: #3841, branch: bug/a-running-slice-worker-is-being-built -->
-- [ ] [a-released-version-reads-released-on-its-card] A released version reads released on its card (#3729) <!-- pr: #3881, branch: bug/a-released-version-reads-released-on-its-card -->
-- [ ] [a-deferred-branch-is-not-claimed-twice] A deferred branch is not claimed twice (#3730) <!-- pr: #3881, branch: bug/a-deferred-branch-is-not-claimed-twice -->
-- [ ] [the-bundle-drift-line-says-what-to-do] The bundle-drift line says what to do (#3726) <!-- pr: #3881, branch: bug/the-bundle-drift-line-says-what-to-do -->
+- [x] [a-released-version-reads-released-on-its-card] A released version reads released on its card (#3729) <!-- pr: #3881, branch: bug/a-released-version-reads-released-on-its-card -->
+- [x] [a-deferred-branch-is-not-claimed-twice] A deferred branch is not claimed twice (#3730) <!-- pr: #3881, branch: bug/a-deferred-branch-is-not-claimed-twice -->
+- [x] [the-bundle-drift-line-says-what-to-do] The bundle-drift line says what to do (#3726) <!-- pr: #3881, branch: bug/the-bundle-drift-line-says-what-to-do -->
 
 ### Deferred
 

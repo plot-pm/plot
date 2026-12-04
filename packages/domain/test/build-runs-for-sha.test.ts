@@ -48,6 +48,12 @@ describe('buildActions.runsForSha', () => {
     });
   });
 
+  it('carries no jobs on a failed run read through the script', async () => {
+    const listing = JSON.stringify([{ sha: SHA, workflow: 'CI', status: 'completed', conclusion: 'failure', url: 'u1', startedAt: 't1' }]);
+    const result = await buildActions(hostThat(`printf '%s' '${listing}'`)).runsForSha('main', SHA);
+    expect(result).toEqual({ ok: true, value: [{ sha: SHA, workflow: 'CI', status: 'completed', conclusion: 'failure', url: 'u1', startedAt: 't1' }] });
+  });
+
   it('reads an empty array as an answer: CI has not reached the commit', async () => {
     const result = await buildActions(hostThat(`printf '[]'`)).runsForSha('main', SHA);
     expect(result).toEqual({ ok: true, value: [] });

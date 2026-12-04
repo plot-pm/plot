@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3726
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-bundle-drift-line-says-what-to-do`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
@@ -43,7 +44,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Drift wording
 
-- `bug/the-bundle-drift-line-says-what-to-do` — `bundleDriftText` and the two `plot-fleetctl.sh` tick-age lines state fact, cause and action without the label, with a changeset for `plot` <!-- tests: spawn-contract.test.ts pins the new text for equal and different contract numbers; ask-spawner.test.ts, boardctl.test.mjs and fleetctl.test.mjs pin the new lines; supervisor-reading.test.ts parses the new tick line; a grep finds no "evidence, not the verdict" in shipped output strings -->
+- `bug/the-bundle-drift-line-says-what-to-do` — `bundleDriftText` and the two `plot-fleetctl.sh` tick-age lines state fact, cause and action without the label, with a changeset for `plot` <!-- tests: spawn-contract.test.ts pins the new text for equal and different contract numbers; ask-spawner.test.ts, boardctl.test.mjs and fleetctl.test.mjs pin the new lines; supervisor-reading.test.ts parses the new tick line; a grep finds no "evidence, not the verdict" in shipped output strings --> → #3890
 
 ## Notes
 

@@ -37,6 +37,7 @@ import { mapsOfRows, prOutranks, type PrMaps, type PrRecord } from '@plot-pm/dom
 import { answerMovesPrAt } from '@plot-pm/domain/rules/pr-answered-at';
 import { PR_REFRESH_MS } from './fleet-scan.js';
 import { refreshForeignPrStore, type ForeignPrWorld } from './foreign-pr-refresh.js';
+import type { RecordedPrWorld } from './recorded-pr-refresh.js';
 import type { SpendReader } from './spend-reader.js';
 import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
 
@@ -196,6 +197,12 @@ export interface PrWorld {
    * no foreign PR store is written.
    */
   foreign?: ForeignPrWorld;
+  /**
+   * The recorded-PR world. Where present, every PR beat that holds the reader
+   * lock runs `refreshRecordedPrs` after the listing gate, whether or not the
+   * listing was due. Absent, no recorded number is asked.
+   */
+  recorded?: RecordedPrWorld;
 }
 
 /**

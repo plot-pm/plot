@@ -51,7 +51,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Board conflict action
 
-- `bug/the-conflict-action-names-the-fixer` — the row menu's `Resolve conflict` item and the DO cell read the fixer's verdict for the PR and show it, disabled with its reason, and `skippedClaimedBranches` leaves out a branch with an open PR <!-- builds: conflictActionOf, the conflict action a row offers --> <!-- tests: domain unit tests for each fixer verdict (fixer runs, desk-alive, budget-spent, attempted on this head, live worker) give the wording and disabled reason; row-menu-items.test.ts: a conflicting PR renders no StartWorkButton; auto-dispatch test: a claimed branch with an open PR is not in the skip line -->
+- `bug/the-conflict-action-names-the-fixer` — the row menu's `Resolve conflict` item and the DO cell read the fixer's verdict for the PR and show it, disabled with its reason, and `skippedClaimedBranches` leaves out a branch with an open PR <!-- builds: conflictActionOf, the conflict action a row offers --> <!-- tests: domain unit tests for each fixer verdict (fixer runs, desk-alive, budget-spent, attempted on this head, live worker) give the wording and disabled reason; row-menu-items.test.ts: a conflicting PR renders no StartWorkButton; auto-dispatch test: a claimed branch with an open PR is not in the skip line --> → #3891
 
 ## Notes
 

@@ -68,8 +68,18 @@ const gatePills = (facts: ItemRowFacts): StatusPill[] => {
   return cell === null ? [pill('gates unread', 'grey')] : cell.parts.map(gatePill);
 };
 
+/**
+ * The PR pill of a `progress` row: `PR open` where an OPEN row names the PR, `PR #N recorded` where only the slice
+ * line records it, `no PR yet` where neither exists and the PR listing was read whole, and `PR unread` otherwise.
+ */
+export const progressPrPill = (facts: Pick<ItemRowFacts, 'pr' | 'recordedPr' | 'prRead'>): StatusPill => {
+  if (facts.pr !== undefined) return pill('PR open', 'blue', { to: 'pr', pr: facts.pr });
+  if (facts.recordedPr !== undefined) return pill(`PR #${facts.recordedPr} recorded`, 'grey', { to: 'pr', pr: facts.recordedPr });
+  return facts.prRead === true ? pill('no PR yet', 'grey') : pill('PR unread', 'grey');
+};
+
 const progressPills = (facts: ItemRowFacts): StatusPill[] => [
-  facts.pr === undefined ? pill('no PR yet', 'grey') : pill('PR open', 'blue', { to: 'pr', pr: facts.pr }),
+  progressPrPill(facts),
   ...(facts.unpushed !== undefined && facts.unpushed > 0 ? [pill(plural(facts.unpushed, 'unpushed commit'), 'amber')] : []),
 ];
 
@@ -95,7 +105,8 @@ const waitPills = (facts: ItemRowFacts, agents: readonly string[], agentsRead: b
  *
  * - `gate`: one pill per gate mark of `gatesCell`. The tone reads the part's `outcome` and the pill keeps the part's
  *   link to the checks or review page; `gates unread` where no gate was read.
- * - `progress`: `PR open` (linked to the PR) or `no PR yet`, then `N unpushed commits` where a count was read.
+ * - `progress`: `progressPrPill` — `PR open` (linked to the PR), `PR #N recorded`, `no PR yet` or `PR unread` — then
+ *   `N unpushed commits` where a count was read.
  * - `wait`: a claim that holds no work as `claimed <age> ago, no work committed`, with the quiet `claimed on another
  *   machine` where it is held elsewhere; then `no brief` where the item needs a brief; then the owed approval, the
  *   plan's phase or the earlier slice, printed once; else `agent assigned` where an agent acts, `no agent assigned`

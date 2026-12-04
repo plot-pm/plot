@@ -15,6 +15,15 @@ const SYSTEM = 'github-actions';
 /** The job conclusions a failed run's job is counted failing by. */
 const FAILING_JOB_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'timed_out']);
 
+/** The run conclusions whose jobs and steps `runsForSha` reads onto the run's entry. */
+const JOBS_READ_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'cancelled']);
+
+/** The words of the annotation GitHub writes on a job that hit its own `timeout-minutes`. */
+const TIME_LIMIT_SENTENCE = 'has exceeded the maximum execution time';
+
+/** One job of a run's `jobs` reading. */
+type ShaRunJob = NonNullable<ShaRun['jobs']>[number];
+
 /** The sorted, distinct names of the jobs that concluded `failure` or `timed_out`. */
 const failingJobNamesOf = (jobs: readonly GhJob[]): string[] =>
   [...new Set(jobs.filter((job) => FAILING_JOB_CONCLUSIONS.has(job.conclusion ?? '')).map((job) => job.name))].sort();
@@ -66,6 +75,17 @@ export interface GithubActionsBuild extends BuildPort {
  * are not read carries none. The shell route reads no jobs, so a job name has
  * no entry there and folds as `unknown`.
  *
+ * A run on the commit that concluded `failure` or `cancelled` carries `jobs`:
+ * per job its name, conclusion, start, end, every step's conclusion in `steps`
+ * and its name at the same index in `stepNames`. That costs one jobs request
+ * per such run, shared with the declared-name read of the same run, and none
+ * for a run that passed or is still going. A job that concluded `cancelled`
+ * costs one `GET /check-runs/{id}/annotations` more, and carries
+ * `exceededTimeLimit`: `true` where an annotation says the job "has exceeded
+ * the maximum execution time", `false` where none does, and absent where the
+ * annotations read was refused. A refused jobs read answers `unaskable` and
+ * records the refusal for `lastHostRefusal`.
+ *
  * @param context - where the scripts and the repository are.
  * @param api - the in-process GitHub client; absent, every read runs the script.
  * @returns a `BuildPort` backed by this vendor's connector.
@@ -76,6 +96,22 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
   let hostRefusal: HostRefusal | null = null;
   let inProcessRefusal: string | null = null;
   let lastWasInProcess = false;
+
+  /** One job as `ShaRun.jobs` holds it; a cancelled job also asks its annotations for the time-limit sentence. */
+  const shaRunJobOf = async (job: GhJob): Promise<ShaRunJob> => {
+    const read: ShaRunJob = {
+      name: job.name,
+      conclusion: job.conclusion,
+      startedAt: job.startedAt === '' ? null : job.startedAt,
+      completedAt: job.completedAt === '' ? null : job.completedAt,
+      steps: job.steps.map((step) => step.conclusion),
+      stepNames: job.steps.map((step) => step.name),
+    };
+    if (job.conclusion !== 'cancelled' || job.id === null) return read;
+    const said = await (runs as GithubRuns).annotations(job.id);
+    if (!said.ok) return read;
+    return { ...read, exceededTimeLimit: said.messages.some((message) => message.includes(TIME_LIMIT_SENTENCE)) };
+  };
 
   const runsForShaInProcess = async (
     branch: string,
@@ -93,20 +129,23 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
     const jobRows: WorkflowShaRun[] = [];
     const ofSha = asked.runs.filter((one) => one.headSha === sha);
     for (const [index, run] of ofSha.entries()) {
+      const row = rows[index];
+      if (row === undefined || run.databaseId === undefined) continue;
       const flow = run.workflowName ?? '';
-      if (flow === '' || run.databaseId === undefined) continue;
-      const wanted = declared.filter((name) => name.startsWith(`${flow}/`) && !rows.some((row) => row.workflow === name));
-      if (wanted.length === 0) continue;
+      const wanted =
+        flow === '' ? [] : declared.filter((name) => name.startsWith(`${flow}/`) && !rows.some((one) => one.workflow === name));
+      const ended = JOBS_READ_CONCLUSIONS.has(row.conclusion ?? '');
+      if (wanted.length === 0 && !ended) continue;
       const jobs = await (runs as GithubRuns).jobs(run.databaseId);
       if (!jobs.ok) {
         hostRefusal = jobs.refusal;
         inProcessRefusal = jobs.refusal.said;
         return unaskable(jobs.refusal.said);
       }
-      const row = rows[index];
-      if (row !== undefined && row.conclusion === 'failure') {
+      if (wanted.length > 0 && row.conclusion === 'failure') {
         row.failingJobs = failingJobNamesOf(jobs.jobs);
       }
+      if (ended) row.jobs = await Promise.all(jobs.jobs.map(shaRunJobOf));
       for (const name of wanted) {
         const job = jobs.jobs.find((one) => `${flow}/${one.name}` === name);
         if (job === undefined) continue;

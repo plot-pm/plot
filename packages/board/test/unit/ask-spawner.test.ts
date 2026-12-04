@@ -227,7 +227,9 @@ describe('plot-ask spawner [pid]', () => {
     expect(code).toBe(0);
     expect(body.status).toBe('current');
     expect(body.bundleDrift).toBe(true);
-    expect(body.bundleDriftText).toContain(bundlePath);
+    expect(body.bundleDriftText).toBe(
+      `fleetd runs older code than ${bundlePath}: the file changed after fleetd started. Restart fleetd to load it: /plot-fleet --stop, then /plot-fleet --start. Its spawn contract still matches, so the runs it starts are not affected.`,
+    );
   });
 
   it('reports no bundle drift when the recorded hash matches the bundle on disk', async () => {
@@ -277,7 +279,7 @@ describe('plot-ask spawner --from-board', () => {
       },
     });
     expect(out).toBe(
-      '  spawn contract: stale: spawn contract 7, gate expects 9\n  bundle differs from skills/plot/scripts/board/board-server.mjs (evidence, not the verdict)\n',
+      '  spawn contract: stale: spawn contract 7, gate expects 9\n  The board runs older code than skills/plot/scripts/board/board-server.mjs: the file changed after the board started. Restart the board to load it.\n',
     );
   });
 
@@ -337,5 +339,8 @@ describe('plot-ask spawner --from-board', () => {
     expect(code).toBe(0);
     expect(body.status).toBe('current');
     expect(body.bundleDrift).toBe(true);
+    expect(body.bundleDriftText).toBe(
+      'The board runs older code than skills/plot/scripts/board/board-server.mjs: the file changed after the board started. Restart the board to load it. Its spawn contract still matches, so the runs it starts are not affected.',
+    );
   });
 });

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3879
@@ -12,6 +12,8 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3880 merged
 - **Started:** 2026-12-04, Jan Wloka, `feature/the-pr-pass-asks-a-recorded-pr`
+- **Started:** 2026-12-04, Jan Wloka, `bug/a-slice-row-reads-its-recorded-pr`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
@@ -59,7 +61,7 @@ Findings, verified on `origin/main` at `7815a877f` and against the run's logs:
 
 ### Board
 
-- `bug/a-slice-row-reads-its-recorded-pr` — the plan card and the Delivery row read a slice line's own `→ #N` where the PR index holds no row for it: `unrecordedSlicePrs` answers the recorded number from the slice line, and the progress pill reads `PR #N recorded` instead of `no PR yet` <!-- builds: sliceRecordedPrs, a domain reading of the PR each slice line records --> <!-- tests: domain tests: a slice line with → #N and no index row answers that number with recorded true; with an OPEN row it answers the row's URL; a slice with no record and no row answers nothing; the progress pill reads PR #N recorded from the domain property; a board unit test renders it -->
+- `bug/a-slice-row-reads-its-recorded-pr` — the plan card and the Delivery row read a slice line's own `→ #N` where the PR index holds no row for it: `unrecordedSlicePrs` answers the recorded number from the slice line, and the progress pill reads `PR #N recorded` instead of `no PR yet` <!-- builds: sliceRecordedPrs, a domain reading of the PR each slice line records --> <!-- tests: domain tests: a slice line with → #N and no index row answers that number with recorded true; with an OPEN row it answers the row's URL; a slice with no record and no row answers nothing; the progress pill reads PR #N recorded from the domain property; a board unit test renders it --> → #3893
 
 ## Notes
 

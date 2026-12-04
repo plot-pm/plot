@@ -149,7 +149,7 @@ describe('releaseGroup scope', () => {
     const group = groupOf([], [], 'release');
     expect(group.readingMissing).toBe(false);
     expect(group.bar).toBeNull();
-    expect(group.candidates).toEqual([{ key: 'release:none', anchor: 'release-card-none', version: '', rowId: null, pr: null, unboundReason: 'no release PR exists' }]);
+    expect(group.candidates).toEqual([{ key: 'release:none', anchor: 'release-card-none', version: '', rowId: null, pr: null, unboundReason: 'no release PR exists', released: null }]);
     const bare = releaseGroup({
       scope: 'release', sprints: [], rows: [], directory, slicesByPlan: plans, readings, input, unknownOwners: [], lastRelease: null, cards: [],
     });
@@ -234,6 +234,34 @@ describe('releaseStatusLine', () => {
     expect(line.button).toEqual({ state: 'disabled', reason: 'no release PR exists' });
     expect(line.text).toBeNull();
     expect(line.caption).toBe('no release PR exists');
+  });
+});
+
+describe('releaseStatusLine for a released version', () => {
+  const owed = { version: 'v1.2.0', plans: ['a-plan'], sprintOpen: 's1' };
+  const released = (unbooked: typeof owed | 'none', rows: ReleaseRowReading[] = []) => {
+    const sprints = [sprint({ release: '1.2.0' })];
+    return releaseGroup({
+      scope: 'release', sprints, rows, directory, slicesByPlan: new Map(), readings, input, unknownOwners: [], lastRelease: null,
+      cards: releaseCards(sprints, rows, directory, new Map(), readings, input, undefined, { tags: [{ tag: 'v1.2.0', date: '2026-12-03' }], unbooked }),
+    });
+  };
+
+  it('reads released with the tag date and offers no Approve in the slot', () => {
+    const line = releaseStatusLine(released('none'), {}, { registered: true }, HOLDABLE);
+    expect(line.text).toBe('Released v1.2.0 on 2026-12-03');
+    expect(line.released).toEqual({ tag: 'v1.2.0', date: '2026-12-03', book: null });
+    expect(line.caption).toBeNull();
+  });
+
+  it('carries the booking Book as Released finishes where plans are owed', () => {
+    expect(releaseStatusLine(released(owed), {}, { registered: true }, HOLDABLE).released?.book).toEqual(owed);
+  });
+
+  it('keeps the approval path where a release PR binds the version', () => {
+    const line = releaseStatusLine(released('none', [{ id: 'r', version: '1.2.0', pr: 300 }]), { r: ready }, { registered: true }, HOLDABLE);
+    expect(line.released).toBeNull();
+    expect(line.button).toEqual({ state: 'enabled', reason: '' });
   });
 });
 

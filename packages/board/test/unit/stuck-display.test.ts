@@ -8,6 +8,8 @@ import {
   StuckStateSchema, BOARD_ARTIFACT_PATHS,
   type Card, type DispatchInfo, type Stuck, type StuckState,
 } from '../../src/contract/schema.js';
+import { stuckState } from '../../src/server/stuck.js';
+import { doubleClaimedBranches, FleetReadingSchema } from '@plot-pm/domain';
 
 /** One bundle, standing for any of the nine — the set is asserted separately. */
 const ARTIFACT = BOARD_ARTIFACT_PATHS[0]!;
@@ -433,5 +435,55 @@ describe('exceptionSummary — NAME the exceptions, do not count them', () => {
     const word = stuckWord('conflict');
     // The word appears exactly once — not `conflict, conflict, conflict`
     expect(summary).toBe(word);
+  });
+});
+
+describe('a deferred branch line — not shown as claimed twice', () => {
+  const reading = (alphaDeferred: boolean) => FleetReadingSchema.parse({
+    main: 'main',
+    head: 'abc1234',
+    summary: { plans: 2, waves: 2, branches: 2, claimed: 0, eligible: 2, blocked: 0, deferred: 0 },
+    plans: [
+      {
+        file: '2026-01-01-alpha.md', phase: 'approved',
+        slices: [{ name: 'S', verdict: 'eligible', branches: [
+          { branch: 'feature/x', state: alphaDeferred ? 'deferred' : 'open', deferred: alphaDeferred, claimed: '' },
+        ] }],
+      },
+      {
+        file: '2026-01-02-beta.md', phase: 'approved',
+        slices: [{ name: 'S', verdict: 'eligible', branches: [
+          { branch: 'feature/x', state: 'open', deferred: false, claimed: '' },
+        ] }],
+      },
+    ],
+  });
+
+  /** The live plan's row, built the way the fleet scan builds it: claimedBy from the estate-wide map. */
+  const liveRow = (alphaDeferred: boolean) => {
+    const doubleClaimed = doubleClaimedBranches(reading(alphaDeferred));
+    return {
+      stuck: stuckState({
+        state: 'open',
+        conflicts: [],
+        conflictsKnown: true,
+        localAhead: 0,
+        prState: null,
+        claimedBy: doubleClaimed.get('feature/x') ?? [],
+      }),
+    };
+  };
+
+  it('shows no "claimed twice" where one plan defers the branch and another holds it live', () => {
+    const row = liveRow(true);
+    expect(row.stuck?.state).not.toBe('double-claimed');
+    expect(exceptionSummary([row])).not.toContain(stuckWord('double-claimed'));
+  });
+
+  it('still shows "claimed twice" where both plans hold the branch live', () => {
+    const row = liveRow(false);
+    expect(row.stuck?.state).toBe('double-claimed');
+    expect(row.stuck?.claimedBy).toEqual(['alpha', 'beta']);
+    expect(exceptionSummary([row])).toContain(stuckWord('double-claimed'));
   });
 });

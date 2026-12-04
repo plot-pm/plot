@@ -30,10 +30,12 @@ import {
   type WorkItemReading,
 } from '@plot-pm/domain';
 import type { PersonDirectory } from '@plot-pm/domain/entities/person';
+import type { SlicePrFact } from '@plot-pm/domain/entities/card-facts';
 import { countedSlicesByPlan as domainCountedSlicesByPlan, type CountedPlanFacts, type PlanCountedSlice } from '@plot-pm/domain/rules/counted-slices';
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
+import type { ReleaseCardTagReadings, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
 import { ticketMarkOf, ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
 import type { AgentEntry, AgentRow, DraftPlan, IssueRow, ReleaseTickets, Slice, TicketSourceShape } from '../../../contract/schema.js';
@@ -87,10 +89,14 @@ export interface DeliveryMapInput {
   bounds?: AgentBounds | undefined;
   /** The checks page of a PR, from the Planning cards; absent or `''` where none is known. */
   checksUrlOf?: ((planFile: string, pr: number) => string) | undefined;
+  /** Each slice's PR of a plan, from its Planning card's `progress.slicePrs`; absent or `undefined` where the card carries none. */
+  slicePrsOf?: ((planFile: string) => readonly SlicePrFact[] | undefined) | undefined;
   /** The plan facts the counted slices read, from `countedPlanFactsOf(fleet.plans)`; absent reads as none. */
   plans?: readonly CountedPlanFacts[] | undefined;
   /** The answer of `fleet.releaseUnbooked`; absent, `'none'` or `'unaskable'` places no `unbooked` row. */
   releaseUnbooked?: ReleaseUnbooked | 'none' | 'unaskable' | undefined;
+  /** The release tags of `fleet.releaseTags`; absent reads as unaskable, so no release card reads released. */
+  releaseTags?: ReleaseTagsReading | undefined;
   /** The person hold of a release from the board payload; absent reads as no reading, which marks no row held. */
   releaseHold?: ReleaseHoldView | undefined;
   /** Whether the server read the agent registry (`fleet.registry` present); absent reads as not read, so no item says it holds no agent. */
@@ -163,6 +169,8 @@ export interface DeliveryMapping {
   bounds: AgentBounds | undefined;
   /** The checks page of a PR; `''` where none is known. */
   checksUrlOf: (planFile: string, pr: number) => string;
+  /** Each slice's PR of a plan; `undefined` where none was read. */
+  slicePrsOf: (planFile: string) => readonly SlicePrFact[] | undefined;
   /** One entry per distinct target release, and the tickets the release line counts for them. */
   releases: { targets: ReleaseTarget[]; tickets: ReleaseTicketReading | null };
   /** The plan facts the counted slices read, as `deliveryMapping` was given them; `[]` where none. */
@@ -488,6 +496,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     rateLimit: input.rateLimit ?? 'unknown',
     bounds: input.bounds,
     checksUrlOf: input.checksUrlOf ?? (() => ''),
+    slicePrsOf: input.slicePrsOf ?? (() => undefined),
     plans: input.plans ?? [],
     releaseHold: input.releaseHold ?? null,
     releases: {
@@ -632,6 +641,12 @@ export const sprintCardViewOf = (
   return sprintCards(sprints, reader, countedSlicesByPlan(whole.readings.items, input), whole.readings, whole.input);
 };
 
+/** A release work item a release PR row stands for; an unbooked release's item carries no release PR. */
+const isReleasePrItem = (item: WorkItemReading): boolean => item.kind === 'release' && item.unbooked === undefined;
+
+/** The tag readings a release card reads, from the mapping input. */
+const tagReadingsOf = (input: DeliveryMapInput): ReleaseCardTagReadings => ({ tags: input.releaseTags ?? 'unaskable', unbooked: input.releaseUnbooked });
+
 /** The release cards, and the first row of each release work item the cards bind or show. */
 export interface ReleaseCardsOf {
   cards: ReleaseCardView[];
@@ -660,12 +675,12 @@ export const releaseCardsOf = (
 ): ReleaseCardsOf => {
   const whole = deliveryMapping({ ...input, mode: 'all' });
   const rows: Record<string, AgentRow> = {};
-  const readings = whole.readings.items.filter((item) => item.kind === 'release').map((item) => {
+  const readings = whole.readings.items.filter(isReleasePrItem).map((item) => {
     const row = whole.rowsByItem[item.id]?.[0];
     if (row !== undefined) rows[item.id] = row;
     return { id: item.id, version: row?.version ?? '', pr: row?.pr?.number ?? null };
   });
-  const cards = releaseCards(sprints, readings, directory ?? {}, countedSlicesByPlan(whole.readings.items, input), whole.readings, whole.input, carried);
+  const cards = releaseCards(sprints, readings, directory ?? {}, countedSlicesByPlan(whole.readings.items, input), whole.readings, whole.input, carried, tagReadingsOf(input));
   return { cards, rows };
 };
 
@@ -703,7 +718,7 @@ export const releaseGroupOf = (
   const whole = deliveryMapping({ ...input, mode: 'all' });
   const rows: Record<string, AgentRow> = {};
   const prReading: Record<string, ReleasePrReading | null> = {};
-  const readings = whole.readings.items.filter((item) => item.kind === 'release').map((item) => {
+  const readings = whole.readings.items.filter(isReleasePrItem).map((item) => {
     const row = whole.rowsByItem[item.id]?.[0];
     if (row !== undefined) rows[item.id] = row;
     prReading[item.id] = releaseReadingOf(row?.pr ?? null);
@@ -714,7 +729,7 @@ export const releaseGroupOf = (
   const group = releaseGroup({
     scope: scope.kind,
     sprints: scope.sprints,
-    cards: releaseCards(scope.sprints, readings, directory, slicesByPlan, whole.readings, whole.input, carried),
+    cards: releaseCards(scope.sprints, readings, directory, slicesByPlan, whole.readings, whole.input, carried, tagReadingsOf(input)),
     rows: readings,
     directory,
     slicesByPlan,

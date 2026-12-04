@@ -1221,6 +1221,7 @@ export function AgentList({
     ? bundleDriftEntry(
         bundleDriftDetected(spawnContract.bundleHash, spawnContract.runningBundleHash),
         spawnContract.bundlePath,
+        spawnVerdict,
       )
     : null;
   if (driftEntry) statuses.push(driftEntry);
@@ -1303,10 +1304,12 @@ export function AgentList({
           sprints: (fleet.sprints ?? []).map((s) => ({ release: s.release, started: s.start ?? '' })),
           releaseTickets: fleet.releaseTickets,
           releaseUnbooked: fleet.releaseUnbooked?.answer,
+          releaseTags: fleet.releaseTags,
           roleRuns: fleet.roleRuns ?? [],
           rateLimit: rateLimitOf(fleet.machine?.host, Date.now()),
           bounds: fleet.bounds,
           checksUrlOf: (planFile: string, pr: number) => cardForPlanFile?.(planFile)?.prs.find((p) => p.number === pr)?.checksUrl ?? '',
+          slicePrsOf: (planFile: string) => cardForPlanFile?.(planFile)?.facts?.progress?.slicePrs,
           plans: countedPlanFactsOf(fleet.plans),
           releaseHold,
         };
