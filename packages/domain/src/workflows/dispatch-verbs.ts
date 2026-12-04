@@ -245,9 +245,9 @@ export const restartWorker = (
       `plot-dispatch: the worker on ${readings.branch} finished — a finished desk belongs to the reaper and continue, not to a restart.`,
     );
   }
-  if (state === 'waiting') {
-    // A person owes this branch an answer. A new worker meets the same
-    // question and writes the same marker.
+  if (blockedMarker !== '') {
+    // A person owes this branch an answer, whatever state word the exit
+    // produced. A new worker meets the same question and writes the same marker.
     return no(
       'blocked-marker',
       `plot-dispatch: ${readings.branch} is blocked on a question — the question is in ${path}/${blockedMarker}. Answer it and delete the marker, then restart.`,

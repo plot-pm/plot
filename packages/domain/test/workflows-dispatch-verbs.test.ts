@@ -172,6 +172,30 @@ describe('--restart: the PR is asked FIRST, then the loop, then the marker', () 
     expect(reason(out)).toBe('blocked-marker');
   });
 
+  it.each(['failed', 'ended'] as const)('refuses a %s worker that holds a marker — a kill does not answer the question', (state) => {
+    const out = restart({ tree: tree({ state, blockedMarker: 'PLOT-BLOCKED.md' }) });
+    expect(reason(out)).toBe('blocked-marker');
+  });
+
+  it('restarts a failed worker whose blocked marker is the empty string', () => {
+    expect(reason(restart({ tree: tree({ state: 'failed', blockedMarker: '' }) }))).toBe('decided');
+  });
+
+  it('refuses worker-alive, not blocked-marker, for a running worker with a marker', () => {
+    const out = restart({ tree: tree({ state: 'running', pid: '1234', blockedMarker: 'PLOT-BLOCKED.md' }) });
+    expect(reason(out)).toBe('worker-alive');
+  });
+
+  it('refuses worker-finished, not blocked-marker, for a finished worker with a marker', () => {
+    const out = restart({ tree: tree({ state: 'finished', blockedMarker: 'PLOT-BLOCKED.md' }) });
+    expect(reason(out)).toBe('worker-finished');
+  });
+
+  it('refuses loop-alive, not blocked-marker, for a failed worker with a marker and a live loop', () => {
+    const out = restart({ tree: tree({ state: 'failed', blockedMarker: 'PLOT-BLOCKED.md' }), loop: alive });
+    expect(reason(out)).toBe('loop-alive');
+  });
+
   it.each(['stalled', 'failed', 'ended', 'none'] as const)('restarts a %s worker with no PR', (state) => {
     expect(reason(restart({ tree: tree({ state }) }))).toBe('decided');
   });
