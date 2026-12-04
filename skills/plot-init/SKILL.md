@@ -680,6 +680,8 @@ version and an absolute path carries a machine; `plot-dispatch.sh` puts its own
 directory first on `PATH` when it launches the command. The harness call stays
 in the prompt file, and Plot names no harness in the key.
 
+**The `Implement command` is not written, and the report names it.** The board's Write brief and Start work run `/plot-implement <slug>` through this key, and with no key both actions refuse and name it. The key starts no automatic pass. Its value is an agent command that runs one prompt, the prompt appended as its last argument, so it names a harness, and Plot ships no harness-neutral command for one prompt. Tell the operator to declare it in `## Plot Config` with their own harness's one-prompt command. A repository that already declares it keeps its value.
+
 **Say what landed, and that the wording is theirs.** The template's
 instructions are short on purpose: only the session handling is Plot's, and
 what an agent is *told* belongs to the project. Point at the file and say it is

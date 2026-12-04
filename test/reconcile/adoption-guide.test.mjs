@@ -344,11 +344,24 @@ test('the Bitbucket section states in its first line when one person ran it, and
 
 test('every config key the Bitbucket section names is documented by plot-config.sh', () => {
   const config = read('skills/plot/scripts/plot-config.sh');
-  for (const key of ['CI', 'State branch', 'Worker command']) {
+  for (const key of ['CI', 'State branch', 'Worker command', 'Jenkins instance', 'Default branch job', 'Implement command', 'Brief command']) {
     assert.ok(bitbucket.includes(`\`${key}`), `the Bitbucket section does not name \`${key}\``);
     assert.match(config, new RegExp(`^#\\s+${key}\\s{2,}`, 'm'), `plot-config.sh documents no \`${key}\` key`);
   }
   assert.match(bitbucket, /`State branch: plot\/state`/);
+});
+
+// `jen` owns JEN_SECRET_BACKEND and is not in this repository, so no component
+// here reads it: the section names it in the login command that writes the store.
+test('the Bitbucket section names jen 0.5.0 and the jen file store in its Check and Do lines', () => {
+  assert.match(bitbucket, /^Check: .*`jen --version` prints 0\.5\.0/m);
+  assert.match(bitbucket, /^Do: .*`JEN_SECRET_BACKEND=file jen auth login`/m);
+});
+
+// The Messages slice rewrites fleetd's default-branch skip line, so a quoted
+// copy here would drift on the day it merges.
+test('the Bitbucket section quotes no default-branch skip line', () => {
+  assert.doesNotMatch(bitbucket, /CI did not answer/);
 });
 
 // Each credential variable is named once, in the line that names the component

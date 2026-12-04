@@ -266,11 +266,34 @@ Do: declare `CI: jenkins` only where a Jenkins instance is configured for this r
 
 Check: a pull request whose CI finished reads `green` or `failing` on the board, not `checks unknown`.
 
-With `CI: jenkins`, the head commit's sha read runs `jen api`, which `jen` 0.5.0 has and 0.4.0 does not. With 0.4.0 every row reads `checks unknown`, and the build statuses do not decide, because Jenkins answered the build map. fleetd reads the Jenkins credential from `JEN_TOKEN` or from the files under `~/.config/jen/`, and not from the macOS keychain where `jen` stores it by default. The `Jenkins instance` key names one job. Where the default branch builds in another job, fleetd logs `default-branch read skipped — CI did not answer` on every pass, and no default-branch hold applies.
+With `CI: jenkins`, the head commit's sha read runs `jen api`, which `jen` 0.5.0 has and 0.4.0 does not. With 0.4.0 every row reads `checks unknown`, and the build statuses do not decide, because Jenkins answered the build map. fleetd reads the Jenkins credential from `JEN_TOKEN` or from the files under `~/.config/jen/`, and not from the macOS keychain where `jen` stores it by default. `JEN_SECRET_BACKEND=file` makes `jen auth login` write the file store. `jen` reads this variable and fleetd does not. A file store that `jen` no longer uses reads as a dead session, and the refusal names the same login command.
 
-Do: with `CI: jenkins`, install `jen` 0.5.0 or later, and give fleetd the Jenkins credential through `JEN_TOKEN` or as files under `~/.config/jen/` with mode 600.
+Do: with `CI: jenkins`, install `jen` 0.5.0 or later.
+
+Do: with `CI: jenkins`, run `JEN_SECRET_BACKEND=file jen auth login`, or set `JEN_TOKEN` in the environment fleetd starts with.
+
+Check: `jen --version` prints 0.5.0 or later, and `~/.config/jen/` holds `keycloak-token.secret` with mode 600 where `JEN_TOKEN` is not set.
 
 Check: `plot-host.sh pr-state <number> --with-checks` answers `"checks":"green"` or `"checks":"failing"` for a pull request whose CI finished.
+
+The `Jenkins instance` key names one multibranch job. Where the default branch builds in another job, fleetd reads no CI result for the default branch, and no default-branch hold applies. `Default branch job` names that job as a `<folder>/<job>` path, and fleetd reads the default branch from it.
+
+Do: where the default branch builds outside the multibranch job, declare `Default branch job: <folder>/<job>` in `## Plot Config`.
+
+Check: `$PLOT_SCRIPTS/plot-config.sh get "Default branch job"` echoes the job path.
+
+### The board's command keys
+
+The board runs a person's action through a command key, and an absent key makes the action refuse and name the key. These keys start no automatic pass.
+
+- **`Implement command`.** The board's Write brief and Start work run `/plot-implement <slug>` through it.
+- **`Brief command`.** It writes a missing hand-off brief. It briefs every approved plan that has no brief, one run for each missing brief, and no key limits the number of runs.
+
+Do: declare `Implement command` in `## Plot Config` as the agent command that runs one prompt, the prompt appended as its last argument.
+
+Do: declare `Brief command` only where each approved plan with no brief can get one agent run.
+
+Check: the board's Write brief on an approved plan starts a run, and does not refuse with the name `Implement command`.
 
 ### The `State branch` key
 
