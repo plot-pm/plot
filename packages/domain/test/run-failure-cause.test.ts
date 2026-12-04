@@ -149,6 +149,11 @@ describe('runFailureCause', () => {
       expect(runFailureCause([run('cancelled', [cancelled])], readings)).toBe('runner');
     });
 
+    it('a run whose every failed job ran 0 steps reads as runner', () => {
+      const never = { name: 'unit', conclusion: 'cancelled', steps: [] };
+      expect(runFailureCause([run('cancelled', [never, { ...never, name: 'lint' }])], readings)).toBe('runner');
+    });
+
     it('a job that ran 0 steps reads as runner', () => {
       const never = { name: 'unit', conclusion: 'failure', steps: [] };
       expect(runFailureCause([run('failure', [never, playwrightFails])], readings)).toBe('runner');
@@ -188,6 +193,11 @@ describe('runFailureCause', () => {
       expect(runFailureCause([run('failure', [playwrightFails]), run('failure', undefined)], readings)).toBe(
         'unknown',
       );
+    });
+
+    it('a failed run with no failed job answers unknown', () => {
+      const passed = job('unit', 'success', [step('Set up job', 'success'), step('Unit tests', 'success')]);
+      expect(runFailureCause([run('failure', [passed])], readings)).toBe('unknown');
     });
 
     it('no failed run answers unknown', () => {

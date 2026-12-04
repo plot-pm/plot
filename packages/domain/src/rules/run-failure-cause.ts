@@ -44,11 +44,12 @@ const jobCause = (job: Job, readings: RunFailureReadings): JobCause => {
 
 const runCause = (run: ShaRun, readings: RunFailureReadings): RunFailureCause => {
   if (run.jobs === undefined || run.jobs.length === 0) return 'unknown';
+  const failed = run.jobs.filter((job) => isFailed(job.conclusion));
+  if (failed.length === 0) return 'unknown';
   if (runWasNotAcquired(run)) return 'runner';
-  const causes = run.jobs.filter((job) => isFailed(job.conclusion)).map((job) => jobCause(job, readings));
+  const causes = failed.map((job) => jobCause(job, readings));
   const carried = causes.filter((c) => c !== 'aggregate');
-  const counted = carried.length > 0 ? carried : causes.map((c) => (c === 'aggregate' ? 'change' : c));
-  return worst(counted);
+  return carried.length > 0 ? worst(carried) : 'change';
 };
 
 const worst = (causes: readonly RunFailureCause[]): RunFailureCause => {
@@ -77,7 +78,8 @@ const worst = (causes: readonly RunFailureCause[]): RunFailureCause => {
  * reads `change` where none does.
  *
  * Over several runs, any `change` answers `change`, else any `unknown`
- * answers `unknown`, else `runner`. No failed run answers `unknown`.
+ * answers `unknown`, else `runner`. No failed run, and a failed run with no
+ * failed job, answers `unknown`.
  *
  * @param runs - the runs of one head, as the build connector reports them.
  * @param readings - the runner and aggregate step names from the config.
