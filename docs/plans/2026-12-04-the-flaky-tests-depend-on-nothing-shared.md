@@ -14,6 +14,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-merged-rows-tests-read-no-ambient-store`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-worker-log-wheel-test-sees-its-menu`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-page-channel-test-moves-only-fake-time`
+- **Started:** 2026-12-04, Jan Wloka, `bug/the-gone-line-hop-test-names-what-it-saw`
 
 ## Changelog
 
