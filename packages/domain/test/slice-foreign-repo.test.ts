@@ -44,6 +44,43 @@ describe('sliceForeignRepo — where a slice line places its branch', () => {
   });
 });
 
+describe('sliceForeignRepo — a quoted reference places no branch', () => {
+  it('reads a reference quoted inside an HTML comment as no reference', () => {
+    const line = '- `bug/x` — fix it <!-- tests: a line quoting → other/repo#7 reads native -->';
+    expect(sliceForeignRepo(line, HERE)).toBeNull();
+    expect(sliceForeignReference(line, HERE)).toBeNull();
+  });
+
+  it('reads a reference quoted inside a code span as no reference', () => {
+    const line = '- `bug/x` — fix the reading of `→ other/repo#7` on a native line';
+    expect(sliceForeignRepo(line, HERE)).toBeNull();
+    expect(sliceForeignReference(line, HERE)).toBeNull();
+    expect(sliceForeignRepo('- `bug/x` — fix ``a `→ other/repo#7` b`` here', HERE)).toBeNull();
+  });
+
+  it('reads a real arrow outside the quotes and ignores the quoted one', () => {
+    const line = '- `feature/x` — ship it <!-- tests: `→ other/repo#7` --> → real/repo#12';
+    expect(sliceForeignRepo(line, HERE)).toBe('real/repo');
+    expect(sliceForeignReference(line, HERE)).toEqual({ repo: 'real/repo', number: 12 });
+  });
+
+  it('strips a comment holding an unterminated backtick as a comment only', () => {
+    const line = '- `feature/x` — ship it <!-- see `→ other/repo#7 --> → real/repo#12';
+    expect(sliceForeignRepo(line, HERE)).toBe('real/repo');
+    expect(sliceForeignRepo('- `bug/x` — fix it <!-- see `→ other/repo#7 -->', HERE)).toBeNull();
+  });
+
+  it('keeps the line as it is where a backtick is unterminated', () => {
+    expect(sliceForeignRepo('- `bug/x` — fix ` it → other/repo#7', HERE)).toBe('other/repo');
+  });
+
+  it('reads a short arrow outside the quotes as this repository, and a quoted one as nothing', () => {
+    expect(sliceForeignRepo('- `bug/x` — fix it <!-- `→ other/repo#7` --> → #4', HERE)).toBeNull();
+    expect(sliceForeignRepo('- `bug/x` — fix it <!-- → #4 --> → other/repo#7', HERE)).toBe('other/repo');
+    expect(sliceForeignReference('- `bug/x` — fix it `→ #4` → other/repo#7', HERE)).toEqual({ repo: 'other/repo', number: 7 });
+  });
+});
+
 describe('repoOfRemote — the repository a remote names', () => {
   it('reads the last two path segments of an ssh and an https remote', () => {
     expect(repoOfRemote('git@github.com:plot-pm/plot.git')).toBe('plot-pm/plot');
