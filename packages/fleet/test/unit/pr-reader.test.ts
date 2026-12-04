@@ -338,6 +338,59 @@ describe('run — a board that stops following ends the reader on its next beat'
     }
   };
 
+  it('logs a second host reads line after its transport changes, and none on a pass where it does not', async () => {
+    const box = sandbox();
+    try {
+      await withIndexHome(box.lockDir, async () => {
+        const lock = readerLockFile({ home: box.lockDir });
+        await lock.heartbeat('github', `board.${process.pid}`, Date.now());
+        const clock = clockManual(Date.now());
+        let transport: 'in-process' | 'shell' = 'in-process';
+        let asked = 0;
+        const reads = {
+          get choice() {
+            asked += 1;
+            return transport === 'in-process'
+              ? { transport, reason: 'the git host is github', tokenSource: 'GH_TOKEN' }
+              : { transport, reason: 'PLOT_HOST_TRANSPORT=shell', tokenSource: null };
+          },
+          api: null,
+          host: hostFixture({}),
+        };
+        const lines: string[] = [];
+        const result = run(
+          { lockDir: box.lockDir, connector: 'github' }, box.repo, box.scripts, (l) => lines.push(l),
+          allAlive, () => false, () => true, clock, async () => reads, async () => null,
+        );
+        await until(() => clock.scheduled() === 1);
+        const transportLines = () => lines.filter((l) => l.includes('host reads:'));
+        expect(transportLines()).toEqual(['plot-pr-reader: host reads: in-process (the git host is github; token from GH_TOKEN)\n']);
+
+        // A pass with the same choice writes nothing.
+        let before = asked;
+        clock.advance(1);
+        await until(() => asked > before);
+        expect(transportLines()).toHaveLength(1);
+
+        // A pass after the choice changed writes the new line once.
+        transport = 'shell';
+        before = asked;
+        clock.advance(1);
+        await until(() => asked > before);
+        expect(transportLines()).toEqual([
+          'plot-pr-reader: host reads: in-process (the git host is github; token from GH_TOKEN)\n',
+          'plot-pr-reader: host reads: shell (PLOT_HOST_TRANSPORT=shell)\n',
+        ]);
+
+        await lock.removeHeartbeat('github', `board.${process.pid}`);
+        clock.advance(1);
+        expect(await result).toBe(0);
+      });
+    } finally {
+      removeTree(box.root);
+    }
+  }, 20_000);
+
   it('exits on the first beat after the board heartbeat is removed, and asks the host nothing on that beat', async () => {
     const box = sandbox();
     try {
