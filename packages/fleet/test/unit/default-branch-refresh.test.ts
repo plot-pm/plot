@@ -10,6 +10,7 @@ import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import { ANCESTOR_ASKS_MAX, defaultBranchAgeMs, defaultBranchRed } from '@plot-pm/domain/rules/default-branch';
 
 import {
+  jobClause,
   REASK_MS,
   refreshBases,
   refreshDefaultBranch,
@@ -441,6 +442,32 @@ describe('refreshDefaultBranch', () => {
     expect(await refreshDefaultBranch(r.world, (line) => warned.push(line))).toBe('unreadable');
     expect(r.stored()).toBeNull();
     expect(warned).toEqual(["plot-fleetd: default-branch read skipped — CI did not answer for 'main' at a1"]);
+  });
+
+  for (const [setting, job, clause] of [
+    ['set', { job: 'ci/main-build', from: 'Default branch job' as const }, " (job 'ci/main-build' from Default branch job)"],
+    ['unset', { job: 'portal/multi', from: 'Jenkins instance' as const }, " (job 'portal/multi' from Jenkins instance; Default branch job is unset)"],
+  ] as const) {
+    it(`names the job it read where Default branch job is ${setting}, in the warning and the record alike`, async () => {
+      const r = rig();
+      r.world.build = {
+        system: () => 'jenkins',
+        runsForSha: async () => ({ ok: false, why: 'unaskable' }),
+        jobOf: async () => job,
+      };
+      const recorded: unknown[] = [];
+      r.world.record = (_key, reading) => void recorded.push(reading);
+      const warned: string[] = [];
+      expect(await refreshDefaultBranch(r.world, (line) => warned.push(line))).toBe('unreadable');
+      const why = `CI did not answer for 'main' at a1${clause}`;
+      expect(warned).toEqual([`plot-fleetd: default-branch read skipped — ${why}`]);
+      expect(recorded).toEqual([expect.objectContaining({ state: 'failed', reason: why })]);
+    });
+  }
+
+  it('says no job is named where neither Default branch job nor the Jenkins instance names one', () => {
+    expect(jobClause({ job: '', from: 'Jenkins instance' }))
+      .toBe(' (no job: Default branch job is unset and Jenkins instance names no job path)');
   });
 
   it('keeps a settled red reading when the CI becomes unaskable', async () => {

@@ -195,6 +195,17 @@ describe('buildJenkins given a client', () => {
     expect(asked.at(-2)).toBe('/job/other/job/job/job/trunk/api/json');
   });
 
+  it('names the job it reads a branch from, and the setting that named it', async () => {
+    const config = { 'Jenkins instance': 'jenkins.example.org/team/portal', 'Default branch job': 'team/deploy' };
+    const port = buildJenkins(context(config).context, fake({}).api);
+    expect(await port.jobOf?.('trunk')).toEqual({ job: 'team/deploy', from: 'Default branch job' });
+    expect(await port.jobOf?.('main')).toEqual({ job: 'team/portal', from: 'Jenkins instance' });
+    const unset = buildJenkins(context({ 'Jenkins instance': 'jenkins.example.org/team/portal' }).context, fake({}).api);
+    expect(await unset.jobOf?.('trunk')).toEqual({ job: 'team/portal', from: 'Jenkins instance' });
+    process.env.PLOT_JENKINS_JOB = 'other/job';
+    expect(await buildJenkins(context(config).context, fake({}).api).jobOf?.('trunk')).toEqual({ job: 'other/job', from: 'PLOT_JENKINS_JOB' });
+  });
+
   it('reads the instance from JENKINS_INSTANCE where the config names none', async () => {
     process.env.JENKINS_INSTANCE = 'jenkins.example.org/team/portal';
     const port = buildJenkins(context({}).context, fake(answers).api);

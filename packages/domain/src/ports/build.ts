@@ -191,4 +191,22 @@ export interface BuildPort {
    * @returns the last refusal, verbatim, or null where the last call answered.
    */
   lastRefusal(): string | null;
+
+  /**
+   * Names the job a branch's runs are read from, on a CI system that reads runs per job.
+   *
+   * Absent on a system with no jobs. It reads configuration only and asks the CI system nothing.
+   *
+   * @param branch - the branch whose job is named.
+   * @returns the job path, `''` where none is named, and the setting that named it.
+   */
+  jobOf?(branch: string): Promise<BuildJob>;
+}
+
+/** The job a branch's runs are read from, and the setting that named it. */
+export interface BuildJob {
+  /** The job path; `''` where no setting names one. */
+  readonly job: string;
+  /** The setting that named the job: `PLOT_JENKINS_JOB`, `Default branch job`, or `Jenkins instance` where `Default branch job` does not apply. */
+  readonly from: 'PLOT_JENKINS_JOB' | 'Default branch job' | 'Jenkins instance';
 }
