@@ -71,7 +71,7 @@ The rule stays synchronous over readings (the domain takes readings as values); 
 
 ### Cause
 
-- `bug/a-failed-run-names-its-cause` — domain rule `runFailureCause` over a head's runs, the entity fields it reads (job name, step name and conclusion), the `Runner steps` config key, and unit tests over the four recorded runs (47238382825 attempts 1 and 2, 46899555051, 47236711883). <!-- builds: runFailureCause, a domain rule naming a failed run's cause -->
+- `bug/a-failed-run-names-its-cause` — domain rule `runFailureCause` over a head's runs, the entity fields it reads (job name, step name and conclusion), the `Runner steps` config key, and unit tests over the four recorded runs (47238382825 attempts 1 and 2, 46899555051, 47236711883). <!-- builds: runFailureCause, a domain rule naming a failed run's cause --> → #3878
 
 ### Reading
 
