@@ -182,12 +182,24 @@ export interface ShaRun {
    * finished, or where a caller building a fixture does not care about timing
    * — read from the same `gh run view --json jobs` call the step fingerprint
    * already pays for, never a second API call.
+   *
+   * `name`, `stepNames` AND `exceededTimeLimit` ARE OPTIONAL READINGS.
+   * `stepNames[i]` names the step whose conclusion is `steps[i]`. Each is
+   * `undefined` where the collector did not read it, and `exceededTimeLimit`
+   * is `true` only where the CI system reported that the job hit its own
+   * time limit.
    */
   jobs?: readonly {
+    /** The job's name, verbatim; `undefined` where the collector did not read it. */
+    name?: string;
     conclusion: string | null;
     startedAt?: string | null;
     completedAt?: string | null;
     steps: readonly (string | null)[];
+    /** Each step's name, in the order of `steps`; `undefined` where the collector did not read them. */
+    stepNames?: readonly string[];
+    /** `true` where the CI system reported that the job hit its own time limit; `undefined` where it was not read. */
+    exceededTimeLimit?: boolean;
   }[];
 }
 
