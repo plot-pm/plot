@@ -57,7 +57,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Release docs
 
-- `docs/the-release-skills-name-what-the-code-says` — `skills/plot-release/SKILL.md` step 3 reads the POST status first, treats `unknown` as a failure, bounds the poll and fixes the example and the back-to-back paragraph; `skills/plot-deliver/SKILL.md` and the `plot-issue-status.sh` header list `already` and `unreachable` <!-- tests: `pnpm test` parses every skill; `./scripts/check-*.sh` pass -->
+- `docs/the-release-skills-name-what-the-code-says` — `skills/plot-release/SKILL.md` step 3 reads the POST status first, treats `unknown` as a failure, bounds the poll and fixes the example and the back-to-back paragraph; `skills/plot-deliver/SKILL.md` and the `plot-issue-status.sh` header list `already` and `unreachable` <!-- tests: `pnpm test` parses every skill; `./scripts/check-*.sh` pass --> → #3874
 
 ## Notes
 
