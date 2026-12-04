@@ -677,6 +677,48 @@ test('--stop records a confirmed-stopped branch, and --start restarts it through
   }
 });
 
+test('a second --stop with nothing running keeps the first stop\'s record, and --start restarts its branch through the restart controller', () => {
+  const { root, ctl, guardBin } = sandbox('second-stop');
+  fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# t\n\n## Plot Config\n\n- **Worker command:** false\n');
+  const desk = path.join(root, '.worktrees', 'feature-a');
+  git(root, 'worktree', 'add', '-q', '-b', 'feature/a', desk);
+
+  const sleeper = record(execFileSync('bash', ['-c', 'sleep 30 >/dev/null 2>&1 & echo $!'], { encoding: 'utf8' }).trim());
+  fs.writeFileSync(path.join(desk, '.plot-worker.pid'), `${sleeper}\n`);
+
+  fs.writeFileSync(path.join(root, 'skills', 'plot', 'scripts', 'plot-dispatch.sh'),
+    `#!/usr/bin/env bash\nps -o command= -p ${sleeper} | grep -qx 'sleep 30' && kill ${sleeper} 2>/dev/null\nexit 0\n`);
+  fs.chmodSync(path.join(root, 'skills', 'plot', 'scripts', 'plot-dispatch.sh'), 0o755);
+
+  try {
+    run(ctl, ['--stop', '--wait', '10'], root, guardBin);
+    const recordPath = path.join(root, '.plot', 'state', 'fleet-stopped.json');
+    assert.ok(fs.existsSync(recordPath), 'the first --stop wrote no stopped-branches record');
+    const first = fs.readFileSync(recordPath, 'utf8');
+    assert.deepEqual(JSON.parse(first).branches, ['feature/a']);
+
+    // The agent is gone now, so this --stop confirms no branch stopped.
+    run(ctl, ['--stop', '--wait', '10'], root, guardBin);
+    assert.ok(fs.existsSync(recordPath), 'the second --stop removed the record');
+    assert.equal(fs.readFileSync(recordPath, 'utf8'), first, 'the second --stop changed the first stop\'s record');
+
+    const bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-restart-stopped-command.mjs');
+    const restarted = spawnSync('node', [bundle], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, PLOT_UNATTENDED: '1' },
+    });
+    const out = (restarted.stdout ?? '') + (restarted.stderr ?? '');
+    // `unattended` is the restart controller's first refusal past the worktree
+    // lookup, so reaching it proves the first list's branch reached the controller.
+    assert.match(out, /feature\/a: refused unattended/,
+      `--start did not reach the restart controller with the first stop's branch:\n${out}`);
+  } finally {
+    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    fs.rmSync(desk, { recursive: true, force: true });
+  }
+});
+
 test('a branch stopped directly via plot-dispatch.sh --stop, bypassing plot-fleetctl.sh --stop, never reaches the record', () => {
   const { root, ctl, guardBin } = sandbox('bypass-stop');
   const desk = path.join(root, '.worktrees', 'feature-b');
