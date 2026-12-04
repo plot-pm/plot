@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { LinkTarget } from '@plot-pm/domain';
+import { progressPrPill, type LinkTarget } from '@plot-pm/domain';
 import type { AgentRow, Slice } from '../../src/contract/schema.js';
 import { deliveryMapping, rateLimitOf, sliceItemId, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
 import { agentAnchor, itemAnchor } from '../../src/app/lib/agent-rows/delivery-view.js';
@@ -228,6 +228,23 @@ describe('itemRowFactsOf: progress and waits', () => {
     const unknown = factsOf([row({ ...built, assignee: 'zed' })], {});
     expect(unknown.person).toBe('zed');
     expect(unknown.personName).toBeUndefined();
+  });
+
+  it('reads the PR a slice line records where no open PR row exists, and renders it as PR #N recorded', () => {
+    const recordedOf = (rows: AgentRow[]) => {
+      const m = deliveryMapping({
+        rows, slices: [slice('A')], agents: [], drafts: [], reader: { hostUser: 'me' }, mode: 'all',
+        config: { autoReview: true, correctionBudget: 2 },
+        slicePrsOf: (file) => (file === 'docs/plans/p.md' ? [{ branch: 'feature/a', number: 77, recorded: true }] : undefined),
+      });
+      return itemRowFactsOf(m, Object.keys(m.rowsByItem)[0]!);
+    };
+    const facts = recordedOf([row({ ...built, planFile: 'docs/plans/p.md' })]);
+    expect(facts.recordedPr).toBe(77);
+    expect(progressPrPill(facts)).toMatchObject({ word: 'PR #77 recorded', href: { to: 'pr', pr: 77 } });
+    const open = recordedOf([row({ ...built, planFile: 'docs/plans/p.md', pr: { number: 7, state: 'pending' } })]);
+    expect(open.recordedPr).toBeUndefined();
+    expect(progressPrPill(open).word).toBe('PR open');
   });
 });
 

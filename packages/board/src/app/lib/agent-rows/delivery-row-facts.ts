@@ -28,6 +28,19 @@ const youngest = (values: readonly (number | null | undefined)[]): number | unde
 const openPr = (rows: readonly AgentRow[]): AgentRow | undefined =>
   rows.find((r) => r.pr !== null && r.state !== 'merged' && r.pr.state !== 'closed' && r.pr.open !== false);
 
+/**
+ * The highest PR number the plan's slice lines record for one of the rows' branches, read from the plan card's
+ * `slicePrs`; `undefined` where the card records none or carries no reading.
+ */
+const recordedPrOf = (mapping: DeliveryMapping, rows: readonly AgentRow[]): number | undefined => {
+  const branches = new Set(rows.map((r) => r.branch));
+  const numbers = [...new Set(rows.map((r) => r.planFile).filter((f) => f !== ''))]
+    .flatMap((file) => mapping.slicePrsOf(file) ?? [])
+    .filter((pr) => pr.recorded && branches.has(pr.branch))
+    .map((pr) => pr.number);
+  return numbers.length === 0 ? undefined : Math.max(...numbers);
+};
+
 /** The person a plan or row names, as written: the assignee, else the approver, else the author. */
 const ownerOf = (rows: readonly AgentRow[], draft: { assignee: string; approver: string; author: string } | undefined): string => {
   for (const source of [...rows, ...(draft === undefined ? [] : [draft])]) {
@@ -60,6 +73,10 @@ export const itemRowFactsOf = (mapping: DeliveryMapping, id: string): ItemRowFac
   const branch = open?.branch || first?.branch;
   if (branch) facts.branch = branch;
   if (open?.pr) facts.pr = open.pr.number;
+  else {
+    const recorded = recordedPrOf(mapping, rows);
+    if (recorded !== undefined) facts.recordedPr = recorded;
+  }
   const waiting = releaseWaitingOf(mapping.releaseHold, open?.pr?.number);
   if (waiting !== undefined) facts.releaseWaiting = waiting;
   const planRow = rows.find((r) => r.kind === 'plan' && r.pr !== null);
