@@ -8,6 +8,7 @@ import {
   SLUG_RE,
 } from './dispatch.js';
 import { recordActionReceipt } from './action-receipt.js';
+import { markBoardRun, readRunState, STOPPED_RECORD, writeState } from './board-run.js';
 import { optionalProof, type PasskeyDeps } from './passkey.js';
 
 /**
@@ -86,19 +87,24 @@ function lastLines(text: string, max = 3, maxChars = 400): string {
   return tail.length > maxChars ? `…${tail.slice(-maxChars)}` : tail;
 }
 
-/** Read back what an earlier POST started. Never spawns, never blocks. */
-export function releaseStatus(opts: BuildBoardOptions, slug: string): ReleaseStatus {
+/**
+ * Read back what an earlier POST started. Never spawns, never blocks.
+ *
+ * `running` holds only while the board that started the run still holds it. A
+ * `running <pid>` state whose board is gone reads `failed`: the board stopped
+ * before the command recorded its exit code.
+ */
+export const releaseStatus = (opts: BuildBoardOptions, slug: string): ReleaseStatus => {
   const log = releaseLogPath(opts.repoRoot, slug);
-  const statePath = releaseStatePath(opts.repoRoot, slug);
-  let recorded = '';
-  try {
-    recorded = fs.readFileSync(statePath, 'utf8').trim();
-  } catch {
-    return fs.existsSync(log)
-      ? { state: 'running', message: '', log }
-      : { state: 'unknown', message: '', log };
+  const { state, recorded } = readRunState(releaseStatePath(opts.repoRoot, slug), log);
+  if (state !== 'failed') return { state, message: '', log };
+  if (recorded === STOPPED_RECORD) {
+    return {
+      state: 'failed',
+      message: `the release command stopped without recording an exit code — see ${log}`,
+      log,
+    };
   }
-  if (recorded === '0') return { state: 'done', message: '', log };
   let text = '';
   try {
     text = fs.readFileSync(log, 'utf8');
@@ -110,7 +116,7 @@ export function releaseStatus(opts: BuildBoardOptions, slug: string): ReleaseSta
     message: lastLines(text) || `the release command exited ${recorded}`,
     log,
   };
-}
+};
 
 /**
  * Handle `POST /api/release`. Refuses, or spawns and answers 202 — never both,
@@ -189,28 +195,36 @@ export async function handleRelease(
   try {
     // Truncated, not appended: this route's log is read back AS the answer,
     // the same choice `approve.ts` makes for the same reason.
+    // Marked BEFORE the 202, so a second POST reads this run as running, and a
+    // board that stops before the command ends leaves a marker that reads
+    // `failed` rather than `running` forever.
     fs.rmSync(statePath, { force: true });
     out = fs.openSync(log, 'w');
+    markBoardRun(statePath, log);
   } catch (err) {
     json(500, { error: `cannot open ${log}: ${err instanceof Error ? err.message : String(err)}` });
     return;
   }
 
   const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
+    // `writeState` records the end and releases the board's hold on the run.
+    writeState(statePath, signal ? 1 : code ?? 1);
+    if (!signal) return;
     try {
-      fs.writeFileSync(statePath, String(signal ? `signal ${signal}` : code ?? 1), 'utf8');
+      // The signal's name is the more useful record; any non-numeric record reads `failed`.
+      fs.writeFileSync(statePath, `signal ${signal}`, 'utf8');
     } catch {
-      /* the state file is a convenience; the log is the record */
+      /* the numeric record written above still reads `failed` */
     }
   };
   const onError = (err: Error): void => {
     console.error('release failed to spawn:', err);
     try {
       fs.appendFileSync(log, `\n${err.message}\n`, 'utf8');
-      fs.writeFileSync(statePath, '1', 'utf8');
     } catch {
-      /* nothing further to do */
+      /* the state file still records the outcome */
     }
+    writeState(statePath, 1);
   };
   // ABOVE THE SPAWN, because the controller's authorisation precedes the
   // write it authorises. `plot-controller-gate.sh` refuses `plot-deliver.sh

@@ -30,15 +30,39 @@ async function settle(ms = 400) {
   await new Promise((r) => setTimeout(r, ms));
 }
 
-async function until(read, timeout = 5000) {
+/**
+ * Polls `read` until it answers something other than `null`/`undefined`, and
+ * FAILS naming `label` and the last value read when `timeout` passes — never a
+ * silent `null` the assertions after it would misread.
+ */
+const until = async (read, label, timeout = 20_000) => {
   const deadline = Date.now() + timeout;
+  let last;
   for (;;) {
-    const value = await read();
-    if (value !== undefined && value !== null) return value;
-    if (Date.now() > deadline) return value;
+    last = await read();
+    if (last !== undefined && last !== null) return last;
+    if (Date.now() > deadline) assert.fail(`${label}: nothing within ${timeout} ms`);
     await new Promise((r) => setTimeout(r, 50));
   }
-}
+};
+
+/**
+ * Waits until `GET /api/release/<slug>` reads neither `unknown` nor `running`,
+ * and answers that body. Fails naming the slug and the last state read where
+ * the job never settles.
+ */
+const settled = async (port, slug, timeout = 20_000) => {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const r = await request(port, { path: `/api/release/${slug}` });
+    const body = JSON.parse(r.body);
+    if (body.state !== 'unknown' && body.state !== 'running') return body;
+    if (Date.now() > deadline) {
+      assert.fail(`the release of \`${slug}\` never settled within ${timeout} ms; last read: ${r.body}`);
+    }
+    await new Promise((r2) => setTimeout(r2, 50));
+  }
+};
 
 function release(port, body) {
   return request(port, {
@@ -114,8 +138,9 @@ describe('POST /api/release: answers 202 and starts plot-deliver.sh --release', 
     // itself, prefixed "plot-deliver:") and refused rather than writing
     // anything, never which of its several early refusals fired first.
     const log = path.join(tmp, '.worktrees', 'plot-release-ship-the-widget.log');
-    const text = await until(() =>
-      fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() || null : null,
+    const text = await until(
+      () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() || null : null),
+      `the log ${log} gained no line`,
     );
     assert.match(text, /^plot-deliver:/, text);
   });
@@ -139,17 +164,10 @@ describe('POST /api/release: answers 202 and starts plot-deliver.sh --release', 
     // The first test in this block started a release of the same slug, and one
     // slug runs one job at a time. Wait for that job to end, or this POST is
     // refused as already-running on a slow machine.
-    await until(async () => {
-      const r = await request(server.port, { path: '/api/release/ship-the-widget' });
-      return JSON.parse(r.body).state === 'running' ? null : true;
-    });
+    await settled(server.port, 'ship-the-widget');
     const res = await release(server.port, { slug: 'ship-the-widget', version: '1.2.3' });
     assert.equal(res.status, 202, res.body);
-    const status = await until(async () => {
-      const r = await request(server.port, { path: '/api/release/ship-the-widget' });
-      const body = JSON.parse(r.body);
-      return body.state !== 'unknown' && body.state !== 'running' ? body : null;
-    });
+    const status = await settled(server.port, 'ship-the-widget');
     assert.equal(status.state, 'failed', JSON.stringify(status));
     assert.ok(status.message.length > 0, 'the refusal\'s own words must reach the reader');
   });
@@ -194,11 +212,7 @@ describe('POST /api/release: validates its body before starting anything', () =>
       // Wait for THIS call's job to finish before the next iteration reuses
       // the same slug — otherwise the loop races its own still-running job
       // and the second POST is correctly refused as already-running.
-      await until(async () => {
-        const r = await request(server.port, { path: '/api/release/ship-the-widget' });
-        const body = JSON.parse(r.body);
-        return body.state !== 'unknown' && body.state !== 'running' ? body : null;
-      });
+      await settled(server.port, 'ship-the-widget');
     }
   });
 });
@@ -277,9 +291,12 @@ describe('POST /api/release: a second call for a running slug is refused, per sl
 
     // Wait for the first job's own log line, so the overlap is against a job
     // actually running — not a race against the spawn.
-    await until(() =>
-      fs.existsSync(log) && /^plot-deliver:/.test(fs.readFileSync(log, 'utf8')) ? true : null,
+    await until(
+      () => (fs.existsSync(log) && /^plot-deliver:/.test(fs.readFileSync(log, 'utf8')) ? true : null),
+      `the first release of \`ship-the-widget\` wrote no line to ${log}`,
     );
+    const running = JSON.parse((await request(server.port, { path: '/api/release/ship-the-widget' })).body);
+    assert.equal(running.state, 'running', JSON.stringify(running));
     const beforeSecond = fs.readFileSync(log, 'utf8');
 
     const second = await release(server.port, { slug: 'ship-the-widget', version: '1.2.3' });
@@ -294,11 +311,7 @@ describe('POST /api/release: a second call for a running slug is refused, per sl
 
     // Let the first job finish, then read its outcome back.
     stub.release();
-    const status = await until(async () => {
-      const r = await request(server.port, { path: '/api/release/ship-the-widget' });
-      const body = JSON.parse(r.body);
-      return body.state !== 'unknown' && body.state !== 'running' ? body : null;
-    });
+    const status = await settled(server.port, 'ship-the-widget');
     assert.equal(status.state, 'done', JSON.stringify(status));
   });
 
@@ -311,13 +324,64 @@ describe('POST /api/release: a second call for a running slug is refused, per sl
     assert.equal(first.status, 202, first.body);
 
     const log = path.join(tmp, '.worktrees', 'plot-release-ship-the-gadget.log');
-    await until(() =>
-      fs.existsSync(log) && /^plot-deliver:/.test(fs.readFileSync(log, 'utf8')) ? true : null,
+    await until(
+      () => (fs.existsSync(log) && /^plot-deliver:/.test(fs.readFileSync(log, 'utf8')) ? true : null),
+      `the release of \`ship-the-gadget\` wrote no line to ${log}`,
     );
 
     const second = await release(server.port, { slug: 'ship-the-widget', version: '1.2.3' });
     assert.equal(second.status, 202, second.body);
+    const both = await Promise.all(
+      ['ship-the-gadget', 'ship-the-widget'].map(async (slug) =>
+        JSON.parse((await request(server.port, { path: `/api/release/${slug}` })).body).state),
+    );
+    assert.deepEqual(both, ['running', 'running']);
 
     stub.release();
+    await settled(server.port, 'ship-the-gadget');
+    await settled(server.port, 'ship-the-widget');
+  });
+});
+
+describe('POST /api/release: a board that stopped mid-release frees the slug', () => {
+  let tmp, server, stub;
+
+  before(async () => {
+    tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
+    stub = makeBlockingDeliverStub();
+    stub.release();
+    server = await startServer(tmp, { PLOT_SCRIPTS_DIR: stub.dir });
+  });
+
+  after(() => {
+    server?.kill();
+    stub?.cleanup();
+    if (tmp) rmTree(tmp);
+  });
+
+  it('reads unknown where no release was ever asked for', async () => {
+    const r = await request(server.port, { path: '/api/release/ship-the-widget' });
+    assert.equal(JSON.parse(r.body).state, 'unknown', r.body);
+  });
+
+  it('reads a dead board\'s running marker as failed, and a new POST answers 202', async () => {
+    const dir = path.join(tmp, '.worktrees');
+    fs.mkdirSync(dir, { recursive: true });
+    const log = path.join(dir, 'plot-release-ship-the-widget.log');
+    // A board that restarted mid-release: its marker names a pid that is not
+    // alive (2^22 + 1 exceeds the pid range on macOS and Linux defaults) and a
+    // start time no process has, and nothing recorded an exit code.
+    fs.writeFileSync(log, 'plot-deliver: --release 1.2.3 ship-the-widget\n', 'utf8');
+    fs.writeFileSync(path.join(dir, 'plot-release-ship-the-widget.state'), 'running 4194305 1', 'utf8');
+
+    const read = JSON.parse((await request(server.port, { path: '/api/release/ship-the-widget' })).body);
+    assert.equal(read.state, 'failed', JSON.stringify(read));
+    assert.match(read.message, /stopped without recording an exit code/);
+    assert.match(read.message, /plot-release-ship-the-widget\.log/);
+
+    const res = await release(server.port, { slug: 'ship-the-widget', version: '1.2.3' });
+    assert.equal(res.status, 202, res.body);
+    const status = await settled(server.port, 'ship-the-widget');
+    assert.equal(status.state, 'done', JSON.stringify(status));
   });
 });
