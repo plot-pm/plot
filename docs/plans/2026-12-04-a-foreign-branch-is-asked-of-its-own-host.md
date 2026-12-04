@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
 - **Started:** 2026-12-04, Jan Wloka, `bug/delivery-asks-the-foreign-reference-first`
 - **Started:** 2026-12-04, Jan Wloka, `docs/a-bare-foreign-branch-is-asked-here`
+- **Started:** 2026-12-04, Jan Wloka, `bug/a-quoted-reference-places-no-branch`
 
 ## Changelog
 
