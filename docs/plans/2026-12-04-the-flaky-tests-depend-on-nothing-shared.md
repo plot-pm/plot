@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
-- **Issue:** #3739
+- **Issue:** #3739, #3899
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
@@ -75,6 +75,10 @@ None of the four failed in a first attempt after 2026-11-23. Four other re-runs 
 ### Dispatch hop
 
 - `bug/the-gone-line-hop-test-names-what-it-saw` — diagnostic: every assertion of the gone-line hop test reports the wrapper log, both findings files and the manifest's worktree at SIGTERM, and the slice fixes the race where that detail names it <!-- tests: the test still passes; a forced failure (manifest left on the launch desk) prints all four readings; 20 consecutive runs of the test pass -->
+
+### Cleanup races
+
+- `bug/a-test-waits-for-its-children-before-cleanup` — `verify-keeps-the-release-checklist.test.ts` and `test/reconcile/pushmain.test.mjs` (the PLOT_PUSH_LOCK_WAIT holder test) wait for every child process they start, or kill it and wait for its exit, before they remove the directories it writes to <!-- tests: each file passes 50 consecutive runs under owned-run.sh with no entry left in TMPDIR and no ENOTEMPTY; the holder test asserts the holder process has exited before rmSync -->
 
 ## Notes
 
