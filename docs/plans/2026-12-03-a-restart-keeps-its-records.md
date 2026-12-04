@@ -51,7 +51,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Stop record
 
-- `bug/a-second-stop-keeps-the-stopped-list` — `record` merges the new branches into the existing stopped-branches record and writes nothing for an empty list <!-- tests: unit tests that fail before the fix: a second record with no branches leaves the first list; a second record with a new branch holds both; a branch in both keeps the newer desk path; a contract test runs plot-fleetctl.sh --stop twice and --start reads the first list -->
+- `bug/a-second-stop-keeps-the-stopped-list` — `record` merges the new branches into the existing stopped-branches record and writes nothing for an empty list <!-- tests: unit tests that fail before the fix: a second record with no branches leaves the first list; a second record with a new branch holds both; a branch in both keeps the newer desk path; a contract test runs plot-fleetctl.sh --stop twice and --start reads the first list --> → #3869
 
 ### Blocked marker
 
