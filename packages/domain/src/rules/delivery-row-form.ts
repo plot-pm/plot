@@ -19,6 +19,7 @@ import { FIXER_ATTEMPTS_BUDGET } from './fixer-attempts.js';
 import { TICKETS_ANCHOR } from './tickets-section.js';
 import { NO_SPRINT_WORD } from './sprint-selection.js';
 import { pill, type StatusPill } from './status-pill.js';
+import { conflictActionOf, type ConflictAction } from './conflict-action.js';
 
 /** The seven columns of a Delivery row, in the order they render. */
 export const ROW_COLUMNS = ['kind', 'item', 'where', 'status', 'by', 'age', 'do'] as const;
@@ -150,6 +151,8 @@ export interface ItemRowFacts {
   claim?: { elsewhere: boolean };
   /** The release PR whose person hold holds this item's open PR into the default branch; absent where no hold holds it. */
   releaseWaiting?: number;
+  /** What the fleet does about the item's merge conflict, as `conflictActionOf` answered; absent where nobody read it. */
+  conflictAction?: ConflictAction;
 }
 
 /** One agent acting on an item, as its By cell names it. */
@@ -287,6 +290,10 @@ export interface ReasonDo {
 const slicesWait = ({ slices }: ConsequenceFacts): string =>
   slices === undefined ? 'the slices wait' : slices === 1 ? '1 slice waits' : `${slices} slices wait`;
 const fixed = (text: string) => (): string => text;
+
+/** The conflict action of an item, or the unread answer where the facts carry none. */
+const conflictDoes = (facts: ItemRowFacts): string =>
+  (facts.conflictAction ?? conflictActionOf({ fixer: 'unread', fleet: 'unread', liveWorker: false })).does;
 
 /**
  * The verb, action, tone and consequence of every You reason. `release-approval` reaches no row,
@@ -558,9 +565,11 @@ export const itemRowCells = (placement: ItemPlacement, facts: ItemRowFacts): Row
   })();
   const byAllowed = shape !== 'slice-queued' && shape !== 'branch-loose-end';
   const by = byAllowed ? byAgents(placement.agents, shape === 'plan-input' || shape === 'plan-testing' ? facts.person : undefined) : null;
-  const doCell = you && placement.section === 'you'
-    ? link(`${REASON_DO[placement.reason].verb} ›`, { to: 'action', action: REASON_DO[placement.reason].action, id: placement.id })
-    : null;
+  const doCell = !you || placement.section !== 'you'
+    ? null
+    : placement.reason === 'merge-conflict'
+      ? { value: conflictDoes(facts), links: [] }
+      : link(`${REASON_DO[placement.reason].verb} ›`, { to: 'action', action: REASON_DO[placement.reason].action, id: placement.id });
   return {
     kind: link(shape === 'pr-no-plan' ? 'PR' : placement.kind),
     item: itemCell,
@@ -937,6 +946,7 @@ const consequenceCell = (values: readonly (string | null)[]): Cell | null => {
 /**
  * The cells of a You row in `YOU_COLUMNS`: the reason's verb, the item's tuple, the consequence and the `⋯`.
  * The verb and the `⋯` both link to the row's menu, so the verb opens the same choice and runs nothing.
+ * A `merge-conflict` row's verb is what the fleet does about the conflict (`facts.conflictAction`), never `Resolve`.
  *
  * @param placement - what `placeDelivery` returned for the item.
  * @param facts - the names and numbers the links point at; `slices` counts the plan's slices.
@@ -955,7 +965,7 @@ export const youRowCells = (
   const age = facts.ageMinutes === undefined ? null : ageValue(facts.ageMinutes);
   const menu: LinkTarget = { to: 'menu', id: placement.id };
   return {
-    verb: { value: how.verb, links: [menu] },
+    verb: { value: placement.reason === 'merge-conflict' ? conflictDoes(facts) : how.verb, links: [menu] },
     object: row.item,
     consequence: consequenceCell([how.consequence(facts), age, sprint]),
     menu: { value: '⋯', links: [menu] },

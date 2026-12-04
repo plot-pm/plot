@@ -258,8 +258,9 @@ describe('one grid renders a plan row, a branch row and a ticket row', () => {
         .filter({ has: page.locator('[data-branch="feature/conflicted"]') });
       await branch.waitFor({ timeout: 10_000 });
       // THE CONFLICT IS ON THE ROW, in a word: a conflicting branch is a You
-      // row, and its verb `Resolve` leads it in the kind slot.
-      expect(await branch.locator('[data-you-verb]').innerText()).toBe('Resolve ›');
+      // row, and what the fleet does about it leads it in the kind slot. The
+      // board reads no fixer step here, so the verb says so rather than `Resolve`.
+      expect(await branch.locator('[data-you-verb]').innerText()).toBe('fixer not read ›');
       // AND THE ROW LEADS WITH THE BRANCH — which is where the reader must go.
       // The pairing: a row that says `conflicts` while leading with the PR
       // sends them to a page that cannot fix it.

@@ -30,6 +30,7 @@ import { StartWorkButton } from '../../components/StartWorkButton.js';
 import { ACTING_CLASS, ActingSpinner } from '../../components/ui/ActingSpinner.js';
 import { WriteBriefButton } from '../../components/WriteBriefButton.js';
 import { offersChangedFiles } from './stuck.js';
+import { rowConflictAction } from './delivery-row-facts.js';
 import { isStartable, needsBrief } from './row-identity.js';
 import { WorkerLogModal } from '../../components/WorkerLogModal.js';
 import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type RowMenuView, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.js';
@@ -614,7 +615,7 @@ export function RowActions({
   const hasChangedFiles = offersChangedFiles(row.stuck);
   const facts: BranchMenuFacts = {
     kind: 'branch', branch: row.branch, card, openUrl, openLabel: openLabel(row), releaseClaim: hasReleaseClaim,
-    startable: isStartable(row), foreignReason: row.foreignReason ?? null, conflict: row.stuck?.state === 'conflict', needsBrief: needsBrief(row), runUrl,
+    startable: isStartable(row), foreignReason: row.foreignReason ?? null, conflict: row.stuck?.state === 'conflict', conflictAction: rowConflictAction(row), needsBrief: needsBrief(row), runUrl,
     runLabel: runLinkLabel(row), hasLog, hasStatus, changedFiles: hasChangedFiles && row.stuck ? row.stuck.changedPaths.length : null,
     dispatch, implement,
   };
@@ -639,12 +640,8 @@ export function RowActions({
       case 'start-work':
         return card && dispatch ? <StartWorkButton card={card} dispatch={dispatch} pulse={pulse} onStarting={onStarting} /> : null;
       case 'resolve-conflict':
-        // Wrapped so the click marks the request answered whatever the dispatch then does.
-        return card && dispatch ? (
-          <span onClick={onTaken}>
-            <StartWorkButton card={card} dispatch={dispatch} pulse={pulse} onStarting={onStarting} />
-          </span>
-        ) : null;
+        // `rowMenuOf` always disables it with the fleet's answer; nothing here starts a desk.
+        return null;
       case 'write-brief':
         return card && implement ? <WriteBriefButton slug={card.slug} branch={row.branch} implement={implement} onActing={onStarting} /> : null;
       case 'reslice':

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { CardSchema, IssueRowSchema, type DispatchInfo } from '../../src/contract/schema.js';
@@ -92,8 +94,10 @@ describe('each kind lists one fixed item set', () => {
     it(`a ${kind} row with every criterion met lists ${expected.length} items, all enabled`, () => {
       const view = rowMenuOf(on);
       expect(actions(view)).toEqual(expected);
-      expect(itemsOf(view).filter((i) => !i.enabled)).toEqual([]);
-      expect(itemsOf(view).every((i) => i.reason === null)).toBe(true);
+      // `resolve-conflict` is never enabled: it names what the fleet does about the conflict.
+      const acting = itemsOf(view).filter((i) => i.action !== 'resolve-conflict');
+      expect(acting.filter((i) => !i.enabled)).toEqual([]);
+      expect(acting.every((i) => i.reason === null)).toBe(true);
     });
 
     it(`a ${kind} row with no criterion met lists the same ${expected.length} items, each disabled with a reason`, () => {
@@ -175,6 +179,19 @@ describe('the branch row\'s items', () => {
   it('resolve-conflict and write-brief refuse a branch that does not need them', () => {
     expect(find(rowMenuOf({ ...branchOn, conflict: false }), 'resolve-conflict')).toMatchObject({ enabled: false, reason: 'the branch has no merge conflict' });
     expect(find(rowMenuOf({ ...branchOn, needsBrief: false }), 'write-brief')).toMatchObject({ enabled: false, reason: 'the branch needs no brief' });
+  });
+
+  it('resolve-conflict is disabled with what the fleet does, and never starts a desk', () => {
+    const fixer = { does: 'fixer running', reason: 'a fleet fixer merges the default branch in now' };
+    expect(find(rowMenuOf({ ...branchOn, conflictAction: fixer }), 'resolve-conflict')).toMatchObject({ enabled: false, reason: fixer.reason });
+    expect(find(rowMenuOf({ ...sliceOn, branch: { ...branchPart, conflictAction: fixer } }), 'resolve-conflict')).toMatchObject({ enabled: false, reason: fixer.reason });
+    // ABSENT IS NOT FALSE: no reading names the unread fixer, never a binding or a start.
+    expect(find(rowMenuOf(branchOn), 'resolve-conflict')).toMatchObject({ enabled: false, reason: "the board has not read the fixer's verdict for this PR" });
+    // A disabled item renders as text with its reason and no control; the render case holds no `StartWorkButton` either.
+    const source = readFileSync(fileURLToPath(new URL('../../src/app/lib/agent-rows/menus.tsx', import.meta.url)), 'utf8');
+    const resolveCase = source.slice(source.indexOf("case 'resolve-conflict':"), source.indexOf("case 'write-brief':"));
+    expect(resolveCase).toMatch(/return null;/);
+    expect(resolveCase).not.toMatch(/<StartWorkButton/);
   });
 
   it('the reads refuse a row with nothing to read, and the changed-files label counts the files', () => {
