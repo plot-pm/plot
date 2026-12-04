@@ -776,6 +776,17 @@ test('--start runs the restart pass before dispatch, so dispatch counts the rest
 // EXIT CODES ARE ASSERTED EXACTLY, never merely zero/non-zero, for the reason
 // the `--status` cases above give: a caller gates on the number.
 
+/** Where the sandbox's stop marker lives. */
+const stopMarkerOf = (root) => path.join(root, '.plot', 'state', 'fleet-stopped');
+
+/** Arm a sandbox with a stop marker, and answer where it is. */
+const armedStopMarker = (root) => {
+  const marker = stopMarkerOf(root);
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, '');
+  return marker;
+};
+
 /** Arm a sandbox with a start marker, and answer where it is. */
 function armedMarker(root) {
   const marker = path.join(root, '.plot', 'state', 'fleet-start.done');
@@ -824,6 +835,29 @@ test('--stop keeps the marker and exits 1 when the unload is never confirmed', (
     'the pid at the bound is the reading that distinguishes a restart from a stuck teardown');
   assert.equal(fs.existsSync(marker), true,
     'an unconfirmed unload keeps the marker: the run it records is still the live one');
+  assert.equal(fs.existsSync(stopMarkerOf(root)), false,
+    'an unconfirmed unload wrote a stop marker for a supervisor that is still loaded');
+});
+
+test('--status after a confirmed --stop reads stopped, not interrupted', () => {
+  const { root, box, ctl, fleetLabel, guardBin } = sandbox('stopthenstatus');
+  armedMarker(root);
+  const bin = stubUnload(box, { sticky: 1, workdir: root });
+  const env = {
+    HOME: fakeHome(box, { unit: true, label: fleetLabel }),
+    PLOT_FLEET_LABEL: fleetLabel,
+    PATH: withHarness(box, bin, process.env.PATH),
+  };
+  const stop = run(ctl, ['--stop', '--wait', '10'], root, guardBin, env);
+  assert.equal(stop.status, 0, stop.out);
+  assert.equal(fs.existsSync(stopMarkerOf(root)), true, 'a confirmed unload wrote no stop marker');
+  const r = run(ctl, ['--status'], root, guardBin, env);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /^summary:.*supervisor=down install=stopped$/m, r.out);
+  assert.doesNotMatch(r.out, /A --start filled this unit/, 'a deliberate stop still reads as an interrupted start');
+  assert.doesNotMatch(r.out, /launchctl bootstrap|fleetd\.log/, r.out);
+  assert.match(r.out, /\/plot-fleet --stop ended this fleet/, r.out);
+  assert.match(r.out, /start it: \/plot-fleet --start/, r.out);
 });
 
 // ── --dry-run works with --start only; every other mode refuses it ───────────
@@ -1855,6 +1889,18 @@ test('marker: a unit with a marker is INSTALLED', () => {
   assert.equal(installState(root, ctl, fakeHome(box, { unit: true })), 'installed');
 });
 
+test('marker: a unit with a stop marker is STOPPED', () => {
+  const { root, box, ctl } = sandbox('state-stopped');
+  armedStopMarker(root);
+  assert.equal(installState(root, ctl, fakeHome(box, { unit: true })), 'stopped');
+});
+
+test('marker: a LOADED supervisor with a stop marker is running', () => {
+  const { root, box, ctl } = sandbox('state-running-stopmarker');
+  armedStopMarker(root);
+  assert.equal(installState(root, ctl, fakeHome(box, { unit: true }), { loaded: true }), 'running');
+});
+
 test('marker: a LOADED supervisor is running whatever the marker says', () => {
   // LOADED IS TESTED FIRST AND THE MARKER IS NOT CONSULTED. Measured on this
   // machine 2026-09-09: a supervisor loaded at pid 81406 with no marker beside
@@ -2176,10 +2222,11 @@ test('--status exits exactly 1 for every not-loaded state, on any platform', () 
   // rather than from a stub of the function that reports it: no unit at all,
   // a unit launchd was never told about, a unit whose start marker survives,
   // and a machine with no init system on PATH.
-  for (const [state, { unit, marker, kernel }] of Object.entries({
+  for (const [state, { unit, marker, stop, kernel }] of Object.entries({
     'not-installed': { unit: false, marker: false },
     interrupted: { unit: true, marker: false },
     installed: { unit: true, marker: true },
+    stopped: { unit: true, marker: false, stop: true },
     none: { unit: false, marker: false, kernel: 'PlotTestKernel' },
   })) {
     const { root, box, ctl, fleetLabel, guardBin } = sandbox(`exit-${state}`);
@@ -2187,6 +2234,7 @@ test('--status exits exactly 1 for every not-loaded state, on any platform', () 
       fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
       fs.writeFileSync(path.join(root, '.plot', 'state', 'fleet-start.done'), 'ts\n');
     }
+    if (stop) armedStopMarker(root);
     const home = fakeHome(box, { unit, label: fleetLabel });
     const bin = stubPlatform(box, kernel ? { kernel } : {});
     const r = run(ctl, ['--status'], root, guardBin, {
@@ -2539,6 +2587,20 @@ test('--start writes no completion marker when it is interrupted cutting desks',
   assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'fleet-start.done')), false,
     'an interrupted --start left a marker saying it finished');
   assert.notEqual(r.status, 0);
+});
+
+test('--start after --stop removes the stop marker, so an interrupted start reads interrupted', () => {
+  const { root, box, ctl, fleetLabel, guardBin } = sandbox('start-after-stop');
+  armedStopMarker(root);
+  fs.writeFileSync(path.join(root, 'skills', 'plot', 'scripts', 'plot-dispatch.sh'),
+    '#!/usr/bin/env bash\necho "cutting desks" >&2\nexit 1\n');
+  fs.chmodSync(path.join(root, 'skills', 'plot', 'scripts', 'plot-dispatch.sh'), 0o755);
+  const r = run(ctl, ['--start'], root, guardBin, { HOME: fakeHome(box), PLOT_FLEET_LABEL: fleetLabel });
+  assert.notEqual(r.status, 0);
+  assert.equal(fs.existsSync(stopMarkerOf(root)), false, 'a --start left the stop marker in place');
+  const probeHome = fakeHome(path.join(box, 'probe'), { unit: true });
+  assert.equal(installState(root, ctl, probeHome), 'interrupted',
+    'a half-finished start reads as a clean stop');
 });
 
 test('--dry-run reports the state it would act on, and writes nothing', () => {
@@ -3050,7 +3112,9 @@ const startUnderNewDefault = (label, oldWorkdir, opts) =>
 const OLD_BOOTOUT = `bootout gui/${process.getuid()}/com.plot-pm.registryd`;
 
 test('migration: an old-label unit serving this checkout is booted out and removed', () => {
-  const { r, calls, oldPlist } = startUnderNewDefault('migrate-this', (s) => s.root, { unloads: true });
+  const armed = (s) => { armedStopMarker(s.root); return s.root; };
+  const { r, calls, oldPlist, root } = startUnderNewDefault('migrate-this', armed, { unloads: true });
+  assert.equal(fs.existsSync(stopMarkerOf(root)), false, 'a stop marker outlived the migrating --start');
   assert.match(r.out, /unloading the old label 'com.plot-pm.registryd' — it serves this repository/, r.out);
   assert.match(r.out, /^  unloaded and removed$/m, r.out);
   assert.ok(calls.includes(OLD_BOOTOUT), `no bootout of the old label was recorded:\n${calls.join('\n')}`);
@@ -3106,7 +3170,9 @@ test('old label: --status leaves an old-label supervisor of another checkout out
 });
 
 test('old label: --stop unloads it, confirmed, and removes its plist', () => {
-  const { r, calls, oldPlist } = underNewDefault('old-stop', (s) => s.root, ['--stop', '--wait', '60'], { unloads: true });
+  const armed = (s) => { armedStopMarker(s.root); return s.root; };
+  const { r, calls, oldPlist, root } = underNewDefault('old-stop', armed, ['--stop', '--wait', '60'], { unloads: true });
+  assert.equal(fs.existsSync(stopMarkerOf(root)), true, "the old label's retirement removed the stop marker");
   assert.equal(r.status, 0, r.out);
   assert.ok(calls.includes(OLD_BOOTOUT), calls.join('\n'));
   assert.match(r.out, /unloading the old label 'com\.plot-pm\.registryd'/, r.out);

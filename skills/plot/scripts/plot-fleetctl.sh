@@ -503,6 +503,12 @@ tick_age_seconds() {
 # that its fleet was started.
 start_marker() { printf '%s' "$repo_root/.plot/state/fleet-start.done"; }
 
+# THE STOP MARKER — did a person end the fleet with `--stop`? `--stop` writes it
+# only after a confirmed unload, and `--start` removes it before it works, so a
+# crash or an interrupted start never leaves one. Machine-local for the reason
+# above.
+stop_marker() { printf '%s' "$repo_root/.plot/state/fleet-stopped"; }
+
 # Where the unit for this label WOULD live, per platform. Read rather than
 # written: `--status` asks whether a file is there and must install nothing.
 unit_target() {
@@ -524,9 +530,8 @@ read_cmd() {
 # Runs the command every 0.5 s while it succeeds, bounded by `--wait`. Returns
 # 0 once it fails and 1 while it still succeeds at the bound.
 poll_while() {
-  local started
-  started=$(date +%s)
-  while [ $(( $(date +%s) - started )) -lt "$wait_bound" ]; do "$@" || return 0; sleep 0.5; done
+  local started=$SECONDS
+  while [ $(( SECONDS - started )) -lt "$wait_bound" ]; do "$@" || return 0; sleep 0.5; done
   return 1
 }
 
@@ -590,7 +595,7 @@ old_label_action() {
   local rule="$script_dir/board/plot-old-label.mjs" verb="$1" root="${2:-$repo_root}"
   supervisor_loaded || return 0
   supervisor_checkout "$root" | node "$rule" "$verb" "$LABEL" "$(platform)" "$(read_cmd)" "$root" && return 0
-  [ -f "$rule" ] || { broken_install "no old-label rule at $rule"; return 1; }
+  [ -f "$rule" ] || broken_install "no old-label rule at $rule" || return
   broken_install "the old-label rule at $rule gave no answer" "  node on PATH: $(command -v node || echo none)\n"
 }
 
@@ -624,6 +629,8 @@ retire_old_label() {
   [ "$dry_run" = 0 ] || { echo "would migrate the old label '$LABEL' — it serves this repository: unload it, then remove its unit file"; return 0; }
   echo "plot-fleetctl: unloading the old label '$LABEL' — it serves this repository"
   unload_supervisor || { printf "plot-fleetctl: '%s' did NOT unload within %ss (the unload exited %s) — it is still loaded\n  Its unit file is kept, so two supervisors would serve one estate. Read it: %s\n" "$LABEL" "$wait_bound" "$unload_rc" "$(read_cmd)" >&2; return 1; }
+  # THE STOP MARKER STAYS: `--stop` writes it for this label's unload before it
+  # reaches this migration, and `--start` removes it itself.
   rm -f "$(unit_target)" "$(start_marker)"
   [ "$(platform)" != systemd ] || systemctl --user daemon-reload 2>/dev/null
   echo "  unloaded and removed"
@@ -634,11 +641,16 @@ retire_old_label() {
 # ran `--start` has no marker either; the marker ALONE cannot tell that machine
 # from an interrupted one. The unit file separates them:
 #
-#   unit file   marker    state
-#   absent      absent    not-installed   → /plot-fleet --start
-#   present     absent    interrupted     → one launchctl bootstrap
-#   present     present   installed
-#   loaded      —         running
+#   unit file   start marker   stop marker   state
+#   absent      —              —             not-installed   → /plot-fleet --start
+#   present     absent         absent        interrupted     → one launchctl bootstrap
+#   present     present        absent        installed
+#   present     absent         present       stopped         → /plot-fleet --start
+#   loaded      —              —             running
+#
+# The stop marker is read before the start marker. The two never coexist:
+# `--stop` removes the start marker where it writes the stop marker, and
+# `--start` removes both before it works.
 #
 # LOADED IS TESTED FIRST and the marker is not consulted for it. A fleet that is
 # running is running whatever the last run recorded — this machine's own
@@ -681,11 +693,12 @@ fleet_install_state() {
     echo "loaded-not-running"
     return
   fi
-  local unit
+  local unit word=interrupted
   unit=$(unit_target)
   if [ -n "$unit" ] && [ -f "$unit" ]; then
-    [ -f "$(start_marker)" ] && { echo installed; return; }
-    echo interrupted
+    [ -f "$(start_marker)" ] && word=installed
+    [ -f "$(stop_marker)" ] && word=stopped
+    echo "$word"
     return
   fi
   echo not-installed
@@ -896,6 +909,9 @@ if [ "$mode" = "status" ]; then
       installed)
         printf 'supervisor: STOPPED (%s) — a --start finished here and the supervisor is gone since\n  Nothing unloaded it: --stop clears this marker only after a clean unload.\n  So it died on its own — a crash, a logout, or an OS update.\n  Read why before restarting: .plot/logs/fleetd.log (startup and crash output: fleetd.err, or the journal under systemd)\n  then start it: /plot-fleet --start\n' "$LABEL"
         ;;
+      stopped)
+        printf 'supervisor: stopped (%s) — /plot-fleet --stop ended this fleet\n  start it: /plot-fleet --start\n' "$LABEL"
+        ;;
       *)
         printf 'supervisor: not installed (%s) — no unit on this machine\n  start it: /plot-fleet --start\n' "$LABEL"
         ;;
@@ -1000,7 +1016,7 @@ fi
 # --once: the gate
 # ---------------------------------------------------------------------------
 if [ "$mode" = "once" ]; then
-  [ -f "$fleetd" ] || { broken_install "no supervisor artifact at $fleetd"; exit 1; }
+  [ -f "$fleetd" ] || broken_install "no supervisor artifact at $fleetd" || exit 1
   exec node "$fleetd" --once
 fi
 
@@ -1009,7 +1025,7 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # REFUSAL 1 — nothing to start.
-  [ -f "$fleetd" ] || { broken_install "no supervisor artifact at $fleetd" '  The unit would name a file that does not exist.\n'; exit 1; }
+  [ -f "$fleetd" ] || broken_install "no supervisor artifact at $fleetd" '  The unit would name a file that does not exist.\n' || exit 1
 
   # REFUSAL 2 — the wrong node. The unit bakes this path in permanently.
   node_bin=$(command -v node) || {
@@ -1150,10 +1166,10 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
 
   # THE MARKER IS CLEARED BEFORE THE WORK, NOT AFTER IT. It records that a run
   # FINISHED, so one left over from a previous run would survive this run's
-  # interruption and report the very state this exists to catch. Between here
-  # and the write at the end, every reading is `interrupted` — which is the
-  # truth for exactly that window.
-  rm -f "$(start_marker)"
+  # interruption and report the very state this exists to catch. The stop
+  # marker goes with it. Between here and the write at the end, every reading
+  # is `interrupted` — which is the truth for exactly that window.
+  rm -f "$(start_marker)" "$(stop_marker)"
 
   case "$plat" in
     launchd)
@@ -1412,8 +1428,10 @@ EOF
       # It records that a `--start` finished; a deliberate stop ends the run it
       # described, so leaving it would report `installed` over a fleet somebody
       # chose to end. A unit that did NOT unload keeps its marker, because the
-      # run it recorded is still the live one.
+      # run it recorded is still the live one. The stop marker records the
+      # deliberate stop, so `--status` reads `stopped` rather than `interrupted`.
       rm -f "$(start_marker)"
+      touch "$(stop_marker)"
     else
       # REPORTED, NEVER KILLED. `plot-boardctl.sh --stop` escalates to
       # `kill -KILL` at `:528`; this deliberately does not. Ending a wedged
