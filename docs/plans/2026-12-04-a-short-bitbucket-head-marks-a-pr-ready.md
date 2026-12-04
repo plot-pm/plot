@@ -42,7 +42,7 @@ None.
 
 ### Ready on a short head
 
-- `bug/a-short-bitbucket-head-marks-a-pr-ready` — `markReadyDecision` compares the PR head with the last push through `sameCommit` <!-- tests: mark-ready.test.ts cases that fail before the fix: a 12-character head that prefixes the 40-character push answers true; a 12-character head that is not a prefix answers false; a 6-character head answers false -->
+- `bug/a-short-bitbucket-head-marks-a-pr-ready` — `markReadyDecision` compares the PR head with the last push through `sameCommit` <!-- tests: mark-ready.test.ts cases that fail before the fix: a 12-character head that prefixes the 40-character push answers true; a 12-character head that is not a prefix answers false; a 6-character head answers false --> → #3883
 
 ## Notes
 
