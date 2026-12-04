@@ -9,7 +9,7 @@ import { z } from 'zod';
  * unparseable by construction, which is the fallback the store is required to
  * take.
  */
-export const PR_INDEX_VERSION = 8;
+export const PR_INDEX_VERSION = 9;
 
 /**
  * One PR as the store holds it — exactly what the host answered, and nothing

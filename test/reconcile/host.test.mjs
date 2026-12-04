@@ -8935,7 +8935,8 @@ test('host: the sweep emits every --rich field the arm promises', () => {
   // THE PLAN'S DECISIVE RISK, resolved in its favour by the adapter lens and
   // pinned here: the REST envelope must supply what `--rich` emits, or the
   // slice scopes down and says which field it dropped. Nothing was dropped.
-  const bb = makeSweepBbStub({ prs: { '%22%29%20AND%20source.branch.name=%22a': [restPr(11, 'a')] } });
+  const pr = { ...restPr(11, 'a'), destination: { branch: { name: 'main' } } };
+  const bb = makeSweepBbStub({ prs: { '%22%29%20AND%20source.branch.name=%22a': [pr] } });
   const res = spawnSync('bash', [adapter, 'pr-list', '--state', 'merged', '--limit', '1000', '--rich',
     '--branch', 'a'], {
     encoding: 'utf8',
@@ -8944,9 +8945,10 @@ test('host: the sweep emits every --rich field the arm promises', () => {
   assert.equal(res.status, 0, res.stderr);
   const row = JSON.parse(res.stdout.trim());
   assert.deepEqual(Object.keys(row).sort(),
-    ['checks', 'draft', 'failing_checks', 'head', 'headSha', 'mergeable', 'mergedAt', 'number', 'review',
+    ['base', 'checks', 'draft', 'failing_checks', 'head', 'headSha', 'mergeable', 'mergedAt', 'number', 'review',
       'state', 'title', 'updatedAt', 'url', 'author'].sort(),
     'the field set is exactly what the listing arm emits');
+  assert.equal(row.base, 'main', 'the base is the destination branch, as a GitHub row carries it');
   assert.equal(row.author, 'pexample', 'the author is the nickname, never the display name');
   assert.equal(row.url, 'https://bitbucket.org/x/11', 'url comes from .links.html.href');
   // THE HOST'S STAMP UNDER THE ADAPTER'S NAME. Bitbucket says `updated_on` and

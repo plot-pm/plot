@@ -2209,11 +2209,10 @@ bb_fold_mergeable() {
 }
 
 # `pr-list --rich`'s per-line fold. $1 = the repo slug (see `bb_fold_mergeable`),
-# threaded onto every row. Each row carries a `base` key only for
-# `bb_fold_mergeable`, and this removes it again; an OPEN row whose reading is
-# `unknown` gains `mergeableReason`. The loop runs in one shell, so
-# `BB_FETCHED` holds across its rows.
-bb_fold_mergeable_stream() { local wantrepo="${1:-}" line; while IFS= read -r line; do [ -z "$line" ] || bb_fold_mergeable "$line" "$wantrepo"; done | jq -c 'del(.base)'; }
+# threaded onto every row. Each row keeps its `base`, as a GitHub row does; an
+# OPEN row whose reading is `unknown` gains `mergeableReason`. The loop runs in
+# one shell, so `BB_FETCHED` holds across its rows.
+bb_fold_mergeable_stream() { local wantrepo="${1:-}" line; while IFS= read -r line; do [ -z "$line" ] || bb_fold_mergeable "$line" "$wantrepo"; done; }
 
 # Prints the `pr-state` row of the Bitbucket PR payload $1 (`null` for no PR).
 #

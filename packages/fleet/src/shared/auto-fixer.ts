@@ -394,6 +394,22 @@ export interface HeadOwnerPorts {
 }
 
 /**
+ * Wraps a registry so that every `declared` call of one pass shares the first
+ * call's answer.
+ *
+ * `manifestDir` runs `plot-config.sh` on each `declared` call, so an unwrapped
+ * registry costs five processes per in-scope PR row. The fixer and review
+ * passes wrap it once per pass and read the manifests once.
+ *
+ * @param agents - the registry the owner reading asks.
+ * @returns the same port, asking `declared` at most once.
+ */
+export const declaredOnce = (agents: Pick<Agents, 'declared'>): Pick<Agents, 'declared'> => {
+  let asked: ReturnType<Agents['declared']> | undefined;
+  return { declared: () => (asked ??= agents.declared()) };
+};
+
+/**
  * Reads who owns a PR's head branch, for the fixer and review passes.
  *
  * Asks the worktree listing for the head branch, the registry's manifests, and
@@ -460,6 +476,7 @@ export const fixerTick = async (
   logged: Set<string> = new Set(),
 ): Promise<FixerTickResult[]> => {
   const results: FixerTickResult[] = [];
+  const agents = declaredOnce(world.agents(opts));
   for (const row of rows) {
     let attempts = await readAttempts(world, opts, row.number);
     const ended = endedFixerAttempts(attempts, world.pidCheck);
@@ -475,7 +492,7 @@ export const fixerTick = async (
     }
 
     const { owner, deskTree } = await readHeadOwner(
-      { trees: world.trees(opts), agents: world.agents(opts), refs: world.refs(opts) },
+      { trees: world.trees(opts), agents, refs: world.refs(opts) },
       row,
       readings.claimStaleMs,
       readings.now,
@@ -852,6 +869,28 @@ const launchFixer = async (
   });
 };
 
+/**
+ * The one `fleetd.log` line for the open rows a pass drops as `base-unread`.
+ *
+ * Counts the rows `fleetScopeRow` answers `base-unread` for: a row with no
+ * `base`, or every row where the default branch's name is unread.
+ *
+ * @param pass - the pass that drops the rows, `review` or `fixer`.
+ * @param rows - the open rows the pass reads.
+ * @param defaultBranchName - the default branch's name; absent where unread.
+ * @returns the line, or `null` where no row is `base-unread`.
+ */
+export const baseUnreadLine = (
+  pass: 'review' | 'fixer',
+  rows: readonly PrIndexRow[],
+  defaultBranchName: string | undefined,
+): string | null => {
+  const count = rows.filter((row) => fleetScopeRow(row, defaultBranchName) === 'base-unread').length;
+  if (count === 0) return null;
+  const what = defaultBranchName === undefined || defaultBranchName === '' ? 'the default branch name is unread' : 'the row carries no base';
+  return `auto-${pass}: ${String(count)} of ${String(rows.length)} open PRs dropped as base-unread (${what}); asking again next pass`;
+};
+
 /** What one fixer pass acts on: the open rows and the readings that do not depend on a row. */
 export interface FixerPassReading {
   readonly rows: readonly PrIndexRow[];
@@ -862,6 +901,7 @@ export interface FixerPassReading {
  * Reads what one fixer pass acts on: the PR index's open rows, the default
  * branch reading, the default branch's name and `Claim stale after`. A failed
  * name read leaves `defaultBranchName` absent, so every row answers `base-unread`.
+ * Logs one {@link baseUnreadLine} where any row answers `base-unread`.
  *
  * @param opts - where the fleet acts.
  * @param now - epoch milliseconds.
@@ -881,6 +921,8 @@ export const readFixerPass = async (opts: ActOptions, now: number): Promise<Fixe
   const defaultBranch: DefaultBranchReading | null = reading.ok ? reading.value : null;
   const name = await refsOf(opts).defaultBranch();
   const claimStaleMs = claimStaleMsOf(await readConfigAsync(opts, 'Claim stale after', '24'));
+  const unread = baseUnreadLine('fixer', rows, name.ok ? name.value : undefined);
+  if (unread !== null) console.log(unread);
   return {
     rows,
     readings: {

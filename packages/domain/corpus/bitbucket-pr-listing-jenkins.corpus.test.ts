@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.js';
 import { hostShell } from '../src/adapters/host/host-shell.js';
 import type { PrListing } from '../src/ports/host.js';
-import { bitbucketReplayClient, startBitbucketReplay, type BitbucketListingFixture } from '../test/fixtures/bitbucket-replay.js';
+import { bitbucketReplayClient, recordedBases, startBitbucketReplay, type BitbucketListingFixture } from '../test/fixtures/bitbucket-replay.js';
 import { compareField, describingAs, type Disagreement } from './compare.js';
 import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from './jenkins-listing-replay.js';
 
@@ -154,6 +154,24 @@ describe('the in-process Bitbucket listing with the Jenkins overlay agrees with 
       });
     }
     expect(found.map(report)).toEqual([]);
+  });
+
+  it('carries the base branch each recorded page names, on both sides', () => {
+    const wrong: string[] = [];
+    let named = 0;
+    for (const { fixture, inProcess, shell } of reads) {
+      const bases = recordedBases(fixture.exchanges);
+      for (const [side, rows] of [['in-process', inProcess.rows], ['shell', shell.rows]] as const) {
+        for (const row of rows) {
+          const base = bases.get(Number(row.number));
+          if (base === undefined) continue;
+          named += 1;
+          if (row.base !== base) wrong.push(`${fixture.name} ${side} #${String(row.number)} base=${JSON.stringify(row.base)} recorded=${base}`);
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
   });
 
   it('returns the same completeness word', () => {

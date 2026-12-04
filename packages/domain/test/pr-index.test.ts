@@ -353,11 +353,16 @@ describe('an unreadable store is nothing to start from', () => {
     // consumer asks the host and the next PR beat writes a v7 store.
     //
     // VERSION 8 ADDS `personComment`; a v7 file fails the same literal parse.
-    expect(PR_INDEX_VERSION).toBe(8);
+    //
+    // VERSION 9 ADDS NO FIELD: Bitbucket rows start to carry `base`. A v8
+    // file, whose Bitbucket rows carry none, fails the literal parse, so the
+    // next PR beat makes a full read instead of waiting 24 h for one.
+    expect(PR_INDEX_VERSION).toBe(9);
+    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 9 }))).not.toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 7 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 5 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 6 }))).toBeNull();
-    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 8 }))).not.toBeNull();
+    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 8 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 4 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 1 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 2 }))).toBeNull();

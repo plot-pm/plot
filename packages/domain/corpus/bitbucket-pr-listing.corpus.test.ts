@@ -12,6 +12,7 @@ import {
   bitbucketReplayClient,
   decoded,
   readBitbucketFixtures,
+  recordedBases,
   startBitbucketReplay,
   type BitbucketListingFixture,
 } from '../test/fixtures/bitbucket-replay.js';
@@ -164,6 +165,25 @@ describe('the in-process Bitbucket PR listing agrees with plot-host.sh pr-list',
       });
     }
     expect(found.map(report)).toEqual([]);
+  });
+
+  it('carries the base branch each recorded page names, on both sides', () => {
+    const wrong: string[] = [];
+    let named = 0;
+    for (const { fixture, inProcess, shell } of reads) {
+      if (fixture.query.rich !== true && fixture.query.richOpen !== true) continue;
+      const bases = recordedBases(fixture.exchanges);
+      for (const [side, rows] of [['in-process', inProcess.rows], ['shell', shell.rows]] as const) {
+        for (const row of rows) {
+          const base = bases.get(Number(row.number));
+          if (base === undefined) continue;
+          named += 1;
+          if (row.base !== base) wrong.push(`${fixture.name} ${side} #${String(row.number)} base=${JSON.stringify(row.base)} recorded=${base}`);
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
   });
 
   it('returns the same completeness word for every state', () => {
