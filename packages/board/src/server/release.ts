@@ -8,7 +8,7 @@ import {
   SLUG_RE,
 } from './dispatch.js';
 import { recordActionReceipt } from './action-receipt.js';
-import { markBoardRun, readRunState, STOPPED_RECORD, writeState } from './board-run.js';
+import { NO_EXIT_RECORD, processStartedAt, readRunState, runMarker, STOPPED_RECORD, writeState } from './board-run.js';
 import { optionalProof, type PasskeyDeps } from './passkey.js';
 
 /**
@@ -90,18 +90,19 @@ function lastLines(text: string, max = 3, maxChars = 400): string {
 /**
  * Read back what an earlier POST started. Never spawns, never blocks.
  *
- * `running` holds only while the board that started the run still holds it. A
- * `running <pid>` state whose board is gone reads `failed`: the board stopped
- * before the command recorded its exit code.
+ * The route marks a run with the release script's own pid and the `detached`
+ * flag, because the script leads its own process group and outlives a board
+ * stop. `running` holds while that pid lives. A gone pid with no exit code
+ * reads `failed`: the script ended while no board observed it.
  */
 export const releaseStatus = (opts: BuildBoardOptions, slug: string): ReleaseStatus => {
   const log = releaseLogPath(opts.repoRoot, slug);
   const { state, recorded } = readRunState(releaseStatePath(opts.repoRoot, slug), log);
   if (state !== 'failed') return { state, message: '', log };
-  if (recorded === STOPPED_RECORD) {
+  if (recorded === NO_EXIT_RECORD || recorded === STOPPED_RECORD) {
     return {
       state: 'failed',
-      message: `the release command stopped without recording an exit code — see ${log}`,
+      message: `the release command ended while no board observed it, so no exit code was recorded — see ${log}`,
       log,
     };
   }
@@ -195,19 +196,14 @@ export async function handleRelease(
   try {
     // Truncated, not appended: this route's log is read back AS the answer,
     // the same choice `approve.ts` makes for the same reason.
-    // Marked BEFORE the 202, so a second POST reads this run as running, and a
-    // board that stops before the command ends leaves a marker that reads
-    // `failed` rather than `running` forever.
     fs.rmSync(statePath, { force: true });
     out = fs.openSync(log, 'w');
-    markBoardRun(statePath, log);
   } catch (err) {
     json(500, { error: `cannot open ${log}: ${err instanceof Error ? err.message : String(err)}` });
     return;
   }
 
   const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
-    // `writeState` records the end and releases the board's hold on the run.
     writeState(statePath, signal ? 1 : code ?? 1);
     if (!signal) return;
     try {
@@ -233,12 +229,27 @@ export async function handleRelease(
   // note in `action-receipt.ts` on why `release` is a distinct action sharing
   // this script.
   recordActionReceipt(opts.repoRoot, 'release', proof.kind === 'verified' ? `${slug} passkey:${proof.credentialId}` : slug);
-  scriptsFor(opts).start(RELEASE_SCRIPT, ['--release', version, slug], {
+  const started = scriptsFor(opts).start(RELEASE_SCRIPT, ['--release', version, slug], {
     log: out,
     onExit,
     onError,
     ...(proof.kind === 'verified' ? { env: { PLOT_UNATTENDED: '0' } } : {}),
   });
+  // THE SCRIPT'S OWN PID, marked `detached`, BEFORE the 202. `start` spawns
+  // the script as the leader of its own process group, so it outlives a board
+  // stop or restart. A marker naming the board would read `failed` while the
+  // script still runs, and let a second release of the slug start beside it.
+  // This marker reads `running` while the script lives and `failed` with no
+  // exit record once it is gone. The board does not hold the marker, so a
+  // board exit writes nothing over it; `onExit` records the code while the
+  // board lives. A failed spawn leaves the marker to `onError`.
+  if (started.started) {
+    try {
+      fs.writeFileSync(statePath, `${runMarker(started.pid, processStartedAt(started.pid) ?? Date.now())} detached`, 'utf8');
+    } catch (err) {
+      console.error(`release could not mark ${statePath}:`, err);
+    }
+  }
   // `detached` WITHOUT `unref` — see `approve.ts` for why both matter and
   // neither substitutes for the other.
   fs.closeSync(out);

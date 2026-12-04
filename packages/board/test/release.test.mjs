@@ -343,45 +343,80 @@ describe('POST /api/release: a second call for a running slug is refused, per sl
   });
 });
 
-describe('POST /api/release: a board that stopped mid-release frees the slug', () => {
-  let tmp, server, stub;
+/** Whether a process with this pid exists. */
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+};
+
+describe('POST /api/release: a release outlives a board stop, and holds its slug until it ends', () => {
+  let tmp, first, second, stub;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
     stub = makeBlockingDeliverStub();
-    stub.release();
-    server = await startServer(tmp, { PLOT_SCRIPTS_DIR: stub.dir });
+    first = await startServer(tmp, { PLOT_SCRIPTS_DIR: stub.dir });
   });
 
-  after(() => {
-    server?.kill();
+  after(async () => {
+    stub?.release();
+    await first?.stop();
+    await second?.stop();
     stub?.cleanup();
     if (tmp) rmTree(tmp);
   });
 
   it('reads unknown where no release was ever asked for', async () => {
-    const r = await request(server.port, { path: '/api/release/ship-the-widget' });
+    const r = await request(first.port, { path: '/api/release/ship-the-widget' });
     assert.equal(JSON.parse(r.body).state, 'unknown', r.body);
   });
 
-  it('reads a dead board\'s running marker as failed, and a new POST answers 202', async () => {
+  it('reads running across a board restart while the script lives, refuses a second POST, and reads failed once the script ends unobserved', async () => {
     const dir = path.join(tmp, '.worktrees');
-    fs.mkdirSync(dir, { recursive: true });
     const log = path.join(dir, 'plot-release-ship-the-widget.log');
-    // A board that restarted mid-release: its marker names a pid that is not
-    // alive (2^22 + 1 exceeds the pid range on macOS and Linux defaults) and a
-    // start time no process has, and nothing recorded an exit code.
-    fs.writeFileSync(log, 'plot-deliver: --release 1.2.3 ship-the-widget\n', 'utf8');
-    fs.writeFileSync(path.join(dir, 'plot-release-ship-the-widget.state'), 'running 4194305 1', 'utf8');
+    const statePath = path.join(dir, 'plot-release-ship-the-widget.state');
 
-    const read = JSON.parse((await request(server.port, { path: '/api/release/ship-the-widget' })).body);
-    assert.equal(read.state, 'failed', JSON.stringify(read));
-    assert.match(read.message, /stopped without recording an exit code/);
-    assert.match(read.message, /plot-release-ship-the-widget\.log/);
-
-    const res = await release(server.port, { slug: 'ship-the-widget', version: '1.2.3' });
+    const res = await release(first.port, { slug: 'ship-the-widget', version: '1.2.3' });
     assert.equal(res.status, 202, res.body);
-    const status = await settled(server.port, 'ship-the-widget');
-    assert.equal(status.state, 'done', JSON.stringify(status));
+    await until(
+      () => (fs.existsSync(log) && /^plot-deliver:/.test(fs.readFileSync(log, 'utf8')) ? true : null),
+      `the release of \`ship-the-widget\` wrote no line to ${log}`,
+    );
+    const marker = /^running (\d+) \d+ detached$/.exec(fs.readFileSync(statePath, 'utf8').trim());
+    assert.ok(marker, `the state file must name the script's own pid as detached: ${fs.readFileSync(statePath, 'utf8')}`);
+    const scriptPid = Number(marker[1]);
+    assert.notEqual(scriptPid, first.pid);
+
+    // Stop the board ALONE, the way a restart does; the script leads its own group.
+    process.kill(first.pid, 'SIGTERM');
+    await until(() => (alive(first.pid) ? null : true), `the board ${first.pid} did not exit`);
+    assert.ok(alive(scriptPid), 'the release script must outlive the board');
+    assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /the board exited/);
+
+    second = await startServer(tmp, { PLOT_SCRIPTS_DIR: stub.dir });
+    const read = JSON.parse((await request(second.port, { path: '/api/release/ship-the-widget' })).body);
+    assert.equal(read.state, 'running', JSON.stringify(read));
+    const beforeSecond = fs.readFileSync(log, 'utf8');
+    const refused = await release(second.port, { slug: 'ship-the-widget', version: '1.2.3' });
+    assert.equal(refused.status, 409, refused.body);
+    assert.equal(JSON.parse(refused.body).reason, 'already-running');
+    assert.equal(fs.readFileSync(log, 'utf8'), beforeSecond, 'a refused POST must leave the running release\'s log untouched');
+
+    stub.release();
+    const status = await settled(second.port, 'ship-the-widget');
+    assert.equal(status.state, 'failed', JSON.stringify(status));
+    assert.match(status.message, /no exit code was recorded/);
+    assert.match(status.message, /plot-release-ship-the-widget\.log/);
+
+    stub.block();
+    const again = await release(second.port, { slug: 'ship-the-widget', version: '1.2.3' });
+    assert.equal(again.status, 202, again.body);
+    stub.release();
+    const done = await settled(second.port, 'ship-the-widget');
+    assert.equal(done.state, 'done', JSON.stringify(done));
   });
 });
