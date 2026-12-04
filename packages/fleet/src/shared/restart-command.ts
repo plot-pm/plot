@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { branchFromPulse, pulseBranchReading, type Caller, type ContinueRefusal, type FleetReading } from '@plot-pm/domain';
-import { hostShell, processesFiles } from '@plot-pm/domain/adapters';
+import { hostShell, prIndexFile, processesFiles } from '@plot-pm/domain/adapters';
+import { indexMergedPr } from '@plot-pm/domain/rules/known-pr';
 import type { ProcessReading } from '@plot-pm/domain/ports/processes';
 import { isOpenDraft, restartWorker, type BranchPrReading } from '@plot-pm/domain/workflows/dispatch-verbs';
 import { deskManifestFor } from './manifest-stamp.js';
@@ -14,6 +15,7 @@ import {
 } from './continuation.js';
 import type { DeskMonitors } from '@plot-pm/domain';
 import { deskFromOrigin, type OriginDesk, type OriginDeskInput } from './origin-desk.js';
+import { prIndexRowsOf } from './walk-index.js';
 
 /** The prompt the restarted worker reads in place of a person's answer. */
 export const RESTART_ANSWER =
@@ -34,6 +36,8 @@ export const restartAnswer = (pr: BranchPrReading): string =>
 export interface RestartReaders {
   /** The branch's pull request, or `'unanswerable'` where the host could not say. */
   pr: (branch: string) => Promise<BranchPrReading>;
+  /** The PR the index settles the branch as merged by; `null` where the index does not say. */
+  merged: (branch: string) => Promise<number | null>;
   /** The desk's worker, or `null` where the process table could not be read. */
   worker: (worktree: string, hasPr: boolean) => Promise<ProcessReading | null>;
 }
@@ -73,12 +77,18 @@ export interface RestartBranchInput {
  * call that was MADE and failed — `unanswerable`, never silently `false`.
  *
  * @param opts - the repository and its scripts directory.
+ * The merged reading reads the PR index's file and makes no host call, so it
+ * is read offline too. A missing, unparseable or other-version store answers
+ * `null`.
+ *
  * @param offline - whether to skip the host call and answer no PR.
  * @returns readers that map a failed or unaskable host to `'unanswerable'`.
  */
 export const adapterReaders = (opts: ContinuationOptions, offline = false): RestartReaders => {
   const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
+  const rows = prIndexRowsOf(hostShell(context), prIndexFile({ cwd: opts.repoRoot }));
   return {
+    merged: async (branch) => indexMergedPr(await rows(), branch),
     pr: async (branch) => {
       if (offline) return { reachedReview: false, draft: false, number: 0, state: '' };
       const asked = await hostShell(context).prState(branch);
@@ -98,6 +108,7 @@ const RESTART_REASONS: Readonly<Partial<Record<string, ContinueRefusal>>> = {
   unattended: 'unattended',
   'pr-unanswerable': 'pr-unanswerable',
   'reached-review': 'reached-review',
+  merged: 'merged',
   'loop-alive': 'loop-alive',
   'worker-alive': 'worker-alive',
   'worker-finished': 'worker-finished',
@@ -126,7 +137,7 @@ const markerFile = (worktree: string): string => {
  * the branch, {@link deskFromOrigin} cuts one at `origin/<branch>` or refuses
  * with the reason `originResume` names, and the new manifest records the
  * slice's base. Then {@link continueOnDesk} holds the desk's continue lock, and under it this
- * reads the pull request, the worker and the live loop, asks `restartWorker`,
+ * reads the PR index's merged reading, the pull request, the worker and the live loop, asks `restartWorker`,
  * and starts a new worker only on its decision.
  *
  * @param input - the repository, the reading and the branch.
@@ -160,16 +171,20 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
   }
   const readers = input.readers ?? adapterReaders(opts, input.offline);
   const restart = async (): Promise<RestartVerdict> => {
+    const indexMerged = await readers.merged(branch);
     const pr = await readers.pr(branch);
     const worker = await readers.worker(worktree, pr.reachedReview === true && !isOpenDraft(pr));
-    if (worker === null) {
+    if (worker === null && indexMerged === null) {
       return { ok: false, status: 409, reason: 'worker-alive', detail: 'the process table could not be read; the worker is not known to be dead' };
     }
     const { loop } = readDeskLoop(worktree, deskManifestFor(opts.repoRoot, worktree, opts));
     const outcome = restartWorker({
       branch,
-      tree: { branch, path: worktree, state: worker.state, pid: worker.pid, blockedMarker: markerFile(worktree), dirty: false },
+      tree: worker === null
+        ? null
+        : { branch, path: worktree, state: worker.state, pid: worker.pid, blockedMarker: markerFile(worktree), dirty: false },
       pr,
+      indexMerged,
       loop,
       caller: input.caller,
     });

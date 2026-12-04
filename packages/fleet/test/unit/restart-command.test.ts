@@ -19,6 +19,7 @@ import { removeTree as rmTree } from '../rm-tree.mjs';
 const scriptDir = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const monitors = { stop: () => ({ ok: true }) } as never;
 const deadWorker: RestartReaders = {
+  merged: async () => null,
   pr: async () => ({ reachedReview: false, number: 0, state: '' }),
   worker: async () => ({ state: 'failed', pid: '', exitCode: '143', activity: 'idle' }),
 };
@@ -220,6 +221,7 @@ describe('the restart on a desk', () => {
     const { repo, desk } = fixture('true');
     const seen: boolean[] = [];
     const readers: RestartReaders = {
+      merged: async () => null,
       pr: async () => ({ reachedReview: true, draft: true, number: 3267, state: 'OPEN' }),
       worker: async (_worktree, hasPr) => {
         seen.push(hasPr);
@@ -242,6 +244,7 @@ describe('the restart on a desk', () => {
   it('refuses reached-review for a non-draft open PR', async () => {
     const { repo, desk } = fixture('true');
     const readers: RestartReaders = {
+      merged: async () => null,
       pr: async () => ({ reachedReview: true, draft: false, number: 3267, state: 'OPEN' }),
       worker: async () => ({ state: 'finished', pid: '', exitCode: '0', activity: 'idle' }),
     };
@@ -254,6 +257,34 @@ describe('the restart on a desk', () => {
       monitors,
     });
     expect(out).toMatchObject({ kind: 'refused', reason: 'reached-review' });
+  });
+
+  it('refuses merged, naming the PR, where the index settles the branch as merged, and starts nothing', async () => {
+    const { repo, desk } = fixture('true');
+    const out = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: { ...deadWorker, merged: async () => 77 },
+      monitors,
+    });
+    expect(out).toMatchObject({ kind: 'refused', status: 409, reason: 'merged' });
+    expect(out.kind === 'refused' ? out.detail : '').toContain('PR #77');
+    expect(fs.existsSync(path.join(desk, '.plot-worker.pid'))).toBe(false);
+  });
+
+  it('refuses merged rather than worker-alive where the process table cannot be read', async () => {
+    const { repo, desk } = fixture('true');
+    const out = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: { ...deadWorker, merged: async () => 77, worker: async () => null },
+      monitors,
+    });
+    expect(out).toMatchObject({ kind: 'refused', reason: 'merged' });
   });
 
   it('refuses an unattended caller by name and starts nothing', async () => {

@@ -312,7 +312,7 @@ describe('a Fleet agent row', () => {
   const working: FleetAgentMenuFacts = {
     kind: 'fleet-agent', state: 'waiting', broken: false, branch: 'feature/one', session: 'abc123def456ghi',
     openUrl: 'https://host/pull/7', openLabel: 'Review', planFile: 'docs/plans/menus.md', canOpenPlan: true, canReveal: true,
-    continueWith: ON, restartWith: ON, drop: ON,
+    continueWith: ON, restartWith: ON, drop: ON, mergedPr: null,
   };
   const broken: FleetAgentMenuFacts = { ...working, state: 'failed', broken: true };
 
@@ -348,6 +348,7 @@ describe('a Fleet agent row', () => {
     expect(find(rowMenuOf({ ...working, state: 'running' }), 'restart')).toMatchObject({ enabled: false, reason: 'the worker still runs' });
     expect(find(rowMenuOf({ ...working, state: 'finished' }), 'restart')).toMatchObject({ enabled: false, reason: 'a worker in state finished is not restarted' });
     expect(find(rowMenuOf({ ...working, state: 'ended' }), 'restart')).toMatchObject({ enabled: true, reason: null });
+    expect(find(rowMenuOf({ ...working, state: 'ended', mergedPr: 77 }), 'restart')).toMatchObject({ enabled: false, reason: 'the branch merged as PR #77' });
     expect(find(rowMenuOf({ ...working, state: 'ended', restartWith: undefined }), 'restart'))
       .toMatchObject({ enabled: false, reason: 'this board has not said whether it can restart a worker' });
   });

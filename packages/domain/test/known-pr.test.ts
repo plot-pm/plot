@@ -5,6 +5,7 @@ import {
   VIEWS_PER_PASS,
   blockingBranches,
   indexMergedHeads,
+  indexMergedPr,
   indexOpenHeads,
   indexSettledMergedHeads,
   indexSettledMergedTips,
@@ -12,6 +13,7 @@ import {
   knownPrFor,
   landedSource,
   mergedSetWindowFor,
+  mergedSliceWord,
   viewLanded,
 } from '../src/rules/known-pr.js';
 import type { PlanRecord } from '../src/ports/plan-store.js';
@@ -254,5 +256,31 @@ describe('indexSettledMergedTips and indexSettlesBranch', () => {
     expect(indexSettlesBranch([sha], sha.slice(0, 12).toUpperCase())).toBe(true);
     expect(indexSettlesBranch(['1234567890ab'], sha)).toBe(false);
     expect(indexSettlesBranch(['abc'], sha)).toBe(false);
+  });
+});
+
+describe('indexMergedPr', () => {
+  it('answers the highest merged, non-draft number of a settled branch', () => {
+    const rows = [row(70, 'feature/a', 'MERGED'), row(77, 'feature/a', 'MERGED'), row(80, 'feature/a', 'MERGED', true)];
+    expect(indexMergedPr(rows, 'feature/a')).toBe(77);
+    expect(mergedSliceWord(77)).toBe('merged (PR #77)');
+  });
+
+  it('answers null for a branch with no row, an OPEN row only, or no rows at all', () => {
+    expect(indexMergedPr([row(1, 'feature/b', 'MERGED')], 'feature/a')).toBeNull();
+    expect(indexMergedPr([row(1, 'feature/a', 'OPEN')], 'feature/a')).toBeNull();
+    expect(indexMergedPr([], 'feature/a')).toBeNull();
+  });
+
+  it('answers null for an OPEN row beside an older MERGED row on the same head', () => {
+    expect(indexMergedPr([row(70, 'feature/a', 'MERGED'), row(90, 'feature/a', 'OPEN')], 'feature/a')).toBeNull();
+  });
+
+  it('answers null for a draft MERGED row', () => {
+    expect(indexMergedPr([row(70, 'feature/a', 'MERGED', true)], 'feature/a')).toBeNull();
+  });
+
+  it('answers null for an empty branch name, matching no row whose head the host omitted', () => {
+    expect(indexMergedPr([row(70, '', 'MERGED')], '')).toBeNull();
   });
 });

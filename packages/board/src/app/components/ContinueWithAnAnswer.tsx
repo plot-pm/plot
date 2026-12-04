@@ -64,6 +64,8 @@ export function refusalWord(reason: ContinueRefusal): string {
       return 'This slice has reached its `Slice max spend` limit — raise the limit to continue it.';
     case 'reached-review':
       return 'This branch has a pull request, so its work is in review — review it or reap the worktree once it merges.';
+    case 'merged':
+      return 'This branch merged, so its slice has nothing left to restart — reap the worktree.';
     case 'pr-unanswerable':
       return 'The host could not say whether this branch has a pull request — check the host, then restart again.';
     case 'worker-alive':

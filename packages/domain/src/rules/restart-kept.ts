@@ -8,7 +8,7 @@ export type RestartAnswer =
 export type RestartKept = 'done' | 'kept';
 
 /** The refusals a later restart cannot answer differently: the branch reached review or has nothing left to restart. */
-export const RESTART_FINAL_REFUSALS: readonly string[] = ['worker-finished', 'pr-open', 'reached-review', 'no-work'];
+export const RESTART_FINAL_REFUSALS: readonly string[] = ['worker-finished', 'pr-open', 'reached-review', 'merged', 'no-work'];
 
 /**
  * Classifies one restart answer for the stopped-branches record.

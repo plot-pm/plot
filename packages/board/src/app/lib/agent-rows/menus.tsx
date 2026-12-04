@@ -1126,6 +1126,7 @@ export const fleetAgentMenuFacts = (
   state,
   broken: entry !== null && isBrokenState(entry.state),
   branch: entry?.branch || row?.branch || '',
+  mergedPr: row !== null && row.state === 'merged' && row.pr !== null ? row.pr.number : null,
   session: entry?.session ?? '',
   openUrl: row === null ? '' : openTarget(row),
   openLabel: row === null ? 'Open' : openLabel(row),

@@ -549,6 +549,7 @@ on that judgment.
 
 | measurement | answer |
 |---|---|
+| the PR index holds a settled merged row for the branch | **refuse** `merged` — names the PR; read from the index file with no host call, before the worker reading |
 | an open or merged PR exists | **refuse** — review it, or let `plot-release-refs.sh` release a merged ref |
 | the host cannot be asked, or `--offline` | **refuse** — a deleted ref cannot be re-created |
 | a live process (`running`) | **refuse** — names the pid; `--stop` it first if you mean to |

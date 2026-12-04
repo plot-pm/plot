@@ -60,6 +60,8 @@ export type ContinueRefusal =
   | 'spend-limit'
   /** `restart`: the slice's pull request is open, merged or closed, so the work is in review. */
   | 'reached-review'
+  /** `restart`: the PR index settles the branch as merged, so nothing is left to restart. */
+  | 'merged'
   /** `restart`: the host could not say whether the branch has a pull request. */
   | 'pr-unanswerable'
   /** `restart`: the worker state is `running`. */

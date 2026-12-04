@@ -6,7 +6,7 @@ describe('restartKept', () => {
     expect(restartKept({ kind: 'started' })).toBe('done');
   });
 
-  it.each(['worker-finished', 'pr-open', 'reached-review', 'no-work'])('reads the final refusal %s as done', (reason) => {
+  it.each(['worker-finished', 'pr-open', 'reached-review', 'merged', 'no-work'])('reads the final refusal %s as done', (reason) => {
     expect(restartKept({ kind: 'refused', reason })).toBe('done');
   });
 

@@ -462,6 +462,24 @@ test('--status prints no board state where the bundle is missing', () => {
   }
 });
 
+test('--status prints merged (PR #N) for a dead worker whose branch the PR index settles as merged', () => {
+  const { root, ctl, guardBin } = sandbox('status-merged');
+  const merged = path.join(root, '.worktrees', 'desk-merged');
+  const open = path.join(root, '.worktrees', 'desk-open');
+  git(root, 'worktree', 'add', '-q', '-b', 'desk-merged', merged);
+  git(root, 'worktree', 'add', '-q', '-b', 'desk-open', open);
+  stubDeskStates(root, { 'desk-merged': 'none\tmerged (PR #77)', 'desk-open': 'none' });
+  try {
+    const r = run(ctl, ['--status'], root, guardBin);
+    assert.match(r.out, /^  desk-merged  merged \(PR #77\)  board: none$/m, r.out);
+    assert.match(r.out, /^  desk-open  none  board: none$/m, r.out);
+    assert.doesNotMatch(r.out, /restart/i, r.out);
+  } finally {
+    fs.rmSync(merged, { recursive: true, force: true });
+    fs.rmSync(open, { recursive: true, force: true });
+  }
+});
+
 test('--status names a usage-limit wait only for a numeric reset that lies ahead', () => {
   const { root, ctl, guardBin } = sandbox('status-limited');
   const shapes = [
