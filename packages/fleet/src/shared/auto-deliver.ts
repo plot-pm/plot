@@ -582,13 +582,11 @@ const reportStopped = (opts: ActOptions, slug: string, failure: DeliveryFailure,
  * held plan is a true skip, structurally outside the marks/failures
  * bookkeeping above — it gets no in-flight mark and no failure count, so it
  * never reads as a plan that "failed … consecutive deliveries". Fleetd logs
- * one line naming the plan and the hold reason the first time a pass holds
- * it; `heldLogged` is the caller's record of which slugs it already logged,
- * reused across passes so a held plan is not renamed in the log every tick.
+ * one line naming the plan, the hold reason and what happens next the first
+ * time a pass holds it with that reason; `heldLogged` is the caller's record
+ * of which (slug, hold) pairs it already logged, reused across passes so a
+ * held plan is not renamed in the log every tick.
  *
- * @param opts - where the fleet acts.
- * @param pulse - the pulse the scan just wrote.
- * @param now - epoch milliseconds; the clock of this pass.
  * A candidate with a merged branch whose merge carried no work — only a claim
  * or a `PLOT-BLOCKED*` marker — is held the same way: {@link holdFromClaimOnly}.
  * A branch's answer is read once per `carried` map, whose life is the
@@ -601,7 +599,10 @@ const reportStopped = (opts: ActOptions, slug: string, failure: DeliveryFailure,
  * when such a candidate remains and the key is absent, and the answer is kept
  * in `restriction` for {@link RESTRICTION_MEMO_MS}.
  *
- * @param heldLogged - slugs already logged as held; mutated with any new ones.
+ * @param opts - where the fleet acts.
+ * @param pulse - the pulse the scan just wrote.
+ * @param now - epoch milliseconds; the clock of this pass.
+ * @param heldLogged - `slug\u0000hold` keys already logged; mutated with any new ones.
  * @param carried - merged branch to whether its merge carried work; mutated with new answers.
  * @param restriction - the last restriction reading; replaced with each new one.
  */
@@ -640,8 +641,9 @@ export const runAutoDeliverPass = async (
       plans.push(candidate);
       continue;
     }
-    if (!heldLogged.has(candidate.slug)) {
-      heldLogged.add(candidate.slug);
+    const logKey = `${candidate.slug}\u0000${hold}`;
+    if (!heldLogged.has(logKey)) {
+      heldLogged.add(logKey);
       console.log(`auto-deliver: holding ${candidate.slug} (${hold})${home.where} — ${holdAdvice(hold)}`);
     }
   }
@@ -661,11 +663,12 @@ const cloneAnswer = async (opts: ActOptions) => {
   }
 };
 
-/** What the log line asks a person to do about a hold. */
-const holdAdvice = (hold: AutoDeliverHold): string =>
-  hold.startsWith('restricted ')
-    ? 'the default branch refuses a direct push; declare the State branch key in ## Plot Config'
-    : 'needs a person to deliver it';
+/** What the log line says happens next for a hold: a retry for `unknown`, a person's action otherwise. */
+const holdAdvice = (hold: AutoDeliverHold): string => {
+  if (hold === 'unknown') return 'the host did not answer; the next pass asks again';
+  if (hold.startsWith('restricted ')) return 'the default branch refuses a direct push; declare the State branch key in ## Plot Config';
+  return 'needs a person to deliver it';
+};
 
 /** How long a restriction reading is reused across passes. */
 export const RESTRICTION_MEMO_MS = 10 * 60_000;
