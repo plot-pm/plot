@@ -1728,12 +1728,15 @@ export const parsePlanMetas = async (opts: BuildBoardOptions, files: string[]): 
 
 const thisRepos = new Map<string, string | null>();
 
-/** This repository as `owner/repo` from its `origin` URL, read once per repository root; `null` where unread. */
+/**
+ * This repository as `owner/repo` from its `origin` URL, read once per repository root and process; `null` where the
+ * repository has no readable `origin` URL. The URL is local config, so an unread answer is kept as well.
+ */
 const thisRepoOf = async (refs: Refs, repoRoot: string): Promise<string | null> => {
   if (thisRepos.has(repoRoot)) return thisRepos.get(repoRoot)!;
   const url = await refs.remoteUrl('origin');
   const repo = url.ok ? repoOfRemote(url.value) : null;
-  if (url.ok) thisRepos.set(repoRoot, repo);
+  thisRepos.set(repoRoot, repo);
   return repo;
 };
 
