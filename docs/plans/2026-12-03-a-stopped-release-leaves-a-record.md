@@ -52,7 +52,7 @@ Verified on `origin/main` at `75aeb0d61` on 2026-12-03.
 
 ### Release run
 
-- `bug/a-board-restart-frees-a-plan-release` — `handleRelease` marks the run with `markBoardRun` and `releaseStatus` reads `readRunState`, so a run whose board died reads `failed` and the next POST starts <!-- tests: board tests that fail before the fix: a log with a dead board's running marker reads failed and a POST answers 202; a live run still answers 409; two different slugs run at once; the version loop fails with a message instead of a silent 5 s timeout -->
+- `bug/a-board-restart-frees-a-plan-release` — `handleRelease` marks the run with `markBoardRun` and `releaseStatus` reads `readRunState`, so a run whose board died reads `failed` and the next POST starts <!-- tests: board tests that fail before the fix: a log with a dead board's running marker reads failed and a POST answers 202; a live run still answers 409; two different slugs run at once; the version loop fails with a message instead of a silent 5 s timeout --> → #3868
 
 ### Release docs
 
