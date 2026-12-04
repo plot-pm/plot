@@ -256,6 +256,8 @@ export interface FleetAgentMenuFacts {
   broken: boolean;
   /** The branch the agent works on; `''` where it holds none. */
   branch: string;
+  /** The PR the agent's branch merged by, from its branch row; `null` where the row does not say the branch merged. */
+  mergedPr: number | null;
   /** The registry manifest's session id, which Drop agent removes; `''` where the agent has none. */
   session: string;
   /** `openTarget(row)` of the agent's branch row; `''` where the row or the host gives no address. */
@@ -410,7 +412,8 @@ const NO_AGENT_BRANCH = 'the agent holds no branch';
 /** Why Restart refuses for an agent, or `null` where it acts. */
 const restartReason = (f: FleetAgentMenuFacts): string | null => firstReason(
   f.branch === '' && NO_AGENT_BRANCH,
-  !restartOffered(f.state) && (f.state === 'running' || f.state === 'waiting' ? 'the worker still runs' : `a worker in state ${f.state} is not restarted`),
+  f.mergedPr !== null && `the branch merged as PR #${f.mergedPr}`,
+  !restartOffered(f.state, f.mergedPr) && (f.state === 'running' || f.state === 'waiting' ? 'the worker still runs' : `a worker in state ${f.state} is not restarted`),
   bindingReason(f.restartWith, 'restart a worker'),
 );
 

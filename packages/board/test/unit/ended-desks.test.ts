@@ -248,7 +248,7 @@ describe('a failed desk an operator stopped', () => {
   it('keeps the restart offer', () => {
     const worktree = sigtermDesk(DISPATCH_STOP);
     const [row] = endedDeskView([desk(worktree)], [crashedRow(worktree)], null, undefined, whereToLook).rows;
-    expect(restartOffered(row!.worker)).toBe(true);
+    expect(restartOffered(row!.worker, null)).toBe(true);
   });
 
   it('leaves a stop on a desk that is not `failed` to the placement', () => {

@@ -133,10 +133,12 @@ export const stopWorker = (
 export interface RestartReadings {
   /** The branch named on the command line; `''` where none was. */
   branch: string;
-  /** The worktree and worker, or null where no worktree holds the branch. */
+  /** The worktree and worker, or null where no worktree holds the branch or the worker could not be read. */
   tree: WorktreeReading | null;
   /** What the host said about the branch's PRs. */
   pr: BranchPrReading;
+  /** The PR the index settles the branch as merged by (`indexMergedPr`); null where the index does not say. */
+  indexMerged: number | null;
   /** Whether a recorded pid on the desk is alive. */
   loop: DeskLoop;
   /** Who is asking for the restart; an unattended caller is refused. */
@@ -184,8 +186,12 @@ export interface RestartDetail {
  * progress.
  *
  * @param readings - the branch, its desk and its PRs.
- * @returns a decision naming the launch, or `branch-missing`, `no-worktree`,
- *   `unattended`, `reached-review`, `pr-unanswerable`, `loop-alive`,
+ * A branch the PR index settles as merged refuses `merged` before the
+ * worktree, the PR and the worker are read. A null `indexMerged` changes
+ * nothing.
+ *
+ * @returns a decision naming the launch, or `branch-missing`, `unattended`,
+ *   `merged`, `no-worktree`, `reached-review`, `pr-unanswerable`, `loop-alive`,
  *   `worker-alive`, `worker-finished` or `blocked-marker`.
  */
 export const restartWorker = (
@@ -203,6 +209,12 @@ export const restartWorker = (
     return no(
       'unattended',
       'plot-dispatch: --restart needs a person. An unattended caller does not replace a worker.',
+    );
+  }
+  if (readings.indexMerged !== null) {
+    return no(
+      'merged',
+      `plot-dispatch: ${readings.branch} merged as PR #${readings.indexMerged} — a merged slice has nothing left to restart.`,
     );
   }
   if (readings.tree === null) {

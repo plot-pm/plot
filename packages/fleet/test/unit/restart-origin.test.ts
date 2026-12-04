@@ -102,6 +102,7 @@ const fixture = (sprint: string) => {
 
 const noPr = { prState: async () => ({ ok: true, value: null }), prMerged: async () => ({ ok: true, value: 'not-merged' }) } as never;
 const freshDesk: RestartReaders = {
+  merged: async () => null,
   pr: async () => ({ reachedReview: false, draft: false, number: 0, state: '' }),
   worker: async () => ({ state: 'none', pid: '', exitCode: '', activity: 'idle' }),
 };

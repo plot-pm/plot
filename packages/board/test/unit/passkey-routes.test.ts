@@ -537,7 +537,7 @@ describe('the passkey routes', () => {
     // and an unattended one refuses `unattended`, so nothing is ever started.
     let desk: string;
     let pulse: FleetReading;
-    const readers = { pr: async () => ({ reachedReview: false as const, number: 0, state: '' }), worker: async () => 'running' as never };
+    const readers = { merged: async () => null, pr: async () => ({ reachedReview: false as const, number: 0, state: '' }), worker: async () => 'running' as never };
     const deskDeps = () => ({ pulse: () => pulse, readers, config: (() => '') as never });
     beforeEach(() => {
       desk = mkdtempSync(path.join(tmpdir(), 'passkey-desk-'));

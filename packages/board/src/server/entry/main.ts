@@ -30,6 +30,10 @@ import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
+import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
+import { indexMergedPr, mergedSliceWord } from '@plot-pm/domain/rules/known-pr';
+import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
+import type { PortResult } from '@plot-pm/domain';
 
 /**
  * The `node` entry point a skill runs.
@@ -47,7 +51,7 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
  * node skills/plot/scripts/board/plot-ask.mjs release-hold-lift <sha> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
- * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...
+ * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...   (a third field names a merged branch)
  * node skills/plot/scripts/board/plot-ask.mjs desk-quiet <desk>...
  * node skills/plot/scripts/board/plot-ask.mjs metrics [--weeks N]
  * <GET /api/board body> | node skills/plot/scripts/board/plot-ask.mjs spawner --from-board [--lines]
@@ -218,6 +222,29 @@ export const indexMergedAt = async (host: Host, repoRoot: string): Promise<strin
   const held = await prIndexFile({ cwd: repoRoot }).read(backend.value);
   if (!held.ok || held.value === null) return null;
   return held.value.rows.flatMap((row) => (row.state === 'MERGED' && row.mergedAt !== undefined ? [row.mergedAt] : []));
+};
+
+/**
+ * The merged word of each desk's branch, read from the PR index and never from the host.
+ *
+ * @param desks - the desk paths, in order.
+ * @param branchOf - reads a desk's checked-out branch.
+ * @param rows - reads the PR index's rows; empty where no store is held or it cannot be read.
+ * @returns one word per desk, in order: {@link mergedSliceWord} where {@link indexMergedPr}
+ *   settles the desk's branch, `''` for a detached desk, an unread branch and every branch the index does not settle.
+ */
+export const deskMergedWords = async (
+  desks: readonly string[],
+  branchOf: (desk: string) => Promise<PortResult<string>>,
+  rows: () => Promise<readonly PrIndexRow[]>,
+): Promise<string[]> => {
+  if (desks.length === 0) return [];
+  const held = await rows();
+  const branches = await Promise.all(desks.map(branchOf));
+  return branches.map((branch) => {
+    const pr = branch.ok ? indexMergedPr(held, branch.value) : null;
+    return pr === null ? '' : mergedSliceWord(pr);
+  });
 };
 
 /** Everything the entry point needs, assembled from the environment. */
@@ -527,7 +554,9 @@ export const run = async (
   if (argv[0] === 'desk-states') {
     // The board's state of each desk, for `plot-fleetctl.sh --status` to print
     // beside the shell's own: one line `<desk>\t<state>` per argument, in
-    // order, `unknown` for every desk where the batch could not be read.
+    // order, `unknown` for every desk where the batch could not be read. A
+    // third field `merged (PR #N)` follows where the PR index settles the
+    // desk's branch as merged.
     const desks = argv.slice(1);
     const { opts } = contextFrom(here);
     const manifestDir = await resolveManifestDirAsync(opts.repoRoot, { scriptsDir: opts.scriptsDir });
@@ -535,7 +564,16 @@ export const run = async (
       process.stderr.write(`${line}\n`);
     };
     const states = await deskLiveness(opts.repoRoot, opts.scriptsDir, manifestDir, log)(desks);
-    for (const [i, desk] of desks.entries()) write(`${desk}\t${states.length === desks.length ? states[i] : 'unknown'}\n`);
+    const trees = treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
+    const merged = await deskMergedWords(
+      desks,
+      (desk) => trees.currentBranch(desk),
+      prIndexRowsOf(hostFor(opts), prIndexFile({ cwd: opts.repoRoot })),
+    );
+    for (const [i, desk] of desks.entries()) {
+      const word = merged[i] ?? '';
+      write(`${desk}\t${states.length === desks.length ? states[i] : 'unknown'}${word === '' ? '' : `\t${word}`}\n`);
+    }
     return 0;
   }
 

@@ -961,7 +961,9 @@ if [ "$mode" = "status" ]; then
       echo "  $br  running (pid $pid)$quiet$board"
     else
       n_other=$((n_other + 1))
-      echo "  $br  $st${pid:+ (pid $pid)}$board"
+      # A DEAD WORKER ON A MERGED BRANCH prints the bundle's third field,
+      # `merged (PR #N)`, in place of its worker word: nothing is left to restart.
+      printf '%s\n' "$board_states" | awk -F '\t' -v w="$wt" -v l="  $br  $st${pid:+ (pid $pid)}$board" -v m="  $br  " -v b="$board" '$1 == w && $3 != "" { l = m $3 b } END { print l }'
     fi
   done
   [ $((n_run + n_other)) -gt 0 ] || echo "  (no fleet worktrees under $wt_root)"

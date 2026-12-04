@@ -376,8 +376,9 @@ export function WorkerLogModal({
         )}
 
         {/* THE SECOND ACTING CONTROL, offered for a worker the scan reports dead.
-            `restartOffered` is the domain's answer, so no state word is read here. */}
-        {panel?.ok && restartOffered(panel.worker) && (
+            `restartOffered` is the domain's answer, so no state word is read here.
+            The panel carries no merged reading; the restart controller refuses `merged`. */}
+        {panel?.ok && restartOffered(panel.worker, null) && (
           <RestartTheWorker
             branch={branch}
             available={canRestart?.available ?? false}

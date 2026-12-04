@@ -255,6 +255,6 @@ describe('endingStopNote', () => {
 
   it('keeps the restart offer for a failed worker whose ending names a stop', () => {
     expect(endingStopNote(readEnding(DISPATCH_STOP))).not.toBeNull();
-    expect(restartOffered('failed')).toBe(true);
+    expect(restartOffered('failed', null)).toBe(true);
   });
 });

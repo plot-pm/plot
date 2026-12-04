@@ -109,6 +109,33 @@ export const indexSettledMergedTips = (rows: readonly PrIndexRow[]): ReadonlyMap
   return tips;
 };
 
+/**
+ * The pull request the PR index settles one branch as merged by.
+ *
+ * Reads only a terminal answer: the branch must be a head
+ * {@link indexSettledMergedHeads} names, so a draft row, an `OPEN` row beside
+ * a merged one and a missing row each answer null. Null means *the index does
+ * not say*, never *not merged*.
+ *
+ * @param rows - the index's rows; empty where there is no index.
+ * @param branch - the head branch to look up.
+ * @returns the highest number among the branch's merged, non-draft rows, or
+ *   null where the index does not settle the branch.
+ */
+export const indexMergedPr = (rows: readonly PrIndexRow[], branch: string): number | null => {
+  if (branch === '' || !indexSettledMergedHeads(rows).has(branch)) return null;
+  const numbers = rows.filter((row) => row.head === branch && isMergedRow(row)).map((row) => row.number);
+  return numbers.length === 0 ? null : Math.max(...numbers);
+};
+
+/**
+ * The status word of a slice the PR index settles as merged.
+ *
+ * @param pr - the number {@link indexMergedPr} answers.
+ * @returns `merged (PR #N)`.
+ */
+export const mergedSliceWord = (pr: number): string => `merged (PR #${pr})`;
+
 /** Whether two commit names agree, one a prefix of the other: Bitbucket answers a 12-character hash. */
 const sameCommit = (a: string, b: string): boolean => {
   const x = a.toLowerCase();

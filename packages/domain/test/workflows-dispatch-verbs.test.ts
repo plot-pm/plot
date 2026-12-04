@@ -87,6 +87,7 @@ describe('--restart: the PR is asked FIRST, then the loop, then the marker', () 
       branch: 'feature/x',
       tree: tree({ state: 'failed' }),
       pr: pr(),
+      indexMerged: null,
       loop: none,
       caller: 'person',
       ...over,
@@ -131,6 +132,18 @@ describe('--restart: the PR is asked FIRST, then the loop, then the marker', () 
   it('refuses a merged PR even when its draft flag is true', () => {
     const out = restart({ pr: pr({ reachedReview: true, draft: true, number: 7, state: 'MERGED' }) });
     expect(reason(out)).toBe('reached-review');
+  });
+
+  it('refuses merged for a branch the index settles, naming the PR, whatever the host and the worker say', () => {
+    const out = restart({ indexMerged: 77, pr: pr(), tree: tree({ state: 'failed' }) });
+    expect(reason(out)).toBe('merged');
+    if (refused(out)) expect(out.detail).toContain('PR #77');
+    expect(reason(restart({ indexMerged: 77, tree: null }))).toBe('merged');
+    expect(reason(restart({ indexMerged: 77, pr: pr({ reachedReview: 'unanswerable' }) }))).toBe('merged');
+  });
+
+  it('decides as before where the index does not settle the branch', () => {
+    expect(reason(restart({ indexMerged: null }))).toBe('decided');
   });
 
   it('refuses when the host could not say — absent is not "no PR"', () => {
