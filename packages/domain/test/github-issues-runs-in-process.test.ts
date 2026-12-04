@@ -174,7 +174,8 @@ describe('the in-process runsForSha', () => {
   const SHA = runFixtures.get('several-workflows')?.sha as string;
 
   it('picks every run for the commit, newest first, with the workflow names gh resolves', async () => {
-    const { api } = await clientOver('several-workflows');
+    // The recording holds no jobs exchanges; a failed or cancelled run's jobs read answers none.
+    const { api } = await clientOver('several-workflows', (sent) => (/\/actions\/runs\/\d+\/jobs/.test(sent.path) ? { status: 200, body: { jobs: [] } } : null));
     const build = buildActions(hostThat('exit 9'), api);
     const read = await build.runsForSha('main', SHA);
     expect(read.ok && read.value.map((r) => [r.workflow, r.conclusion])).toEqual([

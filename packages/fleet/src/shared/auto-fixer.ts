@@ -54,6 +54,7 @@ import { sameCommit } from '@plot-pm/domain/rules/same-commit';
 import type { WorkerState } from '@plot-pm/domain/entities/fleet';
 import { readEnding, ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
 import { takeContinueLock, releaseContinueLock, continueLockPath } from './continue-lock.js';
+import { apiForReads } from '@plot-pm/domain/adapters/host/process-host-reads';
 import { mainCheckout } from './main-checkout.js';
 import { roleFilesAt } from './role-files.js';
 import { commonGitDir } from './agent-log.js';
@@ -977,11 +978,14 @@ const defaultFixerTickWorld: FixerTickWorld = {
   host: (opts) => hostShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   worker: (opts) => processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   attempts: (opts) => fixerAttemptsFile(opts.repoRoot),
-  build: (opts) => ({
-    runsForSha: async (branch, sha) => (await buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir })).runsForSha(branch, sha),
-    rerunFailed: async (branch, sha) =>
-      (await buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir })).rerunFailed(branch, sha),
-  }),
+  // The composed client reads a failed run's jobs and steps; the script reads none.
+  build: (opts) => {
+    const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
+    return {
+      runsForSha: async (branch, sha) => (await buildShell(context, apiForReads(context))).runsForSha(branch, sha),
+      rerunFailed: async (branch, sha) => (await buildShell(context, apiForReads(context))).rerunFailed(branch, sha),
+    };
+  },
   freshAgents: (opts) => freshAgentRecordFile({ cwd: opts.repoRoot }),
   readEndingFile: readOrNull,
   refs: (opts) => refsOf(opts),
