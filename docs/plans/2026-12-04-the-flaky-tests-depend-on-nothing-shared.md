@@ -78,4 +78,4 @@ Created on 2026-12-04 from the Should items of sprint `plot-builds-axsy` (ends 2
 
 **Proposed MoSCoW tier:** Should for all four slices, the tier of #3739 in the sprint. Each slice touches one test file; three fit before 2026-12-12. `Dispatch hop` is a diagnostic slice because the cause is not determinable from the code or the one CI log, and its fix may land after the sprint (see `[question-dispatch-follow-up]`).
 
-The slices are independent, so their order only says which cause is best known.
+The slices touch different test files and do not depend on each other. Heading order still runs them one after another, best-known cause first; each is small.
