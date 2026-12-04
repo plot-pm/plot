@@ -277,6 +277,20 @@
 #                       the rollup can read green without it. Bitbucket reports
 #                       no check runs, so a named check refuses there. Absent =
 #                       no named check is required.
+#   Runner steps        comma-separated CI step names, matched exactly, that
+#                       fail for a reason outside the change (`Install
+#                       Playwright system packages`). `runFailureCause`
+#                       (packages/domain/src/rules/run-failure-cause.ts) reads
+#                       a job that first failed or was cancelled in one of
+#                       these steps as a `runner` failure, as it reads GitHub's
+#                       own `Set up job`, `Complete job` and `Post …` steps.
+#                       Absent = only GitHub's own steps.
+#   Aggregate steps     comma-separated CI step names, matched exactly, that
+#                       only report whether other jobs passed (`Require the
+#                       selected jobs`). `runFailureCause` ignores a job whose
+#                       every failed step is one of these where another failed
+#                       job of the same run names the cause, and reads it as
+#                       `change` where none does. Absent = no step is ignored.
 #   Jenkins instance    the slug or URL passed to a Jenkins CLI's -I flag.
 #                       Read back by /plot-board-setup to verify auth against
 #                       the right instance — without it the only runnable

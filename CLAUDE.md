@@ -20,6 +20,8 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
 - **Main repair bound:** 3600
 - **Default branch checks:** CI/validate
 - **Merge checks:** validate
+- **Runner steps:** Install Playwright system packages
+- **Aggregate steps:** Require the selected jobs
 <!-- Seconds a single prompt run may take before the worker loop ends it — the
      FLOOR under the reading, not the reading itself. Since 2026-08-30 a worker
      ends when the WorkerMonitor reports `idle` (alive, no CPU across two
