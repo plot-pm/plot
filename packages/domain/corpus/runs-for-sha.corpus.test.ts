@@ -26,7 +26,16 @@ import { compareField, describingAs, type Disagreement } from './compare.js';
  * arm; `gh`'s flattening of the REST answer is copied into
  * `adapters/host/github-runs.ts`. Neither side is authoritative: a
  * disagreement stops the branch.
+ *
+ * The jobs read is not a duplicate. The in-process side alone reads the jobs
+ * of a `failure` or `cancelled` run on the commit and carries them as `jobs`;
+ * the script reads none. The replay answers each jobs request with no jobs,
+ * the request comparison leaves jobs requests out, and the field comparison
+ * leaves `jobs` out. A separate test holds one jobs request per such run.
  */
+
+/** A jobs request, which only the in-process side sends. */
+const JOBS_PATH = /^\/repos\/[^/]+\/[^/]+\/actions\/runs\/(\d+)\/jobs\b/;
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const report = describingAs({ left: 'in-process', right: 'shell' });
@@ -83,7 +92,7 @@ const shellRead = async (dir: string, branch: string, sha: string): Promise<Port
 
 /** The in-process read answering from the recorded exchanges. */
 const inProcessRead = async (fixture: ExchangeFixture, branch: string, sha: string) => {
-  const replay = await startExchangeReplay(fixture.exchanges);
+  const replay = await startExchangeReplay(fixture.exchanges, (sent) => (JOBS_PATH.test(sent.path) ? { status: 200, body: { jobs: [] } } : null));
   const { api, cleanup } = exchangeClient(replay.url);
   try {
     return { result: await buildActions(shellContext(ROOT), api).runsForSha(branch, sha), sent: replay.sent };
@@ -121,7 +130,8 @@ describe('the in-process runsForSha agrees with plot-host.sh runs-for-sha', () =
   it('sends the REST requests gh sent, in order', () => {
     const found: Disagreement[] = [];
     for (const { fixture, sent } of reads) {
-      compareField(found, fixture.name, 'requests', sent.map(canonical), fixture.exchanges.map((one) => canonical(one.request)));
+      const asGh = sent.filter((one) => !JOBS_PATH.test(one.path));
+      compareField(found, fixture.name, 'requests', asGh.map(canonical), fixture.exchanges.map((one) => canonical(one.request)));
     }
     expect(found.map(report)).toEqual([]);
   });
@@ -138,12 +148,25 @@ describe('the in-process runsForSha agrees with plot-host.sh runs-for-sha', () =
       shell.value.forEach((run, i) => {
         const other = (inProcess.value[i] ?? {}) as unknown as Record<string, unknown>;
         const mine = run as unknown as Record<string, unknown>;
-        for (const key of new Set([...Object.keys(mine), ...Object.keys(other)])) {
+        for (const key of new Set([...Object.keys(mine), ...Object.keys(other)].filter((one) => one !== 'jobs'))) {
           compareField(found, `${fixture.name} [${String(i)}]`, key, other[key], mine[key]);
         }
       });
     }
     expect(found.map(report)).toEqual([]);
+  });
+
+  it('reads jobs on the in-process side only, once for each failure or cancelled run on the commit', () => {
+    let read = 0;
+    for (const { fixture, inProcess, shell, sent } of reads) {
+      if (!inProcess.ok || !shell.ok) continue;
+      const ended = inProcess.value.filter((run) => run.conclusion === 'failure' || run.conclusion === 'cancelled');
+      read += ended.length;
+      expect(sent.filter((one) => JOBS_PATH.test(one.path)), fixture.name).toHaveLength(ended.length);
+      expect(inProcess.value.map((run) => run.jobs), fixture.name).toEqual(inProcess.value.map((run) => (ended.includes(run) ? [] : undefined)));
+      expect(shell.value.every((run) => run.jobs === undefined), fixture.name).toBe(true);
+    }
+    expect(read).toBeGreaterThan(0);
   });
 
   it('holds every shape the pick reads, so the comparison is not vacuous', () => {
