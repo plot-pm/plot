@@ -62,7 +62,7 @@ describe('the restart-stopped entry — on a repository', () => {
     return root;
   };
 
-  it('--record replaces the store with exactly the branches given on stdin, skipping blank lines', async () => {
+  it('--record writes the branches given on stdin where no record exists, skipping blank lines', async () => {
     const repo = repoFixture();
     const code = await run(['--record'], repo, '/nonexistent', 'feature/a\n\nfeature/b\n', () => {}, () => {});
     expect(code).toBe(0);
@@ -81,12 +81,63 @@ describe('the restart-stopped entry — on a repository', () => {
     });
   });
 
-  it('--record with no branches on stdin writes an empty list, not no file', async () => {
+  it('--record with no branches on stdin writes no file', async () => {
     const repo = repoFixture();
     const code = await run(['--record'], repo, '/nonexistent', '', () => {}, () => {});
     expect(code).toBe(0);
+    expect(fs.existsSync(path.join(repo, '.plot', 'state', 'fleet-stopped.json'))).toBe(false);
+  });
+
+  it('a second --record with empty stdin leaves the first list and its at byte for byte', async () => {
+    const repo = repoFixture();
+    expect(await run(['--record'], repo, '/nonexistent', 'feature/a\t/desks/a\n', () => {}, () => {})).toBe(0);
+    const file = path.join(repo, '.plot', 'state', 'fleet-stopped.json');
+    const before = fs.readFileSync(file, 'utf8');
+    expect(await run(['--record'], repo, '/nonexistent', '', () => {}, () => {})).toBe(0);
+    expect(fs.readFileSync(file, 'utf8')).toBe(before);
+  });
+
+  it('a second --record with a new branch holds both, the existing one first, and moves at', async () => {
+    const repo = repoFixture();
+    await fleetStoppedFile(repo).write({
+      v: FLEET_STOPPED_VERSION,
+      branches: ['feature/a'],
+      worktrees: { 'feature/a': '/desks/a' },
+      at: '2026-12-01T00:00:00.000Z',
+    });
+    expect(await run(['--record'], repo, '/nonexistent', 'feature/b\t/desks/b\n', () => {}, () => {})).toBe(0);
     const read = await fleetStoppedFile(repo).read();
-    expect(read).toMatchObject({ ok: true, value: { branches: [] } });
+    expect(read).toMatchObject({
+      ok: true,
+      value: { branches: ['feature/a', 'feature/b'], worktrees: { 'feature/a': '/desks/a', 'feature/b': '/desks/b' } },
+    });
+    expect(read.ok && read.value?.at).not.toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('a branch in both keeps the newer desk path, and a row with no path keeps the old one', async () => {
+    const repo = repoFixture();
+    await fleetStoppedFile(repo).write({
+      v: FLEET_STOPPED_VERSION,
+      branches: ['feature/a', 'feature/b'],
+      worktrees: { 'feature/a': '/desks/a', 'feature/b': '/desks/b' },
+      at: '2026-12-01T00:00:00.000Z',
+    });
+    expect(await run(['--record'], repo, '/nonexistent', 'feature/a\t/desks/a2\nfeature/b\t\n', () => {}, () => {})).toBe(0);
+    const read = await fleetStoppedFile(repo).read();
+    expect(read).toMatchObject({
+      ok: true,
+      value: { branches: ['feature/a', 'feature/b'], worktrees: { 'feature/a': '/desks/a2', 'feature/b': '/desks/b' } },
+    });
+  });
+
+  it('--record over a record this Plot cannot parse writes the new list', async () => {
+    const repo = repoFixture();
+    const file = path.join(repo, '.plot', 'state', 'fleet-stopped.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{"v": 99}');
+    expect(await run(['--record'], repo, '/nonexistent', 'feature/b\n', () => {}, () => {})).toBe(0);
+    const read = await fleetStoppedFile(repo).read();
+    expect(read).toMatchObject({ ok: true, value: { branches: ['feature/b'] } });
   });
 
   it('restarts nothing and exits 0 where no record was ever written', async () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fleetStateVouched, fleetStoppedFile } from '@plot-pm/domain/adapters';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { callerOf, restartKept, type Caller, type FleetReading } from '@plot-pm/domain';
+import { callerOf, mergeStopped, restartKept, type Caller, type FleetReading } from '@plot-pm/domain';
 import { FLEET_STOPPED_VERSION } from '@plot-pm/domain';
 import { restartBranch as realRestartBranch, type RestartBranchInput } from '../../shared/restart-command.js';
 import type { DeskContinuation } from '../../shared/continuation.js';
@@ -19,9 +19,11 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * ```
  *
  * `--record` reads one branch per line on stdin, optionally followed by a tab
- * and the branch's desk path, and replaces `.plot/state/fleet-stopped.json`
- * with exactly that list — the branches `plot-fleetctl.sh --stop` itself
- * stopped this run, never a branch stopped by any other means.
+ * and the branch's desk path — the branches `plot-fleetctl.sh --stop` itself
+ * stopped this run, never a branch stopped by any other means — and merges
+ * them into `.plot/state/fleet-stopped.json` through {@link mergeStopped}.
+ * Empty stdin writes nothing, so a second `--stop` that finds nothing running
+ * keeps the first stop's list.
  *
  * With no arguments, restarts every branch that file lists, each through the
  * restart controller {@link restartBranch} wraps, reports each branch's
@@ -47,22 +49,30 @@ const bridgedPulse = (repoRoot: string): FleetReading | null => {
 };
 
 /**
- * Records the branches named on stdin as this run's stopped list.
+ * Merges the branches named on stdin into the stopped-branches record.
  *
  * @param repoRoot - the repository root.
  * @param stdin - one `branch` or `branch<TAB>desk path` per line; blank lines are skipped.
- * @returns the process exit code — 0 once written, 1 on a write failure.
+ * @param warn - where a failed read or write is reported.
+ * @returns the process exit code — 0 once written and 0 for empty stdin, which
+ *   writes nothing; 1 on a write failure. A record that cannot be read is
+ *   reported and replaced by the new list.
  */
 const record = async (repoRoot: string, stdin: string, warn: Printer): Promise<number> => {
-  const rows = stdin.split('\n').filter((line) => line !== '').map((line) => line.split('\t'));
-  const branches = rows.map(([branch]) => branch ?? '');
-  const worktrees = Object.fromEntries(rows.filter(([, wt]) => wt).map(([branch, wt]) => [branch, wt]));
-  const written = await fleetStoppedFile(repoRoot).write({
-    v: FLEET_STOPPED_VERSION,
-    branches,
-    worktrees,
-    at: new Date().toISOString(),
-  });
+  const rows = stdin
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => {
+      const [branch = '', worktree] = line.split('\t');
+      return worktree ? { branch, worktree } : { branch };
+    });
+  if (rows.length === 0) return 0;
+  const store = fleetStoppedFile(repoRoot);
+  const read = await store.read();
+  if (!read.ok) warn('plot-restart-stopped-command: could not read the stopped-branches record; writing this stop\'s list alone\n');
+  const merged = mergeStopped(read.ok ? read.value : null, rows, new Date().toISOString());
+  if (merged === null) return 0;
+  const written = await store.write(merged);
   if (!written.ok) {
     warn('plot-restart-stopped-command: could not write the stopped-branches record\n');
     return 1;
@@ -144,7 +154,7 @@ const restartRecorded = async (
 /**
  * Runs the restart-stopped command.
  *
- * @param argv - `['--record']` to replace the list from stdin; `[]` to restart it.
+ * @param argv - `['--record']` to merge stdin into the list; `[]` to restart it.
  * @param cwd - where the command runs; the repository is found from it.
  * @param scriptDir - where the helper scripts are.
  * @param stdin - branch names for `--record`; ignored otherwise.
