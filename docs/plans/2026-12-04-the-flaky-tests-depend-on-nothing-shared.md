@@ -70,7 +70,7 @@ None of the four failed in a first attempt after 2026-11-23. Four other re-runs 
 
 ### Page channel
 
-- `bug/the-page-channel-test-moves-only-fake-time` — `page-hears-channel.browser.test.ts` pauses the fake clock after the reload, polls after every `runFor`, and names each step in its assertion message <!-- tests: 20 consecutive runs of page-hears-channel.browser.test.ts pass; a deliberate removal of the trailing refetch in a local run fails with the step's name -->
+- `bug/the-page-channel-test-moves-only-fake-time` — `page-hears-channel.browser.test.ts` pauses the fake clock after the reload, polls after every `runFor`, and names each step in its assertion message <!-- tests: 20 consecutive runs of page-hears-channel.browser.test.ts pass; a deliberate removal of the trailing refetch in a local run fails with the step's name --> → #3896
 
 ### Dispatch hop
 
