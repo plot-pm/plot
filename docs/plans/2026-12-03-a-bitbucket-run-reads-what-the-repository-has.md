@@ -15,6 +15,7 @@
 - **Started:** 2026-12-03, Jan Wloka, `bug/a-repository-without-changesets-owes-none`
 - **Started:** 2026-12-04, Jan Wloka, `docs/the-bitbucket-guide-names-its-keys`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-stopped-fleet-reads-as-stopped`
+- **Started:** 2026-12-04, Jan Wloka, `bug/a-merged-slice-offers-no-restart`
 
 ## Changelog
 
