@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
-- **Issue:** #2842, #2888
+- **Issue:** #2842, #2888, #3897
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
@@ -47,6 +47,10 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 ### Foreign-slice docs
 
 - `docs/a-bare-foreign-branch-is-asked-here` — `skills/plot/SKILL.md` "Slices in Another Repository", `skills/plot-idea/SKILL.md` and `skills/plot/templates/plan.md` say a foreign branch with no reference is checked against this repository's host, with a changeset bumping `plot` and `plot-idea` <!-- tests: the existing template tests (branchClaims, crossRepoReferences, unread_branch_items) still pass on the documented example; grep shows no "no arrow at all" or "stays bare" left in shipped skills -->
+
+### Quoted references
+
+- `bug/a-quoted-reference-places-no-branch` — `sliceForeignRepo` and `sliceForeignReference` (`rules/slice-foreign-repo.ts`) read a cross-repository reference only from the line's description outside HTML comments and backticked code spans, as the prefix form already strips comments, so a slice line that quotes an example reference stays native <!-- tests: slice-foreign-repo unit cases that fail before the fix: a native slice line whose tests comment quotes an arrow reference to PR 7 of other/repo reads as native; the same reference in a code span reads as native; a line whose description carries a real arrow reference to another repository still reads as that repository -->
 
 ## Notes
 
