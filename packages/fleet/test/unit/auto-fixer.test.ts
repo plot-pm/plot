@@ -71,6 +71,7 @@ const baseReadings: FixerTickReadings = {
   config: { autoReview: false, reviewBoundMs: 3_600_000, startBudget: 3, checksWaitMs: 3_600_000 },
   now: NOW,
   slot: { held: [], headroom: async () => 'clear' as const, machineOverride: false },
+  steps: { runnerSteps: [], aggregateSteps: [] },
 };
 
 interface WorldOptions {
