@@ -1309,6 +1309,7 @@ export function AgentList({
           rateLimit: rateLimitOf(fleet.machine?.host, Date.now()),
           bounds: fleet.bounds,
           checksUrlOf: (planFile: string, pr: number) => cardForPlanFile?.(planFile)?.prs.find((p) => p.number === pr)?.checksUrl ?? '',
+          slicePrsOf: (planFile: string) => cardForPlanFile?.(planFile)?.facts?.progress?.slicePrs,
           plans: countedPlanFactsOf(fleet.plans),
           releaseHold,
         };

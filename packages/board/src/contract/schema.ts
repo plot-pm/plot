@@ -126,6 +126,12 @@ export const PlanMetaSchema = z.preprocess(readEitherSpelling, z.object({
        * output from a parser predating the annotation still validates.
        */
       commits: z.array(z.string()).default([]),
+      /**
+       * The branch's first claim line, verbatim from the plan's text. The
+       * parser does not emit it: the board attaches it after the parse.
+       * Absent where the plan text was not read.
+       */
+      line: z.string().optional(),
     })).default([]),
   })).default([]),
   prs: z.array(z.number()).default([]),

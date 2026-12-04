@@ -101,6 +101,16 @@ export interface ItemRowFacts {
   slice?: string;
   branch?: string;
   pr?: number;
+  /**
+   * The PR the item's slice line records (`→ #N`) where `pr` is absent: the record proves a PR was opened, not that
+   * it is open. Absent where the line records none or nobody read it.
+   */
+  recordedPr?: number;
+  /**
+   * `true` where the item's PR listing was read whole, so a missing PR is no PR; absent where the board cannot say,
+   * and a missing PR then reads unread.
+   */
+  prRead?: boolean;
   /** The PR of the plan file's idea branch. */
   planPr?: number;
   /** The id of the failed or running CI run, as the host names it. */

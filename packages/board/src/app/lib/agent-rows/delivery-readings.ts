@@ -30,6 +30,7 @@ import {
   type WorkItemReading,
 } from '@plot-pm/domain';
 import type { PersonDirectory } from '@plot-pm/domain/entities/person';
+import type { SlicePrFact } from '@plot-pm/domain/entities/card-facts';
 import { countedSlicesByPlan as domainCountedSlicesByPlan, type CountedPlanFacts, type PlanCountedSlice } from '@plot-pm/domain/rules/counted-slices';
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
@@ -88,6 +89,8 @@ export interface DeliveryMapInput {
   bounds?: AgentBounds | undefined;
   /** The checks page of a PR, from the Planning cards; absent or `''` where none is known. */
   checksUrlOf?: ((planFile: string, pr: number) => string) | undefined;
+  /** Each slice's PR of a plan, from its Planning card's `progress.slicePrs`; absent or `undefined` where the card carries none. */
+  slicePrsOf?: ((planFile: string) => readonly SlicePrFact[] | undefined) | undefined;
   /** The plan facts the counted slices read, from `countedPlanFactsOf(fleet.plans)`; absent reads as none. */
   plans?: readonly CountedPlanFacts[] | undefined;
   /** The answer of `fleet.releaseUnbooked`; absent, `'none'` or `'unaskable'` places no `unbooked` row. */
@@ -166,6 +169,8 @@ export interface DeliveryMapping {
   bounds: AgentBounds | undefined;
   /** The checks page of a PR; `''` where none is known. */
   checksUrlOf: (planFile: string, pr: number) => string;
+  /** Each slice's PR of a plan; `undefined` where none was read. */
+  slicePrsOf: (planFile: string) => readonly SlicePrFact[] | undefined;
   /** One entry per distinct target release, and the tickets the release line counts for them. */
   releases: { targets: ReleaseTarget[]; tickets: ReleaseTicketReading | null };
   /** The plan facts the counted slices read, as `deliveryMapping` was given them; `[]` where none. */
@@ -491,6 +496,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     rateLimit: input.rateLimit ?? 'unknown',
     bounds: input.bounds,
     checksUrlOf: input.checksUrlOf ?? (() => ''),
+    slicePrsOf: input.slicePrsOf ?? (() => undefined),
     plans: input.plans ?? [],
     releaseHold: input.releaseHold ?? null,
     releases: {

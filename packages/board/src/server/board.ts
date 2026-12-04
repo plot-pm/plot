@@ -29,6 +29,9 @@ import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
 import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
+import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
+import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
+import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
 import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch-plans';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
@@ -1723,6 +1726,29 @@ export const parsePlanMetas = async (opts: BuildBoardOptions, files: string[]): 
   return parsePlanMetaFiles(opts, held);
 };
 
+const thisRepos = new Map<string, string | null>();
+
+/**
+ * This repository as `owner/repo` from its `origin` URL, read once per repository root and process; `null` where the
+ * repository has no readable `origin` URL. The URL is local config, so an unread answer is kept as well.
+ */
+const thisRepoOf = async (refs: Refs, repoRoot: string): Promise<string | null> => {
+  if (thisRepos.has(repoRoot)) return thisRepos.get(repoRoot)!;
+  const url = await refs.remoteUrl('origin');
+  const repo = url.ok ? repoOfRemote(url.value) : null;
+  thisRepos.set(repoRoot, repo);
+  return repo;
+};
+
+/** A parsed plan with each branch's claim line read from its file; the record unchanged where the file cannot be read. */
+const withPlanText = (meta: PlanMeta): PlanMeta => {
+  try {
+    return withClaimLines(meta, fs.readFileSync(meta.file, 'utf8'));
+  } catch {
+    return meta;
+  }
+};
+
 /**
  * {@link parsePlanMetas} over files whose blob ids the caller already holds.
  *
@@ -1745,11 +1771,13 @@ export const parsePlanMetaFiles = async (
     prepare?.(paths);
     const answer = await scriptsFor(opts).planMeta(paths, { maxBuffer: 64 * 1024 * 1024 });
     if (!answer.ok) return null;
+    // Each branch keeps its claim line, which the parser does not emit: a
+    // slice's recorded `→ #N` is read from it (`sliceRecordedPrs`).
     return answer.value
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean)
-      .map((l) => PlanMetaSchema.parse(JSON.parse(l)));
+      .map((l) => withPlanText(PlanMetaSchema.parse(JSON.parse(l))));
   };
   if (files.length === 0) return [];
   const unheld = files.filter((f) => f.blobId === null);
@@ -2678,6 +2706,7 @@ export const planMetaOf = (entry: SnapshotPlanEntry, file: string = entry.file):
         claimed: b.claimed,
         spike: b.spike === true,
         commits: b.commits ?? [],
+        ...(b.line === undefined ? {} : { line: b.line }),
       })),
     })),
     prs: entry.prs,
@@ -3005,6 +3034,8 @@ async function buildBoardOver(
   // until the first fetch lands, which costs a card its link and never a wrong
   // one.
   const prLinks = prsByNumber(opts);
+  // This repository as `owner/repo`, which a long `→ owner/repo#N` record names.
+  const thisRepo = await thisRepoOf(refs, repoRoot);
   // The host's branch-page prefix, read from `origin` by the scan; `''` where unknown.
   const urlBase = branchUrlBaseFor(opts);
   // The host's issue-page prefix, where the git host answers the issues; `''` otherwise.
@@ -3301,14 +3332,12 @@ async function buildBoardOver(
       slices: slicesFromPulse(meta, pulse, prByHead),
       spike: spikeBranch === undefined ? null : { branch: spikeBranch, pr: prByHead.get(spikeBranch) ?? null },
       prHeads,
-      // Each slice's PR, joined by head: a recorded `→ #N` is matched to its
-      // branch through the PR's own head, and an OPEN PR on a slice branch the
-      // plan names no PR for shows as unrecorded. `null` until the first PR map
-      // lands: the board did not find out, which is not *no PR*.
+      // Each slice's PR: a recorded `→ #N` is read from the slice's own line,
+      // so it shows before the PR index holds a row for it, and an OPEN PR on a
+      // slice branch the plan names no PR for shows as unrecorded. `null` until
+      // the first PR map lands: the board did not find out, which is not *no PR*.
       slicePrs: prLinks === null ? null : unrecordedSlicePrs(
-        meta.slices.flatMap((slice) => slice.branches).map(({ branch }) => ({
-          branch, recorded: meta.prs.filter((number) => prHeads.get(number) === branch),
-        })),
+        sliceRecordedPrs(meta, thisRepo, reads.planningRepo.get(relPath)),
         [...prLinks.values()],
       ),
       spendRead: spendLines !== null,
