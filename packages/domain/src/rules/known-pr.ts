@@ -124,8 +124,7 @@ export const indexSettledMergedTips = (rows: readonly PrIndexRow[]): ReadonlyMap
  */
 export const indexMergedPr = (rows: readonly PrIndexRow[], branch: string): number | null => {
   if (branch === '' || !indexSettledMergedHeads(rows).has(branch)) return null;
-  const numbers = rows.filter((row) => row.head === branch && isMergedRow(row)).map((row) => row.number);
-  return numbers.length === 0 ? null : Math.max(...numbers);
+  return Math.max(...rows.filter((row) => row.head === branch && isMergedRow(row)).map((row) => row.number));
 };
 
 /**
