@@ -782,16 +782,17 @@ PR_STATE_OF='{number:.number,state:.state,draft:.isDraft,url:.url,mergeCommit:(.
 # AFTER both limit arms: a rate-limit message that also carries a 5xx status
 # must stay `throttled`, because patience until the reset is the right advice
 # for it, and `timeout` would counsel exactly the wrong patience — none.
-host_failure_kind() { # $1=stderr text → secondary|throttled|timeout|failed
-  if LC_ALL=C grep -qiE 'secondary rate|exceeded a secondary|abuse detection|abuse-detection|too many requests|\b429\b' <<<"$1"; then
-    echo secondary
-  elif LC_ALL=C grep -qiE 'rate limit|ratelimit' <<<"$1"; then
-    echo throttled
-  elif LC_ALL=C grep -qiE "HTTP 50[234]|couldn.t respond to your request in time" <<<"$1"; then
-    echo timeout
-  else
-    echo failed
-  fi
+#
+# `truncated` is a walk that stopped at its page cap (`_bb_paged_walk`). It
+# runs AFTER `timeout` for the same reason `timeout` runs after both limit arms.
+#
+# THE KINDS ARE A TABLE, read in order, first match wins: `kind=pattern`.
+host_failure_kind() { # $1=stderr text → secondary|throttled|timeout|truncated|failed
+  local k
+  for k in 'secondary=secondary rate|exceeded a secondary|abuse detection|abuse-detection|too many requests|\b429\b' 'throttled=rate limit|ratelimit' "timeout=HTTP 50[234]|couldn.t respond to your request in time" 'truncated=possibly truncated'; do
+    LC_ALL=C grep -qiE "${k#*=}" <<<"$1" && echo "${k%%=*}" && return
+  done
+  echo failed
 }
 
 # --- the connector names its own repair -------------------------------------
@@ -869,6 +870,14 @@ pr_list_failed() { # $1=stderr text
       # `host_repair`'s `gh auth login` would send a reader to fix a login
       # that was never broken. The decision is to ask again, not to log in.
       printf '%s\n' "plot-host: pr-list: host timed out — ${err:-the host took too long and said nothing}" "  Nothing is wrong with the login: the server took too long to answer." "  The next refresh asks again." >&2
+      exit 3
+      ;;
+    truncated)
+      # NO REPAIR NAMED, AND NO SECOND PREFIX — #2592. The walk's own line
+      # already starts with `plot-host:` and names the cap; a page cap is not
+      # a login fault, so `host_repair` would send a reader to fix a login
+      # that is fine. Exit 3 stays: every caller reads it as `failed`.
+      printf '%s\n' "$err" "  Nothing is wrong with the login: the walk stopped at its page cap." >&2
       exit 3
       ;;
   esac

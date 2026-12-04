@@ -6359,6 +6359,24 @@ test('host: bb_branch_query at its page cap still exits 3, unaffected by the row
   assert.match(res.stderr, /page cap 20/);
 });
 
+test('host: a pr-list sweep at its page cap names the cap once and no login', () => {
+  // #2592: the capped walk fell through to `failed`, so `pr_list_failed`
+  // printed the walk's line under a second `plot-host: pr-list:` prefix and
+  // `host_repair`'s `bb auth` advice for a login that is fine.
+  const branch = 'feature/x';
+  const key = '%22%29%20AND%20source.branch.name=%22feature%2Fx';
+  const pages = Array.from({ length: 21 }, (_, p) => Array.from({ length: 50 }, (_, i) => restPr(7000 + p * 100 + i, branch, 'MERGED')));
+  const bb = makeSweepBbStub({ prs: { [key]: { pages } } });
+  const res = spawnSync('bash', [adapter, 'pr-list', '--state', 'merged', '--rich', '--branch', branch], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${bb.dir}:${process.env.PATH}`, PLOT_HOST: 'bitbucket' },
+  });
+  assert.equal(res.status, 3, res.stderr);
+  assert.equal(res.stderr.match(/page cap 20/g)?.length, 1, res.stderr);
+  assert.doesNotMatch(res.stderr, /bb auth (status|login)/);
+  assert.doesNotMatch(res.stderr, /plot-host: pr-list: plot-host:/);
+});
+
 test('host: one request that may be truncated reports every state it asked, and names each', () => {
   // ONE REQUEST ASKS EVERY STATE, so a full page proves no total for any of
   // them: each asked state is reported by name, with the request's row count.
