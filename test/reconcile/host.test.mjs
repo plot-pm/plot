@@ -5345,6 +5345,19 @@ test('host: rerun-failed re-runs only the failed jobs of the sha\'s failed runs'
   assert.deepEqual(reruns, ['run rerun 2 --failed']);
 });
 
+test('host: rerun-failed re-runs the failed jobs of a cancelled run, and leaves a timed-out or successful one', () => {
+  const runs = JSON.stringify([
+    { databaseId: 4, headSha: 'abc123', conclusion: 'cancelled' },
+    { databaseId: 5, headSha: 'abc123', conclusion: 'timed_out' },
+    { databaseId: 6, headSha: 'abc123', conclusion: 'success' },
+    { databaseId: 7, headSha: 'def456', conclusion: 'cancelled' },
+  ]);
+  const stubs = makeRerunStub(runs);
+  run(['rerun-failed', 'main', 'abc123'], { env: { PLOT_HOST: 'github', PLOT_CI: 'github-actions' }, stubs });
+  const reruns = callsOf(stubs.callsFile).filter((c) => c.startsWith('run rerun'));
+  assert.deepEqual(reruns, ['run rerun 4 --failed']);
+});
+
 test('host: runs-for-sha answers [] at exit 0 when the host holds no run for the sha', () => {
   const stubs = makeRunForShaStub({ listJson: '[]' });
   const res = runAllowFail(['runs-for-sha', 'main', 'abc123'],
