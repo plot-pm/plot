@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3876
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-failed-run-names-its-cause`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-failed-run-reads-its-steps`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-runner-failure-costs-no-correction`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
