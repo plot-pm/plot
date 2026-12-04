@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Plot helper: write a finished plan's issue status through the tracker port.
 # Usage: plot-issue-status.sh <plan file> [--skip-issue <id> ...]
-# Output: one `<issue>\t<written|no-target|unaskable|failed|skipped>\t<reason>`
+# Output: one `<issue>\t<written|already|no-target|unreachable|unaskable|failed|skipped>\t<reason>`
 #         line per owed write, then a machine-countable summary:
-#             summary: tracker=<none|written|no-target|unaskable|failed>
+#             summary: tracker=<none|written|already|no-target|unreachable|unaskable|failed>
 #         `none` means no write was owed: the plan names no issue, its phase is
 #         not Approved, Delivered or Released, or that phase's status word is not set.
 #         A repeated `--skip-issue <id>` writes nothing for that issue and
