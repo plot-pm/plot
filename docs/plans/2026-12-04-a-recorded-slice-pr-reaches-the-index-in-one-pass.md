@@ -55,7 +55,7 @@ Findings, verified on `origin/main` at `7815a877f` and against the run's logs:
 
 ### Fold
 
-- `feature/the-pr-pass-asks-a-recorded-pr` — the reader-lock holder's PR pass asks `prState` for each `→ #N` a live plan's slice line records and the PR index holds no row for, and folds an answered row into the index and its maps through `writePrStore` on the 60 s PR beat, outside the stretched listing gate <!-- builds: refreshRecordedPrs, the PR pass's targeted ask for recorded PRs --> <!-- tests: a recorded number with no row is asked once and its OPEN row is in the index and the maps after the pass; a number the index holds is not asked; a not-found or failed answer writes no row and is not asked again within 10 minutes; a held back-off asks nothing; a pass asks at most the cap; a process that does not hold the reader lock asks nothing; one-pr-index-writer holds -->
+- `feature/the-pr-pass-asks-a-recorded-pr` — the reader-lock holder's PR pass asks `prState` for each `→ #N` a live plan's slice line records and the PR index holds no row for, and folds an answered row into the index and its maps through `writePrStore` on the 60 s PR beat, outside the stretched listing gate <!-- builds: refreshRecordedPrs, the PR pass's targeted ask for recorded PRs --> <!-- tests: a recorded number with no row is asked once and its OPEN row is in the index and the maps after the pass; a number the index holds is not asked; a not-found or failed answer writes no row and is not asked again within 10 minutes; a held back-off asks nothing; a pass asks at most the cap; a process that does not hold the reader lock asks nothing; one-pr-index-writer holds --> → #3886
 
 ### Board
 
