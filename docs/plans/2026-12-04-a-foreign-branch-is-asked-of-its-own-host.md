@@ -42,7 +42,7 @@ Verified on `origin/main` at `98b6b50bd` on 2026-12-04.
 
 ### Reference first
 
-- `bug/delivery-asks-the-foreign-reference-first` — `mergedBranches` answers a branch that carries a reference to a PR in another repository (arrow, owner/repo, #N) from that reference before it reads this repository's PR index <!-- tests: a deliverability.test.ts case that fails before the fix: the store holds a MERGED row for head feature/x, the plan line is `feature/x` with an arrow reference to PR 7 of the repository other/repo, prState(7, {repo}) answers OPEN; delivery refuses naming PR 7 of other/repo (feature/x) and calls prState exactly once; the existing "is deliverable with zero host calls when the store holds every branch MERGED" still passes for same-repo branches -->
+- `bug/delivery-asks-the-foreign-reference-first` — `mergedBranches` answers a branch that carries a reference to a PR in another repository (arrow, owner/repo, #N) from that reference before it reads this repository's PR index <!-- tests: a deliverability.test.ts case that fails before the fix: the store holds a MERGED row for head feature/x, the plan line is `feature/x` with an arrow reference to PR 7 of the repository other/repo, prState(7, {repo}) answers OPEN; delivery refuses naming PR 7 of other/repo (feature/x) and calls prState exactly once; the existing "is deliverable with zero host calls when the store holds every branch MERGED" still passes for same-repo branches --> → #3898
 
 ### Foreign-slice docs
 
