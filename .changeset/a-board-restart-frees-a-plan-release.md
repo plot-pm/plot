@@ -6,4 +6,6 @@ A board that restarts during `POST /api/release` no longer blocks the plan: the 
 
 <!--
 plan: docs/plans/2026-12-03-a-stopped-release-leaves-a-record.md
+bumps:
+  skills: {}
 -->
