@@ -28,7 +28,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [ ] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
 - [ ] [plot-runs-in-a-bitbucket-code-repository] Plot runs in a Bitbucket code repository (#3731) <!-- pr: #3820, branch: bug/auto-deliver-refuses-a-restricted-default-branch -->
 - [x] [a-free-agent-reads-as-free-on-the-snapshot] A free agent reads as free on the snapshot (#3818) <!-- pr: #3820, branch: bug/board-free-desks-unknown -->
-- [ ] [the-fleet-reviews-a-bitbucket-pull-request] The fleet reviews a Bitbucket pull request <!-- pr: #3858, branch: bug/bitbucket-pr-rows-carry-their-base -->
+- [x] [the-fleet-reviews-a-bitbucket-pull-request] The fleet reviews a Bitbucket pull request <!-- pr: #3858, branch: bug/bitbucket-pr-rows-carry-their-base -->
 
 ### Should Have
 
