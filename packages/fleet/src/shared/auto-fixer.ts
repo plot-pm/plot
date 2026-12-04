@@ -394,6 +394,22 @@ export interface HeadOwnerPorts {
 }
 
 /**
+ * Wraps a registry so that every `declared` call of one pass shares the first
+ * call's answer.
+ *
+ * `manifestDir` runs `plot-config.sh` on each `declared` call, so an unwrapped
+ * registry costs five processes per in-scope PR row. The fixer and review
+ * passes wrap it once per pass and read the manifests once.
+ *
+ * @param agents - the registry the owner reading asks.
+ * @returns the same port, asking `declared` at most once.
+ */
+export const declaredOnce = (agents: Pick<Agents, 'declared'>): Pick<Agents, 'declared'> => {
+  let asked: ReturnType<Agents['declared']> | undefined;
+  return { declared: () => (asked ??= agents.declared()) };
+};
+
+/**
  * Reads who owns a PR's head branch, for the fixer and review passes.
  *
  * Asks the worktree listing for the head branch, the registry's manifests, and
@@ -460,6 +476,7 @@ export const fixerTick = async (
   logged: Set<string> = new Set(),
 ): Promise<FixerTickResult[]> => {
   const results: FixerTickResult[] = [];
+  const agents = declaredOnce(world.agents(opts));
   for (const row of rows) {
     let attempts = await readAttempts(world, opts, row.number);
     const ended = endedFixerAttempts(attempts, world.pidCheck);
@@ -475,7 +492,7 @@ export const fixerTick = async (
     }
 
     const { owner, deskTree } = await readHeadOwner(
-      { trees: world.trees(opts), agents: world.agents(opts), refs: world.refs(opts) },
+      { trees: world.trees(opts), agents, refs: world.refs(opts) },
       row,
       readings.claimStaleMs,
       readings.now,

@@ -35,7 +35,7 @@ import { readRepair } from '@plot-pm/domain/workflows/merge';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { commonGitDir } from './agent-log.js';
-import { baseUnreadLine, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
+import { baseUnreadLine, declaredOnce, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
 import { readConfigAsync, type ConfigReadOptions } from './config-reader.js';
 import { readSwitch } from './fleet-settings-store.js';
 import { pidAlive } from './fleet-run.js';
@@ -257,10 +257,11 @@ export const readReviewOwners = async (
   ports: ReviewOwnerPorts,
 ): Promise<Map<number, ReviewOwnerReading>> => {
   const owners = new Map<number, ReviewOwnerReading>();
+  const once: ReviewOwnerPorts = { ...ports, agents: declaredOnce(ports.agents) };
   for (const row of rows) {
     if (repairAdmits({ row, repairMerge: readings.repairMerge, baseRepairMerge: readings.baseRepairMerge })) continue;
     if (fleetScopeRow(row, readings.defaultBranchName) !== null) continue;
-    const { owner } = await readHeadOwner(ports, row, claimStaleMs, readings.now);
+    const { owner } = await readHeadOwner(once, row, claimStaleMs, readings.now);
     const asked = await ports.attempts.read(row.number);
     owners.set(row.number, { owner, fixer: fixerReadingOf(asked.ok ? asked.value : 'unreadable', row.headSha ?? '') });
   }

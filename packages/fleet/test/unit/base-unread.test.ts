@@ -14,8 +14,8 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { bitbucketRichRow } from '@plot-pm/domain/rules/bitbucket-pr-row';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import { removeTree } from '../rm-tree.mjs';
-import { baseUnreadLine, readFixerPass } from '../../src/shared/auto-fixer.js';
-import { readReviewPass } from '../../src/shared/auto-review.js';
+import { baseUnreadLine, declaredOnce, readFixerPass } from '../../src/shared/auto-fixer.js';
+import { readReviewOwners, readReviewPass } from '../../src/shared/auto-review.js';
 import { storeRow } from '../../src/shared/pr-refresh.js';
 
 const HEAD = 'a'.repeat(40);
@@ -74,6 +74,35 @@ describe('baseUnreadLine', () => {
 
   it('counts no row that another scope reason drops first', () => {
     expect(baseUnreadLine('review', [{ ...bare(1), draft: true }], 'main')).toBeNull();
+  });
+});
+
+describe('the review pass reads the registry once per pass', () => {
+  it('asks declared once for five in-scope rows, and git log once per row', async () => {
+    const declared = vi.fn(async () => ({ ok: true as const, value: [] }));
+    const commitSubjects = vi.fn(async () => ({ ok: true as const, value: [] }));
+    const owners = await readReviewOwners(
+      [1, 2, 3, 4, 5].map((n) => row(n)),
+      { defaultBranchName: 'main', now: NOW } as unknown as Parameters<typeof readReviewOwners>[1],
+      null,
+      {
+        trees: { forBranch: async () => ({ ok: true as const, value: null }) },
+        agents: { declared },
+        refs: { commitSubjects },
+        attempts: { read: async () => ({ ok: true as const, value: 'none' as const }) },
+      } as unknown as Parameters<typeof readReviewOwners>[3],
+    );
+    expect(owners.size).toBe(5);
+    expect(declared).toHaveBeenCalledTimes(1);
+    expect(commitSubjects).toHaveBeenCalledTimes(5);
+  });
+
+  it('shares one declared answer through declaredOnce', async () => {
+    const declared = vi.fn(async () => ({ ok: true as const, value: [] }));
+    const once = declaredOnce({ declared });
+    await once.declared();
+    await once.declared();
+    expect(declared).toHaveBeenCalledTimes(1);
   });
 });
 
