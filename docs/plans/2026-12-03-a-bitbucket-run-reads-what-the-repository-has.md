@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-03, jwloka, plan-PR #3858 merged
 - **Started:** 2026-12-03, Jan Wloka, `bug/a-repository-without-changesets-owes-none`
 - **Started:** 2026-12-04, Jan Wloka, `docs/the-bitbucket-guide-names-its-keys`
+- **Started:** 2026-12-04, Jan Wloka, `bug/a-stopped-fleet-reads-as-stopped`
 
 ## Changelog
 
