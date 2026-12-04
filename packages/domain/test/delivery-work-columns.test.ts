@@ -98,8 +98,22 @@ describe('the gate pills', () => {
 });
 
 describe('the progress pills', () => {
-  it('read no PR yet where the item has no open PR', () => {
-    expect(pills('being-built', {})).toEqual([{ word: 'no PR yet', tone: 'grey', href: null }]);
+  it('read no PR yet where the item has no PR, records none, and the PR listing was read whole', () => {
+    expect(pills('being-built', { prRead: true })).toEqual([{ word: 'no PR yet', tone: 'grey', href: null }]);
+  });
+
+  it('read PR unread where the item has no PR and nothing says the PR listing was read whole', () => {
+    expect(pills('being-built', {})).toEqual([{ word: 'PR unread', tone: 'grey', href: null }]);
+    expect(pills('being-built', { prRead: false })).toEqual([{ word: 'PR unread', tone: 'grey', href: null }]);
+  });
+
+  it('read PR #N recorded where the slice line records a PR and no index row names it', () => {
+    expect(pills('being-built', { recordedPr: 77, prRead: true })).toEqual([{ word: 'PR #77 recorded', tone: 'grey', href: { to: 'pr', pr: 77 } }]);
+    expect(pills('being-built', { recordedPr: 77 })[0]!.word).toBe('PR #77 recorded');
+  });
+
+  it('read PR open where an OPEN row names the PR, whatever the slice line records', () => {
+    expect(pills('being-built', { pr: 77, recordedPr: 77 })[0]!.word).toBe('PR open');
   });
 
   it('read PR open, linked to the PR', () => {
