@@ -64,7 +64,6 @@ const rerunSeen = (head: string, record: FixerAttemptsRecord = { v: 1, pr: 7, at
 const baseReadings: FixerTickReadings = {
   newestMerged: null,
   defaultBranchName: 'main',
-  claimStaleMs: 24 * 3_600_000,
   reviewRun: null,
   reviewStarts: null,
   verdict: { read: 'absent' },

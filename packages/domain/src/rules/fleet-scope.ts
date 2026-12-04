@@ -32,10 +32,6 @@ export interface FleetOwnerInput {
   readonly manifest: boolean | 'unread';
   /** The commits of `origin/<base>..origin/<head>`; `unread` where the range could not be read. */
   readonly claims: readonly ClaimCommit[] | 'unread';
-  /** `Claim stale after`, in milliseconds; `null` where the key does not parse, so a claim never goes stale. */
-  readonly claimStaleMs: number | null;
-  /** Epoch milliseconds of the tick. */
-  readonly now: number;
 }
 
 /**
@@ -43,23 +39,19 @@ export interface FleetOwnerInput {
  *
  * Only fleet evidence makes `desk`: a registry manifest naming the branch, or
  * an empty claim marker ({@link isEmptyClaim}) on the base-to-head range. A
- * worktree on this machine is not evidence by itself. A claimed branch with
- * no worktree here and no manifest answers `none` once its newest claim
- * marker is at least `claimStaleMs` old.
+ * worktree on this machine is not evidence by itself, and a claim marker
+ * holds only beside a worktree here: a claimed branch with no worktree here
+ * and no manifest answers `none`, whatever the marker's age.
  *
  * @param input - the readings, as values.
  * @returns `unread` where any reading failed, `desk` where fleet evidence
  *   holds, and `none` otherwise.
  */
 export const fleetOwner = (input: FleetOwnerInput): FleetOwner => {
-  const { worktree, manifest, claims, claimStaleMs, now } = input;
+  const { worktree, manifest, claims } = input;
   if (worktree === 'unread' || manifest === 'unread' || claims === 'unread') return 'unread';
   if (manifest) return 'desk';
-  const markers = claims.filter(isEmptyClaim);
-  if (markers.length === 0) return 'none';
-  if (worktree === 'here' || claimStaleMs === null) return 'desk';
-  const newest = Math.max(...markers.map((marker) => marker.at));
-  return now - newest >= claimStaleMs ? 'none' : 'desk';
+  return worktree === 'here' && claims.some(isEmptyClaim) ? 'desk' : 'none';
 };
 
 /**

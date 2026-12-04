@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  claimStaleMsOf,
   fleetOwner,
   fixerPrNext,
   fleetScopeRow,
@@ -59,7 +58,6 @@ import { mainCheckout } from './main-checkout.js';
 import { roleFilesAt } from './role-files.js';
 import { commonGitDir } from './agent-log.js';
 import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
-import { readConfigAsync } from './config-reader.js';
 
 /** What the fixer tick reads and acts through; a test replaces each. */
 export interface FixerTickWorld {
@@ -97,8 +95,6 @@ export type FixerTickReadings = Omit<
   SlicePrNextReadings,
   'row' | 'desk' | 'correctionsSpentExhausted' | 'fixer' | 'baseTip' | 'scope'
 > & {
-  /** `Claim stale after`, in milliseconds; `null` where the key does not parse. */
-  readonly claimStaleMs: number | null;
   /** The queue and machine readings a start takes its slot from; `null` reads as `queue-unread`. */
   readonly slot: MachineSlot | null;
 };
@@ -418,15 +414,11 @@ export const declaredOnce = (agents: Pick<Agents, 'declared'>): Pick<Agents, 'de
  *
  * @param ports - the worktree listing, the registry and the commit reader.
  * @param row - the PR's OPEN row.
- * @param claimStaleMs - `Claim stale after`, in milliseconds; `null` where the key does not parse.
- * @param now - epoch milliseconds of the tick.
  * @returns the owner, and the worktree on this machine that holds the head branch, or `null`.
  */
 export const readHeadOwner = async (
   ports: HeadOwnerPorts,
   row: PrIndexRow,
-  claimStaleMs: number | null,
-  now: number,
 ): Promise<{ owner: FleetOwner; deskTree: Worktree | null }> => {
   const found = await ports.trees.forBranch(row.head);
   const deskTree = found.ok ? found.value : null;
@@ -436,8 +428,6 @@ export const readHeadOwner = async (
     worktree: !found.ok ? 'unread' : deskTree === null ? 'absent' : 'here',
     manifest: declared.ok ? declared.value.some((manifest) => manifest.branch === row.head) : 'unread',
     claims: claims.ok ? claims.value : 'unread',
-    claimStaleMs,
-    now,
   });
   return { owner, deskTree };
 };
@@ -494,8 +484,6 @@ export const fixerTick = async (
     const { owner, deskTree } = await readHeadOwner(
       { trees: world.trees(opts), agents, refs: world.refs(opts) },
       row,
-      readings.claimStaleMs,
-      readings.now,
     );
     const worker = deskTree === null ? null : await world.worker(opts).workerState(deskTree.path, true);
     const desk: DeskDeadAnswer = worker?.ok ? deskDeadFromWorkerState(worker.value.state) : { dead: false, why: 'elsewhere' };
@@ -920,7 +908,6 @@ export const readFixerPass = async (opts: ActOptions, now: number): Promise<Fixe
   const reading = await defaultBranchFile(home).read();
   const defaultBranch: DefaultBranchReading | null = reading.ok ? reading.value : null;
   const name = await refsOf(opts).defaultBranch();
-  const claimStaleMs = claimStaleMsOf(await readConfigAsync(opts, 'Claim stale after', '24'));
   const unread = baseUnreadLine('fixer', rows, name.ok ? name.value : undefined);
   if (unread !== null) console.log(unread);
   return {
@@ -928,7 +915,6 @@ export const readFixerPass = async (opts: ActOptions, now: number): Promise<Fixe
     readings: {
       newestMerged: null,
       ...(name.ok ? { defaultBranchName: name.value } : {}),
-      claimStaleMs,
       reviewRun: null,
       reviewStarts: null,
       verdict: { read: 'absent' },
