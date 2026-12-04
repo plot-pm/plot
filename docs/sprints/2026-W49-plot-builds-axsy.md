@@ -37,15 +37,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 
 <!-- add items here -->
 
-- [ ] [#3727](https://github.com/plot-pm/plot/issues/3727) A conflicting PR with no worker gets a working action
-- [ ] [#3642](https://github.com/plot-pm/plot/issues/3642) The fixer does not wait 24 h on a claimed branch no desk holds
-- [ ] [#3739](https://github.com/plot-pm/plot/issues/3739) The three flaky tests pass on main without a rerun
 - [x] [a-fleet-implements-a-plan-from-a-planning-repository] A fleet implements a plan from a planning repository <!-- pr: #3820, branch: docs/a-code-repository-implements-a-planning-repository -->
-- [ ] [#2687](https://github.com/plot-pm/plot/issues/2687) A Bitbucket plan PR's updated_on no longer counts as mergedAt
-- [ ] [#2701](https://github.com/plot-pm/plot/issues/2701) A short Bitbucket head marks a PR ready
-- [ ] [#2592](https://github.com/plot-pm/plot/issues/2592) A Bitbucket page-cap stop in pr-list names its real cause
-- [ ] [#2842](https://github.com/plot-pm/plot/issues/2842) The PR index asks a foreign branch's cross-repo reference first
-- [ ] [#2888](https://github.com/plot-pm/plot/issues/2888) The docs stop calling a bare foreign branch safe
 - [x] [an-in-session-plan-approves-on-its-branch] An in-session plan approves on its branch (#2528) <!-- pr: #3824, branch: bug/an-in-session-plan-approves-on-its-branch -->
 - [x] [the-gates-close-three-holes] The gates close three holes (#2582) <!-- pr: #3824, branch: bug/a-heredoc-hides-no-git-write -->
 - [x] [a-person-dispatch-releases-a-refused-slice] A person's dispatch releases a refused slice (#3837) <!-- pr: #3841, branch: bug/a-person-dispatch-releases-a-refused-slice -->
@@ -54,16 +46,22 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [a-restart-keeps-its-records] A restart keeps its records (#2806) <!-- pr: #3859, branch: bug/a-failed-restart-keeps-its-branch -->
 - [ ] [a-runner-failure-costs-no-correction] A runner failure costs no correction attempt (#3876) <!-- pr: #3877, branch: bug/a-failed-run-names-its-cause -->
 - [ ] [a-recorded-slice-pr-reaches-the-index-in-one-pass] A recorded slice PR reaches the index in one pass (#3879) <!-- pr: #3880, branch: bug/a-slice-row-reads-its-recorded-pr -->
+- [ ] [a-conflicting-pr-with-no-holder-gets-the-fixer] A conflicting PR with no holder gets the fixer (#3642) <!-- pr: #3881, branch: bug/a-fresh-claim-with-no-holder-gets-the-fixer -->
+- [ ] [the-flaky-tests-depend-on-nothing-shared] The flaky tests depend on nothing shared (#3739) <!-- pr: #3881, branch: bug/the-gone-line-hop-test-names-what-it-saw -->
+- [ ] [the-bitbucket-release-chain-seeds-no-update-time] The Bitbucket release chain seeds no update time (#2687) <!-- pr: #3881, branch: bug/the-bitbucket-first-hop-seeds-no-update-time -->
+- [ ] [a-short-bitbucket-head-marks-a-pr-ready] A short Bitbucket head marks a PR ready (#2701) <!-- pr: #3881, branch: bug/a-short-bitbucket-head-marks-a-pr-ready -->
+- [ ] [a-page-cap-stop-names-its-cause] A page-cap stop names its cause (#2592) <!-- pr: #3881, branch: bug/a-page-cap-stop-names-its-cause -->
+- [ ] [a-foreign-branch-is-asked-of-its-own-host] A foreign branch is asked of its own host (#2842) <!-- pr: #3881, branch: bug/delivery-asks-the-foreign-reference-first -->
 
 ### Could Have
 
 <!-- add items here -->
 
-- [ ] [#3729](https://github.com/plot-pm/plot/issues/3729) The release card reads release-candidate tags and an external release job
-- [ ] [#3730](https://github.com/plot-pm/plot/issues/3730) A branch one plan deferred to the other is not claimed twice
-- [ ] [#3726](https://github.com/plot-pm/plot/issues/3726) The bundle-drift warning says what differs and what to do
 - [x] [the-fleet-controls-say-who-changed-them] The fleet controls say who changed them (#3838) <!-- pr: #3841, branch: bug/a-cap-raise-keeps-the-fleet-switches -->
 - [x] [the-delivery-tab-names-the-branch-an-agent-works-on] The delivery tab names the branch an agent works on (#3839) <!-- pr: #3841, branch: bug/a-running-slice-worker-is-being-built -->
+- [ ] [a-released-version-reads-released-on-its-card] A released version reads released on its card (#3729) <!-- pr: #3881, branch: bug/a-released-version-reads-released-on-its-card -->
+- [ ] [a-deferred-branch-is-not-claimed-twice] A deferred branch is not claimed twice (#3730) <!-- pr: #3881, branch: bug/a-deferred-branch-is-not-claimed-twice -->
+- [ ] [the-bundle-drift-line-says-what-to-do] The bundle-drift line says what to do (#3726) <!-- pr: #3881, branch: bug/the-bundle-drift-line-says-what-to-do -->
 
 ### Deferred
 
@@ -94,6 +92,26 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - 2026-12-04: Added [a-restart-keeps-its-records] to Should — from this sprint's issues, triaged 2026-12-03
 - 2026-12-04: Added [a-runner-failure-costs-no-correction] to Should — from this sprint's issues, triaged 2026-12-03
 - 2026-12-04: Added [a-recorded-slice-pr-reaches-the-index-in-one-pass] to Should — from the Bitbucket run of 2026-12-03 (#3879)
+- 2026-12-04: Added [a-conflicting-pr-with-no-holder-gets-the-fixer] to Should — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [the-flaky-tests-depend-on-nothing-shared] to Should — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [the-bitbucket-release-chain-seeds-no-update-time] to Should — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [a-short-bitbucket-head-marks-a-pr-ready] to Should — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [a-page-cap-stop-names-its-cause] to Should — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [a-foreign-branch-is-asked-of-its-own-host] to Should — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [a-released-version-reads-released-on-its-card] to Could — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [a-deferred-branch-is-not-claimed-twice] to Could — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Added [the-bundle-drift-line-says-what-to-do] to Could — plans the sprint's issue item, from the planning of 2026-12-04
+- 2026-12-04: Removed issue item #3642 — replaced by [a-conflicting-pr-with-no-holder-gets-the-fixer]
+- 2026-12-04: Removed issue item #3727 — replaced by [a-conflicting-pr-with-no-holder-gets-the-fixer]
+- 2026-12-04: Removed issue item #3739 — replaced by [the-flaky-tests-depend-on-nothing-shared]
+- 2026-12-04: Removed issue item #2687 — replaced by [the-bitbucket-release-chain-seeds-no-update-time]
+- 2026-12-04: Removed issue item #2701 — replaced by [a-short-bitbucket-head-marks-a-pr-ready]
+- 2026-12-04: Removed issue item #2592 — replaced by [a-page-cap-stop-names-its-cause]
+- 2026-12-04: Removed issue item #2842 — replaced by [a-foreign-branch-is-asked-of-its-own-host]
+- 2026-12-04: Removed issue item #2888 — replaced by [a-foreign-branch-is-asked-of-its-own-host]
+- 2026-12-04: Removed issue item #3729 — replaced by [a-released-version-reads-released-on-its-card]
+- 2026-12-04: Removed issue item #3730 — replaced by [a-deferred-branch-is-not-claimed-twice]
+- 2026-12-04: Removed issue item #3726 — replaced by [the-bundle-drift-line-says-what-to-do]
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->

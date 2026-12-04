@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** plot-builds-axsy
 - **Issue:** #3739
 - **Review:** pr
 - **Impl:** own branches
