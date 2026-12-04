@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:**
 - **Issue:** #2781
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-03, jwloka, plan-PR #3859 merged
 - **Started:** 2026-12-03, Jan Wloka, `bug/auto-deliver-reads-commit-named-slices`
 - **Started:** 2026-12-04, Jan Wloka, `bug/an-unknown-auto-deliver-hold-says-it-retries`
+- **Delivered:** 2026-12-04
 
 ## Changelog
 
