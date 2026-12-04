@@ -79,6 +79,10 @@ describe('conflictActionOf', () => {
       does: 'fixer: repair-owned',
       reason: 'the fleet fixer does not merge the default branch in: repair-owned',
     });
+    expect(conflictActionOf({ ...base, fixer: { step: 'merge', head: 'abc' } })).toEqual({
+      does: 'fixer: merge',
+      reason: 'the fleet fixer does not merge the default branch in: merge',
+    });
     expect(conflictActionOf({ ...base, fixer: { step: 'hold', reason: 'unread' } })).toEqual({
       does: 'fixer: unread',
       reason: 'the fleet fixer does not merge the default branch in: unread',
