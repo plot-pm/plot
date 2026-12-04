@@ -207,6 +207,6 @@ export interface BuildPort {
 export interface BuildJob {
   /** The job path; `''` where no setting names one. */
   readonly job: string;
-  /** The setting that named the job: `PLOT_JENKINS_JOB`, `Default branch job`, or `Jenkins instance` where `Default branch job` does not apply. */
-  readonly from: 'PLOT_JENKINS_JOB' | 'Default branch job' | 'Jenkins instance';
+  /** The setting that named the job, as the adapter names it: an environment variable or a `## Plot Config` key. */
+  readonly from: string;
 }
