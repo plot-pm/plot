@@ -53,6 +53,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [a-bitbucket-run-reads-what-the-repository-has] A Bitbucket run reads what the repository has <!-- pr: #3858, branch: bug/a-merged-slice-offers-no-restart -->
 - [x] [a-restart-keeps-its-records] A restart keeps its records (#2806) <!-- pr: #3859, branch: bug/a-failed-restart-keeps-its-branch -->
 - [ ] [a-runner-failure-costs-no-correction] A runner failure costs no correction attempt (#3876) <!-- pr: #3877, branch: bug/a-failed-run-names-its-cause -->
+- [ ] [a-recorded-slice-pr-reaches-the-index-in-one-pass] A recorded slice PR reaches the index in one pass (#3879) <!-- pr: #3880, branch: bug/a-slice-row-reads-its-recorded-pr -->
 
 ### Could Have
 
@@ -92,6 +93,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - 2026-12-04: Added [the-write-probe-runs-clean-and-backs-off] to Must — from this sprint's issues, triaged 2026-12-03
 - 2026-12-04: Added [a-restart-keeps-its-records] to Should — from this sprint's issues, triaged 2026-12-03
 - 2026-12-04: Added [a-runner-failure-costs-no-correction] to Should — from this sprint's issues, triaged 2026-12-03
+- 2026-12-04: Added [a-recorded-slice-pr-reaches-the-index-in-one-pass] to Should — from the Bitbucket run of 2026-12-03 (#3879)
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
