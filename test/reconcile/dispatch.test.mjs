@@ -5005,62 +5005,81 @@ test('dispatch: the wrapper\'s gone line follows a hop to the new desk', () => {
   git(r, 'push', '-q', 'origin', 'main');
 
   const wt = path.join(path.dirname(r), 'plot-wt-feature-hopreal');
-  staff(r, 'feature/hopreal', wt);
-
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline
-    && !(fs.existsSync(sentinel) && fs.existsSync(path.join(wt, '.plot-worker.pid')))) {
-    execFileSync('sleep', ['0.1']);
-  }
-  assert.ok(fs.existsSync(sentinel), 'the agent command must have run and reported its own pid');
-  const agentPid = fs.readFileSync(sentinel, 'utf8').trim();
-
-  // The manifest `--restart` wrote for this agent: the newest file in the
-  // registry directory, found rather than computed, because the registry
-  // location is itself a reading (`Agent registry`, default `.plot/agents`
-  // under the main checkout) this test must not re-derive.
-  const registryDir = path.join(r, '.plot', 'agents');
-  const manifests = fs.readdirSync(registryDir).filter((f) => f.endsWith('.json'))
-    .map((f) => path.join(registryDir, f));
-  assert.ok(manifests.length >= 1, 'no manifest was written for the launch');
-  const manifest = manifests
-    .map((f) => ({ f, mtime: fs.statSync(f).mtimeMs }))
-    .sort((a, b) => b.mtime - a.mtime)[0].f;
-  assert.match(fs.readFileSync(manifest, 'utf8'), /"worktree": "/,
-    'the manifest written for this launch carries no worktree field to hop from');
-
-  // THE HOP: a second desk, and the manifest rewritten to name it — exactly
-  // what `update_manifest_on_hop` does, while the agent (and the wrapper
-  // waiting on it) are still running on the launch desk.
   const wt2 = path.join(path.dirname(r), 'plot-wt-feature-hopreal-2');
-  git(r, 'worktree', 'add', '-q', wt2, '-b', 'plot-wt-hopreal-2', 'origin/main');
-  const raw = fs.readFileSync(manifest, 'utf8');
-  fs.writeFileSync(manifest, raw.replace(/"worktree": "[^"]*"/, `"worktree": "${wt2}"`));
-
-  // End the agent with a non-zero exit — `rc -ne 0`, the `gone` arm, the same
-  // shape a `Worker bound` kill or a `--stop` leaves.
-  signalRecorded(sentinel, 'SIGTERM');
-
-  const findingsB = path.join(wt2, '.plot-worker.monitor.worker.jsonl');
-  const goneDeadline = Date.now() + 10_000;
-  while (Date.now() < goneDeadline && !fs.existsSync(findingsB)) {
-    execFileSync('sleep', ['0.1']);
-  }
-  assert.ok(fs.existsSync(findingsB),
-    'the gone line must land in the NEW desk\'s findings file after a hop');
-  const linesB = fs.readFileSync(findingsB, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  assert.equal(linesB.length, 1, `expected exactly one gone line in the new desk: ${JSON.stringify(linesB)}`);
-  assert.equal(linesB[0].finding, 'gone');
-  assert.equal(linesB[0].worktree, wt2, 'the gone line does not name the new desk');
-
   const findingsA = path.join(wt, '.plot-worker.monitor.worker.jsonl');
-  assert.equal(fs.existsSync(findingsA), false,
-    `the launch desk must receive no line after the hop, found: ${fs.existsSync(findingsA) ? fs.readFileSync(findingsA, 'utf8') : ''}`);
+  const findingsB = path.join(wt2, '.plot-worker.monitor.worker.jsonl');
+  let manifest;
+  let worktreeAtTerm = '(SIGTERM not yet sent)';
+  // The four readings a failure prints: the wrapper log, both desks' findings
+  // files, and the manifest's `worktree` as read when SIGTERM was sent.
+  const readings = () => {
+    const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '(absent)');
+    return [
+      `wrapper log (${path.join(wt, '.plot-worker.log')}):\n${read(path.join(wt, '.plot-worker.log'))}`,
+      `launch desk findings (${findingsA}):\n${read(findingsA)}`,
+      `new desk findings (${findingsB}):\n${read(findingsB)}`,
+      `manifest worktree at SIGTERM: ${worktreeAtTerm} (launch desk ${wt}, new desk ${wt2})`,
+      `manifest now (${manifest ?? '(not found)'}):\n${manifest === undefined ? '' : read(manifest)}`,
+    ].join('\n');
+  };
+  try {
+    staff(r, 'feature/hopreal', wt);
 
-  endDesk(wt);
-  fs.rmSync(t, { recursive: true, force: true });
-  fs.rmSync(wt, { recursive: true, force: true });
-  fs.rmSync(wt2, { recursive: true, force: true });
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline
+      && !(fs.existsSync(sentinel) && fs.existsSync(path.join(wt, '.plot-worker.pid')))) {
+      execFileSync('sleep', ['0.1']);
+    }
+    assert.ok(fs.existsSync(sentinel) && fs.existsSync(path.join(wt, '.plot-worker.pid')),
+      `the wait for the agent sentinel and .plot-worker.pid timed out after 10 s `
+      + `(sentinel ${fs.existsSync(sentinel) ? 'present' : 'absent'}, `
+      + `.plot-worker.pid ${fs.existsSync(path.join(wt, '.plot-worker.pid')) ? 'present' : 'absent'})\n${readings()}`);
+
+    // The manifest `--restart` wrote for this agent: the newest file in the
+    // registry directory, found rather than computed, because the registry
+    // location is itself a reading (`Agent registry`, default `.plot/agents`
+    // under the main checkout) this test must not re-derive.
+    const registryDir = path.join(r, '.plot', 'agents');
+    const manifests = fs.readdirSync(registryDir).filter((f) => f.endsWith('.json'))
+      .map((f) => path.join(registryDir, f));
+    assert.ok(manifests.length >= 1, `no manifest was written for the launch\n${readings()}`);
+    manifest = manifests
+      .map((f) => ({ f, mtime: fs.statSync(f).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime)[0].f;
+    assert.match(fs.readFileSync(manifest, 'utf8'), /"worktree": "/,
+      `the manifest written for this launch carries no worktree field to hop from\n${readings()}`);
+
+    // THE HOP: a second desk, and the manifest rewritten to name it — exactly
+    // what `update_manifest_on_hop` does, while the agent (and the wrapper
+    // waiting on it) are still running on the launch desk.
+    git(r, 'worktree', 'add', '-q', wt2, '-b', 'plot-wt-hopreal-2', 'origin/main');
+    const raw = fs.readFileSync(manifest, 'utf8');
+    fs.writeFileSync(manifest, raw.replace(/"worktree": "[^"]*"/, `"worktree": "${wt2}"`));
+
+    // End the agent with a non-zero exit — `rc -ne 0`, the `gone` arm, the same
+    // shape a `Worker bound` kill or a `--stop` leaves.
+    worktreeAtTerm = fs.readFileSync(manifest, 'utf8').match(/"worktree": "([^"]*)"/)?.[1] ?? '(no worktree field)';
+    signalRecorded(sentinel, 'SIGTERM');
+
+    const goneDeadline = Date.now() + 10_000;
+    while (Date.now() < goneDeadline && !fs.existsSync(findingsB)) {
+      execFileSync('sleep', ['0.1']);
+    }
+    assert.ok(fs.existsSync(findingsB),
+      `the wait for the new desk's findings file timed out after 10 s: `
+      + `the gone line must land in the NEW desk's findings file after a hop\n${readings()}`);
+    const linesB = fs.readFileSync(findingsB, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.equal(linesB.length, 1, `expected exactly one gone line in the new desk: ${JSON.stringify(linesB)}\n${readings()}`);
+    assert.equal(linesB[0].finding, 'gone', `the new desk's line is not a gone line\n${readings()}`);
+    assert.equal(linesB[0].worktree, wt2, `the gone line does not name the new desk\n${readings()}`);
+    assert.equal(fs.existsSync(findingsA), false,
+      `the launch desk must receive no line after the hop; its findings file must be absent\n${readings()}`);
+  } finally {
+    endDesk(wt);
+    fs.rmSync(t, { recursive: true, force: true });
+    fs.rmSync(wt, { recursive: true, force: true });
+    fs.rmSync(wt2, { recursive: true, force: true });
+  }
 });
 
 test('dispatch: the wrapper\'s gone line falls back to the launch desk when the manifest is gone at exit', () => {
