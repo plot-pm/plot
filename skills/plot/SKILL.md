@@ -337,11 +337,11 @@ The backticked branch keeps the same claim-line shape every slice uses, read ide
 - `feature/x` — ewz-kus-portal (Bitbucket): the slice → ewz-kus-ws/ewz-kus-portal#42
 ```
 
-**Before the foreign PR exists, name the branch with no arrow at all.** `deliverabilityOf` asks `prMerged(branch)` **in this repository** for any backticked branch carrying no `→ owner/repo#N` reference — right for a same-repo slice, wrong for a foreign one. So a foreign branch named with an arrow before its PR exists is checked against the wrong host. Write the bare branch first, then add `→ owner/repo#N` the moment the foreign PR opens — the same "push the first real commit, open the PR, append `→ #N`" discipline every same-repo slice already follows.
+**A foreign branch with no `→ owner/repo#N` reference is checked against this repository's host.** `deliverabilityOf` asks this repository's PR index by branch name and then `prMerged(branch)` for every backticked branch that carries no reference, the same as for a same-repo branch, and `plot-impl-status.sh` asks this repository's `pr-list --branch`. An arrow with no `#N` gives no reference, so a line with such an arrow reads the same as a line with no arrow. Add `→ owner/repo#N` as soon as the foreign PR opens. This is the same discipline every same-repo slice follows: push the first real commit, open the PR, append `→ #N`.
 
 **The pulse reads an arrowed foreign slice from its own repository's host.** The fleet scan asks that host once per scan for the PR `→ owner/repo#N` names. The slice reads `merged` where that PR merged, so it can complete and the slice below it can open; `foreign` where the PR is open or closed, or where the line has no arrow; and `unknown` where that host cannot answer. The fleet never claims or dispatches a foreign slice, in any of these states.
 
-**`owner/repo@branch` is not a form.** `@` already names a commit in another repository (above); a second meaning for `@` would make that line ambiguous. A foreign branch without a PR yet stays bare — no arrow, not `@branch`.
+**`owner/repo@branch` is not a form.** `@` already names a commit in another repository (above); a second meaning for `@` would make that line ambiguous.
 
 ### Plans from a planning repository
 
