@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-04, jwloka, plan-PR #3880 merged
+- **Started:** 2026-12-04, Jan Wloka, `feature/the-pr-pass-asks-a-recorded-pr`
 
 ## Changelog
 
