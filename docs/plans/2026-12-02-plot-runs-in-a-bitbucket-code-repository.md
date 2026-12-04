@@ -76,7 +76,7 @@ Bitbucket run (each answer comes from the person's run in slice `docs/bitbucket-
 
 ### Fixes
 
-- `bug/fixes-from-the-bitbucket-run` — the fixes for each failed step of the run record that no other plan owns, each with a contract or unit test that fails before the fix <!-- waits: docs/bitbucket-person-run --> <!-- builds: the fixes the run names --> <!-- tests: one failing-first test per fixed step -->
+- `bug/fixes-from-the-bitbucket-run` <!-- deferred: 2026-12-04 the plans the-fleet-reviews-a-bitbucket-pull-request and a-bitbucket-run-reads-what-the-repository-has own every failed step of the run record, and all six of their slices merged (#3864, #3865, #3870, #3872, #3873, #3875); the two unsliced findings are an issue of their own --> — the fixes for each failed step of the run record that no other plan owns, each with a contract or unit test that fails before the fix <!-- waits: docs/bitbucket-person-run --> <!-- builds: the fixes the run names --> <!-- tests: one failing-first test per fixed step -->
 
 ## Notes
 
