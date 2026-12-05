@@ -299,11 +299,41 @@ describe('a ticket is owned by its assignees, resolved by source', () => {
     expect(ownership(ticket(['  ']), reader)).toBe('unknown');
   });
 
-  it('reads a Jira assignee named by no handle as unknown', () => {
+  it('reads an undeclared Jira assignee as theirs where the reader\'s jira: spelling is declared', () => {
     const jiraDirectory = parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com');
     const jiraReader: Reader = { hostUser: 'jwloka', directory: jiraDirectory };
-    expect(ownership(ticket(['5b10ac8d82e05b22cc7d4ef5'], jira), jiraReader)).toBe('unknown');
+    expect(ownership(ticket(['nadia.lang@quatico.com'], jira), jiraReader)).toBe('theirs');
     expect(ownership(ticket(['jan.wloka@quatico.com'], jira), { hostUser: 'jwloka' })).toBe('unknown');
+  });
+
+  it('reads an accountId assignee as unknown where the reader declares only an email jira: spelling', () => {
+    // Jira writes the reader's accountId where their profile hides the email.
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com') };
+    expect(ownership(ticket(['5b10ac8d82e05b22cc7d4ef5'], jira), jiraReader)).toBe('unknown');
+  });
+
+  it('reads an undeclared accountId assignee as theirs where the reader declares an accountId jira: spelling', () => {
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:5b10ac8d82e05b22cc7d4ef5') };
+    expect(ownership(ticket(['5b10ac8d82e05b22cc7d4ef5'], jira), jiraReader)).toBe('mine');
+    expect(ownership(ticket(['712020:0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b'], jira), jiraReader)).toBe('theirs');
+    expect(ownership(ticket(['nadia.lang@quatico.com'], jira), jiraReader)).toBe('unknown');
+  });
+
+  it('reads a Jira assignee declared for another person as theirs where the reader declares no jira: spelling', () => {
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('eins78 = jira:max.albrecht@quatico.com') };
+    expect(ownership(ticket(['max.albrecht@quatico.com'], jira), jiraReader)).toBe('theirs');
+    expect(ownership(ticket(['5b10ac8d82e05b22cc7d4ef5'], jira), jiraReader)).toBe('unknown');
+  });
+
+  it('reads only blank Jira assignees as unknown where the reader\'s jira: spelling is declared', () => {
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com') };
+    expect(ownership(ticket(['  '], jira), jiraReader)).toBe('unknown');
+    expect(ownership(ticket(['  ', 'somebody.undeclared@quatico.com'], jira), jiraReader)).toBe('theirs');
+  });
+
+  it('reads an undeclared Jira assignee as unknown where the reader declares only another tracker\'s spelling', () => {
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = linear:jan.wloka@quatico.com') };
+    expect(ownership(ticket(['5b10ac8d82e05b22cc7d4ef5'], jira), jiraReader)).toBe('unknown');
   });
 
   it('reads a Jira ticket as mine where a declared other person is listed ahead of the reader', () => {

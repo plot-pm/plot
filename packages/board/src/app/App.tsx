@@ -1379,7 +1379,10 @@ export function App() {
         {/* A plan card or ticket is the reader's where its assignee resolves
             to the reader through the `People` directory, and somebody else's
             only where the directory declares its spelling for another
-            person. A row naming nobody, or an undeclared spelling, stays. */}
+            person. A tracker ticket is also somebody else's where the
+            reader declares a spelling on that tracker and an assignee of
+            the same shape (email or `accountId`) does not match it. A row
+            naming nobody, or another undeclared spelling, stays. */}
         {(tab === 'planning' || tab === 'discovery') && board && (() => {
           const disabledReason = comparableLogin(reader) === '' ? mineDisabledReason(reader) : null;
           const strictControl = mineStrictControl(mode, tab === 'planning' ? planningUnknownCount : discoveryCounts.unknownCount);

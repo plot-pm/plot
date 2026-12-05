@@ -219,6 +219,18 @@ describe('lanesForReader', () => {
     });
   });
 
+  it('hides a colleague\'s ticket under an undeclared Jira account and counts it as hidden, not unknown', () => {
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com') };
+    const tickets: TicketLaneGroups = {
+      open: [ticket('QUAINTERN-2722', ['anna.berger@quatico.com'], jira), ticket('QUAINTERN-2700', ['jan.wloka@quatico.com'], jira)],
+      'in-progress': [], done: [], moreCount: 0,
+    };
+    const actual = lanesForReader([], tickets, jiraReader, 'mine-and-unknown');
+    expect(actual.tickets?.open.rows.map((r) => r.id)).toEqual(['QUAINTERN-2700']);
+    expect(actual.tickets?.open).toMatchObject({ hiddenCount: 1, unknownCount: 0 });
+    expect(actual).toMatchObject({ hiddenCount: 1, unknownCount: 0 });
+  });
+
   it('labels a kept ticket\'s owner as the reader where the reader is the second assignee', () => {
     const row = ticket('9', ['eins78', 'jwloka']);
     const tickets: TicketLaneGroups = { open: [row], 'in-progress': [], done: [], moreCount: 0 };

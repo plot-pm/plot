@@ -1,4 +1,4 @@
-import { declaresSpelling, resolvePerson, samePerson, type PersonDirectory } from '../entities/person.js';
+import { declaresSpelling, resolvePerson, samePerson, trackerAccountsOf, type PersonDirectory } from '../entities/person.js';
 import type { HostIssueLister, IssueLister, IssueSource } from './issue-source.js';
 
 /**
@@ -35,7 +35,9 @@ export interface Reader {
  *
  * - `host-login` — an assignee is a git-host login, matched as a PR author is.
  * - `tracker-account` — an assignee is a tracker account, matched only through
- *   a declared `People` spelling `<prefix><account>`.
+ *   a declared `People` spelling `<prefix><account>`. Where the reader declares
+ *   such a spelling, an assignee of the same shape (email or `accountId`) that
+ *   does not match it is somebody else's.
  *
  * `service` is the adapter's word for the service, carried as data so two
  * sources that match alike stay distinguishable to a caller.
@@ -174,20 +176,42 @@ export const accountNamesReader = (assignees: readonly string[], prefix: string,
 };
 
 /**
+ * The kind of value a tracker writes for a person: `email` where the value
+ * holds an `@`, else `account-id`. The Jira adapter writes a person's email,
+ * or their `accountId` where their profile hides the email.
+ *
+ * @param account - one assignee or declared account, trimmed.
+ * @returns `email` or `account-id`.
+ */
+const accountShape = (account: string): 'email' | 'account-id' => (account.includes('@') ? 'email' : 'account-id');
+
+/**
  * Whose a ticket's assignee is, where the source writes tracker accounts:
  * never compared to the reader's host login directly, only through a declared
  * `<prefix><account>` spelling.
  *
- * Every assignee is checked: `mine` where a prefixed spelling of the reader's
- * handle names any one of them, else `theirs` where a prefixed spelling of
- * another handle names one, else `unknown` — including where the directory
- * declares none at all.
+ * Every assignee is checked, in this order:
+ *
+ * 1. `mine` where a prefixed spelling of the reader's handle names any one of them.
+ * 2. `unknown` where the reader has no comparable login.
+ * 3. `theirs` where the directory declares a `<prefix>` spelling for the
+ *    reader and a non-blank assignee has the same shape (email or
+ *    `accountId`, see {@link accountShape}) as one of those spellings: the
+ *    reader's own spelling of that shape did not match, so the assignee names
+ *    another account. An assignee of the other shape can be the reader's own
+ *    account and does not count here.
+ * 4. `theirs` where a prefixed spelling of another handle names one, else
+ *    `unknown` — including where the directory declares none at all, and
+ *    where every assignee is blank.
  */
 const accountTicketOwnership = (assignees: string[], prefix: string, reader: Reader): Ownership => {
   if (accountNamesReader(assignees, prefix, reader)) return 'mine';
   const login = comparableLogin(reader);
   if (login === '') return 'unknown';
   const directory = reader.directory ?? {};
+  const tracker = prefix.replace(/:$/, '');
+  const declaredShapes = new Set(trackerAccountsOf(resolvePerson(login, directory).handle, tracker, directory).map(accountShape));
+  if (assignees.some((assignee) => assignee.trim() !== '' && declaredShapes.has(accountShape(assignee.trim())))) return 'theirs';
   const sawTheirs = assignees.some((assignee) => declaresSpelling(`${prefix}${assignee.trim()}`, directory));
   return sawTheirs ? 'theirs' : 'unknown';
 };
@@ -198,7 +222,9 @@ const accountTicketOwnership = (assignees: string[], prefix: string, reader: Rea
  * A `host-login` assignee is matched as {@link prOwnership} matches a PR
  * author: an exact match counts even with no declared spelling. A
  * `tracker-account` assignee only resolves through a declared spelling with
- * the source's prefix, as {@link accountTicketOwnership}. A `null` source, or
+ * the source's prefix, as {@link accountTicketOwnership}; where the reader
+ * declares such a spelling, any other non-blank assignee of the same shape
+ * (email or `accountId`) is `theirs`. A `null` source, or
  * an empty assignee list, is `unknown` — unassigned is not `theirs`.
  *
  * Every assignee is checked; any match is `mine`.
