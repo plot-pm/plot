@@ -38,7 +38,7 @@ after(() => {
  * runs, the same way an operator would see the landed plan locally.
  *
  * @param planBody the whole plan file.
- * @returns the scan's stdout and the delivery's exit code.
+ * @returns the delivery's output and exit code, and the scan's output and exit code.
  */
 const deliverThenScan = (planBody) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-scan-'));
@@ -78,13 +78,15 @@ const deliverThenScan = (planBody) => {
   execFileSync('git', ['-C', dir, 'merge', '-q', '--ff-only', 'origin/main']);
 
   let scanOut = '';
+  let scanCode = 0;
   try {
     scanOut = execFileSync('bash', [scan], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
     scanOut = `${e.stdout ?? ''}${e.stderr ?? ''}`;
+    scanCode = e.status ?? 1;
   }
 
-  return { deliverOut, deliverCode, scanOut };
+  return { deliverOut, deliverCode, scanOut, scanCode };
 };
 
 const twoFormatPlan = (phaseKeys) => [
@@ -110,6 +112,8 @@ test('a plan with status: and phase: front matter plus a Status block: the scan 
 
   assert.equal(r.deliverCode, 0, `the delivery should succeed:\n${r.deliverOut}`);
   assert.match(r.deliverOut, /phase=flipped/);
+  assert.equal(r.scanCode, 0, `the scan should exit 0:\n${r.scanOut}`);
+  assert.match(r.scanOut, /summary:.*\battention=0\b/);
   assert.doesNotMatch(r.scanOut, /disagrees with phase/,
     'the scan should read front matter and the block as agreeing once both are flipped');
 });
@@ -118,6 +122,8 @@ test('status: alone (no phase: key): the scan reports no disagreement after deli
   const r = deliverThenScan(twoFormatPlan(['status: Approved']));
 
   assert.equal(r.deliverCode, 0, `the delivery should succeed:\n${r.deliverOut}`);
+  assert.equal(r.scanCode, 0, `the scan should exit 0:\n${r.scanOut}`);
+  assert.match(r.scanOut, /summary:.*\battention=0\b/);
   assert.doesNotMatch(r.scanOut, /disagrees with phase/,
     'a fix keyed on phase: alone would fail this fixture');
 });
@@ -126,6 +132,8 @@ test('phase: alone (no status: key): the scan reports no disagreement after deli
   const r = deliverThenScan(twoFormatPlan(['phase: Approved']));
 
   assert.equal(r.deliverCode, 0, `the delivery should succeed:\n${r.deliverOut}`);
+  assert.equal(r.scanCode, 0, `the scan should exit 0:\n${r.scanOut}`);
+  assert.match(r.scanOut, /summary:.*\battention=0\b/);
   assert.doesNotMatch(r.scanOut, /disagrees with phase/,
     'a fix keyed on status: alone would fail this fixture');
 });
