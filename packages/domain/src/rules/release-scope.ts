@@ -24,9 +24,9 @@ export const scopeItems = (content: string): { slugs: string[]; tiers: Record<st
       tier = heading === undefined ? null : (heading.toLowerCase() as ScopeTier);
       continue;
     }
-    const m = tier === null ? null : line.match(/^- \[[ x]\] \[([a-z0-9][a-z0-9-]*)\]/);
-    const slug = m?.[1];
-    if (slug === undefined || tier === null) continue;
+    if (tier === null) continue;
+    const slug = line.match(/^- \[[ x]\] \[([a-z0-9][a-z0-9-]*)\]/)?.[1];
+    if (slug === undefined) continue;
     if (!slugs.includes(slug)) slugs.push(slug);
     const held = tiers[slug];
     if (held === undefined || TIER_STRENGTH[tier] > TIER_STRENGTH[held]) tiers[slug] = tier;

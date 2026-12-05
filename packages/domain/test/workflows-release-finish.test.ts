@@ -150,6 +150,13 @@ describe('releaseFinish — books a release in one commit', () => {
     expect(out.detail.notes).toContain('not booked, unfinished in sprint w44: zz (should, no plan file)');
   });
 
+  it('names an unfinished sprint plan with no tier reading as having no tier, and does not hold on it', () => {
+    const out = releaseFinish(readings({ scope: [plan('a'), plan('u', { phase: 'approved' })], sprints: [sprint({ tiers: { a: 'must' } })] }), input);
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.notes).toContain('not booked, unfinished in sprint w44: u (no tier, phase approved)');
+    expect(out.detail.closeSprint).toMatchObject({ slug: 'w44' });
+  });
+
   it('closes the sprint where only a Should and a Could are unfinished and every Must is Delivered', () => {
     const out = releaseFinish(
       readings({
