@@ -685,6 +685,7 @@ export * from './rules/plan-ref-age.js';
 export * from './rules/sprint-item-destination.js';
 export * from './rules/release-branch.js';
 export * from './rules/release-version.js';
+export * from './rules/release-row-pr.js';
 export * from './rules/release-head.js';
 export * from './rules/release-prepare.js';
 export * from './rules/release-hold-person.js';
