@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/plot-undeliver-reads-the-index-config`
+- **Started:** 2026-12-05, Jan Wloka, `bug/an-undelivery-writes-what-it-reports`
 
 ## Changelog
 
