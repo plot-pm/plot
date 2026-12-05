@@ -43,6 +43,21 @@ test('an issue reference already inside a markdown link is left alone', async ()
   assert.match(line, /\[#2065\]\(https:\/\/github\.com\/plot-pm\/plot\/issues\/2065\) for context/);
 });
 
+test('a fenced code block in a summary is indented with the rest of the summary', async () => {
+  const line = await changelogFunctions.getReleaseLine(
+    {
+      summary: 'Fix the reader.\n\nRun this:\n\n```sh\nplot-ask.mjs merge 1 abc\n```\n\nThen check.',
+      commit: undefined,
+    },
+    'patch',
+    { repo: 'plot-pm/plot' },
+  );
+  const lines = line.split('\n');
+  const fenceAndCode = lines.filter((l) => /```|plot-ask\.mjs/.test(l));
+  assert.equal(fenceAndCode.length, 3, `expected two fences and one code line in:\n${line}`);
+  for (const l of fenceAndCode) assert.match(l, /^  \S/, `line not indented by two spaces: ${JSON.stringify(l)}`);
+});
+
 test('getDependencyReleaseLine still produces the stock bullet list', async () => {
   const line = await changelogFunctions.getDependencyReleaseLine(
     [],
