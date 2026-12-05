@@ -50,7 +50,7 @@ None.
 
 ### Unnamed cause
 
-- `bug/a-list-route-refusal-names-its-cause` — `planPr`'s `unnamed` carries `host-unaskable`, `not-in-listing` or `confirm-disagreed`, and `refusalText` prints one text per cause <!-- tests: plan-pr tests give each cause; approve refusal tests: a Bitbucket HTTP 202 reading prints the indexing reason and no credential advice, a confirm read naming another merge commit prints the disagreement, a PR absent from the newest 100 keeps today's text -->
+- `bug/a-list-route-refusal-names-its-cause` — `planPr`'s `unnamed` carries `host-unaskable`, `not-in-listing` or `confirm-disagreed`, and `refusalText` prints one text per cause <!-- tests: plan-pr tests give each cause; approve refusal tests: a Bitbucket HTTP 202 reading prints the indexing reason and no credential advice, a confirm read naming another merge commit prints the disagreement, a PR absent from the newest 100 keeps today's text --> → #3930
 
 ## Notes
 
