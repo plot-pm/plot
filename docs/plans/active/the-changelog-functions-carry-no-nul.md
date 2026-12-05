@@ -1,0 +1,1 @@
+../2026-12-05-the-changelog-functions-carry-no-nul.md
