@@ -1,6 +1,6 @@
 # Plot runs as TypeScript on Node 26
 
-> Every hand-written JavaScript file in the repository becomes TypeScript that Node 26 runs by type stripping, and every place that names an older Node moves to 26 — except the 89 generated bundles, one CommonJS plugin and one mod helper, which stay JavaScript for a reason each.
+> Every hand-written JavaScript file in the repository becomes TypeScript that Node 26 runs by type stripping and that typechecks with zero errors under `strict`, shipped as one pull request, and every place that names an older Node moves to 26 — except the 89 generated bundles, one CommonJS plugin and one mod helper, which stay JavaScript for a reason each.
 
 ## Status
 
@@ -8,11 +8,11 @@
 - **Type:** infra
 - **Review:** pr
 - **Impl:** own branches
-- **Rounds:** 1
+- **Rounds:** 2
 
 ## Changelog
 
-- The repository's tests, build tools and repo tools are TypeScript (`.mts`) that Node 26 runs directly; a gate refuses a new tracked JavaScript file outside the generated bundles.
+- The repository's tests, build tools and repo tools are TypeScript (`.mts`) that Node 26 runs directly and that typecheck with zero errors under `strict`; a gate refuses a new tracked JavaScript file outside the generated bundles.
 - The bundles Plot ships are built for Node 26 (only if `[question-adopter-floor]` is answered yes), and the places that still say Node 20 or 24 say 26.
 
 <!-- Board impact: none for the plan format, template or docs/plans layout. The board's own tests (`packages/board/test`) and `build.mjs` are renamed, `pnpm build:board` and `pnpm test:board` keep working, and the shipped bundles are built from the same sources. -->
@@ -31,7 +31,45 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 
 **The `.js`-specifier convention is the hidden blocker, and this plan steps around it.** 2,036 of about 2,430 tracked `.ts`/`.tsx` files import with a `.js` suffix (`from './decision.js'` for a file `decision.ts`); Node resolves only the real file name, so `node bad.ts` importing `./a.js` fails with `ERR_MODULE_NOT_FOUND`. The three places that run TypeScript source directly (`packages/domain/test/fixtures/ts-strip-loader.mjs` and two stand-ins) work around it with a resolver hook. **No hand-written JavaScript file imports `packages/*/src` source** except those: grep over the 317 hand-written files finds exactly 3 files naming a `.ts` or `/src/` path, 2 of them dynamic imports in test files. Everything else spawns or imports a *bundle*. So converting the JavaScript does not need the 2,036-file specifier rewrite, and the plan leaves it out (`[question-specifiers]`).
 
-**What a strict conversion would cost.** `tsc --allowJs --checkJs --noEmit` over the hand-written files, by group, with `strict: true`: `test/reconcile` 6,268 errors in 232 of 234 files (2,812 `TS7006` implicit-any parameters, 1,197 `TS7005`); `packages/board/test` 1,319 in 35 files; `scripts/` 160 in 8; the 9 shipped scripts 101 in 9. With `strict: false`, `test/reconcile` still reports 519 in 87 files (199 `TS2339`, 175 `TS2353`, 25 `TS8032` — JSDoc type syntax that is invalid in a `.ts` file). **A rename is mechanical; a typed conversion is about 7,900 edits and is not.** The plan renames, and says so (`[question-typed-or-renamed]`).
+**Max's answer fixes the target: typed, `strict`, zero errors, one pull request** (ask 826, Telegram 19:23 on 2026-12-05: "ok to do in several steps but we'll only ship it in 1 PR, completely with 100% green types"). An earlier draft of this plan renamed and did not type; that draft's 7,900-error figure was measured with `checkJs`, which still reads the files' JSDoc. A `.mts` file ignores JSDoc, so the real cost of the target is the next section's.
+
+### What reaching 100% green costs
+
+Measured on 2026-12-05 in a scratch copy of the tree: all 315 convertible files renamed `.mts` by a codemod that also respells relative specifiers (`./helpers.mjs` → `./helpers.mts`), then `tsc -p` with `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions`, `module`/`moduleResolution` `NodeNext`, `target` `ES2023`, `types: ["node"]`, `allowJs: false`, `noEmit`.
+
+| Step | Errors | Files with errors |
+|---|---|---|
+| Rename only, strict | **9,296** (+112 in the 9 shipped scripts, which the first run's `include` missed) | 301 of 315 |
+| After TypeScript's own `inferFromUsage` fix-all, applied to every file | **4,063** (+49 shipped) | 243 |
+| A second `inferFromUsage` pass | 4,036 — nothing more to gain | — |
+| Same, plus `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` (the three packages' existing flags) | 4,119 (56 more, all `TS6133`) | — |
+
+**Fifty-six percent of the errors are mechanical and a tool fixes them.** `inferFromUsage` is the language service's own fix (the "infer parameter types from usage" refactor, applied file-wide through `getCombinedCodeFix`). It changed 296 files, **2,957 of 122,330 lines (2.4%)** counting the rename's specifier edits, and two files it touched ran green afterwards (`test/reconcile/scan-index` and `unattended`, 18 of 18 tests). It clears what the 9,296 were mostly made of: `TS7006` parameters (3,386), `TS7005`/`TS7034` variables declared `let x;` (2,499), `TS7019` rest parameters (184).
+
+**What remains is judgment, by group (errors after the automatic pass):**
+
+| Group | Files | Errors | What the errors are |
+|---|---|---|---|
+| `test/reconcile` | 230 tests, 4 helpers | 2,721 | `TS2322` 496, `TS2345` 475, `TS18046` 472, `TS2339` 360, `TS7053` 193; the heavy files are `scan` (250), `host`, `fleetctl`, `fleet`, `dispatch` |
+| `packages/board/test` | 33 | 871 | `TS18046` 534 (`'server' is of type 'unknown'`: a `let server = null` the tool typed `unknown`), `TS2554` 138, `TS2339` 111 |
+| `packages/domain/corpus` recorders | 7 | 164 | host-response shapes: needs the real response types |
+| `packages/board/build.mts` | 1 | 97 | esbuild option objects; the package's `tsconfig` already lists the file but, with `allowJs` off, never checked it |
+| `scripts/` | 8 | 78 | |
+| `packages/fleet/test` | 7 | 55 | |
+| `test/e2e` | 11 | 46 | |
+| 9 shipped scripts | 9 | 49 | the adopter-facing ones; typing here is also review of the code that runs on adopter machines |
+
+**Fix approach per error family.** Each is a recipe for a worker, not a hope:
+
+- `TS18046` "is of type unknown" (1,085): three causes. A `let x = null` the tool typed from its first assignment (annotate the declaration, `let server: Server | null = null`, then `server!` or a guard at use); a `catch (e)` (annotate and narrow with one shared helper, `errorMessage(e: unknown)`, instead of 127 inline casts); a `JSON.parse` result (a narrow `type` per fixture — the type is the test's documentation). **Judgment for the first, mechanical for the second.**
+- `TS2322`/`TS2345`/`TS2339`/`TS2353` (about 1,800): the tool inferred `never[]`, `{}` or `null` from an initial value and the later assignment disagrees; the fix is the declaration's type. **Judgment, one declaration at a time**, but one declaration clears dozens (`TS2339` "`kill` does not exist on type `{}`": 52 sites from one helper's return type).
+- `TS2554` "expected 2 arguments, got 1" (394): helper parameters the tool inferred as required that callers omit. **Semi-mechanical**: mark the trailing parameters optional where the body already checks them.
+- `TS7053` (221) indexing `{}` by string: give the object a `Record<string, T>` type. **Semi-mechanical.**
+- `TS2531`/`TS18047`/`TS18048` null checks (about 125): a guard or a `!` with a reason. **Judgment.**
+
+**Imports of untyped bundles are not a problem.** Only 5 `TS2307` errors appear; tests spawn the bundles and rarely import them. Those 5 get an ambient declaration. A wildcard `declare module '*.mjs'` is refused because it types every import `any` and would make the green count meaningless.
+
+**"100% green" is defined in the gate, not in prose.** `tsconfig.node-ts.json` carries the settings above plus the three packages' unused-code flags, includes every converted file, and `pnpm typecheck` runs it. `// @ts-nocheck`, `// @ts-ignore`, `// @ts-expect-error` and `as any` are refused in the converted files by a grep in the same gate (a count of them is a number the gate stores no state for, so the check is *zero*, not a ratchet). `unknown` with a narrowing is allowed.
 
 ### Node 26 audit
 
@@ -53,102 +91,102 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 
 ### Approach
 
-**One plan, eleven slices, no sprint file.** The slices are one goal and share a gate, so they live in one plan. A sprint needs a week, an owner and a release, and a sprint file is created through `/plot-sprint`; `[question-shape]` asks whether Max wants this inside a sprint.
+**One plan, ten slices, one pull request into `main`.** The slices are steps on one long-lived integration branch; each is its own branch and its own check, and none reaches `main` alone. Max's constraint is that *what ships* is one pull request with zero type errors; the steps inside it are free (ask 826). `[question-shape]` still asks whether the integration branch is a `sprint/<slug>` base (below).
 
-**Rename, do not retype (default).** A converted file is `git mv x.mjs x.mts` in its own commit with no content change except the import specifiers and shebangs that must follow (`'./helpers.mjs'` → `'./helpers.mts'`), so `git log --follow` and `blame` survive and `git rebase` of an in-flight branch sees a rename. The renamed files are *not* typechecked; they run. A later, separate plan can type them with a ratchet. **`.mts`, not `.ts`**, because the root `package.json` has no `"type"` and `.test.mjs` was always ESM: `.mts` is the one-to-one analogue, it cannot be mis-read as CommonJS, and the board's and domain's `vitest` globs (`**/*.test.ts`) cannot pick a `node:test` file up by accident (`[question-extension]`).
+**Convert in three layers, so a reviewer can read each.** (1) One scripted **rename commit**: `git mv x.mjs x.mts` for every convertible file plus the relative-specifier respelling (`'./helpers.mjs'` → `'./helpers.mts'`), no other change, so `git log --follow` and `blame` survive and a rebase sees renames. (2) One scripted **auto-fix commit**: `inferFromUsage` over every file, 2.4% of lines, regenerated by one command. (3) The **typing commits**, by group, where a person or worker reads each declaration. A reviewer reads (1) as a rename list, (2) by sampling and by the fact that a script reproduces it, and only (3) line by line: about 4,100 diagnostics, roughly 3,000 changed lines (a guess from the 2.4% the tool needed for 56% of the errors).
+
+**`.mts`, not `.ts`**, because the root `package.json` has no `"type"` and `.test.mjs` was always ESM: `.mts` is the one-to-one analogue, it cannot be mis-read as CommonJS, and the board's and domain's `vitest` globs (`**/*.test.ts`) cannot pick a `node:test` file up by accident (`[question-extension]`).
+
+**How one pull request holds many steps.**
+
+- **The integration branch is a base, and slices are pull requests into it.** Plot already has this shape: a slice of a sprint plan records its `base`, a worker on a `sprint/*` branch is checked against that branch's changes only (`plot-local-checks.mjs` prints the base on its first line), and fleetd reads a red `sprint/*` base through `refreshBases`/`base-branch-red`. Naming the integration branch `sprint/<slug>` would reuse all of it. **That the machinery works for a base that is not a time-boxed sprint with a release is a guess; nothing here has run it** (`[question-shape]`). The alternative is a plain `infra/…` integration branch and slice pull requests that a person merges into it by hand.
+- **The one pull request opens when the integration branch is green**, from the integration branch to `main`, and is the only thing a reviewer must approve. Slice pull requests into the base need only the checks the base can run.
+- **Typecheck is a per-file ratchet toward zero.** `tsconfig.node-ts.json` excludes the files listed in `scripts/ts-pending.txt`; the conversion slices each delete their files from the list as they go green; the closing slice requires the list empty and deletes it. The ratchet is progress on the branch and is **never on `main`**: the first pull request `main` sees has an empty list.
+- **Staying current with `main`.** Measured over the 7 days to 2026-12-05: `main` took 933 commits, touched 41 of the 315 convertible files, and added 49 hand-written `.mjs` files in the 30 days before (about 11 a week). The branch merges `origin/main` at least daily and before every slice lands. A file `main` edited after the rename merges cleanly in git's rename detection, but its edit is then untyped; a file `main` *added* arrives as `.mjs`. So the merge is followed by one command, `scripts/convert-js.mjs` (the codemod: rename, respell specifiers, `inferFromUsage`), which is idempotent and lists what it converted, and the typecheck reports what is red. **This is the cost that grows with every day the branch lives**, and it is why the branch should be short: the estimate below is in days, and the plan states the number it expects to merge (about 40 files a week) rather than hiding it.
+- **Stopping the bleed needs a pull request that is not the one.** The one thing that bounds the drift is a gate on `main` refusing new `.mjs`, with `.mts` tests already collected by every glob and typechecked. That is a small separate pull request before the large one, and it contradicts "one pull request" in the letter while serving it in the spirit. **It is `[question-prep-pr]`, and Max decides it.** Without it, a fleet that keeps adding tests as `.mjs` makes the branch chase its tail (about 11 new files a week).
+- **Review size.** About 315 renamed files, 122,330 lines under them, of which an estimated 6,000 change (2,957 measured for rename and auto-fix). GitHub's diff of a rename-with-edits is readable per file; the plan's three layers are in separate commits so `git diff -M` and per-commit review both work.
 
 **Exclusions, each with its reason.**
 
 - **E1 — the 89 generated bundles stay `.mjs`.** They are the shipped artifact an adopter runs under *their* Node; esbuild already lowers TypeScript into them. They are tracked on purpose and a PR may not carry them.
 - **E2 — `.changeset/changelog-functions.js` stays `.js`.** It is a CommonJS module (`require`) that the `changeset` CLI loads through `.changeset/config.json`; whether that loader accepts `.cts` is unmeasured, and a failure aborts the release (it did once, `check-changeset-packages.sh`).
 - **E3 — the 73 `.tsx` files in `packages/board/src/app` and `mods/plot-follow/hooks/follow.tsx` stay as they are.** Type stripping does not do JSX; Vite builds them. They are TypeScript already.
-- **Q5 — `mods/plot-follow/bin/follow.mjs`** is spawned as `node ${plugin.root}/bin/follow.mjs` by a mod on the operator's Node. It stays `.mjs` unless the mod may require strip support.
+- **`[question-mod]` — `mods/plot-follow/bin/follow.mjs`** is spawned as `node ${plugin.root}/bin/follow.mjs` by a mod on the operator's Node. It stays `.mjs` unless the mod may require strip support.
 
-**Gate first.** `scripts/check-js-allowlist.sh` refuses a *new* tracked `.js`, `.mjs` or `.cjs` against the merge base, except under `skills/plot/scripts/board/` and the E2/Q5 files. Like `check-shell-lines.sh` it stores no number, so it needs no ratchet file to keep honest, and it stops the fleet adding JavaScript while the renames land.
+**Gate first.** `scripts/check-js-allowlist.sh` refuses a *new* tracked `.js`, `.mjs` or `.cjs` against the merge base, except under `skills/plot/scripts/board/` and the E2 and mod-helper files, and refuses `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error` and `as any` in the converted files. Like `check-shell-lines.sh` it stores no number. On the integration branch it keeps the branch itself from sliding back; on `main` it needs `[question-prep-pr]`.
 
 **Two shapes for the 9 shipped scripts, `[question-adopter-floor]`.** `plot-detached-run.mjs`, `plot-quiet-stretch.mjs`, `plot-github-app.mjs`, `plot-commit-status.mjs`, `plot-bitbucket-commit-status.mjs`, `plot-merger-token.mjs`, `plot-push-lock.mjs`, `plot-push-writer-app.mjs` and `plot-review-writer.mjs` are run as `node "$here/plot-x.mjs"` by shell scripts, and named by TS adapters, `scripts/check-host-https-callers.sh` and the scripts README, on the adopter's Node. (A) rename in place to `.mts`: every caller changes and the adopter needs Node 22.18 or newer. (B) move each to TypeScript source under `packages/*/src/entries` and build it with the others: the shipped file stays a generated `.mjs`, the floor does not move, and it matches the repo's target of "a script is a launcher, a command is a JS entry point". B adds 9 outputs to the 89 (`build.mjs`, `.gitattributes`, `check-bundle-attributes.sh`, `check-launcher-bundles.sh`). **The scripts have no npm dependency** (measured: they import `node:` modules and, four of them, `./plot-github-app.mjs`), so A is small: 9 renames, 4 import specifiers, 3 shell callers, the adapters and gates that name them. B is only the answer if the floor must not move. **So the choice follows `[question-adopter-floor]` and nothing else: floor kept → B; floor raised to a Node that strips types → A.** An earlier draft of this plan recommended B as cheaper; the count above says it is not.
 
 **The adopter floor is a guess.** The plugin is installed by copying a directory under `~/.claude/plugins/cache/…`, not by `npm install`, so `engines` very likely binds nothing there (guess, unverified). The only stated floor is `plot-dispatch.sh:2086`, "node 20 or newer". Raising the bundle `target` to `node26` changes what esbuild may emit and so changes the floor an adopter on Node 20 or 22 would meet; whether to take that on is not the repository's to decide (`[question-adopter-floor]`). Node does not strip types under `node_modules`, so an `npm install` of `@plot-pm/board` (`bin: dist/board-server.mjs`, generated JavaScript) is unaffected.
 
-**Collision with the live fleet, `[question-timing]`.** 230 test files and about 62 files that cite one by path move. A rename is a clean rebase for a branch that did not edit the file, and a conflict for one that did; the fleet is dispatching sprint `plot-runs-axsy-unattended` (2026-12-07 to 2026-12-11, release 2.42.0). The renames of `test/reconcile` should land after that release is cut or with the fleet stopped, and each rename PR is one scripted commit that anyone can regenerate.
+**Collision with the live fleet, `[question-timing]`, now changed by the one-pull-request answer.** It is no longer *when may 230 renames land*, because nothing lands piecemeal; it is *how long may the branch live while the fleet edits the same files*. Every fleet branch that edits a test file the integration branch renamed is a branch that the final merge (or its own rebase) sees as a rename plus an edit; git handles that, and the typecheck then reports the edited hunk if it is untyped. The sprint `plot-runs-axsy-unattended` (2026-12-07 to 2026-12-11, release 2.42.0) is the heaviest week for it. The estimate says whether the branch can be done within one such window; if it cannot, the choice is the prep pull request or a paused fleet.
+
+**The fleet is the right tool for the typing step, and only for it, and only with Max's go.** The typing groups are independent by file, each file has a zero-error check a worker can run in seconds (`tsc -p tsconfig.node-ts.json` over its group), and the fixes are repetitive enough that a Sonnet-class worker should manage most (a guess; judgment cases `TS2322`/`TS18046` may need Opus). Against it: the repository's own rule that a fleet agent does not run the suites, so each worker is checked by typecheck and its group's tests only; 10 workers each running `node --test` over the contract suite would repeat the 53-process load measured on 2026-08-31 (CLAUDE.md, Testing). **Proposal: two to four workers on the typing slices, each bounded to one group, no worker runs `test/reconcile` in full.** Without a fleet, one agent does the groups in sequence in about the estimated days below. Whether to use a fleet is Max's decision (`[question-fleet]`).
 
 **Verification is local except e2e.** Each slice names its check below. `test:e2e` runs real workers and is CI's gate (CLAUDE.md, Testing); `infra/e2e-as-mts` cannot be verified without a push, and this plan has been written with no push, so that slice is **unverified** until its PR's CI runs.
 
 ### Not done, and why
 
 - **No `.js`→`.ts` specifier rewrite** across 2,036 TypeScript files: it destroys `blame` for every line it touches with no behaviour change, and no converted JavaScript needs it (`[question-specifiers]`).
-- **No typing of renamed files**, and **no `tsconfig` `target`/`lib` bump**: nothing in the goal needs it.
+- **No `tsconfig` `target`/`lib` bump** for the three packages: nothing in the goal needs it. The new `tsconfig.node-ts.json` has its own `target`.
+- **No typing of `packages/*/src`**: already typed. The 12 `erasableSyntaxOnly` errors in `packages/board` stay, because nothing runs board source directly.
 - **No change to `.tsx`, Vite, vitest or the bundlers' inputs.**
 
 ### Open Questions
 
+**Answered.** `[question-typed-or-renamed]` (ask 826 Q2): typed, `strict`, zero errors, one pull request, steps inside it free. `[question-machine]` (relayed by homebot): the default `node` on mac-zrh stays 24 for now; moving it to 26 is the separate task `node26-home-eval`, and every command here uses `nvm use 26`. Numbering below follows this plan; ask 826's was Q1 floor, Q2 strictness, Q3 rename timing, Q4 specifiers, Q5 extension, Q6 plan PR.
+
+**What the strictness answer changed in the others:** `[question-timing]` (ask Q3) is no longer *when may the renames land* but *how long may the branch live and may the fleet keep adding `.mjs` meanwhile* (see `[question-prep-pr]`). `[question-adopter-floor]` (ask Q1) is unchanged in substance, but the 9 shipped scripts now arrive typed either way (49 errors), so the choice between A and B is about the floor and nothing else. `[question-extension]` (ask Q5) gets heavier: `.mts` is what `tsconfig.node-ts.json` and every glob key on. `[question-shape]` (ask Q6) gets a second half: whether the integration branch is a `sprint/*` base. `[question-specifiers]` (ask Q4) and `[question-mod]` are unchanged.
+
 - [ ] `[question-adopter-floor]` Q1 — Does Plot's floor for an adopter's Node move to 26 (bundle `target: 'node26'`, `plot-dispatch.sh` text), stay at 20, or move to the lowest Node that strips types (22.18)? Decides `infra/bundles-target-node-26` and shape A or B for the 9 shipped scripts. Moving it is a breaking change for an adopter on Node 20 or 22; a major version, by CLAUDE.md's semver rule, is the likely level. Proposal: keep the floor, ship B, and change only the comments.
-- [ ] `[question-machine]` — "Node 26 everywhere" includes the operator machines, and this one (mac-zrh) runs Node 24.23 by default; `node-pin.ts` refuses a different major than `.nvmrc`. Setting `nvm alias default 26` is outside the repository. Does it belong to this goal, and who does it?
-- [ ] `[question-typed-or-renamed]` Q2 — Is "all JS to TS" satisfied by renamed, strippable, untyped files (about 317 renames), or must the files typecheck under `strict` (about 7,900 errors measured)? Proposal: renamed now, typing as a later plan with a ratchet.
-- [ ] `[question-timing]` Q3 — May the 230 contract-test renames land while the fleet runs, or only after 2.42.0 is cut / with the fleet stopped? Proposal: after the sprint's release.
+- [ ] `[question-timing]` Q3 — May the branch live across the 2.42.0 sprint week while the fleet edits the same tests, or does the fleet pause, or does the prep pull request (next item) land first? Proposal: prep pull request first.
+- [ ] `[question-prep-pr]` — May a small pull request land on `main` before the one large one: a gate refusing new `.mjs`, `.mts` tests collected by every glob and typechecked under `tsconfig.node-ts.json`? It breaks "one pull request" in the letter and bounds the drift (about 11 new `.mjs` files a week, 41 of 315 files touched in a week). Proposal: yes.
+- [ ] `[question-fleet]` — May a fleet work the typing slices (two to four workers, one group each, no full-suite runs)? Proposal: yes, after the rename and auto-fix commits exist.
 - [ ] `[question-specifiers]` Q4 — Is running TypeScript *source* by `node` (which needs the 2,036-file `.js`→`.ts` specifier rewrite) in or out of this goal? Proposal: out; the request names JavaScript.
-- [ ] `[question-mod]` Q5 — May `mods/plot-follow/bin/follow.mjs` require a Node that strips types? Proposal: no, it stays `.mjs`.
-- [ ] `[question-extension]` — `.mts` (proposed) or `.ts` for renamed files.
-- [ ] `[question-shape]` — One plan (proposed) or a sprint.
+- [ ] `[question-mod]` — May `mods/plot-follow/bin/follow.mjs` require a Node that strips types? Proposal: no, it stays `.mjs`.
+- [ ] `[question-extension]` Q5 — `.mts` (proposed) or `.ts` for converted files.
+- [ ] `[question-shape]` Q6 — One plan (proposed) or a sprint, and is the integration branch a `sprint/<slug>` base (proposed, a guess that the tooling accepts it) or a plain branch.
 - [ ] `[question-type]` — `Type: infra` is a proposal; the skill asks the person, and the brief did not say.
 
 ## Slices
 
-### Guard
+### Prepare
 
-- `infra/js-allowlist-gate` — `scripts/check-js-allowlist.sh` fails a change that adds a tracked `.js`/`.mjs`/`.cjs` outside the bundle directory and the E2/Q5 files, with a test that fails before the gate and passes with it <!-- builds: scripts/check-js-allowlist.sh, a gate refusing a new tracked JavaScript file against the merge base -->
+- `infra/typed-js-config` — `tsconfig.node-ts.json` (the settings above plus the packages' unused-code flags, `scripts/ts-pending.txt` as its exclude list), `pnpm typecheck` runs it, the 5 bundle imports get ambient declarations, `scripts/convert-js.mjs` (rename, respell specifiers, `inferFromUsage`; idempotent; lists what it converted), `scripts/check-js-allowlist.sh` (new tracked JavaScript, `@ts-nocheck`/`@ts-ignore`/`@ts-expect-error`/`as any` refused in converted files), and every glob and `local-checks.ts` rule accepting `.test.mjs` and `.test.mts` together; the full contract suite still passes with zero conversions <!-- builds: scripts/convert-js.mjs, a codemod that renames, respells and auto-types a JavaScript file; scripts/check-js-allowlist.sh, a gate refusing new tracked JavaScript -->
 
 ### Runtime
 
 - `infra/bundles-target-node-26` — esbuild `target` is `node26` in the 75 build sites (only if Q1 says yes), and the refusal text, the unit comments and the stale "Node 24" comments say 26; `pnpm build:board` and `pnpm test:board` pass on Node 26 <!-- builds: nothing nameable; a constant and wording -->
 
-### Renames, no shared files
+### Convert
 
-- `infra/tooling-scripts-as-mts` — the 8 repo tools, 3 build tools and 7 corpus recorders are `.mts`, and `package.json`, `owned-run.sh`, the `check-*.sh` gates, `state-inventory.json` and the docs that name them follow; `pnpm build:board` builds the same bundles byte for byte
-- `infra/package-tests-as-mts` — the 33 board, 7 fleet and 3 domain test files, helpers and fixtures are `.mts`, and each package's `test` script runs them; `pnpm test:board` passes
-- `infra/e2e-as-mts` — the 11 e2e files are `.mts` and `test:e2e` runs `test/e2e/*.test.mts`; **not runnable locally, verified only by CI**
+- `infra/js-renamed-and-autotyped` — two commits made by `scripts/convert-js.mjs` over all 315 files: the rename with respelled specifiers and every reference in `package.json`, `ci.yml`, `release.yml`, `owned-run.sh`, the `check-*.sh` gates, `state-inventory.json`, `CLAUDE.md` keys and docs that name a renamed file; then the `inferFromUsage` pass; the 230 contract tests, the board, fleet, domain and e2e tests and the tools still run (`pnpm test:board` and the contract tests selected by `plot-local-checks.mjs`), and `scripts/ts-pending.txt` lists every file still red (about 243)
 
-### Contract tests, enabler
+### Type, by group
 
-- `infra/contract-tests-accept-mts` — every place that globs or names `test/reconcile/*.test.mjs` accepts both extensions (`package.json`, `ci.yml`, `release.yml`, the `Local checks` and `CI suites` keys in `CLAUDE.md`, `AGENTS.md` regenerated, `local-checks.ts`, `owned-run.sh`, the `check-*.sh` gates); the full contract suite still passes with zero renames
+- `infra/type-tools-corpus-and-shipped-scripts` — `scripts/` (78), `packages/domain/corpus` (164), `packages/board/build.mts` (97), `vendored-helpers`, `packages/fleet/build.mts` and the 9 shipped scripts (49) typecheck with zero errors and leave `ts-pending.txt`; `pnpm build:board` builds the same bundles byte for byte
+- `infra/type-package-and-e2e-tests` — the board (871), fleet (55) and domain tests and the e2e files (46) typecheck with zero errors; `pnpm test:board` passes; e2e is **verified only by CI**
+- `infra/type-contract-tests-a` — `test/reconcile`, the files beginning `a`–`d` (balanced by error count with the other three; includes the helpers), zero errors, and the tests of that range pass
+- `infra/type-contract-tests-b` — `test/reconcile`, the next range, same check
+- `infra/type-contract-tests-c` — `test/reconcile`, the next range, same check; `scan.test` (250 errors alone) goes here by itself
+- `infra/type-contract-tests-d` — `test/reconcile`, the last range, same check
 
-### Contract tests, renames
+### Close
 
-- `infra/contract-tests-named-as-mts` — the 37 tests that a gate, workflow or script names by path, and their references, are `.test.mts` in one scripted commit
-- `infra/contract-tests-globbed-as-mts` — the remaining contract tests and the 4 helpers are `.test.mts` in one scripted commit that edits no configuration
-
-### Contract tests, close
-
-- `infra/contract-tests-drop-mjs-glob` — the `.mjs` half of every dual glob is removed, and the gate from `infra/js-allowlist-gate` now has no allowlisted test file
-
-### Shipped scripts
-
-- `infra/shipped-scripts-from-source` — the 9 hand-written scripts in `skills/plot/scripts` are TypeScript, built to the same `.mjs` paths (shape B) or renamed in place (shape A), and every shell caller, adapter, gate and README row follows; `test/reconcile` tests for the host, merger token, push lock and detached run pass on Node 26 and on the adopter floor Q1 names
-
-### Docs
-
-- `docs/plot-is-typescript-docs` — `CLAUDE.md` (Testing, `Local checks`, `CI suites`), `AGENTS.md`, `skills/plot/scripts/README.md`, `docs/definition-of-done.md` and the adoption guide say `.mts` and the floor Q1 chose; a changeset names the skills it touches
+- `infra/typed-js-closed` — `scripts/ts-pending.txt` is empty and deleted, the `.mjs` half of every dual glob is removed, the allowlist gate has no test file left to allow, `CLAUDE.md` (Testing, `Local checks`, `CI suites`), `AGENTS.md`, `skills/plot/scripts/README.md`, `docs/definition-of-done.md` and the adoption guide say `.mts` and the floor Q1 chose, and a changeset names the skills it touches; **the integration branch passes `pnpm typecheck` and every check `plot-local-checks.mjs` prints, and the one pull request opens**
 
 ## Notes
 
-**Verdict after the challenge round: achievable with exclusions.** 315 of the 317 hand-written files convert (18 + 43 + 11 + 234 + 9); the two that do not are E2 and, unless Q5 is yes, the mod helper. The 89 bundles are not source. "Everything on 26" is, inside the repository, one bundle-target constant at 75 sites, one refusal text and some comments; what is not the repository's to decide is the adopter's floor (Q1) and the operator machines (`[question-machine]`). **Not achievable as stated:** "all JS to TS" as *typed* TypeScript (about 7,900 strict errors), and "run directly in node" for the TypeScript *source* (2,036 files with `.js` specifiers). Both are out of scope here and named so.
+**Verdict after the second challenge round: achievable with exclusions, and no longer cheap.** 315 of the 317 hand-written files convert; the two that do not are E2 and, unless `[question-mod]` is yes, the mod helper. 100% green under `strict` is reachable: it is about 9,400 errors, 56% fixed by a script and the remaining 4,100 by declarations a worker reads. "Everything on 26" is, inside the repository, one bundle-target constant at 75 sites, one refusal text and some comments; the adopter's floor (Q1) and the operator machines are not the repository's to decide. **Not achievable, and not attempted:** running the TypeScript *source* by `node` (2,036 files with `.js` specifiers; Q4).
 
-**The challenge round, 2026-12-05 — read this before trusting `Rounds: 1`.** No person was interviewed: this run had no one to ask, and `challenge-the-plan` refuses to answer its own questions unattended. So the round is an agent's attack on the plan with experiments, and it carries no one's answers. What it tested:
+**Effort, guesses with their basis.** The tool's 56% is measured; the rest is arithmetic on 4,100 errors in 243 files at an assumed 6 to 10 minutes a file for an agent with the file open and its check running (**that rate is not measured**; the one thing that would measure it is converting one group and timing it). Prepare 1 day; runtime 0.5 day; convert (the codemod and its reference sweep) 1.5 days; typing: tools, corpus and shipped scripts 1.5 days, package and e2e tests 2 days, contract tests 6 to 10 days of one agent in four ranges; close 1 day; each daily merge of `main` 0.25 day, so a 10-day branch pays about 2.5. **One agent, sequential: about 15 to 20 working days. Two to four workers on the typing slices: about 7 to 9 days elapsed, the same total effort.** The 4,119-error figure above includes the unused-code flags; the `TS6133` fixes are deletions and are inside the estimate.
 
-- *Does every hand-written file survive stripping?* `module.stripTypeScriptTypes` over all 317 files: 317 parse, 0 fail, 0 change the text. A rename cannot be refused by the parser.
-- *Does a renamed file run?* A copy of two contract tests renamed `.test.mts` ran under `node --test` on 26.13.0: 18 of 18 pass. A copy of `scripts/check-state-inventory.mjs` renamed `.mts` runs. Not tested: the board and fleet tests, the e2e suite, Node 22/24.
-- *Is shape B really needed for the 9 shipped scripts?* No: no npm dependency, one internal import (4 importers). This reversed the plan's earlier recommendation.
-- *Is the Node 26 audit complete?* It found one stale claim (the npm comment) and the operator-machine gap. It did not search adopters' machines or Jenkins/other CI.
-- *What the rename costs in references:* 86 test files cite a `.test.mjs` name, 75 import a sibling `.mjs` that must be respelled, 25 inspect their own path (`argv[1]`, `import.meta.filename`). Those are the sweep's targets.
+**Risk and rollback.** The one pull request reverts as one `git revert`; `main` rebuilds the bundles. The risks are the branch's age (each day adds about 2 new files and about 6 touched ones to convert; the daily merge is the control), the typing slices passing the typecheck by weakening types (the gate refuses `as any` and the `@ts-` comments, but a `{}` or `unknown` annotation also passes it: review catches that, a gate does not), and tests that assert a script's own file name, a path in a message or `process.argv[1]` (25 files inspect their own path) failing after the rename. The e2e suite and `changeset` loading are the two checks nobody can run before a push. Shipped scripts: an adopter's shell calls a path that no longer exists, so the old path keeps working until a release has shipped the new one (shape B keeps the path).
 
-**Blockers, named:** (1) the adopter floor, Q1, which the repository cannot answer; (2) typed versus renamed, Q2; (3) the rename collides with a live fleet until 2.42.0 (Q3); (4) E2 and Q5 stay JavaScript; (5) the e2e slice cannot be verified before a push. **Questions an interview would have asked Max, unanswered:** the nine `[question-…]` items above; none was decided here.
+**The challenge rounds, 2026-12-05 — read this before trusting `Rounds: 2`.** No person was interviewed either time: this run had no one to ask, and `challenge-the-plan` refuses to answer its own questions unattended. Each round is an agent's attack on the plan with experiments, and carries no one's answers.
 
-**Slices run in this order and may run in parallel as shown.** Guard first (nothing else is safe until new JavaScript is refused). Runtime is independent of the renames. The three "no shared files" renames touch disjoint paths and may run together; the contract-test enabler must merge before either contract rename; the two contract renames are independent of each other; `drop-mjs-glob` closes them; the shipped scripts come after the tests that exercise them so each file is edited once.
-
-**Effort, all guesses:** guard 0.5 day; runtime 0.5 day; tooling 1 day; package tests 1 day; e2e 0.5 day; enabler 1 day; the two contract renames 0.5 day each as a scripted `git mv` plus reference sweep; close 0.25 day; shipped scripts 1–2 days (shape A) or 3–4 days (shape B), and the one slice with real risk; docs 0.5 day. About 7–11 working days of one agent, about 4 days elapsed with the parallel slices.
-
-**Risk and rollback per slice.** All renames revert with `git revert` of one PR, and `main` rebuilds the bundles. Guard: a false positive blocks every PR, so its test includes the E1 directory; rollback is deleting the CI step. Runtime: a lowered syntax target cannot be undone for an adopter who already updated, only by a new release. Enabler: a glob that matches nothing makes a suite pass vacuously, so its check counts executed tests before and after (230 plus helpers). Renames: a test that asserts a script's own file name, a path in an error message or `process.argv[1]` fails after the rename and is the most likely breakage; the sweep greps for `\.mjs` inside the renamed files. Shipped scripts: an adopter's shell calls a path that no longer exists, so the old path keeps working until a release has shipped the new one (shape B keeps the path).
+- *Round 1 (rename-only plan).* All 317 files survive `module.stripTypeScriptTypes` unchanged; two renamed contract tests ran 18 of 18 under `node --test`; the 9 shipped scripts have no npm dependency, which reversed an earlier recommendation of shape B as cheaper; the Node 26 audit found the stale npm comment (Node 26.13.0 ships npm 11.20.0) and the operator-machine gap.
+- *Round 2 (typed, one pull request).* The first attack was on the earlier 7,900 figure: it was measured with `checkJs`, which reads JSDoc that a `.mts` file ignores, so the true cost was 9,296 and not 7,900. The second was whether a tool could do the mechanical part: `inferFromUsage` halves it, and files it changed still ran (18 of 18). The third was how a long-lived branch survives a fleet that landed 933 commits in a week: it does not, unless the drift is bounded, which is why `[question-prep-pr]` exists. The fourth was the meaning of "100%": a count of zero errors is satisfiable by `any`, so the gate refuses `any` and the suppression comments, and the plan says in writing that `unknown`-typed shortcuts it cannot refuse are for review.
+- *Not measured, so not claimed:* that a worker clears a file in 6 to 10 minutes; that `sprint/*` base handling accepts a non-sprint integration branch; that the 9 shipped scripts work after each shape on an adopter machine; that `changeset` loads a `.cts` plugin; that the whole `test/reconcile` suite passes on Node 26 (not run: the contract tests are slow and share the machine); that the auto-fixed files other than the two run (only `scan-index` and `unattended` were); the 12 board `TS1294` sites at column 5.
 
 **Prior work found.** `plot-deliverable-search.sh` reports nothing named `check-js-allowlist`. Plans about bundles exist (`the-bundle-set-is-derived-once`, `the-build-gate-sees-every-bundle`, `a-branch-carries-no-built-bundle`, `every-generated-bundle-is-marked`) and none concerns type stripping; `a-rule-reaches-the-install-that-runs-it` established that Node 24 strips types and that the failing import was `zod`, not TypeScript.
-
-**Not measured, so not claimed:** that the 9 shipped scripts work after each shape on an adopter machine; that `changeset` loads a `.cts` plugin; that the `test/reconcile` suite passes unchanged on Node 26 (not run — contract tests are slow and use the shared machine); whether the 12 board `TS1294` sites at column 5 are enums or parameter properties.
