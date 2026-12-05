@@ -238,15 +238,34 @@ describe('reverseDelivery', () => {
     expect(out?.match(/Rejected:/g)).toHaveLength(1);
   });
 
-  it('adds no second Rejected: line where one sits outside the Status section', () => {
+  it('writes the record in Status where a Rejected: line sits only outside the Status section', () => {
     const out = reverseDelivery(
       `# P\n\n## Status\n\n- **State:** Delivered\n\n## Notes\n\n- **Rejected:** kept\n`,
       'Approved',
       'new',
     );
-    expect(out).toContain('- **State:** Approved');
-    expect(out).toContain('- **Rejected:** kept');
-    expect(out?.match(/Rejected:/g)).toHaveLength(1);
+    expect(out).toBe(
+      `# P\n\n## Status\n\n- **State:** Approved\n- **Rejected:** new\n\n## Notes\n\n- **Rejected:** kept\n`,
+    );
+    expect(out?.match(/Rejected:/g)).toHaveLength(2);
+  });
+
+  it('flips a plain "- State:" bullet', () => {
+    const out = reverseDelivery(plan('- State: Delivered\n'), 'Approved', 'r');
+    expect(out).toContain('- State: Approved\n- **Rejected:** r');
+    expect(out).not.toContain('Delivered');
+  });
+
+  it('flips a lower-case "- **state:**" bullet', () => {
+    const out = reverseDelivery(plan('- **state:** Delivered\n'), 'Approved', 'r');
+    expect(out).toContain('- **state:** Approved\n- **Rejected:** r');
+    expect(out).not.toContain('Delivered');
+  });
+
+  it('flips a "- **State**:" bullet whose colon sits outside the bold', () => {
+    const out = reverseDelivery(plan('- **State**: Delivered\n'), 'Approved', 'r');
+    expect(out).toContain('- **State**: Approved\n- **Rejected:** r');
+    expect(out).not.toContain('Delivered');
   });
 
   it('flips the first status: and phase: front-matter keys and keeps the quotes', () => {
