@@ -11,6 +11,7 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { fleetPrs, type PrLock } from '../../src/shared/fleet-clock.js';
 import { createSnapshotHolder } from '../../src/shared/snapshot-fill.js';
 import { freshPrState, memoryOverlay, type PrWorld } from '../../src/shared/pr-refresh.js';
+import { recordedPrWorld } from '../../src/shared/recorded-pr-refresh.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 import { withSaidListing } from './listing-over-said.js';
 
@@ -155,6 +156,106 @@ describe('the PR pass elects a reader', () => {
     expect(state.prs?.get('feature/a')?.number).toBe(7);
     const onDisk = await prIndexFile({ cwd: home }).read('github');
     expect(onDisk.ok && onDisk.value).toBeNull();
+  });
+
+  describe('fences the publish', () => {
+    const THEIRS = { v: 1 as const, prError: 'theirs', prNextAt: 42, prNextIsBackoff: false, prFullReadFailedAt: null, prAt: 41, at: 40 };
+    // This process's own pid reads as dead, so `elect` by another pid takes the lock over.
+    const takeoverLock = (): ReaderLock => readerLockFixture({ isAlive: (pid) => pid !== process.pid });
+    const takeOver = async (lock: ReaderLock): Promise<void> => {
+      await lock.elect('github', { generation: 0, pid: process.pid + 1, startedAt: null, at: Date.now() });
+      await lock.writeReaderState('github', THEIRS);
+    };
+    const takeoverWorld = (lock: ReaderLock, during: 'list' | 'throw' | 'none', extra: Partial<PrWorld> = {}, host: Host = hostFake): PrWorld => {
+      const scripts = {
+        hostSaid: async (args: readonly string[]) => {
+          if (args[0] !== 'pr-list') return { answer: 'unaskable', stdout: '' };
+          if (during !== 'none') await takeOver(lock);
+          if (during === 'throw') throw new Error('host gone');
+          return { answer: 'answered', stdout: JSON.stringify(ROW) };
+        },
+      } as unknown as Scripts;
+      return { scripts, host: withSaidListing(host, scripts.hostSaid), store: prIndexFile({ cwd: home }), ...extra };
+    };
+
+    it('a takeover before the fence leaves the new holder published state', async () => {
+      const lock = takeoverLock();
+      await fleetPrs(takeoverWorld(lock, 'list'), freshPrState(), { lock }, () => undefined)();
+      const published = await lock.readerState('github');
+      expect(published.ok && published.value).toEqual(THEIRS);
+    });
+
+    it('a takeover after the fold fence passed, during afterAnswer, leaves the new holder published state', async () => {
+      const lock = takeoverLock();
+      let answered = 0;
+      const w = takeoverWorld(lock, 'none', { afterAnswer: async () => { answered += 1; await takeOver(lock); } });
+      await fleetPrs(w, freshPrState(), { lock }, () => undefined)();
+      // The fold ran under the lock, so the takeover came after its fence.
+      const onDisk = await prIndexFile({ cwd: home }).read('github');
+      expect(onDisk.ok && onDisk.value?.rows.map((r) => r.number)).toEqual([7]);
+      expect(answered).toBe(1);
+      const published = await lock.readerState('github');
+      expect(published.ok && published.value).toEqual(THEIRS);
+    });
+
+    it('a takeover on a pass whose host call throws leaves the new holder published state', async () => {
+      const lock = takeoverLock();
+      await fleetPrs(takeoverWorld(lock, 'throw'), freshPrState(), { lock }, () => undefined)();
+      const published = await lock.readerState('github');
+      expect(published.ok && published.value).toEqual(THEIRS);
+    });
+
+    it('a beat that lost the lock asks no recorded PR', async () => {
+      // A first pass under a lock this process holds leaves a store for the recorded pass to read.
+      await fleetPrs(world([], () => ({ answer: 'answered', stdout: JSON.stringify(ROW) })), freshPrState(), freshLock(), () => undefined)();
+      const asked: number[] = [];
+      const host = {
+        ...hostFake,
+        prState: async (n: number) => { asked.push(n); return { ok: true as const, value: null }; },
+      } as unknown as Host;
+      const lock = takeoverLock();
+      const recorded = recordedPrWorld(async () => [9]);
+      await fleetPrs(takeoverWorld(lock, 'list', { recorded }, host), freshPrState(), { lock }, () => undefined)();
+      expect(asked).toEqual([]);
+    });
+
+    it('a gate-closed beat that lost the lock asks no recorded PR', async () => {
+      await fleetPrs(world([], () => ({ answer: 'answered', stdout: JSON.stringify(ROW) })), freshPrState(), freshLock(), () => undefined)();
+      const asked: number[] = [];
+      const host = {
+        ...hostFake,
+        prState: async (n: number) => { asked.push(n); return { ok: true as const, value: null }; },
+      } as unknown as Host;
+      const lock = takeoverLock();
+      const state = freshPrState();
+      state.prNextAt = Date.now() + 999_000;
+      // The holder read is the one check a gate-closed beat makes; a takeover landing on it is the lost lock.
+      const fenced: ReaderLock = { ...lock, holder: async (key) => { await takeOver(lock); return lock.holder(key); } };
+      await fleetPrs(takeoverWorld(lock, 'none', { recorded: recordedPrWorld(async () => [9]) }, host), state, { lock: fenced }, () => undefined)();
+      expect(asked).toEqual([]);
+    });
+
+    it('a pass that holds the lock still publishes and asks its recorded PR', async () => {
+      await fleetPrs(world([], () => ({ answer: 'answered', stdout: JSON.stringify(ROW) })), freshPrState(), freshLock(), () => undefined)();
+      const asked: number[] = [];
+      const host = {
+        ...hostFake,
+        prState: async (n: number) => { asked.push(n); return { ok: true as const, value: null }; },
+      } as unknown as Host;
+      const lock = readerLockFixture();
+      await fleetPrs(takeoverWorld(lock, 'none', { recorded: recordedPrWorld(async () => [9]) }, host), freshPrState(), { lock }, () => undefined)();
+      const published = await lock.readerState('github');
+      expect(published.ok && published.value?.prError).toBeNull();
+      expect(asked).toEqual([9]);
+    });
+
+    it('a held beat still writes the heartbeat', async () => {
+      const lock = readerLockFixture({ isAlive: () => true });
+      await lock.elect('github', { generation: 0, pid: process.pid + 1, startedAt: null, at: Date.now() });
+      await fleetPrs(takeoverWorld(lock, 'none'), freshPrState(), { lock }, () => undefined)();
+      const beats = await lock.heartbeats('github');
+      expect(beats.ok && beats.value.map((b) => b.name)).toContain('fleetd');
+    });
   });
 
   it('publishes this reader cadence and a fleetd heartbeat at the end of a pass that held the lock', async () => {

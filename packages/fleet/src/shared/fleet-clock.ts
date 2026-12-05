@@ -254,20 +254,25 @@ const adoptReaderState = (state: PrState, published: { prError: string | null; p
  * rather than trusting `elect`'s return word alone, because a holder that
  * renews every beat also reads `'elected'` on every call it already won.
  *
- * THE FOLD IS FENCED, NOT THE WHOLE PASS. `refreshPrs` re-reads the lock's
- * holder immediatly before the write that would otherwise race a takeover
- * mid-pass; losing that race skips only the fold, since the host was already
- * asked and that answer is still served.
+ * THE FOLD AND THE PUBLISH ARE FENCED, NOT THE WHOLE PASS. `refreshPrs`
+ * re-reads the lock's holder immediatly before the fold, and this pass re-reads
+ * it again immediately before `writeReaderState`, on the success path and
+ * after a thrown read alike. Losing either race skips only that write, since
+ * the host was already asked and that answer is still served in memory. A pass
+ * that does not hold the lock at the publish check, or at the one check a
+ * gate-closed beat makes, also skips `refreshRecordedPrs`. A failed holder read
+ * counts as not holding. The heartbeat is not fenced.
  *
  * Every pass whose election answered publishes this process's heartbeat
  * under `prLock.name` (`fleetd` by default) before anything else, whether it
  * holds the lock or reads `held`. A `fleetd` that reads `held` against a
  * standalone reader is thereby visible to that reader, which exits and
  * releases the lock, and fleetd elects on its next pass. Every pass that holds
- * the lock and passes the gate also publishes this reader's cadence, so a
- * following board renders its latest reading without asking the host itself.
+ * the lock and passes the gate, and still holds it at the publish check, also
+ * publishes this reader's cadence, so a following board renders its latest
+ * reading without asking the host itself.
  *
- * Every pass that holds the lock then runs `refreshRecordedPrs` where
+ * Every pass that still holds the lock then runs `refreshRecordedPrs` where
  * `world.recorded` is present, whether or not the listing gate was open, so a
  * PR a plan records reaches the index on the next beat rather than at the next
  * listing.
@@ -315,13 +320,15 @@ export const fleetPrs = (
       const published = await prLock.lock.readerState(key);
       if (published.ok && published.value !== null) adoptReaderState(state, published.value);
     }
+    let holds: boolean;
     if (prGateOpen(state.prNextAt, state.prNextIsBackoff)) {
       try {
         await refreshPrs({ ...world, fenceFold: () => fenceFold(prLock, key) }, state);
       } catch (e) {
         warn(`plot-fleetd: PR read failed: ${e instanceof Error ? e.message : String(e)}\n`);
       }
-      await prLock.lock.writeReaderState(key, {
+      holds = await fenceFold(prLock, key);
+      if (holds) await prLock.lock.writeReaderState(key, {
         v: 1,
         prError: state.prError,
         prNextAt: state.prNextAt,
@@ -330,8 +337,10 @@ export const fleetPrs = (
         prAt: state.prAt,
         at: now(),
       });
+    } else {
+      holds = world.recorded === undefined ? false : await fenceFold(prLock, key);
     }
-    if (world.recorded !== undefined) await askRecorded(world, world.recorded, state, () => fenceFold(prLock, key), now(), warn);
+    if (holds && world.recorded !== undefined) await askRecorded(world, world.recorded, state, () => fenceFold(prLock, key), now(), warn);
   };
 };
 
