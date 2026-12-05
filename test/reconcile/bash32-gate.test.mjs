@@ -378,3 +378,55 @@ test('bash32 gate: the repo\'s own tree is clean', () => {
   assert.equal(got.status, 0, `this repo must pass its own gate:\n${got.stdout}`);
   assert.match(got.stdout, /Bash 3\.2 syntax: clean/, got.stdout);
 });
+
+// ---------------------------------------------------------------------------
+// A `#` inside a parameter expansion does not start a comment, a hit is
+// filtered on its file name only, and every associative-array spelling
+// fails (issue #2681).
+// ---------------------------------------------------------------------------
+
+const verdict = (lines, rel) => {
+  const dir = treeWith([...lines, ''].join('\n'), rel);
+  const got = run(dir);
+  rmSync(dir, { recursive: true, force: true });
+  return got;
+};
+
+const refused = [
+  ['the cut at $# hides mapfile', ['#!/usr/bin/env bash', '[ $# -gt 0 ] && mapfile -t a < f']],
+  ['the cut at ${#…} hides declare -A', ['#!/usr/bin/env bash', 'n=${#a[@]}; declare -A m']],
+  ['local -A', ['#!/usr/bin/env bash', 'f() { local -A m; }']],
+  ['typeset -A', ['#!/usr/bin/env bash', 'typeset -A m']],
+  ['declare -gA', ['#!/usr/bin/env bash', 'declare -gA m']],
+  ['a line mentioning $ROOT/scripts/board/x with mapfile', ['#!/usr/bin/env bash', 'mapfile -t a < "$ROOT/scripts/board/x"']],
+];
+
+for (const [name, lines] of refused) {
+  test(`bash32 gate: ${name} fails`, () => {
+    const got = verdict(lines);
+    assert.equal(got.status, 1, `must fail:\n${got.stdout}`);
+    assert.match(got.stdout, /demo\.sh:2/, got.stdout);
+  });
+}
+
+const clean = [
+  ['a trailing real comment naming mapfile', ['#!/usr/bin/env bash', 'x=1 # mapfile']],
+  ['a full-line comment naming mapfile', ['#!/usr/bin/env bash', '# mapfile -t a < f']],
+  ['${x#pre} with no construct', ['#!/usr/bin/env bash', 'y=${x#pre}']],
+];
+
+for (const [name, lines] of clean) {
+  test(`bash32 gate: ${name} passes`, () => {
+    const got = verdict(lines);
+    assert.equal(got.status, 0, `must pass:\n${got.stdout}`);
+  });
+}
+
+test('bash32 gate: a file under scripts/board/ stays excluded', () => {
+  const dir = treeWith('#!/usr/bin/env bash\ntrue\n');
+  mkdirSync(path.join(dir, 'skills/plot/scripts/board'), { recursive: true });
+  writeFileSync(path.join(dir, 'skills/plot/scripts/board/x.sh'), 'mapfile -t a < f\n');
+  const bundled = run(dir);
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(bundled.status, 0, `bundler output must stay excluded:\n${bundled.stdout}`);
+});
