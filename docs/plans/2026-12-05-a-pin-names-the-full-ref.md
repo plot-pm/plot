@@ -42,7 +42,7 @@ None.
 
 ### Pin and prune
 
-- `bug/a-pin-names-the-full-ref` — `pinTip` resolves `refs/heads/<branch>`, and `prune` keeps a ref that a younger row names <!-- tests: tests that fail before the fix: a sweep.test.mjs case with a tag and a branch both named feature/x at different commits pins the branch's tip and prints it in the restore line; a pinned-tips adapter test with two rows naming one ref, one 31 days old and one 1 day old, keeps the ref and drops only the old row -->
+- `bug/a-pin-names-the-full-ref` — `pinTip` resolves `refs/heads/<branch>`, and `prune` keeps a ref that a younger row names <!-- tests: tests that fail before the fix: a sweep.test.mjs case with a tag and a branch both named feature/x at different commits pins the branch's tip and prints it in the restore line; a pinned-tips adapter test with two rows naming one ref, one 31 days old and one 1 day old, keeps the ref and drops only the old row --> → #3917
 
 ## Notes
 
