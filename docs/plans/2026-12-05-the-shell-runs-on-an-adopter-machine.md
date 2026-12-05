@@ -47,7 +47,7 @@ None.
 
 ### Ticket probe
 
-- `bug/the-ticket-probe-runs-on-mawk` — `top_prefix` counts every ticket prefix on a line once, with no awk interval expression <!-- tests: test/reconcile/init.test.mjs cases that fail before the fix: subjects "Fix UTF-8 decoding for QUACDS-12" and "QUACDS-13 more" give QUACDS with count 2; "xFOO-1 QUACDS-2" counts QUACDS; a test that runs top_prefix with an awk stub rejecting {n,m} still finds the prefix -->
+- `bug/the-ticket-probe-runs-on-mawk` — `top_prefix` counts every ticket prefix on a line once, with no awk interval expression <!-- tests: test/reconcile/init.test.mjs cases that fail before the fix: subjects "Fix UTF-8 decoding for QUACDS-12" and "QUACDS-13 more" give QUACDS with count 2; "xFOO-1 QUACDS-2" counts QUACDS; a test that runs top_prefix with an awk stub rejecting {n,m} still finds the prefix --> → #3924
 
 ### Bash 3.2 gate
 
