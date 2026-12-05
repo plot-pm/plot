@@ -13,6 +13,7 @@ import {
   knownPrFor,
   landedSource,
   mergedSetWindowFor,
+  MERGED_SET_WHOLE_MAX_MS,
   mergedSliceWord,
   viewLanded,
 } from '../src/rules/known-pr.js';
@@ -90,29 +91,45 @@ describe('indexMergedHeads', () => {
 });
 
 describe('mergedSetWindowFor', () => {
+  const NOW = Date.parse('2026-12-05T12:00:00Z');
+  const MINUTE = 60_000;
+
+  it('answers full aged where no whole listing is recorded', () => {
+    expect(mergedSetWindowFor(store(), null, NOW)).toEqual({ kind: 'full', aged: true });
+  });
+
+  it('answers full aged where the last whole listing is 61 minutes old', () => {
+    expect(mergedSetWindowFor(store(), NOW - 61 * MINUTE, NOW)).toEqual({ kind: 'full', aged: true });
+    expect(MERGED_SET_WHOLE_MAX_MS).toBe(3_600_000);
+  });
+
+  it('answers delta where the last whole listing is 59 minutes old', () => {
+    expect(mergedSetWindowFor(store(), NOW - 59 * MINUTE, NOW)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+  });
+
   it('answers delta with since = watermark - 60s for a current, complete, version-5 store', () => {
-    expect(mergedSetWindowFor(store())).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    expect(mergedSetWindowFor(store(), NOW - MINUTE, NOW)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
     expect(MERGED_DELTA_OVERLAP_MS).toBe(60_000);
   });
 
   it('answers full for a null store', () => {
-    expect(mergedSetWindowFor(null)).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(null, null, NOW)).toEqual({ kind: 'full' });
   });
 
   it('answers full for a store marked incomplete', () => {
-    expect(mergedSetWindowFor(store({ complete: false }))).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(store({ complete: false }), null, NOW)).toEqual({ kind: 'full' });
   });
 
   it('answers full for a null watermark', () => {
-    expect(mergedSetWindowFor(store({ watermark: null }))).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(store({ watermark: null }), null, NOW)).toEqual({ kind: 'full' });
   });
 
   it('answers full for an empty watermark', () => {
-    expect(mergedSetWindowFor(store({ watermark: '' }))).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(store({ watermark: '' }), null, NOW)).toEqual({ kind: 'full' });
   });
 
   it('answers full for an unparseable watermark', () => {
-    expect(mergedSetWindowFor(store({ watermark: 'not-a-stamp' }))).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(store({ watermark: 'not-a-stamp' }), null, NOW)).toEqual({ kind: 'full' });
   });
 
   it('treats an old-version store as nothing to start from, via the caller\'s own decode', () => {
@@ -121,11 +138,11 @@ describe('mergedSetWindowFor', () => {
     // fails this file's parse before the rule ever sees it, so the caller
     // always hands the rule a null here, same as a missing file.
     const v4Text = JSON.stringify({ ...store(), v: 4 });
-    expect(mergedSetWindowFor(decodePrIndex(v4Text))).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(decodePrIndex(v4Text), null, NOW)).toEqual({ kind: 'full' });
   });
 
   it('treats an unparseable store file as nothing to start from, via the caller\'s own decode', () => {
-    expect(mergedSetWindowFor(decodePrIndex('{not json'))).toEqual({ kind: 'full' });
+    expect(mergedSetWindowFor(decodePrIndex('{not json'), null, NOW)).toEqual({ kind: 'full' });
   });
 });
 

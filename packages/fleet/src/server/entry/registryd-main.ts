@@ -121,7 +121,13 @@ import { startFleetdHeartbeat, supervisedFrom, trackBridgeWrites } from '../../s
 import { deskDead, type DeskDeadAnswer } from '@plot-pm/domain/rules/desk-dead';
 import type { Processes } from '@plot-pm/domain/ports/processes';
 import { landed, type LandedAnswer } from '@plot-pm/domain/rules/landed';
-import { indexMergedHeads, indexSettledMergedHeads, mergedSetWindowFor, viewLanded } from '@plot-pm/domain/rules/known-pr';
+import {
+  indexMergedHeads,
+  indexSettledMergedHeads,
+  mergedSetWindowFor,
+  sinceWatermark,
+  viewLanded,
+} from '@plot-pm/domain/rules/known-pr';
 import { checkNamesOf, checksWaitMsOf, defaultBranchRed, mainRepairBoundMsOf, workflowOfCheck } from '@plot-pm/domain/rules/default-branch';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Refs } from '@plot-pm/domain/ports/refs';
@@ -1067,6 +1073,8 @@ const queuedHasLandedOf = async (
  *   every call when absent.
  * @param host - the `Host` the merged listing and the merge answers go through;
  *   `hostShell` when absent, the composed host reads in fleetd.
+ * @param clock - the current time, epoch milliseconds, that the merged set's
+ *   hourly plain listing is measured against; `Date.now` when absent.
  * @returns the world the queue is read through.
  */
 export const queueWorldForRepo = (
@@ -1079,10 +1087,19 @@ export const queueWorldForRepo = (
   checksWaitMs: () => Promise<number> = async () =>
     checksWaitMsOf(await readConfigAsync({ repoRoot, scriptsDir }, 'Checks wait', '3600')),
   host: Host = hostShell({ repoRoot, scriptDir: scriptsDir }),
+  clock: () => number = Date.now,
 ): QueueWorld => {
   const context = { repoRoot, scriptDir: scriptsDir };
   const refs = refsGit(context);
   const plans = fleetPlanStore(context, refs);
+  // THE MERGED SET'S MEMORY, HELD FOR THE LIFE OF THIS WORLD AND NOWHERE ELSE.
+  // `lastWholeAt` is the later of the last whole plain listing and the last
+  // aged attempt; `carriedHeads` are the merged heads of the last whole plain
+  // listing, unioned into every delta tick until the next one replaces them.
+  // A merged answer is terminal, so carrying it cannot go stale. A start reads
+  // null, so the first tick asks the plain listing.
+  let lastWholeAt: number | null = null;
+  let carriedHeads: ReadonlySet<string> = new Set<string>();
   // NO MEMO GIVEN, NO MEMO BUILT. This world has no `beginTick`, so a memo it
   // built for itself would never be cleared and would freeze every merge answer
   // for the life of the daemon. Without one, each question goes to the host.
@@ -1179,13 +1196,19 @@ export const queueWorldForRepo = (
         // all (`host-shell.ts:94` fills it from a field the shell never emits),
         // so filtering on it would reject every row. Ask `prMerged` for a single
         // branch; this is the bundle.
-        return {
-          merged: new Set(mergedHeads(answer.rows)),
-          whole,
-          kind: refusal?.kind ?? null,
-          failed: false,
-        };
+        const merged = new Set(mergedHeads(answer.rows));
+        // A WHOLE PLAIN LISTING REPLACES THE CARRIED HEADS AND RESETS THE HOUR.
+        if (whole) {
+          carriedHeads = merged;
+          lastWholeAt = clock();
+        }
+        return { merged, whole, kind: refusal?.kind ?? null, failed: false };
       };
+      /** The listing with the carried heads unioned into its set. */
+      const withCarried = (listing: MergedListing): MergedListing => ({
+        ...listing,
+        merged: new Set([...listing.merged, ...carriedHeads]),
+      });
       // A DELTA NARROWS THE CALL; IT NEVER REPLACES THE STORE'S OWN ANSWER.
       // `mergedSetWindowFor` reads the SAME store `prIndexRows` already
       // exposes, by the same backend word, so a store this tick's earlier
@@ -1194,17 +1217,33 @@ export const queueWorldForRepo = (
       if (!backend.ok) return full();
       const held = await index.read(backend.value);
       const store = held.ok ? held.value : null;
-      const window = mergedSetWindowFor(store);
-      if (window.kind === 'full') return full();
+      const window = mergedSetWindowFor(store, lastWholeAt, clock());
+      if (window.kind === 'full' && window.aged !== true) return full();
+      // AN AGED PLAIN LISTING CATCHES A MERGE THE DELTA MISSED. The host's
+      // search index updates late, so a merged PR whose `updatedAt` lies below
+      // the next watermark is never in a delta. The attempt is stamped before
+      // the call, so a failed or throwing call also waits an hour.
+      let aged: MergedListing | null = null;
+      if (window.kind === 'full') {
+        lastWholeAt = clock();
+        aged = await full();
+        if (aged.whole) return { ...aged, kind: 'aged' };
+      }
+      // A FAILED AGED LISTING IS NOT AN EMPTY SET: the same tick asks the
+      // delta, against the same watermark the store would have answered.
+      const since = window.kind === 'delta' ? window.since : sinceWatermark(store?.watermark ?? null);
+      if (since === null) return withCarried(aged ?? (await full()));
       tally.calls += 1;
-      const answer = await host.prListing({ state: 'merged', limit, since: window.since });
+      const answer = await host.prListing({ state: 'merged', limit, since });
       // ANY DELTA TROUBLE FALLS THROUGH TO THE FULL CALL IN THE SAME TICK.
       // A failed call, a left-behind refusal, or exactly `limit` rows (the
       // page may have been truncated) are each a reason not to trust this
-      // answer — none of them are unioned with the stored rows.
-      if (answer.answer !== 'answered' || answer.rows.length === limit) return full();
+      // answer — none of them are unioned with the stored rows. After a failed
+      // aged listing, the tick asks no second plain listing: it answers the
+      // failed one, with the carried heads kept.
+      if (answer.answer !== 'answered' || answer.rows.length === limit) return withCarried(aged ?? (await full()));
       const deltaHeads = mergedHeads(answer.rows);
-      const merged = new Set([...deltaHeads, ...indexMergedHeads(store?.rows ?? [])]);
+      const merged = new Set([...deltaHeads, ...indexMergedHeads(store?.rows ?? []), ...carriedHeads]);
       return { merged, whole: true, kind: 'delta', failed: false };
     },
     // A GOING VERIFY RUN HOLDS AN AGENT SLOT, so `scaleUp` counts it.

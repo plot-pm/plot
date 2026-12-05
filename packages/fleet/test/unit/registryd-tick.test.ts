@@ -1213,6 +1213,19 @@ describe('a tick says which hold refused each slice', () => {
     expect(tickLine(report)).toContain('merged-set=partial(throttled)');
   });
 
+  it('names an hourly plain listing `whole(aged)`, apart from `whole(delta)`', async () => {
+    const report = await tick({
+      registry: async () => [],
+      world: world(),
+      queue: queueWorld({
+        mergedBranches: async () => ({ merged: new Set<string>(), whole: true, kind: 'aged', failed: false }),
+      }),
+      now: () => 0,
+    });
+
+    expect(tickLine(report)).toContain('merged-set=whole(aged)');
+  });
+
   it('names a failed listing `unaskable`, which is not a partial one', async () => {
     // TWO DIFFERENT OUTCOMES AND TWO WORDS. A hardcoded `whole` passes neither
     // of these, and one word for both would report rows that do not exist.

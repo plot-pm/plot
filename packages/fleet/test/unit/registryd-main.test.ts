@@ -2706,6 +2706,14 @@ describe('mergedBranches reads a current store as a delta against the host', () 
     chmodSync(join(dir, 'plot-host.sh'), 0o755);
   };
 
+  // A FLEETD START ASKS THE PLAIN LISTING FIRST, so a delta test runs one
+  // aged tick before the tick it measures, then forgets its calls.
+  const primed = async (queue: ReturnType<typeof queueWorldForRepo>, tally: { calls: number }, log?: string) => {
+    await queue.mergedBranches();
+    tally.calls = 0;
+    if (log !== undefined) writeFileSync(log, '');
+  };
+
   it('asks one delta call and unions its heads with the store\'s merged rows', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-delta-'));
     try {
@@ -2718,6 +2726,7 @@ describe('mergedBranches reads a current store as a delta against the host', () 
       ]);
       const tally = { calls: 0 };
       const queue = queueWorldForRepo(dir, dir, tally, undefined, store);
+      await primed(queue, tally);
       expect(await queue.mergedBranches()).toEqual({
         merged: new Set(['feature/fresh', 'feature/old']),
         whole: true,
@@ -2741,7 +2750,9 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         ) + '\n',
       );
       chmodSync(join(dir, 'plot-host.sh'), 0o755);
-      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf([]));
+      const tally = { calls: 0 };
+      const queue = queueWorldForRepo(dir, dir, tally, undefined, storeOf([]));
+      await primed(queue, tally, log);
       await queue.mergedBranches();
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls).toContain('pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z');
@@ -2774,6 +2785,7 @@ describe('mergedBranches reads a current store as a delta against the host', () 
       chmodSync(join(dir, 'plot-host.sh'), 0o755);
       const tally = { calls: 0 };
       const queue = queueWorldForRepo(dir, dir, tally, undefined, storeOf([row(1, 'feature/old', 'MERGED')]));
+      await primed(queue, tally, log);
       expect(await queue.mergedBranches()).toEqual({
         merged: new Set(['feature/old']),
         whole: true,
@@ -2818,6 +2830,7 @@ describe('mergedBranches reads a current store as a delta against the host', () 
       chmodSync(join(dir, 'plot-host.sh'), 0o755);
       const tally = { calls: 0 };
       const queue = queueWorldForRepo(dir, dir, tally, undefined, storeOf([]));
+      await primed(queue, tally, log);
       expect(await queue.mergedBranches()).toEqual({
         merged: new Set(['feature/one']),
         whole: true,
@@ -2860,6 +2873,113 @@ describe('mergedBranches reads a current store as a delta against the host', () 
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 500']);
       expect(tally.calls).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('mergedBranches asks the plain listing once an hour', () => {
+  // GITHUB'S SEARCH INDEX UPDATES LATE: a merged PR whose `updatedAt` lies
+  // below the next watermark is in no delta, and only a plain listing names it.
+  const HOUR = 60 * 60 * 1000;
+  const MINUTE = 60 * 1000;
+  const store: PrIndexStore = {
+    location: async () => answered(''),
+    read: async (connector) =>
+      answered({
+        v: PR_INDEX_VERSION,
+        connector,
+        watermark: '2026-10-20T12:34:56Z',
+        complete: true,
+        at: '2026-10-20T12:35:00Z',
+        rows: [{ number: 1, head: 'feature/old', state: 'MERGED', draft: false, checks: 'none' as const, review: '', url: '' }],
+      } as never),
+    write: async () => answered(undefined),
+  };
+  // THE PLAIN LISTING NAMES `feature/missed`; THE DELTA NAMES `feature/fresh`.
+  // A `fail-plain` file in the directory makes the plain listing answer 429.
+  const fakeHost = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-aged-'));
+    const log = join(dir, 'calls.log');
+    writeFileSync(
+      join(dir, 'plot-host.sh'),
+      [
+        '#!/usr/bin/env bash',
+        `echo "$*" >> '${log}'`,
+        'case "$1" in',
+        '  backend) echo github ;;',
+        '  pr-list)',
+        '    if echo "$*" | grep -q -- --since; then',
+        '      echo \'{"number":3,"head":"feature/fresh","state":"MERGED","draft":false,"url":"","mergeCommit":""}\'',
+        `    elif [ -e '${join(dir, 'fail-plain')}' ]; then`,
+        '      echo "HTTP 429 Rate limit for this resource has been exceeded" >&2; exit 5',
+        '    else',
+        '      echo \'{"number":2,"head":"feature/missed","state":"MERGED","draft":false,"url":"","mergeCommit":""}\'',
+        '    fi',
+        '    ;;',
+        'esac',
+      ].join('\n') + '\n',
+    );
+    chmodSync(join(dir, 'plot-host.sh'), 0o755);
+    const listings = () => {
+      const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
+      writeFileSync(log, '');
+      return calls.filter((c) => c.startsWith('pr-list'));
+    };
+    return { dir, listings };
+  };
+
+  it('keeps a merge only the plain listing names, on the aged tick and on the next delta tick', async () => {
+    const { dir, listings } = fakeHost();
+    try {
+      let now = Date.parse('2026-12-05T12:00:00Z');
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, store, undefined, undefined, undefined, () => now);
+      expect(await queue.mergedBranches()).toEqual({
+        merged: new Set(['feature/missed']),
+        whole: true,
+        kind: 'aged',
+        failed: false,
+      });
+      expect(listings()).toEqual(['pr-list --state merged --limit 500']);
+      now += MINUTE;
+      expect(await queue.mergedBranches()).toEqual({
+        merged: new Set(['feature/fresh', 'feature/old', 'feature/missed']),
+        whole: true,
+        kind: 'delta',
+        failed: false,
+      });
+      expect(listings()).toEqual(['pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z']);
+      now += HOUR;
+      expect((await queue.mergedBranches()).kind).toBe('aged');
+      expect(listings()).toEqual(['pr-list --state merged --limit 500']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('answers a failed aged listing with the delta and the carried heads, and waits an hour to ask again', async () => {
+    const { dir, listings } = fakeHost();
+    try {
+      let now = Date.parse('2026-12-05T12:00:00Z');
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, store, undefined, undefined, undefined, () => now);
+      await queue.mergedBranches();
+      listings();
+      writeFileSync(join(dir, 'fail-plain'), '');
+      now += HOUR;
+      expect(await queue.mergedBranches()).toEqual({
+        merged: new Set(['feature/fresh', 'feature/old', 'feature/missed']),
+        whole: true,
+        kind: 'delta',
+        failed: false,
+      });
+      expect(listings()).toEqual([
+        'pr-list --state merged --limit 500',
+        'pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z',
+      ]);
+      now += MINUTE;
+      await queue.mergedBranches();
+      expect(listings()).toEqual(['pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
