@@ -50,10 +50,21 @@ describe('settledPast', () => {
     expect(settledPast(SETTLED, { headSha: 'other', commits: [{ sha: 'b1', files: ['docs/plans/x.md'] }] }, SET)).toBe(false);
   });
 
-  it('refuses more than five commits, though each lies inside the set', () => {
-    const six = Array.from({ length: 6 }, (_, i) => [`c${i}`, ['docs/plans/x.md']] as [string, string[]]);
-    const five = six.slice(0, 5);
-    expect(settledPast(SETTLED, line(...five), SET)).toBe(true);
+  const bookkeeping = (length: number) =>
+    Array.from({ length }, (_, i) => [`c${i}`, ['docs/plans/x.md']] as [string, readonly string[]]);
+
+  it('settles a line of six bookkeeping commits', () => {
+    expect(settledPast(SETTLED, line(...bookkeeping(6)), SET)).toBe(true);
+  });
+
+  it('settles a line of fifty bookkeeping commits and refuses fifty-one', () => {
+    expect(settledPast(SETTLED, line(...bookkeeping(50)), SET)).toBe(true);
+    expect(settledPast(SETTLED, line(...bookkeeping(51)), SET)).toBe(false);
+  });
+
+  it('refuses a line of six with one code path past the fifth commit', () => {
+    const six = bookkeeping(6);
+    six[5] = ['c5', ['docs/plans/x.md', 'packages/a.ts']];
     expect(settledPast(SETTLED, line(...six), SET)).toBe(false);
   });
 });
@@ -87,8 +98,16 @@ describe('readUnsettled', () => {
     expect(await readUnsettled(refs, SETTLED.sha, 'h3')).toEqual({ headSha: 'h3', commits: [{ sha: 'h3', files: 'unknown' }] });
   });
 
-  it('reads a line longer than five as unread without asking any diff', async () => {
-    const list = Array.from({ length: 6 }, (_, i) => commit(`c${i}`));
+  it('reads a line of fifty commits', async () => {
+    const list = Array.from({ length: 50 }, (_, i) => commit(`c${i}`));
+    const files = Object.fromEntries(list.map((c) => [c.sha, ['docs/plans/x.md']]));
+    const refs = refsFixture({ firstParentCommitLists: { [range]: list }, commitFiles: files });
+    const read = await readUnsettled(refs, SETTLED.sha, 'h3');
+    expect(read !== 'unread' && read.commits.length).toBe(50);
+  });
+
+  it('reads a line longer than fifty as unread without asking any diff', async () => {
+    const list = Array.from({ length: 51 }, (_, i) => commit(`c${i}`));
     const refs = refsFixture({ firstParentCommitLists: { [range]: list }, failing: ['commitFiles'] });
     expect(await readUnsettled(refs, SETTLED.sha, 'h3')).toBe('unread');
   });

@@ -12,7 +12,7 @@ import { mergeAt as realMergeAt } from '@plot-pm/domain/workflows/merge';
 import type { BuildBoardOptions } from '../../src/server/board.js';
 import type { MergePorts } from '../../src/server/entry/merge.js';
 import { mergePortsFor } from '../../src/server/entry/merge-ports.js';
-import { BOOKKEEPING_TAIL, CAP_TAIL, CODE_TAIL, type WindowInstant } from '../fixtures/main-window-2026-11-24.js';
+import { BOOKKEEPING_TAIL, CODE_TAIL, SIX_BOOKKEEPING_TAIL, SIX_CODE_TAIL, type WindowInstant } from '../fixtures/main-window-2026-11-24.js';
 import { removeTree } from '../rm-tree.mjs';
 import { gitStateHome } from '../state-home-root.js';
 
@@ -149,10 +149,16 @@ describe('the merge ports carry the plot path set', () => {
     expect(await replay(ports, CODE_TAIL)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
   });
 
-  it('plot-ask merge refuses the cap tail of six commits', async () => {
+  it('plot-ask merge passes a bookkeeping tail of six commits', async () => {
     const ports = await askPorts(repo());
-    expect(CAP_TAIL.line.commits).toHaveLength(6);
-    expect(await replay(ports, CAP_TAIL)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
+    expect(SIX_BOOKKEEPING_TAIL.line.commits).toHaveLength(6);
+    expect(await replay(ports, SIX_BOOKKEEPING_TAIL)).toMatchObject({ merged: true, pr: pr.number, sha: HEAD });
+  });
+
+  it('plot-ask merge refuses a tail of six commits with one code path', async () => {
+    const ports = await askPorts(repo());
+    expect(SIX_CODE_TAIL.line.commits).toHaveLength(6);
+    expect(await replay(ports, SIX_CODE_TAIL)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
   });
 
   it('the release approval\'s ports carry the set and pass the bookkeeping tail', async () => {

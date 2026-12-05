@@ -509,6 +509,25 @@ const filesFirst = <T>(files: PortResult<T>, git: () => Promise<PortResult<T>>):
 const filesFirstSync = <T>(files: PortResult<T>, git: () => PortResult<T>): PortResult<T> =>
   !files.ok && files.why === 'unaskable' ? git() : files;
 
+/** How many `commitFiles` answers one process holds, at most. */
+const COMMIT_FILES_HELD = 2000;
+
+/**
+ * The `commitFiles` answers this process read, by repository, rename mode and
+ * full object name. A commit's diff never changes, so an answer stays true;
+ * only an `ok` answer is held, so a failed read is asked again.
+ */
+const commitFilesMemo = new Map<string, readonly string[]>();
+
+/** Holds one answer, dropping the oldest where the memo is full. */
+const rememberCommitFiles = (key: string, files: readonly string[]): void => {
+  if (commitFilesMemo.size >= COMMIT_FILES_HELD) {
+    const oldest = commitFilesMemo.keys().next();
+    if (!oldest.done) commitFilesMemo.delete(oldest.value);
+  }
+  commitFilesMemo.set(key, files);
+};
+
 /**
  * Reads refs, commits and the working tree through git.
  *
@@ -868,7 +887,10 @@ export const refsGit = (
       );
     },
 
-    commitFiles: (sha, options) =>
+    commitFiles: async (sha, options) => {
+      const key = FULL_OID.test(sha) ? `${context.repoRoot}\0${options?.noRenames ? 1 : 0}\0${sha}` : undefined;
+      const held = key === undefined ? undefined : commitFilesMemo.get(key);
+      if (held !== undefined) return answered(held);
       // `--format=` empties the header so only the name-status body remains.
       // `-m --first-parent` is one reading and the two flags are inseparable.
       // Without `-m`, git prints NOTHING for a commit with two parents, so every
@@ -877,12 +899,15 @@ export const refsGit = (
       // touched — measured on `109cce0ac`, 6 paths instead of 5. What remains is
       // what the default branch gained, which is also what a squash merge's one
       // parent already gave.
-      runScript(
+      const read = await runScript(
         'git',
         ['show', '--name-only', '--format=', ...(options?.noRenames ? ['--no-renames'] : []), '-m', '--first-parent', sha],
         asLines,
         inRepo,
-      ),
+      );
+      if (read.ok && key !== undefined) rememberCommitFiles(key, read.value);
+      return read;
+    },
 
     recordCommit: async (file, field, ref) => {
       const escaped = field.replace(/[.[\]\\*^$+?(){}|]/g, '\\$&');
