@@ -45,7 +45,7 @@ None.
 
 ### Host reason
 
-- `bug/an-approve-refusal-reads-the-composed-host` — `approveHostOf` takes `lastRefusal` from the composed host after a `prsOfCommit` call, and `needs-design` keeps `choosePlanPr`'s detail <!-- tests: approve-host.test.ts: a composed host whose prsOfCommit fails with a reason gives that reason through lastRefusal, and a later shell call gives the shell's; a needs-design route test where the commit read fails prints the host's reason, not "could not list its open PRs" -->
+- `bug/an-approve-refusal-reads-the-composed-host` — `approveHostOf` takes `lastRefusal` from the composed host after a `prsOfCommit` call, and `needs-design` keeps `choosePlanPr`'s detail <!-- tests: approve-host.test.ts: a composed host whose prsOfCommit fails with a reason gives that reason through lastRefusal, and a later shell call gives the shell's; a needs-design route test where the commit read fails prints the host's reason, not "could not list its open PRs" --> → #3915
 
 ### Unnamed cause
 
