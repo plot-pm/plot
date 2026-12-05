@@ -410,9 +410,9 @@ describe('waitingTickets, colleagues under undeclared Jira accounts', () => {
   // splits `hidden` by whether a row has assignees, so its answer is pinned here.
   const reader: Reader = { hostUser: 'jwloka', directory: { 'jira:jan.wloka@quatico.com': 'jwloka' } };
   const rows = [
-    row('QUAINTERN-2722', { assignees: ['AB'] }),
-    row('QUAINTERN-2721', { assignees: ['NL'] }),
-    row('QUAINTERN-2719', { assignees: ['NL'] }),
+    row('QUAINTERN-2722', { assignees: ['anna.berger@quatico.com'] }),
+    row('QUAINTERN-2721', { assignees: ['nadia.lang@quatico.com'] }),
+    row('QUAINTERN-2719', { assignees: ['nadia.lang@quatico.com'] }),
     row('QUAINTERN-2700', { assignees: ['jan.wloka@quatico.com'] }),
     row('QUAINTERN-2600', { assignees: [] }),
   ];

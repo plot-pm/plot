@@ -63,7 +63,7 @@ describe('ticketsForReader — on, by tracker-account assignees', () => {
   const reader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com') };
 
   it('hides a ticket whose undeclared assignee is not the reader\'s declared jira: spelling', () => {
-    const colleague = ticket({ number: 'QUAINTERN-2721', assignees: ['NL'] });
+    const colleague = ticket({ number: 'QUAINTERN-2721', assignees: ['nadia.lang@quatico.com'] });
     const mine = ticket({ number: 'QUAINTERN-2700', assignees: ['jan.wloka@quatico.com'] });
     expect(ticketsForReader([colleague, mine], reader, jiraSource, 'mine-and-unknown')).toEqual([mine]);
   });
