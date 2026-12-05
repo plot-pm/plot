@@ -55,7 +55,7 @@ Verified on `origin/main` at `e700e11e3` on 2026-12-05, and on this branch at `c
 
 ### Publish fence
 
-- `bug/a-pr-pass-that-lost-the-lock-publishes-nothing` — `fleetPrs` re-reads the lock's holder immediately before every `writeReaderState` and publishes only where this process still holds it, and skips `askRecorded` on a beat the check answers lost <!-- tests: in packages/fleet/test/unit/fleet-pr-index.test.ts, extending "fences the fold" (:136), tests that fail before the fix: a takeover before the fence leaves lock.readerState('github') as the new holder wrote it; a takeover after a passing fence, during afterAnswer, leaves it the same; a takeover on a pass whose host call throws leaves it the same; a lost-lock beat asks no recorded prState. Guards: a pass that holds the lock still publishes on a gate-open beat; the heartbeat is still written on a held beat. -->
+- `bug/a-pr-pass-that-lost-the-lock-publishes-nothing` — `fleetPrs` re-reads the lock's holder immediately before every `writeReaderState` and publishes only where this process still holds it, and skips `askRecorded` on a beat the check answers lost <!-- tests: in packages/fleet/test/unit/fleet-pr-index.test.ts, extending "fences the fold" (:136), tests that fail before the fix: a takeover before the fence leaves lock.readerState('github') as the new holder wrote it; a takeover after a passing fence, during afterAnswer, leaves it the same; a takeover on a pass whose host call throws leaves it the same; a lost-lock beat asks no recorded prState. Guards: a pass that holds the lock still publishes on a gate-open beat; the heartbeat is still written on a held beat. --> → #3922
 
 ### Merged-set age
 
