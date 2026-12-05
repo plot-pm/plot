@@ -756,15 +756,33 @@ const stageApproval = async (ctx: Context, root: string, rel: string, report: Wr
  * operation, with only `prsOfCommit` taken from the host `hostReadsFor`
  * composes in-process.
  *
+ * `lastRefusal` reports the composed host's refusal after a `prsOfCommit`
+ * call and the shell host's after any other call. Every other member is the
+ * shell host's own function, and reading one selects the shell host's
+ * refusal.
+ *
  * @param shell - the shell host; answers the listing, the status write and
  *   every other operation.
  * @param composed - the host `hostReadsFor` composed; answers `prsOfCommit`.
  * @returns the host the entry hands to `perform`.
  */
-export const approveHostOf = (shell: Host, composed: Host): Host => ({
-  ...shell,
-  prsOfCommit: (sha) => composed.prsOfCommit(sha),
-});
+export const approveHostOf = (shell: Host, composed: Host): Host => {
+  let read = false;
+  return new Proxy(shell, {
+    get: (target, name, receiver) => {
+      if (name === 'prsOfCommit') {
+        return (sha: string) => {
+          read = true;
+          return composed.prsOfCommit(sha);
+        };
+      }
+      if (name === 'lastRefusal') return () => (read ? composed.lastRefusal() : shell.lastRefusal());
+      const member: unknown = Reflect.get(target, name, receiver);
+      if (typeof member === 'function') read = false;
+      return member;
+    },
+  });
+};
 
 /**
  * The plan PR of an in-session plan the default branch holds: the PR of the
