@@ -19,8 +19,8 @@ let tmp;
 function git(cwd, ...args) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function probe(cwd) {
-  return JSON.parse(execFileSync('bash', [detect], { encoding: 'utf8', cwd }));
+function probe(cwd, env = process.env) {
+  return JSON.parse(execFileSync('bash', [detect], { encoding: 'utf8', cwd, env }));
 }
 /** A repo with the given files, committed. */
 function repoWith(files, { remote, commits = [] } = {}) {
@@ -92,6 +92,53 @@ test('detect: counts the ticket prefix it saw, and does not decide it', () => {
   assert.equal(probe(stray).ticket_prefix, 'ONEOFF');
   assert.equal(probe(stray).ticket_prefix_count, 1,
     'one occurrence is reported as one, and the rule decides what that means');
+});
+
+test('detect: counts every prefix on a subject line, not only the leftmost match', () => {
+  // `UTF-8` is the leftmost match on the first subject. A reading that keeps
+  // only that match loses this line's QUACDS and reports a count of one.
+  const r = repoWith({ 'a.txt': 'x' }, {
+    commits: ['Fix UTF-8 decoding for QUACDS-12', 'QUACDS-13 more'],
+  });
+  const d = probe(r);
+  assert.equal(d.ticket_prefix, 'QUACDS');
+  assert.equal(d.ticket_prefix_count, 2);
+});
+
+test('detect: a match starting mid-token does not discard the rest of the line', () => {
+  const r = repoWith({ 'a.txt': 'x' }, { commits: ['xFOO-1 QUACDS-2'] });
+  const d = probe(r);
+  assert.equal(d.ticket_prefix, 'QUACDS', 'FOO starts mid-token and is not a prefix');
+  assert.equal(d.ticket_prefix_count, 1);
+});
+
+test('detect: a prefix longer than ten characters is not counted', () => {
+  const r = repoWith({ 'a.txt': 'x' }, { commits: ['ABCDEFGHIJK-1 one', 'ABCDEFGHIJK-2 two'] });
+  assert.equal(probe(r).ticket_prefix, '');
+  assert.equal(probe(r).ticket_prefix_count, 0);
+});
+
+test('detect: finds the prefix with an awk that has no interval expressions, as mawk 1.3.4', () => {
+  // mawk 1.3.4, the default awk of Ubuntu 22.04 and Debian 12, matches nothing
+  // with `{n,m}` (#2704). The stub refuses any program that carries one and
+  // passes every other call to the real awk.
+  const realAwk = execFileSync('bash', ['-c', 'command -v awk'], { encoding: 'utf8' }).trim();
+  const bin = fs.mkdtempSync(path.join(tmp, 'bin-'));
+  fs.writeFileSync(path.join(bin, 'awk'), [
+    '#!/usr/bin/env bash',
+    'for a in "$@"; do',
+    `  if printf '%s' "$a" | grep -qE '\\{[0-9]+(,[0-9]*)?\\}'; then echo "awk: no intervals: $a" >&2; exit 2; fi`,
+    'done',
+    `exec ${JSON.stringify(realAwk)} "$@"`,
+    '',
+  ].join('\n'), { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const r = repoWith({ 'a.txt': 'x' }, { commits: ['QUACDS-12 first thing', 'QUACDS-13 second thing'] });
+  git(r, 'branch', 'bug/QUACDS-14-fix-thing');
+  const d = probe(r, env);
+  assert.equal(d.ticket_prefix, 'QUACDS');
+  assert.equal(d.ticket_prefix_count, 2);
+  assert.equal(d.branch_ticket_prefix, 'QUACDS');
 });
 
 test('detect: counts the ticket prefix it saw in branch names, a different population than commit subjects', () => {
