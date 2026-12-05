@@ -49,7 +49,7 @@ None.
 
 ### Index and reads
 
-- `bug/plot-undeliver-reads-the-index-config` — `plot-undeliver.sh` reads `Active index` and `Delivered index`, refuses a failed branch read, and refuses a `--why` with a line break or tab <!-- tests: test/reconcile/undeliver-reads-slices.test.mjs cases that fail before the fix: a repo whose Plot Config sets Active index to docs/index/active/ and Delivered index to docs/index/done/ gets its link moved there and no docs/plans/active/ directory; a plot-plan-meta.sh stub that exits 1 makes the script exit 1 with the plan unchanged; --why "a\nb" exits 1 with the plan unchanged -->
+- `bug/plot-undeliver-reads-the-index-config` — `plot-undeliver.sh` reads `Active index` and `Delivered index`, refuses a failed branch read, and refuses a `--why` with a line break or tab <!-- tests: test/reconcile/undeliver-reads-slices.test.mjs cases that fail before the fix: a repo whose Plot Config sets Active index to docs/index/active/ and Delivered index to docs/index/done/ gets its link moved there and no docs/plans/active/ directory; a plot-plan-meta.sh stub that exits 1 makes the script exit 1 with the plan unchanged; --why "a\nb" exits 1 with the plan unchanged --> → #3919
 
 ### State and record
 
