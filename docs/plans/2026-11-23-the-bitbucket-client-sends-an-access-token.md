@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3689
@@ -13,6 +13,7 @@
 - **Approved:** 2026-11-24, jwloka, plan-PR #3699 merged
 - **Started:** 2026-11-24, Jan Wloka, `feature/bb-sends-an-access-token`
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-bitbucket-client-sends-an-access-token`
+- **Delivered:** 2026-12-05
 
 ## Changelog
 
