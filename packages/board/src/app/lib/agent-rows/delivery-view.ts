@@ -54,6 +54,7 @@ import {
   releasePlanShown,
   type MineCounts,
   type MineMode,
+  type PlanOwnerReadings,
 } from '@plot-pm/domain';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { AgentRow, Card, DispatchInfo, DraftPlan, FleetSprint, IssueAnswer, IssueRow, Slice } from '../../../contract/schema.js';
@@ -1154,9 +1155,13 @@ export const deliveryView = (
   const counted = [...(slices ?? []), ...strays].filter((s) => s.merge !== 'none');
   const approved = [...new Set(counted.map((s) => s.plan))];
   const sprintOwnerOf = (plan: string): string => sprints.find((sp) => sp.members.some((m) => m.slug === plan) && sp.ownerHandle !== '')?.ownerHandle ?? '';
-  const ownerOf = (plan: string, rows: readonly AgentRow[]): string => {
+  // Plan slug → the person fields its Owner and its «Mine» answer read.
+  const ownerReadings = new Map<string, PlanOwnerReadings>();
+  const ownerReadingsOf = (plan: string, rows: readonly AgentRow[]): PlanOwnerReadings => {
     const first = (field: 'assignee' | 'approver' | 'author'): string => rows.find((r) => (r[field] ?? '') !== '')?.[field] ?? '';
-    return planOwner({ assignee: first('assignee'), sprintOwner: sprintOwnerOf(plan), approver: first('approver'), author: first('author') }, mapping.directory);
+    const readings = { assignee: first('assignee'), sprintOwner: sprintOwnerOf(plan), approver: first('approver'), author: first('author') };
+    ownerReadings.set(plan, readings);
+    return readings;
   };
   const planRow = (plan: string): PlanRowView => {
     const own = counted.filter((s) => s.plan === plan);
@@ -1170,7 +1175,7 @@ export const deliveryView = (
     const phase = rows.find((r) => r.phase !== null && r.phase !== '')?.phase ?? null;
     const href = planFile === '' ? '' : planRoute(planFile);
     const { label, keys } = planReference({ file: planFile || undefined, slug: plan }, planIndex);
-    return { ...planRowFacts(plan, ownerOf(plan, wholeRows), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys };
+    return { ...planRowFacts(plan, planOwner(ownerReadingsOf(plan, wholeRows), mapping.directory), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys };
   };
   const DRAFT_ID_PREFIX = draftItemId('');
   // The person cards' bars read the counted slices per plan, as the sprint card does (`countedSlicesByPlan`).
@@ -1192,12 +1197,12 @@ export const deliveryView = (
   for (const section of sections) if (section.key === 'release-delivery') section.label = sectionTitle;
   const releaseMode: MineMode = mapping.input.mine === 'strict' ? 'mine' : mapping.input.mine === 'mine' ? 'mine-and-unknown' : 'all';
   const reader = mapping.reader ?? {};
-  // Plan slug → its Owner, for every plan a scope's blocks hold before «Mine» filters them.
-  const sprintOwners = new Map<string, string>();
-  const releaseOwners = new Map<string, string>();
-  const shownRows = (rows: readonly PlanRowView[], owners: Map<string, string>): PlanRowView[] => {
-    for (const row of rows) owners.set(row.plan, row.owner);
-    return rows.filter((row) => releasePlanShown(row.owner, reader, releaseMode));
+  // Plan slug → its person fields, for every plan a scope's blocks hold before «Mine» filters them.
+  const sprintOwners = new Map<string, PlanOwnerReadings>();
+  const releaseOwners = new Map<string, PlanOwnerReadings>();
+  const shownRows = (rows: readonly PlanRowView[], owners: Map<string, PlanOwnerReadings>): PlanRowView[] => {
+    for (const row of rows) owners.set(row.plan, ownerReadings.get(row.plan) ?? {});
+    return rows.filter((row) => releasePlanShown(ownerReadings.get(row.plan) ?? {}, reader, releaseMode));
   };
   const sprintBlocks = sprintGroups.flatMap((g): ReleaseBlockView[] => {
     const all = g.plans.map(planRow);

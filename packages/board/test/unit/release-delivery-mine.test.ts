@@ -95,6 +95,13 @@ describe('Mine on the Release delivery plan rows, My sprint scope', () => {
     expect(hiddenOf(v)['release-delivery']).toBe(1);
   });
 
+  it('keeps a plan whose Assignee spelling the People directory does not declare, and counts it as unknown', () => {
+    const v = place('mine-and-unknown', ['mine'], { p2: 'Jan' });
+    expect(shown(v)).toEqual(['p1', 'p2']);
+    expect(v.releaseMine).toEqual({ theirs: 0, unknown: 1 });
+    expect(shown(place('mine', ['mine'], { p2: 'Jan' }))).toEqual(['p1']);
+  });
+
   it('keeps both plans in all', () => {
     expect(shown(place('all', ['mine'], { p2: 'them' }))).toEqual(['p1', 'p2']);
   });
