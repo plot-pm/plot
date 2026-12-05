@@ -30,9 +30,9 @@ const MINE_KEY = 'plot-board:agents:mine-only';
  * Where the stricter "hide unknown too" preference lives.
  *
  * The sibling of {@link MINE_KEY}: same `localStorage` namespace, same
- * silent-failure discipline, same `'1'`-is-on convention. Absent reads as off,
- * so a reader who never touches the stricter control sees exactly the view
- * {@link MINE_KEY} alone has always produced.
+ * silent-failure discipline, same `'1'`-is-on convention. An absent key is not
+ * off: `mineMode` reads it as the surface's default, which is strict on
+ * Discovery and lenient on Planning and Delivery. Only a click writes the key.
  */
 const MINE_STRICT_KEY = 'plot-board:agents:mine-strict';
 
@@ -91,18 +91,21 @@ export const writeMineOnly = (on: boolean, storage?: Pick<Storage, 'setItem'>): 
 };
 
 /**
- * Read the stored strict-mode preference, defaulting to off.
+ * Read the stored strict-mode string verbatim, the shape `MineModeStorage.strict`
+ * declares.
  *
- * Same discipline as {@link readMineOnly}: any failure, or any stored value
- * other than `'1'`, reads as off.
+ * Returns `undefined` where the key is absent or storage throws, and the stored
+ * string otherwise. It never collapses the string to a boolean: `mineMode`
+ * reads an absent key as the surface's default and a stored `'0'` as the
+ * reader's choice, and a boolean cannot carry that difference.
  *
  * Exported for test.
  */
-export const readMineStrict = (storage?: Pick<Storage, 'getItem'>): boolean => {
+export const readMineStrict = (storage?: Pick<Storage, 'getItem'>): string | undefined => {
   try {
-    return ((storage ?? globalThis.localStorage)?.getItem(MINE_STRICT_KEY) ?? null) === '1';
+    return (storage ?? globalThis.localStorage)?.getItem(MINE_STRICT_KEY) ?? undefined;
   } catch {
-    return false;
+    return undefined;
   }
 };
 

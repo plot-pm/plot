@@ -326,13 +326,18 @@ export function App() {
     writeMineOnly(next);
   };
   // The stricter "hide unknown too" preference, same cross-tab re-read discipline as `mineOnly` above.
-  const [mineStrict, setMineStrict] = useState<boolean>(() => readMineStrict());
+  // The stored string or `undefined`, never a boolean: an absent key is the
+  // surface's default and `'0'` is a choice, and `mineMode` tells them apart.
+  const [mineStrict, setMineStrict] = useState<string | undefined>(() => readMineStrict());
   useEffect(() => setMineStrict(readMineStrict()), [tab]);
-  const onMineStrict = (next: boolean) => {
-    setMineStrict(next);
+  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab);
+  // The control writes the opposite of the effective mode, not the negation of
+  // the stored key: on Discovery with no stored key the mode is already `mine`.
+  const onMineStrict = () => {
+    const next = mode !== 'mine';
+    setMineStrict(next ? '1' : '0');
     writeMineStrict(next);
   };
-  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict ? '1' : '0' });
   // Discovery's own counts, reported up by `StoriesTab` — Planning reads its
   // own from `boardForReader`'s return instead, so only Discovery needs this.
   const [discoveryCounts, setDiscoveryCounts] = useState({ hiddenCount: 0, unknownCount: 0 });
@@ -1403,7 +1408,7 @@ export function App() {
                 />
                 Only my work
               </label>
-              <MineStrictToggle control={strictControl} onToggle={() => onMineStrict(!mineStrict)} />
+              <MineStrictToggle control={strictControl} onToggle={onMineStrict} />
             </>
           );
         })()}

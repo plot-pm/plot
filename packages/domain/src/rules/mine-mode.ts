@@ -12,16 +12,29 @@ import { comparableLogin, ownership, type OwnedRow, type Reader } from './owners
 export type MineMode = 'all' | 'mine-and-unknown' | 'mine';
 
 /**
+ * The board surface a «Mine» mode is computed for.
+ *
+ * Discovery holds only tickets and stories; Planning holds plans; Delivery holds
+ * branches, pull requests and agents. The surface decides only what an absent
+ * strict key means — see {@link mineMode}.
+ */
+export type MineSurface = 'discovery' | 'planning' | 'delivery';
+
+/**
  * The two stored strings the effective «Mine» mode reads.
  *
  * Each is read exactly as the `localStorage` key holds it: `undefined` where
- * the key is absent, so a reader who never touches the strict control sees
- * `mineOnly` alone decide the mode, as it always has.
+ * the key is absent. An absent strict key is not the same input as `'0'`: `'0'`
+ * is a reader's choice, and absence is the surface's default.
  */
 export interface MineModeStorage {
   /** The existing key, `plot-board:agents:mine-only`. `'1'` is on; anything else, including absence, is off. */
   readonly mineOnly: string | undefined;
-  /** The strict-mode key. `'1'` is on; anything else, including absence, is off. */
+  /**
+   * The strict-mode key, `plot-board:agents:mine-strict`. `'1'` is on and any
+   * other stored value is off, on every surface. `undefined` (the key is absent)
+   * is on for `discovery` and off for `planning` and `delivery`.
+   */
   readonly strict: string | undefined;
 }
 
@@ -33,12 +46,18 @@ export interface MineModeStorage {
  * whatever either key holds — a disabled chip must never sit beside a filter
  * that empties the board.
  *
+ * With «Mine» on, a stored strict key decides on every surface: `'1'` is
+ * `mine`, any other stored value is `mine-and-unknown`. An absent strict key is
+ * `mine` on `discovery` and `mine-and-unknown` on `planning` and `delivery`.
+ *
  * @param reader - who is reading.
  * @param storage - the two stored strings, read verbatim.
+ * @param surface - the board surface the mode is for.
  * @returns `all`, `mine-and-unknown`, or `mine`.
  */
-export const mineMode = (reader: Reader, storage: MineModeStorage): MineMode => {
+export const mineMode = (reader: Reader, storage: MineModeStorage, surface: MineSurface): MineMode => {
   if (comparableLogin(reader) === '' || storage.mineOnly !== '1') return 'all';
+  if (storage.strict === undefined) return surface === 'discovery' ? 'mine' : 'mine-and-unknown';
   return storage.strict === '1' ? 'mine' : 'mine-and-unknown';
 };
 
