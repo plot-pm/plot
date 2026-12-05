@@ -17,7 +17,7 @@ import {
   type ConnectorReply,
   type Sent,
 } from './connector-https.js';
-import { bbLedgerFile, type BbLedger } from './bb-ledger-file.js';
+import { bbLedgerFile, bbLedgerKey, type BbLedger } from './bb-ledger-file.js';
 
 /** The environment variable that overrides the API base URL. */
 export const BITBUCKET_API_BASE_ENV = 'BITBUCKET_API_BASE';
@@ -31,12 +31,15 @@ export const BITBUCKET_CONNECTOR = 'bitbucket';
 /** The bucket every ledger entry this client writes carries, as `budget_bucket` names it. */
 export const BITBUCKET_BUCKET = 'api';
 
-/** The two variables the client reads its credential from, in the order the Basic header joins them. */
+/** The two variables the client reads its email pair from, in the order the Basic header joins them. */
 export const BITBUCKET_CREDENTIAL_VARS = ['BB_EMAIL', 'BB_TOKEN'] as const;
+
+/** The variable the client reads an access token from; a non-empty value wins over the email pair. */
+export const BITBUCKET_ACCESS_TOKEN_VAR = 'BB_ACCESS_TOKEN';
 
 /** Why the Bitbucket reads stay on the shell where no credential resolves; the composition passes it as `noCredential`. */
 export const BITBUCKET_NO_CREDENTIAL =
-  "no credentials: BB_EMAIL and BB_TOKEN are unset in the environment and in the worktree's and the main checkout's .env";
+  "no credentials: BB_ACCESS_TOKEN, and BB_EMAIL and BB_TOKEN, are unset in the environment and in the worktree's and the main checkout's .env";
 
 /** The `bb` variables the client reads from the environment, else from the `.env` files. */
 export const BB_LEDGER_VARS = ['BB_HOURLY_LIMIT', 'BB_STATE_DIR', 'XDG_STATE_HOME'] as const;
@@ -114,12 +117,15 @@ export interface BitbucketApi {
   nextPath(next: string): BitbucketNext;
 }
 
-/** One resolved credential. */
-interface Credential {
-  readonly email: string;
-  readonly token: string;
+/** One resolved credential: an access token, sent as Bearer, or an email pair, sent as Basic. */
+type Credential = (
+  | { readonly kind: 'access-token'; readonly token: string }
+  | { readonly kind: 'email-pair'; readonly email: string; readonly token: string }
+) & {
   readonly source: BitbucketCredentialSource;
-}
+  /** The ledger key of the credential; never the token. */
+  readonly key: string;
+};
 
 /**
  * The API base URL: {@link BITBUCKET_API_BASE_ENV}, else {@link DEFAULT_BITBUCKET_API_BASE}.
@@ -151,17 +157,31 @@ const readTextFile = async (path: string): Promise<string | null> => {
 
 /** What to set, and where, for a credential the client cannot use. */
 const CREDENTIAL_FIX =
-  "set BB_EMAIL and BB_TOKEN (an Atlassian API token) in the environment fleetd starts with or in the main checkout's .env";
+  "set BB_ACCESS_TOKEN (a workspace, project or repository access token), or BB_EMAIL and BB_TOKEN (an Atlassian API token), in the environment fleetd starts with or in the main checkout's .env";
+
+/** What to change for an access token Bitbucket refused. */
+const ACCESS_TOKEN_FIX =
+  "replace BB_ACCESS_TOKEN, or unset it to send BB_EMAIL and BB_TOKEN; the client does not fall back to them while it is set";
+
+/** The source of a value read from one `.env` location. */
+const sourceOf = (location: 'worktree' | 'main-checkout'): BitbucketCredentialSource =>
+  location === 'worktree' ? 'worktree .env' : 'main checkout .env';
 
 /**
  * Builds the one in-process Bitbucket HTTPS client.
  *
- * The credential is `BB_EMAIL` and `BB_TOKEN` from the environment where both
- * are set, else from the worktree's `.env`, then the main checkout's, where the
- * file holds both. The client runs no process to find a credential. It sends
- * the pair as a Basic `Authorization` header and nowhere else. A `401` reads
- * the environment and both `.env` files once more and retries once; a second
- * `401` answers kind `auth` with the source and the fix in `said`.
+ * The credential is `BB_ACCESS_TOKEN` where it is not empty in the
+ * environment, else in the worktree's `.env`, then the main checkout's; it is
+ * sent as a Bearer `Authorization` header. Otherwise it is `BB_EMAIL` and
+ * `BB_TOKEN` from the environment where both are set, else from the worktree's
+ * `.env`, then the main checkout's, where the file holds both; the pair is
+ * sent as a Basic `Authorization` header. An access token wins over a pair
+ * from any source. The client runs no process to find a credential, and sends
+ * it in the header and nowhere else. A `401` on a pair reads the environment
+ * and both `.env` files once more and retries once; a second `401` answers kind
+ * `auth` with the source and the fix in `said`. A `401` on an access token
+ * answers kind `auth` naming `BB_ACCESS_TOKEN` and its source, and is not
+ * retried with a pair.
  *
  * The workspace and repository come from the `origin` remote, and replace
  * `{ws}` and `{repo}` in a request path as `bb api` replaces them. Every
@@ -177,7 +197,8 @@ const CREDENTIAL_FIX =
  * `Retry-After` wait; an unanswered request answers `failed`.
  *
  * Every exchange, the retry after a `401` included, first passes `bb`'s ledger
- * for the credential's email: during a pause or at the ceiling it answers
+ * under the credential's key (`bbLedgerKey`: the email's for a pair, the
+ * token's for an access token): during a pause or at the ceiling it answers
  * `throttled` in `bb`'s words and sends nothing, so it takes no slot and
  * appends no `BudgetEntry`; otherwise it appends one request line and sends.
  * The ceiling is `BB_HOURLY_LIMIT`, lowered to `options.declaredLimit` where
@@ -245,21 +266,37 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
       return { ledger, ceiling: bbCeiling(vars['BB_HOURLY_LIMIT'], declared) };
     })());
 
+  const accessToken = (token: string, source: BitbucketCredentialSource): Credential => ({
+    kind: 'access-token',
+    token,
+    source,
+    key: bbLedgerKey({ kind: 'access-token', token }),
+  });
+
+  const emailPair = (email: string, token: string, source: BitbucketCredentialSource): Credential => ({
+    kind: 'email-pair',
+    email,
+    token,
+    source,
+    key: bbLedgerKey({ kind: 'email-pair', email }),
+  });
+
   const readCredential = async (): Promise<Credential | null> => {
-    const [emailVar, tokenVar] = BITBUCKET_CREDENTIAL_VARS;
-    const email = env[emailVar] ?? '';
-    const token = env[tokenVar] ?? '';
-    if (email !== '' && token !== '') return { email, token, source: 'environment' };
+    const envToken = env[BITBUCKET_ACCESS_TOKEN_VAR] ?? '';
+    if (envToken !== '') return accessToken(envToken, 'environment');
     const reads: EnvFileRead[] = await Promise.all(
       envFileCandidates(top, commonDir).map(async (candidate) => ({ candidate, text: await readText(candidate.path) })),
     );
+    for (const { candidate, text } of reads) {
+      const fileToken = text === null ? '' : readEnvVar(text, BITBUCKET_ACCESS_TOKEN_VAR);
+      if (fileToken !== '') return accessToken(fileToken, sourceOf(candidate.source));
+    }
+    const [emailVar, tokenVar] = BITBUCKET_CREDENTIAL_VARS;
+    const email = env[emailVar] ?? '';
+    const token = env[tokenVar] ?? '';
+    if (email !== '' && token !== '') return emailPair(email, token, 'environment');
     const picked = pickEnvFile(reads, BITBUCKET_CREDENTIAL_VARS);
-    if (picked === null) return null;
-    return {
-      email: picked.values[0],
-      token: picked.values[1],
-      source: picked.source === 'worktree' ? 'worktree .env' : 'main checkout .env',
-    };
+    return picked === null ? null : emailPair(picked.values[0], picked.values[1], sourceOf(picked.source));
   };
 
   const resolveCredential = async (): Promise<Credential | null> => (held ??= await readCredential());
@@ -280,7 +317,10 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
     url: new URL(`${base}${path.startsWith('/') ? '' : '/'}${path}`),
     method: request.method,
     headers: {
-      Authorization: `Basic ${Buffer.from(`${credential.email}:${credential.token}`).toString('base64')}`,
+      Authorization:
+        credential.kind === 'access-token'
+          ? `Bearer ${credential.token}`
+          : `Basic ${Buffer.from(`${credential.email}:${credential.token}`).toString('base64')}`,
       Accept: 'application/json',
       'User-Agent': 'plot',
     },
@@ -304,7 +344,7 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
     },
   });
 
-  const classify = (request: BitbucketRequest, sent: Sent, source: BitbucketCredentialSource): BitbucketAnswer => {
+  const classify = (request: BitbucketRequest, sent: Sent, credential: Credential): BitbucketAnswer => {
     if (!('reply' in sent)) {
       const said = sent.timedOut
         ? `no answer from ${apiHost} within ${transport.boundMs / 1000} s (${request.label})`
@@ -314,7 +354,9 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
     const { reply } = sent;
     const message = messageOf(reply.body);
     if (reply.status === 401) {
-      const said = `Bitbucket refused BB_EMAIL and BB_TOKEN from the ${source} (HTTP 401: ${message || 'Unauthorized'}); ${CREDENTIAL_FIX}`;
+      const refused = credential.kind === 'access-token' ? BITBUCKET_ACCESS_TOKEN_VAR : 'BB_EMAIL and BB_TOKEN';
+      const fix = credential.kind === 'access-token' ? ACCESS_TOKEN_FIX : CREDENTIAL_FIX;
+      const said = `Bitbucket refused ${refused} from the ${credential.source} (HTTP 401: ${message || 'Unauthorized'}); ${fix}`;
       return { ok: false, refusal: { kind: 'auth', said }, reply };
     }
     const throttled = throttledOf(reply, message, options.observe);
@@ -334,7 +376,7 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
   ): Promise<{ refused: BitbucketAnswer } | { sent: Sent; pauseEnd: number | null }> => {
     const { ledger, ceiling } = await resolveLedger();
     if (!ceiling.ok) return { refused: { ok: false, refusal: { kind: 'failed', said: ceiling.said }, reply: null } };
-    const verdict = await ledger.guard(credential.email, ceiling.ceiling);
+    const verdict = await ledger.guard(credential.key, ceiling.ceiling);
     if (verdict.verdict !== 'send') {
       return {
         refused: { ok: false, refusal: { kind: 'throttled', said: verdict.said, waitMs: verdict.waitSeconds * 1000 }, reply: null },
@@ -342,7 +384,7 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
     }
     const sent = await transport.exchange(callOf(request, path, credential, verdict.fields));
     if (!('reply' in sent) || sent.reply.status !== 429) return { sent, pauseEnd: null };
-    const pause = await ledger.pauseAfter429(credential.email, sent.reply.headers['retry-after'] ?? null);
+    const pause = await ledger.pauseAfter429(credential.key, sent.reply.headers['retry-after'] ?? null);
     return { sent, pauseEnd: pause.end };
   };
 
@@ -363,7 +405,7 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
       }
       let step = await guarded(request, path, current);
       if ('refused' in step) return step.refused;
-      if ('reply' in step.sent && step.sent.reply.status === 401) {
+      if (current.kind === 'email-pair' && 'reply' in step.sent && step.sent.reply.status === 401) {
         held = null;
         const refreshed = await resolveCredential();
         if (refreshed !== null) {
@@ -372,7 +414,7 @@ export const bitbucketApi = (options: BitbucketApiOptions): BitbucketApi => {
           if ('refused' in step) return step.refused;
         }
       }
-      const answer = classify(request, step.sent, current.source);
+      const answer = classify(request, step.sent, current);
       if (answer.ok || answer.refusal.kind !== 'throttled' || step.pauseEnd === null) return answer;
       return { ...answer, refusal: { ...answer.refusal, waitMs: Math.max(0, step.pauseEnd * 1000 - now()) } };
     },

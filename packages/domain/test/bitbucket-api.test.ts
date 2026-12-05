@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -210,9 +211,9 @@ describe('credentials', () => {
       });
 
       expect(source).toBeNull();
-      expect(answer.ok || answer.refusal).toMatchObject({ kind: 'auth', said: expect.stringMatching(/BB_EMAIL and BB_TOKEN/) });
+      expect(answer.ok || answer.refusal).toMatchObject({ kind: 'auth', said: expect.stringMatching(/BB_ACCESS_TOKEN .*BB_EMAIL and BB_TOKEN/) });
       expect(stub.seen).toEqual([]);
-      expect(choice).toMatchObject({ transport: 'shell', reason: expect.stringMatching(/^no credentials: BB_EMAIL and BB_TOKEN/) });
+      expect(choice).toMatchObject({ transport: 'shell', reason: expect.stringMatching(/^no credentials: BB_ACCESS_TOKEN, and BB_EMAIL and BB_TOKEN/) });
       expect(readFileSync(log, 'utf8')).toBe('');
       // The stub is the one on PATH, so the zero above counts real calls.
       expect(spawnSync('security', ['probe'], { env: { PATH: process.env['PATH'] } }).status).toBe(0);
@@ -252,7 +253,7 @@ describe('credentials', () => {
     if (answer.ok) return;
     expect(answer.refusal.kind).toBe('auth');
     expect(answer.refusal.said).toBe(
-      "Bitbucket refused BB_EMAIL and BB_TOKEN from the environment (HTTP 401: Unauthorized); set BB_EMAIL and BB_TOKEN (an Atlassian API token) in the environment fleetd starts with or in the main checkout's .env",
+      "Bitbucket refused BB_EMAIL and BB_TOKEN from the environment (HTTP 401: Unauthorized); set BB_ACCESS_TOKEN (a workspace, project or repository access token), or BB_EMAIL and BB_TOKEN (an Atlassian API token), in the environment fleetd starts with or in the main checkout's .env",
     );
     expect(answer.refusal.said).not.toMatch(/fixture-token/);
   });
@@ -269,6 +270,117 @@ describe('credentials', () => {
 
     expect(stub.seen).toHaveLength(1);
     expect(answer.ok || answer.refusal).toMatchObject({ kind: 'auth', said: expect.stringMatching(/main checkout \.env \(HTTP 401: nope\)/) });
+  });
+});
+
+const TOKEN = 'ATCTT3xFfGN0Fixture-Access=Token';
+const bearer = `Bearer ${TOKEN}`;
+
+describe('an access token', () => {
+  it.each([
+    ['environment', 'environment'],
+    ['worktree', 'worktree .env'],
+    ['main', 'main checkout .env'],
+  ] as const)('from the %s sends Bearer and no Basic', async (where, source) => {
+    mkdirSync(join(root, 'desk'), { recursive: true });
+    mkdirSync(join(root, 'main'), { recursive: true });
+    if (where === 'worktree') writeFileSync(join(root, 'desk', '.env'), `BB_ACCESS_TOKEN="${TOKEN}"\n`);
+    if (where === 'main') writeFileSync(join(root, 'main', '.env'), `export BB_ACCESS_TOKEN=${TOKEN}\n`);
+    const stub = await stubApi((_seen, res) => json(res, 200, PAGE));
+    const env = { BITBUCKET_API_BASE: stub.base, ...(where === 'environment' ? { BB_ACCESS_TOKEN: TOKEN } : {}) };
+    const { api } = client(stub.base, { env });
+
+    expect(await api.credentialSource()).toBe(source);
+    expect((await api.request(LIST)).ok).toBe(true);
+
+    expect(stub.seen.map((s) => s.auth)).toEqual([bearer]);
+    expect(stub.seen[0]?.auth).not.toMatch(/Basic/);
+    expect(stub.seen[0]?.path).not.toContain(TOKEN);
+  });
+
+  it('wins over an email pair in the same source', async () => {
+    mkdirSync(join(root, 'main'), { recursive: true });
+    writeFileSync(join(root, 'main', '.env'), `BB_EMAIL=main@example.test\nBB_TOKEN=main-token\nBB_ACCESS_TOKEN=${TOKEN}\n`);
+    const stub = await stubApi((_seen, res) => json(res, 200, PAGE));
+
+    const inEnv = client(stub.base, {
+      env: { BITBUCKET_API_BASE: stub.base, BB_EMAIL: 'me@example.test', BB_TOKEN: 'fixture-token', BB_ACCESS_TOKEN: TOKEN },
+    }).api;
+    expect(await inEnv.credentialSource()).toBe('environment');
+    await inEnv.request(LIST);
+
+    const inFile = client(stub.base, { env: { BITBUCKET_API_BASE: stub.base } }).api;
+    expect(await inFile.credentialSource()).toBe('main checkout .env');
+    await inFile.request(LIST);
+
+    expect(stub.seen.map((s) => s.auth)).toEqual([bearer, bearer]);
+  });
+
+  it("in the main checkout's .env wins over an email pair in the environment and in the worktree's .env", async () => {
+    mkdirSync(join(root, 'desk'), { recursive: true });
+    mkdirSync(join(root, 'main'), { recursive: true });
+    writeFileSync(join(root, 'desk', '.env'), 'BB_EMAIL=desk@example.test\nBB_TOKEN=desk-token\n');
+    writeFileSync(join(root, 'main', '.env'), `BB_ACCESS_TOKEN=${TOKEN}\n`);
+    const stub = await stubApi((_seen, res) => json(res, 200, PAGE));
+    const { api } = client(stub.base);
+
+    expect(await api.credentialSource()).toBe('main checkout .env');
+    await api.request(LIST);
+
+    expect(stub.seen.map((s) => s.auth)).toEqual([bearer]);
+  });
+
+  it('counts as absent where it is empty, and the email pair is sent', async () => {
+    mkdirSync(join(root, 'main'), { recursive: true });
+    writeFileSync(join(root, 'main', '.env'), 'BB_ACCESS_TOKEN=\n');
+    const stub = await stubApi((_seen, res) => json(res, 200, PAGE));
+    const { api } = client(stub.base, {
+      env: { BITBUCKET_API_BASE: stub.base, BB_EMAIL: 'me@example.test', BB_TOKEN: 'fixture-token', BB_ACCESS_TOKEN: '' },
+    });
+
+    expect(await api.credentialSource()).toBe('environment');
+    await api.request(LIST);
+
+    expect(stub.seen.map((s) => s.auth)).toEqual([basic('me@example.test', 'fixture-token')]);
+  });
+
+  it('answers auth naming BB_ACCESS_TOKEN and its source on a 401, and does not retry as an email pair', async () => {
+    mkdirSync(join(root, 'main'), { recursive: true });
+    writeFileSync(join(root, 'main', '.env'), `BB_ACCESS_TOKEN=${TOKEN}\n`);
+    const stub = await stubApi((seen, res) => (seen.auth === bearer ? json(res, 401, UNAUTHORIZED) : json(res, 200, PAGE)));
+    const { api } = client(stub.base);
+
+    const answer = await api.request(LIST);
+
+    expect(stub.seen.map((s) => s.auth)).toEqual([bearer]);
+    expect(answer.ok || answer.refusal).toEqual({
+      kind: 'auth',
+      said: "Bitbucket refused BB_ACCESS_TOKEN from the main checkout .env (HTTP 401: Unauthorized); replace BB_ACCESS_TOKEN, or unset it to send BB_EMAIL and BB_TOKEN; the client does not fall back to them while it is set",
+    });
+    expect(JSON.stringify(answer)).not.toContain(TOKEN);
+  });
+
+  it("keys bb's ledger by the token's key, and no file under the state directory holds the token", async () => {
+    const stub = await stubApi((seen, res) =>
+      seen.path.includes('page=2') ? json(res, 429, 'slow down', { 'Retry-After': '30' }) : json(res, 200, PAGE),
+    );
+    const { api } = client(stub.base, {
+      env: { BITBUCKET_API_BASE: stub.base, BB_EMAIL: EMAIL, BB_TOKEN: 'fixture-token', BB_ACCESS_TOKEN: TOKEN, BB_STATE_DIR: join(root, 'bb') },
+      ledger: undefined,
+      now: () => NOW_MS,
+    });
+    const tokenKey = createHash('sha256').update(`access-token:${TOKEN}`, 'utf8').digest('hex').slice(0, 12);
+
+    await api.request(LIST);
+    await api.request({ ...LIST, path: `${LIST.path}&page=2` });
+
+    const names = readdirSync(join(root, 'bb')).sort();
+    expect(names).toEqual([bbPauseFileName(tokenKey), bbRequestFileName(tokenKey, bbHourStamp(NOW_S))].sort());
+    expect(names.join(' ')).not.toContain(KEY);
+    for (const name of names) {
+      expect(name).not.toContain(TOKEN);
+      expect(readFileSync(join(root, 'bb', name), 'utf8')).not.toContain(TOKEN);
+    }
   });
 });
 

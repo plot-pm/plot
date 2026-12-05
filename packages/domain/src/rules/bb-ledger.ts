@@ -4,8 +4,8 @@ import { DEFAULT_PREDICTED_HOST_LIMIT } from './declared-host-limit.js';
 /**
  * `bb`'s request ledger, read and decided over values.
  *
- * A declared duplicate of the budget functions in `cli/bb` 1.15.2 (agent-skills
- * `83d16f25c`), held to them by `corpus/bb-ledger.corpus.test.ts`. The file IO
+ * A declared duplicate of the budget functions in `cli/bb` 1.15.3 (agent-skills
+ * `eccdad1b3`), held to them by `corpus/bb-ledger.corpus.test.ts`. The file IO
  * lives in `adapters/host/bb-ledger-file.ts`.
  */
 
@@ -88,6 +88,22 @@ export const bbShownWait = (seconds: number): number => (seconds === 429 ? 430 :
  * @returns the text to hash.
  */
 export const bbKeyInput = (email: string): string => email.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** The credential a ledger key names: an email pair by its email, or an access token. */
+export type BbKeySubject =
+  | { readonly kind: 'email-pair'; readonly email: string }
+  | { readonly kind: 'access-token'; readonly token: string };
+
+/**
+ * The text `bb_ledger_key` hashes: {@link bbKeyInput} of the email for an email
+ * pair, and `access-token:` followed by the token, unchanged, for an access
+ * token. The prefix keeps a token's key apart from every email key.
+ *
+ * @param subject - the credential.
+ * @returns the text to hash.
+ */
+export const bbLedgerKeyInput = (subject: BbKeySubject): string =>
+  subject.kind === 'access-token' ? `access-token:${subject.token}` : bbKeyInput(subject.email);
 
 /** The variables `bb_state_path` reads. */
 export interface BbStateEnv {

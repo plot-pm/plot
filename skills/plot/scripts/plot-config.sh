@@ -247,8 +247,9 @@
 #                       only: the budget record and `plot-host.sh limit`
 #                       predict it where a reply states no `X-RateLimit-Limit`,
 #                       and a stated limit outranks it. Absent or not a whole
-#                       number = 800, the ceiling `bb` keeps. No client sends an
-#                       access token today, so a value above 800 has no effect.
+#                       number = 800, the ceiling `bb` keeps. A value above 800
+#                       takes effect where the client sends an access token
+#                       (`BB_ACCESS_TOKEN`).
 #   CI                  jenkins | github-actions | none — which CI system this
 #                       project uses. Recorded by /plot-board-setup. Read by
 #                       the board and by fleetd to choose the build connector

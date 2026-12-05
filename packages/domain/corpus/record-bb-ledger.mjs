@@ -3,7 +3,7 @@
  * Records the fixtures `bb-ledger.corpus.test.ts` reads.
  *
  * A person runs it once per `bb` version. It refuses any `bb` that does not
- * report `1.15.2`. It makes no network call: the ledger functions run on fixed
+ * report `1.15.3` and define `bb_ledger_key`. It makes no network call: the ledger functions run on fixed
  * inputs in bash, and the real `bb` runs against a stub Bitbucket on
  * 127.0.0.1 with fixture credentials and a scratch state directory.
  *
@@ -12,16 +12,19 @@
  * - `functions.json`: for each case, what the functions lifted from `bb` with
  *   `awk` answered (`bb_hour_stamps`, `bb_utc_hms`, `bb_shown_wait`,
  *   `bb_state_path`, `bb_account_key` under `LC_ALL=C` and under a UTF-8
- *   locale, `bb_hourly_limit`, `bb_budget_count`, `bb_budget_prune`,
+ *   locale, `bb_ledger_key access-token` under both locales, `bb_hourly_limit`, `bb_budget_count`, `bb_budget_prune`,
  *   `bb_pause_read`, `bb_pause_is_stale`, `bb_pause_after_429`,
  *   `bb_pause_write`).
  * - `bb-outputs.json`: what `bb rate-limit --json` printed for a fixed state,
  *   and the exit-75 stderr line of `bb api` and `bb pr list` at the ceiling,
- *   during a pause, after a 429 and after a 429 on a later page.
+ *   during a pause, after a 429 and after a 429 on a later page; and, for a
+ *   `bb api` call with `BB_ACCESS_TOKEN` and an email pair set, the
+ *   `Authorization` scheme the stub saw and the files `bb` left in its state
+ *   directory.
  * - `interop.json`: the files the TS adapter wrote, and what the lifted
  *   `bb_budget_count` and `bb_pause_read` read from them.
  *
- * Usage: BB=<path to bb 1.15.2> node packages/domain/corpus/record-bb-ledger.mjs
+ * Usage: BB=<path to bb 1.15.3> node packages/domain/corpus/record-bb-ledger.mjs
  * (`BB` defaults to the `bb` on `PATH`; the file is run with bash, so it need
  * not be executable).
  */
@@ -35,7 +38,7 @@ import { join } from 'node:path';
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const OUT = join(ROOT, 'packages/domain/corpus/fixtures/bb-ledger');
 const BB = process.env.BB || execFileSync('bash', ['-c', 'command -v bb'], { encoding: 'utf8' }).trim();
-const VERSION = '1.15.2';
+const VERSION = '1.15.3';
 const LOOPBACK = 'http://127.0.0.1:9';
 // 2026-08-29T10:42:03Z.
 const NOW = 1_788_000_123;
@@ -43,10 +46,12 @@ const LOCALES = { c: 'C', utf8: 'en_US.UTF-8' };
 
 const version = execFileSync('bash', [BB, '--version'], { encoding: 'utf8' }).trim();
 if (!version.startsWith(`bb ${VERSION} `)) throw new Error(`bb reports '${version}'; this recorder is for ${VERSION}`);
+// The installed 1.15.3 predates agent-skills #141 and reports the same version.
+if (!/^bb_ledger_key\(\) *\{/m.test(readFileSync(BB, 'utf8'))) throw new Error(`${BB} defines no bb_ledger_key; record with a bb that holds agent-skills #141`);
 
 const FUNCTIONS = [
   'bb_now', 'bb_date_utc', 'bb_hour_stamps', 'bb_utc_hms', 'bb_shown_wait', 'bb_state_path', 'bb_state_dir',
-  'bb_state_warn', 'bb_account_key', 'bb_hourly_limit', 'bb_budget_count', 'bb_budget_prune', 'bb_pause_read',
+  'bb_state_warn', 'bb_sha256_12', 'bb_account_key', 'bb_ledger_key', 'bb_hourly_limit', 'bb_budget_count', 'bb_budget_prune', 'bb_pause_read',
   'bb_pause_is_stale', 'bb_pause_left', 'bb_pause_write', 'bb_pause_after_429',
 ];
 
@@ -66,7 +71,7 @@ const LIFTED_CONSTANTS = ['BB_BUDGET_DEFAULT', 'BB_BUDGET_WINDOW', 'BB_PAUSE_SKE
  * them: per-process flags `bb` sets empty at start, and environment variables
  * the recorder passes per case.
  */
-const UNLIFTED = ['BB_STATE_WARNED', 'BB_STATE_WORLD_WRITABLE', 'BB_API_URL', 'BB_HOURLY_LIMIT', 'BB_NOW', 'BB_STATE_DIR'];
+const UNLIFTED = ['BB_STATE_WARNED', 'BB_STATE_WORLD_WRITABLE', 'BB_API_URL', 'BB_HOURLY_LIMIT', 'BB_NOW', 'BB_STATE_DIR', 'BB_ACCESS_TOKEN'];
 
 const constants = () => {
   const text = readFileSync(BB, 'utf8');
@@ -119,6 +124,7 @@ const STATE_ENVS = [
   { BB_STATE_DIR: '', XDG_STATE_HOME: '', HOME: '' },
   {},
 ];
+const TOKENS = ['ATCTT3xFfGN0Fixture=Token', 'atctt3xffgn0fixture=token', 'me.name@example.com', 'Tök€n with space'];
 const EMAILS = ['me.name@example.com', 'Me.Name@Example.COM', 'ÜMLAUT@example.com', 'Ärger.Öl@Straße.de', ''];
 const LIMITS = [null, '', '0', '00', '010', '800', '999999999', '1234567890', '0001234567890', 'abc', '-1', '8 0', '1e3'];
 
@@ -212,6 +218,15 @@ const recordFunctions = () => ({
       Object.entries(LOCALES).map(([name, locale]) => [name, shell(`bb_account_key ${q(email)}`, { LC_ALL: locale }).stdout.replace(/\n$/, '')]),
     ),
   })),
+  ledgerKey: TOKENS.map((token) => ({
+    token,
+    ...Object.fromEntries(
+      Object.entries(LOCALES).map(([name, locale]) => [
+        name,
+        shell('bb_ledger_key access-token', { LC_ALL: locale, BB_ACCESS_TOKEN: token }).stdout.replace(/\n$/, ''),
+      ]),
+    ),
+  })),
   hourlyLimit: LIMITS.map((value) => {
     const run = shell('bb_hourly_limit', value === null ? {} : { BB_HOURLY_LIMIT: value });
     return { value, status: run.status, stdout: run.stdout.replace(/\n$/, ''), stderr: run.stderr.replace(/\n$/, '') };
@@ -247,9 +262,10 @@ const recordFunctions = () => ({
 });
 
 /** A stub Bitbucket on 127.0.0.1 answering by path. */
-const stubBitbucket = async () => {
+const stubBitbucket = async (schemes = []) => {
   const server = http.createServer((req, res) => {
     req.resume();
+    schemes.push(String(req.headers.authorization ?? '').split(' ')[0]);
     const path = (req.url ?? '').split('?')[0];
     const origin = `http://127.0.0.1:${server.address().port}`;
     if (path === '/user') {
@@ -334,7 +350,44 @@ const recordOutputs = async () => {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
   }
-  return { bb: version, now: NOW, email: EMAIL, key, cases };
+  return { bb: version, now: NOW, email: EMAIL, key, cases, accessToken: await recordAccessToken() };
+};
+
+const ACCESS_TOKEN = 'ATCTT3xFfGN0Fixture=Token';
+
+/** One `bb api` call with an access token and an email pair set: the scheme sent, and the state files left. */
+const recordAccessToken = async () => {
+  const schemes = [];
+  const server = await stubBitbucket(schemes);
+  const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-token-'));
+  try {
+    const ran = await new Promise((resolve) => {
+      const child = spawn('bash', [BB, 'api', '/repositories/ws/repo'], {
+        env: {
+          PATH: process.env.PATH,
+          HOME: dir,
+          LC_ALL: 'C',
+          BB_API_URL: `http://127.0.0.1:${server.address().port}`,
+          BB_NOW: String(NOW),
+          BB_STATE_DIR: dir,
+          BB_EMAIL: EMAIL,
+          BB_TOKEN: 'fixture-token',
+          BB_ACCESS_TOKEN: ACCESS_TOKEN,
+        },
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      let stderr = '';
+      child.stderr.on('data', (chunk) => (stderr += chunk));
+      child.on('close', (status) => resolve({ status, stderr }));
+    });
+    const files = readdirSync(dir).sort();
+    const holdsToken = files.some((name) => name.includes(ACCESS_TOKEN) || readFileSync(join(dir, name), 'utf8').includes(ACCESS_TOKEN));
+    return { token: ACCESS_TOKEN, email: EMAIL, status: ran.status, schemes, files, holdsToken };
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(dir, { recursive: true, force: true });
+  }
 };
 
 /** Lets the TS adapter's `.js` imports resolve to their `.ts` sources. */
@@ -355,8 +408,8 @@ const recordInterop = async () => {
   try {
     const key = bbAccountKey(EMAIL);
     const at = (second) => bbLedgerFile({ env: { BB_STATE_DIR: dir }, now: () => second * 1000, log: () => undefined });
-    for (const second of [NOW - 3000, NOW - 20, NOW - 10]) await at(second).guard(EMAIL, 800);
-    await at(NOW - 5).pauseAfter429(EMAIL, '30');
+    for (const second of [NOW - 3000, NOW - 20, NOW - 10]) await at(second).guard(key, 800);
+    await at(NOW - 5).pauseAfter429(key, '30');
     const written = Object.fromEntries(readdirSync(dir).sort().map((name) => [name.replace(key, '<key>'), readFileSync(join(dir, name), 'utf8')]));
     const count = shell(
       `bb_budget_count ${NOW} 3 "$BB_STATE_DIR/requests-${key}-2026082909.log" "$BB_STATE_DIR/requests-${key}-2026082910.log"`,

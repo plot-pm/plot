@@ -1,5 +1,5 @@
 {
-  "bb": "bb 1.15.2 (quatico-bb — brew install quatico-solutions/tap/quatico-bb)",
+  "bb": "bb 1.15.3 (quatico-bb — brew install quatico-solutions/tap/quatico-bb)",
   "now": 1788000123,
   "email": "me.name@example.com",
   "key": "e2fb284b4fb7",
@@ -154,5 +154,17 @@
       "stdout": "",
       "stderr": "error: rate limited after 50 rows — bb paused until 10:47:03Z (in 300 s)\n"
     }
-  ]
+  ],
+  "accessToken": {
+    "token": "ATCTT3xFfGN0Fixture=Token",
+    "email": "me.name@example.com",
+    "status": 0,
+    "schemes": [
+      "Bearer"
+    ],
+    "files": [
+      "requests-91f9610e64d4-2026082910.log"
+    ],
+    "holdsToken": false
+  }
 }
