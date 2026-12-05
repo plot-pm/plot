@@ -52,7 +52,7 @@ None.
 
 ### Bash 3.2 gate
 
-- `bug/the-bash32-gate-reads-past-a-hash` — `check-bash32-syntax.sh` strips comments only at a word start, filters paths on the file name, and matches every associative-array spelling <!-- tests: test/reconcile cases for the gate that fail before the fix: a fixture line "[ $# -gt 0 ] && mapfile -t a < f" is refused; "n=${#a[@]}; declare -A m" is refused; "local -A m" is refused; a fixture line mentioning $ROOT/scripts/board/x with mapfile is refused; the shipped tree still reads clean -->
+- `bug/the-bash32-gate-reads-past-a-hash` — `check-bash32-syntax.sh` strips comments only at a word start, filters paths on the file name, and matches every associative-array spelling <!-- tests: test/reconcile cases for the gate that fail before the fix: a fixture line "[ $# -gt 0 ] && mapfile -t a < f" is refused; "n=${#a[@]}; declare -A m" is refused; "local -A m" is refused; a fixture line mentioning $ROOT/scripts/board/x with mapfile is refused; the shipped tree still reads clean --> → #3929
 
 ## Notes
 
