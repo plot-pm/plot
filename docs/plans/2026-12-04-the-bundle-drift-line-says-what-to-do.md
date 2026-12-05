@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3726
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-04, jwloka, plan-PR #3881 merged
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-bundle-drift-line-says-what-to-do`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

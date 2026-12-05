@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #2806, #2803
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-second-stop-keeps-the-stopped-list`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-restart-refuses-a-blocked-desk-in-any-state`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

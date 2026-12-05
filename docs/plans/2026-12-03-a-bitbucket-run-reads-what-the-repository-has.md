@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:**
@@ -18,6 +18,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-merged-slice-offers-no-restart`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-bitbucket-run-messages-name-the-repair`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

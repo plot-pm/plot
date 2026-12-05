@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #2842, #2888, #3897
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `docs/a-bare-foreign-branch-is-asked-here`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-quoted-reference-places-no-branch`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

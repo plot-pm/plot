@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3853, #2873, #2890, #2593
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-board-restart-frees-a-plan-release`
 - **Started:** 2026-12-04, Jan Wloka, `docs/the-release-skills-name-what-the-code-says`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

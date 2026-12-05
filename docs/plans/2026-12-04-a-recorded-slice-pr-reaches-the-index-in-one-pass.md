@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3879
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `feature/the-pr-pass-asks-a-recorded-pr`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-slice-row-reads-its-recorded-pr`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

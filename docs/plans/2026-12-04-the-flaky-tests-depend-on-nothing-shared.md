@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3739, #3899
@@ -17,6 +17,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-gone-line-hop-test-names-what-it-saw`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-test-waits-for-its-children-before-cleanup`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:**
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-03, jwloka, plan-PR #3858 merged
 - **Started:** 2026-12-03, Jan Wloka, `bug/bitbucket-pr-rows-carry-their-base`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

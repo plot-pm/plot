@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3642, #3727
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-fresh-claim-with-no-holder-gets-the-fixer`
 - **Started:** 2026-12-04, Jan Wloka, `bug/the-conflict-action-names-the-fixer`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 

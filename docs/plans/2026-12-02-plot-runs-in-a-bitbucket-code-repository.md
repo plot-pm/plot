@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** plot-builds-axsy
 - **Issue:** #3731, #3732
@@ -17,6 +17,7 @@
 - **Started:** 2026-12-02, Jan Wloka, `docs/bitbucket-person-run`
 - **Started:** 2026-12-03, Jan Wloka, `bug/fixes-from-the-bitbucket-run`
 - **Delivered:** 2026-12-04
+- **Released:** 2026-12-05, v2.41.0
 
 ## Changelog
 
