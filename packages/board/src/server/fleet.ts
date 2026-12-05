@@ -45,6 +45,7 @@ import { releaseTagsFor, releaseUnbookedFor } from './release-unbooked-reading.j
 import type { RefState, Refs } from '@plot-pm/domain/ports/refs';
 import type { BuildPort, ReaderState } from '@plot-pm/domain';
 import type { DetachedProcess } from '@plot-pm/domain/ports/detached';
+import { releaseRowPr } from '@plot-pm/domain/rules/release-row-pr';
 import { electReader, HEARTBEAT_STALE_MS, type ReaderClaim, type ReaderVerdict } from '@plot-pm/domain/rules/reader-election';
 import { prAnsweredAt } from '@plot-pm/domain/rules/pr-answered-at';
 import { PR_READ_BEAT_MS } from '@plot-pm/domain/rules/pr-status';
@@ -6995,6 +6996,19 @@ export const withDesks = (rows: readonly AgentRow[], trees: PortResult<readonly 
 };
 
 /**
+ * The PR the refs loop reads for a branch: a release branch's PR only where its head is the tip.
+ *
+ * @param branch - the branch's short name.
+ * @param listed - the PR listed for the branch name, with the branch tip where it was read.
+ * @returns `listed` for a branch that is not a release branch; for a release branch, the PR `releaseRowPr` pairs, else null.
+ */
+const releaseKnown = (branch: string, listed: PrWithTip | null): PrWithTip | null => {
+  if (!isReleaseBranch({ branch })) return listed;
+  const paired = releaseRowPr(listed?.tip, listed);
+  return paired === 'none' || paired === 'unread' ? null : paired;
+};
+
+/**
  * Every row rewritten to read the hand-over the registry has already recorded.
  *
  * **The rows read the scan; WORKING reads the registry.** A free agent reads its
@@ -8308,7 +8322,11 @@ export function rowsFromPulse(
     // 2026-09-04: #363, #369, #527, #654 and eleven more sat in WAITING ON YOU
     // reading *"commits, no PR ever opened"* while the row itself linked the PR
     // number beside that sentence.
-    const known = pr ?? prsByHeadMap?.get(branch) ?? null;
+    const listed: PrWithTip | null = pr ?? prsByHeadMap?.get(branch) ?? null;
+    // A RELEASE BRANCH IS REUSED: `changeset-release/<base>` carries every
+    // release PR, so the name alone pairs a new head with the PR an earlier head
+    // merged (#2841). The row reads a PR only where its head is the tip.
+    const known = releaseKnown(branch, listed);
     const prMerged = known?.state === 'MERGED';
     // AND `CLOSED` REACHES IT TOO. `quietKind` answers `closed-pr` only when it
     // is TOLD the PR closed, and `rowQuietKind`'s first argument — the closed
@@ -8421,8 +8439,7 @@ export function rowsFromPulse(
       // a reader most wants; this map keeps its number reachable while the group
       // and the note stay decided by git alone, above.
       pr: (() => {
-        const link = pr ?? prsByHeadMap?.get(branch) ?? null;
-        return link ? agentPr(link) : null;
+        return known ? agentPr(known) : null;
       })(),
       waitingDays: null,
       // A branch built from the PR map or the refs exists, so it is not unbegun.
