@@ -44,7 +44,7 @@ None.
 
 ### Teardown signal
 
-- `bug/a-board-test-signals-no-live-agent` — `endDesks` signals a wrapper group only through `signalRecorded`'s stamp check, in the board and fleet copies, and `monitors-end.test.mjs` removes its temp directory <!-- tests: a test that fails before the fix: a fixture desk whose .plot-worker.wrapper.pid names a live process carrying PLOT_WRAPPER_PID_FILE with a start time later than the file's mtime is not signalled by endDesks; a real fixture wrapper is still ended; the monitors-end test leaves no plot-monitors-end-* entry -->
+- `bug/a-board-test-signals-no-live-agent` — `endDesks` signals a wrapper group only through `signalRecorded`'s stamp check, in the board and fleet copies, and `monitors-end.test.mjs` removes its temp directory <!-- tests: a test that fails before the fix: a fixture desk whose .plot-worker.wrapper.pid names a live process carrying PLOT_WRAPPER_PID_FILE with a start time later than the file's mtime is not signalled by endDesks; a real fixture wrapper is still ended; the monitors-end test leaves no plot-monitors-end-* entry --> → #3914
 
 ## Notes
 
