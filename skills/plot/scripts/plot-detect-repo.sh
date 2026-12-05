@@ -61,10 +61,11 @@ j() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
 # The most frequent QUACDS-style prefix in a newline list of text, and how
 # many LINES carried it — one `count prefix` pair on stdout, empty if none.
-# At most one match per line (via awk match(), unlike grep -oE), so a single
-# line naming the prefix twice still counts once; the RSTART condition keeps
-# grep -oE's \b boundary, rejecting a match starting mid-token.
-top_prefix() { awk 'match($0, /[A-Z][A-Z0-9]{1,9}-[0-9]+/) && (RSTART == 1 || substr($0, RSTART - 1, 1) !~ /[A-Za-z0-9]/) { print substr($0, RSTART, RLENGTH) }' | sed 's/-[0-9]*$//' | sort | uniq -c | sort -rn | head -1; }
+# Every match on a line counts, each prefix once per line: `UTF-8 … QUACDS-12`
+# counts UTF and QUACDS, and a line naming QUACDS twice counts it once. `\b`
+# rejects a match starting mid-token, and a prefix longer than 10 characters
+# is dropped. No awk here uses an interval: mawk 1.3.4 matches nothing with one.
+top_prefix() { grep -noE '\b[A-Z][A-Z0-9]+-[0-9]+' | awk -F'[:-]' 'length($2) <= 10 && !seen[$1 FS $2]++ { n[$2]++ } END { for (p in n) print n[p], p }' | sort -rn | head -1; }
 
 git rev-parse --git-dir >/dev/null 2>&1 || { echo '{"error":"not a git repository"}'; exit 1; }
 
