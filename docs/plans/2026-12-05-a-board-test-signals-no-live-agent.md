@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #1851
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-board-test-signals-no-live-agent`
+- **Delivered:** 2026-12-05
 
 ## Changelog
 
