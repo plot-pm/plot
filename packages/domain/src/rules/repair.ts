@@ -32,7 +32,8 @@ export interface RedMainCandidate extends CandidateCommit {
   hostMergeCommit: string;
   /**
    * This candidate's own runs, from `candidateRunsOf`: `green`, `red`,
-   * `pending`, `unknown`, or `cancelled` where its CI run was cancelled.
+   * `pending`, `unknown`, `cancelled` where its CI run was cancelled, or
+   * `none` where the host lists no run for it.
    */
   runs: CandidateRuns;
   /** Whether this commit changes, adds or removes a `State:` line. */
@@ -93,16 +94,28 @@ export const prNumberOf = (subject: string): number | null => {
 };
 
 /**
+ * Whether the breaking-commit picker reads past a candidate.
+ *
+ * A candidate is skipped where its runs read `green`, and where its runs read
+ * `cancelled` or `none` and it is `plotDataOnly`. A `none` candidate that
+ * changes any other path is not skipped, and neither is an `unknown` one.
+ *
+ * @param candidate - one candidate of the episode.
+ * @returns true where the picker reads the next candidate.
+ */
+export const skippedCandidate = (candidate: Pick<RedMainCandidate, 'runs' | 'plotDataOnly'>): boolean =>
+  candidate.runs === 'green' || ((candidate.runs === 'cancelled' || candidate.runs === 'none') && candidate.plotDataOnly);
+
+/**
  * The breaking-commit picker: which PR merge, if any, turned main red.
  *
  * PURE, over the candidates a caller already fixed at the episode's two
  * recorded SHAs — this never reads the moving settled SHA, so the fix PR's own
  * merge and a bundle bot's push can never enter the window.
  *
- * Walks the candidates oldest first, in merge order, and skips each whose runs
- * read `green`, and each whose runs read `cancelled` and that is
- * `plotDataOnly`. The first other candidate decides:
- * - `pending` or `unknown` runs answer `hold`; a later red candidate contains
+ * Walks the candidates oldest first, in merge order, and skips each that
+ * {@link skippedCandidate} skips. The first other candidate decides:
+ * - `pending`, `unknown` or `none` runs answer `hold`; a later red candidate contains
  *   the earlier one's change, so it is never named in its place;
  * - `cancelled` runs answer `{ cancelled: sha }`, for the same reason: no
  *   later PR is named in its place;
@@ -121,11 +134,8 @@ export const prNumberOf = (subject: string): number | null => {
  */
 export const redMainPicker = (candidates: readonly RedMainCandidate[]): RedMainPickerAnswer => {
   for (const candidate of [...candidates].reverse()) {
-    if (candidate.runs === 'green') continue;
-    if (candidate.runs === 'cancelled') {
-      if (candidate.plotDataOnly) continue;
-      return { cancelled: candidate.sha };
-    }
+    if (skippedCandidate(candidate)) continue;
+    if (candidate.runs === 'cancelled') return { cancelled: candidate.sha };
     if (candidate.runs !== 'red') return 'hold';
     const number = prNumberOf(candidate.subject);
     if (number === null) return 'unknown';

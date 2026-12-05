@@ -15,6 +15,7 @@ import {
   redMainPicker,
   redMainStep,
   repairBoundReached,
+  skippedCandidate,
   type RedMainCandidate,
   type RedMainPickerAnswer,
 } from '@plot-pm/domain/rules/repair';
@@ -207,8 +208,7 @@ export const repairRevertTick = async (
         return 'held';
       }
       read.unshift(found);
-      const skipped = found.runs === 'green' || (found.runs === 'cancelled' && found.plotDataOnly);
-      if (!skipped) break;
+      if (!skippedCandidate(found)) break;
     }
     pickerAnswer = redMainPicker(read);
   }

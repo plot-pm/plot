@@ -10,6 +10,7 @@ import {
   redMainPicker,
   redMainStep,
   repairBoundReached,
+  skippedCandidate,
   type RedMainCandidate,
   type RedMainStepInput,
 } from '../src/rules/repair.js';
@@ -412,6 +413,31 @@ describe('redMainPicker', () => {
 
   it.each(['pending', 'unknown'] as const)('holds where the oldest non-green candidate reads %s, before a cancelled one', (runs) => {
     expect(redMainPicker([at(2, { runs: 'cancelled' }), at(1, { runs })])).toBe('hold');
+  });
+
+  it('skips a run-less candidate that changes only Plot data and names the next red candidate', () => {
+    expect(redMainPicker([at(2), at(1, { runs: 'none', plotDataOnly: true })])).toEqual({ pr: 2 });
+  });
+
+  it('holds on a run-less candidate that changes code, never naming a later red PR', () => {
+    expect(redMainPicker([at(2), at(1, { runs: 'none', plotDataOnly: false })])).toBe('hold');
+  });
+
+  it('holds on an unknown candidate that changes only Plot data', () => {
+    expect(redMainPicker([at(2), at(1, { runs: 'unknown', plotDataOnly: true })])).toBe('hold');
+  });
+
+  it.each([
+    ['green', false, true],
+    ['cancelled', true, true],
+    ['none', true, true],
+    ['cancelled', false, false],
+    ['none', false, false],
+    ['unknown', true, false],
+    ['pending', true, false],
+    ['red', true, false],
+  ] as const)('skippedCandidate reads runs %s with plotDataOnly %s as %s', (runs, plotDataOnly, skipped) => {
+    expect(skippedCandidate({ runs, plotDataOnly })).toBe(skipped);
   });
 
   it('names the PR merge, not a red bundle commit above it', () => {

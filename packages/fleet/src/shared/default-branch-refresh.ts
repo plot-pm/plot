@@ -365,7 +365,7 @@ export type DefaultBranchOutcome = 'skipped' | 'asked' | 'unreadable';
  * (`declaredRuns`); an empty list folds every run. A declared name matching
  * none of the head's runs is reported to `warn` ({@link unmatchedChecks}), so
  * a config typo reads differently from a quiet repository instead of folding
- * into the same `unknown`. The head itself is read by `candidateRunsOf` over
+ * into the same `unknown`. A head with no run at all reports nothing. The head itself is read by `candidateRunsOf` over
  * every run, so a run that waits with no jobs yet reads `pending`, and a
  * cancelled run reads `unknown`.
  *
@@ -386,7 +386,7 @@ export type DefaultBranchOutcome = 'skipped' | 'asked' | 'unreadable';
  *
  * @param world - the reads and the file.
  * @param warn - receives a one-line reason for each declared check name that
- *   matched none of the head's runs, and for each path that ends the refresh
+ *   matched none of the head's runs where the head has at least one run, and for each path that ends the refresh
  *   with `'unreadable'`; defaults to doing nothing.
  * @returns what the refresh did.
  */
@@ -452,7 +452,8 @@ export const refreshDefaultBranch = async (
       at: stamp,
     };
   } else {
-    for (const name of unmatchedChecks(asked.value, world.checks)) {
+    // A head with no run at all is quiet, not a config typo: it names nothing.
+    for (const name of asked.value.length === 0 ? [] : unmatchedChecks(asked.value, world.checks)) {
       warn(`plot-fleetd: default-branch check '${name}' matched no run for ${sha}`);
     }
     const runs = declaredRuns(asked.value, world.checks);
