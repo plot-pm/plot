@@ -15,7 +15,7 @@ import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-wr
 import { answerRecordFile, ANSWER_RECORD_HOME_ENV, transcriptDirFor, TRANSCRIPT_HOME_ENV } from '@plot-pm/domain/adapters';
 import { isAnswered } from '@plot-pm/domain';
 import { removeTree } from '../rm-tree.mjs';
-import { readManifestFields } from '../../src/server/entry/worker-loop.js';
+import { raiseSliceRuns, readManifestFields } from '../../src/server/entry/worker-loop.js';
 
 /**
  * Removes every recorded directory, then rethrows the first failure.
@@ -717,7 +717,123 @@ describe('continueOnDesk — a desk the loop ended corrections-spent', () => {
       const written = readdirSync(manifestDir).filter((f) => f.endsWith('.json'));
       expect(written).toHaveLength(1);
       const fields = await readManifestFields(join(manifestDir, written[0] ?? ''));
-      expect(fields).toMatchObject({ branch: 'feature/x', worktree, resumeId: 'sess-spent', correctionAttempts: 0, sliceRuns: 1 });
+      expect(fields).toMatchObject({ branch: 'feature/x', worktree, resumeId: 'sess-spent', correctionAttempts: 0, sliceRuns: 0 });
+    } finally {
+      delete process.env[ANSWER_RECORD_HOME_ENV];
+    }
+  });
+});
+
+describe('continueOnDesk — the loop counts the run a continuation starts', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    removeAll(dirs.splice(0));
+  });
+
+  // Raises the count the way the loop does before each run, then exits.
+  const raises: Promise<number | null>[] = [];
+  const loopSpawn = ((_cmd: string, _args: readonly string[], o: { cwd: string; env: Record<string, string | undefined> }) => {
+    const child = new EventEmitter();
+    writeFileSync(join(o.cwd, '.plot-worker.pid'), '424246');
+    const manifest = o.env.PLOT_MANIFEST_FILE ?? '';
+    writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), pid: '424246' }));
+    const raised = raiseSliceRuns(manifest);
+    raises.push(raised);
+    void raised.then(() => child.emit('exit', 0));
+    return child;
+  }) as unknown as typeof SpawnFn;
+
+  const blockedDesk = (): { worktree: string; manifestDir: string; home: string } => {
+    const worktree = mkdtempSync(join(tmpdir(), 'plot-continue-runs-'));
+    const manifestDir = mkdtempSync(join(tmpdir(), 'plot-continue-runs-manifests-'));
+    const home = mkdtempSync(join(tmpdir(), 'plot-continue-runs-record-'));
+    dirs.push(worktree, manifestDir, home);
+    writeFileSync(join(worktree, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: which ledger?\n');
+    writeFileSync(
+      join(worktree, ENDING_FILENAME),
+      JSON.stringify({ reason: 'blocked', actor: 'agent', branch: 'feature/x', detail: 'the agent declared itself blocked' }),
+      'utf8',
+    );
+    return { worktree, manifestDir, home };
+  };
+
+  const continueWith = (worktree: string, manifestDir: string, limit = '') =>
+    continueOnDesk({
+      opts: { repoRoot: worktree, scriptsDir: '/s', manifestDir },
+      branch: 'feature/x',
+      worktree,
+      main: '',
+      previousPid: '',
+      caller: 'person',
+      answer: 'count the run once',
+      readCfg: (_opts, key, fallback) => (key === 'Worker command' ? 'true' : key === 'Slice max runs' && limit !== '' ? limit : fallback),
+      spawn: loopSpawn,
+    });
+
+  it('a write-path continuation reads 1 after the loop raises the count once', async () => {
+    const { worktree, manifestDir, home } = blockedDesk();
+    process.env[ANSWER_RECORD_HOME_ENV] = home;
+    try {
+      const result = await continueWith(worktree, manifestDir);
+      expect(result.kind).toBe('started');
+      expect(await Promise.all(raises.splice(0))).toEqual([1]);
+      const written = readdirSync(manifestDir).filter((f) => f.endsWith('.json'));
+      expect(written).toHaveLength(1);
+      const manifest = JSON.parse(readFileSync(join(manifestDir, written[0] ?? ''), 'utf8'));
+      expect(manifest.sliceRuns).toEqual({ branch: 'feature/x', runs: 1 });
+    } finally {
+      delete process.env[ANSWER_RECORD_HOME_ENV];
+    }
+  });
+
+  it('a stamp-path continuation from N reads N+1 after the loop raises the count once', async () => {
+    const { worktree, manifestDir, home } = blockedDesk();
+    const file = join(manifestDir, 'sess.json');
+    writeFileSync(file, JSON.stringify({ session: 'sess', branch: 'feature/x', worktree, pid: '', sliceRuns: { branch: 'feature/x', runs: 3 } }));
+    process.env[ANSWER_RECORD_HOME_ENV] = home;
+    try {
+      const result = await continueWith(worktree, manifestDir);
+      expect(result.kind).toBe('started');
+      expect(await Promise.all(raises.splice(0))).toEqual([4]);
+      expect(JSON.parse(readFileSync(file, 'utf8')).sliceRuns).toEqual({ branch: 'feature/x', runs: 4 });
+    } finally {
+      delete process.env[ANSWER_RECORD_HOME_ENV];
+    }
+  });
+
+  it("a write-path desk's next continuation reads 0 before the loop's first raise, so a limit of 1 does not refuse it", async () => {
+    const { worktree, manifestDir, home } = blockedDesk();
+    // A start that never reaches the loop's raise, so the count stays as the write left it.
+    const quietSpawn = ((_cmd: string, _args: readonly string[], o: { cwd: string; env: Record<string, string | undefined> }) => {
+      const child = new EventEmitter();
+      writeFileSync(join(o.cwd, '.plot-worker.pid'), '');
+      queueMicrotask(() => child.emit('exit', 0));
+      return child;
+    }) as unknown as typeof SpawnFn;
+    process.env[ANSWER_RECORD_HOME_ENV] = home;
+    try {
+      const first = await continueOnDesk({
+        opts: { repoRoot: worktree, scriptsDir: '/s', manifestDir },
+        branch: 'feature/x',
+        worktree,
+        main: '',
+        previousPid: '',
+        caller: 'person',
+        answer: 'start, but do not run',
+        readCfg: (_opts, key, fallback) => (key === 'Worker command' ? 'true' : fallback),
+        spawn: quietSpawn,
+      });
+      expect(first.kind).toBe('started');
+      writeFileSync(join(worktree, 'PLOT-BLOCKED.md'), 'PLOT-BLOCKED: a second question\n');
+      writeFileSync(
+        join(worktree, ENDING_FILENAME),
+        JSON.stringify({ reason: 'blocked', actor: 'agent', branch: 'feature/x', detail: 'the agent declared itself blocked' }),
+        'utf8',
+      );
+
+      const second = await continueWith(worktree, manifestDir, '1');
+      expect(second.kind).toBe('started');
+      expect(await Promise.all(raises.splice(0))).toEqual([1]);
     } finally {
       delete process.env[ANSWER_RECORD_HOME_ENV];
     }

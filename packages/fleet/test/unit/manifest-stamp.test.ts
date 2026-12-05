@@ -224,7 +224,6 @@ describe('writeDeskManifest', () => {
         branch: 'feature/x',
         command: 'claude -p "go"',
         resumeId: 'the-recovered-session',
-        sliceRuns: 1,
       });
       assert.ok(file !== null);
       const written = JSON.parse(fs.readFileSync(file!, 'utf8'));
@@ -235,6 +234,7 @@ describe('writeDeskManifest', () => {
       assert.equal(written.loop, 'js');
       assert.equal(written.session, path.basename(file!, '.json'));
       assert.notEqual(written.session, written.resumeId, 'session is this write\'s own key, not the conversation to resume');
+      assert.equal('sliceRuns' in written, false, 'a write with no sliceRuns leaves the count absent');
     } finally {
       rmTree(dir);
     }
@@ -261,8 +261,8 @@ describe('writeDeskManifest', () => {
   it('names the file after a freshly minted session, never the resumeId', () => {
     const dir = manifestDir();
     try {
-      const a = writeDeskManifest(dir, { worktree: '/wt/a', branch: 'feature/a', command: 'true', resumeId: '', sliceRuns: 0 });
-      const b = writeDeskManifest(dir, { worktree: '/wt/b', branch: 'feature/b', command: 'true', resumeId: '', sliceRuns: 0 });
+      const a = writeDeskManifest(dir, { worktree: '/wt/a', branch: 'feature/a', command: 'true', resumeId: '' });
+      const b = writeDeskManifest(dir, { worktree: '/wt/b', branch: 'feature/b', command: 'true', resumeId: '' });
       assert.notEqual(a, b, 'two writes for two desks never collide');
     } finally {
       rmTree(dir);
@@ -272,7 +272,7 @@ describe('writeDeskManifest', () => {
   it('creates the directory when it does not exist yet', () => {
     const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-write-desk-manifest-parent-')), 'agents');
     try {
-      const file = writeDeskManifest(dir, { worktree: '/wt/x', branch: 'feature/x', command: 'true', resumeId: '', sliceRuns: 0 });
+      const file = writeDeskManifest(dir, { worktree: '/wt/x', branch: 'feature/x', command: 'true', resumeId: '' });
       assert.ok(file !== null);
       assert.ok(fs.existsSync(file!));
     } finally {
@@ -285,7 +285,7 @@ describe('writeDeskManifest', () => {
     const dir = path.join(parent, 'agents');
     fs.chmodSync(parent, 0o555);
     try {
-      const file = writeDeskManifest(dir, { worktree: '/wt/x', branch: 'feature/x', command: 'true', resumeId: '', sliceRuns: 0 });
+      const file = writeDeskManifest(dir, { worktree: '/wt/x', branch: 'feature/x', command: 'true', resumeId: '' });
       assert.equal(file, null);
     } finally {
       fs.chmodSync(parent, 0o755);
