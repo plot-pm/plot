@@ -1,4 +1,4 @@
-import { ANCESTOR_ASKS_MAX } from './default-branch.js';
+import { ANCESTOR_WALK_DEPTH } from './default-branch.js';
 import { syncPathVerdict } from './state-sync.js';
 
 /** One first-parent commit past the settled commit, with the paths it changed. */
@@ -31,9 +31,8 @@ export type UnsettledReading =
  * The judgement reads paths through {@link syncPathVerdict} and never a
  * commit's subject or author. Answers `false` for: an unread line; a line not
  * ending at its head; no commit between a settled commit and a different head;
- * more than {@link ANCESTOR_ASKS_MAX} commits, which one refresh of the reading
- * never asked about; an empty set; a commit with one path outside the set, a path with `..`
- * segments or an unread diff.
+ * more than {@link ANCESTOR_WALK_DEPTH} commits; an empty set; a commit with one
+ * path outside the set, a path with `..` segments or an unread diff.
  *
  * @param settled - the settled commit of the reading.
  * @param unsettled - the line past it.
@@ -45,6 +44,6 @@ export const settledPast = (settled: { readonly sha: string }, unsettled: Unsett
   if (unsettled === 'unread' || pathSet.length === 0) return false;
   if (unsettled.headSha === settled.sha) return true;
   const { commits } = unsettled;
-  if (commits.length === 0 || commits.length > ANCESTOR_ASKS_MAX || commits[0]?.sha !== unsettled.headSha) return false;
+  if (commits.length === 0 || commits.length > ANCESTOR_WALK_DEPTH || commits[0]?.sha !== unsettled.headSha) return false;
   return commits.every((commit) => syncPathVerdict(commit.files, pathSet).ok);
 };

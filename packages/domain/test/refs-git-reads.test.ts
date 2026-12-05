@@ -1234,3 +1234,35 @@ describe('refsGit: commitFiles with noRenames lists a rename source', () => {
     }
   });
 });
+
+describe('refsGit: commitFiles holds an answer per sha and rename mode', () => {
+  it('answers a held sha with no git call, keeps rename modes apart, and asks a failed read again', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-refs-git-memo-'));
+    const moved = `${dir}-git`;
+    try {
+      git(dir, ['init', '--quiet', '--initial-branch=main']);
+      git(dir, ['config', 'user.email', 'test@example.com']);
+      git(dir, ['config', 'user.name', 'Test']);
+      fs.mkdirSync(path.join(dir, 'docs/plans'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'docs/plans/a.md'), '# a\n');
+      git(dir, ['add', '-A']);
+      git(dir, ['commit', '--quiet', '-m', 'first']);
+      const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir }).toString().trim();
+      const adapter = refsGit({ repoRoot: dir, scriptDir: path.join(dir, 'scripts') }, undefined, undefined, null);
+
+      expect(await adapter.commitFiles(sha, { noRenames: true })).toEqual({ ok: true, value: ['docs/plans/a.md'] });
+      // With the repository gone, git cannot answer; only a held answer can.
+      fs.renameSync(path.join(dir, '.git'), moved);
+      expect(await adapter.commitFiles(sha, { noRenames: true })).toEqual({ ok: true, value: ['docs/plans/a.md'] });
+      const otherMode = await adapter.commitFiles(sha);
+      expect(otherMode.ok).toBe(false);
+
+      // The failed read was not held: with the repository back, git answers.
+      fs.renameSync(moved, path.join(dir, '.git'));
+      expect(await adapter.commitFiles(sha)).toEqual({ ok: true, value: ['docs/plans/a.md'] });
+    } finally {
+      if (fs.existsSync(moved)) fs.rmSync(moved, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
