@@ -4,7 +4,7 @@
 // fleet's. A fleet test does not import the board's test tree.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { readPid, signalRecorded } from '../../../test/reconcile/own-process.mjs';
 
 /**
  * Delete a fixture tree, retrying only while a dying process still writes into
@@ -58,15 +58,6 @@ const wrapperFiles = (dir, depth) => {
   });
 };
 
-/**
- * Whether a pid is a Plot wrapper, read from its command line. A pid file can
- * outlive its process and name a recycled pid, so nothing is signalled on the
- * file alone: the wrapper's `sh -c` body opens by writing its own pid file.
- */
-const isWrapper = (pid) =>
-  (spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '')
-    .includes('PLOT_WRAPPER_PID_FILE');
-
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
@@ -75,6 +66,13 @@ const alive = (pid) => {
     return false;
   }
 };
+
+/**
+ * What a wrapper's command line carries: its `sh -c` body opens by writing its
+ * own pid file. Every Plot wrapper on the machine carries it, a live fleet
+ * agent's included, so it names the leader and does not prove the fixture's.
+ */
+const WRAPPER = { command: 'PLOT_WRAPPER_PID_FILE' };
 
 /**
  * End every agent a fixture's desks still run, and wait for their wrappers.
@@ -86,33 +84,34 @@ const alive = (pid) => {
  * and agent logs into a tree being removed. Measured in CI on 2026-10-02: a
  * `plot-board-test-` box left in the run's TMPDIR by `owned-run.sh`.
  *
+ * Each signal goes through `signalRecorded`, which sends nothing to a pid that
+ * started after its pid file was written: a file that outlived its wrapper can
+ * name a pid a live fleet agent's wrapper now holds. A refused pid that is
+ * alive is named on stderr and left alone.
+ *
  * @param target the fixture tree about to be removed.
  */
 const endDesks = (target) => {
-  const wrappers = wrapperFiles(target, DESK_DEPTH)
-    .map((file) => {
-      try {
-        return Number(fs.readFileSync(file, 'utf8').trim());
-      } catch {
-        return 0;
-      }
-    })
-    .filter((pid) => Number.isInteger(pid) && pid > 1 && pid !== process.pid && isWrapper(pid));
+  const desks = wrapperFiles(target, DESK_DEPTH)
+    .map((file) => ({ file, pid: readPid(file)?.pid ?? 0 }))
+    .filter(({ pid }) => pid > 1 && pid !== process.pid);
+  // SIGTERM FIRST: `plot-tmp.sh` traps remove their temp entries on it and
+  // cannot on SIGKILL; the wrapper ignores it and ends once its agent has.
+  const ended = desks.filter(({ file, pid }) => {
+    if (signalRecorded(file, 'SIGTERM', { ...WRAPPER, group: true })) return true;
+    if (alive(pid)) process.stderr.write(`removeTree: left pid ${pid} alone; it is not the wrapper ${file} recorded\n`);
+    return false;
+  });
   const waitGone = (ms) => {
     const deadline = Date.now() + ms;
-    while (Date.now() < deadline && wrappers.some(alive)) {
+    while (Date.now() < deadline && ended.some(({ pid }) => alive(pid))) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
     }
   };
-  // SIGTERM FIRST: `plot-tmp.sh` traps remove their temp entries on it and
-  // cannot on SIGKILL; the wrapper ignores it and ends once its agent has.
-  for (const pid of wrappers) {
-    try { process.kill(-pid, 'SIGTERM'); } catch { /* not a group leader, or gone */ }
-  }
   waitGone(10_000);
-  for (const pid of wrappers.filter(alive)) {
-    try { process.kill(-pid, 'SIGKILL'); } catch { /* not a group leader, or gone */ }
-    try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+  for (const { file } of ended.filter(({ pid }) => alive(pid))) {
+    signalRecorded(file, 'SIGKILL', { ...WRAPPER, group: true });
+    signalRecorded(file, 'SIGKILL', WRAPPER);
   }
   waitGone(5_000);
 };
