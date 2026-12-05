@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2796, #2527
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/plot-undeliver-reads-the-index-config`
 - **Started:** 2026-12-05, Jan Wloka, `bug/an-undelivery-writes-what-it-reports`
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-deliver-scan-test-sees-the-scan-run`
+- **Delivered:** 2026-12-05
 
 ## Changelog
 

@@ -33,7 +33,7 @@
 - [x] [a-throttled-host-keeps-a-claim] A throttled host keeps a claim (#2783) <!-- pr: #3907, branch: bug/a-throttled-host-keeps-a-claim -->
 - [x] [mine-filters-release-delivery] Mine filters release delivery (#3908) <!-- pr: #3907, branch: bug/mine-filters-release-delivery -->
 - [x] [a-continuation-counts-one-run] A continuation counts one run (#2512) <!-- pr: #3907, branch: bug/a-continuation-counts-one-run -->
-- [ ] [plot-undeliver-reads-the-config] plot-undeliver reads the config (#2796) <!-- pr: #3907, branch: bug/an-undelivery-writes-what-it-reports -->
+- [x] [plot-undeliver-reads-the-config] plot-undeliver reads the config (#2796) <!-- pr: #3907, branch: bug/an-undelivery-writes-what-it-reports -->
 - [x] [a-pin-names-the-full-ref] A pin names the full ref (#2852) <!-- pr: #3907, branch: bug/a-pin-names-the-full-ref -->
 - [ ] [mine-shows-only-the-readers-own-tickets] Mine shows only the reader's own tickets (#3932) <!-- pr: #3933, branch: bug/an-undeclared-assignee-is-somebody-elses -->
 
