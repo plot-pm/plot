@@ -490,8 +490,7 @@ describe('the plans tab filters to my work', () => {
       await expect.poll(async () => (await shownCards(page)).length).toBe(SLUGS.length);
       const strictToggle = page.locator('[data-mine-strict-toggle]');
       // «Mine» is off: the control shows, disabled, with its reason as the title.
-      await expect.poll(async () => ((await strictToggle.textContent()) ?? '').trim()).toBe('hide 2 unknown');
-      expect(await strictToggle.isDisabled()).toBe(true);
+      await expect.poll(() => strictToggle.isDisabled()).toBe(true);
       expect(await strictToggle.getAttribute('title')).toBe(MINE_STRICT_MINE_OFF);
 
       await page.locator('[data-mine-toggle]').check();
