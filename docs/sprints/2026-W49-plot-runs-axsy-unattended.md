@@ -46,6 +46,7 @@
 - [ ] [the-shell-runs-on-an-adopter-machine] The shell runs on an adopter machine (#2704) <!-- pr: #3907, branch: bug/the-bash32-gate-reads-past-a-hash -->
 - [x] [a-board-test-signals-no-live-agent] A board test signals no live agent (#1851) <!-- pr: #3907, branch: bug/a-board-test-signals-no-live-agent -->
 - [ ] [the-pr-reader-publishes-only-what-it-holds] The PR reader publishes only what it holds (#2724) <!-- pr: #3907, branch: bug/a-pr-pass-that-lost-the-lock-publishes-nothing -->
+- [ ] [bookkeeping-commits-leave-main-settled] Bookkeeping commits leave main settled (#3927) <!-- pr: #3928, branch: bug/a-bookkeeping-line-settles-at-any-depth -->
 
 <!-- add items here -->
 
@@ -63,6 +64,7 @@
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 - 2026-12-05: Added the second Bitbucket person run to Must — the sprint goal's proof; an item with no plan, scored on its checkbox
+- 2026-12-05: Added [bookkeeping-commits-leave-main-settled] to Could — #3927, about 5 min per merge; approved 2026-12-05
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
