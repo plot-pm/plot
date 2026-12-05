@@ -35,6 +35,7 @@
 - [x] [a-continuation-counts-one-run] A continuation counts one run (#2512) <!-- pr: #3907, branch: bug/a-continuation-counts-one-run -->
 - [ ] [plot-undeliver-reads-the-config] plot-undeliver reads the config (#2796) <!-- pr: #3907, branch: bug/an-undelivery-writes-what-it-reports -->
 - [x] [a-pin-names-the-full-ref] A pin names the full ref (#2852) <!-- pr: #3907, branch: bug/a-pin-names-the-full-ref -->
+- [ ] [mine-shows-only-the-readers-own-tickets] Mine shows only the reader's own tickets (#3932) <!-- pr: #3933, branch: bug/an-undeclared-assignee-is-somebody-elses -->
 
 <!-- add items here -->
 
@@ -65,6 +66,7 @@
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 - 2026-12-05: Added the second Bitbucket person run to Must — the sprint goal's proof; an item with no plan, scored on its checkbox
 - 2026-12-05: Added [bookkeeping-commits-leave-main-settled] to Could — #3927, about 5 min per merge; approved 2026-12-05
+- 2026-12-05: Added [mine-shows-only-the-readers-own-tickets] to Should — #3932, Mine shows tickets the reader does not own; approved 2026-12-05
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
