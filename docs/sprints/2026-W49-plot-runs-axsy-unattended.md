@@ -30,7 +30,7 @@
 - [ ] [an-approve-refusal-names-the-host-cause] An approve refusal names the host cause (#3679) <!-- pr: #3907, branch: bug/a-list-route-refusal-names-its-cause -->
 
 ### Should Have
-- [ ] [a-throttled-host-keeps-a-claim] A throttled host keeps a claim (#2783) <!-- pr: #3907, branch: bug/a-throttled-host-keeps-a-claim -->
+- [x] [a-throttled-host-keeps-a-claim] A throttled host keeps a claim (#2783) <!-- pr: #3907, branch: bug/a-throttled-host-keeps-a-claim -->
 - [ ] [mine-filters-release-delivery] Mine filters release delivery (#3908) <!-- pr: #3907, branch: bug/mine-filters-release-delivery -->
 - [ ] [a-continuation-counts-one-run] A continuation counts one run (#2512) <!-- pr: #3907, branch: bug/a-continuation-counts-one-run -->
 - [ ] [plot-undeliver-reads-the-config] plot-undeliver reads the config (#2796) <!-- pr: #3907, branch: bug/an-undelivery-writes-what-it-reports -->
