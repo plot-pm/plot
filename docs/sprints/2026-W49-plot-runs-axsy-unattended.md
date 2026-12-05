@@ -42,7 +42,7 @@
 ### Could Have
 - [ ] [the-controller-gate-arm-is-a-domain-rule] The controller gate arm is a domain rule (#1852) <!-- pr: #3907, branch: bug/the-controller-gate-arm-is-a-domain-rule -->
 - [x] [the-bitbucket-fold-compares-slugs-in-any-case] The Bitbucket fold compares slugs in any case (#2551) <!-- pr: #3907, branch: bug/the-bitbucket-fold-compares-slugs-in-any-case -->
-- [ ] [a-release-row-pairs-its-own-pr] A release row pairs its own PR (#2841) <!-- pr: #3907, branch: bug/a-release-row-pairs-its-own-pr -->
+- [x] [a-release-row-pairs-its-own-pr] A release row pairs its own PR (#2841) <!-- pr: #3907, branch: bug/a-release-row-pairs-its-own-pr -->
 - [x] [the-changelog-functions-carry-no-nul] The changelog functions carry no NUL (#2696) <!-- pr: #3907, branch: infra/the-changelog-functions-carry-no-nul -->
 - [ ] [the-shell-runs-on-an-adopter-machine] The shell runs on an adopter machine (#2704) <!-- pr: #3907, branch: bug/the-bash32-gate-reads-past-a-hash -->
 - [x] [a-board-test-signals-no-live-agent] A board test signals no live agent (#1851) <!-- pr: #3907, branch: bug/a-board-test-signals-no-live-agent -->
