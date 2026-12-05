@@ -54,7 +54,7 @@ None.
 
 ### State and record
 
-- `bug/an-undelivery-writes-what-it-reports` — `reverseDelivery` replaces a state bullet spelled in any case or without bold, and writes the `Rejected:` record inside `## Status` regardless of a `Rejected:` line elsewhere <!-- tests: plan-record-edit domain tests that fail before the fix: "- State: Delivered" and "- **state:** Delivered" become Approved; a plan with a Rejected line under Notes gets its record inside Status; the existing test that asserts the record is written nowhere is inverted -->
+- `bug/an-undelivery-writes-what-it-reports` — `reverseDelivery` replaces a state bullet spelled in any case or without bold, and writes the `Rejected:` record inside `## Status` regardless of a `Rejected:` line elsewhere <!-- tests: plan-record-edit domain tests that fail before the fix: "- State: Delivered" and "- **state:** Delivered" become Approved; a plan with a Rejected line under Notes gets its record inside Status; the existing test that asserts the record is written nowhere is inverted --> → #3926
 
 ### Scan test
 
