@@ -25,6 +25,8 @@
      checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
+- [ ] A second person runs the Bitbucket run sheet in `quatico/axsy-integrationlayer` and the fleet takes one slice from an approved plan to a merged pull request with no person writing the brief, reviewing or merging; the run answers the open questions `question-bitbucket-state-branch`, `question-bitbucket-status-account` and `question-bitbucket-merge-check` of plan `plot-runs-in-a-bitbucket-code-repository`
+
 ### Should Have
 
 <!-- add items here -->
@@ -46,6 +48,7 @@
 ### Scope Changes
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
+- 2026-12-05: Added the second Bitbucket person run to Must — the sprint goal's proof; an item with no plan, scored on its checkbox
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
