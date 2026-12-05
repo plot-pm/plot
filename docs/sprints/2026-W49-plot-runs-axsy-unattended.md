@@ -46,7 +46,7 @@
 - [x] [the-changelog-functions-carry-no-nul] The changelog functions carry no NUL (#2696) <!-- pr: #3907, branch: infra/the-changelog-functions-carry-no-nul -->
 - [x] [the-shell-runs-on-an-adopter-machine] The shell runs on an adopter machine (#2704) <!-- pr: #3907, branch: bug/the-bash32-gate-reads-past-a-hash -->
 - [x] [a-board-test-signals-no-live-agent] A board test signals no live agent (#1851) <!-- pr: #3907, branch: bug/a-board-test-signals-no-live-agent -->
-- [ ] [the-pr-reader-publishes-only-what-it-holds] The PR reader publishes only what it holds (#2724) <!-- pr: #3907, branch: bug/a-pr-pass-that-lost-the-lock-publishes-nothing -->
+- [x] [the-pr-reader-publishes-only-what-it-holds] The PR reader publishes only what it holds (#2724) <!-- pr: #3907, branch: bug/a-pr-pass-that-lost-the-lock-publishes-nothing -->
 - [ ] [bookkeeping-commits-leave-main-settled] Bookkeeping commits leave main settled (#3927) <!-- pr: #3928, branch: bug/a-bookkeeping-line-settles-at-any-depth -->
 
 <!-- add items here -->

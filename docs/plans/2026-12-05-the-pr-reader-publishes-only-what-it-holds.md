@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2724, #2739
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-pr-pass-that-lost-the-lock-publishes-nothing`
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-merged-set-asks-the-plain-listing-hourly`
+- **Delivered:** 2026-12-05
 
 ## Changelog
 
