@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation } from '@plot-pm/domain/rules/ci-suite';
 import {
   carriesSpikeFlag,
+  controllerGateArm,
   controllerRefusal,
   finalControllerRefusal,
   mayRunController,
@@ -12,6 +13,7 @@ import {
   unpinnedMerges,
   withoutMessageSinks,
   withoutQuotedHeredocs,
+  type ControllerGateReadings,
 } from '@plot-pm/domain/rules/controller-gate';
 import { briefPushRefusal, gatesBriefPush, pushesBriefBranch } from '@plot-pm/domain/rules/brief-push';
 import {
@@ -1054,20 +1056,33 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
       ) return finalControllerRefusal(httpAction, scriptDir);
     }
 
-    const atDesk = process.env.PLOT_UNATTENDED === '1' && readings.desk(cwd);
-    if (!named && !atDesk) return null;
+    const unattended = process.env.PLOT_UNATTENDED === '1';
+    const facts: ControllerGateReadings = {
+      named,
+      guarded: named && (controllerInvocation(stripped) !== null || unpinnedMerges(stripped).length > 0),
+      unattended,
+      underDesk: unattended && readings.desk(cwd),
+      where: null,
+      suite: 'unasked',
+    };
+    if (controllerGateArm(facts) === 'allow') return null;
 
     let where: Where;
     try {
       where = await readings.where(cwd, scriptDir);
     } catch (error) {
-      if (named && (controllerInvocation(stripped) !== null || unpinnedMerges(stripped).length > 0)) throw error;
+      if (controllerGateArm({ ...facts, where: 'threw' }) === 'refuse-unread') throw error;
       process.stderr.write('plot-controller-gate: git could not be read here — controller routing went UNVERIFIED.\n');
       return null;
     }
     const { root, linked } = where;
+    const read: ControllerGateReadings = {
+      ...facts,
+      where: { rootOk: root.ok, linked, rootHoldsMarker: root.ok && holdsMarker(root.value) },
+    };
 
-    if (atDesk && root.ok && linked && holdsMarker(root.value)) {
+    let arm = controllerGateArm(read);
+    if (arm === 'ci-suite' && root.ok) {
       try {
         const { refuse } = await import('./local-checks.js');
         let text = '';
@@ -1078,14 +1093,14 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
       } catch {
         // A check against habit: a failure here allows, as the shell arm's ERR trap did.
       }
+      arm = controllerGateArm({ ...read, suite: 'declined' });
     }
 
-    if (!named) return null;
-    if (!root.ok) {
+    if (arm === 'allow' || arm === 'worker-own-call') return null;
+    if (arm === 'unverified-no-git' || !root.ok) {
       process.stderr.write('plot-controller-gate: no git here — controller routing went UNVERIFIED.\n');
       return null;
     }
-    if (linked) return null;
 
     const action = controllerInvocation(stripped);
     const refusals = unpinnedMerges(stripped).map((program) => unpinnedMergeRefusal(scriptDir, program));

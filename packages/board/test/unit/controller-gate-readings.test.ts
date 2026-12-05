@@ -174,6 +174,22 @@ describe('a desk and no git', () => {
       write.mockRestore();
     }
   });
+
+  it('reaches the worker-own-call arm at a marked desk whose CI-suite check does not refuse', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    const root = mkdtempSync(join(tmpdir(), 'plot-desk-'));
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      writeFileSync(join(root, '.plot-worker.pid'), '1\n');
+      const { r, reads } = readings({ root: { ok: true, value: root }, linked: true }, { desk: true });
+      expect(await ask(r, GATED)).toEqual({ code: EXIT.allow, warned: '' });
+      expect(reads.where).toBe(1);
+      expect(write.mock.calls.join('')).not.toContain('UNVERIFIED');
+    } finally {
+      write.mockRestore();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('release-approve and the HTTP routes refuse with no receipt escape', () => {

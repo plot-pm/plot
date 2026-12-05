@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  controllerGateArm,
   controllerRefusal,
   finalControllerRefusal,
+  type ControllerGateReadings,
   mayRunController,
   mergeCalls,
   unpinnedMerges,
@@ -574,5 +576,65 @@ describe('the refusal texts', () => {
 
   it('names no other-host reach for plot-host, which already reaches every configured host', () => {
     expect(unpinnedMergeRefusal(dir, 'plot-host')).not.toContain('speaks to one git host');
+  });
+});
+
+describe('controllerGateArm', () => {
+  const base: ControllerGateReadings = { named: true, guarded: false, unattended: false, underDesk: false, where: null, suite: 'unasked' };
+  const linkedDesk = { rootOk: true, linked: true, rootHoldsMarker: true } as const;
+
+  it('allows an unnamed call away from a desk before git is read', () => {
+    expect(controllerGateArm({ ...base, named: false })).toBe('allow');
+  });
+
+  it('reads git for a named call, and for an unattended call under a desk', () => {
+    expect(controllerGateArm(base)).toBe('read-git');
+    expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true })).toBe('read-git');
+  });
+
+  it('allows an unnamed call under a desk that is not unattended', () => {
+    expect(controllerGateArm({ ...base, named: false, underDesk: true })).toBe('allow');
+  });
+
+  it('answers ci-suite for an unattended call at a linked desk whose root holds the marker', () => {
+    expect(controllerGateArm({ ...base, unattended: true, underDesk: true, where: linkedDesk })).toBe('ci-suite');
+    expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true, where: linkedDesk })).toBe('ci-suite');
+  });
+
+  it('reaches worker-own-call for a named call at a desk once the CI-suite check declined', () => {
+    expect(controllerGateArm({ ...base, unattended: true, underDesk: true, where: linkedDesk, suite: 'declined' })).toBe('worker-own-call');
+  });
+
+  it('allows an unnamed call at a desk once the CI-suite check declined', () => {
+    expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true, where: linkedDesk, suite: 'declined' })).toBe('allow');
+  });
+
+  it('gives worker-own-call for a named call in a linked worktree without the marker', () => {
+    expect(controllerGateArm({ ...base, unattended: true, underDesk: true, where: { rootOk: true, linked: true, rootHoldsMarker: false } })).toBe('worker-own-call');
+    expect(controllerGateArm({ ...base, where: { rootOk: true, linked: true, rootHoldsMarker: false } })).toBe('worker-own-call');
+  });
+
+  it('gives controller-check for a named call in the main checkout', () => {
+    expect(controllerGateArm({ ...base, where: { rootOk: true, linked: false, rootHoldsMarker: false } })).toBe('controller-check');
+    expect(controllerGateArm({ ...base, unattended: true, underDesk: true, where: { rootOk: true, linked: false, rootHoldsMarker: true } })).toBe('controller-check');
+  });
+
+  it('gives unverified-unread where git threw for a call that is neither a controller invocation nor an unpinned merge', () => {
+    expect(controllerGateArm({ ...base, where: 'threw' })).toBe('unverified-unread');
+    expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true, where: 'threw' })).toBe('unverified-unread');
+  });
+
+  it('refuses where git threw for a controller invocation or an unpinned merge', () => {
+    expect(controllerGateArm({ ...base, guarded: true, where: 'threw' })).toBe('refuse-unread');
+  });
+
+  it('gives unverified-no-git for a named call with no repository root, guarded or not', () => {
+    const where = { rootOk: false, linked: false, rootHoldsMarker: false } as const;
+    expect(controllerGateArm({ ...base, where })).toBe('unverified-no-git');
+    expect(controllerGateArm({ ...base, guarded: true, where })).toBe('unverified-no-git');
+  });
+
+  it('allows an unnamed call with no repository root', () => {
+    expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true, where: { rootOk: false, linked: false, rootHoldsMarker: false } })).toBe('allow');
   });
 });
