@@ -40,7 +40,7 @@
 <!-- add items here -->
 
 ### Could Have
-- [ ] [the-controller-gate-arm-is-a-domain-rule] The controller gate arm is a domain rule (#1852) <!-- pr: #3907, branch: bug/the-controller-gate-arm-is-a-domain-rule -->
+- [x] [the-controller-gate-arm-is-a-domain-rule] The controller gate arm is a domain rule (#1852) <!-- pr: #3907, branch: bug/the-controller-gate-arm-is-a-domain-rule -->
 - [x] [the-bitbucket-fold-compares-slugs-in-any-case] The Bitbucket fold compares slugs in any case (#2551) <!-- pr: #3907, branch: bug/the-bitbucket-fold-compares-slugs-in-any-case -->
 - [x] [a-release-row-pairs-its-own-pr] A release row pairs its own PR (#2841) <!-- pr: #3907, branch: bug/a-release-row-pairs-its-own-pr -->
 - [x] [the-changelog-functions-carry-no-nul] The changelog functions carry no NUL (#2696) <!-- pr: #3907, branch: infra/the-changelog-functions-carry-no-nul -->
