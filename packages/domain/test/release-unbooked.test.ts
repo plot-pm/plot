@@ -69,6 +69,7 @@ const sprint = (over: Partial<ReleaseScopeSprint> = {}): ReleaseScopeSprint => (
   start: '2026-11-11',
   release: '2.36.0',
   slugs: ['a'],
+  tiers: {},
   ...over,
 });
 
@@ -263,7 +264,7 @@ describe('releaseScope — the sprints and plans of a release', () => {
   });
 
   it('reads a sprint file with no Status section as empty fields, its slug from a bare file name', () => {
-    expect(releaseScopeSprintOf('2026-W47-w47.md', '# W47\n')).toEqual({ slug: 'w47', state: '', start: '', release: '', slugs: [] });
+    expect(releaseScopeSprintOf('2026-W47-w47.md', '# W47\n')).toEqual({ slug: 'w47', state: '', start: '', release: '', slugs: [], tiers: {} });
   });
 
   it('answers the first field name the Status section holds, and empty where it holds none', () => {

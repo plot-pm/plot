@@ -6,6 +6,8 @@ import {
   releaseOwes,
   releaseScope,
   sprintClosed,
+  sprintCloseHold,
+  sprintPlanUnfinished,
   type ReleaseScopePlan,
   type ReleaseScopeSprint,
   type ReleaseTagSlices,
@@ -16,8 +18,9 @@ import { type Caller, type Outcome, decide, refuse } from './decision.js';
 /**
  * Why `releaseFinish` refused. Each refusal writes nothing.
  *
- * `already-released` is the safe answer to a second run: every scope plan holds
- * its `Released:` record and every sprint of the release is closed.
+ * `already-released` is the safe answer to a second run: no scope plan still
+ * owes its `Released:` record and no sprint closes, either because every sprint
+ * of the release is closed or because an unfinished Must holds the open one.
  * `sprint-ambiguous` names every open sprint of the release when there is more
  * than one. `sprint-unclosable` carries the sprint transition's own refusal.
  * `shipped-unread` answers a release whose changesets could not be read while
@@ -27,7 +30,6 @@ export type ReleaseFinishRefusal =
   | 'unattended'
   | 'tag-absent'
   | 'sprint-ambiguous'
-  | 'plan-unbookable'
   | 'sprint-unclosable'
   | 'shipped-unread'
   | 'already-released';
@@ -97,9 +99,10 @@ export interface ReleaseFinishDetail {
   readonly closeSprint: FinishSprintClose | null;
   /**
    * Lines naming each booked plan with its source (`sprint`, `changeset`, `tag`), and what
-   * the finish did not book: named plans that are not Delivered, tag candidates with their
-   * reason, Delivered plans outside every source, an open sprint that names another version
-   * while no sprint is in scope, `shipped-unread` and `range-unread`.
+   * the finish did not book: unfinished sprint plans with their tier and phase, named plans
+   * that are not Delivered, tag candidates with their reason, Delivered plans outside every
+   * source, an open sprint that names another version while no sprint is in scope, an open
+   * sprint an unfinished Must holds, `shipped-unread` and `range-unread`.
    */
   readonly notes: readonly string[];
 }
@@ -111,13 +114,16 @@ export interface ReleaseFinishDetail {
  * `Release:` names the version, active or closed, and each plan a shipped
  * changeset names, and each Delivered plan the tag arm places wholly in the
  * version's tag. Refuses `unattended` first, then `tag-absent`, then
- * `sprint-ambiguous` when more than one open sprint is in scope, then
- * `plan-unbookable` for a sprint plan whose file is absent or whose phase is
- * neither `delivered` nor `released`. Where no sprint is in scope, the scope is
+ * `sprint-ambiguous` when more than one open sprint is in scope. A sprint plan
+ * with no file, or in a phase other than `delivered`, `released`, `superseded`
+ * or `rejected`, is unfinished: it is named in `notes` with its tier and phase
+ * and is not booked. Where no sprint is in scope, the scope is
  * the plans the shipped changesets name, no sprint closes, and each open sprint
  * that names another `Release:` is named in `notes` and left open. A closed
- * sprint stays closed. The one open sprint in scope goes through `setSprintState` to
- * `Closed`, and its refusal stops the finish as `sprint-unclosable`. The plans
+ * sprint stays closed. The one open sprint in scope stays open where
+ * {@link sprintCloseHold} names an unfinished Must plan of its own, and a note
+ * names them; otherwise it goes through `setSprintState` to `Closed`, and that
+ * refusal stops the finish as `sprint-unclosable`. The plans
  * booked are {@link releaseOwed}'s. A named plan that is not Delivered or has
  * no file, and a Delivered plan nothing in scope names, is named in `notes`;
  * none of them refuses. `shipped` of `'unaskable'` books the sprint scope only
@@ -151,16 +157,17 @@ export const releaseFinish = (
     return no('sprint-ambiguous', `${openInScope.length} open sprints name ${version}: ${named}. Close all but one with /plot-sprint, then run the finish again. Nothing is written.`);
   }
   const bySlug = new Map(readings.plans.map((p) => [p.slug, p]));
-  const unbookable = scope.sprintSlugs
-    .map((slug) => bySlug.get(slug) ?? { slug, file: '', type: '', phase: 'none', releasedRecord: '' })
-    .filter((p) => p.file === '' || (p.phase !== 'delivered' && p.phase !== 'released'));
-  if (unbookable.length > 0) {
-    const named = unbookable
-      .map((p) => `${p.slug} (${p.file === '' ? 'no plan file' : `phase ${p.phase}`})`)
-      .join(', ');
-    return no('plan-unbookable', `${unbookable.length} scope plan(s) cannot be booked as Released: ${named}. Nothing is written.`);
-  }
+  const stateOf = (slug: string): string => {
+    const p = bySlug.get(slug);
+    return p === undefined || p.file === '' ? 'no plan file' : `phase ${p.phase}`;
+  };
   const notes: string[] = [];
+  for (const s of scope.sprints) {
+    const unfinished = s.slugs.filter((slug) => sprintPlanUnfinished(bySlug.get(slug)));
+    if (unfinished.length === 0) continue;
+    const named = unfinished.map((slug) => `${slug} (${s.tiers[slug] ?? 'no tier'}, ${stateOf(slug)})`).join(', ');
+    notes.push(`not booked, unfinished in sprint ${s.slug}: ${named}`);
+  }
   if (scope.sprints.length === 0) {
     for (const s of readings.sprints) {
       if (sprintClosed(s) || s.release.trim() === '') continue;
@@ -196,8 +203,12 @@ export const releaseFinish = (
   if (owed.length > 0) notes.unshift(`booked: ${owed.map((slug) => `${slug} (${source(slug)})`).join(', ')}.`);
   const pending = owed.map((slug) => bySlug.get(slug)!);
   const open = openInScope[0] ?? null;
+  const held = open === null ? [] : sprintCloseHold(open, readings.plans);
+  if (open !== null && held.length > 0) {
+    notes.push(`sprint ${open.slug} left open: ${held.length} Must plan(s) unfinished: ${held.join(', ')}; close it with /plot-sprint close`);
+  }
   let closeSprint: FinishSprintClose | null = null;
-  if (open !== null) {
+  if (open !== null && held.length === 0) {
     const closed = setSprintState(
       {
         slug: open.slug,
@@ -222,6 +233,10 @@ export const releaseFinish = (
   if (pending.length === 0 && closeSprint === null) {
     if (readings.shipped === 'unaskable' && scope.sprints.length === 0) {
       return no('shipped-unread', `no sprint names ${version} and the release merge's changesets could not be read, so nothing says which plans ${version} owes. Nothing is written; run the finish again once the changesets can be read.`);
+    }
+    if (open !== null && held.length > 0) {
+      const named = held.map((slug) => `${slug} (${stateOf(slug)})`).join(', ');
+      return no('already-released', `nothing remains to book for ${version}; sprint ${open.slug} stays open: ${held.length} Must plan(s) unfinished: ${named}. Nothing is written.`);
     }
     return no('already-released', `every scope plan holds its Released record for ${version} and the sprint is closed. Nothing is written.`);
   }

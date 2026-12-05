@@ -3,7 +3,9 @@ import {
   namedOutsideScope,
   releaseOwed,
   releaseScope,
+  scopeItems,
   scopeSlugs,
+  sprintCloseHold,
   type ReleaseScopePlan,
   type ReleaseTagPlanReading,
   type ReleaseTagSlices,
@@ -22,8 +24,31 @@ describe('scopeSlugs', () => {
     expect(scopeSlugs(sprint)).toEqual(['alpha', 'beta', 'gamma']);
   });
 
+  it('gives each slug its tier and keeps the stronger tier for a slug under two headings', () => {
+    const sprint = [
+      '## Could Have', '- [ ] [alpha] a', '- [ ] [gamma] c',
+      '### Should Have', '- [ ] [beta] b', '- [ ] [alpha] a again',
+      '### Must Have', '- [ ] [gamma] c again',
+      '### Should Have', '- [ ] [gamma] c third',
+    ].join('\n');
+    expect(scopeItems(sprint)).toEqual({
+      slugs: ['alpha', 'gamma', 'beta'],
+      tiers: { alpha: 'should', gamma: 'must', beta: 'should' },
+    });
+  });
+
   it('answers an empty list for a file with no tier', () => {
     expect(scopeSlugs('# S\n\ntext\n')).toEqual([]);
+  });
+});
+
+describe('sprintCloseHold', () => {
+  const p = (slug: string, phase: string, file = `docs/plans/${slug}.md`): ReleaseScopePlan => ({ slug, file, phase, releasedRecord: '' });
+
+  it('names the unfinished Must plans of the sprint only, a missing plan file included', () => {
+    const open = { slugs: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], tiers: { a: 'must', b: 'must', c: 'should', d: 'must', e: 'must', f: 'must', g: 'must' } as const };
+    const plans = [p('a', 'approved'), p('b', 'delivered'), p('c', 'draft'), p('d', 'superseded'), p('e', 'rejected'), p('f', 'delivered', '')];
+    expect(sprintCloseHold(open, plans)).toEqual(['a', 'f', 'g']);
   });
 });
 
@@ -127,7 +152,7 @@ describe('releaseScope — the tag arm', () => {
 
   it('leaves the tag arm a plan the sprint or a changeset already holds', () => {
     const r = reading([pr(1, '2026-11-25T00:00:00Z', ['v2.37.0'])]);
-    const sprints = [{ slug: 's', state: 'Active', start: '', release: '2.37.0', slugs: ['a'] }];
+    const sprints = [{ slug: 's', state: 'Active', start: '', release: '2.37.0', slugs: ['a'], tiers: {} }];
     const shipped = [{ file: 'x.md', plan: 'docs/plans/2026-11-01-b.md' }];
     const scope = releaseScope('v2.37.0', '2026-11-27', sprints, shipped, new Map([['a', r], ['b', r], ['c', r]]), [plan('a'), plan('b'), plan('c')]);
     expect(scope).toMatchObject({ sprintSlugs: ['a'], named: ['b'], tagged: ['c'] });

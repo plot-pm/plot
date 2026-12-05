@@ -22,6 +22,7 @@ const sprint = (over: Partial<FinishSprint> = {}): FinishSprint => ({
   start: '2026-10-20',
   release: '',
   slugs: undefined as unknown as readonly string[],
+  tiers: undefined as unknown as FinishSprint['tiers'],
   ...over,
 });
 
@@ -30,7 +31,9 @@ type Over = Partial<ReleaseFinishReadings> & { scope?: ScopePlan[]; outside?: Sc
 
 const readings = (over: Over = {}): ReleaseFinishReadings => {
   const { scope = [plan('a'), plan('b', { type: 'docs' }), plan('c', { type: 'infra' })], outside = [], ...rest } = over;
-  const sprints = (rest.sprints ?? [sprint()]).map((s) => (s.slugs === undefined ? { ...s, slugs: scope.map((p) => p.slug) } : s));
+  const sprints = (rest.sprints ?? [sprint()])
+    .map((s) => (s.slugs === undefined ? { ...s, slugs: scope.map((p) => p.slug) } : s))
+    .map((s) => (s.tiers === undefined ? { ...s, tiers: Object.fromEntries(s.slugs.map((slug) => [slug, 'must' as const])) } : s));
   return {
     caller: 'person',
     version: 'v2.30.0',
@@ -117,21 +120,118 @@ describe('releaseFinish — books a release in one commit', () => {
     expect(out.detail.closeSprint).toMatchObject({ slug: 'w44' });
   });
 
-  it('stops before any write and names a scope plan that is not delivered', () => {
-    const out = releaseFinish(readings({ scope: [plan('a'), plan('d', { phase: 'approved' })] }), input);
-    expect(out).toMatchObject({ outcome: 'refused', reason: 'plan-unbookable' });
-    if (out.outcome === 'refused') expect(out.detail).toContain('d');
+  it('books the Delivered plans and names an unfinished sprint plan with its tier and phase', () => {
+    const out = releaseFinish(
+      readings({ scope: [plan('a'), plan('d', { phase: 'approved' })], sprints: [sprint({ tiers: { a: 'must', d: 'should' } })] }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['a']);
+    expect(out.detail.notes).toContain('not booked, unfinished in sprint w44: d (should, phase approved)');
   });
 
-  it('names a scope plan whose file is missing', () => {
-    const out = releaseFinish(readings({ scope: [plan('e', { file: '' })] }), input);
-    expect(out).toMatchObject({ outcome: 'refused', reason: 'plan-unbookable' });
+  it('names a scope plan whose file is missing and books the rest', () => {
+    const out = releaseFinish(
+      readings({ scope: [plan('a'), plan('e', { file: '' })], sprints: [sprint({ tiers: { a: 'must', e: 'could' } })] }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['a']);
+    expect(out.detail.notes).toContain('not booked, unfinished in sprint w44: e (could, no plan file)');
   });
 
   it('names a sprint slug that no plan file carries as having no plan file', () => {
-    const out = releaseFinish(readings({ scope: [plan('a')], sprints: [sprint({ slugs: ['a', 'zz'] })] }), input);
-    expect(out).toMatchObject({ outcome: 'refused', reason: 'plan-unbookable' });
-    if (out.outcome === 'refused') expect(out.detail).toContain('zz (no plan file)');
+    const out = releaseFinish(
+      readings({ scope: [plan('a')], sprints: [sprint({ slugs: ['a', 'zz'], tiers: { a: 'must', zz: 'should' } })] }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['a']);
+    expect(out.detail.notes).toContain('not booked, unfinished in sprint w44: zz (should, no plan file)');
+  });
+
+  it('closes the sprint where only a Should and a Could are unfinished and every Must is Delivered', () => {
+    const out = releaseFinish(
+      readings({
+        scope: [plan('a'), plan('s', { phase: 'approved' }), plan('c', { phase: 'draft' })],
+        sprints: [sprint({ tiers: { a: 'must', s: 'should', c: 'could' } })],
+      }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.closeSprint).toMatchObject({ slug: 'w44' });
+    expect(out.detail.notes).toContain('not booked, unfinished in sprint w44: s (should, phase approved), c (could, phase draft)');
+  });
+
+  it('holds the sprint open on an unfinished Must and still books the Delivered plans', () => {
+    const out = releaseFinish(
+      readings({ scope: [plan('a'), plan('b'), plan('m', { phase: 'approved' })], sprints: [sprint({ state: 'Planned' })] }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['a', 'b']);
+    expect(out.detail.closeSprint).toBeNull();
+    expect(out.detail.notes).toContain('sprint w44 left open: 1 Must plan(s) unfinished: m; close it with /plot-sprint close');
+    const commit = out.writes.find((w) => w.kind === 'commit');
+    expect(commit).toMatchObject({ paths: ['docs/plans/2026-10-01-a.md', 'docs/plans/2026-10-01-b.md'] });
+  });
+
+  it('closes the sprint where a Must is superseded or rejected', () => {
+    for (const phase of ['superseded', 'rejected']) {
+      const out = releaseFinish(readings({ scope: [plan('a'), plan('w', { phase })] }), input);
+      if (out.outcome === 'refused') throw new Error(out.detail);
+      expect(out.detail.closeSprint).toMatchObject({ slug: 'w44' });
+      expect(out.detail.booked).toEqual(['a']);
+    }
+  });
+
+  it('does not hold the open sprint on an unfinished Must of a closed sibling naming the same version', () => {
+    const out = releaseFinish(
+      readings({
+        scope: [plan('a'), plan('d', { phase: 'approved' })],
+        sprints: [
+          sprint({ slug: 'w43', file: 'docs/sprints/2026-w43.md', link: '', state: 'Closed', release: '2.30.0', slugs: ['d'] }),
+          sprint({ release: '2.30.0', slugs: ['a'] }),
+        ],
+      }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['a']);
+    expect(out.detail.closeSprint).toMatchObject({ slug: 'w44' });
+    expect(out.detail.notes).toContain('not booked, unfinished in sprint w43: d (must, phase approved)');
+  });
+
+  it('answers already-released naming the Must where nothing is owed and the sprint is held', () => {
+    const out = releaseFinish(
+      readings({
+        scope: [plan('a', { phase: 'released', releasedRecord: '2026-10-30, v2.30.0' }), plan('m', { phase: 'approved' }), plan('n', { file: '' })],
+      }),
+      input,
+    );
+    expect(out).toMatchObject({ outcome: 'refused', reason: 'already-released' });
+    if (out.outcome === 'refused') {
+      expect(out.detail).toContain('nothing remains to book for v2.30.0; sprint w44 stays open: 2 Must plan(s) unfinished: m (phase approved), n (no plan file)');
+      expect(out.detail).not.toContain('the sprint is closed');
+    }
+  });
+
+  it('leaves a held sprint untouched at the next version\'s finish', () => {
+    const shipped = [{ file: 'x.md', plan: 'docs/plans/2026-10-01-x.md' }];
+    const out = releaseFinish(
+      readings({
+        version: 'v2.31.0',
+        scope: [plan('a', { phase: 'released', releasedRecord: '2026-10-30, v2.30.0' }), plan('m', { phase: 'approved' })],
+        outside: [plan('x')],
+        sprints: [sprint({ release: '2.30.0' })],
+        shipped,
+      }),
+      input,
+    );
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['x']);
+    expect(out.detail.closeSprint).toBeNull();
+    expect(out.writes.find((w) => w.kind === 'commit')).toMatchObject({ paths: ['docs/plans/2026-10-01-x.md'] });
   });
 
   it('names the sprint file where the active index names none', () => {
@@ -186,7 +286,7 @@ describe('releaseFinish — books a release in one commit', () => {
     expect(reasonOf(two)).toBe('sprint-ambiguous');
   });
 
-  it('does not refuse plan-unbookable for an Approved plan of a sprint naming another version', () => {
+  it('books nothing for an Approved plan of a sprint naming another version', () => {
     const other = readings({
       scope: [plan('a'), plan('d', { phase: 'approved' })],
       sprints: [sprint({ release: '2.31.0' })],

@@ -451,6 +451,9 @@ changesets and `range-unread` where it could not read the slice merges. The note
 - `not-delivered` or `already-released`: the plan's state excludes it.
 
 Run `plot-deliver.sh --release` for a plan it named and you accept.
+
+**An unfinished sprint plan does not stop the booking.** A sprint plan with no file, or in a phase other than `delivered`, `released`, `superseded` or `rejected`, is unfinished. The finish books the Delivered plans and names each unfinished one in the note `not booked, unfinished in sprint <slug>: <slug> (<tier>, phase <phase>)`. It closes the release's open sprint unless a Must plan of that sprint is unfinished; a Should or a Could does not hold it, and a superseded or rejected Must does not hold it. A held sprint stays open with the note `sprint <slug> left open: <n> Must plan(s) unfinished: <slugs>; close it with /plot-sprint close`. No later finish closes it, so close it with `/plot-sprint close` once its Musts are decided. Where nothing remains to book and the sprint is held, the finish answers `already-released` and names the unfinished Musts.
+
 The sprint booking pass tells the plan's tracker as part of booking it Released, the same
 `plot-issue-status.sh` / `plot-plan-state.sh --phase released` pair this step
 runs by hand below. This step is the repair path: a plan still sitting at
