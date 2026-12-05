@@ -215,7 +215,14 @@ export const choosePlanPr = async (
         if (!asked.ok && asked.why === 'failed') {
           throw refuseOnHostFailure(`the host could not be asked for the PRs of commit ${second}, the head of the merge that brought the plan onto the default branch.`);
         }
-        current = { ...current, byCommit: asked.ok ? asked.value : 'unaskable' };
+        if (asked.ok) {
+          current = { ...current, byCommit: asked.value };
+          break;
+        }
+        // The reason belongs to this call: an unaskable answer states it on
+        // the result, and a host that recorded a refusal states it there.
+        const reason = asked.reason ?? ctx.host.lastRefusal()?.said;
+        current = { ...current, byCommit: 'unaskable', ...(reason === undefined ? {} : { byCommitReason: reason }) };
         break;
       }
       case 'merged': {

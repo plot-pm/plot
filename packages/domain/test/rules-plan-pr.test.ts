@@ -254,11 +254,11 @@ describe('planPrOf — a plan the default branch holds', () => {
   });
 
   it('answers unnamed by list where no merged PR has that head', () => {
-    expect(planPrOf(landed({ merged: [{ number: 70, headSha: 'other', head: 'idea/other' }] }))).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list' });
+    expect(planPrOf(landed({ merged: [{ number: 70, headSha: 'other', head: 'idea/other' }] }))).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'not-in-listing' } });
   });
 
   it('answers unnamed by list where a merged PR names no head at all', () => {
-    expect(planPrOf(landed({ merged: [{ number: 70, headSha: '', head: '' }] }))).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list' });
+    expect(planPrOf(landed({ merged: [{ number: 70, headSha: '', head: '' }] }))).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'not-in-listing' } });
   });
 
   it('takes a case-insensitive prefix of at least 7 hex characters as the same head', () => {
@@ -276,7 +276,7 @@ describe('planPrOf — a plan the default branch holds', () => {
       merged: [{ number: 81, headSha: '012345', head: 'idea/x' }],
       confirmed: undefined,
     });
-    expect(planPrOf(readings)).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list' });
+    expect(planPrOf(readings)).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'not-in-listing' } });
   });
 
   it('answers the listed merged PR the host confirms at that merge commit, naming its branch', () => {
@@ -288,10 +288,30 @@ describe('planPrOf — a plan the default branch holds', () => {
     expect(unnamed.outcome).toBe('found');
   });
 
-  it('answers unnamed by list where the host holds no such PR, does not say MERGED, or names another merge commit', () => {
-    const unnamed = { outcome: 'unnamed', mergeCommit: 'm', via: 'list' };
-    expect(planPrOf(landed({ confirmed: null }))).toEqual(unnamed);
-    expect(planPrOf(landed({ confirmed: { state: 'CLOSED', mergeCommit: '' } }))).toEqual(unnamed);
-    expect(planPrOf(landed({ confirmed: { state: 'MERGED', mergeCommit: 'elsewhere' } }))).toEqual(unnamed);
+  it('answers confirm-disagreed by list where the host holds no such PR, does not say MERGED, or names another merge commit', () => {
+    const disagreed = (confirmed: PlanPrReadings['confirmed']) =>
+      ({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'confirm-disagreed', number: 77, confirmed } });
+    expect(planPrOf(landed({ confirmed: null }))).toEqual(disagreed(null));
+    expect(planPrOf(landed({ confirmed: { state: 'CLOSED', mergeCommit: '' } }))).toEqual(disagreed({ state: 'CLOSED', mergeCommit: '' }));
+    expect(planPrOf(landed({ confirmed: { state: 'MERGED', mergeCommit: 'elsewhere' } })))
+      .toEqual(disagreed({ state: 'MERGED', mergeCommit: 'elsewhere' }));
+  });
+
+  it('answers host-unaskable with the reason where the host stated why it had no answer by commit', () => {
+    const reason = "Bitbucket answered HTTP 202 for commit h: it is indexing the repository's commit links";
+    expect(planPrOf(landed({ byCommitReason: reason, merged: [{ number: 70, headSha: 'other', head: 'idea/other' }] })))
+      .toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'host-unaskable', reason } });
+  });
+
+  it('answers host-unaskable with an empty reason, and not-in-listing only where the reason is absent', () => {
+    const merged = [{ number: 70, headSha: 'other', head: 'idea/other' }];
+    expect(planPrOf(landed({ byCommitReason: '', merged })))
+      .toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'host-unaskable', reason: '' } });
+    expect(planPrOf(landed({ merged }))).toEqual({ outcome: 'unnamed', mergeCommit: 'm', via: 'list', cause: { cause: 'not-in-listing' } });
+  });
+
+  it('answers confirm-disagreed over host-unaskable where the listing holds the head', () => {
+    const answer = planPrOf(landed({ byCommitReason: 'HTTP 202', confirmed: { state: 'MERGED', mergeCommit: 'elsewhere' } }));
+    expect(answer).toMatchObject({ outcome: 'unnamed', via: 'list', cause: { cause: 'confirm-disagreed', number: 77 } });
   });
 });
