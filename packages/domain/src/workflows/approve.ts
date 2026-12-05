@@ -3,6 +3,7 @@ import { approvalArm } from '../rules/approval-arm.js';
 import { HOLD_FILE } from '../rules/hold-clear.js';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.js';
 import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.js';
+import type { PlanPrUnnamedCause } from '../rules/plan-pr.js';
 import {
   unnamedBranchDetail,
   unnamedBranches,
@@ -141,11 +142,19 @@ export interface ApprovePrReading {
   /**
    * The merge commit that added the plan file to the default branch, where
    * the host named no PR for it, and which reading found none: the answer by
-   * commit, or the newest merged PRs listed. Absent where no such merge was
-   * read.
+   * commit, or the newest merged PRs listed, with the listing's cause. Absent
+   * where no such merge was read.
    */
-  unnamedMerge?: { sha: string; via: 'commit' | 'list' };
+  unnamedMerge?: UnnamedMerge;
 }
+
+/**
+ * The merge that added the plan file where the host named no PR for it: its
+ * sha, and which reading found none. A listing that found none carries why.
+ */
+export type UnnamedMerge =
+  | { sha: string; via: 'commit' }
+  | { sha: string; via: 'list'; cause: PlanPrUnnamedCause };
 
 /**
  * The detail of `pr-merge-unnamed`: the merge commit that added the plan file,

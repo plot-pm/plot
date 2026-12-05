@@ -8,7 +8,7 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { Host, PlanStore, PortResult, Refs, Scripts, Trees } from '@plot-pm/domain';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import { approve, approveSpike, isRefusal, type Precondition, type TransitionPlan } from '@plot-pm/domain/transitions/plan';
-import { approve as approveWorkflow, approveSpike as approveSpikeWorkflow, type ApproveReadings, type ApproveRefusal } from '@plot-pm/domain/workflows/approve';
+import { approve as approveWorkflow, approveSpike as approveSpikeWorkflow, type ApproveReadings, type ApproveRefusal, type UnnamedMerge } from '@plot-pm/domain/workflows/approve';
 import { planStateOf } from '@plot-pm/domain/entities/plan';
 import { spikeOf } from '@plot-pm/domain/rules/spike';
 import { slicesPushedOf } from '@plot-pm/domain/rules/spike-confirm';
@@ -21,7 +21,7 @@ import {
   planSlugOf,
   type PlanPrRefusal,
 } from '@plot-pm/domain/rules/plan-pr';
-import { planPrOf } from '@plot-pm/domain/rules/plan-pr';
+import { planPrOf, type PlanPrUnnamedCause } from '@plot-pm/domain/rules/plan-pr';
 import { choosePlanPr, readHeadOf, unreadPrsLine, type UnreadPr } from './open-prs.js';
 import { approvalArm } from '@plot-pm/domain/rules/approval-arm';
 import { annotateSprintItem } from '@plot-pm/domain/rules/sprint-annotation';
@@ -470,8 +470,44 @@ interface RefusalContext {
   /** The own-repo open rows that could not be read while looking for the plan. */
   unreadOpen: readonly UnreadPr[];
   /** The merge that added the plan file where the host named no PR for it. */
-  unnamedMerge?: { sha: string; via: 'commit' | 'list' };
+  unnamedMerge?: UnnamedMerge;
 }
+
+/**
+ * Whether a host's reason for having no answer by commit says that no host
+ * credential is set: the shell host's `needs a host credential`, or a
+ * connector's `no credentials` / `no Bitbucket credential`.
+ */
+const saysNoCredential = (reason: string): boolean =>
+  /needs a host credential|\bno (?:\w+ )?credentials?\b/i.test(reason);
+
+/**
+ * The `pr-merge-unnamed` text where the merged listing named no PR, one per
+ * cause. Only a host reason that says no credential is set asks for one.
+ */
+const unnamedListText = (sha: string, cause: PlanPrUnnamedCause, planFile: string, slug: string): string => {
+  const inSession = `approve in session: plot-approve-command.mjs --who <handle> ${slug}. Nothing was merged and the phase is unchanged.`;
+  const credential = `Set a host credential so plot-approve can ask the host by commit, or ${inSession}`;
+  switch (cause.cause) {
+    case 'not-in-listing':
+      return `the merge commit ${sha} added ${planFile}, and the host could only search its newest 100 merged PRs.\n  ${credential}`;
+    case 'host-unaskable': {
+      if (cause.reason === '') {
+        return `the merge commit ${sha} added ${planFile}, the host gave no answer by commit and stated no reason, and its newest 100 merged PRs do not hold the PR.\n  Re-run the approval later, when the host may answer by commit, or ${inSession}`;
+      }
+      const head = `the merge commit ${sha} added ${planFile}, the host gave no answer by commit, and its newest 100 merged PRs do not hold the PR.\n  ${cause.reason}`;
+      return saysNoCredential(cause.reason)
+        ? `${head}\n  ${credential}`
+        : `${head}\n  A later run answers once the host can be asked by commit. Re-run the approval later, or ${inSession}`;
+    }
+    case 'confirm-disagreed': {
+      const answer = cause.confirmed === null
+        ? `holds no PR #${cause.number}`
+        : `reports PR #${cause.number} ${cause.confirmed.state}${cause.confirmed.mergeCommit === '' ? '' : ` at merge commit ${cause.confirmed.mergeCommit}`}`;
+      return `the merge commit ${sha} added ${planFile}. The host's merged PRs list PR #${cause.number} with that merge's head, but the host ${answer}, not MERGED at ${sha}.\n  Check PR #${cause.number} and the merge commit on the host, or ${inSession}`;
+    }
+  }
+};
 
 /**
  * The sentence the entry prints for one of the domain's refusals.
@@ -517,7 +553,7 @@ const refusalText = (reason: ApproveRefusal, detail: string, c: RefusalContext):
       return `${detail}\n  Close the PR that should not carry the plan, then re-run. Nothing was merged and the phase is unchanged.`;
     case 'pr-merge-unnamed':
       return c.unnamedMerge?.via === 'list'
-        ? `the merge commit ${c.unnamedMerge.sha} added ${planFile}, and the host could only search its newest 100 merged PRs.\n  Set a host credential so plot-approve can ask the host by commit, or approve in session: plot-approve-command.mjs --who <handle> ${slug}. Nothing was merged and the phase is unchanged.`
+        ? unnamedListText(c.unnamedMerge.sha, c.unnamedMerge.cause, planFile, slug)
         : `the merge commit ${c.unnamedMerge?.sha ?? ''} added ${planFile}, and the host could not name its PR.\n  Check the merge commit on the host, or approve in session: plot-approve-command.mjs --who <handle> ${slug}. Nothing was merged and the phase is unchanged.`;
     case 'slice-on-plan-branch':
       return `${detail}\n  Rename the slice's branch in the plan, then re-run. Nothing was merged and the phase is unchanged.`;
@@ -990,7 +1026,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   let prRivals: readonly { number: number; file: string; blob: string }[] = [];
   let carried: readonly string[] = [];
   let prRefused: PlanPrRefusal['reason'] | undefined;
-  let unnamedMerge: { sha: string; via: 'commit' | 'list' } | undefined;
+  let unnamedMerge: UnnamedMerge | undefined;
   let copies: { checkout: string; head: string } | undefined;
   let hostRefusal: Refused | undefined;
   const blobAt = async (sha: string, file: string): Promise<string> => {
@@ -1084,7 +1120,11 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
             }
           }
         } else {
-          if (found !== undefined) unnamedMerge = { sha: found.mergeCommit, via: found.via };
+          if (found !== undefined) {
+            unnamedMerge = found.via === 'list'
+              ? { sha: found.mergeCommit, via: 'list', cause: found.cause }
+              : { sha: found.mergeCommit, via: 'commit' };
+          }
           if (!inCheckout && onMain) {
           // No PR carries the plan at all — it reached the default branch by a
           // direct push or a squash merge `planPrOf` cannot trace to a PR. It is

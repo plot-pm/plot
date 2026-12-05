@@ -90,6 +90,12 @@ export interface PlanPrReadings {
    * `'unaskable'` where the host has no answer by commit.
    */
   byCommit?: readonly Pr[] | 'unaskable';
+  /**
+   * Why the host had no answer by commit, in the host's words, where
+   * `byCommit` is `'unaskable'` and the host stated a reason; absent where it
+   * stated none.
+   */
+  byCommitReason?: string;
   /** The merged PRs, newest first. */
   merged?: readonly MergedPr[];
   /** The host's answer for the merged PR the listing matched; null where it holds none. */
@@ -128,16 +134,43 @@ export type PlanPrAsk =
 export type PlanPrRefusal = { outcome: 'refused'; reason: 'pr-head-unheld' | 'pr-carries-no-plan'; number: number };
 
 /**
- * A merge added the plan file to the default branch, and the host named no PR
- * for it: by commit, or in the merged PRs it listed.
+ * Why the merged listing named no PR, after the host had no answer by commit.
+ *
+ * - `host-unaskable`: the host stated why it had no answer by commit, and the
+ *   listing does not hold the PR. `reason` is the host's words.
+ * - `not-in-listing`: the host stated no reason, and the listing does not hold
+ *   the PR.
+ * - `confirm-disagreed`: the listing holds PR `number`, and the host's answer
+ *   for it is not MERGED at the adding merge. `confirmed` is that answer; null
+ *   where the host holds no such PR.
  */
-export interface PlanPrUnnamed {
-  outcome: 'unnamed';
-  /** The merge commit that added the plan file. */
-  mergeCommit: string;
-  /** Which reading found no PR: the answer by commit, or the merged listing. */
-  via: 'commit' | 'list';
-}
+export type PlanPrUnnamedCause =
+  | { cause: 'host-unaskable'; reason: string }
+  | { cause: 'not-in-listing' }
+  | { cause: 'confirm-disagreed'; number: number; confirmed: MergeConfirmation | null };
+
+/**
+ * A merge added the plan file to the default branch, and the host named no PR
+ * for it: by commit (`via: 'commit'`), or in the merged PRs it listed
+ * (`via: 'list'`, with the cause).
+ */
+export type PlanPrUnnamed =
+  | {
+      outcome: 'unnamed';
+      /** The merge commit that added the plan file. */
+      mergeCommit: string;
+      /** The answer by commit held no matching PR. */
+      via: 'commit';
+    }
+  | {
+      outcome: 'unnamed';
+      /** The merge commit that added the plan file. */
+      mergeCommit: string;
+      /** The merged listing named no PR. */
+      via: 'list';
+      /** Why the listing named none. */
+      cause: PlanPrUnnamedCause;
+    };
 
 /** The answer of {@link planPrOf}. */
 export type PlanPrAnswer = PlanPrFound | PlanPrAsk | PlanPrRefusal | PlanPrUnnamed | { outcome: 'none' };
@@ -354,14 +387,19 @@ export const planPrOf = (readings: PlanPrReadings): PlanPrAnswer => {
       read: { at: 'default' },
     };
   }
-  const unnamed: PlanPrUnnamed = { outcome: 'unnamed', mergeCommit: addition.sha, via: 'list' };
+  const unnamed = (cause: PlanPrUnnamedCause): PlanPrUnnamed =>
+    ({ outcome: 'unnamed', mergeCommit: addition.sha, via: 'list', cause });
   if (readings.merged === undefined) return { outcome: 'ask', ask: 'merged' };
   const candidate = readings.merged.find((pr) => shaMatches(pr.headSha, addition.secondParent));
-  if (candidate === undefined) return unnamed;
+  if (candidate === undefined) {
+    const reason = readings.byCommitReason;
+    return unnamed(reason === undefined ? { cause: 'not-in-listing' } : { cause: 'host-unaskable', reason });
+  }
   const { confirmed } = readings;
   if (confirmed === undefined) return { outcome: 'ask', ask: 'confirm', number: candidate.number };
-  if (confirmed === null || confirmed.state !== 'MERGED') return unnamed;
-  if (confirmed.mergeCommit !== '' && confirmed.mergeCommit !== addition.sha) return unnamed;
+  const disagreed = unnamed({ cause: 'confirm-disagreed', number: candidate.number, confirmed });
+  if (confirmed === null || confirmed.state !== 'MERGED') return disagreed;
+  if (confirmed.mergeCommit !== '' && confirmed.mergeCommit !== addition.sha) return disagreed;
   return {
     outcome: 'found',
     number: candidate.number,
