@@ -704,11 +704,11 @@ export const WINDOW_COMMITS: readonly WindowCommit[] = [
 export type WindowTail =
   /** The tip is the settled commit. */
   | 'settled'
-  /** One to five commits, every one inside the set: `settledPast` answers true. */
+  /** One to `ANCESTOR_WALK_DEPTH` (50) commits, every one inside the set: `settledPast` answers true. */
   | 'bookkeeping'
-  /** One to five commits, at least one outside the set: `settledPast` answers false. */
+  /** One to `ANCESTOR_WALK_DEPTH` (50) commits, at least one outside the set: `settledPast` answers false. */
   | 'code'
-  /** More than `ANCESTOR_ASKS_MAX` (5) commits: `readUnsettled` answers `'unread'`. */
+  /** More than `ANCESTOR_WALK_DEPTH` (50) commits: `readUnsettled` answers `'unread'`. */
   | 'cap';
 
 /**
@@ -811,161 +811,161 @@ export const WINDOW_INSTANTS: readonly WindowInstant[] = [
     tip: "60b30e47cc94a971c040847ba1772e25669c8675",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:49:48Z" },
     line: { headSha: "60b30e47cc94a971c040847ba1772e25669c8675", commits: [commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:50:01Z", to: "2026-11-24T20:50:15Z",
     tip: "bbbfca685c4084790024ab1c0450ef0835bb81fa",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:50:01Z" },
     line: { headSha: "bbbfca685c4084790024ab1c0450ef0835bb81fa", commits: [commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:50:15Z", to: "2026-11-24T20:50:28Z",
     tip: "fb6d5f9826453fa0ba4ae9a3e143667362181518",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:50:15Z" },
     line: { headSha: "fb6d5f9826453fa0ba4ae9a3e143667362181518", commits: [commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:50:28Z", to: "2026-11-24T20:50:39Z",
     tip: "62752a0f73bd5a9e5da6976927f4bdfa5725bc24",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:50:28Z" },
     line: { headSha: "62752a0f73bd5a9e5da6976927f4bdfa5725bc24", commits: [commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:50:39Z", to: "2026-11-24T20:50:48Z",
     tip: "5bdb8ea19777227d32dae76689796b25e98594e7",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:50:39Z" },
     line: { headSha: "5bdb8ea19777227d32dae76689796b25e98594e7", commits: [commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:50:48Z", to: "2026-11-24T20:50:55Z",
     tip: "48da029f38e7543f4ee62a257f244e179f16a56e",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:50:48Z" },
     line: { headSha: "48da029f38e7543f4ee62a257f244e179f16a56e", commits: [commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:50:55Z", to: "2026-11-24T20:51:01Z",
     tip: "22b81f09b84a99651aff7e249421de39652f1095",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:50:55Z" },
     line: { headSha: "22b81f09b84a99651aff7e249421de39652f1095", commits: [commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:01Z", to: "2026-11-24T20:51:05Z",
     tip: "fbdc94160e6d8da7f095d23bbfa237589989dadf",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:01Z" },
     line: { headSha: "fbdc94160e6d8da7f095d23bbfa237589989dadf", commits: [commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:05Z", to: "2026-11-24T20:51:08Z",
     tip: "9b8fe343fe414fdcf85e7468193b38a720c4f467",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:05Z" },
     line: { headSha: "9b8fe343fe414fdcf85e7468193b38a720c4f467", commits: [commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:08Z", to: "2026-11-24T20:51:18Z",
     tip: "46882be093b9370a98e25ae3436b50b227c8dbd6",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:08Z" },
     line: { headSha: "46882be093b9370a98e25ae3436b50b227c8dbd6", commits: [commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:18Z", to: "2026-11-24T20:51:24Z",
     tip: "877ccee8e3b44575ce4dfd438a4540122a5f078a",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:18Z" },
     line: { headSha: "877ccee8e3b44575ce4dfd438a4540122a5f078a", commits: [commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:24Z", to: "2026-11-24T20:51:30Z",
     tip: "d004790ccf83beb8d42437068565ad6ec33b7b51",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:24Z" },
     line: { headSha: "d004790ccf83beb8d42437068565ad6ec33b7b51", commits: [commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:30Z", to: "2026-11-24T20:51:35Z",
     tip: "8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:30Z" },
     line: { headSha: "8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de", commits: [commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:35Z", to: "2026-11-24T20:51:42Z",
     tip: "4e41b67aafae7c26e648a99ea553fbb0b78e9222",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:35Z" },
     line: { headSha: "4e41b67aafae7c26e648a99ea553fbb0b78e9222", commits: [commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:42Z", to: "2026-11-24T20:51:49Z",
     tip: "4719836c68c85d403f4f4207cfe3f46dad2e0b31",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:42Z" },
     line: { headSha: "4719836c68c85d403f4f4207cfe3f46dad2e0b31", commits: [commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:49Z", to: "2026-11-24T20:51:54Z",
     tip: "3ecbe1a69b791164f0535acb59a747cd0c0a9362",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:49Z" },
     line: { headSha: "3ecbe1a69b791164f0535acb59a747cd0c0a9362", commits: [commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:51:54Z", to: "2026-11-24T20:52:14Z",
     tip: "bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:51:54Z" },
     line: { headSha: "bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2", commits: [commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:52:14Z", to: "2026-11-24T20:52:25Z",
     tip: "b245a539324d36302f51124ca45ca5443a1b9f20",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:52:14Z" },
     line: { headSha: "b245a539324d36302f51124ca45ca5443a1b9f20", commits: [commitOf("b245a539324d36302f51124ca45ca5443a1b9f20"), commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:52:25Z", to: "2026-11-24T20:52:31Z",
     tip: "85f39ac5f72bea9f7ad71cfcdb4980d031218469",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:52:25Z" },
     line: { headSha: "85f39ac5f72bea9f7ad71cfcdb4980d031218469", commits: [commitOf("85f39ac5f72bea9f7ad71cfcdb4980d031218469"), commitOf("b245a539324d36302f51124ca45ca5443a1b9f20"), commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:52:31Z", to: "2026-11-24T20:52:42Z",
     tip: "a7af3243f8ac74c7f4c5241bfec99e1aae1186c0",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:52:31Z" },
     line: { headSha: "a7af3243f8ac74c7f4c5241bfec99e1aae1186c0", commits: [commitOf("a7af3243f8ac74c7f4c5241bfec99e1aae1186c0"), commitOf("85f39ac5f72bea9f7ad71cfcdb4980d031218469"), commitOf("b245a539324d36302f51124ca45ca5443a1b9f20"), commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:52:42Z", to: "2026-11-24T20:56:18Z",
     tip: "753f42a3c38bcb18f936e9ac0673d576cc642c01",
     settled: { sha: "9f27e5a2bef8d751c6900e16c179ee965bd6ef8c", state: 'green', askedAt: "2026-11-24T20:52:42Z" },
     line: { headSha: "753f42a3c38bcb18f936e9ac0673d576cc642c01", commits: [commitOf("753f42a3c38bcb18f936e9ac0673d576cc642c01"), commitOf("a7af3243f8ac74c7f4c5241bfec99e1aae1186c0"), commitOf("85f39ac5f72bea9f7ad71cfcdb4980d031218469"), commitOf("b245a539324d36302f51124ca45ca5443a1b9f20"), commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371"), commitOf("626b91a365cf3b8cc1f34a8e289a72451fb9513b")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:56:18Z", to: "2026-11-24T20:57:17Z",
     tip: "753f42a3c38bcb18f936e9ac0673d576cc642c01",
     settled: { sha: "626b91a365cf3b8cc1f34a8e289a72451fb9513b", state: 'green', askedAt: "2026-11-24T20:56:18Z" },
     line: { headSha: "753f42a3c38bcb18f936e9ac0673d576cc642c01", commits: [commitOf("753f42a3c38bcb18f936e9ac0673d576cc642c01"), commitOf("a7af3243f8ac74c7f4c5241bfec99e1aae1186c0"), commitOf("85f39ac5f72bea9f7ad71cfcdb4980d031218469"), commitOf("b245a539324d36302f51124ca45ca5443a1b9f20"), commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T20:57:17Z", to: "2026-11-24T21:03:37Z",
     tip: "5966d99bb4f8fe5b2a5ac5c2ac538d874bbb62b1",
     settled: { sha: "626b91a365cf3b8cc1f34a8e289a72451fb9513b", state: 'green', askedAt: "2026-11-24T20:57:17Z" },
     line: { headSha: "5966d99bb4f8fe5b2a5ac5c2ac538d874bbb62b1", commits: [commitOf("5966d99bb4f8fe5b2a5ac5c2ac538d874bbb62b1"), commitOf("753f42a3c38bcb18f936e9ac0673d576cc642c01"), commitOf("a7af3243f8ac74c7f4c5241bfec99e1aae1186c0"), commitOf("85f39ac5f72bea9f7ad71cfcdb4980d031218469"), commitOf("b245a539324d36302f51124ca45ca5443a1b9f20"), commitOf("bc6cab9d0e666b37a75d91bbf3a25191c2a7e9e2"), commitOf("3ecbe1a69b791164f0535acb59a747cd0c0a9362"), commitOf("4719836c68c85d403f4f4207cfe3f46dad2e0b31"), commitOf("4e41b67aafae7c26e648a99ea553fbb0b78e9222"), commitOf("8a407051aab9c9e87cfbdaa5b3f0f6f3de3242de"), commitOf("d004790ccf83beb8d42437068565ad6ec33b7b51"), commitOf("877ccee8e3b44575ce4dfd438a4540122a5f078a"), commitOf("46882be093b9370a98e25ae3436b50b227c8dbd6"), commitOf("9b8fe343fe414fdcf85e7468193b38a720c4f467"), commitOf("fbdc94160e6d8da7f095d23bbfa237589989dadf"), commitOf("22b81f09b84a99651aff7e249421de39652f1095"), commitOf("48da029f38e7543f4ee62a257f244e179f16a56e"), commitOf("5bdb8ea19777227d32dae76689796b25e98594e7"), commitOf("62752a0f73bd5a9e5da6976927f4bdfa5725bc24"), commitOf("fb6d5f9826453fa0ba4ae9a3e143667362181518"), commitOf("bbbfca685c4084790024ab1c0450ef0835bb81fa"), commitOf("60b30e47cc94a971c040847ba1772e25669c8675"), commitOf("b51d7f814c38c5613a0b7aa4453d2d6d26eff469"), commitOf("03376c9ed55072ae1a06ced4216f2702647d4573"), commitOf("e2c91a1adb500e503ae12cceca2d0e84e19905cf"), commitOf("bc66fd25fe98556e6afa0775b12ff4c98ba40371")] },
-    tail: "cap",
+    tail: "bookkeeping",
   },
   {
     from: "2026-11-24T21:03:37Z", to: "2026-11-24T21:08:03Z",
@@ -1182,14 +1182,14 @@ export const WINDOW_INSTANTS: readonly WindowInstant[] = [
     tip: "ed3360c1a23c730bbe086e2501757aa0c5b7523a",
     settled: { sha: "e0d980313bffa187010e9a97a91083f065cffa85", state: 'green', askedAt: "2026-11-25T00:20:32Z" },
     line: { headSha: "ed3360c1a23c730bbe086e2501757aa0c5b7523a", commits: [commitOf("ed3360c1a23c730bbe086e2501757aa0c5b7523a"), commitOf("d1c16bd8385e30bebb2dfeed0fdd9c1e7a3e3ca0"), commitOf("dd820d8c3bdd6b6f1159030ff3f5b525774cdb7b"), commitOf("6be140f7a2d831b090b98249f6483b2c95ff0078"), commitOf("bfe9bd27d79bba22fe370217c555c5f45aa30e78"), commitOf("e65d6b2636fafb30f3ebf0c338313c8db5e8d95d")] },
-    tail: "cap",
+    tail: "code",
   },
   {
     from: "2026-11-25T00:23:26Z", to: "2026-11-25T00:23:40Z",
     tip: "f26de1cc0beb865f5f8b890b8e3ea347559dd050",
     settled: { sha: "e0d980313bffa187010e9a97a91083f065cffa85", state: 'green', askedAt: "2026-11-25T00:23:26Z" },
     line: { headSha: "f26de1cc0beb865f5f8b890b8e3ea347559dd050", commits: [commitOf("f26de1cc0beb865f5f8b890b8e3ea347559dd050"), commitOf("ed3360c1a23c730bbe086e2501757aa0c5b7523a"), commitOf("d1c16bd8385e30bebb2dfeed0fdd9c1e7a3e3ca0"), commitOf("dd820d8c3bdd6b6f1159030ff3f5b525774cdb7b"), commitOf("6be140f7a2d831b090b98249f6483b2c95ff0078"), commitOf("bfe9bd27d79bba22fe370217c555c5f45aa30e78"), commitOf("e65d6b2636fafb30f3ebf0c338313c8db5e8d95d")] },
-    tail: "cap",
+    tail: "code",
   },
   {
     from: "2026-11-25T00:23:40Z", to: "2026-11-25T00:43:11Z",
@@ -1247,8 +1247,11 @@ export const BOOKKEEPING_TAIL: WindowInstant = instantAt('2026-11-25T01:04:59Z')
 /** The interval after fleetd merged #3709: the merge changes `packages/board/test/`, outside the set. */
 export const CODE_TAIL: WindowInstant = instantAt('2026-11-24T22:52:30Z');
 
-/** An interval whose line holds six commits, one more than `ANCESTOR_ASKS_MAX`. */
-export const CAP_TAIL: WindowInstant = instantAt('2026-11-25T00:20:32Z');
+/** An interval whose line holds six commits, every one inside the set. */
+export const SIX_BOOKKEEPING_TAIL: WindowInstant = instantAt('2026-11-24T20:49:48Z');
+
+/** An interval whose line holds six commits, one of them outside the set. */
+export const SIX_CODE_TAIL: WindowInstant = instantAt('2026-11-25T00:20:32Z');
 
 /** One of the 30 person merge attempts on #3708 that issue #3724 reports. */
 export interface WindowAttempt {

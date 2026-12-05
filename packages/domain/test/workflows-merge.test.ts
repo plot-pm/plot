@@ -620,6 +620,19 @@ describe('mergeAt — the workflow wired to its ports', () => {
       expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: true });
     });
 
+    const sixLine = [TIP2, ...['1', '2', '3', '4', '5'].map((c) => c.repeat(40))];
+
+    it('merges onto a tip past a line of six bookkeeping commits', async () => {
+      const { p } = wired({ line: sixLine });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: true });
+    });
+
+    it('refuses default-branch-unsettled past a line of six with one code commit', async () => {
+      const { p, asked } = wired({ line: sixLine, files: { [sixLine[5]!]: ['docs/plans/p.md', 'packages/a.ts'] } });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
+      expect(asked).toEqual([]);
+    });
+
     it('refuses default-branch-unsettled with no prReview call for a code commit', async () => {
       const { p, asked } = wired({ files: { [TIP2]: ['docs/plans/p.md', 'packages/a.ts'] } });
       expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
