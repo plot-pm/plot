@@ -52,10 +52,17 @@ while [ $# -gt 0 ]; do
     *) usage; exit 2 ;;
   esac
 done
+# THE HEADER LINE CARRIES --why BETWEEN TABS AND ENDS IN A NEWLINE, so a line
+# break or a tab in the reason moves the rest of it, the readings and the plan
+# into the bundle's `content`. It is refused before anything is read.
+[[ "$why" != *[$'\n\t']* ]] || { echo "plot-undeliver: --why holds $(printf %q "${why//[!$'\n\t']/}"); give the reason on one line, without a line break or a tab." >&2; exit 1; }
 
-repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+# Every relative path below -- `--dir` and the three config keys -- resolves
+# against the repository root.
+cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 [ -z "$plan_dir" ] && plan_dir="$(bash "$script_dir/plot-config.sh" get "Plan directory" "docs/plans")"
-case "$plan_dir" in /*) ;; *) plan_dir="$repo_root/$plan_dir" ;; esac
+active_dir="$(bash "$script_dir/plot-config.sh" get "Active index" "$plan_dir/active/")"
+delivered_dir="$(bash "$script_dir/plot-config.sh" get "Delivered index" "$plan_dir/delivered/")"
 
 # The slug is the filename without its date prefix. A slug matching more than
 # one file is refused rather than resolved by date: two plans sharing a slug is
@@ -83,7 +90,12 @@ file="$matches"
 . "$script_dir/plot-state-receipt.sh"
 readings=""
 n=0
-for b in $(bash "$script_dir/plot-plan-meta.sh" "$file" | jq -r '.waves[].branches[] | select(.deferred | not) | .branch' | sort -u); do
+# A FAILED READ IS NOT AN EMPTY PLAN. Inside `for b in $(...)` a failure leaves
+# no trace and sends `n=0`, which the domain decides as Approved; the exit
+# status is read here instead, and a failure writes nothing.
+branches=$(bash "$script_dir/plot-plan-meta.sh" "$file" | jq -r '.waves[].branches[] | select(.deferred | not) | .branch' | sort -u) \
+  || { echo "plot-undeliver: cannot read the branches of $file; nothing is written." >&2; exit 1; }
+for b in $branches; do
   git ls-remote --exit-code --heads origin "$b" >/dev/null 2>&1 && ref=present || { rc=$?; [ "$rc" = 2 ] && ref=absent || ref=unknown; }
   merged=-; closed=-
   if [ "$ref" = absent ]; then
@@ -106,11 +118,8 @@ done
 # then the plan with the reversal applied. It goes to a scratch copy that one
 # `mv` replaces, so a refused plan is the plan that was found.
 tmp="$file.plot-undeliver"
-set +e
-{ printf '%s\t%s\t%s\t%s\n%s' "$on" "$why" "$slug" "$n" "$readings"; cat "$file"; } | node "$bundle" >"$tmp" 2>"$tmp.err"
-rc=$?
-set -e
-err=$(cat "$tmp.err"); rm -f "$tmp.err"
+rc=0
+err=$({ printf '%s\t%s\t%s\t%s\n%s' "$on" "$why" "$slug" "$n" "$readings"; cat "$file"; } | node "$bundle" 2>&1 >"$tmp") || rc=$?
 # Exit 1 is the domain's refusal: the rule that fired, a tab, and its sentence.
 # Exit 2 is this script handing the bundle something unreadable, which no
 # operator can act on -- so it reports as the bug it is.
@@ -119,16 +128,15 @@ if [ "$rc" != 0 ]; then
   echo "plot-undeliver: ${err/$'\t'/: }" >&2
   exit 1
 fi
-head=$(head -n 1 "$tmp")
-decided_state=${head%%$'\t'*}
-decided_record=${head#*$'\t'}
+IFS=$'\t' read -r decided_state decided_record < "$tmp"
 tail -n +2 "$tmp" > "$tmp.2" && mv "$tmp.2" "$tmp"
 
 mv "$tmp" "$file"
 record_state_receipt "$file" "$decided_state"
-# The index follows the state: the delivered entry becomes an active one.
-mkdir -p "$plan_dir/active"
-ln -sfn "../$(basename "$file")" "$plan_dir/active/$slug.md"
-rm -f "$plan_dir/delivered/$slug.md"
+# The index follows the state: the delivered entry becomes an active one, in
+# the directories `Active index` and `Delivered index` name.
+mkdir -p "$active_dir"
+ln -sfn "$(node -e 'console.log(require("path").relative(process.argv[1], process.argv[2]))' "$active_dir" "$file")" "$active_dir/$slug.md"
+rm -f "$delivered_dir/$slug.md"
 echo "plot-undeliver: $slug → $decided_state ($decided_record)"
 echo "  the file is written; the commit is yours."
