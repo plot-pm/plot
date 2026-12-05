@@ -405,6 +405,33 @@ test('`feature` and `feature/x` are both pinned, with no ref clash', () => {
   assert.equal(pinnedSha(repo, 'feature/x'), tipB, 'feature/x is pinned at its own tip');
 });
 
+test('a tag with the branch\'s name does not move the pin off the branch tip', () => {
+  // `git rev-parse <name>` prefers refs/tags/<name> over refs/heads/<name>.
+  // The sweep deletes refs/heads/<name>, so the pin and the restore line must
+  // name that ref's commit, never the tag's. The tag sits on the branch's
+  // first commit, off main, so every other read still sees work to reap.
+  const { tmp, repo } = makeRepo();
+  const branch = 'feature/x';
+  squashedBranch(repo, branch);
+  const tagged = git(repo, 'rev-parse', `refs/heads/${branch}`).trim();
+  git(repo, 'tag', branch, tagged);
+  git(repo, 'checkout', '-q', `refs/heads/${branch}`);
+  fs.writeFileSync(path.join(repo, 'feature-x-second.txt'), 'second\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'second commit on the branch');
+  git(repo, 'update-ref', `refs/heads/${branch}`, 'HEAD');
+  git(repo, 'checkout', '-q', 'main');
+  const tip = git(repo, 'rev-parse', `refs/heads/${branch}`).trim();
+  assert.notEqual(tip, tagged, 'the tag and the branch must name different commits');
+  const bin = stubGh(tmp, { [branch]: [{ mergedAt: '2026-09-01T10:00:00Z', number: 704 }] });
+
+  const out = run(repo, bin, '--yes');
+  assert.ok(!hasBranch(repo, branch), `the branch is deleted:\n${out}`);
+  assert.equal(pinnedSha(repo, branch), tip, 'the pin holds the branch tip, not the tag commit');
+  assert.match(out, new RegExp(`restore: git branch ${branch.replace(/\//g, '\\/')} refs/plot/reaped/${branch}/${tip}`),
+    `the restore line names the branch tip:\n${out}`);
+});
+
 test('the same branch reaped twice at two different tips keeps two pins', () => {
   // A LOG, NOT A SET: a branch recreated and reaped again must not overwrite
   // the first pin — both tips stay recoverable.

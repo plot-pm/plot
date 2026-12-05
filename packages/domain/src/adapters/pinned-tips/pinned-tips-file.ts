@@ -131,8 +131,10 @@ export const pinnedTipsFile = (options: PinnedTipsFileOptions = {}): PinnedTips 
       }
       if (stale.length === 0) return answered([]);
 
+      const named = new Set(kept.map((row) => row.ref));
       const removed: string[] = [];
       for (const row of stale) {
+        if (named.has(row.ref)) continue;
         const del = await runProcess('git', ['update-ref', '-d', row.ref], { cwd: options.cwd });
         if (del.code === 0) removed.push(row.ref);
       }

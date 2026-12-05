@@ -370,14 +370,15 @@ type RunMode =
 const acts = (mode: RunMode): boolean => mode.kind === 'act-recorded' || mode.kind === 'act-scoped';
 
 /**
- * Resolves a branch's tip and pins it before it is deleted.
+ * Resolves a branch's tip from `refs/heads/<branch>`, the ref the delete
+ * removes, and pins it before it is deleted.
  *
  * @returns the restore command for a `deleted` row's `why`; `null` where
  *   either the tip could not be resolved, the ref write failed, or the TSV
  *   append failed — the caller must keep the branch rather than delete it.
  */
 const pinTip = async (ctx: Context, branch: string): Promise<string | null> => {
-  const resolved = await ctx.refs.resolve(branch);
+  const resolved = await ctx.refs.resolve(`refs/heads/${branch}`);
   if (!resolved.ok) return null;
   const pinned = await ctx.pinnedTips.pin(branch, resolved.value);
   if (!pinned.ok) return null;

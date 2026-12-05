@@ -34,8 +34,9 @@ export interface PinnedTips {
    * Deletes every pinned ref whose row is older than `maxAgeMs`, and removes
    * those rows.
    *
-   * A ref with no row is never touched — unknown age keeps it. A row whose
-   * ref is already gone just has its row removed.
+   * A ref with no row is never touched — unknown age keeps it. A ref that a
+   * younger row also names is kept, and only the old row is removed. A row
+   * whose ref is already gone just has its row removed.
    *
    * @param maxAgeMs - how old a row must be to prune; the plan's number is
    *   30 days.
