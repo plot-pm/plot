@@ -16,6 +16,11 @@ describe('releasePlanOwnership', () => {
     expect(releasePlanOwnership('  ', reader)).toBe('unknown');
   });
 
+  it('compares the handles alone for a reader with no People directory', () => {
+    expect(releasePlanOwnership('me', { hostUser: 'me' })).toBe('mine');
+    expect(releasePlanOwnership('them', { hostUser: 'me' })).toBe('theirs');
+  });
+
   it('reads every Owner as unknown for a reader with no comparable login', () => {
     expect(releasePlanOwnership('me', { hostUser: 'me@example.com' })).toBe('unknown');
   });
