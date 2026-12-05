@@ -126,6 +126,7 @@ export const sectionSummariesOf = (r: SectionSummaryReadings): Record<SummarySec
     whole: whole.items,
     agents: { total: r.fleet.agents?.length ?? 0, kept: r.mappingInput.agents.length },
     tickets: { before: r.tickets?.before ?? issues.length, after: issues.length },
+    releasePlans: { before: shown.releasePlanTotal, after: shown.releasePlanCount },
   });
   const scope = { kind: r.scope?.kind ?? 'release', sprints: (r.scope?.sprints ?? []).map((s) => s.title || s.slug) };
   const health = machineHealth(r.fleet.machine, hostAnswer(r.fleet));

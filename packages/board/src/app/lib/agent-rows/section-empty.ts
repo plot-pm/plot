@@ -26,7 +26,15 @@ export interface EmptyScope {
 
 /** The input of one section, discriminated by `section`. */
 export type SectionEmptyInput =
-  | { section: 'release-delivery'; count: number; scope: EmptyScope }
+  | {
+    section: 'release-delivery';
+    count: number;
+    scope: EmptyScope;
+    /** The «Mine» mode; absent reads as `off`. */
+    mine?: DeliveryMine;
+    /** The plans Mine hides from the section; absent reads as 0. */
+    hidden?: number;
+  }
   | {
     section: 'you';
     count: number;
@@ -94,7 +102,10 @@ export const sectionEmptyKind = (input: SectionEmptyInput): SectionEmpty | null 
   switch (input.section) {
     case 'release-delivery':
       return input.count > 0 ? null
-        : { kind: 'clear', sentence: scoped('No approved plan belongs to a release or sprint yet', input.scope), note: null, hidden: null };
+        : {
+          kind: 'clear', sentence: scoped('No approved plan belongs to a release or sprint yet', input.scope), note: null,
+          hidden: hiddenOf(input.mine ?? 'off', input.hidden ?? 0),
+        };
     case 'you': {
       if (input.count > 0) return null;
       const hidden = hiddenOf(input.mine, input.hidden);
@@ -184,7 +195,7 @@ export const deliveryEmpties = (
   const count = (key: DeliverySection): number => view.sections.find((s) => s.key === key)?.count ?? 0;
   const { hidden, scope, mine } = context;
   return {
-    'release-delivery': sectionEmptyKind({ section: 'release-delivery', count: view.releasePlanCount, scope }),
+    'release-delivery': sectionEmptyKind({ section: 'release-delivery', count: view.releasePlanCount, scope, mine, hidden: hidden['release-delivery'] }),
     you: sectionEmptyKind({
       section: 'you', count: count('you'), unread: unread('item'), issueAnswer: context.issueAnswer, issueNote: context.issueNote,
       scope, mine, hidden: hidden.you,

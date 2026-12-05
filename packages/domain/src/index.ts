@@ -163,6 +163,7 @@ export * from './rules/slice-pr.js';
 export * from './rules/ownership.js';
 export * from './rules/sprint-ownership.js';
 export * from './rules/mine-mode.js';
+export * from './rules/release-plan-shown.js';
 export * from './rules/waiting-tickets.js';
 export * from './rules/handed-to.js';
 export * from './rules/question-escalation.js';

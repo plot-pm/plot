@@ -50,6 +50,10 @@ import {
   TICKETS_ANCHOR,
   agentPills,
   type StatusPill,
+  releasePlanCounts,
+  releasePlanShown,
+  type MineCounts,
+  type MineMode,
 } from '@plot-pm/domain';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { AgentRow, Card, DispatchInfo, DraftPlan, FleetSprint, IssueAnswer, IssueRow, Slice } from '../../../contract/schema.js';
@@ -749,6 +753,10 @@ export interface DeliveryView {
   releaseBlocks: ReleaseBlockView[];
   /** The distinct plans the section lists, a plan under two sprint groups counted once. */
   releasePlanCount: number;
+  /** The distinct plans the section's blocks hold before «Mine» filters them. */
+  releasePlanTotal: number;
+  /** The plans of `releasePlanTotal` by ownership, as `releasePlanCounts` answers for the reader. */
+  releaseMine: MineCounts;
   /** The section's header line, which stays when the section folds. */
   releaseHeader: ReleaseHeaderView;
   /** Every payload row the plan rows hold, for the section's pace mark. */
@@ -1180,24 +1188,38 @@ export const deliveryView = (
   const sprintGroups = sprintDeliveryGroups(scopeFacts, approved);
   const sectionTitle = sprintDeliveryTitle(scopeFacts);
   for (const section of sections) if (section.key === 'release-delivery') section.label = sectionTitle;
-  const sprintBlocks = sprintGroups.map((g): ReleaseBlockView => {
-    const plans = g.plans.map(planRow);
+  const releaseMode: MineMode = mapping.input.mine === 'strict' ? 'mine' : mapping.input.mine === 'mine' ? 'mine-and-unknown' : 'all';
+  const reader = mapping.reader ?? {};
+  // Plan slug → its Owner, for every plan a scope's blocks hold before «Mine» filters them.
+  const sprintOwners = new Map<string, string>();
+  const releaseOwners = new Map<string, string>();
+  const shownRows = (rows: readonly PlanRowView[], owners: Map<string, string>): PlanRowView[] => {
+    for (const row of rows) owners.set(row.plan, row.owner);
+    return rows.filter((row) => releasePlanShown(row.owner, reader, releaseMode));
+  };
+  const sprintBlocks = sprintGroups.flatMap((g): ReleaseBlockView[] => {
+    const all = g.plans.map(planRow);
+    const plans = shownRows(all, sprintOwners);
+    if (all.length > 0 && plans.length === 0) return [];
     const strip = stripStateCounts(plans);
     const header = sprintGroupHeader(g.name, sprintGroups.length > 1, headerText(headerCounts(plans), '', strip));
-    return { release: '', sprint: g.sprint, name: sprintGroups.length > 1 ? g.name : '', header, counts: headerCountParts(headerCounts(plans), strip), plans, cards: [] };
+    return [{ release: '', sprint: g.sprint, name: sprintGroups.length > 1 ? g.name : '', header, counts: headerCountParts(headerCounts(plans), strip), plans, cards: [] }];
   });
-  const releaseScoped = releaseBlocks(sprints.map((sp) => ({ release: sp.release, members: sp.members.map((m) => m.slug) })), approved).map((b): ReleaseBlockView => {
-    const plans = b.plans.filter((p) => approved.includes(p)).map(planRow);
+  const releaseScoped = releaseBlocks(sprints.map((sp) => ({ release: sp.release, members: sp.members.map((m) => m.slug) })), approved).flatMap((b): ReleaseBlockView[] => {
+    const all = b.plans.filter((p) => approved.includes(p)).map(planRow);
+    const plans = shownRows(all, releaseOwners);
+    if (all.length > 0 && plans.length === 0) return [];
     const strip = stripStateCounts(plans);
     const target = mapping.releases.targets.find((t) => t.release === b.release);
     const tickets = mapping.releases.tickets;
     const wording = target === undefined || tickets === null ? null : releaseTicketWording(tickets, target.release, target.started);
     const header = headerText(headerCounts(plans), b.release, strip);
     const cards = releasePersonCards(sprints.map((sp) => ({ slug: sp.slug, title: sp.title ?? '', release: sp.release ?? '', ownerHandle: sp.ownerHandle ?? '', members: sp.members ?? [] })), b.release, mapping.directory ?? {}, slicesByPlan, mapping.wholeReadings, mapping.input);
-    return { release: b.release, sprint: '', name: '', plans, counts: headerCountParts(headerCounts(plans), strip), header: wording === null ? header : `${header} · ${wording}`, cards };
+    return [{ release: b.release, sprint: '', name: '', plans, counts: headerCountParts(headerCounts(plans), strip), header: wording === null ? header : `${header} · ${wording}`, cards }];
   });
   const blocks = scope.kind === 'my-sprint' ? sprintBlocks : releaseScoped;
   const releasePlanCount = new Set(blocks.flatMap((b) => b.plans.map((p) => p.plan))).size;
+  const owners = scope.kind === 'my-sprint' ? sprintOwners : releaseOwners;
   const head = releaseDeliveryHeader(sectionTitle, blocks.map((b) => ({ scope: b.sprint || b.release, rows: b.plans })));
   const releaseHeader: ReleaseHeaderView = {
     scope: head.scope,
@@ -1208,7 +1230,10 @@ export const deliveryView = (
   };
   const releaseRows = blocks.flatMap((b) => b.plans.flatMap((p) => Object.values(p.itemIds).flatMap((id) => mapping.rowsByItem[id] ?? [])));
 
-  return { sections, notPlaced, releaseBlocks: blocks, releasePlanCount, releaseHeader, releaseRows, delivered, releaseCarried: { approved, slicesByPlan } };
+  return {
+    sections, notPlaced, releaseBlocks: blocks, releasePlanCount, releasePlanTotal: owners.size, releaseMine: releasePlanCounts(owners, reader),
+    releaseHeader, releaseRows, delivered, releaseCarried: { approved, slicesByPlan },
+  };
 };
 
 /** The Delivery scope as the section reads it: its kind and the sprints in scope. */
@@ -1354,6 +1379,8 @@ export interface SectionHiddenInput {
   agents: { total: number; kept: number };
   /** The tickets `ticketsForReader` takes and the tickets it returns. */
   tickets: { before: number; after: number };
+  /** The Release delivery plans before and after «Mine»: `releasePlanTotal` and `releasePlanCount` of the shown view. Absent reads as none hidden. */
+  releasePlans?: { before: number; after: number };
 }
 
 /** How many subjects Mine hides from each section that Mine narrows. */
@@ -1362,6 +1389,7 @@ export interface SectionHiddenCounts {
   'work-items': number;
   fleet: number;
   tickets: number;
+  'release-delivery': number;
 }
 
 /**
@@ -1369,7 +1397,8 @@ export interface SectionHiddenCounts {
  *
  * For You and Work items, the count is the items the whole placement puts in
  * the section and the shown placement does not. For Fleet, it is the agents
- * Mine drops; for Tickets, the tickets Mine drops. `fleet.waiting.hidden`, the
+ * Mine drops; for Tickets, the tickets Mine drops; for Release delivery, the
+ * plans its blocks hold before Mine less the plans they hold after. `fleet.waiting.hidden`, the
  * tickets *show all* reveals, is not an input.
  *
  * @param input - the placements and the counts before and after Mine.
@@ -1385,5 +1414,6 @@ export const sectionHiddenCounts = (input: SectionHiddenInput): SectionHiddenCou
     'work-items': items('work-items'),
     fleet: Math.max(0, input.agents.total - input.agents.kept),
     tickets: Math.max(0, input.tickets.before - input.tickets.after),
+    'release-delivery': Math.max(0, (input.releasePlans?.before ?? 0) - (input.releasePlans?.after ?? 0)),
   };
 };
