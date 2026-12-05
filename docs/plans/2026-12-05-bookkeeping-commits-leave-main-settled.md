@@ -94,7 +94,7 @@ Part 2 does not ignore the bundle paths. A bundle push follows its merge within 
 
 ### Run-less heads
 
-- `bug/a-run-less-bookkeeping-commit-names-no-culprit` — the revert arm skips a Plot-data candidate with no CI run as it skips a cancelled one, and the default-branch refresh warns about an unmatched check only where the head has a run <!-- tests: packages/fleet/test/unit/revert-start.test.ts: a red episode whose candidates are a run-less record commit and a red PR merge names the PR, where it answers exhausted before the fix; packages/fleet/test/unit/default-branch-refresh.test.ts: a head with no run writes no "matched no run" warning; a head with a run of another workflow still warns -->
+- `bug/a-run-less-bookkeeping-commit-names-no-culprit` — the revert arm skips a Plot-data candidate with no CI run as it skips a cancelled one, and the default-branch refresh warns about an unmatched check only where the head has a run <!-- tests: packages/fleet/test/unit/revert-start.test.ts: a red episode whose candidates are a run-less record commit and a red PR merge names the PR, where it answers exhausted before the fix; packages/fleet/test/unit/default-branch-refresh.test.ts: a head with no run writes no "matched no run" warning; a head with a run of another workflow still warns --> → #3936
 
 ### CI skip
 
