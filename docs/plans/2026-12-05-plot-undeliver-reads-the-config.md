@@ -59,7 +59,7 @@ None.
 
 ### Scan test
 
-- `bug/the-deliver-scan-test-sees-the-scan-run` — `test/reconcile/deliver-two-format-scan.test.mjs` asserts the scan's exit code and its `attention=0` summary line <!-- tests: the three deliver tests fail when plot-reconcile-scan.sh is replaced by a script that exits 1; they pass on main's scan -->
+- `bug/the-deliver-scan-test-sees-the-scan-run` — `test/reconcile/deliver-two-format-scan.test.mjs` asserts the scan's exit code and its `attention=0` summary line <!-- tests: the three deliver tests fail when plot-reconcile-scan.sh is replaced by a script that exits 1; they pass on main's scan --> → #3938
 
 ## Notes
 
