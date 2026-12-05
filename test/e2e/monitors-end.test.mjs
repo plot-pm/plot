@@ -209,6 +209,7 @@ test('signalOwn and signalRecorded refuse a pid that was reused — raw process.
   // other tests in this file use — it exercises the same helper they call.
   const impostor = execFileSync('sh', ['-c', 'sleep 120 >/dev/null 2>&1 & echo $!'], { encoding: 'utf8' }).trim();
   const pid = Number(impostor);
+  let box;
   try {
     record(pid, Date.now() - 20_000);
     // The old code at this site was `process.kill(run.subject, 'SIGKILL')` —
@@ -217,7 +218,8 @@ test('signalOwn and signalRecorded refuse a pid that was reused — raw process.
     assert.equal(sentByPid, false, 'signalOwn must not signal a pid whose start time disagrees with its stamp');
     assert.ok(alive(pid), 'the impostor must still be alive after signalOwn refused it');
 
-    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-monitors-end-')), 'subject.pid');
+    box = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-monitors-end-'));
+    const pidFile = path.join(box, 'subject.pid');
     fs.writeFileSync(pidFile, impostor);
     const past = new Date(Date.now() - 20_000);
     fs.utimesSync(pidFile, past, past);
@@ -228,7 +230,11 @@ test('signalOwn and signalRecorded refuse a pid that was reused — raw process.
     assert.ok(alive(pid), 'the impostor must still be alive after signalRecorded refused it');
   } finally {
     execFileSync('kill', ['-9', impostor]);
+    // By the exact name `mkdtempSync` returned: `test:e2e` runs in the real
+    // TMPDIR, so no `owned-run.sh` reports what this leaves.
+    if (box !== undefined) fs.rmSync(box, { recursive: true, force: true });
   }
+  assert.equal(box !== undefined && fs.existsSync(box), false, `the test left ${box} in TMPDIR`);
 });
 
 test('a dispatched desk runs no AgentMonitor while its agent lives', () => {
