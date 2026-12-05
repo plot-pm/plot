@@ -492,3 +492,75 @@ export const unpinnedMergeRefusal = (scriptDir: string, program: MergeProgram): 
     '',
   ].join('\n');
 
+
+/** What the controller gate's entry has read of git so far. */
+export type ControllerGateWhere =
+  | null
+  | 'threw'
+  | {
+      /** Whether the repository root was read. */
+      readonly rootOk: boolean;
+      /** Whether the working directory is a linked worktree. */
+      readonly linked: boolean;
+      /** Whether the repository root holds a managed-process marker. */
+      readonly rootHoldsMarker: boolean;
+    };
+
+/** The facts {@link controllerGateArm} chooses from. */
+export interface ControllerGateReadings {
+  /** Whether the command passes the prefilter, {@link mayRunController}. */
+  readonly named: boolean;
+  /** Whether the command runs a controller-owned action or an unpinned merge. */
+  readonly guarded: boolean;
+  /** Whether `PLOT_UNATTENDED` is `1`. */
+  readonly unattended: boolean;
+  /** Whether the working directory or a directory above it holds a managed-process marker. */
+  readonly underDesk: boolean;
+  /** `null` before git is read, `'threw'` where the read threw, else the reading. */
+  readonly where: ControllerGateWhere;
+  /** `'declined'` once the CI-suite check ran and did not refuse. */
+  readonly suite: 'unasked' | 'declined';
+}
+
+/**
+ * The next step of the controller gate's entry after its HTTP-final refusals.
+ *
+ * - `allow`: allow the call.
+ * - `read-git`: read the repository root and whether it is linked, then ask again.
+ * - `refuse-unread`: the git read threw for a guarded call; refuse.
+ * - `unverified-unread`: the git read threw for any other call; allow and say so.
+ * - `ci-suite`: run the CI-suite refusal; where it does not refuse, ask again with `suite: 'declined'`.
+ * - `unverified-no-git`: no repository root for a named call; allow and say so.
+ * - `worker-own-call`: a named call in a linked worktree; allow.
+ * - `controller-check`: a named call in the main checkout; check the receipt and the merge pin.
+ */
+export type ControllerGateArm =
+  | 'allow'
+  | 'read-git'
+  | 'refuse-unread'
+  | 'unverified-unread'
+  | 'ci-suite'
+  | 'unverified-no-git'
+  | 'worker-own-call'
+  | 'controller-check';
+
+/**
+ * Chooses the controller gate's next arm from what its entry has read.
+ *
+ * An unattended call under a desk, in a linked worktree whose root holds a
+ * marker, answers `ci-suite` while `suite` is `'unasked'`, and the later arms
+ * once it is `'declined'`.
+ *
+ * @param readings - the facts read so far.
+ * @returns the arm to run next.
+ */
+export const controllerGateArm = (readings: ControllerGateReadings): ControllerGateArm => {
+  const atDesk = readings.unattended && readings.underDesk;
+  const { where } = readings;
+  if (where === null) return !readings.named && !atDesk ? 'allow' : 'read-git';
+  if (where === 'threw') return readings.named && readings.guarded ? 'refuse-unread' : 'unverified-unread';
+  if (readings.suite === 'unasked' && atDesk && where.rootOk && where.linked && where.rootHoldsMarker) return 'ci-suite';
+  if (!readings.named) return 'allow';
+  if (!where.rootOk) return 'unverified-no-git';
+  return where.linked ? 'worker-own-call' : 'controller-check';
+};
