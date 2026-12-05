@@ -8,6 +8,7 @@
 - **Type:** infra
 - **Review:** pr
 - **Impl:** own branches
+- **Rounds:** 1
 
 ## Changelog
 
@@ -41,7 +42,7 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 | esbuild `target` in `packages/board/build.mjs` (74 sites) and `packages/fleet/build.mjs` (1) | `'node20'` | **no** — every shipped bundle is emitted for Node 20 |
 | `plot-dispatch.sh:2086` refusal text | "needs node 20 or newer" | **no** — the adopter's stated floor |
 | `skills/plot/units/com.plot-pm.fleetd.plist`, `plot-fleetd.service` | `__NODE__` "absolute path to node 24" | **no** — comment only |
-| `release.yml:78` comment, `scripts/check-changeset-packages.sh:34`, `plot-dispatch.sh:2036`, `fleet-size.ts:17` | say "Node 24" | **no** — comments; the `release.yml` one claims Node 24 bundles an older npm while the job runs 26: unchecked whether 26's npm meets trusted publishing's 11.5.1 |
+| `release.yml:78` comment, `scripts/check-changeset-packages.sh:34`, `plot-dispatch.sh:2036`, `fleet-size.ts:17` | say "Node 24" | **no** — comments; the `release.yml` one claims Node 24 bundles an older npm while the job runs 26: Node 26.13.0 ships npm 11.20.0, above trusted publishing's 11.5.1 (measured), so the comment is stale; whether the step it explains can go is for the slice to check |
 | `tsconfig` `target`/`lib` in the three packages | `ES2022` | no — optional, see Not done |
 | `domain/src/rules/node-pin.ts` | exact major from `.nvmrc` | yes, and it refuses this machine's default Node 24.23 (observed: a shell that has not run `nvm use` runs the wrong major; a guess that the board and fleet helpers then refuse) |
 | `docs/releases/v2.9.0-checklist.md`, `docs/release-2.16.0-test-list.md` | "Node 24 — pnpm crashes on 26", "node >= 20" | history; left as written |
@@ -52,7 +53,7 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 
 ### Approach
 
-**One plan, ten slices, no sprint file.** The slices are one goal and share a gate, so they live in one plan. A sprint needs a week, an owner and a release, and a sprint file is created through `/plot-sprint`; `[question-shape]` asks whether Max wants this inside a sprint.
+**One plan, eleven slices, no sprint file.** The slices are one goal and share a gate, so they live in one plan. A sprint needs a week, an owner and a release, and a sprint file is created through `/plot-sprint`; `[question-shape]` asks whether Max wants this inside a sprint.
 
 **Rename, do not retype (default).** A converted file is `git mv x.mjs x.mts` in its own commit with no content change except the import specifiers and shebangs that must follow (`'./helpers.mjs'` → `'./helpers.mts'`), so `git log --follow` and `blame` survive and `git rebase` of an in-flight branch sees a rename. The renamed files are *not* typechecked; they run. A later, separate plan can type them with a ratchet. **`.mts`, not `.ts`**, because the root `package.json` has no `"type"` and `.test.mjs` was always ESM: `.mts` is the one-to-one analogue, it cannot be mis-read as CommonJS, and the board's and domain's `vitest` globs (`**/*.test.ts`) cannot pick a `node:test` file up by accident (`[question-extension]`).
 
@@ -65,7 +66,7 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 
 **Gate first.** `scripts/check-js-allowlist.sh` refuses a *new* tracked `.js`, `.mjs` or `.cjs` against the merge base, except under `skills/plot/scripts/board/` and the E2/Q5 files. Like `check-shell-lines.sh` it stores no number, so it needs no ratchet file to keep honest, and it stops the fleet adding JavaScript while the renames land.
 
-**Two shapes for the 9 shipped scripts, `[question-adopter-floor]`.** `plot-detached-run.mjs`, `plot-quiet-stretch.mjs`, `plot-github-app.mjs`, `plot-commit-status.mjs`, `plot-bitbucket-commit-status.mjs`, `plot-merger-token.mjs`, `plot-push-lock.mjs`, `plot-push-writer-app.mjs` and `plot-review-writer.mjs` are run as `node "$here/plot-x.mjs"` by shell scripts, and named by TS adapters, `scripts/check-host-https-callers.sh` and the scripts README, on the adopter's Node. (A) rename in place to `.mts`: every caller changes and the adopter needs Node 22.18 or newer. (B) move each to TypeScript source under `packages/*/src/entries` and build it with the others: the shipped file stays a generated `.mjs`, the floor does not move, and it matches the repo's target of "a script is a launcher, a command is a JS entry point". B adds 9 outputs to the 89 (`build.mjs`, `.gitattributes`, `check-bundle-attributes.sh`, `check-launcher-bundles.sh`). **Recommended: B**, and a guess that it is cheaper than A once the callers are counted.
+**Two shapes for the 9 shipped scripts, `[question-adopter-floor]`.** `plot-detached-run.mjs`, `plot-quiet-stretch.mjs`, `plot-github-app.mjs`, `plot-commit-status.mjs`, `plot-bitbucket-commit-status.mjs`, `plot-merger-token.mjs`, `plot-push-lock.mjs`, `plot-push-writer-app.mjs` and `plot-review-writer.mjs` are run as `node "$here/plot-x.mjs"` by shell scripts, and named by TS adapters, `scripts/check-host-https-callers.sh` and the scripts README, on the adopter's Node. (A) rename in place to `.mts`: every caller changes and the adopter needs Node 22.18 or newer. (B) move each to TypeScript source under `packages/*/src/entries` and build it with the others: the shipped file stays a generated `.mjs`, the floor does not move, and it matches the repo's target of "a script is a launcher, a command is a JS entry point". B adds 9 outputs to the 89 (`build.mjs`, `.gitattributes`, `check-bundle-attributes.sh`, `check-launcher-bundles.sh`). **The scripts have no npm dependency** (measured: they import `node:` modules and, four of them, `./plot-github-app.mjs`), so A is small: 9 renames, 4 import specifiers, 3 shell callers, the adapters and gates that name them. B is only the answer if the floor must not move. **So the choice follows `[question-adopter-floor]` and nothing else: floor kept → B; floor raised to a Node that strips types → A.** An earlier draft of this plan recommended B as cheaper; the count above says it is not.
 
 **The adopter floor is a guess.** The plugin is installed by copying a directory under `~/.claude/plugins/cache/…`, not by `npm install`, so `engines` very likely binds nothing there (guess, unverified). The only stated floor is `plot-dispatch.sh:2086`, "node 20 or newer". Raising the bundle `target` to `node26` changes what esbuild may emit and so changes the floor an adopter on Node 20 or 22 would meet; whether to take that on is not the repository's to decide (`[question-adopter-floor]`). Node does not strip types under `node_modules`, so an `npm install` of `@plot-pm/board` (`bin: dist/board-server.mjs`, generated JavaScript) is unaffected.
 
@@ -82,6 +83,7 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 ### Open Questions
 
 - [ ] `[question-adopter-floor]` Q1 — Does Plot's floor for an adopter's Node move to 26 (bundle `target: 'node26'`, `plot-dispatch.sh` text), stay at 20, or move to the lowest Node that strips types (22.18)? Decides `infra/bundles-target-node-26` and shape A or B for the 9 shipped scripts. Moving it is a breaking change for an adopter on Node 20 or 22; a major version, by CLAUDE.md's semver rule, is the likely level. Proposal: keep the floor, ship B, and change only the comments.
+- [ ] `[question-machine]` — "Node 26 everywhere" includes the operator machines, and this one (mac-zrh) runs Node 24.23 by default; `node-pin.ts` refuses a different major than `.nvmrc`. Setting `nvm alias default 26` is outside the repository. Does it belong to this goal, and who does it?
 - [ ] `[question-typed-or-renamed]` Q2 — Is "all JS to TS" satisfied by renamed, strippable, untyped files (about 317 renames), or must the files typecheck under `strict` (about 7,900 errors measured)? Proposal: renamed now, typing as a later plan with a ratchet.
 - [ ] `[question-timing]` Q3 — May the 230 contract-test renames land while the fleet runs, or only after 2.42.0 is cut / with the fleet stopped? Proposal: after the sprint's release.
 - [ ] `[question-specifiers]` Q4 — Is running TypeScript *source* by `node` (which needs the 2,036-file `.js`→`.ts` specifier rewrite) in or out of this goal? Proposal: out; the request names JavaScript.
@@ -129,11 +131,21 @@ Verified on `origin/main` at `cc3765745` on 2026-12-05, with Node 26.13.0 (`nvm 
 
 ## Notes
 
-**Verdict (before the challenge round): achievable with exclusions.** Every hand-written JavaScript file converts except E2 and, unless Q5 is yes, one mod helper; the 89 bundles are not source. "Everything on 26" is a three-line change in the repository (the bundle target, one refusal text, comments) plus a decision that is not the repository's (Q1).
+**Verdict after the challenge round: achievable with exclusions.** 315 of the 317 hand-written files convert (18 + 43 + 11 + 234 + 9); the two that do not are E2 and, unless Q5 is yes, the mod helper. The 89 bundles are not source. "Everything on 26" is, inside the repository, one bundle-target constant at 75 sites, one refusal text and some comments; what is not the repository's to decide is the adopter's floor (Q1) and the operator machines (`[question-machine]`). **Not achievable as stated:** "all JS to TS" as *typed* TypeScript (about 7,900 strict errors), and "run directly in node" for the TypeScript *source* (2,036 files with `.js` specifiers). Both are out of scope here and named so.
+
+**The challenge round, 2026-12-05 — read this before trusting `Rounds: 1`.** No person was interviewed: this run had no one to ask, and `challenge-the-plan` refuses to answer its own questions unattended. So the round is an agent's attack on the plan with experiments, and it carries no one's answers. What it tested:
+
+- *Does every hand-written file survive stripping?* `module.stripTypeScriptTypes` over all 317 files: 317 parse, 0 fail, 0 change the text. A rename cannot be refused by the parser.
+- *Does a renamed file run?* A copy of two contract tests renamed `.test.mts` ran under `node --test` on 26.13.0: 18 of 18 pass. A copy of `scripts/check-state-inventory.mjs` renamed `.mts` runs. Not tested: the board and fleet tests, the e2e suite, Node 22/24.
+- *Is shape B really needed for the 9 shipped scripts?* No: no npm dependency, one internal import (4 importers). This reversed the plan's earlier recommendation.
+- *Is the Node 26 audit complete?* It found one stale claim (the npm comment) and the operator-machine gap. It did not search adopters' machines or Jenkins/other CI.
+- *What the rename costs in references:* 86 test files cite a `.test.mjs` name, 75 import a sibling `.mjs` that must be respelled, 25 inspect their own path (`argv[1]`, `import.meta.filename`). Those are the sweep's targets.
+
+**Blockers, named:** (1) the adopter floor, Q1, which the repository cannot answer; (2) typed versus renamed, Q2; (3) the rename collides with a live fleet until 2.42.0 (Q3); (4) E2 and Q5 stay JavaScript; (5) the e2e slice cannot be verified before a push. **Questions an interview would have asked Max, unanswered:** the nine `[question-…]` items above; none was decided here.
 
 **Slices run in this order and may run in parallel as shown.** Guard first (nothing else is safe until new JavaScript is refused). Runtime is independent of the renames. The three "no shared files" renames touch disjoint paths and may run together; the contract-test enabler must merge before either contract rename; the two contract renames are independent of each other; `drop-mjs-glob` closes them; the shipped scripts come after the tests that exercise them so each file is edited once.
 
-**Effort, all guesses:** guard 0.5 day; runtime 0.5 day; tooling 1 day; package tests 1 day; e2e 0.5 day; enabler 1 day; the two contract renames 0.5 day each as a scripted `git mv` plus reference sweep; close 0.25 day; shipped scripts 3–4 days (shape B) and the one slice with real risk; docs 0.5 day. About 9–11 working days of one agent, about 4 days elapsed with the parallel slices.
+**Effort, all guesses:** guard 0.5 day; runtime 0.5 day; tooling 1 day; package tests 1 day; e2e 0.5 day; enabler 1 day; the two contract renames 0.5 day each as a scripted `git mv` plus reference sweep; close 0.25 day; shipped scripts 1–2 days (shape A) or 3–4 days (shape B), and the one slice with real risk; docs 0.5 day. About 7–11 working days of one agent, about 4 days elapsed with the parallel slices.
 
 **Risk and rollback per slice.** All renames revert with `git revert` of one PR, and `main` rebuilds the bundles. Guard: a false positive blocks every PR, so its test includes the E1 directory; rollback is deleting the CI step. Runtime: a lowered syntax target cannot be undone for an adopter who already updated, only by a new release. Enabler: a glob that matches nothing makes a suite pass vacuously, so its check counts executed tests before and after (230 plus helpers). Renames: a test that asserts a script's own file name, a path in an error message or `process.argv[1]` fails after the rename and is the most likely breakage; the sweep greps for `\.mjs` inside the renamed files. Shipped scripts: an adopter's shell calls a path that no longer exists, so the old path keeps working until a release has shipped the new one (shape B keeps the path).
 
