@@ -1800,15 +1800,12 @@ describe('a desk continued twice, once per NEEDS_PERSON_ENDINGS reason — #2107
   });
 });
 
-// #2475 finding 3 — `continueTarget`'s `write` outcome fires when no manifest
-// names the desk at all, so the continuation writes a brand-new one. That
-// manifest used to carry no `sliceRuns`, so every later read of it saw `0` —
-// a write-path continuation never counted against `Slice max runs`, no matter
-// how many times it ran. `writeDeskManifest` now seeds `sliceRuns: 1` (this
-// continuation counts as run 1), so a *second* write-path continuation on the
-// same branch, with a low enough `Slice max runs`, must see run 1 already
-// recorded and refuse.
-describe('a write-path continuation seeds sliceRuns, counted by the next continue — #2475', () => {
+// #2512 — `continueTarget`'s `write` outcome fires when no manifest names the
+// desk, so the continuation writes a new one. The loop raises `sliceRuns`
+// before every run it starts, so the write leaves the count absent. A
+// `Worker command` of `true` never raises it, so the next continuation on the
+// same desk reads 0 and a `Slice max runs` of 1 does not refuse it.
+describe('a write-path continuation leaves sliceRuns absent for the loop to count — #2512', () => {
   const writeEnding = (wt: string, reason: string): void => {
     fs.writeFileSync(
       path.join(wt, ENDING_FILENAME),
@@ -1830,7 +1827,7 @@ describe('a write-path continuation seeds sliceRuns, counted by the next continu
     answer: 'the composed answer',
   });
 
-  it('refuses the second of two write-path continuations once Slice max runs is reached', async () => {
+  it('starts the next continuation on a write-path desk whose command never raised the count', async () => {
     const wt = worktree();
     dirs.push(wt);
     writeEnding(wt, 'blocked');
@@ -1845,15 +1842,17 @@ describe('a write-path continuation seeds sliceRuns, counted by the next continu
     spawned.add(wt);
     await settle(wt);
 
-    // The loop ended without removing the manifest this time — exactly the
-    // case `sliceRunsFromManifest` must now carry forward: the SAME manifest,
-    // seeded with run 1, must be what the second continue reads.
+    const written = fs.readdirSync(manifestDir).filter((f) => f.endsWith('.json'));
+    assert.equal(written.length, 1);
+    const manifest = JSON.parse(fs.readFileSync(path.join(manifestDir, written[0] ?? ''), 'utf8'));
+    assert.equal('sliceRuns' in manifest, false, 'the write leaves the count for the loop to raise');
+
+    // The manifest stays and names the desk, so the next continue takes the stamp path.
     writeEnding(wt, 'blocked');
     writeMarker(wt);
 
     const second = await continueOnDesk(input(wt, manifestDir, { 'Slice max runs': '1' }));
-    assert.equal(second.kind, 'refused', 'run 1 was already seeded by the first write; a limit of 1 must refuse the second');
-    assert.equal(second.kind === 'refused' ? second.reason : '', 'run-limit');
+    assert.equal(second.kind, 'started', 'no run raised the count, so a limit of 1 does not refuse');
   });
 
   it('control: a write-path continuation starts when Slice max runs has not yet been reached', async () => {

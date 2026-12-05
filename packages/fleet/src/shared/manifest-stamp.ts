@@ -411,19 +411,12 @@ export interface DeskManifestFields {
    */
   resumeId: string;
   /**
-   * The runs already started on `branch`, counting the continuation this
-   * write is for as the first of them.
-   *
-   * A `write`-path continuation has no previous manifest to carry a
-   * `sliceRuns` count forward from — the whole reason this write happens is
-   * that none names the desk yet. Seeding `1` here, rather than leaving the
-   * field absent (which `sliceRunsOf`/`sliceRunsFromManifest` both read as
-   * `0`), is what lets `Slice max runs` see this continuation as a real run:
-   * the loop's own `raiseSliceRuns` increments whatever it finds on the next
-   * run it starts, so a manifest written with no count would let every
-   * `write`-path continuation look like run zero forever.
+   * The runs already started on `branch`. Absent writes no `sliceRuns` record,
+   * which `sliceRunsOf` and `sliceRunsFromManifest` read as `0`. The loop
+   * counts every run it starts through `raiseSliceRuns`, so a continuation's
+   * write leaves the count absent.
    */
-  sliceRuns: number;
+  sliceRuns?: number;
   /**
    * The slice's base branch without `origin/`, such as `sprint/<slug>`;
    * absent or `''` writes no `base` field, which reads as the default branch.
@@ -472,7 +465,7 @@ export const writeDeskManifest = (dir: string, fields: DeskManifestFields): stri
     pid: '',
     attempts: 0,
     startedAt: new Date().toISOString(),
-    sliceRuns: { branch: fields.branch, runs: fields.sliceRuns },
+    ...(fields.sliceRuns !== undefined ? { sliceRuns: { branch: fields.branch, runs: fields.sliceRuns } } : {}),
     ...(fields.base !== undefined && fields.base !== '' ? { base: fields.base } : {}),
   };
   try {

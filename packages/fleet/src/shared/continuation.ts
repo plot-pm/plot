@@ -949,8 +949,8 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
     // running. A person's answer does not override either limit. The run count
     // comes from the `stamp` target's manifest; a `write` target has no
     // PREVIOUS manifest to read — nothing names the desk yet, which is why this
-    // is the `write` path — so it reads `0` here and is refused only once this
-    // continuation's own write (below) has seeded the count a later call reads.
+    // is the `write` path — so it reads `0` here. The write below leaves the
+    // count absent, and the loop's own `raiseSliceRuns` records each run it starts.
     const runs = sliceRunsFromManifest(manifestBeforeStop, branch);
     const runLimit = positiveOr(readCfg(opts, 'Slice max runs', ''), DEFAULT_SLICE_MAX_RUNS);
     if (runLimitRefusal(runs, runLimit)) {
@@ -1141,11 +1141,8 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
         branch,
         command: cmd,
         resumeId: chosen.handle,
-        // THIS CONTINUATION IS RUN 1 — see DeskManifestFields.sliceRuns. With no
-        // previous manifest to carry a count forward from, leaving the field
-        // absent would read as `0` forever and this path would never count
-        // against `Slice max runs`.
-        sliceRuns: 1,
+        // No `sliceRuns`: the loop counts every run it starts, so the count
+        // stays absent (read as `0`) until the loop's first raise.
         base: input.base,
       });
       if (written === null) {
