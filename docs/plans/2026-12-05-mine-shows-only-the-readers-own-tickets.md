@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-05, jwloka, plan-PR #3933 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/an-undeclared-assignee-is-somebody-elses`
 - **Started:** 2026-12-05, Jan Wloka, `bug/discovery-mine-defaults-to-strict`
+- **Started:** 2026-12-06, Jan Wloka, `bug/the-strict-control-always-shows`
 
 ## Changelog
 
