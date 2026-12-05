@@ -7,7 +7,7 @@ import {
   bbBudgetCount,
   bbGuard,
   bbHourStamps,
-  bbKeyInput,
+  bbLedgerKeyInput,
   bbPauseAfter429,
   bbPauseFileName,
   bbPauseLine,
@@ -18,6 +18,7 @@ import {
   bbRequestLine,
   bbShownWait,
   bbStatePath,
+  type BbKeySubject,
   type BbLimitFields,
   type BbPause,
 } from '../../rules/bb-ledger.js';
@@ -38,19 +39,19 @@ export interface BbLedger {
    * otherwise records it and prunes. Never rejects; state that cannot be kept
    * lets the request go out.
    *
-   * @param email - the account's email.
+   * @param key - the credential's ledger key ({@link bbLedgerKey}).
    * @param ceiling - the ceiling, or null for none.
    */
-  guard(email: string, ceiling: number | null): Promise<BbLedgerAnswer>;
+  guard(key: string, ceiling: number | null): Promise<BbLedgerAnswer>;
   /**
    * Starts or extends the pause after a 429 and answers the pause that stayed
    * in place. Never rejects; a pause that cannot be stored is answered all the
    * same.
    *
-   * @param email - the account's email.
+   * @param key - the credential's ledger key ({@link bbLedgerKey}).
    * @param retryAfter - the `Retry-After` header as sent, or null.
    */
-  pauseAfter429(email: string, retryAfter: string | null): Promise<BbPause>;
+  pauseAfter429(key: string, retryAfter: string | null): Promise<BbPause>;
 }
 
 /** The seams of the file ledger. */
@@ -67,14 +68,24 @@ export interface BbLedgerFileOptions {
 export const BB_HOST_NAME = 'Bitbucket';
 
 /**
+ * The ledger key of a credential: the first 12 hex characters of the SHA-256 of
+ * {@link bbLedgerKeyInput} (`bb_ledger_key`). The key names the request and
+ * pause files, and holds no secret.
+ *
+ * @param subject - the credential.
+ * @returns the key.
+ */
+export const bbLedgerKey = (subject: BbKeySubject): string =>
+  createHash('sha256').update(bbLedgerKeyInput(subject), 'utf8').digest('hex').slice(0, 12);
+
+/**
  * The account key of an email: the first 12 hex characters of the SHA-256 of
  * the email with ASCII letters lowercased (`bb_account_key`).
  *
  * @param email - the account's email.
  * @returns the key.
  */
-export const bbAccountKey = (email: string): string =>
-  createHash('sha256').update(bbKeyInput(email), 'utf8').digest('hex').slice(0, 12);
+export const bbAccountKey = (email: string): string => bbLedgerKey({ kind: 'email-pair', email });
 
 /** Reads a request file: `''` where it is missing, null where it exists and cannot be read. */
 const readRequests = async (path: string): Promise<string | null> => {
@@ -171,13 +182,12 @@ export const bbLedgerFile = (options: BbLedgerFileOptions): BbLedger => {
     }
   };
 
-  const guard = async (email: string, ceiling: number | null): Promise<BbLedgerAnswer> => {
+  const guard = async (key: string, ceiling: number | null): Promise<BbLedgerAnswer> => {
     const dir = await stateDir();
     if (dir === null) {
       warn('the state directory cannot be used');
       return { verdict: 'send', fields: null };
     }
-    const key = bbAccountKey(email);
     const now = seconds();
     const pause = await readPause(join(dir, bbPauseFileName(key)));
     const { stamp, prev } = bbHourStamps(now);
@@ -221,9 +231,8 @@ export const bbLedgerFile = (options: BbLedgerFileOptions): BbLedger => {
     };
   };
 
-  const pauseAfter429 = async (email: string, retryAfter: string | null): Promise<BbPause> => {
+  const pauseAfter429 = async (key: string, retryAfter: string | null): Promise<BbPause> => {
     const now = seconds();
-    const key = bbAccountKey(email);
     const dir = await stateDir();
     const file = dir === null ? null : join(dir, bbPauseFileName(key));
     const next = bbPauseAfter429(file === null ? null : await readPause(file), retryAfter, now);

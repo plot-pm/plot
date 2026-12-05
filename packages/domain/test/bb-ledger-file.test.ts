@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { bbAccountKey, bbLedgerFile } from '../src/adapters/host/bb-ledger-file.js';
+import { bbAccountKey, bbLedgerFile, bbLedgerKey } from '../src/adapters/host/bb-ledger-file.js';
 import { tempDirs } from './fixtures/temp-dirs.js';
 
 const tempDir = tempDirs();
@@ -30,12 +31,24 @@ describe('the account key', () => {
   });
 });
 
+describe('the ledger key of an access token', () => {
+  it('is the first 12 hex characters of the SHA-256 of access-token: and the token, not case-folded and apart from the email key', () => {
+    const token = 'ATCTT3xFfGN0Fixture=Token';
+    const expected = createHash('sha256').update(`access-token:${token}`, 'utf8').digest('hex').slice(0, 12);
+
+    expect(bbLedgerKey({ kind: 'access-token', token })).toBe(expected);
+    expect(bbLedgerKey({ kind: 'access-token', token: token.toLowerCase() })).not.toBe(expected);
+    expect(bbLedgerKey({ kind: 'access-token', token })).not.toBe(bbAccountKey(token));
+    expect(bbLedgerKey({ kind: 'email-pair', email: EMAIL })).toBe(KEY);
+  });
+});
+
 describe('the file ledger', () => {
   it('appends one byte-exact line per request to the hour file and logs the account line once', async () => {
     const dir = join(tempDir('plot-bb-ledger-'), 'bb');
     const { ledger, lines } = ledgerAt(dir);
-    const first = await ledger.guard(EMAIL, 800);
-    await ledger.guard(EMAIL, 800);
+    const first = await ledger.guard(KEY, 800);
+    await ledger.guard(KEY, 800);
     expect(readFileSync(join(dir, `requests-${KEY}-2026082910.log`), 'utf8')).toBe(`${NOW_S}\n${NOW_S}\n`);
     expect(statSync(dir).mode & 0o777).toBe(0o700);
     expect(first).toEqual({
@@ -52,7 +65,7 @@ describe('the file ledger', () => {
     const file = join(dir, `requests-${KEY}-2026082910.log`);
     writeFileSync(file, `${NOW_S - 10}\n`);
     const { ledger } = ledgerAt(dir);
-    expect(await ledger.guard(EMAIL, 1)).toMatchObject({ verdict: 'ceiling', waitSeconds: 3590 });
+    expect(await ledger.guard(KEY, 1)).toMatchObject({ verdict: 'ceiling', waitSeconds: 3590 });
     expect(readFileSync(file, 'utf8')).toBe(`${NOW_S - 10}\n`);
   });
 
@@ -60,23 +73,23 @@ describe('the file ledger', () => {
     const dir = tempDir('plot-bb-ledger-');
     writeFileSync(join(dir, 'requests-other-2026082908.log'), '1\n');
     writeFileSync(join(dir, `requests-${KEY}-2026082909.log`), `${NOW_S - 3000}\n`);
-    await ledgerAt(dir).ledger.guard(EMAIL, 800);
+    await ledgerAt(dir).ledger.guard(KEY, 800);
     expect(readdirSync(dir).sort()).toEqual([`requests-${KEY}-2026082909.log`, `requests-${KEY}-2026082910.log`]);
   });
 
   it('writes the pause file after a 429 by rename, and refuses while it holds', async () => {
     const dir = tempDir('plot-bb-ledger-');
     const { ledger } = ledgerAt(dir);
-    expect(await ledger.pauseAfter429(EMAIL, '30')).toEqual({ end: NOW_S + 300, length: 300 });
+    expect(await ledger.pauseAfter429(KEY, '30')).toEqual({ end: NOW_S + 300, length: 300 });
     expect(readFileSync(join(dir, `pause-${KEY}`), 'utf8')).toBe(`${NOW_S + 300} 300\n`);
     expect(readdirSync(dir)).toEqual([`pause-${KEY}`]);
-    expect(await ledger.guard(EMAIL, 800)).toMatchObject({ verdict: 'paused', waitSeconds: 300 });
-    expect(await ledgerAt(dir, NOW_S + 100).ledger.pauseAfter429(EMAIL, null)).toEqual({ end: NOW_S + 400, length: 300 });
+    expect(await ledger.guard(KEY, 800)).toMatchObject({ verdict: 'paused', waitSeconds: 300 });
+    expect(await ledgerAt(dir, NOW_S + 100).ledger.pauseAfter429(KEY, null)).toEqual({ end: NOW_S + 400, length: 300 });
   });
 
   it('records the request with no count where the ceiling is off', async () => {
     const dir = tempDir('plot-bb-ledger-');
-    expect(await ledgerAt(dir).ledger.guard(EMAIL, null)).toEqual({
+    expect(await ledgerAt(dir).ledger.guard(KEY, null)).toEqual({
       verdict: 'send',
       fields: { requests: null, ceiling: null, pausedUntil: null, waitSeconds: 0 },
     });
@@ -89,9 +102,9 @@ describe('state that cannot be kept lets the request go out, with one warning', 
     const dir = join(tempDir('plot-bb-ledger-'), 'bb');
     writeFileSync(dir, '');
     const { ledger, lines } = ledgerAt(dir);
-    expect(await ledger.guard(EMAIL, 800)).toEqual({ verdict: 'send', fields: null });
-    expect(await ledger.guard(EMAIL, 800)).toEqual({ verdict: 'send', fields: null });
-    expect(await ledger.pauseAfter429(EMAIL, null)).toEqual({ end: NOW_S + 300, length: 300 });
+    expect(await ledger.guard(KEY, 800)).toEqual({ verdict: 'send', fields: null });
+    expect(await ledger.guard(KEY, 800)).toEqual({ verdict: 'send', fields: null });
+    expect(await ledger.pauseAfter429(KEY, null)).toEqual({ end: NOW_S + 300, length: 300 });
     expect(warnings(lines)).toEqual([
       `warning: bb-ledger cannot keep its request count in ${dir} (the state directory cannot be used); the hourly budget is off for this call`,
     ]);
@@ -102,8 +115,8 @@ describe('state that cannot be kept lets the request go out, with one warning', 
     chmodSync(dir, 0o500);
     try {
       const { ledger, lines } = ledgerAt(dir);
-      expect(await ledger.guard(EMAIL, 800)).toEqual({ verdict: 'send', fields: null });
-      expect(await ledger.pauseAfter429(EMAIL, null)).toEqual({ end: NOW_S + 300, length: 300 });
+      expect(await ledger.guard(KEY, 800)).toEqual({ verdict: 'send', fields: null });
+      expect(await ledger.pauseAfter429(KEY, null)).toEqual({ end: NOW_S + 300, length: 300 });
       expect(warnings(lines)).toHaveLength(1);
     } finally {
       chmodSync(dir, 0o700);
@@ -114,8 +127,8 @@ describe('state that cannot be kept lets the request go out, with one warning', 
     const dir = tempDir('plot-bb-ledger-');
     mkdirSync(join(dir, `requests-${KEY}-2026082910.log`));
     const { ledger, lines } = ledgerAt(dir);
-    expect(await ledger.guard(EMAIL, 800)).toEqual({ verdict: 'send', fields: null });
-    expect(await ledger.guard(EMAIL, 800)).toEqual({ verdict: 'send', fields: null });
+    expect(await ledger.guard(KEY, 800)).toEqual({ verdict: 'send', fields: null });
+    expect(await ledger.guard(KEY, 800)).toEqual({ verdict: 'send', fields: null });
     expect(warnings(lines)).toEqual([
       `warning: bb-ledger cannot keep its request count in ${dir} (a request file cannot be read); the hourly budget is off for this call`,
     ]);
@@ -126,7 +139,7 @@ describe('state that cannot be kept lets the request go out, with one warning', 
     mkdirSync(join(dir, `pause-${KEY}`));
     writeFileSync(join(dir, `pause-${KEY}`, 'keep'), '');
     const { ledger, lines } = ledgerAt(dir);
-    expect(await ledger.pauseAfter429(EMAIL, null)).toEqual({ end: NOW_S + 300, length: 300 });
+    expect(await ledger.pauseAfter429(KEY, null)).toEqual({ end: NOW_S + 300, length: 300 });
     expect(readdirSync(dir)).toEqual([`pause-${KEY}`]);
     expect(warnings(lines)).toEqual([
       `warning: bb-ledger cannot keep its request count in ${dir} (the pause file cannot be written); the hourly budget is off for this call`,
@@ -136,7 +149,7 @@ describe('state that cannot be kept lets the request go out, with one warning', 
   it('warns and sends where no state directory can be named', async () => {
     const lines: string[] = [];
     const ledger = bbLedgerFile({ env: {}, log: (line) => lines.push(line) });
-    expect(await ledger.guard(EMAIL, 800)).toEqual({ verdict: 'send', fields: null });
+    expect(await ledger.guard(KEY, 800)).toEqual({ verdict: 'send', fields: null });
     expect(warnings(lines)).toHaveLength(1);
   });
 });
@@ -163,7 +176,7 @@ describe('concurrent writers', () => {
         'const [adapter, dir, count] = process.argv.slice(2);',
         'const { bbLedgerFile } = await import(adapter);',
         'const ledger = bbLedgerFile({ env: { BB_STATE_DIR: dir }, log: () => undefined });',
-        "for (let index = 0; index < Number(count); index += 1) await ledger.guard('me.name@example.com', null);",
+        `for (let index = 0; index < Number(count); index += 1) await ledger.guard('${KEY}', null);`,
       ].join('\n'),
       'utf8',
     );

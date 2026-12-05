@@ -7,6 +7,7 @@ import {
   bbHourStamps,
   bbHourlyLimit,
   bbKeyInput,
+  bbLedgerKeyInput,
   bbLimitReading,
   bbPauseAfter429,
   bbPauseIsStale,
@@ -44,6 +45,11 @@ describe('hour stamps, times and paths', () => {
   it('lowercases ASCII letters only in the key input', () => {
     expect(bbKeyInput('Me.Name@Example.COM')).toBe('me.name@example.com');
     expect(bbKeyInput('JÖrg.MÜLLER@x.io')).toBe('jÖrg.mÜller@x.io');
+  });
+
+  it('takes access-token: and the token unchanged as the key input of an access token, and the folded email of a pair', () => {
+    expect(bbLedgerKeyInput({ kind: 'access-token', token: 'AbC=dEf' })).toBe('access-token:AbC=dEf');
+    expect(bbLedgerKeyInput({ kind: 'email-pair', email: 'Me.Name@Example.COM' })).toBe('me.name@example.com');
   });
 
   it('takes BB_STATE_DIR, then XDG_STATE_HOME/bb, then HOME/.local/state/bb, an empty one counting as unset', () => {

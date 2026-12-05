@@ -183,8 +183,9 @@ export const hostWithListing = (
  *
  * It reads the switch {@link HOST_TRANSPORT_ENV}, the backend and the `CI`
  * key first, and resolves a credential only where none of them keeps the
- * shell. On `bitbucket` the credential is `BB_EMAIL` and `BB_TOKEN` from the
- * environment or `.env`, never the keychain; with none, the shell reads and
+ * shell. On `bitbucket` the credential is `BB_ACCESS_TOKEN`, else `BB_EMAIL`
+ * and `BB_TOKEN`, from the environment or `.env`, never the keychain; with
+ * none, the shell reads and
  * the reason says so. A Bitbucket repository whose `CI` is in
  * {@link SHELL_RICH_CI} reads its rich open pull requests through the shell
  * and everything else in-process, and a GitHub repository whose `CI` is in
