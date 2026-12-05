@@ -89,7 +89,7 @@ Part 2 does not ignore the bundle paths. A bundle push follows its merge within 
 
 ### Line depth
 
-- `bug/a-bookkeeping-line-settles-at-any-depth` — `settledPast` and `readUnsettled` accept up to `ANCESTOR_WALK_DEPTH` commits past a green `settled`, and the fleet adapter memoizes `commitFiles` by sha <!-- tests: packages/domain/test/settled-past.test.ts cases that fail before the fix: a line of 6 bookkeeping commits covers the head; a line of 50 covers it; a line of 51 does not; a line of 6 with one code path does not; packages/domain/test/workflows-merge.test.ts: mergeAt merges past a 6-commit bookkeeping line and refuses default-branch-unsettled past one with a code commit; packages/board/test/unit/merge-ports-carry-plot-paths.test.ts: the 6-commit fixture interval now reads covered --> builds: a 50-commit bookkeeping line in settledPast
+- `bug/a-bookkeeping-line-settles-at-any-depth` — `settledPast` and `readUnsettled` accept up to `ANCESTOR_WALK_DEPTH` commits past a green `settled`, and the fleet adapter memoizes `commitFiles` by sha <!-- tests: packages/domain/test/settled-past.test.ts cases that fail before the fix: a line of 6 bookkeeping commits covers the head; a line of 50 covers it; a line of 51 does not; a line of 6 with one code path does not; packages/domain/test/workflows-merge.test.ts: mergeAt merges past a 6-commit bookkeeping line and refuses default-branch-unsettled past one with a code commit; packages/board/test/unit/merge-ports-carry-plot-paths.test.ts: the 6-commit fixture interval now reads covered --> builds: a 50-commit bookkeeping line in settledPast → #3931
 
 ### Run-less heads
 
