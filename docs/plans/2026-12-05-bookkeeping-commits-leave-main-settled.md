@@ -99,7 +99,7 @@ Part 2 does not ignore the bundle paths. A bundle push follows its merge within 
 
 ### CI skip
 
-- `bug/a-bookkeeping-push-starts-no-main-ci` — `ci.yml` `on.push.paths-ignore` lists the sync path set for this repository's config, and the comment at line 121 names it <!-- tests: test/reconcile/ci-push-paths-ignore.test.mjs (new): the paths-ignore list equals syncPathSet over the Plan directory, Active index, Delivered index, Sprint directory and release keys plus .plot/briefs/ and .plot/hold; it fails before the fix because the key is absent, and fails on a fixture config that moves Plan directory --> builds: the bookkeeping push filter
+- `bug/a-bookkeeping-push-starts-no-main-ci` — `ci.yml` `on.push.paths-ignore` lists the sync path set for this repository's config, and the comment at line 121 names it <!-- tests: test/reconcile/ci-push-paths-ignore.test.mjs (new): the paths-ignore list equals syncPathSet over the Plan directory, Active index, Delivered index, Sprint directory and release keys plus .plot/briefs/ and .plot/hold; it fails before the fix because the key is absent, and fails on a fixture config that moves Plan directory --> builds: the bookkeeping push filter → #3940
 
 ## Notes
 
