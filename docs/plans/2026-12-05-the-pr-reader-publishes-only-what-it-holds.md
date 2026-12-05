@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
+- **Started:** 2026-12-05, Jan Wloka, `bug/a-pr-pass-that-lost-the-lock-publishes-nothing`
 
 ## Changelog
 
