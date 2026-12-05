@@ -148,21 +148,27 @@ describe('readMineStrict / writeMineStrict', () => {
     return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
   };
 
-  it('reads off where the key is absent', () => {
-    expect(readMineStrict(store())).toBe(false);
+  it('answers undefined where the key is absent', () => {
+    expect(readMineStrict(store())).toBeUndefined();
+  });
+
+  it('answers \'0\' for a stored off, never collapsing it to the absent reading', () => {
+    const s = store();
+    writeMineStrict(false, s);
+    expect(readMineStrict(s)).toBe('0');
   });
 
   it('reads back what it wrote', () => {
     const s = store();
     writeMineStrict(true, s);
-    expect(readMineStrict(s)).toBe(true);
+    expect(readMineStrict(s)).toBe('1');
     writeMineStrict(false, s);
-    expect(readMineStrict(s)).toBe(false);
+    expect(readMineStrict(s)).toBe('0');
   });
 
-  it('reads off and writes silently where storage throws', () => {
+  it('answers undefined and writes silently where storage throws', () => {
     const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
-    expect(readMineStrict(broken)).toBe(false);
+    expect(readMineStrict(broken)).toBeUndefined();
     expect(() => writeMineStrict(true, broken)).not.toThrow();
   });
 });

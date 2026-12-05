@@ -102,20 +102,43 @@ describe('the discovery tab filters to my work', () => {
     }
   });
 
-  it('hides only the colleague\'s story and ticket when checked, and restores both on uncheck', async () => {
+  const strictToggle = (page: Page) => page.locator('[data-mine-strict-toggle]');
+
+  it('hides the colleague\'s and the unassigned rows when checked with no strict key, and the control reads «show N unknown»', async () => {
     const page = await open();
     try {
       await expect.poll(() => page.locator('[id^="ticket-"][data-card]').count(), { timeout: 10_000 }).toBe(3);
 
       await toggle(page).check();
       await expect.poll(async () => (await text(page)).includes('Their story')).toBe(false);
-      let shown = await text(page);
+      const shown = await text(page);
       expect(shown).not.toContain('Their ticket');
       expect(shown).toContain('My story');
       expect(shown).toContain('My ticket');
-      // A ROW NAMING NOBODY STAYS — the rule cannot place it, so it is kept.
+      // DISCOVERY IS STRICT BY DEFAULT — an unassigned ticket and an
+      // undeclared author hide until the reader asks for them.
+      expect(shown).not.toContain('Nobodys ticket');
+      expect(shown).not.toContain('Nobodys story');
+      expect(((await strictToggle(page).textContent()) ?? '').trim()).toBe('show 2 unknown');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('shows the unknown rows on one press of «show N unknown», and restores everything on uncheck', async () => {
+    const page = await open();
+    try {
+      await expect.poll(() => page.locator('[id^="ticket-"][data-card]').count(), { timeout: 10_000 }).toBe(3);
+
+      await toggle(page).check();
+      await expect.poll(async () => (await text(page)).includes('Nobodys ticket')).toBe(false);
+
+      await strictToggle(page).click();
+      await expect.poll(async () => (await text(page)).includes('Nobodys ticket')).toBe(true);
+      let shown = await text(page);
       expect(shown).toContain('Nobodys story');
-      expect(shown).toContain('Nobodys ticket');
+      expect(shown).not.toContain('Their ticket');
+      expect(((await strictToggle(page).textContent()) ?? '').trim()).toBe('hide 2 unknown');
 
       await toggle(page).uncheck();
       await expect.poll(async () => (await text(page)).includes('Their story')).toBe(true);

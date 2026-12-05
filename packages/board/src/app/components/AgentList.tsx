@@ -640,21 +640,15 @@ export function AgentList({
   // fetch, so an unknown reader hides nothing rather than emptying the view.
   const [mineOnly, setMineOnly] = useState<boolean>(() => readMineOnly());
   // THE STRICTER "HIDE UNKNOWN TOO" CONTROL, parallel to `mineOnly` above and
-  // read/written the same way.
-  const [mineStrict, setMineStrict] = useState<boolean>(() => readMineStrict());
+  // read/written the same way. The stored string or `undefined`, never a
+  // boolean: `mineMode` tells an absent key from a stored `'0'`.
+  const [mineStrict, setMineStrict] = useState<string | undefined>(() => readMineStrict());
   // THE *SHOW EVERY TICKET* CONTROL — client state only, off on every load.
   const [showEveryTicket, setShowEveryTicket] = useState<boolean>(false);
   const toggleMineOnly = () => {
     setMineOnly((prev) => {
       const next = !prev;
       writeMineOnly(next);
-      return next;
-    });
-  };
-  const toggleMineStrict = () => {
-    setMineStrict((prev) => {
-      const next = !prev;
-      writeMineStrict(next);
       return next;
     });
   };
@@ -731,7 +725,14 @@ export function AgentList({
   // never the raw `mineOnly`/`mineStrict` flags. Gated on `comparableLogin`
   // inside `mineMode` itself, so a disabled chip and an emptied board can never
   // disagree.
-  const mode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict ? '1' : '0' });
+  const mode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, 'delivery');
+  // The strict control writes the opposite of the effective mode, not the
+  // negation of the stored key, so a click always changes what the reader sees.
+  const toggleMineStrict = () => {
+    const next = mode !== 'mine';
+    setMineStrict(next ? '1' : '0');
+    writeMineStrict(next);
+  };
   // THE AGENTS THIS READER ASKED FOR, through the agent arm of the ownership
   // rule. That arm answers `mine` or `unknown` (or, under the strict mode,
   // keeps only `mine`) — a worker stays a fact about the fleet otherwise. The
