@@ -50,7 +50,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [the-bitbucket-release-chain-seeds-no-update-time] The Bitbucket release chain seeds no update time (#2687) <!-- pr: #3881, branch: bug/the-bitbucket-first-hop-seeds-no-update-time -->
 - [x] [a-short-bitbucket-head-marks-a-pr-ready] A short Bitbucket head marks a PR ready (#2701) <!-- pr: #3881, branch: bug/a-short-bitbucket-head-marks-a-pr-ready -->
 - [x] [a-page-cap-stop-names-its-cause] A page-cap stop names its cause (#2592) <!-- pr: #3881, branch: bug/a-page-cap-stop-names-its-cause -->
-- [ ] [a-foreign-branch-is-asked-of-its-own-host] A foreign branch is asked of its own host (#2842) <!-- pr: #3881, branch: bug/delivery-asks-the-foreign-reference-first -->
+- [x] [a-foreign-branch-is-asked-of-its-own-host] A foreign branch is asked of its own host (#2842) <!-- pr: #3881, branch: bug/delivery-asks-the-foreign-reference-first -->
 
 ### Could Have
 

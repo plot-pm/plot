@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-builds-axsy
 - **Issue:** #2842, #2888, #3897
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-04, Jan Wloka, `bug/delivery-asks-the-foreign-reference-first`
 - **Started:** 2026-12-04, Jan Wloka, `docs/a-bare-foreign-branch-is-asked-here`
 - **Started:** 2026-12-04, Jan Wloka, `bug/a-quoted-reference-places-no-branch`
+- **Delivered:** 2026-12-05
 
 ## Changelog
 
