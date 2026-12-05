@@ -261,9 +261,10 @@ export interface MergedListing {
    *
    * `delta` is not a refusal — it travels the same way for the same reason:
    * only `mergedBranches` knows which read path bought a whole answer, and the
-   * tick line is the only other reader.
+   * tick line is the only other reader. `aged` travels the same way: a whole
+   * plain listing asked because the last one was an hour old or older.
    */
-  kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | null;
+  kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | 'aged' | null;
   /**
    * Whether the listing request itself failed, as against answering with a
    * refusal left behind.
@@ -598,9 +599,9 @@ const claimReadingsOf = async (
 /**
  * How fully the listing answered, as the tick line reports it.
  *
- * `whole` carries no kind UNLESS the listing names `delta` — the one case a
- * whole answer still has something worth printing, because it says which read
- * path bought it rather than naming a refusal. `unaskable` is a request that
+ * `whole` carries no kind UNLESS the listing names `delta` or `aged` — the
+ * cases a whole answer still has something worth printing, because they say
+ * which read path bought it rather than naming a refusal. `unaskable` is a request that
  * failed and `partial` one that answered and left a refusal, and the two are
  * kept apart because their rows differ — a partial listing's rows may be
  * incomplete, an unaskable one has none.
@@ -612,7 +613,8 @@ const claimReadingsOf = async (
  * @returns the state and the refusal's kind.
  */
 const mergedSetOf = (listing: MergedListing): MergedSetState => {
-  if (listing.whole) return { state: 'whole', kind: listing.kind === 'delta' ? 'delta' : null };
+  if (listing.whole)
+    return { state: 'whole', kind: listing.kind === 'delta' || listing.kind === 'aged' ? listing.kind : null };
   return { state: listing.failed ? 'unaskable' : 'partial', kind: listing.kind ?? 'failed' };
 };
 

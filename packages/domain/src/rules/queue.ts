@@ -200,8 +200,11 @@ export interface MergedSetState {
    * path bought it, the same way `'throttled'` says which refusal did. A
    * second field would let a caller print `whole` while silently never
    * learning which read paid for it.
+   *
+   * `aged` is a whole plain listing asked because the last one was an hour
+   * old or older, while the store could have answered a delta.
    */
-  kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | null;
+  kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | 'aged' | null;
 }
 
 /** What the registry read when it asked whether it could hand anything over. */

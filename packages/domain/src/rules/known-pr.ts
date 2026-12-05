@@ -190,41 +190,49 @@ export const sinceWatermark = (watermark: string | null): string | null => {
   return new Date(watermarkMs - MERGED_DELTA_OVERLAP_MS).toISOString().replace(/\.\d{3}Z$/, 'Z');
 };
 
-/** What a merged-set read may ask the host for. */
-export type MergedSetWindow = { kind: 'delta'; since: string } | { kind: 'full' };
+/** How long a merged set may go without a whole plain listing: one hour. */
+export const MERGED_SET_WHOLE_MAX_MS = 3_600_000;
+
+/**
+ * What a merged-set read may ask the host for.
+ *
+ * `full` with `aged: true` is a plain listing asked because the last whole
+ * plain listing is at least {@link MERGED_SET_WHOLE_MAX_MS} old, or because
+ * none is recorded. `full` without the flag is a plain listing asked because
+ * the store cannot be narrowed against.
+ */
+export type MergedSetWindow = { kind: 'delta'; since: string } | { kind: 'full'; aged?: true };
 
 /**
  * Decides whether a merged-set read may narrow against the PR index, or must
  * ask the host for everything.
  *
- * **A SIBLING OF {@link import('./pr-index.js').prWindowFor}, NOT A CALL TO
- * IT, AND THE DIVERGENCE IS DELIBERATE.** Both answer *full or delta against
- * the stored watermark*, and both refuse on a missing store, a missing or
- * empty watermark, and `complete: false`. They diverge on the fourth
- * question: `prWindowFor` asks *is the daily full read due BY AGE*, stretched
- * by a failure grace, because a refresh's own cadence is a 24-hour clock this
- * caller does not run. This rule asks nothing about age at all — a current,
- * complete, watermarked store answers `delta` regardless of how long ago it
- * was last whole, because a merged-set read costs nothing by staying narrow
- * forever; the daily full read that would notice a deleted PR is
- * `prWindowFor`'s job, not this one's. So this rule takes no `now` either —
- * every question it answers is about the STORE, never about this machine's
- * clock. Sharing the refusal ladder and adding an age clock neither needs
- * would hide a THIRD function inside one that reads two unrelated settings;
- * two short rules, each naming its own question, is the one this corpus does
- * not drift out of sync by accident.
+ * A sibling of {@link import('./pr-index.js').prWindowFor}, not a call to it.
+ * Both refuse on a missing store, a missing or empty watermark, and
+ * `complete: false`. This rule then asks its own age question: a store that
+ * can be narrowed against still answers `full` once the caller's last whole
+ * plain listing is {@link MERGED_SET_WHOLE_MAX_MS} old or older, or where the
+ * caller has none recorded. The bound catches a merged PR the host's delta
+ * missed, whose `updatedAt` lies below the next watermark. The rule reads no
+ * clock of its own: the caller passes both times.
  *
  * @param held - the store as it was read, or null where there was none.
- * @returns `full` where the store cannot be narrowed against; `delta` with
- *   the host's own watermark minus {@link MERGED_DELTA_OVERLAP_MS}, rendered
- *   in the host's stamp format, otherwise.
+ * @param lastWholeAt - epoch milliseconds of the caller's last whole plain
+ *   listing or last aged attempt, whichever is later; null where there is none.
+ * @param now - the caller's current time, epoch milliseconds.
+ * @returns `full` where the store cannot be narrowed against; `full` with
+ *   `aged: true` where the store can be narrowed against and `lastWholeAt` is
+ *   null or at least {@link MERGED_SET_WHOLE_MAX_MS} before `now`; otherwise
+ *   `delta` with the store's watermark minus {@link MERGED_DELTA_OVERLAP_MS},
+ *   rendered in the host's stamp format.
  */
-export const mergedSetWindowFor = (held: PrIndex | null): MergedSetWindow => {
+export const mergedSetWindowFor = (held: PrIndex | null, lastWholeAt: number | null, now: number): MergedSetWindow => {
   const full: MergedSetWindow = { kind: 'full' };
   if (held === null) return full;
   if (!held.complete) return full;
   const since = sinceWatermark(held.watermark);
   if (since === null) return full;
+  if (lastWholeAt === null || now - lastWholeAt >= MERGED_SET_WHOLE_MAX_MS) return { kind: 'full', aged: true };
   return { kind: 'delta', since };
 };
 
