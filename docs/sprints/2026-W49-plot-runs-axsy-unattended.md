@@ -26,12 +26,26 @@
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
 - [ ] A second person runs the Bitbucket run sheet in `quatico/axsy-integrationlayer` and the fleet takes one slice from an approved plan to a merged pull request with no person writing the brief, reviewing or merging; the run answers the open questions `question-bitbucket-state-branch`, `question-bitbucket-status-account` and `question-bitbucket-merge-check` of plan `plot-runs-in-a-bitbucket-code-repository`
+- [ ] [a-release-finish-books-what-shipped] A release finish books what shipped (#3905) <!-- pr: #3907, branch: bug/a-release-finish-books-what-shipped -->
+- [ ] [an-approve-refusal-names-the-host-cause] An approve refusal names the host cause (#3679) <!-- pr: #3907, branch: bug/a-list-route-refusal-names-its-cause -->
 
 ### Should Have
+- [ ] [a-throttled-host-keeps-a-claim] A throttled host keeps a claim (#2783) <!-- pr: #3907, branch: bug/a-throttled-host-keeps-a-claim -->
+- [ ] [mine-filters-release-delivery] Mine filters release delivery (#3908) <!-- pr: #3907, branch: bug/mine-filters-release-delivery -->
+- [ ] [a-continuation-counts-one-run] A continuation counts one run (#2512) <!-- pr: #3907, branch: bug/a-continuation-counts-one-run -->
+- [ ] [plot-undeliver-reads-the-config] plot-undeliver reads the config (#2796) <!-- pr: #3907, branch: bug/an-undelivery-writes-what-it-reports -->
+- [ ] [a-pin-names-the-full-ref] A pin names the full ref (#2852) <!-- pr: #3907, branch: bug/a-pin-names-the-full-ref -->
 
 <!-- add items here -->
 
 ### Could Have
+- [ ] [the-controller-gate-arm-is-a-domain-rule] The controller gate arm is a domain rule (#1852) <!-- pr: #3907, branch: bug/the-controller-gate-arm-is-a-domain-rule -->
+- [ ] [the-bitbucket-fold-compares-slugs-in-any-case] The Bitbucket fold compares slugs in any case (#2551) <!-- pr: #3907, branch: bug/the-bitbucket-fold-compares-slugs-in-any-case -->
+- [ ] [a-release-row-pairs-its-own-pr] A release row pairs its own PR (#2841) <!-- pr: #3907, branch: bug/a-release-row-pairs-its-own-pr -->
+- [ ] [the-changelog-functions-carry-no-nul] The changelog functions carry no NUL (#2696) <!-- pr: #3907, branch: infra/the-changelog-functions-carry-no-nul -->
+- [ ] [the-shell-runs-on-an-adopter-machine] The shell runs on an adopter machine (#2704) <!-- pr: #3907, branch: bug/the-bash32-gate-reads-past-a-hash -->
+- [ ] [a-board-test-signals-no-live-agent] A board test signals no live agent (#1851) <!-- pr: #3907, branch: bug/a-board-test-signals-no-live-agent -->
+- [ ] [the-pr-reader-publishes-only-what-it-holds] The PR reader publishes only what it holds (#2724) <!-- pr: #3907, branch: bug/a-pr-pass-that-lost-the-lock-publishes-nothing -->
 
 <!-- add items here -->
 

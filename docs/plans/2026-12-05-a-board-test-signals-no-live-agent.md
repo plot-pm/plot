@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #1851
 - **Review:** pr
 - **Impl:** own branches
