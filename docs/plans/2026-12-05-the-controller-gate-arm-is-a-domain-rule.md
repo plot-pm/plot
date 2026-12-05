@@ -44,7 +44,7 @@ Verified on `origin/main` at `e700e11e3` on 2026-12-05. This plan answers the on
 
 ### Arm rule
 
-- `bug/the-controller-gate-arm-is-a-domain-rule` — `controllerGateArm` decides the controller gate's arm from the unattended flag, the desk marker and the linked worktree, and `controllerGateOf` switches on its answer <!-- builds: controllerGateArm, the controller gate's arm selection --> <!-- tests: domain unit tests for each arm: unattended at a linked desk holding the marker gives ci-suite; a linked worktree without the marker gives worker-own-call; the main checkout with a named controller call gives controller-check; an unread root with a named controller call gives unverified only where the call is neither a controller invocation nor an unpinned merge; every gate test under test/reconcile passes unchanged -->
+- `bug/the-controller-gate-arm-is-a-domain-rule` — `controllerGateArm` decides the controller gate's arm from the unattended flag, the desk marker and the linked worktree, and `controllerGateOf` switches on its answer <!-- builds: controllerGateArm, the controller gate's arm selection --> <!-- tests: domain unit tests for each arm: unattended at a linked desk holding the marker gives ci-suite; a linked worktree without the marker gives worker-own-call; the main checkout with a named controller call gives controller-check; an unread root with a named controller call gives unverified only where the call is neither a controller invocation nor an unpinned merge; every gate test under test/reconcile passes unchanged --> → #3923
 
 ## Notes
 
