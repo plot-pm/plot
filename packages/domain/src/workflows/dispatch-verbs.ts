@@ -446,6 +446,12 @@ export interface ClaimReleasePrReading {
   number: number;
   /** The state as the host reports it, `''` where none exists. */
   state: string;
+  /**
+   * True where the host answered the PR's state as closed or absent but did
+   * not say whether the branch ever merged: the merged question failed or
+   * answered `unknown`. `merged` is then `false` and means nothing.
+   */
+  mergedUnread?: true;
 }
 
 /** What `--release` reads. */
@@ -518,10 +524,11 @@ export interface ClaimReleaseDetail {
  * answers with exit 0 — checked before `agent-live` and `pr-open`, since
  * neither question applies to a branch nothing names.
  *
- * An unanswered PR reading refuses `pr-open` unless `localEvidence` is
- * `'claim-only'`: a branch with no commit beyond its claim carries no work a
- * PR could hold, so the release deletes nothing but the claim. An answered PR
- * reading is never overridden by local evidence.
+ * An unanswered PR reading, and an answered one with `mergedUnread`, refuse
+ * `pr-open` unless `localEvidence` is `'claim-only'`: a branch with no commit
+ * beyond its claim carries no work a PR could hold, so the release deletes
+ * nothing but the claim. A reading that names an open or merged PR is never
+ * overridden by local evidence.
  *
  * @param readings - the branch, whether it is claimed, its manifest holders,
  *   its PR reading and the caller's local evidence.
@@ -532,6 +539,12 @@ export const releaseClaim = (
   readings: ClaimReleaseReadings,
 ): Outcome<ClaimReleaseDetail, DispatchRefusal> => {
   const no = (reason: DispatchRefusal, detail: string) => refuse('dispatch', reason, detail);
+  const viaLocalEvidence = () =>
+    decide('dispatch', [{ kind: 'claim-release', branch: readings.branch }], {
+      branch: readings.branch,
+      hadClaim: true,
+      viaLocalEvidence: true,
+    } satisfies ClaimReleaseDetail);
 
   if (readings.branch === '') {
     return no(
@@ -553,22 +566,28 @@ export const releaseClaim = (
 
   if (!isAnswered(readings.pr)) {
     if (readings.localEvidence === 'claim-only') {
-      return decide('dispatch', [{ kind: 'claim-release', branch: readings.branch }], {
-        branch: readings.branch,
-        hadClaim: true,
-        viaLocalEvidence: true,
-      });
+      return viaLocalEvidence();
     }
     return no(
       'pr-open',
       `plot-dispatch: could not ask the host about ${readings.branch}'s pull requests — a release deletes a ref that cannot be re-created, so silence is not permission.`,
     );
   }
-  const { open, merged, number, state } = readings.pr.value;
+  const { open, merged, number, state, mergedUnread } = readings.pr.value;
   if (open || merged) {
     return no(
       'pr-open',
       `plot-dispatch: ${readings.branch} has a pull request (#${number}, ${state}) — an open PR is work under review; a merged branch's ref is released by plot-release-refs.sh.`,
+    );
+  }
+  if (mergedUnread === true) {
+    if (readings.localEvidence === 'claim-only') {
+      return viaLocalEvidence();
+    }
+    const pr = number === 0 && state === '' ? 'no pull request' : `(#${number}, ${state})`;
+    return no(
+      'pr-open',
+      `plot-dispatch: the host answered ${readings.branch}'s pull request ${pr} but could not say whether the branch ever merged — a release deletes a ref that cannot be re-created; the next attempt asks again.`,
     );
   }
 

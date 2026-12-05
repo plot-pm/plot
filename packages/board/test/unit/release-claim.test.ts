@@ -179,7 +179,7 @@ describe('agent-live is decided from the manifest\'s own desk, not merely from r
 
     expect(status).toBe(409);
     expect(result.released).toBe(false);
-    expect(result.detail).toBe('agent-live');
+    expect(result.detail).toMatch(/^agent-live: plot-dispatch: feature\/live-agent is held by a live agent/);
   });
 });
 
