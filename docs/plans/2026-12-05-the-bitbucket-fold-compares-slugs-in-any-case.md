@@ -42,7 +42,7 @@ None.
 
 ### Slug case
 
-- `bug/the-bitbucket-fold-compares-slugs-in-any-case` — `bb_fold_mergeable` compares the `--repo` slug and the `origin` slug in lower case, and the non-OPEN test asserts that `git` did not run <!-- tests: bitbucket-mergeable.test.mjs cases that fail before the fix: pr-state --repo with the origin slug in upper case folds mergeable to clean for a cleanly merging branch; the MERGED-row test fails when the fold is changed to run git --version for every row -->
+- `bug/the-bitbucket-fold-compares-slugs-in-any-case` — `bb_fold_mergeable` compares the `--repo` slug and the `origin` slug in lower case, and the non-OPEN test asserts that `git` did not run <!-- tests: bitbucket-mergeable.test.mjs cases that fail before the fix: pr-state --repo with the origin slug in upper case folds mergeable to clean for a cleanly merging branch; the MERGED-row test fails when the fold is changed to run git --version for every row --> → #3918
 
 ## Notes
 
