@@ -538,15 +538,17 @@ describe('approve perform — a plan the default branch holds, found by its addi
 
   /**
    * A host whose PR of `idea/<slug>` is absent, which answers `prsOfCommit`
-   * from `commitPrs` (or `unaskable` where it is null), and counts the asks.
+   * from `commitPrs` (or `unaskable` where it is null, with `reason` where one
+   * is given), and counts the asks.
    */
-  const hostOf = (asked: Asked, commitPrs: Record<string, readonly Pr[]> | null, listed: readonly Pr[] = newer): Host => {
+  const hostOf = (asked: Asked, commitPrs: Record<string, readonly Pr[]> | null, listed: readonly Pr[] = newer, reason?: string): Host => {
     const base = hostFixture({ prs: [...listed], ...(commitPrs === null ? {} : { commitPrs }) });
     return {
       ...base,
       prsOfCommit: async (sha) => {
         asked.commit.push(sha);
-        return commitPrs === null ? { ok: false, why: 'unaskable', reason: 'shell transport' } : base.prsOfCommit(sha);
+        if (commitPrs !== null) return base.prsOfCommit(sha);
+        return reason === undefined ? { ok: false, why: 'unaskable' } : { ok: false, why: 'unaskable', reason };
       },
       prList: async (state, limit) => {
         if (state === 'merged') asked.merged += 1;
@@ -676,6 +678,46 @@ describe('approve perform — a plan the default branch holds, found by its addi
       `  Set a host credential so plot-approve can ask the host by commit, or approve in session: plot-approve-command.mjs --who <handle> ${SLUG}. Nothing was merged and the phase is unchanged.`,
     ]);
     expect(asked.merged).toBe(1);
+  });
+
+  it('refuses pr-merge-unnamed for a Bitbucket HTTP 202 with the indexing reason, says a later run answers, and asks for no credential', async () => {
+    const asked: Asked = { commit: [], merged: 0 };
+    const reason = `Bitbucket answered HTTP 202 for commit ${SECOND}: it is indexing the repository's commit links`;
+    const host = hostOf(asked, null, newer, reason);
+    const { error } = await run(ctxOnMain(host, 'own-branches'));
+
+    expect(error.split('\n')).toEqual([
+      `the merge commit ${MERGE} added ${REAL_FILE}, the host gave no answer by commit, and its newest 100 merged PRs do not hold the PR.`,
+      `  ${reason}`,
+      `  A later run answers once the host can be asked by commit. Re-run the approval later, or approve in session: plot-approve-command.mjs --who <handle> ${SLUG}. Nothing was merged and the phase is unchanged.`,
+    ]);
+    expect(error).not.toContain('credential');
+  });
+
+  it('refuses pr-merge-unnamed with credential advice where the host reason says no credential is set', async () => {
+    const asked: Asked = { commit: [], merged: 0 };
+    const reason = 'the PRs-of-a-commit read is in-process only and needs a host credential';
+    const host = hostOf(asked, null, newer, reason);
+    const { error } = await run(ctxOnMain(host, 'own-branches'));
+
+    expect(error.split('\n')).toEqual([
+      `the merge commit ${MERGE} added ${REAL_FILE}, the host gave no answer by commit, and its newest 100 merged PRs do not hold the PR.`,
+      `  ${reason}`,
+      `  Set a host credential so plot-approve can ask the host by commit, or approve in session: plot-approve-command.mjs --who <handle> ${SLUG}. Nothing was merged and the phase is unchanged.`,
+    ]);
+  });
+
+  it('refuses pr-merge-unnamed naming the disagreement where the confirm read names another merge commit', async () => {
+    const asked: Asked = { commit: [], merged: 0 };
+    const other = 'abcdef0'.padEnd(40, '3');
+    const host = hostOf(asked, null, [mergedRow(PLAN_PR, `docs/${SLUG}`, SECOND, other), ...newer]);
+    const { error } = await run(ctxOnMain(host, 'own-branches'));
+
+    expect(error.split('\n')).toEqual([
+      `the merge commit ${MERGE} added ${REAL_FILE}. The host's merged PRs list PR #${PLAN_PR} with that merge's head, but the host reports PR #${PLAN_PR} MERGED at merge commit ${other}, not MERGED at ${MERGE}.`,
+      `  Check PR #${PLAN_PR} and the merge commit on the host, or approve in session: plot-approve-command.mjs --who <handle> ${SLUG}. Nothing was merged and the phase is unchanged.`,
+    ]);
+    expect(error).not.toContain('newest 100');
   });
 
   it('refuses slice-on-plan-branch, naming the branch, the PR and the next action', async () => {
