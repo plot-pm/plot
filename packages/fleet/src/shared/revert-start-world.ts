@@ -61,7 +61,7 @@ export interface RevertWorldOptions {
  * from `origin/<branch>` after the claim. A candidate's `touchesState` is true
  * where the commit changes any file under the `Plan directory` or the
  * `Sprint directory`. A candidate's `runs` come from `candidateRunsOf` over
- * every run of the commit, and its `plotDataOnly` is true where it changes at
+ * every run of the commit, or read `none` where the host lists no run, and its `plotDataOnly` is true where it changes at
  * least one file and every file lies in `syncPathSet` of the `Plan directory`,
  * `Active index`, `Delivered index`, `Sprint directory` and the release
  * directory. The reverted PR's branch is read from the host's 100
@@ -152,7 +152,7 @@ export const revertWorldOf = (options: RevertWorldOptions): RevertWorld => {
         ...commit,
         prMerged: found !== null && found.state === 'MERGED',
         hostMergeCommit: found !== null && found.state === 'MERGED' ? found.mergeCommit : '',
-        runs: candidateRunsOf(runs.value, options.checks, options.jobForm),
+        runs: runs.value.length === 0 ? 'none' : candidateRunsOf(runs.value, options.checks, options.jobForm),
         touchesState: files.value.some((file) => dirs.state.some((dir) => file.startsWith(dir))),
         plotDataOnly: files.value.length > 0 && syncPathVerdict(files.value, dirs.plotData).ok,
       };

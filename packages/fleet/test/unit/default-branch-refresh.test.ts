@@ -162,21 +162,22 @@ describe('refreshDefaultBranch', () => {
     expect(r.stored()?.failingRuns).toEqual([{ workflow: 'CI', conclusion: 'failure', url: 'https://ci/CI' }]);
   });
 
-  it('warns when a declared check matches no run, apart from a quiet repository', async () => {
+  it('warns where a declared check matches no run of a head that has a run of another workflow', async () => {
     const mismatched = rig(null, ['Lint']);
     mismatched.runs('a1', [run('CI', 'success')]);
     const warnMismatch: string[] = [];
     await refreshDefaultBranch(mismatched.world, (line) => warnMismatch.push(line));
     expect(mismatched.stored()).toMatchObject({ head: 'unknown' });
     expect(warnMismatch).toEqual(["plot-fleetd: default-branch check 'Lint' matched no run for a1"]);
+  });
 
+  it('writes no matched-no-run warning for a head with no run at all', async () => {
     const quiet = rig(null, ['Lint']);
     quiet.runs('a1', []);
     const warnQuiet: string[] = [];
     await refreshDefaultBranch(quiet.world, (line) => warnQuiet.push(line));
     expect(quiet.stored()).toMatchObject({ head: 'unknown' });
-    expect(warnQuiet).toEqual(["plot-fleetd: default-branch check 'Lint' matched no run for a1"],
-      'a repository with no runs at all still names the configured check it could not match');
+    expect(warnQuiet.filter((line) => line.includes('matched no run'))).toEqual([]);
   });
 
   it('warns about nothing when Default branch checks is absent or every name matches', async () => {

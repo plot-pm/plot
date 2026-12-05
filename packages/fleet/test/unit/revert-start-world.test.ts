@@ -74,6 +74,21 @@ describe('revertWorldOf candidate', () => {
     expect(candidate?.runs).toBe('cancelled');
   });
 
+  it('reads a commit the host lists no run for as none', async () => {
+    const repo = repoWith();
+    const sha = commitFiles(repo, ['docs/plans/x.md'], 'book plans');
+    const candidate = await worldOf(repo, []).candidate({ sha, subject: 'book plans' });
+    expect(candidate).toMatchObject({ runs: 'none', plotDataOnly: true });
+  });
+
+  it('reads a commit with rows that fold to nothing as unknown, not none', async () => {
+    const repo = repoWith();
+    const sha = commitFiles(repo, ['docs/plans/x.md'], 'book plans');
+    const world = worldOf(repo, [{ workflow: 'CI/validate', status: 'completed', conclusion: 'stale' }]);
+    const candidate = await world.candidate({ sha, subject: 'book plans' });
+    expect(candidate?.runs).toBe('unknown');
+  });
+
   it('marks a commit that changes only plan and brief files as plotDataOnly', async () => {
     const repo = repoWith();
     const sha = commitFiles(repo, ['docs/plans/x.md', '.plot/briefs/b.md'], 'book plans');

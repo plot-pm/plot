@@ -102,8 +102,14 @@ export const foldRuns = (runs: readonly WorkflowShaRun[]): RunsState => {
   return 'unknown';
 };
 
-/** What {@link candidateRunsOf} answers: a {@link RunsState}, or `cancelled`. */
-export type CandidateRuns = RunsState | 'cancelled';
+/**
+ * What a revert candidate's runs read: a {@link RunsState}, `cancelled`, or
+ * `none` where the host lists no run at all for the commit.
+ *
+ * {@link candidateRunsOf} never answers `none`; the caller that holds the raw
+ * rows sets it where the row list is empty.
+ */
+export type CandidateRuns = RunsState | 'cancelled' | 'none';
 
 /**
  * Adds up the runs of one commit, and tells a cancelled or waiting run apart
@@ -131,7 +137,7 @@ export const candidateRunsOf = (
   runs: readonly WorkflowShaRun[],
   checks: readonly string[],
   jobForm: boolean,
-): CandidateRuns => {
+): Exclude<CandidateRuns, 'none'> => {
   const declared = declaredRuns(runs, checks);
   const folded = foldRuns(declared);
   if (folded !== 'unknown') return folded;

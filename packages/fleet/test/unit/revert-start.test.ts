@@ -366,6 +366,53 @@ describe('repairRevertTick — the second look at the red', () => {
     expect(r.stored()?.cancelledSha).toBeUndefined();
   });
 
+  it('reads past a run-less bookkeeping candidate and reverts the red PR merge after it', async () => {
+    const RECORD = 'k'.repeat(40);
+    const r = rig(record({ candidates: [{ sha: BREAKING, subject: SUBJECT }, { sha: RECORD, subject: 'plot: record the repair for x' }] }));
+    r.state.candidateRuns.set(RECORD, 'none');
+    r.state.candidatePlotData.add(RECORD);
+    const asked: string[] = [];
+    const inner = r.world.candidate;
+    r.world.candidate = async (commit) => { asked.push(commit.sha); return inner(commit); };
+    expect(await repairRevertTick(r.world)).toBe('rerun-asked');
+    expect(asked).toEqual([RECORD, BREAKING]);
+    r.set({ now: r.state.now + 30 * 60_000 });
+    expect(await repairRevertTick(r.world)).toBe('revert-opened');
+    expect(r.stored()).toMatchObject({ revertedPr: 41, revertPr: 9 });
+  });
+
+  it('holds on a run-less candidate that changes code, never reverting the red PR merge after it', async () => {
+    const CODE = 'k'.repeat(40);
+    const r = rig(record({ candidates: [{ sha: BREAKING, subject: SUBJECT }, { sha: CODE, subject: 'Direct code push' }] }));
+    r.state.candidateRuns.set(CODE, 'none');
+    const asked: string[] = [];
+    const inner = r.world.candidate;
+    r.world.candidate = async (commit) => { asked.push(commit.sha); return inner(commit); };
+    const first = await repairRevertTick(r.world);
+    expect(asked).toEqual([CODE]);
+    r.set({ now: r.state.now + 30 * 60_000 });
+    await repairRevertTick(r.world);
+    expect(r.calls).not.toContain('revert-commit');
+    expect(r.stored()?.revertPr).toBeUndefined();
+    expect(first).not.toBe('revert-opened');
+  });
+
+  it('holds on a bookkeeping candidate whose runs fold to unknown, never reverting the red PR merge after it', async () => {
+    const RECORD = 'k'.repeat(40);
+    const r = rig(record({ candidates: [{ sha: BREAKING, subject: SUBJECT }, { sha: RECORD, subject: 'plot: record the repair for x' }] }));
+    r.state.candidateRuns.set(RECORD, 'unknown');
+    r.state.candidatePlotData.add(RECORD);
+    const asked: string[] = [];
+    const inner = r.world.candidate;
+    r.world.candidate = async (commit) => { asked.push(commit.sha); return inner(commit); };
+    await repairRevertTick(r.world);
+    expect(asked).toEqual([RECORD]);
+    r.set({ now: r.state.now + 30 * 60_000 });
+    await repairRevertTick(r.world);
+    expect(r.calls).not.toContain('revert-commit');
+    expect(r.stored()?.revertPr).toBeUndefined();
+  });
+
   it('opens the revert PR when both SHAs read red', async () => {
     const r = rig(record());
     r.set({ reading: later() });
