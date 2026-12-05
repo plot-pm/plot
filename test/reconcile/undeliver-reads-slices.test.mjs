@@ -38,9 +38,11 @@ const HEADING_FORM = (branches) => ['## Slices', '', ...branches.map((b, i) => `
  * @param opts.slices the plan's `## Slices` text.
  * @param opts.pushed branches that exist on origin.
  * @param opts.prs per-branch PR rows the stub answers with: `{ state, mergedAt }`.
- * @returns the repo path, the stub's argv log, and a runner for the script.
+ * @param opts.index `{ active, delivered }` config values for `Active index` and `Delivered index`; unset keys are not written.
+ * @param opts.failMeta replace `plot-plan-meta.sh` beside the script with one that exits 1.
+ * @returns the repo path, the stub's argv log, and a runner for the script that takes the `--why` value.
  */
-const sandbox = ({ slices, pushed = [], prs = {} }) => {
+const sandbox = ({ slices, pushed = [], prs = {}, index = {}, failMeta = false }) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-undeliver-'));
   made.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -48,14 +50,17 @@ const sandbox = ({ slices, pushed = [], prs = {} }) => {
   git(tmp, 'init', '-q', '--bare', '-b', 'main', origin);
   git(tmp, 'clone', '-q', origin, repo);
   for (const [k, v] of [['user.email', 't@example.invalid'], ['user.name', 'T'], ['commit.gpgsign', 'false']]) git(repo, 'config', k, v);
-  fs.mkdirSync(path.join(repo, 'docs/plans/delivered'), { recursive: true });
+  const deliveredDir = path.join(repo, index.delivered ?? 'docs/plans/delivered/');
+  fs.mkdirSync(path.join(repo, 'docs/plans'), { recursive: true });
+  fs.mkdirSync(deliveredDir, { recursive: true });
+  const keys = [['Active index', index.active], ['Delivered index', index.delivered]].filter(([, v]) => v).map(([k, v]) => `- **${k}:** ${v}\n`);
   fs.writeFileSync(path.join(repo, 'CLAUDE.md'),
-    '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Git host:** github\n- **Branch prefixes:** idea/, feature/, bug/, docs/, infra/\n');
+    `## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Git host:** github\n- **Branch prefixes:** idea/, feature/, bug/, docs/, infra/\n${keys.join('')}`);
   fs.writeFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md'), [
     '# A plan', '', '## Status', '', '- **State:** Delivered', '- **Approved:** 2026-01-01, T, in-session',
     '- **Delivered:** 2026-01-02', '', slices, '## Changelog', '', '- Did a thing.', '',
   ].join('\n'));
-  fs.symlinkSync('../2026-01-01-thing.md', path.join(repo, 'docs/plans/delivered/thing.md'));
+  fs.symlinkSync(path.relative(deliveredDir, path.join(repo, 'docs/plans/2026-01-01-thing.md')), path.join(deliveredDir, 'thing.md'));
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'plan');
   git(repo, 'push', '-q', 'origin', 'main');
@@ -83,8 +88,20 @@ process.stdout.write(JSON.stringify(keep));
 `);
   fs.chmodSync(path.join(bin, 'gh'), 0o755);
 
-  const run = () => {
-    const r = spawnSync('bash', [undeliver, 'thing', '--why', 'work unbuilt', '--on', '2026-01-03'], {
+  // The script reads its helpers from its own directory, so a failing
+  // `plot-plan-meta.sh` sits in a copy of that directory built from links.
+  let script = undeliver;
+  if (failMeta) {
+    const dir = path.join(tmp, 'scripts');
+    fs.mkdirSync(dir);
+    for (const name of fs.readdirSync(scripts)) fs.symlinkSync(path.join(scripts, name), path.join(dir, name));
+    fs.rmSync(path.join(dir, 'plot-plan-meta.sh'));
+    fs.writeFileSync(path.join(dir, 'plot-plan-meta.sh'), '#!/usr/bin/env bash\necho "plot-plan-meta: stub failure" >&2\nexit 1\n');
+    script = path.join(dir, 'plot-undeliver.sh');
+  }
+
+  const run = (why = 'work unbuilt') => {
+    const r = spawnSync('bash', [script, 'thing', '--why', why, '--on', '2026-01-03'], {
       cwd: repo, encoding: 'utf8', env: { ...cleanEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
     });
     return { code: r.status, out: `${r.stdout}${r.stderr}` };
@@ -164,3 +181,55 @@ test('a successful run clears the state gate and moves the index entry', () => {
   assert.notEqual(again.status, 0, 'a spent receipt no longer clears the commit');
   assert.match(`${again.stdout}${again.stderr}`, /\/plot-reject thing/);
 });
+
+test('the default index: with neither key set the link is docs/plans/active/thing.md', () => {
+  const s = sandbox({ slices: LIST_FORM(['feature/a']), prs: { 'feature/a': [MERGED] } });
+  const r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.equal(fs.readlinkSync(path.join(s.repo, 'docs/plans/active/thing.md')), '../2026-01-01-thing.md');
+  assert.ok(!fs.existsSync(path.join(s.repo, 'docs/plans/delivered/thing.md')), 'delivered entry gone');
+});
+
+test('Active index and Delivered index from the config place the link and remove the entry there', () => {
+  const s = sandbox({
+    slices: LIST_FORM(['feature/a']), prs: { 'feature/a': [MERGED] },
+    index: { active: 'docs/index/active/', delivered: 'docs/index/done/' },
+  });
+  const r = s.run();
+  assert.equal(r.code, 0, r.out);
+  const link = path.join(s.repo, 'docs/index/active/thing.md');
+  assert.equal(fs.readlinkSync(link), '../../plans/2026-01-01-thing.md');
+  assert.equal(fs.realpathSync(link), fs.realpathSync(path.join(s.repo, 'docs/plans/2026-01-01-thing.md')));
+  assert.ok(!fs.existsSync(path.join(s.repo, 'docs/index/done/thing.md')), 'delivered entry gone');
+  assert.ok(!fs.existsSync(path.join(s.repo, 'docs/plans/active')), 'no docs/plans/active/ directory');
+});
+
+const snapshot = (repo) => ({
+  plan: fs.readFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md')),
+  status: git(repo, 'status', '--porcelain', '--untracked-files=all', '--ignored'),
+});
+
+test('a failed branch read exits 1 and writes nothing', () => {
+  const s = sandbox({ slices: LIST_FORM(['feature/a']), prs: { 'feature/a': [MERGED] }, failMeta: true });
+  const before = snapshot(s.repo);
+  const r = s.run();
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /stub failure/);
+  assert.match(r.out, /cannot read the branches/);
+  assert.deepEqual(snapshot(s.repo), before, 'plan, index and receipts untouched');
+  assert.ok(fs.existsSync(path.join(s.repo, 'docs/plans/delivered/thing.md')), 'delivered entry kept');
+  assert.equal(s.calls(), '');
+});
+
+for (const [name, why, shown] of [['a line break', 'a\nb', /\$'\\n'/], ['a tab', 'a\tb', /\$'\\t'/]]) {
+  test(`a --why holding ${name} exits 1 and writes nothing`, () => {
+    const s = sandbox({ slices: LIST_FORM(['feature/a']), prs: { 'feature/a': [MERGED] } });
+    const before = snapshot(s.repo);
+    const r = s.run(why);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /--why holds/);
+    assert.match(r.out, shown);
+    assert.deepEqual(snapshot(s.repo), before);
+    assert.equal(s.calls(), '', 'refused before any read');
+  });
+}
