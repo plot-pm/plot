@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import type { Pr } from '@plot-pm/domain/entities/pr';
+import type { Host, HostRefusal } from '@plot-pm/domain/ports/host';
 import { approveHostOf } from '../../src/server/entry/approve.js';
 
 const row = (number: number): Pr => ({
@@ -26,5 +27,41 @@ describe('approveHostOf', () => {
     expect(await host.prList('merged', 100)).toEqual(await shell.prList('merged', 100));
     expect(host.prList).toBe(shell.prList);
     expect(host.commitStatus).toBe(shell.commitStatus);
+  });
+});
+
+/**
+ * `lastRefusal` names the reason of the call that failed: the composed host's
+ * after `prsOfCommit`, the shell host's after any other call.
+ */
+describe('approveHostOf — lastRefusal', () => {
+  const SHELL: HostRefusal = { kind: 'failed', said: 'shell: HTTP 502' };
+  const COMPOSED: HostRefusal = { kind: 'throttled', said: 'composed: HTTP 429: rate limit exceeded' };
+  const shell = (): Host => ({ ...hostFixture({ prs: [row(1)] }), lastRefusal: () => SHELL });
+  const composed = (): Host => ({ ...hostFixture({}), lastRefusal: () => COMPOSED });
+
+  it('gives the composed host reason after a failed prsOfCommit', async () => {
+    const host = approveHostOf(shell(), composed());
+    expect(await host.prsOfCommit('s')).toEqual({ ok: false, why: 'failed' });
+    expect(host.lastRefusal()).toEqual(COMPOSED);
+  });
+
+  it('gives the shell reason after a later prList', async () => {
+    const host = approveHostOf(shell(), composed());
+    await host.prsOfCommit('s');
+    await host.prList('merged', 100);
+    expect(host.lastRefusal()).toEqual(SHELL);
+  });
+
+  it('gives the shell reason after a later commitStatus', async () => {
+    const host = approveHostOf(shell(), composed());
+    await host.prsOfCommit('s');
+    await host.commitStatus({ sha: 'h', state: 'success', context: 'c', description: 'd', targetUrl: '' });
+    expect(host.lastRefusal()).toEqual(SHELL);
+  });
+
+  it('gives the shell reason before any call, and no reason where the host gave none', () => {
+    expect(approveHostOf(shell(), composed()).lastRefusal()).toEqual(SHELL);
+    expect(approveHostOf(hostFixture({}), composed()).lastRefusal()).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import { planStoreFixture } from '@plot-pm/domain/adapters/plan-store/plan-store-fixture';
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
 import type { PortResult } from '@plot-pm/domain';
+import type { Host, HostRefusal } from '@plot-pm/domain/ports/host';
 import type { PlanStore, PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
@@ -279,5 +280,84 @@ describe('perform — two open PRs changing the plan file', () => {
 
     assert.match(message, /differs between the plan PR/);
     assert.match(message, /#51/);
+  });
+});
+
+describe('perform — a failed host read names the read and the host reason', () => {
+  const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
+  const SLUG = 'a-plan';
+  const PLAN_FILE = `docs/plans/${SLUG}.md`;
+  const MERGE = 'm'.repeat(40);
+  const SECOND = 's'.repeat(40);
+  const REFUSAL: HostRefusal = { kind: 'failed', said: 'HTTP 502: bad gateway' };
+
+  const scriptsStub = (): Scripts => ({
+    config: async (key, fallback) => answered(({
+      'Plan directory': 'docs/plans/',
+      'Active index': 'docs/plans/active/',
+    })[key] ?? fallback),
+  } as unknown as Scripts);
+
+  const treesStub = (): Trees => ({
+    originHead: async () => answered('main'),
+    fetch: async () => answered(undefined),
+    userName: async () => answered('jwloka'),
+  } as unknown as Trees);
+
+  /** No `idea/<slug>` PR; every read named in `fails` answers `failed` with {@link REFUSAL}. */
+  const hostFailing = (fails: 'prList' | 'prsOfCommit'): Host => {
+    const base = hostFixture({});
+    return {
+      ...base,
+      prState: async (ref) => (String(ref) === `idea/${SLUG}` ? answered(null) : base.prState(ref)),
+      ...(fails === 'prList'
+        ? { prList: async () => ({ ok: false, why: 'failed' }) }
+        : { prsOfCommit: async () => ({ ok: false, why: 'failed' }) }),
+      lastRefusal: (): HostRefusal | null => REFUSAL,
+    } as Host;
+  };
+
+  const refused = async (ctx: Context): Promise<string> => {
+    try {
+      await perform(ctx, { who: 'jwloka', slug: SLUG, channel: 'board' }, () => {}, () => {});
+    } catch (err) {
+      return (err as Error).message;
+    }
+    return assert.fail('expected perform() to throw Refused');
+  };
+
+  it('prints the host reason of a failed commit read, not "could not list its open PRs"', async () => {
+    const message = await refused({
+      repoRoot: '/repo',
+      scriptDir: '/repo/skills/plot/scripts',
+      host: hostFailing('prsOfCommit'),
+      planStore: planStoreFixture({ files: {} }),
+      refs: refsFixture({
+        trees: { 'origin/main': [{ mode: '100644', sha: 'b'.repeat(40), path: PLAN_FILE }] },
+        firstParentAdditions: { 'origin/main:': MERGE },
+        shas: { [`${MERGE}^2`]: SECOND },
+      }),
+      scripts: scriptsStub(),
+      trees: treesStub(),
+    });
+
+    assert.match(message, new RegExp(`PRs of commit ${SECOND}`));
+    assert.match(message, /HTTP 502: bad gateway/);
+    assert.doesNotMatch(message, /could not list its open PRs/);
+  });
+
+  it('still names the open listing when pr-list refuses', async () => {
+    const message = await refused({
+      repoRoot: '/repo',
+      scriptDir: '/repo/skills/plot/scripts',
+      host: hostFailing('prList'),
+      planStore: planStoreFixture({ files: {} }),
+      refs: refsFixture(),
+      scripts: scriptsStub(),
+      trees: treesStub(),
+    });
+
+    assert.match(message, /the host could not list its open PRs/);
+    assert.match(message, /HTTP 502: bad gateway/);
   });
 });

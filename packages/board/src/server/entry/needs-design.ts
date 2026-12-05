@@ -167,9 +167,9 @@ const hostSaid = (ctx: Context): string => {
   return said !== '' ? said : 'The host adapter gave no reason.';
 };
 
-/** The refusal this entry throws when `pr-list` cannot list the open PRs. */
-const refuseOpenList = (ctx: Context): Refused =>
-  new Refused(`the host could not list its open PRs to find the plan PR (plot-host.sh pr-list refused the call).\n  ${hostSaid(ctx)}\n  The plan is unchanged. Re-run once the host answers.`);
+/** The refusal this entry throws when a host read finding the plan PR fails; `detail` names the read. */
+const refuseOpenList = (ctx: Context, detail = 'the host could not list its open PRs to find the plan PR (plot-host.sh pr-list refused the call).'): Refused =>
+  new Refused(`${detail}\n  ${hostSaid(ctx)}\n  The plan is unchanged. Re-run once the host answers.`);
 
 /** The plan files directly under the plan directory at one revision. */
 const planFilesAt = async (ctx: Context, dirs: Dirs, ref: string): Promise<string[]> => {
@@ -361,7 +361,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, _warn: P
       main,
       realFile,
       (unread) => { unreadOpen = unread; },
-      () => refuseOpenList(ctx),
+      (detail) => refuseOpenList(ctx, detail),
     );
     // A merge whose PR the host could not name reads as no PR, as `undefined` does.
     const found = asked?.outcome === 'unnamed' ? undefined : asked;
