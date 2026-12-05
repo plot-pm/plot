@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-ticket-probe-runs-on-mawk`
+- **Started:** 2026-12-05, Jan Wloka, `bug/the-bash32-gate-reads-past-a-hash`
 
 ## Changelog
 
