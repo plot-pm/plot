@@ -45,7 +45,7 @@ None.
 
 ### Changelog wrapper
 
-- `infra/the-changelog-functions-carry-no-nul` — `PLACEHOLDER` uses the `\0` escape, `BACKTICK_SPAN` stops at a line end, and the NUL test scans `.changeset/*.js` <!-- tests: test/reconcile/changelog-backtick-refs.test.mjs gains a fenced-block case that fails before the fix: a summary with a three-line fenced block gives release lines whose fence and code lines all carry the two-space indent; no-nul-bytes.test.ts fails on main's changelog-functions.js and passes after -->
+- `infra/the-changelog-functions-carry-no-nul` — `PLACEHOLDER` uses the `\0` escape, `BACKTICK_SPAN` stops at a line end, and the NUL test scans `.changeset/*.js` <!-- tests: test/reconcile/changelog-backtick-refs.test.mjs gains a fenced-block case that fails before the fix: a summary with a three-line fenced block gives release lines whose fence and code lines all carry the two-space indent; no-nul-bytes.test.ts fails on main's changelog-functions.js and passes after --> → #3920
 
 ## Notes
 
