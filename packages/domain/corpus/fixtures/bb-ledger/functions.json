@@ -1,5 +1,5 @@
 {
-  "bb": "bb 1.15.2 (quatico-bb — brew install quatico-solutions/tap/quatico-bb)",
+  "bb": "bb 1.15.3 (quatico-bb — brew install quatico-solutions/tap/quatico-bb)",
   "now": 1788000123,
   "hourStamps": [
     {
@@ -148,6 +148,28 @@
       "email": "",
       "c": "e3b0c44298fc",
       "utf8": "e3b0c44298fc"
+    }
+  ],
+  "ledgerKey": [
+    {
+      "token": "ATCTT3xFfGN0Fixture=Token",
+      "c": "91f9610e64d4",
+      "utf8": "91f9610e64d4"
+    },
+    {
+      "token": "atctt3xffgn0fixture=token",
+      "c": "ad13601ec0fc",
+      "utf8": "ad13601ec0fc"
+    },
+    {
+      "token": "me.name@example.com",
+      "c": "f43df6ebd5ac",
+      "utf8": "f43df6ebd5ac"
+    },
+    {
+      "token": "Tök€n with space",
+      "c": "4bbab9bbb7c4",
+      "utf8": "4bbab9bbb7c4"
     }
   ],
   "hourlyLimit": [

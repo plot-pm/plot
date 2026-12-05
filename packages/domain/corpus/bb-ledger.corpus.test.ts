@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { bbAccountKey } from '../src/adapters/host/bb-ledger-file.js';
+import { bbAccountKey, bbLedgerKey } from '../src/adapters/host/bb-ledger-file.js';
 import {
   type BbPause,
   bbBudgetCount,
@@ -24,7 +24,7 @@ import {
 import { compareField, describingAs, type Disagreement } from './compare.js';
 
 /**
- * Do the ledger rules answer what `bb` 1.15.2 answers?
+ * Do the ledger rules answer what `bb` 1.15.3 (agent-skills #141) answers?
  *
  * Reads the recordings `record-bb-ledger.mjs` took from the real `bb` and
  * needs no `bb` installed. The recorder runs once per `bb` version.
@@ -33,7 +33,7 @@ import { compareField, describingAs, type Disagreement } from './compare.js';
 const DIR = new URL('./fixtures/bb-ledger/', import.meta.url);
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, DIR), 'utf8')) as T;
 const report = describingAs({ left: 'rule', right: 'shell' });
-const VERSION = 'bb 1.15.2 ';
+const VERSION = 'bb 1.15.3 ';
 
 interface Functions {
   readonly bb: string;
@@ -43,6 +43,7 @@ interface Functions {
   readonly shownWait: readonly { seconds: number; output: number }[];
   readonly statePath: readonly { env: Record<string, string>; output: string | null }[];
   readonly accountKey: readonly { email: string; c: string; utf8: string }[];
+  readonly ledgerKey: readonly { token: string; c: string; utf8: string }[];
   readonly hourlyLimit: readonly { value: string | null; status: number; stdout: string; stderr: string }[];
   readonly budgetCount: readonly { limit: number; prev: string; cur: string; now: number; output: string }[];
   readonly budgetCountMissing: string;
@@ -66,6 +67,14 @@ interface Outputs {
     stdout: string;
     stderr: string;
   }[];
+  readonly accessToken: {
+    token: string;
+    email: string;
+    status: number;
+    schemes: readonly string[];
+    files: readonly string[];
+    holdsToken: boolean;
+  };
 }
 
 interface Interop {
@@ -114,7 +123,7 @@ const rateLimitOf = (one: Outputs['cases'][number]): string => {
 };
 
 describe("the ledger rules agree with the recorded bb's functions", () => {
-  it('was recorded from bb 1.15.2 over a ceiling, a pause and a non-ASCII email, so this is not vacuous', () => {
+  it('was recorded from bb 1.15.3 over a ceiling, a pause and a non-ASCII email, so this is not vacuous', () => {
     for (const bb of [recorded.bb, outputs.bb, interop.bb]) expect(bb.startsWith(VERSION)).toBe(true);
     expect(recorded.accountKey.some((one) => /[^\x00-\x7f]/.test(one.email))).toBe(true);
     expect(outputs.cases.map((one) => one.status)).toEqual(expect.arrayContaining([0, 75]));
@@ -158,6 +167,18 @@ describe("the ledger rules agree with the recorded bb's functions", () => {
     const found: Disagreement[] = [];
     for (const one of recorded.accountKey) compareField(found, one.email, 'key', bbAccountKey(one.email), one.utf8);
     expect(recorded.accountKey.some((one) => one.email.toLowerCase() !== one.email.replace(/[A-Z]/g, (c) => c.toLowerCase()))).toBe(true);
+    expect(found.map(report)).toEqual([]);
+  });
+
+  it('keys an access token as bb_ledger_key does, under both locales and with no case folding', () => {
+    const found: Disagreement[] = [];
+    for (const one of recorded.ledgerKey) {
+      const key = bbLedgerKey({ kind: 'access-token', token: one.token });
+      compareField(found, one.token, 'key C', key, one.c);
+      compareField(found, one.token, 'key UTF-8', key, one.utf8);
+    }
+    expect(recorded.ledgerKey.some((one) => one.token !== one.token.toLowerCase())).toBe(true);
+    expect(recorded.ledgerKey.some((one) => recorded.accountKey.some((email) => email.email === one.token))).toBe(true);
     expect(found.map(report)).toEqual([]);
   });
 
@@ -256,6 +277,20 @@ describe('the ledger rules agree with the recorded bb commands', () => {
     const tail = (retryAfter: string | null) => bbPauseTail(bbPauseAfter429(null, retryAfter, outputs.now), retryAfter, outputs.now, 'Bitbucket');
     compareField(found, 'refused-429', 'stderr', `error: rate limited — ${tail('30')}\n`, caseNamed('refused-429').stderr);
     compareField(found, 'refused-429-later-page', 'stderr', `error: rate limited after 50 rows — ${tail(null)}\n`, caseNamed('refused-429-later-page').stderr);
+    expect(found.map(report)).toEqual([]);
+  });
+});
+
+describe('bb sends an access token and names its files by the same key', () => {
+  it('sends Bearer over an email pair, and its request file name is the rule key of the token', () => {
+    const found: Disagreement[] = [];
+    const recordedRun = outputs.accessToken;
+    const key = bbLedgerKey({ kind: 'access-token', token: recordedRun.token });
+    compareField(found, 'access token', 'files', JSON.stringify([`requests-${key}-${bbHourStamps(outputs.now).stamp}.log`]), JSON.stringify(recordedRun.files));
+    compareField(found, 'access token', 'schemes', JSON.stringify(['Bearer']), JSON.stringify(recordedRun.schemes));
+    expect(recordedRun.status).toBe(0);
+    expect(recordedRun.holdsToken).toBe(false);
+    expect(key).not.toBe(bbAccountKey(recordedRun.email));
     expect(found.map(report)).toEqual([]);
   });
 });
