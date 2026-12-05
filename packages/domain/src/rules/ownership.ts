@@ -195,7 +195,7 @@ const accountTicketOwnership = (assignees: string[], prefix: string, reader: Rea
   const login = comparableLogin(reader);
   if (login === '') return 'unknown';
   const directory = reader.directory ?? {};
-  const tracker = prefix.endsWith(':') ? prefix.slice(0, -1) : prefix;
+  const tracker = prefix.replace(/:$/, '');
   const readerDeclares = trackerAccountsOf(resolvePerson(login, directory).handle, tracker, directory).length > 0;
   if (readerDeclares && assignees.some((assignee) => assignee.trim() !== '')) return 'theirs';
   const sawTheirs = assignees.some((assignee) => declaresSpelling(`${prefix}${assignee.trim()}`, directory));

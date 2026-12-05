@@ -306,6 +306,12 @@ describe('a ticket is owned by its assignees, resolved by source', () => {
     expect(ownership(ticket(['jan.wloka@quatico.com'], jira), { hostUser: 'jwloka' })).toBe('unknown');
   });
 
+  it('reads a Jira assignee declared for another person as theirs where the reader declares no jira: spelling', () => {
+    const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('eins78 = jira:max.albrecht@quatico.com') };
+    expect(ownership(ticket(['max.albrecht@quatico.com'], jira), jiraReader)).toBe('theirs');
+    expect(ownership(ticket(['5b10ac8d82e05b22cc7d4ef5'], jira), jiraReader)).toBe('unknown');
+  });
+
   it('reads only blank Jira assignees as unknown where the reader\'s jira: spelling is declared', () => {
     const jiraReader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com') };
     expect(ownership(ticket(['  '], jira), jiraReader)).toBe('unknown');
