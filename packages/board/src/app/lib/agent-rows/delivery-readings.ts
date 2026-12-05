@@ -151,6 +151,8 @@ export interface DeliveryMapping {
   input: DeliveryInput;
   /** Item id → the branch rows it holds, in payload order. A draft plan holds none. */
   rowsByItem: Record<string, AgentRow[]>;
+  /** `rowsByItem` before the Mine mode narrows it; absent where the mode is `all`, which narrows nothing. */
+  wholeRowsByItem?: Record<string, AgentRow[]>;
   /** Item id → the Draft plan it stands for. */
   draftsByItem: Record<string, DraftPlan>;
   /** Agent id → the registry entry. */
@@ -546,7 +548,7 @@ export const deliveryMapping = (input: DeliveryMapInput): DeliveryMapping => {
     rows: input.rows.filter((r) => keeps(itemIdOfRow(r), rowOwnership(r))),
     drafts: input.drafts.filter((d) => keeps(draftItemId(d.plan), ownership(ownedFromCard(d), input.reader))),
   });
-  return { ...narrowed, wholeReadings: whole.readings };
+  return { ...narrowed, wholeReadings: whole.readings, wholeRowsByItem: whole.rowsByItem };
 };
 
 /**

@@ -1164,11 +1164,13 @@ export const deliveryView = (
     const ids = Object.fromEntries(own.map((s) => [s.name, sliceItemId(s.plan, s.name)]));
     const anchors = Object.fromEntries(own.flatMap((s) => (placedItem.has(ids[s.name]!) ? [[s.name, itemAnchor(ids[s.name]!)] as const] : [])));
     const rows = own.flatMap((x) => mapping.rowsByItem[ids[x.name]!] ?? []);
+    // The Owner reads the rows before Mine narrows them: Mine decides from the Owner, so it cannot read its own result.
+    const wholeRows = own.flatMap((x) => (mapping.wholeRowsByItem ?? mapping.rowsByItem)[ids[x.name]!] ?? []);
     const planFile = rows.find((r) => (r.planFile ?? '') !== '')?.planFile ?? '';
     const phase = rows.find((r) => r.phase !== null && r.phase !== '')?.phase ?? null;
     const href = planFile === '' ? '' : planRoute(planFile);
     const { label, keys } = planReference({ file: planFile || undefined, slug: plan }, planIndex);
-    return { ...planRowFacts(plan, ownerOf(plan, rows), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys };
+    return { ...planRowFacts(plan, ownerOf(plan, wholeRows), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys };
   };
   const DRAFT_ID_PREFIX = draftItemId('');
   // The person cards' bars read the counted slices per plan, as the sprint card does (`countedSlicesByPlan`).

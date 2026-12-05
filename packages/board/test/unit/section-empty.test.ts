@@ -180,7 +180,7 @@ describe('deliveryEmpties', () => {
   const view = (over: Partial<Pick<DeliveryView, 'sections' | 'notPlaced' | 'releasePlanCount'>> = {}) =>
     ({ sections: [], notPlaced: [], releasePlanCount: 0, ...over }) as Pick<DeliveryView, 'sections' | 'notPlaced' | 'releasePlanCount'>;
   const context = {
-    hidden: { you: 0, 'work-items': 0, fleet: 0, tickets: 0 },
+    hidden: { you: 0, 'work-items': 0, fleet: 0, tickets: 0, 'release-delivery': 0 },
     scope: RELEASE,
     mine: 'off' as DeliveryMine,
     issueAnswer: 'answered' as const,

@@ -306,9 +306,9 @@ describe('release lines', () => {
     expect(lines(base)[0]).toContain('· 1 blocked');
   });
 
-  it('prints the same blocked count under every Mine mode', () => {
+  it('prints the same blocked count under every Mine mode for the reader\'s plan', () => {
     const base = {
-      rows: [row({ branch: 'feature/b', plan: 'p', wave: 'B', state: 'wip' })],
+      rows: [row({ branch: 'feature/b', plan: 'p', wave: 'B', state: 'wip', assignee: 'me' })],
       slices: [slice('B')],
       agents: [agent({ session: 'dead', branch: 'feature/b', state: 'failed' })],
     };
@@ -323,7 +323,8 @@ describe('release lines', () => {
         row({ branch: 'feature/b', plan: 'p', wave: 'B', state: 'wip', assignee: 'other' }),
         row({ branch: 'feature/c', plan: 'p', wave: 'C', state: 'wip', assignee: 'me' }),
       ],
-      slices: [slice('B'), slice('C')],
+      // C first: the plan row's Owner reads the first assignee, so the plan is the reader's.
+      slices: [slice('C'), slice('B')],
       agents: [
         agent({ session: 'dead-b', branch: 'feature/b', state: 'failed' }),
         agent({ session: 'dead-c', branch: 'feature/c', state: 'failed' }),
