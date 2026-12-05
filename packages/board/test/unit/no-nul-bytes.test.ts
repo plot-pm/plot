@@ -17,7 +17,9 @@ import { join } from 'node:path';
  * matters for a repo whose Definition of Done gates on a reviewable artifact.
  */
 describe('source files stay line-readable', () => {
-  const roots = ['src', 'test'];
+  // Roots are relative to the board package; the third is the repository's
+  // `.changeset/` directory, whose `changelog-functions.js` runs at release time.
+  const roots = ['src', 'test', '../../.changeset'];
   const exts = ['.ts', '.tsx', '.mjs', '.js'];
 
   function* walk(dir: string): Generator<string> {
