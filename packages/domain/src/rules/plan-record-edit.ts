@@ -234,8 +234,11 @@ export const replaceStatusRecord = (content: string, field: string, record: stri
 /** Whether a line is `## Status` or a heading that starts with it. */
 const isStatusSection = (line: string): boolean => /^## Status/.test(line);
 
+/** A `- **State:**`-style field; group 1 is the prefix up to and including its colon and bold markers. */
+const STATE_BULLET = /^([ \t]*[-*][ \t]*\**state[:*][:*]*)[ \t]*.*$/i;
+
 /** Whether a line is a `- **State:**`-style field, matched the way the undeliver write matches it. */
-const isStateBullet = (line: string): boolean => /^[ \t]*[-*][ \t]*\**state[:*]/i.test(line);
+const isStateBullet = (line: string): boolean => STATE_BULLET.test(line);
 
 /** Whether a line is a `- **Rejected:**` field. */
 const isRejectedBullet = (line: string): boolean => /^[ \t]*[-*][ \t]*\**rejected[:*]/i.test(line);
@@ -246,9 +249,11 @@ const isRejectedBullet = (line: string): boolean => /^[ \t]*[-*][ \t]*\**rejecte
  *
  * Front matter: the first `status:` and the first `phase:` key naming
  * `delivered` take `state`, quotes kept. Status section: the first state bullet
- * takes `state`; every `Rejected:` bullet is replaced by `record`. Where the
- * file holds no `Rejected:` bullet, `record` goes on a new line directly after
- * the state bullet.
+ * — any spelling `- **State:**`, `- State:`, `- **state:**` or `- **State**:` —
+ * keeps its prefix and takes `state` as its value; every `Rejected:` bullet
+ * inside the section is replaced by `record`. Where the Status section holds no
+ * `Rejected:` bullet, `record` goes on a new line directly after the state
+ * bullet. A `Rejected:` bullet outside the Status section stays unchanged.
  *
  * @param content - the whole plan file.
  * @param state - the state to write, capitalised as the estate spells it.
@@ -286,7 +291,7 @@ export const reverseDelivery = (content: string, state: string, record: string):
     if (inStatus && !stateSeen && isStateBullet(line)) {
       stateSeen = true;
       stateAt = out.length;
-      out.push(line.replace(/State:\*\*[ \t]*.*$/, `State:** ${state}`));
+      out.push(line.replace(STATE_BULLET, (_, prefix: string) => `${prefix} ${state}`));
       return;
     }
     if (inStatus && isRejectedBullet(line)) {
@@ -294,7 +299,6 @@ export const reverseDelivery = (content: string, state: string, record: string):
       out.push(`- **Rejected:** ${record}`);
       return;
     }
-    if (/^[ \t]*[-*][ \t]*\*\*Rejected:/i.test(line)) rejectedSeen = true;
     out.push(line);
   });
 
