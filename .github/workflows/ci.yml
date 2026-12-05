@@ -5,6 +5,17 @@ on:
     branches: [main, 'sprint/**']
   push:
     branches: [main]
+    # A push whose every path lies in `syncPathSet` starts no run: plan,
+    # index, sprint, release and brief files, and the hold file.
+    # `test/reconcile/ci-push-paths-ignore.test.mjs` holds this list equal to
+    # `syncPathSet` over this repository's `## Plot Config`. The bundles under
+    # `skills/plot/scripts/board/` and `.plot/panels/` are not in it.
+    paths-ignore:
+      - 'docs/plans/**'
+      - 'docs/sprints/**'
+      - 'docs/releases/**'
+      - '.plot/briefs/**'
+      - '.plot/hold'
   # THE RELEASE PR'S CI RUN IS DISPATCHED, BECAUSE NOTHING ELSE STARTS IT.
   #
   # `validate` is a required check on `main`, and on the release PR it had
@@ -117,10 +128,12 @@ jobs:
   # answers `planDataOnly: true`, every changed path in `syncPathSet`.
   # Measured 2026-11-21: 53 of 60 pushes changed only such paths. A failed
   # API call, no green run, a base off the line, a failed ask, or any other
-  # path selects every job, and the step summary names the reason. The
-  # workflow is never skipped on a push: a head with no run reads `unknown`,
-  # and fleetd merges nothing past it. `gates` measures its push ranges from
-  # the same base (`push_base`).
+  # path selects every job, and the step summary names the reason. A push
+  # whose every path matches `on.push.paths-ignore` starts no run, so its head
+  # reads `unknown`. `settledPast` lets the last settled commit cover a head
+  # up to 50 first-parent commits past it when every commit between changes
+  # only Plot paths, and the revert arm and the default-branch refresh read a
+  # run-less bookkeeping head as quiet, so fleetd merges past it. `gates` measures its push ranges from the same base (`push_base`).
   #
   # A PATH NO CHECK REACHES SELECTS EVERY JOB, unless it is a markdown file
   # outside `skills/`. A lockfile, a workflow or an unnamed script then runs
