@@ -89,7 +89,7 @@ Reported by a person on 2026-12-05 on a board over a Jira source (QUAINTERN), wi
 
 ### Strict control shows
 
-- `bug/the-strict-control-always-shows` — Domain: `mineStrictControl` returns a control in every mode with a `disabled` reason; `ChipRow.mineStrict` is never `null`. Board: `MineStrictToggle` renders a disabled button with the reason as its title. Changeset for `@plot-pm/board`. <!-- tests: failing first, packages/domain/test/mine-mode.test.ts: "is a disabled control naming why in all mode", "is a disabled control naming why with no unknown row", "names the missing login before Mine is off"; packages/domain/test/chip-row.test.ts: the chip row carries the disabled control; packages/board/test/integration/mine-filter.browser.test.ts: the control renders disabled with its reason while Mine is off --> <!-- builds: disabled strict control with reason -->
+- `bug/the-strict-control-always-shows` — Domain: `mineStrictControl` returns a control in every mode with a `disabled` reason; `ChipRow.mineStrict` is never `null`. Board: `MineStrictToggle` renders a disabled button with the reason as its title. Changeset for `@plot-pm/board`. <!-- tests: failing first, packages/domain/test/mine-mode.test.ts: "is a disabled control naming why in all mode", "is a disabled control naming why with no unknown row", "names the missing login before Mine is off"; packages/domain/test/chip-row.test.ts: the chip row carries the disabled control; packages/board/test/integration/mine-filter.browser.test.ts: the control renders disabled with its reason while Mine is off --> <!-- builds: disabled strict control with reason --> → #3942
 
 ## Notes
 
