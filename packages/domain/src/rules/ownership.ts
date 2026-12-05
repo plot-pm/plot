@@ -1,4 +1,4 @@
-import { declaresSpelling, resolvePerson, samePerson, type PersonDirectory } from '../entities/person.js';
+import { declaresSpelling, resolvePerson, samePerson, trackerAccountsOf, type PersonDirectory } from '../entities/person.js';
 import type { HostIssueLister, IssueLister, IssueSource } from './issue-source.js';
 
 /**
@@ -35,7 +35,8 @@ export interface Reader {
  *
  * - `host-login` — an assignee is a git-host login, matched as a PR author is.
  * - `tracker-account` — an assignee is a tracker account, matched only through
- *   a declared `People` spelling `<prefix><account>`.
+ *   a declared `People` spelling `<prefix><account>`. Where the reader declares
+ *   such a spelling, an assignee that does not match it is somebody else's.
  *
  * `service` is the adapter's word for the service, carried as data so two
  * sources that match alike stay distinguishable to a caller.
@@ -178,16 +179,25 @@ export const accountNamesReader = (assignees: readonly string[], prefix: string,
  * never compared to the reader's host login directly, only through a declared
  * `<prefix><account>` spelling.
  *
- * Every assignee is checked: `mine` where a prefixed spelling of the reader's
- * handle names any one of them, else `theirs` where a prefixed spelling of
- * another handle names one, else `unknown` — including where the directory
- * declares none at all.
+ * Every assignee is checked, in this order:
+ *
+ * 1. `mine` where a prefixed spelling of the reader's handle names any one of them.
+ * 2. `unknown` where the reader has no comparable login.
+ * 3. `theirs` where the directory declares at least one `<prefix>` spelling for
+ *    the reader and any assignee is non-blank: the reader's own spelling did
+ *    not match, so the assignee names another account.
+ * 4. `theirs` where a prefixed spelling of another handle names one, else
+ *    `unknown` — including where the directory declares none at all, and
+ *    where every assignee is blank.
  */
 const accountTicketOwnership = (assignees: string[], prefix: string, reader: Reader): Ownership => {
   if (accountNamesReader(assignees, prefix, reader)) return 'mine';
   const login = comparableLogin(reader);
   if (login === '') return 'unknown';
   const directory = reader.directory ?? {};
+  const tracker = prefix.endsWith(':') ? prefix.slice(0, -1) : prefix;
+  const readerDeclares = trackerAccountsOf(resolvePerson(login, directory).handle, tracker, directory).length > 0;
+  if (readerDeclares && assignees.some((assignee) => assignee.trim() !== '')) return 'theirs';
   const sawTheirs = assignees.some((assignee) => declaresSpelling(`${prefix}${assignee.trim()}`, directory));
   return sawTheirs ? 'theirs' : 'unknown';
 };
@@ -198,7 +208,8 @@ const accountTicketOwnership = (assignees: string[], prefix: string, reader: Rea
  * A `host-login` assignee is matched as {@link prOwnership} matches a PR
  * author: an exact match counts even with no declared spelling. A
  * `tracker-account` assignee only resolves through a declared spelling with
- * the source's prefix, as {@link accountTicketOwnership}. A `null` source, or
+ * the source's prefix, as {@link accountTicketOwnership}; where the reader
+ * declares such a spelling, any other non-blank assignee is `theirs`. A `null` source, or
  * an empty assignee list, is `unknown` — unassigned is not `theirs`.
  *
  * Every assignee is checked; any match is `mine`.

@@ -58,6 +58,17 @@ describe('ticketsForReader — on, by host-login assignees', () => {
   });
 });
 
+describe('ticketsForReader — on, by tracker-account assignees', () => {
+  const jiraSource: TicketSourceShape = { service: 'jira', match: 'tracker-account', prefix: 'jira:' };
+  const reader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = jira:jan.wloka@quatico.com') };
+
+  it('hides a ticket whose undeclared assignee is not the reader\'s declared jira: spelling', () => {
+    const colleague = ticket({ number: 'QUAINTERN-2721', assignees: ['NL'] });
+    const mine = ticket({ number: 'QUAINTERN-2700', assignees: ['jan.wloka@quatico.com'] });
+    expect(ticketsForReader([colleague, mine], reader, jiraSource, 'mine-and-unknown')).toEqual([mine]);
+  });
+});
+
 describe('ticketsForReader — a null source cannot be resolved, so nothing is hidden', () => {
   it('keeps every ticket when the board could not resolve how assignees are written', () => {
     const tickets = [ticket({ assignees: ['jwloka'] }), ticket({ assignees: ['eins78'] })];

@@ -404,6 +404,27 @@ describe('waitingTickets, the unmatched reader', () => {
   });
 });
 
+describe('waitingTickets, colleagues under undeclared Jira accounts', () => {
+  // `ownership` reads these colleagues as `theirs` where the reader's own
+  // `jira:` spelling is declared. *Waiting on you* selects `mine` rows and
+  // splits `hidden` by whether a row has assignees, so its answer is pinned here.
+  const reader: Reader = { hostUser: 'jwloka', directory: { 'jira:jan.wloka@quatico.com': 'jwloka' } };
+  const rows = [
+    row('QUAINTERN-2722', { assignees: ['AB'] }),
+    row('QUAINTERN-2721', { assignees: ['NL'] }),
+    row('QUAINTERN-2719', { assignees: ['NL'] }),
+    row('QUAINTERN-2700', { assignees: ['jan.wloka@quatico.com'] }),
+    row('QUAINTERN-2600', { assignees: [] }),
+  ];
+
+  it('answers shown 1, hidden 4, unassigned 1 and assignedToOthers 3', () => {
+    const result = waitingTickets(rows, [rows[3]], reader, JIRA, true);
+    expect({
+      shown: result.shown, hidden: result.hidden, unassigned: result.unassigned, assignedToOthers: result.assignedToOthers,
+    }).toEqual({ shown: 1, hidden: 4, unassigned: 1, assignedToOthers: 3 });
+  });
+});
+
 describe('waitingTickets, planned tickets', () => {
   const reader: Reader = { hostUser: 'jwloka' };
   it('shows the plan phase as status on a planned ticket and the tracker state on an unplanned one', () => {
