@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
+- **Started:** 2026-12-05, Jan Wloka, `bug/a-pin-names-the-full-ref`
 
 ## Changelog
 
