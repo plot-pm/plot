@@ -126,7 +126,7 @@ function makeSandboxRepo() {
 
   // Back on main for the adapter's own cwd state; irrelevant to merge-tree,
   // which never touches the index or working tree.
-  return { workDir, cleanSha, conflictSha };
+  return { workDir, bareDir, cleanSha, conflictSha };
 }
 
 function prRow({ id, state = 'OPEN', branch, baseBranch = 'main', headSha }) {
@@ -397,8 +397,25 @@ test('host: a MERGED row makes zero git calls — bb_fold_mergeable skips it ent
   chmodSync(path.join(noGitDir, 'git'), 0o755);
   const out = runInRepo(['pr-state', '31'], { repo: sandbox.workDir, stubDir: dir, env: { PATH: `${noGitDir}:${dir}:${process.env.PATH}` } });
   assert.equal(out.code, 0, out.stderr);
+  assert.doesNotMatch(out.stderr, /git must not run/);
   const row = JSON.parse(out.stdout);
   assert.equal(row.mergeable, 'unknown');
+});
+
+// Bitbucket workspace and repository slugs are case-insensitive, so a `--repo`
+// that differs from the origin slug only in letter case names the same
+// repository. `insteadOf` keeps the fetch on the local bare repository while
+// `remote.origin.url` reads as a bitbucket.org URL.
+test('host: pr-state --repo with the origin slug in upper case folds a clean branch as mergeable', () => {
+  const sandbox = makeSandboxRepo();
+  const url = 'https://bitbucket.org/quatico/repo.git';
+  execFileSync('git', ['config', `url.${sandbox.bareDir}.insteadOf`, url], { cwd: sandbox.workDir });
+  execFileSync('git', ['remote', 'set-url', 'origin', url], { cwd: sandbox.workDir });
+  const { dir } = makeCountingBbStub(prRow({ id: 34, branch: 'clean-branch', headSha: sandbox.cleanSha }));
+  const out = runInRepo(['pr-state', '34', '--repo', 'Quatico/Repo'], { repo: sandbox.workDir, stubDir: dir });
+  assert.equal(out.code, 0, out.stderr);
+  const row = JSON.parse(out.stdout);
+  assert.equal(row.mergeable, 'mergeable', row.mergeableReason);
 });
 
 // #2481 (b): `--repo` names a repository other than the local clone's origin.
