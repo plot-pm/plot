@@ -56,7 +56,7 @@ For the sprint goal, a second operator who runs Plot unattended against Bitbucke
 
 ### Client
 
-- `bug/the-bitbucket-client-sends-an-access-token` <!-- waits: feature/bb-sends-an-access-token --> — `bitbucketApi` resolves the access-token variable before `BB_EMAIL`/`BB_TOKEN`, sends `Bearer`, guards and pauses under `bb`'s token key, and names the variable in a `401`; `plot-config.sh` states that `Host rate limit` above 800 takes effect with an access token <!-- builds: the Bearer path of bitbucketApi and the token arm of bbKeyInput --> <!-- tests: a token in the environment and in each .env sends Bearer and no Basic; the token wins over an email pair; a 401 names the variable; the ledger file name matches bb's key in a corpus test against cli/bb -->
+- `bug/the-bitbucket-client-sends-an-access-token` <!-- waits: feature/bb-sends-an-access-token --> — `bitbucketApi` resolves the access-token variable before `BB_EMAIL`/`BB_TOKEN`, sends `Bearer`, guards and pauses under `bb`'s token key, and names the variable in a `401`; `plot-config.sh` states that `Host rate limit` above 800 takes effect with an access token <!-- builds: the Bearer path of bitbucketApi and the token arm of bbKeyInput --> <!-- tests: a token in the environment and in each .env sends Bearer and no Basic; the token wins over an email pair; a 401 names the variable; the ledger file name matches bb's key in a corpus test against cli/bb --> → #3904
 
 ## Notes
 
