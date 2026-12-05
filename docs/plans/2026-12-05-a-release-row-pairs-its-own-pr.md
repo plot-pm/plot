@@ -45,7 +45,7 @@ Verified on `origin/main` at `e700e11e3` on 2026-12-05, against the report in #2
 
 ### Release pairing
 
-- `bug/a-release-row-pairs-its-own-pr` — the board pairs a `changeset-release/` branch with the PR whose head is the branch tip, and a release branch with no paired PR is not placed under DONE <!-- builds: releaseRowPr, the PR a release branch's row shows --> <!-- tests: a domain test for releaseRowPr: a merged PR whose headSha differs from the tip answers none, one whose headSha is the tip answers the PR, a 12-character head matches by prefix; a fleet test that fails before the fix: a refs-loop release branch at a new tip with a merged PR from an older head is not in the done group and shows no merged PR number -->
+- `bug/a-release-row-pairs-its-own-pr` — the board pairs a `changeset-release/` branch with the PR whose head is the branch tip, and a release branch with no paired PR is not placed under DONE <!-- builds: releaseRowPr, the PR a release branch's row shows --> <!-- tests: a domain test for releaseRowPr: a merged PR whose headSha differs from the tip answers none, one whose headSha is the tip answers the PR, a 12-character head matches by prefix; a fleet test that fails before the fix: a refs-loop release branch at a new tip with a merged PR from an older head is not in the done group and shows no merged PR number --> → #3921
 
 ## Notes
 
