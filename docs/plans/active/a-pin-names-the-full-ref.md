@@ -1,0 +1,1 @@
+../2026-12-05-a-pin-names-the-full-ref.md

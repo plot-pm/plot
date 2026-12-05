@@ -1,0 +1,1 @@
+../2026-12-05-the-pr-reader-publishes-only-what-it-holds.md

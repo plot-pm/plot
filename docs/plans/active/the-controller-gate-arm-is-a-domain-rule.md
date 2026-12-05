@@ -1,0 +1,1 @@
+../2026-12-05-the-controller-gate-arm-is-a-domain-rule.md

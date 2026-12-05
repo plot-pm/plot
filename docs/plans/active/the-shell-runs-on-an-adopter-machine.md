@@ -1,0 +1,1 @@
+../2026-12-05-the-shell-runs-on-an-adopter-machine.md
