@@ -1390,7 +1390,12 @@ export function App() {
             naming nobody, or another undeclared spelling, stays. */}
         {(tab === 'planning' || tab === 'discovery') && board && (() => {
           const disabledReason = comparableLogin(reader) === '' ? mineDisabledReason(reader) : null;
-          const strictControl = mineStrictControl(mode, tab === 'planning' ? planningUnknownCount : discoveryCounts.unknownCount);
+          const strictControl = mineStrictControl({
+            reader,
+            mineOnly,
+            mode,
+            unknownCount: tab === 'planning' ? planningUnknownCount : discoveryCounts.unknownCount,
+          });
           return (
             <>
               <label

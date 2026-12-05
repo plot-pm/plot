@@ -1,5 +1,5 @@
 import { comparableLogin, type Reader } from './ownership.js';
-import { mineCounts, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.js';
+import { mineCounts, mineDisabledReason, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.js';
 import { MY_SPRINT_DISABLED } from './delivery-scope.js';
 import { rowInSprintSelection } from './sprint-selection.js';
 
@@ -27,8 +27,8 @@ export interface Chip {
 export interface ChipRow {
   readonly mySprint: Chip;
   readonly mine: Chip;
-  /** The hide/show-unknown control beside `Mine`, or `null` where it does not show. */
-  readonly mineStrict: MineStrictControl | null;
+  /** The hide/show-unknown control beside `Mine`, disabled with its reason where it cannot act. */
+  readonly mineStrict: MineStrictControl;
   readonly waitingOnMe: Chip;
   /** One chip per Active sprint the reader owns, in `readings.sprint.sprints`' order. */
   readonly perSprint: readonly Chip[];
@@ -149,23 +149,6 @@ const perSprintChip = (readings: SprintChipReadings, sprint: ActiveSprintReading
 };
 
 /**
- * Why the `Mine` chip is disabled, naming `hostUser` as the fix.
- *
- * @param reader - a reader with no comparable host login.
- * @returns the reason for an email-shaped `hostUser`, for a `gitEmail`-only
- *   reader, or for a reader with neither.
- */
-export const mineDisabledReason = (reader: Reader): string => {
-  if (reader.hostUser?.trim()) {
-    return 'hostUser is an email, not a host login — set hostUser to the host login.';
-  }
-  if (reader.gitEmail?.trim()) {
-    return 'No host login configured — gitEmail cannot be matched to a PR or ticket author; set hostUser.';
-  }
-  return 'No identity configured — set hostUser.';
-};
-
-/**
  * The `Mine` chip: carries the reader's host login in its label, disabled
  * where no comparable host login exists.
  *
@@ -207,11 +190,19 @@ const mineChipCounts = (readings: MineChipReadings): MineCounts => {
 /**
  * The hide/show-unknown control beside `Mine`.
  *
+ * With a comparable login, the `all` mode means «Mine» is off, so `mineOnly`
+ * reads from the mode.
+ *
  * @param readings - who is reading, the effective mode, and the rows/agents.
- * @returns the control, or `null` in `all` mode or with no unknown branch.
+ * @returns the control, disabled with its reason where it cannot act.
  */
-const mineStrictChip = (readings: MineChipReadings): MineStrictControl | null =>
-  mineStrictControl(readings.mode, mineChipCounts(readings).unknown);
+const mineStrictChip = (readings: MineChipReadings): MineStrictControl =>
+  mineStrictControl({
+    reader: readings.reader,
+    mineOnly: readings.mode !== 'all',
+    mode: readings.mode,
+    unknownCount: mineChipCounts(readings).unknown,
+  });
 
 /**
  * The `Waiting on me` chip.

@@ -114,28 +114,75 @@ export const mineCounts = (rows: readonly BranchOwnedRow[], reader: Reader): Min
 export const mineHiddenCount = (counts: MineCounts, mode: MineMode): number =>
   mode === 'mine' ? counts.theirs + counts.unknown : counts.theirs;
 
+/**
+ * Why the `Mine` chip is disabled, naming `hostUser` as the fix.
+ *
+ * @param reader - a reader with no comparable host login.
+ * @returns the reason for an email-shaped `hostUser`, for a `gitEmail`-only
+ *   reader, or for a reader with neither.
+ */
+export const mineDisabledReason = (reader: Reader): string => {
+  if (reader.hostUser?.trim()) {
+    return 'hostUser is an email, not a host login — set hostUser to the host login.';
+  }
+  if (reader.gitEmail?.trim()) {
+    return 'No host login configured — gitEmail cannot be matched to a PR or ticket author; set hostUser.';
+  }
+  return 'No identity configured — set hostUser.';
+};
+
 /** The control beside «Mine» that hides or shows the rows with no known owner. */
 export interface MineStrictControl {
-  /** What the control reads: `hide N unknown` in `mine-and-unknown`, `show N unknown` in `mine`. */
+  /** What the control reads: `hide N unknown` unless the mode is `mine`, `show N unknown` in `mine`. */
   readonly label: string;
   /** Whether the stricter mode is on, i.e. the mode is `mine`. */
   readonly pressed: boolean;
   /** How many rows have no known owner. */
   readonly unknownCount: number;
+  /** Why the control cannot act, naming the fix; `null` where it can. */
+  readonly disabled: string | null;
 }
 
+/** What {@link mineStrictControl} reads. */
+export interface MineStrictControlReadings {
+  /** Who is reading. */
+  readonly reader: Reader;
+  /** Whether the reader turned «Mine» on. */
+  readonly mineOnly: boolean;
+  /** The effective «Mine» mode. */
+  readonly mode: MineMode;
+  /** How many rows have no known owner. */
+  readonly unknownCount: number;
+}
+
+/** The reason {@link mineStrictControl} gives while «Mine» is off. */
+export const MINE_STRICT_MINE_OFF = 'Mine is off — turn Mine on to hide or show the rows with no known owner.';
+
+/** The reason {@link mineStrictControl} gives where no row has an unknown owner. */
+export const MINE_STRICT_NO_UNKNOWN = 'No row has an unknown owner.';
+
 /**
- * The hide/show-unknown control, or `null` where it does not show.
+ * The hide/show-unknown control, in every mode.
  *
- * It shows only while the mode is `mine-and-unknown` or `mine` and the
- * unknown count is above 0.
+ * The control is disabled, with the first reason that holds: the reader has
+ * no comparable login ({@link mineDisabledReason}), «Mine» is off
+ * ({@link MINE_STRICT_MINE_OFF}), or no row has an unknown owner
+ * ({@link MINE_STRICT_NO_UNKNOWN}). The label and `pressed` follow `mode`
+ * whether or not the control is disabled.
  *
- * @param mode - the effective «Mine» mode.
- * @param unknownCount - how many rows have no known owner.
- * @returns the control's label and state, or `null`.
+ * @param readings - the reader, the «Mine» on/off state, the effective mode and the unknown count.
+ * @returns the control's label, state and disabled reason.
  */
-export const mineStrictControl = (mode: MineMode, unknownCount: number): MineStrictControl | null => {
-  if (mode === 'all' || unknownCount <= 0) return null;
+export const mineStrictControl = (readings: MineStrictControlReadings): MineStrictControl => {
+  const { reader, mineOnly, mode, unknownCount } = readings;
   const pressed = mode === 'mine';
-  return { label: `${pressed ? 'show' : 'hide'} ${unknownCount} unknown`, pressed, unknownCount };
+  const disabled =
+    comparableLogin(reader) === ''
+      ? mineDisabledReason(reader)
+      : !mineOnly || mode === 'all'
+        ? MINE_STRICT_MINE_OFF
+        : unknownCount <= 0
+          ? MINE_STRICT_NO_UNKNOWN
+          : null;
+  return { label: `${pressed ? 'show' : 'hide'} ${unknownCount} unknown`, pressed, unknownCount, disabled };
 };

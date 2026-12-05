@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
+import { MINE_STRICT_MINE_OFF } from '@plot-pm/domain';
 import { openCatalogue, board as buildBoard, card, column, expandAgentFolds, story, type Catalogue } from '../catalogue/index.js';
 import { type AgentRow, type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.js';
 
@@ -180,12 +181,21 @@ describe('the board filters to my work', () => {
   it('renders the hide/show-unknown control from the unknown count, and it hides and restores those rows', async () => {
     const page = await open();
     try {
-      // OFF, NO CONTROL: the mode is `all`.
+      // OFF, A DISABLED CONTROL: the mode is `all`, and the control says why.
       await expect.poll(() => chipOn(page)).toBe(false);
-      expect(await strictToggle(page).count()).toBe(0);
+      await expect.poll(() => text(page)).toBe('hide 2 unknown');
+      expect(await strictToggle(page).isDisabled()).toBe(true);
+      expect(await strictToggle(page).getAttribute('title')).toBe(MINE_STRICT_MINE_OFF);
+
+      // A PRESS ON THE DISABLED CONTROL WRITES NOTHING: had it toggled the
+      // stored choice, turning «Mine» on below would read `show 2 unknown`.
+      await strictToggle(page).dispatchEvent('click');
+      expect(await strictToggle(page).getAttribute('data-mine-strict-on')).toBe('0');
 
       await chip(page).click();
       await expect.poll(() => text(page)).toBe('hide 2 unknown');
+      expect(await strictToggle(page).isDisabled()).toBe(false);
+      expect(await strictToggle(page).getAttribute('title')).toBeNull();
       await expect.poll(async () => ((await chip(page).textContent()) ?? '').includes('1 hidden')).toBe(true);
 
       await strictToggle(page).click();
@@ -479,7 +489,10 @@ describe('the plans tab filters to my work', () => {
     try {
       await expect.poll(async () => (await shownCards(page)).length).toBe(SLUGS.length);
       const strictToggle = page.locator('[data-mine-strict-toggle]');
-      expect(await strictToggle.count()).toBe(0);
+      // «Mine» is off: the control shows, disabled, with its reason as the title.
+      await expect.poll(async () => ((await strictToggle.textContent()) ?? '').trim()).toBe('hide 2 unknown');
+      expect(await strictToggle.isDisabled()).toBe(true);
+      expect(await strictToggle.getAttribute('title')).toBe(MINE_STRICT_MINE_OFF);
 
       await page.locator('[data-mine-toggle]').check();
       // `by-nobody` and `by-stranger` have no known owner; `by-colleague` is somebody else's.

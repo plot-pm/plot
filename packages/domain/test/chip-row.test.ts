@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chipRow, type ChipRowReadings, type SprintChipReadings } from '../src/rules/chip-row.js';
 import { parsePersonDirectory } from '../src/entities/person.js';
+import { MINE_STRICT_MINE_OFF, MINE_STRICT_NO_UNKNOWN, mineDisabledReason } from '../src/rules/mine-mode.js';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 
@@ -232,28 +233,28 @@ describe('chipRow — the hide/show-unknown control', () => {
   it('shows with unknown rows and no row somebody else owns', () => {
     const actual = mine('mine-and-unknown', [{ kind: 'pr', author: 'jwloka' }, { kind: 'other' }, { kind: 'pr' }]);
     expect(actual.mine.hiddenCount).toBe(0);
-    expect(actual.mineStrict).toEqual({ label: 'hide 2 unknown', pressed: false, unknownCount: 2 });
+    expect(actual.mineStrict).toEqual({ label: 'hide 2 unknown', pressed: false, unknownCount: 2, disabled: null });
   });
 
-  it('does not show with rows somebody else owns and no unknown row', () => {
+  it('carries the disabled control with rows somebody else owns and no unknown row', () => {
     const actual = mine('mine-and-unknown', [{ kind: 'pr', author: 'jwloka' }, { kind: 'pr', author: 'eins78' }]);
     expect(actual.mine.hiddenCount).toBe(1);
-    expect(actual.mineStrict).toBeNull();
+    expect(actual.mineStrict).toEqual({ label: 'hide 0 unknown', pressed: false, unknownCount: 0, disabled: MINE_STRICT_NO_UNKNOWN });
   });
 
   it('names the unknown count in mine mode, beside a hidden count of theirs plus unknown', () => {
     const actual = mine('mine', [{ kind: 'pr', author: 'eins78' }, { kind: 'other' }, { kind: 'pr' }]);
     expect(actual.mine.hiddenCount).toBe(3);
-    expect(actual.mineStrict).toEqual({ label: 'show 2 unknown', pressed: true, unknownCount: 2 });
+    expect(actual.mineStrict).toEqual({ label: 'show 2 unknown', pressed: true, unknownCount: 2, disabled: null });
   });
 
-  it('does not show in all mode', () => {
-    expect(mine('all', [{ kind: 'other' }]).mineStrict).toBeNull();
+  it('carries the disabled control in all mode, naming Mine is off', () => {
+    expect(mine('all', [{ kind: 'other' }]).mineStrict).toEqual({ label: 'hide 1 unknown', pressed: false, unknownCount: 1, disabled: MINE_STRICT_MINE_OFF });
   });
 
-  it('does not show while the chip is disabled', () => {
+  it('carries the disabled control naming the missing login while the chip is disabled', () => {
     const actual = chipRow(base({ mine: { reader: {}, mode: 'all', visibleRows: [{ kind: 'other' }], visibleAgents: [] } }));
-    expect(actual.mineStrict).toBeNull();
+    expect(actual.mineStrict).toEqual({ label: 'hide 1 unknown', pressed: false, unknownCount: 1, disabled: mineDisabledReason({}) });
   });
 
   // ISSUE #2853's MEDIUM: a branch whose row and agent both hide counted twice.
