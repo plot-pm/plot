@@ -1,5 +1,5 @@
 import { comparableLogin, type Reader } from './ownership.js';
-import { mineCounts, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineMode, type MineStrictControl } from './mine-mode.js';
+import { mineCounts, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.js';
 import { MY_SPRINT_DISABLED } from './delivery-scope.js';
 import { rowInSprintSelection } from './sprint-selection.js';
 
@@ -79,6 +79,11 @@ export interface MineChipReadings {
    * agent on the branch of a row in `visibleRows` counts with that row, once.
    */
   readonly visibleAgents: readonly BranchOwnedRow[];
+  /**
+   * The Release delivery plan rows by ownership, before this chip's own effect (`releasePlanCounts`). A plan row
+   * counts on its own, beside the branch rows. Absent reads as none.
+   */
+  readonly releasePlans?: MineCounts;
 }
 
 /** What `chipRow` reads for the `Waiting on me` chip. */
@@ -183,8 +188,20 @@ const mineChip = (readings: MineChipReadings): Chip => {
     return { label: 'Mine', on: false, hiddenCount: 0, disabledReason: mineDisabledReason(readings.reader) };
   }
   const label = `Mine (${identity})`;
-  const counts = mineCounts([...readings.visibleRows, ...readings.visibleAgents], readings.reader);
+  const counts = mineChipCounts(readings);
   return { label, on: readings.mode !== 'all', hiddenCount: mineHiddenCount(counts, readings.mode), disabledReason: null };
+};
+
+/**
+ * The rows, agents and Release delivery plan rows the `Mine` chip counts, by ownership.
+ *
+ * @param readings - who is reading, the rows, the agents and the plan rows.
+ * @returns the `theirs` and `unknown` counts.
+ */
+const mineChipCounts = (readings: MineChipReadings): MineCounts => {
+  const counts = mineCounts([...readings.visibleRows, ...readings.visibleAgents], readings.reader);
+  const plans = readings.releasePlans ?? { theirs: 0, unknown: 0 };
+  return { theirs: counts.theirs + plans.theirs, unknown: counts.unknown + plans.unknown };
 };
 
 /**
@@ -194,7 +211,7 @@ const mineChip = (readings: MineChipReadings): Chip => {
  * @returns the control, or `null` in `all` mode or with no unknown branch.
  */
 const mineStrictChip = (readings: MineChipReadings): MineStrictControl | null =>
-  mineStrictControl(readings.mode, mineCounts([...readings.visibleRows, ...readings.visibleAgents], readings.reader).unknown);
+  mineStrictControl(readings.mode, mineChipCounts(readings).unknown);
 
 /**
  * The `Waiting on me` chip.

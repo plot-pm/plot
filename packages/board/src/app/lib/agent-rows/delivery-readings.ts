@@ -151,6 +151,8 @@ export interface DeliveryMapping {
   input: DeliveryInput;
   /** Item id → the branch rows it holds, in payload order. A draft plan holds none. */
   rowsByItem: Record<string, AgentRow[]>;
+  /** `rowsByItem` before the Mine mode narrows it; absent where the mode is `all`, which narrows nothing. */
+  wholeRowsByItem?: Record<string, AgentRow[]>;
   /** Item id → the Draft plan it stands for. */
   draftsByItem: Record<string, DraftPlan>;
   /** Agent id → the registry entry. */
@@ -165,6 +167,8 @@ export interface DeliveryMapping {
   rateLimit: RateLimitReading;
   /** The `People` spellings of the reader's config; absent where none is declared. */
   directory?: PersonDirectory;
+  /** Who is reading, for the «Mine» rule of the Release delivery plan rows; absent reads as a reader with no login. */
+  reader?: Reader;
   /** The run bounds, as `deliveryMapping` read them; absent where the payload carried none. */
   bounds: AgentBounds | undefined;
   /** The checks page of a PR; `''` where none is known. */
@@ -487,6 +491,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
       ...input.config,
     } as DeliveryInput,
     ...(input.reader.directory === undefined ? {} : { directory: input.reader.directory }),
+    reader: input.reader,
     rowsByItem,
     draftsByItem,
     agentsById,
@@ -543,7 +548,7 @@ export const deliveryMapping = (input: DeliveryMapInput): DeliveryMapping => {
     rows: input.rows.filter((r) => keeps(itemIdOfRow(r), rowOwnership(r))),
     drafts: input.drafts.filter((d) => keeps(draftItemId(d.plan), ownership(ownedFromCard(d), input.reader))),
   });
-  return { ...narrowed, wholeReadings: whole.readings };
+  return { ...narrowed, wholeReadings: whole.readings, wholeRowsByItem: whole.rowsByItem };
 };
 
 /**

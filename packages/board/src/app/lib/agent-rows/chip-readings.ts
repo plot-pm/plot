@@ -1,4 +1,4 @@
-import type { MineMode, Reader } from '@plot-pm/domain';
+import type { MineCounts, MineMode, Reader } from '@plot-pm/domain';
 import type { ChipRowReadings } from '@plot-pm/domain/rules/chip-row';
 import type { AgentEntry, AgentRow, FleetSprint } from '../../../contract/schema.js';
 import { ownedFromAgent, ownedFromRow } from './mine-filter.js';
@@ -24,6 +24,8 @@ export interface ChipReadingsInput {
   readonly reader: Reader;
   /** The effective «Mine» mode. */
   readonly mode: MineMode;
+  /** The Release delivery plan rows by ownership, `DeliveryView.releaseMine`; absent reads as none. */
+  readonly releasePlans?: MineCounts;
 }
 
 /**
@@ -48,6 +50,7 @@ export const chipReadings = (input: ChipReadingsInput): ChipRowReadings => ({
     mode: input.mode,
     visibleRows: input.sprintFilteredRows.map((row) => ({ ...ownedFromRow(row), branch: row.branch ?? null })),
     visibleAgents: input.agents.map((agent) => ({ ...ownedFromAgent(agent), branch: agent.branch ?? null })),
+    ...(input.releasePlans === undefined ? {} : { releasePlans: input.releasePlans }),
   },
   waitingOnMe: { on: false },
 });

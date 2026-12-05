@@ -925,6 +925,37 @@ export function AgentList({
     ? fleet.rows
     : fleet.rows.filter((r) => rowInSprintSelection(r, scopeSelection, membership));
 
+  // THE DELIVERY VIEW, before the chip row: the `Mine` chip counts the Release delivery plan rows the view reads.
+  const mappingInput = {
+    // UNFILTERED BY MINE: `deliveryMapping` applies the mode, so You keeps
+    // every item that is not someone else's in every Mine mode.
+    rows: filteredRows,
+    slices: fleet.slices ?? [],
+    agents: ownAgents,
+    registryRead: fleet.registry !== undefined,
+    drafts: draftPlanRows(fleet.draftPlans ?? [], fleet.rows ?? []),
+    reader,
+    mode,
+    config: { autoReview: fleet.autoReview, correctionBudget: fleet.correctionBudget },
+    tickets: fleet.issueAnswer === 'answered' ? fleet.waiting?.tickets : null,
+    ticketSource: fleet.waiting?.source ?? null,
+    ticketPlans: ticketPlanOwners(fleet.plans ?? {}, (f) => cardForPlanFile?.(f)),
+    releases: sprintReleases(activeSprints, scopeSelection),
+    sprints: (fleet.sprints ?? []).map((s) => ({ release: s.release, started: s.start ?? '' })),
+    releaseTickets: fleet.releaseTickets,
+    releaseUnbooked: fleet.releaseUnbooked?.answer,
+    releaseTags: fleet.releaseTags,
+    roleRuns: fleet.roleRuns ?? [],
+    rateLimit: rateLimitOf(fleet.machine?.host, Date.now()),
+    bounds: fleet.bounds,
+    checksUrlOf: (planFile: string, pr: number) => cardForPlanFile?.(planFile)?.prs.find((p) => p.number === pr)?.checksUrl ?? '',
+    slicePrsOf: (planFile: string) => cardForPlanFile?.(planFile)?.facts?.progress?.slicePrs,
+    plans: countedPlanFactsOf(fleet.plans),
+    releaseHold,
+  };
+  const mapping = deliveryMapping(mappingInput);
+  const view = placeMapping(mapping, fleet.slices, activeSprints, sprintScope, new Date(Date.now()), planIndex);
+
   // THE CHIP ROW'S READINGS — `chipRow()` (`@plot-pm/domain`) decides every
   // chip's label, on/off, hidden count and disabled reason from these;
   // `chipReadings` only gathers them. Every sprint chip, «My sprint» and
@@ -941,6 +972,7 @@ export function AgentList({
     membership,
     reader,
     mode,
+    releasePlans: view.releaseMine,
   });
 
   // THE FILTERED ISSUES. Like rows, issues stay visible when no filter applies.
@@ -1286,37 +1318,8 @@ export function AgentList({
         // work item and every agent once; `deliveryView` orders that answer by
         // `DELIVERY_LAYOUT`. Nothing below computes a section, a group, a link
         // target or a reason.
-        const mappingInput = {
-          // UNFILTERED BY MINE: `deliveryMapping` applies the mode, so You keeps
-          // every item that is not someone else's in every Mine mode.
-          rows: filteredRows,
-          slices: fleet.slices ?? [],
-          agents: ownAgents,
-          registryRead: fleet.registry !== undefined,
-          drafts: draftPlanRows(fleet.draftPlans ?? [], fleet.rows ?? []),
-          reader,
-          mode,
-          config: { autoReview: fleet.autoReview, correctionBudget: fleet.correctionBudget },
-          tickets: fleet.issueAnswer === 'answered' ? fleet.waiting?.tickets : null,
-          ticketSource: fleet.waiting?.source ?? null,
-          ticketPlans: ticketPlanOwners(fleet.plans ?? {}, (f) => cardForPlanFile?.(f)),
-          releases: sprintReleases(activeSprints, scopeSelection),
-          sprints: (fleet.sprints ?? []).map((s) => ({ release: s.release, started: s.start ?? '' })),
-          releaseTickets: fleet.releaseTickets,
-          releaseUnbooked: fleet.releaseUnbooked?.answer,
-          releaseTags: fleet.releaseTags,
-          roleRuns: fleet.roleRuns ?? [],
-          rateLimit: rateLimitOf(fleet.machine?.host, Date.now()),
-          bounds: fleet.bounds,
-          checksUrlOf: (planFile: string, pr: number) => cardForPlanFile?.(planFile)?.prs.find((p) => p.number === pr)?.checksUrl ?? '',
-          slicePrsOf: (planFile: string) => cardForPlanFile?.(planFile)?.facts?.progress?.slicePrs,
-          plans: countedPlanFactsOf(fleet.plans),
-          releaseHold,
-        };
-        const mapping = deliveryMapping(mappingInput);
         const cardSprintOf = (s: FleetSprint) => ({ ...s, release: s.release ?? '', end: s.end ?? '', ownerHandle: s.ownerHandle ?? '', members: s.members ?? [] });
         const placement = placeDelivery(mapping.readings, mapping.input);
-        const view = placeMapping(mapping, fleet.slices, activeSprints, sprintScope, new Date(Date.now()), planIndex);
         // THE RELEASE CARDS READ EVERY ROW TOO, and every reader sees the same cards.
         // They read every Active sprint in both scopes, because the to-do list's
         // "Approve release" line reads them. A card no Active sprint names counts
@@ -1416,6 +1419,7 @@ export function AgentList({
           whole: wholePlacement.items,
           agents: { total: fleet.agents?.length ?? 0, kept: ownAgents.length },
           tickets: { before: waitingView(fleet.waiting, fleet.issues, showEveryTicket, (t) => t).tickets.length, after: filteredIssues.length },
+          releasePlans: { before: view.releasePlanTotal, after: view.releasePlanCount },
         });
         const emptyScope = { kind: sprintScope.kind, sprints: sprintScope.sprints.map((s) => s.title || s.slug) };
         const machine = machineHealth(fleet.machine, hostAnswer(fleet));

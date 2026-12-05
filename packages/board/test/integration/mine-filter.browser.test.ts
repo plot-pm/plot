@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { openCatalogue, board as buildBoard, card, column, expandAgentFolds, story, type Catalogue } from '../catalogue/index.js';
-import { type AgentRow, type Fleet } from '../../src/contract/schema.js';
+import { type AgentRow, type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.js';
 
 /**
  * THE BOARD FILTERS TO MY WORK — the checkbox, measured in a browser.
@@ -679,4 +679,60 @@ describe('the ticket block says what it hides', () => {
       await page.close();
     }
   });
+});
+
+/**
+ * THE RELEASE DELIVERY SECTION'S PLAN ROWS. `releasePlanShown` decides which plan rows «Mine» keeps; this test proves
+ * the page shows that decision. Each plan's Owner is its sprint's owner.
+ */
+describe('the Mine chip over the Release delivery plan rows', () => {
+  let cat: Catalogue;
+  beforeAll(async () => { cat = await openCatalogue(); }, 60_000);
+  afterAll(async () => { await cat?.close(); });
+
+  const sprint = (slug: string, owner: string, members: string[]): FleetSprint => ({
+    slug, title: slug, release: '', timebox: 'none', timeboxLabel: '', ownerHandle: owner,
+    counts: { total: members.length, open: 0, wip: 0, done: members.length, withdrawn: 0 },
+    members: members.map((m) => ({ slug: m, text: '', tier: 'must', checked: false, known: true })),
+  } as unknown as FleetSprint);
+
+  const mergedSlice = (plan: string): Slice => ({
+    plan, name: 'a', branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 1, merge: 'merged',
+  }) as unknown as Slice;
+
+  const releaseFleet = (): Fleet => ({
+    generatedAt: new Date().toISOString(),
+    ageSeconds: 1, ready: true, error: null, rows: [],
+    slices: [mergedSlice('plan-mine'), mergedSlice('plan-theirs')],
+    sprints: [sprint('mine', ME, ['plan-mine']), sprint('theirs', THEM, ['plan-theirs'])],
+    issues: [], issueAnswer: 'answered', issueError: null,
+    summary: { plans: 2, waves: 2, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
+    stuck: { stuck: 0, artifact: 0, conflict: 0, unpushed: 0, ci: 0 },
+    prAgeSeconds: 1, prNextInSeconds: 59, scanNextInSeconds: 4, prError: null,
+  }) as unknown as Fleet;
+
+  const planRows = async (page: Page): Promise<string[]> =>
+    page.locator('[data-plan-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-plan-row') ?? '').sort());
+
+  it('hides the plan row another person owns and keeps the reader\'s own', async () => {
+    const page = await cat.open('an-empty-estate', {
+      tab: 'agents',
+      over: {
+        fleet: releaseFleet(),
+        board: buildBoard({ server: { restartCommand: 'pnpm board', port: 4711, branch: 'main', repo: 'garden', hostUser: ME, people: { [ME]: ME, [THEM]: THEM } } }),
+      },
+    });
+    try {
+      await page.locator('[data-delivery-section="release-delivery"]').waitFor({ timeout: 15_000 });
+      expect(await planRows(page)).toEqual(['plan-mine', 'plan-theirs']);
+
+      await page.locator('[data-chip^="Mine"]').click();
+      await expect.poll(() => planRows(page), { timeout: 10_000 }).toEqual(['plan-mine']);
+
+      await page.locator('[data-chip^="Mine"]').click();
+      await expect.poll(() => planRows(page), { timeout: 10_000 }).toEqual(['plan-mine', 'plan-theirs']);
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
 });
