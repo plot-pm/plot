@@ -107,7 +107,7 @@ LABELS=(
   '${x@Q}'
 )
 PATS=(
-  'declare[[:space:]]+-A'
+  '(declare|local|typeset)[[:space:]]+-[a-zA-Z]*A'
   "\\$\\{$NAME_CLASS(\\[[^]]*\\])?\\^\\^"
   "\\$\\{$NAME_CLASS(\\[[^]]*\\])?,,"
   '(^|[|;&(){[:space:]])mapfile([[:space:]]|$)'
@@ -133,12 +133,21 @@ for i in "${!PATS[@]}"; do
     line_no=${rest%%:*}
     body=${rest#*:}
 
+    # Filter on the file name only: a code line that mentions
+    # `$ROOT/scripts/board/x` is still a line to check.
+    case "$file" in
+      */scripts/board/*|test/*|tests/*|__tests__/*) continue ;;
+      */test/*|*/tests/*|*/__tests__/*|"$SELF"|*/"$SELF") continue ;;
+    esac
+
     # A comment ABOUT the construct is not the construct. Strip a full-line
     # comment, and a trailing `# …` comment, before deciding this is a hit.
+    # A `#` starts a comment only at line start or after whitespace, so
+    # `$#`, `${#a[@]}`, `${x#pre}` and `'#'` do not cut the line.
     case "$(printf '%s' "$body" | sed 's/^[[:space:]]*//')" in
       '#'*) continue ;;
     esac
-    code_only=$(printf '%s' "$body" | sed -E 's/(^|[^\\])#.*$/\1/')
+    code_only=$(printf '%s' "$body" | sed -E 's/(^|[[:space:]])#.*$/\1/')
     [ -n "$(printf '%s' "$code_only" | grep -E "$pat")" ] || continue
 
     # A deliberate use declares itself within five lines above, with a guard
@@ -154,10 +163,7 @@ for i in "${!PATS[@]}"; do
     violations="${violations}${file}:${line_no}: ${label}
 "
   done <<EOF
-$(grep -rEn --include='*.sh' "$pat" $ROOTS 2>/dev/null \
-  | grep -v '/scripts/board/' \
-  | grep -vE '(^|/)(test|tests|__tests__)/' \
-  | grep -v "/${SELF}:")
+$(grep -rEn --include='*.sh' "$pat" $ROOTS 2>/dev/null)
 EOF
 done
 
