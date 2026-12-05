@@ -69,35 +69,39 @@ async function liveHolders(
 }
 
 /**
- * The branch's PR, read through the two `Host` calls `releaseClaim` needs
- * combined into one reading — `failed`/`unaskable` pass through unchanged, so
- * silence never reads as "no PR".
+ * The branch's PR, read through the `Host` calls `releaseClaim` needs combined
+ * into one reading. Silence never reads as "no PR".
+ *
+ * An OPEN or MERGED `prState` answers at once and asks `prMerged` nothing. A
+ * CLOSED state or no PR asks `prMerged`; where that call does not answer, or
+ * answers `unknown`, the reading keeps the state and number the host gave and
+ * carries `mergedUnread`.
  *
  * @param tally - the host-call counter this reading adds to: 1 for `prState`,
- *   plus 1 more for `prMerged` where `prState` answered.
+ *   plus 1 more for `prMerged` where `prState` answered a closed PR or none.
+ * @returns the reading, or `failed`/`unaskable` where `prState` did not answer.
  */
-async function prReading(
+const prReading = async (
   branch: string,
   context: { repoRoot: string; scriptDir: string },
   tally: HostCallTally,
-): Promise<PortResult<ClaimReleasePrReading>> {
+): Promise<PortResult<ClaimReleasePrReading>> => {
   const host = hostShell(context);
   const state = await host.prState(branch);
   tally.calls += 1;
   if (!isAnswered(state)) return state.why === 'unaskable' ? unaskable() : failed();
+  const number = state.value?.number ?? 0;
+  const prState = state.value?.state ?? '';
+  if (prState === 'OPEN' || prState === 'MERGED') {
+    return answered({ open: prState === 'OPEN', merged: prState === 'MERGED', number, state: prState });
+  }
   const merged = await host.prMerged(branch);
   tally.calls += 1;
-  if (!isAnswered(merged)) return merged.why === 'unaskable' ? unaskable() : failed();
-  if (state.value === null) {
-    return answered({ open: false, merged: merged.value === 'merged', number: 0, state: '' });
+  if (!isAnswered(merged) || merged.value === 'unknown') {
+    return answered({ open: false, merged: false, number, state: prState, mergedUnread: true });
   }
-  return answered({
-    open: state.value.state === 'OPEN',
-    merged: merged.value === 'merged' || state.value.state === 'MERGED',
-    number: state.value.number,
-    state: state.value.state,
-  });
-}
+  return answered({ open: false, merged: merged.value === 'merged', number, state: prState });
+};
 
 /**
  * Gathers the readings `releaseClaim` needs, decides, and — on a decision
@@ -108,7 +112,7 @@ async function prReading(
  *   tally where the caller does not track one (the board's own callers).
  * @param localEvidence - `'claim-only'` where the caller read the branch as
  *   holding no commit beyond its claim; it licenses a release only where the
- *   host did not answer.
+ *   host did not say the PR is open or merged.
  * @returns the outcome, never throwing: a gathering failure refuses exactly
  *   as `releaseClaim` itself refuses an `unknown` PR reading.
  */
@@ -131,7 +135,7 @@ export async function gatherReadingsAndRelease(
   if (refused(outcome)) {
     return {
       status: 409,
-      result: { branch, released: false, hadClaim: true, detail: outcome.reason },
+      result: { branch, released: false, hadClaim: true, detail: `${outcome.reason}: ${outcome.detail}` },
     };
   }
   if (!decided(outcome)) {

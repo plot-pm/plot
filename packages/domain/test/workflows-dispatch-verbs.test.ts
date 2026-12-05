@@ -424,6 +424,46 @@ describe('--release: two refusals, not the script\'s six', () => {
     }
   });
 
+  it('refuses a closed PR whose merge the host could not read, naming what the host did answer', () => {
+    const out = releaseClaim(
+      readings({
+        pr: answered({ open: false, merged: false, number: 7, state: 'CLOSED', mergedUnread: true }),
+        localEvidence: 'unknown',
+      }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) {
+      expect(out.reason).toBe('pr-open');
+      expect(out.detail).toBe(
+        "plot-dispatch: the host answered feature/x's pull request (#7, CLOSED) but could not say whether the branch ever merged — a release deletes a ref that cannot be re-created; the next attempt asks again.",
+      );
+    }
+  });
+
+  it('says no pull request where the host answered none and could not read the merge', () => {
+    const out = releaseClaim(
+      readings({ pr: answered({ open: false, merged: false, number: 0, state: '', mergedUnread: true }) }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) {
+      expect(out.detail).toContain("feature/x's pull request no pull request but could not say whether the branch ever merged");
+    }
+  });
+
+  it('releases a closed PR whose merge the host could not read on claim-only evidence', () => {
+    const out = releaseClaim(
+      readings({
+        pr: answered({ open: false, merged: false, number: 7, state: 'CLOSED', mergedUnread: true }),
+        localEvidence: 'claim-only',
+      }),
+    );
+    expect(decided(out)).toBe(true);
+    if (decided(out)) {
+      expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true, viaLocalEvidence: true });
+      expect(out.writes).toEqual([{ kind: 'claim-release', branch: 'feature/x' }]);
+    }
+  });
+
   it('refuses a live holder even with claim-only evidence', () => {
     const out = releaseClaim(readings({ pr: failed(), holders: ['s1'], localEvidence: 'claim-only' }));
     expect(refused(out)).toBe(true);

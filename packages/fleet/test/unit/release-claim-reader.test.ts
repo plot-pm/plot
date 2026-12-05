@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, chmodSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -49,6 +49,107 @@ describe('gatherReadingsAndRelease counts the host calls prReading makes', () =>
     try {
       const { result } = await gatherReadingsAndRelease('feature/untracked', { repoRoot: dir, scriptDir: dir });
       expect(result.released).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// A CLAIMED BRANCH: `refs/remotes/origin/<branch>` makes `listBranches(true)`
+// list it, so `claimed` is true and the decision is reached. The stub
+// `plot-dispatch.sh` records its arguments, so a test can tell whether the
+// release ran and with which flags.
+const CLAIMED = 'feature/claimed';
+
+const repoWithClaim = (prStateBody: string, prMergedBody: string) => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-claim-reader-'));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
+  git('init', '-q');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'claim');
+  git('update-ref', `refs/remotes/origin/${CLAIMED}`, 'HEAD');
+  writeFileSync(
+    join(dir, 'plot-host.sh'),
+    `#!/usr/bin/env bash\ncase "$1" in\n  pr-state) ${prStateBody} ;;\n  pr-merged) ${prMergedBody} ;;\nesac\n`,
+  );
+  chmodSync(join(dir, 'plot-host.sh'), 0o755);
+  writeFileSync(
+    join(dir, 'plot-dispatch.sh'),
+    `#!/usr/bin/env bash\necho "$@" > "${join(dir, 'dispatch-ran')}"\necho "Released ${CLAIMED}."\n`,
+  );
+  chmodSync(join(dir, 'plot-dispatch.sh'), 0o755);
+  return dir;
+};
+
+const dispatchArgs = (dir: string): string | null =>
+  existsSync(join(dir, 'dispatch-ran')) ? readFileSync(join(dir, 'dispatch-ran'), 'utf8').trim() : null;
+
+const CLOSED = 'echo \'{"state":"CLOSED","number":7}\'; exit 0';
+const PARTIAL =
+  "the host answered feature/claimed's pull request (#7, CLOSED) but could not say whether the branch ever merged";
+
+describe('gatherReadingsAndRelease on a claimed branch whose PR the host partly answered', () => {
+  it('refuses an OPEN PR after one host call, asking prMerged nothing and running no release', async () => {
+    const dir = repoWithClaim('echo \'{"state":"OPEN","number":7}\'; exit 0', 'echo not-merged; exit 0');
+    try {
+      const tally = { calls: 0 };
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, tally);
+      expect(tally.calls).toBe(1);
+      expect(status).toBe(409);
+      expect(result.released).toBe(false);
+      expect(result.detail).toMatch(/^pr-open: /);
+      expect(dispatchArgs(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses an OPEN PR with claim-only evidence too', async () => {
+    const dir = repoWithClaim('echo \'{"state":"OPEN","number":7}\'; exit 0', 'echo not-merged; exit 0');
+    try {
+      const { status } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+      expect(status).toBe(409);
+      expect(dispatchArgs(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a CLOSED PR whose pr-merged answers unknown, naming the partial reading in the 409 detail', async () => {
+    const dir = repoWithClaim(CLOSED, 'echo unknown; exit 0');
+    try {
+      const tally = { calls: 0 };
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, tally);
+      expect(tally.calls).toBe(2);
+      expect(status).toBe(409);
+      expect(result.released).toBe(false);
+      expect(result.detail).toBe(
+        `pr-open: plot-dispatch: ${PARTIAL} — a release deletes a ref that cannot be re-created; the next attempt asks again.`,
+      );
+      expect(dispatchArgs(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a CLOSED PR whose pr-merged exits 1, rather than reading the host as silent', async () => {
+    const dir = repoWithClaim(CLOSED, 'echo broke >&2; exit 1');
+    try {
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir });
+      expect(status).toBe(409);
+      expect(result.detail).toContain(PARTIAL);
+      expect(dispatchArgs(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('releases a CLOSED PR whose pr-merged exits 1 on claim-only evidence, with --claim-only', async () => {
+    const dir = repoWithClaim(CLOSED, 'echo broke >&2; exit 1');
+    try {
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+      expect(status).toBe(200);
+      expect(result.released).toBe(true);
+      expect(dispatchArgs(dir)).toBe(`--release ${CLAIMED} --claim-only`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
