@@ -86,7 +86,7 @@ const channelFixture = (): ReleaseChannel & { held: Map<string, Finding>; seenBy
 
 const owing: ReleaseUnbookedReadings = {
   tag: { tag: 'v2.36.0', date: '2026-11-23' },
-  sprints: [{ slug: 'w47', state: 'Closed', start: '2026-11-11', release: '2.36.0', slugs: ['x'] }],
+  sprints: [{ slug: 'w47', state: 'Closed', start: '2026-11-11', release: '2.36.0', slugs: ['x'], tiers: {} }],
   plans: [{ slug: 'x', file: 'docs/plans/2026-11-01-x.md', phase: 'delivered', releasedRecord: '' }],
   shipped: [],
   tagSlices: new Map(),

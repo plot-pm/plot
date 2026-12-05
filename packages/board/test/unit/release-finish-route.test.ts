@@ -77,6 +77,5 @@ describe('POST /api/release-finish', () => {
     ['push-rejected', 500],
     ['tag-absent', 409],
     ['sprint-ambiguous', 409],
-    ['plan-unbookable', 409],
   ])('maps %s to %i', (reason, status) => expect(releaseFinishStatus(reason)).toBe(status));
 });

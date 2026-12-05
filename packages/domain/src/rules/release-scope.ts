@@ -3,25 +3,44 @@ import { planSlug } from './auto-dispatch.js';
 import { groupChangesets, type ReleaseChangeset } from './release-prepare.js';
 import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from './release-tag.js';
 
+/** The MoSCoW tier a sprint file lists a plan under. */
+export type ScopeTier = 'must' | 'should' | 'could';
+
+const TIER_STRENGTH: Record<ScopeTier, number> = { must: 3, should: 2, could: 1 };
+
+/**
+ * The unstruck plan slugs under the Must, Should and Could headings of a sprint file, with each one's tier.
+ *
+ * @param content - the whole sprint file.
+ * @returns each slug once, in file order, and a tier for every slug; a slug under two headings keeps the stronger tier.
+ */
+export const scopeItems = (content: string): { slugs: string[]; tiers: Record<string, ScopeTier> } => {
+  const slugs: string[] = [];
+  const tiers: Record<string, ScopeTier> = {};
+  let tier: ScopeTier | null = null;
+  for (const line of content.split('\n')) {
+    if (/^#{2,3} /.test(line)) {
+      const heading = line.match(/^#{2,3} (Must|Should|Could)\b/i)?.[1];
+      tier = heading === undefined ? null : (heading.toLowerCase() as ScopeTier);
+      continue;
+    }
+    if (tier === null) continue;
+    const slug = line.match(/^- \[[ x]\] \[([a-z0-9][a-z0-9-]*)\]/)?.[1];
+    if (slug === undefined) continue;
+    if (!slugs.includes(slug)) slugs.push(slug);
+    const held = tiers[slug];
+    if (held === undefined || TIER_STRENGTH[tier] > TIER_STRENGTH[held]) tiers[slug] = tier;
+  }
+  return { slugs, tiers };
+};
+
 /**
  * The unstruck plan slugs under the Must, Should and Could headings of a sprint file.
  *
  * @param content - the whole sprint file.
  * @returns each slug once, in file order.
  */
-export const scopeSlugs = (content: string): string[] => {
-  const slugs: string[] = [];
-  let inTier = false;
-  for (const line of content.split('\n')) {
-    if (/^#{2,3} /.test(line)) {
-      inTier = /^#{2,3} (Must|Should|Could)\b/i.test(line);
-      continue;
-    }
-    const m = inTier ? line.match(/^- \[[ x]\] \[([a-z0-9][a-z0-9-]*)\]/) : null;
-    if (m?.[1] !== undefined && !slugs.includes(m[1])) slugs.push(m[1]);
-  }
-  return slugs;
-};
+export const scopeSlugs = (content: string): string[] => scopeItems(content).slugs;
 
 /**
  * The plan slugs that shipped changesets name outside the sprint's scope.
@@ -53,8 +72,10 @@ export interface ReleaseScopeSprint {
   readonly start: string;
   /** The `Release:` field as the file spells it, or `''`. */
   readonly release: string;
-  /** The unstruck plan slugs of the sprint, as {@link scopeSlugs} reads them. */
+  /** The unstruck plan slugs of the sprint, as {@link scopeItems} reads them. */
   readonly slugs: readonly string[];
+  /** The tier of each slug in `slugs`, as {@link scopeItems} reads it. */
+  readonly tiers: Readonly<Record<string, ScopeTier>>;
 }
 
 /** A plan file as the release scope reads it. */
@@ -218,7 +239,7 @@ export const sprintClosed = (sprint: Pick<ReleaseScopeSprint, 'state'>): boolean
  * The sprints and plans one release names.
  *
  * The sprints are every sprint whose `Release:` names `version`, active or
- * closed. Where no sprint names it, an open sprint with an empty `Release:`
+ * closed, each with its scope slugs and their tiers. Where no sprint names it, an open sprint with an empty `Release:`
  * whose `Start:` is empty or no later than `tagDate` is the release's sprint.
  * The named plans are the plans a removed changeset names outside those
  * sprints, through {@link namedOutsideScope}. The tagged plans are the
@@ -265,7 +286,9 @@ export const releaseScope = <S extends ReleaseScopeSprint>(
  *
  * A sprint plan is owed where it reads Delivered or Released and holds no
  * record. A plan only a changeset or the tag arm names is owed where it reads
- * Delivered and holds no record. A plan with no file is never owed.
+ * Delivered and holds no record. A plan with no file is never owed, and a
+ * sprint plan in any other phase is not owed; {@link sprintCloseHold} reads the
+ * unfinished Must ones.
  *
  * @param plan - the plan, or `undefined` where no plan file has its slug.
  * @param inSprint - whether a sprint of the release names it.
@@ -297,6 +320,35 @@ export const releaseOwed = (
 };
 
 /**
+ * Whether a sprint plan is unfinished: it has no plan file, or its phase is not
+ * `delivered`, `released`, `superseded` or `rejected`.
+ *
+ * @param plan - the plan, or `undefined` where no plan file has its slug.
+ * @returns true where the plan is unfinished.
+ */
+export const sprintPlanUnfinished = (plan: ReleaseScopePlan | undefined): boolean =>
+  plan === undefined ||
+  plan.file === '' ||
+  !['delivered', 'released', 'superseded', 'rejected'].includes(plan.phase);
+
+/**
+ * The Must plans that keep an open sprint from closing at a release finish.
+ *
+ * Reads the sprint's own `slugs` and `tiers` only, never another sprint's.
+ *
+ * @param open - the open sprint the finish would close.
+ * @param plans - every plan file read.
+ * @returns the slugs of the sprint's unfinished Must plans, in sprint order; an empty list where nothing holds the sprint.
+ */
+export const sprintCloseHold = (
+  open: Pick<ReleaseScopeSprint, 'slugs' | 'tiers'>,
+  plans: readonly ReleaseScopePlan[],
+): string[] => {
+  const bySlug = new Map(plans.map((p) => [p.slug, p]));
+  return open.slugs.filter((slug) => open.tiers[slug] === 'must' && sprintPlanUnfinished(bySlug.get(slug)));
+};
+
+/**
  * A field of a sprint file's `## Status` section, as the file spells it.
  *
  * @param content - the whole sprint file.
@@ -317,12 +369,12 @@ export const sprintStatusField = (content: string, names: readonly string[]): st
  *
  * @param file - the sprint file's path; its slug is the file name without `.md` and without a leading `YYYY-Www-`.
  * @param content - the whole sprint file.
- * @returns the slug, the `State:` (or legacy `Phase:`), the `Start:`, the `Release:` and the scope slugs.
+ * @returns the slug, the `State:` (or legacy `Phase:`), the `Start:`, the `Release:`, the scope slugs and their tiers.
  */
 export const releaseScopeSprintOf = (file: string, content: string): ReleaseScopeSprint => ({
   slug: file.slice(file.lastIndexOf('/') + 1).replace(/\.md$/, '').replace(/^\d{4}-W\d{2}-/, ''),
   state: sprintStatusField(content, ['State', 'Phase']),
   start: sprintStatusField(content, ['Start']),
   release: sprintStatusField(content, ['Release']),
-  slugs: scopeSlugs(content),
+  ...scopeItems(content),
 });
