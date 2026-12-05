@@ -44,7 +44,7 @@ Verified on `origin/main` at `e700e11e3` on 2026-12-05.
 
 ### Run count
 
-- `bug/a-continuation-counts-one-run` — the write path of a continuation writes no `sliceRuns` seed, and the loop's `raiseSliceRuns` counts the run <!-- tests: a fleet test that fails before the fix: a write-path continuation whose spawned command calls raiseSliceRuns on the manifest file leaves sliceRuns at 1, not 2; the stamp path from N still reads N+1 after one run; manifest-stamp tests accept an absent sliceRuns -->
+- `bug/a-continuation-counts-one-run` — the write path of a continuation writes no `sliceRuns` seed, and the loop's `raiseSliceRuns` counts the run <!-- tests: a fleet test that fails before the fix: a write-path continuation whose spawned command calls raiseSliceRuns on the manifest file leaves sliceRuns at 1, not 2; the stamp path from N still reads N+1 after one run; manifest-stamp tests accept an absent sliceRuns --> → #3913
 
 ## Notes
 
