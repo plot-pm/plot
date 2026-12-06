@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-release-finish-books-what-shipped`
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-sprint-plan-books-only-from-its-tag`
+- **Started:** 2026-12-06, Jan Wloka, `bug/a-release-finish-names-what-it-left`
 
 ## Changelog
 
