@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-06, jwloka, plan-PR #3953 merged
 - **Started:** 2026-12-06, Jan Wloka, `bug/the-tab-bar-wraps-at-phone-width`
 - **Started:** 2026-12-06, Jan Wloka, `bug/delivery-content-stays-in-its-card`
+- **Started:** 2026-12-06, Jan Wloka, `bug/a-release-plan-row-takes-two-lines`
 
 ## Changelog
 
