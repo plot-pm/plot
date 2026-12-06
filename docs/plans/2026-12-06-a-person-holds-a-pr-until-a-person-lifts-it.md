@@ -4,11 +4,12 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #3946
 - **Review:** pr
 - **Impl:** own branches
+- **Approved:** 2026-12-06, jwloka, plan-PR #3947 merged
 
 ## Changelog
 
