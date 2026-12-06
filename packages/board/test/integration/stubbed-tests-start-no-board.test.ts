@@ -994,7 +994,8 @@ const EXPECTED_FILES = 105;
 // 771 → 772 on 2026-12-06: `discovery-mine-filter.browser.test.ts` splits its Mine-checked test in two: with Mine on and no strict key, Discovery hides the unassigned ticket and story and the control reads «show 2 unknown»; one press of «show N unknown» shows them again. One rewritten, one added.
 // 772 → 774 on 2026-12-06: the two `it(` in the new `the-board-fits-a-phone.browser.test.ts` (104 → 105 files): every view tab stays inside a 320 px viewport at a 20 px root font and takes a click, and the Planning tab at 375 px has no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
 // 774 → 775 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Delivery tab at 375 and 320 px has no page scroll, no content past its card, and every Work items status pill shows its whole words inside its cell. Added, not moved.
-const EXPECTED_TESTS = 775;
+// 775 → 776 on 2026-12-06: one `it(` added to `a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts`: a Draft plan block of four slices says "still in review" and "slices wait" once, on the plan head, and every slice row keeps its `Interrogate` verb and its own note. Added, not moved.
+const EXPECTED_TESTS = 776;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

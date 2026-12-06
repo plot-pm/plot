@@ -124,7 +124,7 @@ import {
   writeMineStrict,
 } from '../lib/agent-rows/mine-filter.js';
 import { readingAgeLabel } from '@plot-pm/domain/rules/stale-reading';
-import { deliveryScope, mineMode, placeDelivery, REASON_DO, rowSprintMembership, youFooter, youRowCells, type VerbTone, ticketsSection, planIndexOf, workItemCells, YOU_GROUP_MARKERS, fleetSwitchRow, type DeliverySection, type YouGroup, type YouMarker } from '@plot-pm/domain';
+import { deliveryScope, mineMode, placeDelivery, planHeadAdds, planHeadLines, REASON_DO, rowSprintMembership, youFooter, youRowCells, type Cell, type VerbTone, ticketsSection, planIndexOf, workItemCells, YOU_GROUP_MARKERS, fleetSwitchRow, type DeliverySection, type YouGroup, type YouMarker } from '@plot-pm/domain';
 import { ActivityEcho, ChangeMarks, type WatchedState, activeRowKeys, changedRows, groupPace, headingPace } from '../lib/agent-rows/activity.js';
 import { ActivitySpinner } from '../lib/agent-rows/marks.js';
 import { FleetAgentMenu, fleetAgentMenuFacts, PlanActions, SliceLineActions } from '../lib/agent-rows/menus.js';
@@ -176,7 +176,8 @@ import { SectionSummary } from './SectionSummary.js';
 import { sectionSummariesOf } from '../lib/agent-rows/section-summary.js';
 import { deliveryEmpties, EMPTY_MARK, offersScopeOff } from '../lib/agent-rows/section-empty.js';
 import { youHeaderOf } from '../lib/agent-rows/you-header.js';
-import { HeaderRow, IssueRowView, PlanRow, Row, SliceRow, type AgentListProps } from '../lib/agent-rows/rows.js';
+import type { SliceGroup } from '../lib/agent-rows/slices.js';
+import { HeaderRow, IssueRowView, PlanRow, Row, SliceRow, sliceNoteOf, type AgentListProps } from '../lib/agent-rows/rows.js';
 import { workingAgentRows, draftPlanRows, fleetRowFacts, notWorkingEntries } from '../lib/agent-rows/working-agents.js';
 import { DraftPlanRowView } from '../lib/agent-rows/draft-plan-row.js';
 import { planFileFromFleet, verificationRows } from '../lib/agent-rows/plan-level-row.js';
@@ -1389,22 +1390,39 @@ export function AgentList({
           return cells === null ? undefined : <StatusPills pills={cells.status} handlers={linkHandlers} />;
         };
         // THE YOU ROW'S LEAD IS A DOMAIN PROPERTY: `youRowCells` decides the verb and what waits; this renders them.
-        const youLead = (item: PlacedItemView): YouLead | null => {
+        // The You cells of an item and the consequence phrase `planHeadLines` compares; `null` outside You.
+        const youCellsOf = (item: PlacedItemView) => {
           const placed = item.placement;
           if (placed === null || placed === undefined || placed.section !== 'you') return null;
           const facts = itemRowFactsOf(mapping, placed.id);
           const planFile = item.rows[0]?.planFile || item.draft?.planFile || '';
           const count = planFile === '' ? undefined : cardForPlanFile?.(planFile)?.sliceSummary?.slices;
+          const counted: typeof facts & { slices?: number } = count === undefined ? facts : { ...facts, slices: count };
           const sprint = rowSprintMembership({ kind: placed.kind, plan: facts.plan ?? '' }, membership, sprintView);
-          const cells = youRowCells(placed, count === undefined ? facts : { ...facts, slices: count }, sprint);
+          const cells = youRowCells(placed, counted, sprint);
           if (cells === null || cells.verb === null) return null;
+          return { placed, cells, phrase: REASON_DO[placed.reason].consequence(counted) };
+        };
+        // The consequence cell with `drop` taken out of its marks and `add` put in front; the cell itself where neither applies.
+        const consequenceWith = (cell: Cell | null, drop: string | null, add: readonly string[]): Cell | null => {
+          if (drop === null && add.length === 0) return cell;
+          const kept = (cell?.parts ?? (cell === null ? [] : [{ value: cell.value, link: null }])).filter((p) => p.value !== drop);
+          const parts = [...add.map((value) => ({ value, link: null })), ...kept];
+          return parts.length === 0 ? null : { value: parts.map((p) => p.value).join(' · '), links: cell?.links ?? [], parts };
+        };
+        // THE YOU ROW'S LEAD IS A DOMAIN PROPERTY: `youRowCells` decides the verb and what waits, and `planHeadLines`
+        // decides which consequence a plan head says once (`drop` on a slice, `add` on the head); this renders them.
+        const youLead = (item: PlacedItemView, drop: string | null = null, add: readonly string[] = []): YouLead | null => {
+          const you = youCellsOf(item);
+          if (you === null || you.cells.verb === null) return null;
+          const consequence = consequenceWith(you.cells.consequence, drop, add);
           return {
-            verb: <YouVerb verb={cells.verb.value} tone={REASON_DO[placed.reason].tone} reason={item.draft === null ? null : DRAFT_VERB_REASON} />,
-            consequence: cells.consequence === null ? <span /> : <RowCell cell={cells.consequence} handlers={linkHandlers} />,
+            verb: <YouVerb verb={you.cells.verb.value} tone={REASON_DO[you.placed.reason].tone} reason={item.draft === null ? null : DRAFT_VERB_REASON} />,
+            consequence: consequence === null ? <span /> : <RowCell cell={consequence} handlers={linkHandlers} />,
           };
         };
-        const withLead = (item: PlacedItemView, node: React.ReactNode, key?: string) => {
-          const lead = youLead(item);
+        const withLead = (item: PlacedItemView, node: React.ReactNode, key?: string, drop: string | null = null, add: readonly string[] = []) => {
+          const lead = youLead(item, drop, add);
           return lead === null ? node : <YouLeadContext.Provider key={key} value={lead}>{node}</YouLeadContext.Provider>;
         };
         const slices = fleet.slices;
@@ -1609,17 +1627,46 @@ export function AgentList({
             : []),
           ...itemTail(item),
         ];
-        const sliceBody = (block: PlanBlockView, s: SliceBlockView) => {
+        // What a slice row receives to speak for itself: its sole branch row, or its grouped count and word.
+        const sliceSpeaks = (block: PlanBlockView, wg: SliceGroup) => {
+          const start = block.mode === 'start';
+          const many = wg.rows.length > 1;
+          return {
+            groupedCount: !start && many ? wg.rows.length : undefined,
+            groupedWord: !start ? wg.verdict ?? undefined : undefined,
+            soleRow: !start && !many ? wg.rows[0] : undefined,
+          };
+        };
+        // THE LINES A PLAN HEAD SAYS ONCE ARE A DOMAIN PROPERTY: `planHeadLines` decides them over the slices of a
+        // You plan block; this hands each slice row what it keeps. `null` where the block has no You head to carry them.
+        const blockLines = (block: PlanBlockView) => {
+          const head = block.head === null ? null : youCellsOf(block.head);
+          if (head === null) return null;
+          const shown = block.slices.filter((s) => s.slice !== null);
+          const said = planHeadLines(shown.map((s) => {
+            const wg = s.slice as SliceGroup;
+            const note = sliceNoteOf({ group: wg, ...sliceSpeaks(block, wg) });
+            return { note: note === '' ? null : note, consequence: youCellsOf(s.item)?.phrase ?? null };
+          }));
+          return {
+            add: planHeadAdds(said.head, head.phrase),
+            kept: new Map(shown.map((s, i) => [s.item.anchor, said.rows[i]])),
+          };
+        };
+        const sliceBody = (block: PlanBlockView, s: SliceBlockView, lines: ReturnType<typeof blockLines> = null) => {
           const wg = s.slice;
           const start = block.mode === 'start';
           const oneSlice = start && soleSliceFor(block.plan, slices) !== null;
           const many = wg !== null && wg.rows.length > 1;
+          const own = lines?.kept.get(s.item.anchor);
+          const drop = own === undefined || own.consequence !== null ? null : youCellsOf(s.item)?.phrase ?? null;
           const sliceOpen = many ? openSlices.has(sliceKeyOf(block.plan, wg.wave)) : null;
           return [
             anchorOf(s.item),
             wg === null ? null : (
               <li key={`slice-${s.item.anchor}`} className="block">
                 {withLead(s.item, <SliceRow
+                  note={own === undefined ? undefined : own.note}
                   group={wg}
                   plan={block.plan}
                   waitingDays={planWaitingDays(block)}
@@ -1632,9 +1679,7 @@ export function AgentList({
                   reslice={reslice}
                   pulse={pulse}
                   onStarting={onStarting}
-                  groupedCount={!start && many ? wg.rows.length : undefined}
-                  groupedWord={!start ? wg.verdict ?? undefined : undefined}
-                  soleRow={!start && !many ? wg.rows[0] : undefined}
+                  {...sliceSpeaks(block, wg)}
                   implement={start ? undefined : implement}
                   continueWith={start ? undefined : continueWith}
                   restartWith={start ? undefined : restartWith}
@@ -1647,7 +1692,7 @@ export function AgentList({
                   planIndex={planIndex}
                   by={byItem(s.item)}
                   pills={pillsItem(s.item)}
-                />)}
+                />, undefined, drop)}
                 {many && sliceOpen && (
                   <ul
                     role="presentation"
@@ -1666,9 +1711,10 @@ export function AgentList({
         // A PLAN HEAD OVER ITS SLICES — `PlanRow`, then its slice rows nested
         // beneath. `nestItems` decided which items it holds; `planBlockShown`
         // decides whether they are on the page.
-        const headLead = (block: PlanBlockView, node: React.ReactNode) => (block.head === null ? node : withLead(block.head, node));
+        const headLead = (block: PlanBlockView, node: React.ReactNode, add: readonly string[] = []) => (block.head === null ? node : withLead(block.head, node, undefined, null, add));
         const planBody = (block: PlanBlockView) => {
           const shown = planBlockShown(block, openPlans);
+          const lines = blockLines(block);
           const group = { plan: block.plan, planFile: block.planFile, rows: block.rows };
           return (
             <li
@@ -1700,7 +1746,7 @@ export function AgentList({
                 soleSlice={soleSliceFor(block.plan, slices)}
                 onStarting={onStarting}
                 planIndex={planIndex}
-              />)}
+              />, lines?.add)}
               {block.head !== null && (
                 <ul role="presentation">{itemTail(block.head)}</ul>
               )}
@@ -1710,7 +1756,7 @@ export function AgentList({
                   data-slice-list={block.plan}
                   className="ml-6 border-l border-slate-200 dark:border-slate-800"
                 >
-                  {block.slices.flatMap((s) => sliceBody(block, s))}
+                  {block.slices.flatMap((s) => sliceBody(block, s, lines))}
                   {block.loose.flatMap((item) => itemBody(item, true))}
                 </ul>
               )}
