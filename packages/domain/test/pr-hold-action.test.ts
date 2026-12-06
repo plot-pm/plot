@@ -34,6 +34,7 @@ describe('prHoldAction', () => {
 
   it('disables the control while a request is in flight and keeps it shown', () => {
     expect(prHoldAction({ state: 'open' }, null, true)).toEqual({ control: 'hold', label: 'Hold', enabled: false, reason: 'sending' });
+    expect(prHoldAction({ state: 'open' }, held, true)).toEqual({ control: 'lift', label: 'Lift', enabled: false, reason: 'sending' });
   });
 });
 
