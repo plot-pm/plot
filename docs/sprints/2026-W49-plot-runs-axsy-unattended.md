@@ -36,7 +36,7 @@
 - [x] [plot-undeliver-reads-the-config] plot-undeliver reads the config (#2796) <!-- pr: #3907, branch: bug/an-undelivery-writes-what-it-reports -->
 - [x] [a-pin-names-the-full-ref] A pin names the full ref (#2852) <!-- pr: #3907, branch: bug/a-pin-names-the-full-ref -->
 - [x] [mine-shows-only-the-readers-own-tickets] Mine shows only the reader's own tickets (#3932) <!-- pr: #3933, branch: bug/an-undeclared-assignee-is-somebody-elses -->
-- [ ] [a-person-holds-a-pr-until-a-person-lifts-it] A person holds a PR until a person lifts it (#3946) <!-- pr: #3947, branch: bug/a-held-pr-refuses-every-merge -->
+- [x] [a-person-holds-a-pr-until-a-person-lifts-it] A person holds a PR until a person lifts it (#3946) <!-- pr: #3947, branch: bug/a-held-pr-refuses-every-merge -->
 - [ ] [the-board-fits-a-phone-screen] The board fits a phone screen (#3951) <!-- pr: #3953, branch: bug/a-branch-name-truncates-at-phone-width -->
 
 <!-- add items here -->
