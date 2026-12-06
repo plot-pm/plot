@@ -26,7 +26,7 @@
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
 - [ ] A second person runs the Bitbucket run sheet in `quatico/axsy-integrationlayer` and the fleet takes one slice from an approved plan to a merged pull request with no person writing the brief, reviewing or merging; the run answers the open questions `question-bitbucket-state-branch`, `question-bitbucket-status-account` and `question-bitbucket-merge-check` of plan `plot-runs-in-a-bitbucket-code-repository`
-- [ ] [a-release-finish-books-what-shipped] A release finish books what shipped (#3905) <!-- pr: #3907, branch: bug/a-release-finish-books-what-shipped -->
+- [x] [a-release-finish-books-what-shipped] A release finish books what shipped (#3905) <!-- pr: #3907, branch: bug/a-release-finish-books-what-shipped -->
 - [x] [an-approve-refusal-names-the-host-cause] An approve refusal names the host cause (#3679) <!-- pr: #3907, branch: bug/a-list-route-refusal-names-its-cause -->
 
 ### Should Have
