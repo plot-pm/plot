@@ -96,7 +96,7 @@ None.
 
 ### Card edges
 
-- `bug/delivery-content-stays-in-its-card` — `StatusPills` wraps (`DeliveryRows.tsx:167`), the work-grid status cell is `whitespace-nowrap` from `sm` up only (`TupleRow.tsx:979`), the Fleet sprint pill leaves the truncating plan line (`FleetAgentRow.tsx:88-91`), `data-item-links` shrinks (`TupleRow.tsx:947`). Failing first: the Delivery tab case (no horizontal scroll, no element past its card) in `the-board-fits-a-phone.browser.test.ts`.
+- `bug/delivery-content-stays-in-its-card` — `StatusPills` wraps (`DeliveryRows.tsx:167`), the work-grid status cell is `whitespace-nowrap` from `sm` up only (`TupleRow.tsx:979`), the Fleet sprint pill leaves the truncating plan line (`FleetAgentRow.tsx:88-91`), `data-item-links` shrinks (`TupleRow.tsx:947`). Failing first: the Delivery tab case (no horizontal scroll, no element past its card) in `the-board-fits-a-phone.browser.test.ts`. → #3958
 
 ### Release rows
 
