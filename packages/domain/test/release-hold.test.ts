@@ -20,6 +20,10 @@ import {
 } from '../src/rules/release-hold.js';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 import { mergeAt, type MergePorts } from '../src/workflows/merge.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const BOUND = 3_600_000;
 const MIN = 60_000;
@@ -289,6 +293,7 @@ describe('the merge arm, mergeAt and the automatic hold', () => {
         auto: { read: async () => answered(auto), write: async () => answered(undefined) },
         rows: async () => answered([releaseRow()]),
       },
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls };
   };

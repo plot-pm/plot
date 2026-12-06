@@ -5,6 +5,10 @@ import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { PrReviewReading } from '../src/ports/host.js';
 import type { RepairRecord } from '../src/entities/repair-record.js';
 import type { RepairMergeReading } from '../src/rules/repair-pr.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -62,6 +66,7 @@ const readings = (over: Partial<MergeReadings> = {}): MergeReadings => ({
   review: review(),
   conversation: { prAuthor: 'author', rows: [] },
   caller: 'person',
+  prHold: { kind: 'absent' },
   ...over,
 });
 
@@ -511,6 +516,7 @@ describe('mergeAt — the workflow wired to its ports', () => {
       checksWaitMs: WAIT_MS2,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls };
   };
@@ -943,6 +949,7 @@ describe('mergeAt — the repair PR on a red default branch', () => {
       checksWaitMs: WAIT,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls, asked, head };
   };
@@ -1113,6 +1120,7 @@ describe('mergeAt — the conversation read', () => {
       checksWaitMs: 3_600_000,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls, read };
   };
@@ -1308,6 +1316,7 @@ describe('mergeAt — the default-branch holds read the PR base', () => {
       now: () => NOW,
       caller: over.caller ?? 'person',
       ...(over.caller === 'fleetd' ? { requireReading: true } : {}),
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls, asked };
   };

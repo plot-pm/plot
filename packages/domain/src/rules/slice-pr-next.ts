@@ -8,6 +8,8 @@ import { repairMergeVerdict, repairNamesPr, type RepairMergeReading } from './re
 import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
 import type { ReleaseHoldRecord } from '../entities/release-hold.js';
 import { releaseWaiting } from './release-hold.js';
+import type { PrHoldReading } from '../entities/pr-hold-person.js';
+import { prPersonHold } from './pr-hold-person.js';
 import type { DeskDeadAnswer } from './desk-dead.js';
 import { fleetScope, type FleetOwner } from './fleet-scope.js';
 import { trustedReview } from './pr-index.js';
@@ -151,6 +153,13 @@ export interface SlicePrNextReadings {
    * read once per tick. Absent, or a `null` record, holds nothing.
    */
   readonly release?: ReleaseHoldReading;
+  /**
+   * This PR's hold file, read once per tick for every row whatever its base.
+   * `'unaskable'` where the read itself failed, which holds as
+   * `pr-hold-unreadable`. Absent holds nothing: only an arm caller that never
+   * reaches {@link mergeArm} leaves it out.
+   */
+  readonly prHold?: PrHoldReading | 'unaskable';
   /** The host backend, as `Host.backend()` answers it. {@link mergeIdentity} reads this to decide an identity. */
   readonly backend: HostBackend;
   /**
@@ -193,6 +202,8 @@ export type HoldReason =
   | 'default-branch-unread'
   | 'merge-in-flight'
   | 'release-waiting'
+  | 'person-hold'
+  | 'pr-hold-unreadable'
   | 'conflicting'
   | 'merger-app-missing'
   | 'merger-app-invalid'
@@ -496,7 +507,9 @@ export const reviewArm = (readings: ArmReadings): SlicePrStep => {
  *
  * A row whose `plot/review` is not `success` on its head answers `none` (or an
  * `unread` hold on an unread repair record). Otherwise the first failing hold
- * answers: `default-branch-unread` for no reading; `default-branch-stale` for
+ * answers: `person-hold` or `pr-hold-unreadable` from {@link prPersonHold} over
+ * `readings.prHold`, on every base and before any default-branch hold, which no
+ * repair record lifts; `default-branch-unread` for no reading; `default-branch-stale` for
  * a reading whose `askedAt` is older than `Checks wait` or does not parse, red
  * or green; `default-branch-red`; `default-branch-unsettled` for a settled
  * state that is not green; `merge-in-flight` for a settled commit that is not
@@ -525,6 +538,11 @@ export const mergeArm = (readings: SlicePrNextReadings): SlicePrStep => {
   const trusted = trustedReview(row);
   if (trusted === 'unchecked') return hold('review-writer-unchecked');
   if (trusted !== 'success' || row.plotReviewSha !== row.headSha) return none('not-passed');
+  if (readings.prHold === 'unaskable') return hold('pr-hold-unreadable');
+  if (readings.prHold !== undefined) {
+    const held = prPersonHold(row.number, readings.prHold);
+    if (held.holds) return hold(held.word);
+  }
   const base = row.base ?? '';
   if (!holdsApply(base, readings.defaultBranchName)) {
     if (baseBranchRed(base, readings.baseReading ?? null, now, config.checksWaitMs)) {

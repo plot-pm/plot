@@ -8,6 +8,9 @@ import { checkedReview, reviewPasses } from '../rules/checked-review.js';
 import type { Refs } from '../ports/refs.js';
 import type { RepairRecordStore } from '../ports/repair-record.js';
 import type { ReleaseHoldPersonStore } from '../ports/release-hold-person.js';
+import type { PrHoldPersonStore } from '../ports/pr-hold-person.js';
+import type { PrHoldReading } from '../entities/pr-hold-person.js';
+import { prPersonHold, type PrHoldWord } from '../rules/pr-hold-person.js';
 import type { ReleaseHoldStore } from '../ports/release-hold.js';
 import type { PrIndexRow } from '../entities/pr-index.js';
 import { holdClock } from '../rules/release-hold-person.js';
@@ -66,6 +69,7 @@ export type MergeRefusal =
   | 'sync-path-outside-set'
   | 'sync-diff-unread'
   | 'sync-gate-unread'
+  | PrHoldWord
   | Exclude<RepairMergeRefusal, 'unaskable'>;
 
 /** What `merge` reads. Every reading is the host's, taken fresh for this call. */
@@ -156,6 +160,12 @@ export interface MergeReadings {
    * and `release-hold.json`'s record. Absent, or `null` records, hold nothing.
    */
   readonly releaseHold?: ReleaseHoldReading;
+  /**
+   * The PR's hold file, read for every PR whatever its base. `'unaskable'`
+   * where the read itself failed, which refuses as `pr-hold-unreadable`: a
+   * failed read is not a missing file.
+   */
+  readonly prHold: PrHoldReading | 'unaskable';
 }
 
 /** What the caller asks for. */
@@ -317,6 +327,13 @@ const short = (sha: string | undefined): string =>
  * and a conversation that could not be read refuses `human-comment-unread`.
  * Both sit after `review-not-passed` and before the default-branch checks.
  *
+ * `person-hold` guards a person's hold, read by {@link prPersonHold} from
+ * `readings.prHold` for a PR into any base: a record that reads `hold` refuses,
+ * naming its `by`, `since` and reason. A hold file that does not decode, and a
+ * read that failed, refuse `pr-hold-unreadable`; a missing file and a lift
+ * hold nothing. Both sit after `draft` and before the checks, and no repair
+ * admission lifts them.
+ *
  * @param readings - the host's PR answer, the default-branch reading and tip, the review reading and the conversation.
  * @param input - the PR, the head commit the caller read, the clock and the `Checks wait` bound.
  * @returns a decision with one `pr-merge` write pinned to the host's head in
@@ -362,6 +379,17 @@ export const merge = (readings: MergeReadings, input: MergeInput): Outcome<Merge
     }
   }
   if (pr.draft) return no('draft', `PR #${input.pr} is a draft. Mark it ready, then ask again.`);
+  const held = readings.prHold === 'unaskable' ? null : prPersonHold(input.pr, readings.prHold);
+  if (held === null) {
+    return no('pr-hold-unreadable', `the hold file of PR #${input.pr} could not be read. A failed read is not a missing file; nothing was merged.`);
+  }
+  if (held.holds && held.word === 'pr-hold-unreadable') {
+    return no('pr-hold-unreadable', `the hold file of PR #${input.pr} exists and does not read. Only a person's lift ends a hold; nothing was merged.`);
+  }
+  if (held.holds) {
+    const why = held.reason === '' ? 'no reason given' : `reason: ${held.reason}`;
+    return no('person-hold', `${held.by} holds PR #${input.pr} since ${held.since} (${why}). Only a person's lift ends the hold; nothing was merged.`);
+  }
   if (pr.checks !== 'green') {
     return no('checks-not-green', `the checks of PR #${input.pr} read '${pr.checks}' at ${short(pr.headSha)}. Merge when they read 'green'.`);
   }
@@ -517,6 +545,12 @@ export interface MergePorts {
    * rows, read only for a PR into the default branch. Absent, a failed read or
    * a missing file holds nothing.
    */
+  /**
+   * The PR hold files, read for every PR whatever its base. Required: a caller
+   * that does not wire it does not compile. A failed read refuses as
+   * `pr-hold-unreadable`.
+   */
+  prHold: PrHoldPersonStore;
   releaseHold?: {
     record: ReleaseHoldPersonStore;
     auto?: ReleaseHoldStore;
@@ -614,7 +648,7 @@ export type MergeResult =
  * The reads run in this order: the default-branch reading, the default
  * branch's tip (only where the reading has a settled commit), `prState`, the
  * default branch's name through `Refs.defaultBranch` (only where the PR names a
- * base), then the backend, `prReview` and the review writer, and the repair
+ * base), the PR's hold file through `ports.prHold` (for every PR), then the backend, `prReview` and the review writer, and the repair
  * record last. The default-branch holds apply only where {@link holdsApply}
  * answers true for the PR's base and that name; a failed `prState` or an empty
  * base keeps them. For such a PR, where the tip differs from the settled
@@ -657,6 +691,9 @@ export const mergeAt = async (
   const named = base === '' ? null : await ports.refs.defaultBranch();
   const defaultBranchName = named === null ? 'unaskable' : named.ok ? named.value : 'unaskable';
   const holds = holdsApply(base, defaultBranchName);
+  const prHoldRead = await ports.prHold.read(pr);
+  const prHold: PrHoldReading | 'unaskable' = prHoldRead.ok ? prHoldRead.value : 'unaskable';
+  const heldByPerson = prHold === 'unaskable' || prPersonHold(pr, prHold).holds;
   if (unread && ports.caller !== 'unattended' && lookup.ok && lookup.value !== null && lookup.value.state === 'OPEN'
     && stateHomeGuards(base, defaultBranchName)) {
     const out = homeUnread(pr, base);
@@ -684,7 +721,9 @@ export const mergeAt = async (
   }
   const baseRead = !holds && !unread && ports.baseBranch !== undefined ? await ports.baseBranch(base).read() : undefined;
   const backend = await ports.host.backend();
-  const [review, writer] = await Promise.all([
+  // A held PR refuses before the review check, so it asks no review.
+  const skipped = { ok: false, why: 'unaskable' } as const;
+  const [review, writer] = heldByPerson ? [skipped, skipped] : await Promise.all([
     ports.host.prReview(pr),
     ports.host.reviewWriter(),
   ]);
@@ -693,7 +732,7 @@ export const mergeAt = async (
   // read is 'unaskable', so a check reached without a read still refuses.
   const reviewed = review.ok && review.value.state === 'success';
   const reachesConversation = lookup.ok && lookup.value !== null && lookup.value.state === 'OPEN'
-    && !lookup.value.draft && lookup.value.checks === 'green' && reviewed;
+    && !lookup.value.draft && !heldByPerson && lookup.value.checks === 'green' && reviewed;
   const conversation: PortResult<PrConversationReading> = reachesConversation
     ? await ports.host.prConversation(pr)
     : { ok: false, why: 'unaskable' };
@@ -730,6 +769,7 @@ export const mergeAt = async (
       ...(repair ? { repair } : {}),
       ...(baseRepair ? { baseRepair } : {}),
       ...(releaseHold ? { releaseHold } : {}),
+      prHold,
     },
     {
       pr,

@@ -26,6 +26,10 @@ import type { RepairMergeReading } from '../src/rules/repair-pr.js';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 import { merge, mergeAt, type MergePorts, type MergeReadings } from '../src/workflows/merge.js';
 import { releaseHoldAt, releaseHoldLiftAt, releaseHoldMessage, type ReleaseHoldPorts } from '../src/workflows/release-hold.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const WAIT = 3_600_000;
 const RELEASE_HEAD = 'e150fd7c1'.padEnd(40, '0');
@@ -354,6 +358,7 @@ describe('merge and the person hold', () => {
     review: { sha: SLICE_HEAD, state: 'success', description: '', time: '', bypass: false },
     conversation: { prAuthor: 'author', rows: [] },
     releaseHold: { rows: [releaseRow()], record: hold() },
+    prHold: { kind: 'absent' },
     ...over,
   });
   const reason = (r: MergeReadings, n = 3738) => {
@@ -404,6 +409,7 @@ describe('merge and the person hold', () => {
           record: { read: async () => answered(record), write: async () => answered(undefined) },
           rows: async () => answered([releaseRow()]),
         },
+        prHold: NO_PR_HOLD,
       } as unknown as MergePorts;
       return { p, calls };
     };

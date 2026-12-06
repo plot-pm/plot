@@ -55,7 +55,14 @@ const readings = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never;
 
-const portsFor = (said: 'answered' | 'failed', conversations: Record<number, unknown> = {}) => {
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
+
+const portsFor = (
+  said: 'answered' | 'failed',
+  conversations: Record<number, unknown> = {},
+  prHolds: Record<number, unknown> = {},
+) => {
   const calls: string[][] = [];
   const asked: number[] = [];
   const ports = {
@@ -91,6 +98,7 @@ const portsFor = (said: 'answered' | 'failed', conversations: Record<number, unk
     now: () => NOW,
     requireReading: true,
     caller: 'fleetd',
+    prHold: { ...NO_PR_HOLD, read: async (n: number) => prHolds[n] ?? { ok: true, value: { kind: 'absent' } } },
   } as unknown as MergePorts;
   return { ports, calls, asked };
 };
@@ -148,6 +156,7 @@ describe('mergeTick', () => {
           ...ports,
           host: { ...ports.host, prState: async (n: number) => { const out = await prState(n); return { ...out, value: { ...out.value, base } }; } },
           defaultBranch: { read: async () => ({ ok: true, value: RED }) },
+          prHold: NO_PR_HOLD,
         } as unknown as MergePorts,
       };
     };
@@ -181,6 +190,7 @@ describe('mergeTick', () => {
           host: { ...ports.host, prState: async (n: number) => { const out = await prState(n); return { ...out, value: { ...out.value, base: SPRINT } }; } },
           defaultBranch: { read: async () => ({ ok: true, value: RED }) },
           baseBranch: () => ({ read: async () => ({ ok: true, value: base }) }),
+          prHold: NO_PR_HOLD,
         } as unknown as MergePorts,
       };
     };
@@ -350,6 +360,7 @@ describe('mergeTick on a red default branch', () => {
         },
       },
       checks: ['CI'],
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { ports: withRepairHead, calls, asked };
   };
@@ -432,6 +443,7 @@ describe('mergeTick on a red sprint base', () => {
           runsForSha: async (_b: string, sha: string) => ({ ok: true, value: [{ sha, status: 'completed', conclusion: runs, url: '', workflow: 'CI' }] }),
         },
         checks: ['CI'],
+        prHold: NO_PR_HOLD,
       } as unknown as MergePorts,
     };
   };
