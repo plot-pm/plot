@@ -83,4 +83,40 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
       await page.close();
     }
   });
+
+  it('Delivery: at 375 and 320 px, no page scroll, no content past its card, and every work-grid status pill shows whole inside its cell', async () => {
+    for (const viewport of [PHONE, NARROW]) {
+      const page = await cat.open('the-board-at-phone-width', { tab: 'delivery', viewport });
+      try {
+        await page.locator('.delivery-card').first().waitFor({ timeout: 10_000 });
+        // The shapes the scenario adds for this case, so the edge walk has something to catch.
+        await page.locator('[data-agent-sprint]').first().waitFor({ timeout: 10_000 });
+        await page.locator('[data-item-links] a[href$="bug/main-repair-0a4fed7b6afc"]').first().waitFor({ timeout: 10_000 });
+        const workPills = page.locator('[data-row-cell="status"] [data-status-pill]');
+        const pillsPerCell = await page.locator('[data-row-cell="status"]').evaluateAll((cells) =>
+          cells.map((cell) => cell.querySelectorAll('[data-status-pill]').length));
+        expect(Math.max(...pillsPerCell)).toBeGreaterThanOrEqual(2);
+
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${viewport.width} px`)
+          .toBeLessThanOrEqual(0);
+        // A card's `overflow-hidden` hides an element from the page scroll; the per-card walk does not.
+        expect(await overflowingChildren(page, '.delivery-card'), `${viewport.width} px`).toEqual([]);
+
+        // A fix that clips the pill instead of wrapping it fails here: every pill shows its whole words inside its cell.
+        const pills = await workPills.evaluateAll((els) => els.map((el) => {
+          const r = el.getBoundingClientRect();
+          const cell = el.closest('[data-row-cell="status"]')!.getBoundingClientRect();
+          return {
+            word: el.getAttribute('data-status-pill') ?? '',
+            text: (el.textContent ?? '').trim(),
+            shown: r.width > 0 && el.scrollWidth <= el.clientWidth,
+            inside: r.right <= cell.right + 0.5,
+          };
+        }));
+        for (const p of pills) expect({ ...p, width: viewport.width }).toEqual({ word: p.word, text: p.word, shown: true, inside: true, width: viewport.width });
+      } finally {
+        await page.close();
+      }
+    }
+  });
 });

@@ -944,7 +944,7 @@ export function TupleRowView({
         ) : null}
         {beside}
         {workGrid && (
-          <span data-item-links className="flex max-w-full shrink-0 items-baseline gap-x-2 text-xs font-normal">
+          <span data-item-links className="flex min-w-0 max-w-full sm:shrink-0 items-baseline gap-x-2 text-xs font-normal">
             {tupleViews((what) => what !== 'plan', true)}
           </span>
         )}
@@ -976,7 +976,7 @@ export function TupleRowView({
         role="gridcell"
         data-row-cell="status"
         data-tuple-status
-        className={`flex items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 ${workGrid ? 'whitespace-nowrap' : 'min-w-0 truncate'}`}
+        className={`flex items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 ${workGrid ? 'max-sm:min-w-0 sm:whitespace-nowrap' : 'min-w-0 truncate'}`}
       >
         {/* THE LEAD SLOT comes first and is reserved while the row is idle: an activity mark stands before the
             status, never inside it, and the status text keeps its place when the spinner comes or goes. */}
@@ -997,7 +997,8 @@ export function TupleRowView({
       {/* BY — who acts on the item; for an agent, who started it. Empty where
           nobody read it, never a default word. */}
       <span role="gridcell" data-row-cell="by" className="delivery-text-muted relative flex min-w-0 items-baseline gap-1.5 text-xs">
-        {by !== undefined && by !== null && <span className="min-w-0 truncate">{by}</span>}
+        {/* Below sm the text wraps, so a link in it takes its own line rather than passing the card's edge. */}
+        {by !== undefined && by !== null && <span className="min-w-0 truncate max-sm:whitespace-normal">{by}</span>}
         {/* THE DETAILS POPOVER sits in this cell, so it costs the row no line of its own;
             it opens over the rows below. */}
         {details !== undefined && details.length > 0 && (
