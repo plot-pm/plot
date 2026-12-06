@@ -997,7 +997,8 @@ export function TupleRowView({
       {/* BY — who acts on the item; for an agent, who started it. Empty where
           nobody read it, never a default word. */}
       <span role="gridcell" data-row-cell="by" className="delivery-text-muted relative flex min-w-0 items-baseline gap-1.5 text-xs">
-        {by !== undefined && by !== null && <span className="min-w-0 truncate">{by}</span>}
+        {/* Below sm the text wraps, so a link in it takes its own line rather than passing the card's edge. */}
+        {by !== undefined && by !== null && <span className="min-w-0 truncate max-sm:whitespace-normal">{by}</span>}
         {/* THE DETAILS POPOVER sits in this cell, so it costs the row no line of its own;
             it opens over the rows below. */}
         {details !== undefined && details.length > 0 && (

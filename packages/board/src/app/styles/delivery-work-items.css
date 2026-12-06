@@ -18,7 +18,7 @@
   color: var(--card-body);
 }
 
-/* A STATUS PILL: a dot in the pill's tone, then its whole words. A pill never wraps and never truncates. */
+/* A STATUS PILL: a dot in the pill's tone, then its whole words. A pill never truncates, and from 640 px up it never wraps. */
 [data-section="work-items"] .delivery-pill {
   display: inline-flex;
   align-items: center;
@@ -30,6 +30,12 @@
   line-height: 18px;
   white-space: nowrap;
   color: var(--card-body);
+}
+/* Below 640 px a pill wider than its cell wraps between its words, so it stays inside its cell and its card. */
+@media (max-width: 639.98px) {
+  [data-section="work-items"] .delivery-pill {
+    white-space: normal;
+  }
 }
 [data-section="work-items"] .delivery-pill-dot {
   width: 7px;
