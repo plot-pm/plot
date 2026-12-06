@@ -101,7 +101,7 @@ None.
 
 ### Release rows
 
-- `bug/a-release-plan-row-takes-two-lines` — below `sm`, a Release delivery plan row is the name on line 1 and chip, strip, owner and `⋯` on one line 2 (`AgentList.tsx:1897`, `ReleasePlanParts.tsx:106`, `:232`). Failing first: an assertion added to the Delivery tab case in `the-board-fits-a-phone.browser.test.ts` that each `[data-plan-row]`'s `[data-plan-phase]`, `[data-plan-strip]` and `[data-plan-owner]` share one line (equal box tops within 4 px).
+- `bug/a-release-plan-row-takes-two-lines` — below `sm`, a Release delivery plan row is the name on line 1 and chip, strip, owner and `⋯` on one line 2 (`AgentList.tsx:1897`, `ReleasePlanParts.tsx:106`, `:232`). Failing first: an assertion added to the Delivery tab case in `the-board-fits-a-phone.browser.test.ts` that each `[data-plan-row]`'s `[data-plan-phase]`, `[data-plan-strip]` and `[data-plan-owner]` share one line (equal box tops within 4 px). → #3960
 
 ### Branch names
 
