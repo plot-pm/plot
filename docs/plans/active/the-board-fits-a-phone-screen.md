@@ -1,0 +1,1 @@
+../2026-12-06-the-board-fits-a-phone-screen.md
