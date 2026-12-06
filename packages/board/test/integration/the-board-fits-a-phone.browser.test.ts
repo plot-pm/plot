@@ -219,7 +219,8 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
           };
         }));
       expect(titles.length).toBeGreaterThanOrEqual(4);
-      for (const t of titles.filter((x) => x.cut)) expect(t.title).toBe(t.text);
+      // A ticket's `title` leads with its number (`4012: …`), so the full text is its tail.
+      for (const t of titles.filter((x) => x.cut)) expect(t.title.endsWith(t.text), `${t.title} carries ${t.text}`).toBe(true);
     } finally {
       await page.close();
     }
