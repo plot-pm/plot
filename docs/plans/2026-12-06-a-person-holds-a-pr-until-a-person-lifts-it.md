@@ -98,7 +98,7 @@ The new record has a different file name and a different refusal name (`person-h
 
 ### The hold record
 
-- `bug/a-person-holds-a-pr-in-a-record` — the record, its adapter at `.plot/state/pr-hold/<pr>.json`, `prPersonHold`, `prHoldAt` / `prHoldLiftAt`, and `plot-ask.mjs pr-hold` / `pr-hold-lift` with their refusals <!-- builds: prPersonHold, the PR hold rule and its record --> <!-- tests: packages/domain/test/pr-hold-person.test.ts (new; fails first because the module does not exist): a hold record holds; a lift holds nothing; a missing file holds nothing; an unparseable or other-version file holds as pr-hold-unreadable; workflows-pr-hold.test.ts: unattended, already-held, not-held, pr-not-open refusals -->
+- `bug/a-person-holds-a-pr-in-a-record` — the record, its adapter at `.plot/state/pr-hold/<pr>.json`, `prPersonHold`, `prHoldAt` / `prHoldLiftAt`, and `plot-ask.mjs pr-hold` / `pr-hold-lift` with their refusals <!-- builds: prPersonHold, the PR hold rule and its record --> <!-- tests: packages/domain/test/pr-hold-person.test.ts (new; fails first because the module does not exist): a hold record holds; a lift holds nothing; a missing file holds nothing; an unparseable or other-version file holds as pr-hold-unreadable; workflows-pr-hold.test.ts: unattended, already-held, not-held, pr-not-open refusals --> → #3949
 
 ### Every merge refuses a held PR
 
