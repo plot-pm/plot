@@ -84,7 +84,7 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
     }
   });
 
-  it('Delivery: at 375 and 320 px, no page scroll, no content past its card, and every work-grid status pill shows whole inside its cell', async () => {
+  it('Delivery: at 375 and 320 px, no page scroll, no content past its card, and every work-grid status pill shows whole inside its cell, and a branch name stays on one line', async () => {
     for (const viewport of [PHONE, NARROW]) {
       const page = await cat.open('the-board-at-phone-width', { tab: 'delivery', viewport });
       try {
@@ -148,6 +148,43 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
           for (const part of line) expect(r.name!.top, at).toBeLessThan(part!.top);
           for (const part of line) expect(Math.abs(part!.top - line[0]!.top), at).toBeLessThanOrEqual(4);
         }
+
+        // A branch name truncates on one line, and its link's title keeps the whole name.
+        // The union also selects a branch link in Work items or Fleet that lacks `data-tuple-link`, by its title.
+        const branchLinks = await page.locator('a[data-tuple-link="branch"], a[title^="branch: "]').evaluateAll((els) => els.map((el) => {
+          const head = el.querySelector('[aria-hidden] > .truncate');
+          return {
+            branch: el.getAttribute('data-branch') ?? '',
+            tupleLink: el.getAttribute('data-tuple-link'),
+            title: el.getAttribute('title'),
+            text: (el.textContent ?? '').trim(),
+            height: el.getBoundingClientRect().height,
+            headCut: head !== null && head.scrollWidth > head.clientWidth,
+            headEllipsis: head === null ? null : getComputedStyle(head).textOverflow,
+          };
+        }));
+        // An empty walk passes every per-link check, so the scenario's five branch rows must each render a link.
+        expect(branchLinks.length, `${viewport.width} px`).toBeGreaterThanOrEqual(5);
+        for (const l of branchLinks) {
+          const at = `${l.branch} at ${viewport.width} px`;
+          expect(l.tupleLink, at).toBe('branch');
+          // One line is about 24 px; a wrapped name measured 47 px.
+          expect(l.height, at).toBeLessThanOrEqual(28);
+          // Absent is not false: a branch link with no title fails here.
+          expect(l.title, at).toBe(`branch: ${l.branch}`);
+        }
+        // A fix that hides the tail passes the height check and fails here: the visible text still ends in the 12-character tail.
+        // `bug/main-repair-0a4fed7b6afc` renders as an elided segment; `bug/a-release-plan-row-takes-two-lines` has no segment, so it renders through `FoldedLabel` and measured 47 px before the fix.
+        for (const name of ['bug/main-repair-0a4fed7b6afc', 'bug/a-release-plan-row-takes-two-lines']) {
+          const link = branchLinks.find((l) => l.branch === name);
+          expect(link, `${name} at ${viewport.width} px`).toBeDefined();
+          expect(link!.text.endsWith(name.slice(-12)), `${link!.text} at ${viewport.width} px`).toBe(true);
+        }
+        // A fix that clips the whole label with no ellipsis passes both checks above and fails here.
+        const folded = branchLinks.find((l) => l.branch === 'bug/a-release-plan-row-takes-two-lines')!;
+        expect({ cut: folded.headCut, ellipsis: folded.headEllipsis, width: viewport.width })
+          .toEqual({ cut: true, ellipsis: 'ellipsis', width: viewport.width });
+        for (const l of branchLinks.filter((x) => x.headCut)) expect(l.headEllipsis, `${l.branch} at ${viewport.width} px`).toBe('ellipsis');
       } finally {
         await page.close();
       }
