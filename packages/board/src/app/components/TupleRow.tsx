@@ -944,7 +944,7 @@ export function TupleRowView({
         ) : null}
         {beside}
         {workGrid && (
-          <span data-item-links className="flex min-w-0 max-w-full items-baseline gap-x-2 text-xs font-normal">
+          <span data-item-links className="flex min-w-0 max-w-full sm:shrink-0 items-baseline gap-x-2 text-xs font-normal">
             {tupleViews((what) => what !== 'plan', true)}
           </span>
         )}
