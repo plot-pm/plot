@@ -37,6 +37,7 @@
 - [x] [a-pin-names-the-full-ref] A pin names the full ref (#2852) <!-- pr: #3907, branch: bug/a-pin-names-the-full-ref -->
 - [x] [mine-shows-only-the-readers-own-tickets] Mine shows only the reader's own tickets (#3932) <!-- pr: #3933, branch: bug/an-undeclared-assignee-is-somebody-elses -->
 - [ ] [a-person-holds-a-pr-until-a-person-lifts-it] A person holds a PR until a person lifts it (#3946) <!-- pr: #3947, branch: bug/a-held-pr-refuses-every-merge -->
+- [ ] [the-board-fits-a-phone-screen] The board fits a phone screen (#3951) <!-- pr: #3953, branch: bug/a-branch-name-truncates-at-phone-width -->
 
 <!-- add items here -->
 
@@ -69,6 +70,7 @@
 - 2026-12-05: Added [bookkeeping-commits-leave-main-settled] to Could — #3927, about 5 min per merge; approved 2026-12-05
 - 2026-12-05: Added [mine-shows-only-the-readers-own-tickets] to Should — #3932, Mine shows tickets the reader does not own; approved 2026-12-05
 - 2026-12-06: Added [a-person-holds-a-pr-until-a-person-lifts-it] to Should — #3946, a draft does not hold a PR against the fleet; approved 2026-12-06
+- 2026-12-06: Added [the-board-fits-a-phone-screen] to Should — #3951, the board breaks at phone width; approved 2026-12-06
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 <!-- Session log, decisions, links -->
