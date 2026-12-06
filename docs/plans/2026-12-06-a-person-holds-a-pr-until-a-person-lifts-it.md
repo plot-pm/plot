@@ -108,7 +108,7 @@ The new record has a different file name and a different refusal name (`person-h
 
 ### The loop leaves a held PR alone
 
-- `bug/the-loop-does-not-mark-a-held-pr-ready` — `markReadyDecision` reads `held` and answers `false`; the worker loop reads the record and the seal carries no `pr-ready` write <!-- tests: packages/domain/test/mark-ready.test.ts: a finished worker, open draft PR and matching head with held true answers false; packages/domain/test/workflows-agent-loop.test.ts: the checks-passed seal of a held PR carries no pr-ready write and still clears the assignment -->
+- `bug/the-loop-does-not-mark-a-held-pr-ready` — `markReadyDecision` reads `held` and answers `false`; the worker loop reads the record and the seal carries no `pr-ready` write <!-- tests: packages/domain/test/mark-ready.test.ts: a finished worker, open draft PR and matching head with held true answers false; packages/domain/test/workflows-agent-loop.test.ts: the checks-passed seal of a held PR carries no pr-ready write and still clears the assignment --> → #3959
 
 ### The board holds and lifts a PR
 
