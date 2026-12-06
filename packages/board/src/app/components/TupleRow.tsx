@@ -944,7 +944,7 @@ export function TupleRowView({
         ) : null}
         {beside}
         {workGrid && (
-          <span data-item-links className="flex max-w-full shrink-0 items-baseline gap-x-2 text-xs font-normal">
+          <span data-item-links className="flex min-w-0 max-w-full items-baseline gap-x-2 text-xs font-normal">
             {tupleViews((what) => what !== 'plan', true)}
           </span>
         )}
@@ -976,7 +976,7 @@ export function TupleRowView({
         role="gridcell"
         data-row-cell="status"
         data-tuple-status
-        className={`flex items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 ${workGrid ? 'whitespace-nowrap' : 'min-w-0 truncate'}`}
+        className={`flex items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 ${workGrid ? 'max-sm:min-w-0 sm:whitespace-nowrap' : 'min-w-0 truncate'}`}
       >
         {/* THE LEAD SLOT comes first and is reserved while the row is idle: an activity mark stands before the
             status, never inside it, and the status text keeps its place when the spinner comes or goes. */}

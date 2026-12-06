@@ -164,7 +164,7 @@ export const RowCell = ({ cell, handlers }: { cell: Cell | null; handlers: LinkH
  * @param handlers - what a click on a linked pill does.
  */
 export const StatusPills = ({ pills, handlers }: { pills: readonly StatusPill[]; handlers: LinkHandlers }) => (
-  <span data-status-pills className="flex items-baseline gap-1.5 whitespace-nowrap">
+  <span data-status-pills className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
     {pills.map((p) => (
       <span key={p.word} data-status-pill={p.word} data-pill-tone={p.tone} className="delivery-pill">
         <span aria-hidden data-pill-dot className="delivery-pill-dot" />
