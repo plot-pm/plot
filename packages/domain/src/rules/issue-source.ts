@@ -1,3 +1,4 @@
+import type { IssueAnswer } from '../entities/issue.js';
 import type { TicketSource } from './ownership.js';
 
 /** A tracker scheme some connector can list open issues from. */
@@ -31,17 +32,29 @@ export interface IssueSourceReading {
 }
 
 /**
+ * Why no open-issue list can be asked.
+ *
+ * `no-tracker` is a repository that declared `Tracker: plot`, no external
+ * tracker, on a git host that keeps no issue list: nothing exists to read, and
+ * nothing failed. `not-listed` is every other absence: a tracker that no
+ * connector lists here, or a repository that declared none and whose git host
+ * keeps none, so a list may exist that the board cannot read.
+ */
+export type IssueAbsenceKind = 'no-tracker' | 'not-listed';
+
+/**
  * Who answers the open-issue list.
  *
  * `tracker` is a declared tracker whose connector lists issues; `git-host` is a
  * repository that declared no tracker, whose git host lists its own issues;
  * `nobody` is a declared tracker that no connector lists here, or a git host
- * with no issue list, and carries the sentence that says why.
+ * with no issue list, and carries the sentence that says why and the kind of
+ * absence.
  */
 export type IssueSource =
   | { readonly ask: 'tracker'; readonly scheme: string }
   | { readonly ask: 'git-host' }
-  | { readonly ask: 'nobody'; readonly reason: string };
+  | { readonly ask: 'nobody'; readonly reason: string; readonly absence: IssueAbsenceKind };
 
 /** The prefix `plot-host.sh` puts on every sentence it writes to stderr. */
 const SCRIPT_PREFIX = /^plot-host:\s*/;
@@ -96,19 +109,25 @@ const hostHasNoIssues = (reading: IssueSourceReading, scheme: string): string =>
  *
  * @param reading - the declared `Tracker` value, the git host's backend, the
  *   schemes a connector lists, and the git hosts that keep issues.
- * @returns the source to ask, or `nobody` with the reason no list exists.
+ * @returns the source to ask, or `nobody` with the reason no list exists and its kind of absence: `no-tracker`
+ *   for a declared `plot` on a git host with no issue list, `not-listed` for every other.
  */
 export const issueSource = (reading: IssueSourceReading): IssueSource => {
   const scheme = trackerScheme(reading.declared);
   if (scheme === '' || scheme === NO_EXTERNAL_TRACKER) {
     return reading.gitHost === '' || reading.hosts.some((h) => h.backend === reading.gitHost)
       ? { ask: 'git-host' }
-      : { ask: 'nobody', reason: hostHasNoIssues(reading, scheme) };
+      : {
+        ask: 'nobody',
+        reason: hostHasNoIssues(reading, scheme),
+        absence: scheme === NO_EXTERNAL_TRACKER ? 'no-tracker' : 'not-listed',
+      };
   }
   const lister = reading.listers.find((l) => l.scheme === scheme);
   if (lister === undefined) {
     return {
       ask: 'nobody',
+      absence: 'not-listed',
       reason:
         `no connector lists issues from the declared tracker \`${scheme}\`, ` +
         'and the git host is not asked in its place',
@@ -117,6 +136,7 @@ export const issueSource = (reading: IssueSourceReading): IssueSource => {
   if (lister.onlyOnHost !== undefined && lister.onlyOnHost !== reading.gitHost) {
     return {
       ask: 'nobody',
+      absence: 'not-listed',
       reason:
         `the declared tracker \`${scheme}\` lists issues only where the git host is ` +
         `\`${lister.onlyOnHost}\`, and this repository's git host is \`${reading.gitHost}\``,
@@ -138,6 +158,28 @@ export const issueAbsence = (reason: string): string => {
     ? 'Open issues are not listed: this host has no issue tracker.'
     : `Open issues are not listed: ${why}`;
 };
+
+/**
+ * What the board reads of the tracker: the fetch's answer, or `no-tracker`
+ * where the repository declared no external tracker and its git host keeps no
+ * issue list.
+ */
+export type TrackerReading = IssueAnswer | 'no-tracker';
+
+/**
+ * Reads the tracker's answer together with the kind of absence behind it.
+ *
+ * Only an `unsupported` answer that carries the `no-tracker` absence reads as
+ * `no-tracker`. An absence never hides a `failed` read or an `answered` one.
+ *
+ * @param answer - whether the tracker could be asked; `null` before the first read.
+ * @param absence - the kind of absence the board recorded beside an `unsupported` answer; `null` or absent where none is known.
+ * @returns the answer, with `no-tracker` in place of `unsupported` where the absence says so.
+ */
+export const trackerReading = (
+  answer: IssueAnswer | null,
+  absence: IssueAbsenceKind | null | undefined,
+): TrackerReading | null => (answer === 'unsupported' && absence === 'no-tracker' ? 'no-tracker' : answer);
 
 /**
  * Who owns a repository's sprints: plot itself, or an external tracker plot

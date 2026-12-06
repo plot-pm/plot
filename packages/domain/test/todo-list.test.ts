@@ -62,6 +62,13 @@ describe('todoList', () => {
     expect(n.triageText).not.toMatch(/\b0\b/);
     expect(ask({ tickets, ticketAnswer: 'failed' }).tickets).toBeNull();
   });
+
+  it('reads a repository with no tracker as "no tracker", and a bare unsupported answer as not read', () => {
+    const none = ask({ tickets: [], ticketAnswer: 'no-tracker' });
+    expect(none.tickets).toBeNull();
+    expect(none.triageText).toBe('Tickets assigned to you with no plan: no tracker');
+    expect(ask({ tickets: [], ticketAnswer: 'unsupported' }).triageText).toContain('not read');
+  });
 });
 
 describe('a clean-up line', () => {

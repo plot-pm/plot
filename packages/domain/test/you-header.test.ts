@@ -61,6 +61,25 @@ describe('youHeader counts', () => {
   it('links a ticket count of 0 nowhere', () => {
     expect(youHeader(base({ tickets: [] })).counts[3]!.anchor).toBeNull();
   });
+
+  // A repository with no tracker has no tickets to triage, and nothing failed: it reads "no tracker", never "not read".
+  it('says "no tracker" with a count of 0 that links nowhere where the repository has no tracker', () => {
+    const tickets = youHeader(base({ ticketAnswer: 'no-tracker', tickets: [] })).counts[3]!;
+    expect(tickets).toMatchObject({ key: 'tickets', count: 0, text: 'no tracker', words: 'no tracker', anchor: null, absent: 'no-tracker' });
+    expect(tickets.text).not.toMatch(/not read/);
+  });
+
+  it('marks no other reading as an absent tracker', () => {
+    for (const ticketAnswer of ['answered', 'failed', 'unsupported', null] as const) {
+      expect(youHeader(base({ ticketAnswer })).counts[3]!.absent).toBeUndefined();
+    }
+  });
+
+  it('counts the story phase from the stories alone where the repository has no tracker, and not as unread', () => {
+    const strip = youHeader(base({ ticketAnswer: 'no-tracker', tickets: [] })).strip[0]!;
+    expect(strip).toMatchObject({ count: 1, text: 'Discovery 1' });
+    expect(youHeader(base({ ticketAnswer: 'unsupported' })).strip[0]).toMatchObject({ count: null, text: 'Discovery —' });
+  });
 });
 
 describe('youHeader release approvals', () => {

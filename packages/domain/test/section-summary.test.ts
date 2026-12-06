@@ -172,6 +172,22 @@ describe('ticketsSummary and notPlacedSummary', () => {
     ]);
   });
 
+  // No tracker is a fact about the repository, not a lost reading: the chip says so in grey, and the scope groups count.
+  it('says "no tracker" in grey, with no unread mark, where the repository has no tracker', () => {
+    const parts = ticketsSummary({ state: 'no-tracker', assigned: 0, others: 0, unassigned: null, hidden: 0, delivered: 0, found: 0 });
+    expect(chips(parts).map((c) => [c.text, c.count, c.tone])).toEqual([
+      ['no tracker', null, 'grey'],
+      ['◎ 0 delivered by the sprint', 0, 'zero'],
+      ['⚑ 0 found', 0, 'zero'],
+    ]);
+    expect(chips(parts).some((c) => c.tone === 'unread' || c.text.includes('?'))).toBe(false);
+  });
+
+  it('keeps an unsupported tracker unread, so a bare unsupported answer is not read as no tracker', () => {
+    const parts = ticketsSummary({ state: 'unsupported', assigned: 0, others: 0, unassigned: null, hidden: 0, delivered: null, found: null });
+    expect(chips(parts).map((c) => c.text)).toEqual(['? tickets unread', '◎ ? delivered by the sprint', '⚑ ? found']);
+  });
+
   it('counts the not-placed entries, grey at 0', () => {
     expect(notPlacedSummary(3)).toEqual([{ kind: 'chip', key: 'not-placed', text: '3 not placed', count: 3, tone: 'amber' }]);
     expect(chipOf(notPlacedSummary(0), 'not-placed')?.tone).toBe('zero');

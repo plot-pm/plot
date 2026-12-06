@@ -1,6 +1,7 @@
-import type { Issue, IssueAnswer } from '../entities/issue.js';
+import type { Issue } from '../entities/issue.js';
 import type { DeliveryMine } from './delivery-placement.js';
 import { isMineStrict, mineOwnership, ownedTicket, ownership, type Reader, type TicketSource } from './ownership.js';
+import type { TrackerReading } from './issue-source.js';
 import { findOpenReviewIssue } from './review-issue.js';
 import { ticketPhase, type TicketPlan } from './ticket-phase.js';
 import type { PlanItReason } from './tickets-section.js';
@@ -76,8 +77,8 @@ export interface ScopeTicketsInput<T extends ScopeTicketRow> {
     readonly unassignedKeys: readonly string[];
     readonly assignedToOthersKeys: readonly string[];
   } | null;
-  /** Whether the tracker answered; `null` where nobody asked. */
-  readonly answer: IssueAnswer | null;
+  /** Whether the tracker answered, or `no-tracker` where the repository has none; `null` where nobody asked. */
+  readonly answer: TrackerReading | null;
   readonly reader: Reader;
   /** How this read's tickets name their assignees; `null` where unresolved. */
   readonly source: TicketSource | null;
@@ -127,11 +128,11 @@ export interface ScopeTicketRowView<T extends ScopeTicketRow> {
 export interface ScopeTicketGroup<T extends ScopeTicketRow> {
   readonly key: 'tickets-delivered' | 'tickets-found';
   readonly label: string;
-  /** The fold control's text: `<label> · N`, or `<label> · ?` where the tracker is unread. */
+  /** The fold control's text: `<label> · N`, or `<label> · ?` where the tracker is unread; a repository with no tracker counts. */
   readonly heading: string;
   /** The rows Mine keeps. */
   readonly rows: readonly ScopeTicketRowView<T>[];
-  /** The row count, or `null` where the tracker is unread. */
+  /** The row count, or `null` where the tracker is unread; a repository with no tracker counts the keys its plans name. */
   readonly count: number | null;
   /** The rows Mine hides. */
   readonly hiddenByMine: number;
@@ -139,7 +140,7 @@ export interface ScopeTicketGroup<T extends ScopeTicketRow> {
   readonly empty: string | null;
   /** {@link SCOPE_INCOMPLETE} where the tracker read is incomplete; `null` otherwise. */
   readonly incomplete: string | null;
-  /** Whether part of the group could not be read: the tracker is unread. */
+  /** Whether part of the group could not be read: the tracker is unread. Never true where the repository has no tracker. */
   readonly unread: boolean;
 }
 
@@ -228,7 +229,8 @@ const emptyOf = (shown: number, hidden: number): string | null =>
  * names: on an answered read a key whose row is closed is left out, and a key `rows` lacks shows key and plan only.
  *
  * While the tracker is unread (`failed`, `unsupported`, or `null`), Delivered and the verification findings show key +
- * plan rows, review findings cannot be matched, and each group's `count` is `null`.
+ * plan rows, review findings cannot be matched, and each group's `count` is `null`. Where the repository has no
+ * tracker (`no-tracker`), the same rows show, and each group counts them: nothing is unread, since no list exists.
  *
  * @param input - the scope, the payload's rows and plans, the waiting read, the reader and the Mine mode.
  * @returns both groups, the finding keys, and the "no plan" group's adjusted hidden counts.
@@ -236,6 +238,7 @@ const emptyOf = (shown: number, hidden: number): string | null =>
 export const scopeTickets = <T extends ScopeTicketRow>(input: ScopeTicketsInput<T>): ScopeTickets<T> => {
   const { rows, ticketPlans, reader, source, mine, ticketHref } = input;
   const answered = input.answer === 'answered';
+  const counted = answered || input.answer === 'no-tracker';
   const inScope = scopePlanSlugs(input.sprints);
   const cards = input.cards.filter((c) => inScope.has(c.slug));
   const byKey = new Map(rows.map((r) => [keyOf(r.number), r]));
@@ -296,7 +299,7 @@ export const scopeTickets = <T extends ScopeTicketRow>(input: ScopeTicketsInput<
   const group = (key: ScopeTicketGroup<T>['key'], label: string, all: readonly ScopeTicketRowView<T>[]): ScopeTicketGroup<T> => {
     const shown = all.filter(keep);
     const hiddenByMine = all.length - shown.length;
-    return { key, label, heading: `${label} · ${answered ? shown.length : '?'}`, rows: shown, count: answered ? shown.length : null, hiddenByMine, empty: emptyOf(shown.length, hiddenByMine), incomplete, unread: !answered };
+    return { key, label, heading: `${label} · ${counted ? shown.length : '?'}`, rows: shown, count: counted ? shown.length : null, hiddenByMine, empty: emptyOf(shown.length, hiddenByMine), incomplete, unread: !counted };
   };
 
   const findingKeys: ReadonlySet<string> = seen;

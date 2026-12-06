@@ -3,6 +3,7 @@ import type { DeliveryMine } from '@plot-pm/domain';
 import type { MachineHealth } from '@plot-pm/domain/rules/machine-health';
 import {
   deliveryEmpties,
+  EMPTY_MARK,
   offersScopeOff,
   sectionEmptyKind,
   type EmptyScope,
@@ -29,7 +30,7 @@ const workItems = (over: Partial<{ count: number; unread: number; scope: EmptySc
 const fleet = (over: Partial<{ count: number; unread: number; supervisor: Supervisor | null; mine: DeliveryMine; hidden: number }> = {}) =>
   sectionEmptyKind({ section: 'fleet', count: 0, unread: 0, supervisor: supervisor('up'), mine: 'off', hidden: 0, ...over });
 
-const tickets = (over: Partial<{ state: 'rows' | 'failed' | 'unsupported' | 'unasked'; count: number; note: string | null; absence: string | null; scope: EmptyScope; mine: DeliveryMine; hidden: number }> = {}) =>
+const tickets = (over: Partial<{ state: 'rows' | 'failed' | 'unsupported' | 'unasked' | 'no-tracker'; count: number; note: string | null; absence: string | null; scope: EmptyScope; mine: DeliveryMine; hidden: number }> = {}) =>
   sectionEmptyKind({ section: 'tickets', state: 'rows', count: 0, note: null, absence: null, scope: RELEASE, mine: 'off', hidden: 0, ...over });
 
 describe('sectionEmptyKind — the table', () => {
@@ -103,6 +104,26 @@ describe('sectionEmptyKind — the table', () => {
     const absence = 'the git host `bitbucket` has no issue list to read';
     expect(tickets({ state: 'unsupported', absence }))
       .toEqual({ kind: 'stopped', sentence: 'The tracker cannot be read here.', note: absence, hidden: null });
+  });
+
+  // A repository with no tracker has nothing to read: its own kind, a dash and no warning mark.
+  it('Tickets no-tracker is its own kind, and its note is the absence', () => {
+    const absence = 'the git host `bitbucket` has no issue list to read';
+    expect(tickets({ state: 'no-tracker', absence }))
+      .toEqual({ kind: 'none', sentence: 'No tracker.', note: absence, hidden: null });
+    expect(EMPTY_MARK.none).toBe('–');
+    expect(Object.values(EMPTY_MARK).filter((mark) => mark === EMPTY_MARK.none)).toHaveLength(1);
+  });
+
+  it('Tickets no-tracker with a scope group row is not empty: its chips show', () => {
+    expect(tickets({ state: 'no-tracker', count: 1 })).toBeNull();
+  });
+
+  it('Tickets no-tracker names no scope and no failure, whatever the scope', () => {
+    const sprint = { kind: 'my-sprint' as const, sprints: ['sprint-one'] };
+    expect(tickets({ state: 'no-tracker', scope: sprint })?.sentence).toBe('No tracker.');
+    expect(tickets({ state: 'no-tracker' })?.kind).not.toBe('unread');
+    expect(tickets({ state: 'no-tracker' })?.kind).not.toBe('stopped');
   });
 
   it('Tickets unasked is unread, with no note', () => {

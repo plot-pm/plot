@@ -6,6 +6,7 @@ const EMPTY_MARK_CLASS: Readonly<Record<EmptyKind, string>> = {
   clear: 'delivery-text-ok',
   unread: 'delivery-text-warn',
   stopped: 'delivery-text-muted',
+  none: 'delivery-text-muted',
 };
 
 /** Keeps a click or key on a header control from reaching the header row, which toggles the fold. */

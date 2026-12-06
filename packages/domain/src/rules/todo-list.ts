@@ -1,4 +1,4 @@
-import type { IssueAnswer } from '../entities/issue.js';
+import type { TrackerReading } from './issue-source.js';
 import { youCaseOf, type ItemKind, type YouMarker, type YouReason, type ItemPlacement } from './delivery-placement.js';
 import { reasonVerb, youKindWord } from './delivery-row-form.js';
 import type { ReleaseTodoEntry } from './release-card.js';
@@ -47,8 +47,8 @@ export interface TodoItem {
 export interface TodoListInput {
   /** The placed items; only those under You make a line. */
   items: readonly TodoItem[];
-  /** Whether the tracker answered; `null` where nobody asked. */
-  ticketAnswer: IssueAnswer | null;
+  /** Whether the tracker answered, or `no-tracker` where the repository has none; `null` where nobody asked. */
+  ticketAnswer: TrackerReading | null;
   /** The tickets the placement gave the Tickets section. */
   tickets: readonly { ownership: string }[];
   /** The releases the release cards owe an approval for (`releaseTodoEntries`); absent reads as none. */
@@ -153,7 +153,9 @@ export const todoList = (input: TodoListInput): TodoList => {
     counts,
     header: parts.length === 0 ? 'You block nothing' : parts.join(' · '),
     tickets,
-    triageText: tickets === null ? 'Tickets assigned to you with no plan: not read' : `${plural(tickets, 'ticket', 'tickets')} assigned to you with no plan`,
+    triageText: input.ticketAnswer === 'no-tracker'
+      ? 'Tickets assigned to you with no plan: no tracker'
+      : tickets === null ? 'Tickets assigned to you with no plan: not read' : `${plural(tickets, 'ticket', 'tickets')} assigned to you with no plan`,
     triageAnchor: TICKETS_ANCHOR,
     triageIcon: 'ticket',
   };
