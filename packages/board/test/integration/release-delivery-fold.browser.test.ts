@@ -191,7 +191,7 @@ describe('an opened Release plan row unfolds to slice lines', () => {
     const page = await open();
     try {
       const row = `${RELEASE} [data-plan-row="bed"]`;
-      const plan = await leftOf(page, `${row} > div > [data-row-cell="do"] [data-row-menu]`);
+      const plan = await leftOf(page, `${row} > div > [data-plan-row-line] > [data-row-cell="do"] [data-row-menu]`);
       const done = `${row} [data-plan-line="done"]`;
       const todo = `${row} [data-plan-line="to-do"]`;
       expect(await page.locator(`${done} [data-row-menu] button`).count()).toBe(0);

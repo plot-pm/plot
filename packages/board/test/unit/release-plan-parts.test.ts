@@ -23,13 +23,13 @@ describe('the Release plan strip', () => {
     expect(html).toContain('data-strip-segment="delivered"');
     expect(html).toContain('<span class="sr-only">3 delivered</span>');
     expect(html).toContain('<span class="sr-only">2 not-started</span>');
-    expect(html).toContain('<span data-strip-text="true" class="delivery-release-strip-text">3 of 5 delivered</span>');
+    expect(html).toContain('<span data-strip-text="true" class="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">3 of 5 delivered</span>');
   });
 
   it('draws no block for an unread slice and keeps the unread words', () => {
     const html = strip({ strip: [{ state: 'delivered', count: 1 }], unread: 2 });
     expect(blocks(html)).toEqual(['delivery-state-delivered']);
-    expect(html).toContain('<span data-strip-unread="true" class="delivery-release-strip-text">2 not read</span>');
+    expect(html).toContain('<span data-strip-unread="true" class="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">2 not read</span>');
   });
 });
 

@@ -1896,12 +1896,14 @@ export function AgentList({
                               <li key={plan.plan} data-plan-row={plan.plan} {...(anchored ? { id: releasePlanAnchor(plan.plan) } : {})} className={`delivery-row px-3 ${i > 0 ? 'delivery-row-ruled' : ''}`}>
                                 <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 sm:grid ${PLAN_TRACKS}`}>
                                   <PlanName plan={plan} open={open} onToggle={() => toggleReleasePlan(plan.plan)} onOpenPlan={onOpenPlan} />
-                                  <span data-plan-phase><PhaseChip plan={plan} /></span>
+                                  {/* Below `sm` one line, phase to menu, whose text parts truncate; from `sm` its four cells are the grid's. */}
+                                  <span data-plan-row-line className="flex w-full min-w-0 items-center gap-x-3 sm:contents">
+                                  <span data-plan-phase className="shrink-0"><PhaseChip plan={plan} /></span>
                                   <PlanStrip plan={plan} />
                                   <span className="delivery-text-muted min-w-0">
                                     {plan.owner !== '' && <PlanOwner owner={plan.owner} />}
                                   </span>
-                                  <span data-row-cell="do" className="ml-auto sm:ml-0 sm:justify-self-end">
+                                  <span data-row-cell="do" className="ml-auto shrink-0 sm:ml-0 sm:justify-self-end">
                                     <PlanActions
                                       plan={plan.plan}
                                       card={card}
@@ -1913,6 +1915,7 @@ export function AgentList({
                                       onApproving={onStarting}
                                       onStarting={onStarting}
                                     />
+                                  </span>
                                   </span>
                                 </div>
                                 {open && (

@@ -139,9 +139,9 @@ export const PhaseChip = ({ plan }: { plan: Pick<PlanRowView, 'phase' | 'accent'
 export const PlanStrip = ({ plan }: { plan: Pick<PlanRowView, 'strip' | 'stripText' | 'unread'> }) => {
   const words = plan.strip.map((seg) => `${seg.count} ${seg.state}`).join(', ');
   return (
-    <span data-plan-strip className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <span data-plan-strip className="flex min-w-0 items-center gap-x-2 gap-y-1 sm:flex-wrap">
       {plan.strip.length > 0 && (
-        <span className="delivery-strip" title={words}>
+        <span className="delivery-strip shrink-0" title={words}>
           {plan.strip.map((seg) => (
             <span key={seg.state} data-strip-segment={seg.state} className="contents">
               {Array.from({ length: seg.count }, (_, i) => (
@@ -152,8 +152,8 @@ export const PlanStrip = ({ plan }: { plan: Pick<PlanRowView, 'strip' | 'stripTe
           ))}
         </span>
       )}
-      <span data-strip-text className="delivery-release-strip-text">{plan.stripText}</span>
-      {plan.unread > 0 && <span data-strip-unread className="delivery-release-strip-text">{plan.unread} not read</span>}
+      <span data-strip-text className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.stripText}</span>
+      {plan.unread > 0 && <span data-strip-unread className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.unread} not read</span>}
     </span>
   );
 };
@@ -227,9 +227,13 @@ export const LineSlice = ({ line, onJump }: { line: Pick<PlanLine, 'heading' | '
   />
 );
 
-/** A plan's owner: the person icon, then the handle. */
+/** A plan's owner: the person icon, then the handle. Below `sm` the word `Owner` leads, and the handle truncates before the word does. */
 export const PlanOwner = ({ owner }: { owner: string }) => (
-  <span data-plan-owner className="inline-flex items-baseline"><span className="sm:hidden">Owner </span><LinkIcon kind={linkIconKind('person')} />{owner}</span>
+  <span data-plan-owner className="flex min-w-0 items-baseline sm:inline-flex">
+    <span className="shrink-0 whitespace-pre sm:hidden">Owner </span>
+    <LinkIcon kind={linkIconKind('person')} />
+    <span className="min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{owner}</span>
+  </span>
 );
 
 /**

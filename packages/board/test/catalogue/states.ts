@@ -1090,6 +1090,9 @@ const withSprintFacts = (over: Parameters<typeof card>[0]): ReturnType<typeof ca
 const PHONE_GH = 'https://github.com/tiny/garden/tree/';
 const PHONE_PR = 'https://github.com/tiny/garden/pull/';
 
+/** The Release delivery plan of the scenario: a 40-character slug, so its name fills the row's first line. */
+const PHONE_RELEASE_PLAN = 'a-release-plan-row-takes-two-phone-lines';
+
 /**
  * The Delivery shapes, each long enough to pass a 375 px card on `main` before the fix:
  *
@@ -1099,6 +1102,7 @@ const PHONE_PR = 'https://github.com/tiny/garden/pull/';
  * | `bug/delivery-content-stays-in-its-card` | Work items, Fleet | two status pills, and an agent whose plan line carries the sprint pill |
  * | `bug/main-repair-0a4fed7b6afc` | Work items | an open PR on an unsegmented branch link |
  * | `bug/a-release-plan-row-takes-two-lines` | Work items | a claim held elsewhere: two long status pills |
+ * | `bug/the-release-row-keeps-two-lines` | Release delivery | a plan with a 40-character slug, an owner and a non-empty strip |
  */
 const PHONE_DELIVERY_ROWS = () => [
   row({
@@ -1121,6 +1125,17 @@ const PHONE_DELIVERY_ROWS = () => [
     wave: 'Release rows', state: 'wip', group: 'not-started', worker: 'elsewhere', quietKind: 'orphaned-claim',
     branchUrl: `${PHONE_GH}bug/a-release-plan-row-takes-two-lines`, ageMinutes: 2900,
   }),
+  row({
+    branch: 'bug/the-release-row-keeps-two-lines', plan: PHONE_RELEASE_PLAN, planFile: `2026-12-06-${PHONE_RELEASE_PLAN}.md`,
+    wave: 'Second line', state: 'wip', group: 'working', worker: 'running', assignee: 'jwloka',
+    branchUrl: `${PHONE_GH}bug/the-release-row-keeps-two-lines`, ageMinutes: 20,
+  }),
+];
+
+/** The slices of `PHONE_RELEASE_PLAN`: one merged and one open, so the plan's strip is not empty. */
+const PHONE_RELEASE_SLICES = () => [
+  slice({ plan: PHONE_RELEASE_PLAN, name: 'First line', branches: ['bug/the-release-row-takes-its-name'], verdict: 'complete', section: 'done', complete: true, merge: 'merged' }),
+  slice({ plan: PHONE_RELEASE_PLAN, name: 'Second line', branches: ['bug/the-release-row-keeps-two-lines'], verdict: 'eligible', section: 'working', complete: false, merge: 'open' }),
 ];
 
 const theBoardAtPhoneWidth = (): Scenario => ({
@@ -1149,7 +1164,7 @@ const theBoardAtPhoneWidth = (): Scenario => ({
       }),
     ],
   }),
-  fleet: fleet({ rows: PHONE_DELIVERY_ROWS() }),
+  fleet: fleet({ rows: PHONE_DELIVERY_ROWS(), slices: PHONE_RELEASE_SLICES() }),
 });
 
 /**
