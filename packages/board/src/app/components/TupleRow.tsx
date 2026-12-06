@@ -298,9 +298,9 @@ function valueAttr(link: TupleLink): Record<string, string> {
  */
 const BranchLabel = ({ name }: { name: string }) => <FoldedLabel {...splitBranch(name)} />;
 
-/** A branch name as its two halves: `head` clips, `tail` never does. Both halves are `aria-hidden`. With `wraps`, a small screen wraps the name instead. */
-const FoldedLabel = ({ head, tail, wraps = true }: { head: string; tail: string; wraps?: boolean }) => (
-  <span aria-hidden className={`flex min-w-0 font-mono text-[13px]${wraps ? ' max-sm:flex-wrap max-sm:break-all' : ''}`}>
+/** A branch name as its two halves on one line at every width: `head` clips, `tail` never does. Both halves are `aria-hidden`. */
+const FoldedLabel = ({ head, tail }: { head: string; tail: string }) => (
+  <span aria-hidden className="flex min-w-0 font-mono text-[13px]">
     <span className="truncate">{head}</span>
     {tail && <span className="shrink-0">{tail}</span>}
   </span>
@@ -308,7 +308,7 @@ const FoldedLabel = ({ head, tail, wraps = true }: { head: string; tail: string;
 
 /** A segment's label, clipped as its `fit` says. An `elided` segment shows `head` and names the whole label as its `title`. */
 const SegmentLabel = ({ segment }: { segment: TupleSegment }) => (
-  segment.fit === 'middle' ? <FoldedLabel head={segment.head} tail={segment.tail} wraps={false} />
+  segment.fit === 'middle' ? <FoldedLabel head={segment.head} tail={segment.tail} />
     : segment.fit === 'elided' ? <span data-elided-label title={segment.label} className={`min-w-0 truncate whitespace-nowrap${segment.what === 'branch' ? ' font-mono text-[13px]' : ''}`}>{segment.head}</span>
     : <span className={segment.fit === 'whole' ? 'shrink-0 whitespace-nowrap tabular-nums' : 'min-w-0 truncate'}>{segment.label}</span>
 );
