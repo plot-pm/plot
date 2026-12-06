@@ -38,6 +38,7 @@ import { handleNeedsDesign } from './needs-design.js';
 import { handleSupersede } from './supersede.js';
 import { handleReleaseFinish } from './release-finish-route.js';
 import { handleReleaseHold, handleReleaseHoldLift } from './release-hold-route.js';
+import { handlePrHold, handlePrHoldLift } from './pr-hold-route.js';
 import { handleStoryStatus } from './story-status.js';
 import { handleIdea, ideaStatus, readIssue } from './idea.js';
 import { handleStory, storyStatus } from './story.js';
@@ -327,6 +328,10 @@ async function handleRequest(
     // In-process and awaited. fleetd reads the file and never writes it.
     { path: '/api/release-hold', verb: 'holding merges for a release', handle: handleReleaseHold },
     { path: '/api/release-hold-lift', verb: 'lifting a release hold', handle: handleReleaseHoldLift },
+    // POST /api/pr-hold and /api/pr-hold-lift — a person holds one PR until a
+    // person lifts it. In-process and awaited. Every merge reads the file.
+    { path: '/api/pr-hold', verb: 'holding a PR', handle: handlePrHold },
+    { path: '/api/pr-hold-lift', verb: 'lifting a PR hold', handle: handlePrHoldLift },
     // POST /api/passkey/challenge and /api/passkey/register — the two halves of
     // the passkey the approval above needs. A challenge is single-use and
     // bound to one subject; registration keeps the first credential.

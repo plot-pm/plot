@@ -133,6 +133,7 @@ export const actionPlace = (action: string): 'plan' | 'pr' | 'branch' => {
     case 'review':
     case 'resolve-conflict':
     case 'answer-comment':
+    case 'pr-hold-lift':
     case 'release-approve':
       return 'pr';
     case 'continue':

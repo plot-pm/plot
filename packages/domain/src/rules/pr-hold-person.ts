@@ -1,4 +1,5 @@
 import type { PrHoldReading } from '../entities/pr-hold-person.js';
+import { holdClock } from './release-hold-person.js';
 
 /** Why a PR hold holds nothing. */
 export type PrHoldNone = 'no-record' | 'lifted';
@@ -38,4 +39,71 @@ export const prPersonHold = (pr: number, reading: PrHoldReading): PrPersonHold =
   const { record } = reading;
   if (record.act === 'lift') return { holds: false, reason: 'lifted' };
   return { holds: true, word: 'person-hold', pr, since: record.at, by: record.by, reason: record.reason };
+};
+
+/** What the board knows of one PR row: its state, and whether the host marks it draft. */
+export interface PrHoldRowFacts {
+  readonly state: 'open' | 'merged' | 'closed';
+  readonly draft?: boolean;
+}
+
+/** The Hold or Lift control of one PR row: which one shows, whether it acts, and why not. */
+export interface PrHoldAction {
+  readonly control: 'hold' | 'lift';
+  readonly label: 'Hold' | 'Lift';
+  readonly enabled: boolean;
+  /** `null` where the control acts; otherwise `merged`, `closed` or `sending`. */
+  readonly reason: 'merged' | 'closed' | 'sending' | null;
+}
+
+/** The line an unheld draft PR shows: a draft does not stop a merge, a hold does. */
+export const PR_DRAFT_LINE = 'a draft does not hold this PR';
+
+/**
+ * The hold of one PR among the holds the board payload carries.
+ *
+ * @param holds - the payload's holds; absent where the payload carries none.
+ * @param pr - the PR's number.
+ * @returns the hold, or `null` where none was read. `null` never means the PR is not held.
+ */
+export const prHoldViewOf = (holds: readonly PrPersonHold[] | undefined, pr: number): PrPersonHold | null =>
+  holds?.find((h) => h.holds && h.pr === pr) ?? null;
+
+/**
+ * The Hold or Lift control of one PR row. It never hides.
+ *
+ * A held row offers Lift, enabled, whatever the row's state, so a person can
+ * always end a hold. An unheld open row offers Hold, enabled. An unheld merged
+ * or closed row offers Hold, disabled with its state as the reason. A request
+ * in flight disables either control with the reason `sending`.
+ *
+ * @param row - the row's state.
+ * @param hold - the PR's hold from {@link prHoldViewOf}; `null` where none was read.
+ * @param busy - whether a hold or lift request of this row is in flight.
+ * @returns the control.
+ */
+export const prHoldAction = (row: PrHoldRowFacts, hold: PrPersonHold | null, busy = false): PrHoldAction => {
+  if (hold !== null && hold.holds) return { control: 'lift', label: 'Lift', enabled: !busy, reason: busy ? 'sending' : null };
+  if (row.state !== 'open') return { control: 'hold', label: 'Hold', enabled: false, reason: row.state };
+  return { control: 'hold', label: 'Hold', enabled: !busy, reason: busy ? 'sending' : null };
+};
+
+/**
+ * The hold line of one PR row.
+ *
+ * @param row - the row's state and draft flag.
+ * @param hold - the PR's hold from {@link prHoldViewOf}; `null` where none was read.
+ * @returns `held by <by> since <HH:MM UTC> · <reason>` for a person's hold (the
+ *   time left out where `since` does not parse, the reason where it is empty);
+ *   the unreadable-file line for `pr-hold-unreadable`; {@link PR_DRAFT_LINE}
+ *   for an open draft that nothing holds; `null` otherwise.
+ */
+export const prHoldRowLine = (row: PrHoldRowFacts, hold: PrPersonHold | null): string | null => {
+  if (hold !== null && hold.holds) {
+    if (hold.word === 'pr-hold-unreadable') return `held: the hold file of PR #${hold.pr} does not read · Lift ends the hold`;
+    const at = Date.parse(hold.since);
+    const when = Number.isNaN(at) ? '' : ` since ${holdClock(at)}`;
+    return `held by ${hold.by}${when}${hold.reason === '' ? '' : ` · ${hold.reason}`}`;
+  }
+  return row.state === 'open' && row.draft === true ? PR_DRAFT_LINE : null;
 };

@@ -1546,6 +1546,7 @@ export function App() {
               passkey={passkey}
               lastRelease={board?.lastRelease ?? null}
               releaseHold={board?.releaseHold}
+              prHolds={board?.prHolds}
             />
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
