@@ -213,6 +213,38 @@ describe('releaseUnbooked and releaseFinish — one scope', () => {
     expect(finish.detail.booked).toEqual(out.plans);
     expect(finish.detail.closeSprint?.slug).toBe(out.sprintOpen);
   });
+
+  it('name the same narrowed sprint plans where the tag holds one back', () => {
+    const row = (number: number, tags: readonly string[], mergeCommit = `m${number}`) => ({
+      references: [{ reference: { repo: '', number }, deferred: false }],
+      merges: [{ number, mergeCommit, mergedAt: mergeCommit === '' ? '' : '2026-11-20T00:00:00Z', containingTags: tags }],
+      foreignCommit: false,
+    });
+    const tagSlices = new Map([['a', row(1, ['v2.36.0'])], ['late', row(2, ['v2.37.0'])], ['sq', row(3, [], '')]]);
+    const plans = [plan('a'), plan('late'), plan('sq')];
+    const w47 = sprint({ slugs: ['a', 'late', 'sq'] });
+    const out = releaseUnbooked({ tag: { tag: 'v2.36.0', date: '2026-11-23' }, sprints: [w47], plans, shipped: [], tagSlices });
+    expect(out).toEqual({ version: 'v2.36.0', plans: ['a', 'sq'], sprintOpen: null });
+    const finish = releaseFinish(
+      {
+        caller: 'person',
+        version: '2.36.0',
+        tagExists: true,
+        tagDate: '2026-11-23',
+        plans: plans.map((p) => ({ ...p, type: 'bug' })),
+        shipped: [],
+        sprints: [{ ...w47, file: 'docs/sprints/2026-W47-w47.md', link: '' }],
+        tagSlices,
+      },
+      { on: '2026-11-24' },
+    );
+    if (finish.outcome === 'refused') throw new Error(finish.detail);
+    expect(finish.detail.booked).toEqual(['a', 'sq']);
+    expect(finish.detail.notes).toEqual([
+      'booked: a (sprint), sq (sprint, unproven by the tag).',
+      'in the sprint and not in the tag: late (outside).',
+    ]);
+  });
 });
 
 describe('releaseUnbookedDiff — the channel slot', () => {

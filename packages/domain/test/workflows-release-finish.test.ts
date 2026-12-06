@@ -437,6 +437,44 @@ describe('releaseFinish — a closed sprint names the version', () => {
     expect(reasonOf(done)).toBe('already-released');
   });
 
+  const shippedIn = (n: number, tags: readonly string[]): ReleaseTagPlanReading => ({
+    references: [{ reference: { repo: '', number: n }, deferred: false }],
+    merges: [{ number: n, mergeCommit: `m${n}`, mergedAt: '2026-11-10T10:00:00Z', containingTags: tags }],
+    foreignCommit: false,
+  });
+
+  it('books nothing on a re-run for a sprint plan delivered after the tag, and names it with its reason', () => {
+    const released = ['a', 'b'].map((slug) => plan(slug, { phase: 'released', releasedRecord: '2026-10-30, v2.30.0' }));
+    const r = readings({
+      scope: [...released, plan('late')],
+      sprints: [closed()],
+      tagSlices: new Map([['late', shippedIn(9, ['v2.31.0'])]]),
+    });
+    const out = releaseFinish(r, input);
+    expect(out).toMatchObject({ outcome: 'refused', reason: 'already-released' });
+    if (out.outcome !== 'refused') return;
+    expect(out.detail).toBe('nothing remains to book for v2.30.0; in the sprint and not in the tag: late (outside). Nothing is written.');
+  });
+
+  it('books the in-tag sprint plans, marks the unproven one and names the held-back one', () => {
+    const r = readings({
+      scope: [plan('a'), plan('squashed'), plan('split')],
+      sprints: [closed()],
+      tagSlices: new Map([
+        ['a', shippedIn(1, ['v2.30.0'])],
+        ['squashed', { references: [{ reference: { repo: '', number: 2 }, deferred: false }], merges: [{ number: 2, mergeCommit: '', mergedAt: '', containingTags: [] }], foreignCommit: false }],
+        ['split', { references: [3, 4].map((number) => ({ reference: { repo: '', number }, deferred: false })), merges: [shippedIn(3, ['v2.30.0', 'v2.31.0']).merges[0], shippedIn(4, ['v2.31.0']).merges[0]], foreignCommit: false }],
+      ]),
+    });
+    const out = releaseFinish(r, input);
+    if (out.outcome === 'refused') throw new Error(out.detail);
+    expect(out.detail.booked).toEqual(['a', 'squashed']);
+    expect(out.detail.notes[0]).toBe('booked: a (sprint), squashed (sprint, unproven by the tag).');
+    expect(out.detail.notes).toContain('in the sprint and not in the tag: split (slice-after-tag).');
+    const files = out.writes.filter((w) => w.kind === 'plan-phase').map((w) => w.file);
+    expect(files).toEqual(['docs/plans/2026-10-01-a.md', 'docs/plans/2026-10-01-squashed.md']);
+  });
+
   it('books a closed sprint while an active sprint names the next version', () => {
     const out = releaseFinish(
       readings({ sprints: [closed(), sprint({ slug: 'w48', release: '2.31.0', slugs: ['z'] })], outside: [plan('z', { phase: 'approved' })] }),

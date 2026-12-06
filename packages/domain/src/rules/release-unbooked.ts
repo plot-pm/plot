@@ -49,7 +49,10 @@ export type ReleaseUnbookedAnswer = ReleaseUnbooked | 'none' | 'unaskable';
  * The scope is {@link releaseScope}: every sprint whose `Release:` names the
  * tag's version, active or closed, every plan a removed changeset names,
  * whatever the plan's type, and every Delivered plan whose slices first
- * shipped in the tag. A plan is owed as {@link releaseOwed} decides.
+ * shipped in the tag. A plan is owed as {@link releaseOwed} decides: a
+ * Delivered sprint plan whose tag reading places a slice after the tag or
+ * outside it is not owed, and a sprint plan with no reading, or any sprint
+ * plan where `tagSlices` is `'unaskable'`, is owed on membership.
  *
  * @param readings - the newest tag, the sprints, the plans and the removed changesets.
  * @returns the version, the owed plans and an open sprint of the release;

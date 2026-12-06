@@ -126,6 +126,15 @@ export interface ReleaseTagSkipped {
   readonly reason: ReleaseTagSkip;
 }
 
+/** Why the sprint arm holds back a Delivered sprint plan: a slice of it did not first ship in this tag. */
+export type ReleaseSprintHold = 'slice-after-tag' | 'outside';
+
+/** A Delivered sprint plan the sprint arm holds back. */
+export interface ReleaseSprintHeld {
+  readonly slug: string;
+  readonly reason: ReleaseSprintHold;
+}
+
 /** The plans and sprints one release owes. */
 export interface ReleaseScope<S extends ReleaseScopeSprint> {
   /** The sprints of the release, in the order given. */
@@ -142,6 +151,18 @@ export interface ReleaseScope<S extends ReleaseScopeSprint> {
   readonly tagged: readonly string[];
   /** The plans the tag arm considered and did not book, outside {@link sprintSlugs} and {@link named}, in plan order. */
   readonly tagSkipped: readonly ReleaseTagSkipped[];
+  /**
+   * The Delivered sprint plans with no `Released:` record whose tag reading
+   * is `slice-after-tag` or `outside`, in sprint order; {@link releaseOwed}
+   * leaves them out. Empty where the tag reading is `'unaskable'`.
+   */
+  readonly sprintHeldBack: readonly ReleaseSprintHeld[];
+  /**
+   * The Delivered sprint plans with no `Released:` record whose tag reading is
+   * `no-merge-subject` or `slice-foreign`, or holds no non-deferred slice row,
+   * in sprint order; they are owed on sprint membership.
+   */
+  readonly sprintUnproven: readonly string[];
 }
 
 /** What the tag arm reads from one plan's slice merges alone. */
@@ -227,6 +248,59 @@ const tagArm = (
 };
 
 /**
+ * Whether a tag reading holds no non-deferred slice: no non-deferred PR
+ * reference, no merge or commit row, and no commit in another repository.
+ *
+ * @param reading - the plan's slice merges.
+ * @returns true where the reading has nothing for {@link tagVerdict} to place.
+ */
+const noShippedSlice = (reading: ReleaseTagPlanReading): boolean =>
+  !reading.foreignCommit && reading.merges.length === 0 && reading.references.every((row) => row.deferred);
+
+/**
+ * The sprint arm's tag check: which Delivered sprint plans the tag holds back,
+ * and which it books unproven.
+ *
+ * Reads each sprint slug whose plan has a file, reads Delivered and holds no
+ * `Released:` record, and has a reading in `slices`. A reading with no
+ * non-deferred slice is unproven. Otherwise {@link tagVerdict} decides:
+ * `in-tag` books, `no-merge-subject` and `slice-foreign` are unproven, and
+ * `slice-after-tag` and `outside` are held back. A slug with no plan, no
+ * reading, or another phase or a record is in neither list.
+ *
+ * @param version - the release version, `vN.N.N`.
+ * @param slices - the tag reading; `'unaskable'` answers two empty lists.
+ * @param plans - every plan file read.
+ * @param sprintSlugs - the sprint scope's plan slugs.
+ * @returns the held-back plans with their reason and the unproven slugs, both in sprint order.
+ */
+const sprintArm = (
+  version: string,
+  slices: ReleaseTagSlices,
+  plans: readonly ReleaseScopePlan[],
+  sprintSlugs: readonly string[],
+): Pick<ReleaseScope<ReleaseScopeSprint>, 'sprintHeldBack' | 'sprintUnproven'> => {
+  if (slices === 'unaskable') return { sprintHeldBack: [], sprintUnproven: [] };
+  const bySlug = new Map(plans.map((p) => [p.slug, p]));
+  const sprintHeldBack: ReleaseSprintHeld[] = [];
+  const sprintUnproven: string[] = [];
+  for (const slug of sprintSlugs) {
+    const plan = bySlug.get(slug);
+    const reading = slices.get(slug);
+    if (plan === undefined || reading === undefined || plan.file === '') continue;
+    if (plan.phase !== 'delivered' || plan.releasedRecord.trim() !== '') continue;
+    if (noShippedSlice(reading)) {
+      sprintUnproven.push(slug);
+      continue;
+    }
+    const { verdict } = tagVerdict(reading, version);
+    if (verdict === 'no-merge-subject' || verdict === 'slice-foreign') sprintUnproven.push(slug);
+    else if (verdict !== 'in-tag') sprintHeldBack.push({ slug, reason: verdict });
+  }
+  return { sprintHeldBack, sprintUnproven };
+};
+
+/**
  * Whether a sprint's `State:` reads closed.
  *
  * @param sprint - the sprint.
@@ -244,7 +318,13 @@ export const sprintClosed = (sprint: Pick<ReleaseScopeSprint, 'state'>): boolean
  * The named plans are the plans a removed changeset names outside those
  * sprints, through {@link namedOutsideScope}. The tagged plans are the
  * Delivered plans the tag reading places wholly in `version`'s tag, outside
- * both: see {@link tagVerdict}.
+ * both: see {@link tagVerdict}. Each Delivered sprint plan with no
+ * `Released:` record and a reading in `slices` goes through the sprint arm:
+ * `slice-after-tag` and `outside` hold it back in `sprintHeldBack`;
+ * `no-merge-subject`, `slice-foreign` and a reading with no non-deferred slice
+ * name it in `sprintUnproven`; `in-tag` names it in neither. A sprint plan
+ * with no reading, and every sprint plan where `slices` is `'unaskable'`, is
+ * in neither list.
  *
  * @param version - the release version, canonically `vN.N.N`.
  * @param tagDate - the tag's date as `YYYY-MM-DD`, or `''` where unknown; an unknown date admits every open unnamed sprint.
@@ -278,6 +358,7 @@ export const releaseScope = <S extends ReleaseScopeSprint>(
     sprintSlugs,
     named,
     ...tagArm(version, slices, plans, new Set([...sprintSlugs, ...named])),
+    ...sprintArm(version, slices, plans, sprintSlugs),
   };
 };
 
@@ -288,7 +369,8 @@ export const releaseScope = <S extends ReleaseScopeSprint>(
  * record. A plan only a changeset or the tag arm names is owed where it reads
  * Delivered and holds no record. A plan with no file is never owed, and a
  * sprint plan in any other phase is not owed; {@link sprintCloseHold} reads the
- * unfinished Must ones.
+ * unfinished Must ones. This answer does not read the tag: {@link releaseOwed}
+ * also leaves out a Delivered sprint plan the scope's `sprintHeldBack` names.
  *
  * @param plan - the plan, or `undefined` where no plan file has its slug.
  * @param inSprint - whether a sprint of the release names it.
@@ -303,17 +385,21 @@ export const releaseOwes = (plan: ReleaseScopePlan | undefined, inSprint: boolea
 /**
  * The slugs of the plans a release still owes, in scope order.
  *
+ * A sprint plan is owed where {@link releaseOwes} owes it and `sprintHeldBack`
+ * does not name it.
+ *
  * @param scope - the release's scope.
  * @param plans - every plan file read.
  * @returns the owed slugs, sprint plans first, then changeset plans, then tagged plans, each once.
  */
 export const releaseOwed = (
-  scope: Pick<ReleaseScope<ReleaseScopeSprint>, 'sprintSlugs' | 'named' | 'tagged'>,
+  scope: Pick<ReleaseScope<ReleaseScopeSprint>, 'sprintSlugs' | 'named' | 'tagged' | 'sprintHeldBack'>,
   plans: readonly ReleaseScopePlan[],
 ): string[] => {
   const bySlug = new Map(plans.map((p) => [p.slug, p]));
+  const heldBack = new Set(scope.sprintHeldBack.map((h) => h.slug));
   return [
-    ...scope.sprintSlugs.filter((slug) => releaseOwes(bySlug.get(slug), true)),
+    ...scope.sprintSlugs.filter((slug) => !heldBack.has(slug) && releaseOwes(bySlug.get(slug), true)),
     ...scope.named.filter((slug) => releaseOwes(bySlug.get(slug), false)),
     ...scope.tagged.filter((slug) => releaseOwes(bySlug.get(slug), false)),
   ];
