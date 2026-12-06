@@ -1,11 +1,27 @@
 // `POST /api/release-finish` validates its request, runs the version entry in
 // process, and answers the outcome or the refusal's reason.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import http from 'node:http';
 import { Readable } from 'node:stream';
 import { answered } from '@plot-pm/domain';
 import { handleReleaseFinish, releaseFinishStatus } from '../../src/server/release-finish-route.js';
-import type { FinishContext } from '../../src/server/entry/release-finish.js';
+import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.js';
+
+/** The outcome the version entry answers; `null` runs the real entry. */
+let stubbed: FinishOutcome | null = null;
+vi.mock('../../src/server/entry/release-finish.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/entry/release-finish.js')>();
+  return {
+    ...real,
+    finishReleaseVersion: vi.fn(async (...args: Parameters<typeof real.finishReleaseVersion>) =>
+      stubbed ?? real.finishReleaseVersion(...args),
+    ),
+  };
+});
+
+afterEach(() => {
+  stubbed = null;
+});
 
 const post = async (
   payload: unknown,
@@ -69,6 +85,21 @@ describe('POST /api/release-finish', () => {
     expect(answer.status).toBe(500);
     expect(answer.body).toMatchObject({ version: '2.36.0', reason: 'default-branch-unfetched' });
     expect(fetches).toEqual(['main']);
+  });
+
+  it('answers the notes and the detail of an already-released finish', async () => {
+    const detail = 'nothing remains to book for v2.36.0; sprint w47 stays open: 1 Must plan(s) unfinished: m1 (phase approved). Nothing is written.';
+    stubbed = { outcome: 'already-released', version: 'v2.36.0', detail, notes: [detail] };
+    const answer = await post({ version: '2.36.0' }, unfetchable().context);
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({ outcome: 'already-released', booked: [], notes: [detail], detail });
+  });
+
+  it('answers the notes of a booked finish', async () => {
+    stubbed = { outcome: 'booked', version: 'v2.36.0', booked: ['alpha'], notes: ['a note'], sprintClosed: null };
+    const answer = await post({ version: '2.36.0' }, unfetchable().context);
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({ outcome: 'booked', booked: ['alpha'], notes: ['a note'] });
   });
 
   it.each([

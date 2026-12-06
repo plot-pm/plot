@@ -17,6 +17,9 @@ import {
   releaseUnbookedFor,
 } from '../../src/server/release-unbooked-reading.js';
 import { execFileSync } from 'node:child_process';
+import { bookReleasedAction, unbookedReleaseRow } from '@plot-pm/domain/rules/delivery-row-form';
+import { releaseUnbookedEvidence, type ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
+import { ReleaseUnbookedShownSchema } from '../../src/contract/schema.js';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const live = { beatAt: NOW - 1_000 } as unknown as FleetdHeartbeat;
@@ -64,6 +67,40 @@ describe('releaseUnbookedFor', () => {
   it('answers unaskable where its own reading throws, never none', async () => {
     const shown = await releaseUnbookedFor(opts(), null, NOW, async () => { throw new Error('git failed'); });
     expect(shown).toEqual({ answer: 'unaskable', source: 'board', lastFinish: null });
+  });
+
+  describe('a release whose open sprint unfinished Must plans hold', () => {
+    const heldOpen: ReleaseUnbooked = {
+      version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: { slug: 'w47', musts: ['m1', 'm2'] },
+    };
+    const REASON = 'sprint w47 held open by unfinished Must: m1, m2; close it with /plot-sprint close';
+
+    it('keeps sprintHeld through the wire schema', () => {
+      const parsed = ReleaseUnbookedShownSchema.parse({ answer: heldOpen, source: 'board', lastFinish: null });
+      expect(parsed.answer).toEqual(heldOpen);
+    });
+
+    it('reads null for an answer that carries no sprintHeld', () => {
+      const parsed = ReleaseUnbookedShownSchema.parse({ answer: { version: 'v2.36.0', plans: [], sprintOpen: 'w47' }, source: 'fleetd' });
+      expect(parsed.answer).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: null });
+    });
+
+    it('gives the same disabled button from fleetd\'s finding and from the board\'s own reading', async () => {
+      const finding: Finding = { ...held, evidence: releaseUnbookedEvidence(heldOpen) };
+      const fromFleetd = await releaseUnbookedFor(opts([finding]), live, NOW, async () => 'none');
+      forgetReleaseUnbooked();
+      const fromBoard = await releaseUnbookedFor(opts(), null, NOW, async () => heldOpen);
+      const rows = [fromFleetd, fromBoard].map((shown) => {
+        const wire = ReleaseUnbookedShownSchema.parse(JSON.parse(JSON.stringify(shown)));
+        if (typeof wire.answer === 'string') throw new Error(wire.answer);
+        return unbookedReleaseRow(wire.answer);
+      });
+      expect([fromFleetd.source, fromBoard.source]).toEqual(['fleetd', 'board']);
+      for (const row of rows) {
+        expect(row.names).toBe('sprint w47 held open');
+        expect(row.action).toEqual({ ...bookReleasedAction(heldOpen), enabled: false, reason: REASON });
+      }
+    });
   });
 
   describe('the last finish', () => {

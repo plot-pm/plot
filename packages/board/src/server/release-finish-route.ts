@@ -49,8 +49,8 @@ export const releaseFinishStatus = (reason: string): number => {
  *
  * Runs `finishReleaseVersion` in this process and waits for it: the booking
  * push is part of the answer. Answers 200 with `{ version, outcome, booked,
- * notes }` where the finish booked, and 200 with `outcome: 'already-released'`
- * where nothing remained. A refusal answers the status from
+ * notes }` where the finish booked, and 200 with `outcome: 'already-released'`,
+ * its `notes` and its `detail` where nothing remained. A refusal answers the status from
  * {@link releaseFinishStatus} with `{ version, reason, error }`. Answers 403 for
  * a cross-origin request and 400 for a body without an `N.N.N` version. No
  * passkey assertion is read.
@@ -103,7 +103,7 @@ export const handleReleaseFinish = async (
       json(200, { version: outcome.version, outcome: 'booked', booked: outcome.booked, notes: outcome.notes, steps: steps.join('') });
       return;
     case 'already-released':
-      json(200, { version: outcome.version, outcome: 'already-released', booked: [], notes: [], detail: outcome.detail, steps: steps.join('') });
+      json(200, { version: outcome.version, outcome: 'already-released', booked: [], notes: outcome.notes, detail: outcome.detail, steps: steps.join('') });
       return;
     case 'refused':
       json(releaseFinishStatus(outcome.reason), { version, reason: outcome.reason, error: outcome.detail });

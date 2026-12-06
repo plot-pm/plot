@@ -456,6 +456,8 @@ Run `plot-deliver.sh --release` for a plan it named and you accept.
 
 **An unfinished sprint plan does not stop the booking.** A sprint plan with no file, or in a phase other than `delivered`, `released`, `superseded` or `rejected`, is unfinished. The finish books the Delivered plans and names each unfinished one in the note `not booked, unfinished in sprint <slug>: <slug> (<tier>, phase <phase>)`. It closes the release's open sprint unless a Must plan of that sprint is unfinished; a Should or a Could does not hold it, and a superseded or rejected Must does not hold it. A held sprint stays open with the note `sprint <slug> left open: <n> Must plan(s) unfinished: <slugs>; close it with /plot-sprint close`. No later finish closes it, so close it with `/plot-sprint close` once its Musts are decided. Where nothing remains to book and the sprint is held, the finish answers `already-released` and names the unfinished Musts.
 
+**The board shows what the finish left.** After a click on *Book as Released*, the board prints the booked plans followed by the finish's notes, or, for `already-released`, the finish's detail with the unfinished Musts. The Delivery tab's `unbooked` row names `sprint <slug> held open` where unfinished Must plans hold the release's open sprint. Where no plan is owed and the sprint is held, *Book as Released* is disabled with the reason `sprint <slug> held open by unfinished Must: <slugs>; close it with /plot-sprint close`.
+
 The sprint booking pass tells the plan's tracker as part of booking it Released, the same
 `plot-issue-status.sh` / `plot-plan-state.sh --phase released` pair this step
 runs by hand below. This step is the repair path: a plan still sitting at
@@ -463,7 +465,7 @@ runs by hand below. This step is the repair path: a plan still sitting at
 `plot-deliver.sh --release <version> <slug>` writes that one plan's record and
 tells its tracker, without re-running the whole booking pass.
 
-**Each finish leaves a record of its outcome.** `release-approve` and `release-finish` write `.plot/state/release-finish/v<version>.json` under the state home on this machine: the outcome (`booked`, `refused` or `already-released`), the refusal's reason, the booked slugs and the closed sprint. A later finish of the same version replaces it. The Delivery tab's `unbooked` row shows `last finish: <reason>` after a refused finish. Read that file first when a release still owes plans: it names why the last finish refused. It decides nothing; the plans' `State:` lines remain the answer to what is owed.
+**Each finish leaves a record of its outcome.** `release-approve` and `release-finish` write `.plot/state/release-finish/v<version>.json` under the state home on this machine: the outcome (`booked`, `refused` or `already-released`), the refusal's reason, the booked slugs, the notes of a `booked` or `already-released` finish, and the closed sprint. A later finish of the same version replaces it. The Delivery tab's `unbooked` row shows `last finish: <reason>` after a refused finish. Read that file first when a release still owes plans: it names why the last finish refused. It decides nothing; the plans' `State:` lines remain the answer to what is owed.
 
 **Only run this once the tag exists.** A plan marked before the tag is cut
 claims a version nobody released. Verify with `git tag --list v<version>` before

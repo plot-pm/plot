@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { releaseFinishRecordFile } from '@plot-pm/domain/adapters';
+
 import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.js';
 import { removeTree } from '../rm-tree.mjs';
 
@@ -24,6 +26,7 @@ vi.mock('../../src/server/entry/release-finish.js', async (importOriginal) => ({
 }));
 
 const { run } = await import('../../src/server/entry/main.js');
+const { recordedOutcome } = await import('../../src/server/entry/release-finish.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');
@@ -79,7 +82,7 @@ describe('plot-ask release-finish', () => {
 
   it.each([
     [{ outcome: 'booked', version: 'v2.36.0', booked: ['alpha'], notes: [] }, 0],
-    [{ outcome: 'already-released', version: 'v2.36.0', detail: 'nothing left' }, 0],
+    [{ outcome: 'already-released', version: 'v2.36.0', detail: 'nothing left', notes: ['nothing left'] }, 0],
     [{ outcome: 'refused', reason: 'tag-absent', detail: 'no tag' }, 1],
   ] as [FinishOutcome, number][])('exits per the outcome %o', async (outcome, code) => {
     aRepo();
@@ -94,5 +97,31 @@ describe('plot-ask release-finish', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.ctx.caller).toBe('person');
     expect(calls[0]!.ctx.tagWaitMs).toBe(0);
+  });
+});
+
+describe('the recorded finish', () => {
+  const HELD = 'nothing remains to book for v2.36.0; sprint w47 stays open: 1 Must plan(s) unfinished: m1 (phase approved). Nothing is written.';
+  const recordOf = async (outcome: FinishOutcome): Promise<Record<string, unknown>> => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-release-finish-record-'));
+    made.push(home);
+    const ctx = { repoRoot: home, caller: 'person' as const, records: releaseFinishRecordFile(home), now: () => new Date('2026-12-06T10:00:00.000Z') };
+    await recordedOutcome(ctx, 'v2.36.0', outcome, vi.fn());
+    return JSON.parse(fs.readFileSync(path.join(home, '.plot', 'state', 'release-finish', 'v2.36.0.json'), 'utf8'));
+  };
+
+  it('writes the notes of an already-released finish', async () => {
+    const written = await recordOf({ outcome: 'already-released', version: 'v2.36.0', detail: HELD, notes: [HELD] });
+    expect([written.outcome, written.notes]).toEqual(['already-released', [HELD]]);
+  });
+
+  it('writes the notes of a booked finish', async () => {
+    const written = await recordOf({ outcome: 'booked', version: 'v2.36.0', booked: ['alpha'], notes: ['a note'], sprintClosed: null });
+    expect([written.outcome, written.notes]).toEqual(['booked', ['a note']]);
+  });
+
+  it('writes no notes for a refused finish', async () => {
+    const written = await recordOf({ outcome: 'refused', reason: 'tag-absent', detail: 'no tag' });
+    expect([written.outcome, written.notes]).toEqual(['refused', []]);
   });
 });
