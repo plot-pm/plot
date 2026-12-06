@@ -234,27 +234,35 @@ supervisor_bundle_path() { case "$(platform)" in
   return 0
 }
 
-# Which checkout the loaded supervisor serves: one line, `this <path>`,
-# `another <path>`, or `unknown`.
+# Which repository the loaded supervisor serves: one line, `this <path>`,
+# `another <path>`, or `unknown`. `this` names the job's own working directory.
+#
+# A REPOSITORY, NOT A CHECKOUT. The estate is one per repository: its desks, its
+# claims and its state home hang off the main checkout, whichever worktree the
+# supervisor was started in, and `--start` fills the unit with the checkout it
+# runs in. So the two directories are compared through their main checkouts
+# (`plot_repo_root`), and a job whose directory is any worktree of this
+# repository is `this` for every root. Comparing the job's directory with one
+# checkout made `--status` (the worktree it ran in) and `--restart` and `--stop`
+# (the main checkout) disagree about the same job.
 #
 # PHYSICAL PATHS ARE COMPARED, as `plot-boardctl.sh --status` does, so a
-# checkout reached through a symlink is still this one.
+# checkout reached through a symlink is still this one. A directory that cannot
+# be entered, or that is no checkout, is its own root: nothing proves it is this
+# repository's, so it reads `another`.
 #
 # EMPTY IS `unknown`, NEVER `this`. An empty reading comes from a label launchd
 # does not hold, a job in another user's domain, or a hand-written unit without
 # the key. Reading any of them as *this repository* would invite an overwrite of
 # a supervisor that is not this checkout's.
 supervisor_checkout() { # $1=root to compare against, default $repo_root
-  local served here there root="${1:-$repo_root}"
+  local served here there word root="${1:-$repo_root}"
   served=$(supervisor_workdir)
   [ -n "$served" ] || { echo unknown; return 0; }
-  here=$(cd "$root" && pwd -P)
-  there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
-  if [ "$here" = "$there" ]; then
-    printf 'this %s\n' "$served"
-  else
-    printf 'another %s\n' "$served"
-  fi
+  here=$(cd "$root" && plot_repo_root)
+  there=$(cd "$served" 2>/dev/null && plot_repo_root) || there="$served"
+  [ "$here" = "$there" ] && word=this || word=another
+  printf '%s %s\n' "$word" "$served"
 }
 
 # ---------------------------------------------------------------------------
@@ -725,8 +733,13 @@ resolve_wt_root() { # sets wt_root, wt_prefix; exits 3 when unaskable
   wt_root=$(plot_desk_root "$main") && wt_root=$(cd -- "$wt_root" 2>/dev/null && pwd -P || printf %s "$wt_root") || { echo "plot-fleetctl: cannot resolve where the fleet's worktrees are — nothing was done." >&2; exit 3; }
   # A linked worktree that is neither the main checkout nor one of its desks
   # shares only the git directory; the estate named above is not its own (#1439).
+  # THE ONE WORKTREE THAT IS: the one the loaded supervisor serves. A fleet
+  # started there belongs to this estate, and the job's own directory is the
+  # only proof. It is compared as a file (`-ef`), so a symlinked spelling still
+  # matches, and an absent or empty reading is no file and matches nothing — a
+  # path comparison would enter `cd ""`, which succeeds and stays put.
   top=$(cd -- "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null && pwd -P) || top=""
-  [ -z "$top" ] || [ "$top" = "$main" ] || [ "${top#"$wt_root"/}" != "$top" ] || { echo "plot-fleetctl: run from $top, which is not part of the estate at $main (desks under $wt_root) — nothing was done." >&2; exit 3; }
+  [ -z "$top" ] || [ "$top" = "$main" ] || [ "${top#"$wt_root"/}" != "$top" ] || [ "$top" -ef "$(supervisor_workdir)" ] || { echo "plot-fleetctl: run from $top, which is not part of the estate at $main (desks under $wt_root) — nothing was done." >&2; exit 3; }
   wt_prefix=""
 }
 
@@ -1289,12 +1302,13 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$mode" = "stop" ]; then
   resolve_wt_root
-  # THE OWNER IS READ BEFORE ANYTHING ELSE, against `plot_repo_root` rather
-  # than `$repo_root` — the supervisor always serves the MAIN checkout, never
-  # a desk, so a `--stop` run from a desk must compare against the same root
-  # `--start` loaded it from. `another`/`unknown` REFUSE here: nothing is
-  # signalled, no stop record is written, nothing is unloaded, and the start
-  # marker is kept — the run this refusal stops is not this checkout's to end.
+  # THE OWNER IS READ BEFORE ANYTHING ELSE, against `plot_repo_root`: the main
+  # checkout, whichever desk or worktree this runs in. `supervisor_checkout`
+  # resolves a job's directory to its main checkout the same way, so a job in
+  # any worktree of this repository reads `this`. `another`/`unknown` REFUSE
+  # here: nothing is signalled, no stop record is written, nothing is unloaded,
+  # and the start marker is kept — the run this refusal stops is not this
+  # repository's to end.
   # A BUNDLE THAT CANNOT BE ASKED REFUSES TOO, through `old_label_refuses`: on
   # an empty answer the unload below would boot out whatever holds the label,
   # which is the bug this read exists to prevent.

@@ -179,12 +179,18 @@ user rather than working around it.
 
 **`--stop` has its own refusal over the same reading, worded differently.**
 `--start`'s table above is about a CONFLICT before loading a new job; `--stop`'s
-is about an UNLOAD that would end work that is not this checkout's. Reading
+is about an UNLOAD that would end work that is not this repository's. Reading
 **another** checkout → run `--stop` there instead, or give this checkout its own
 label; reading **cannot determine** → read the job by hand before stopping it.
 Either refusal leaves the job loaded, signals no agent, writes no stop record,
 and keeps the start marker — the run it would have ended is not this
-checkout's to end. See step 5.
+repository's to end. See step 5.
+
+**`--status` and `--stop` refuse to run from a linked worktree that is not part of the estate.**
+The estate is the main checkout, its desks, and the one worktree the loaded
+supervisor serves. A scratch worktree of the same repository is none of these:
+the run exits 3 and names the estate it would have reached, so a test or a
+reviewer in a scratch worktree never stops the main checkout's agents.
 
 **The node refusal is the one that is easiest to talk past, and must not be.**
 The unit bakes `$NODE` in **permanently**. Measured 2026-09-05: `command -v
@@ -241,13 +247,15 @@ the one an operator would type.
 
 **Before any of that, `--stop` checks whose supervisor it is about to unload.**
 The resolved label (`PLOT_FLEET_LABEL`, or the `Fleet label` config key) can be
-shared by two checkouts on one machine, so `--stop` reads which checkout the
-loaded job serves against this checkout's main root — never the desk it may be
-running from — before touching anything. A job serving **another** checkout or
-one it cannot read refuses outright: no agent is signalled, no stop record is
+shared by two checkouts on one machine, so `--stop` reads which repository the
+loaded job serves before touching anything. A job whose working directory is the
+main checkout or any worktree of this repository serves **this** repository, so a
+fleet started in a linked worktree stops and restarts from any checkout of it.
+A job in another repository's directory, in a directory that cannot be entered,
+or one it cannot read refuses outright: no agent is signalled, no stop record is
 written, the start marker stays, and the refusal lists this checkout's own
 ready-to-stop supervisors so the right command is one copy away. The run exits
-1. A job serving **this** checkout proceeds to the agent-stop loop below. The
+1. A job serving **this** repository proceeds to the agent-stop loop below. The
 same check runs a second time immediately before the unload itself, closing
 the window the loop leaves open — another process could load a conflicting job
 while the agents were being signalled. A refusal on that second read only
