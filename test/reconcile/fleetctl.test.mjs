@@ -4079,7 +4079,7 @@ test('--status from a linked worktree outside a symlinked desk root is still ref
 // this checkout's, the way `--start` fills it — so the reported commit is read
 // from the bundle's checkout (#3367).
 
-const stubRestartLaunchctl = (box, root, fleetLabel, { loaded = true, stuck = false, kickExit = 0, bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs') } = {}) => {
+const stubRestartLaunchctl = (box, root, fleetLabel, { loaded = true, stuck = false, kickExit = 0, bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs'), workdir = root } = {}) => {
   const bin = path.join(box, 'restart-bin');
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(box, 'launchctl.log');
@@ -4097,7 +4097,7 @@ const stubRestartLaunchctl = (box, root, fleetLabel, { loaded = true, stuck = fa
     `[ "$1" = kickstart ] && touch '${kicked}'`,
     'if [ "$1" = print ]; then',
     `  if [ -f '${kicked}' ] && [ ${stuck ? 0 : 1} = 1 ]; then pid=5555; else pid=4242; fi`,
-    `  printf '\\tworking directory = ${root}\\n\\tpid = %s\\n' "$pid"`,
+    `  printf '${workdir === null ? '' : `\\tworking directory = ${workdir}\\n`}\\tpid = %s\\n' "$pid"`,
     `  printf '\\targuments = {\\n\\t\\t/usr/bin/node\\n\\t\\t${bundle}\\n\\t}\\n'`,
     'fi',
     'exit 0',
@@ -4583,4 +4583,256 @@ test('--start prints the controls line before the write probe runs', () => {
   const controls = r.out.indexOf('controls: ');
   assert.ok(controls >= 0, r.out);
   assert.ok(controls < r.out.indexOf('probe-ran'), r.out);
+});
+
+// ── A supervisor started in a linked worktree belongs to its repository ───────
+//
+// `--start` fills the unit with the checkout it runs in, so a fleet started from
+// a board worktree W of a repository whose main checkout is M loads a job whose
+// working directory is W. One repository has one estate: its desks, its claims
+// and its state home all hang off M, whichever worktree the supervisor was
+// started in. Two checks read that job and disagreed about it:
+//
+// - `--status` compared the job's directory with the checkout it ran in (W),
+//   printed `serves: THIS repository`, and went on to the estate check.
+// - `--restart` and `--stop` compared it with M and refused it as ANOTHER
+//   checkout's. The estate check refused `--stop` and `--status` from W as well,
+//   because W is neither M nor a desk.
+//
+// So no verb could restart or stop that supervisor from any checkout, and the
+// refusal told the operator to run the verb "in that checkout".
+//
+// THE RULE UNDER TEST: a job serves THIS repository when its working directory
+// lies in a checkout of the repository, the main checkout or any worktree that
+// shares its git directory. A directory of another repository, a directory that
+// cannot be entered, and a missing reading never do. A linked worktree belongs
+// to the estate when it is the checkout the loaded job serves.
+
+const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * A repository with every checkout a job can name, and the ones it cannot.
+ *
+ * `root` is the main checkout M. `board` is a linked worktree that is neither M
+ * nor a desk under M's desk root. `stray` is another such worktree. `desk` is
+ * a desk. `foreign` and `foreignWt` are a second repository and a worktree of it.
+ */
+function boardEstate(label) {
+  const s = sandbox(label);
+  const board = path.join(s.box, 'board');
+  const stray = path.join(s.box, 'stray');
+  const desk = path.join(s.root, '.worktrees', 'desk-a');
+  git(s.root, 'worktree', 'add', '-q', '-b', 'board/served', board);
+  git(s.root, 'worktree', 'add', '-q', '-b', 'stray/unserved', stray);
+  git(s.root, 'worktree', 'add', '-q', '-b', 'desk-a', desk);
+  const foreign = fs.realpathSync(scratch('plot-fleetctl-foreign-'));
+  commitOnce(foreign);
+  const foreignWt = path.join(fs.realpathSync(scratch('plot-fleetctl-foreign-wt-')), 'wt');
+  git(foreign, 'worktree', 'add', '-q', '-b', 'elsewhere', foreignWt);
+  return { ...s, board, stray, desk, foreign, foreignWt, gone: path.join(s.box, 'gone') };
+}
+
+/** Run one verb from `cwd` against a job that serves `workdir` (null: the job names none). */
+function against(e, workdir, cwd, args) {
+  const { bin, calls } = stubRestartLaunchctl(e.box, e.root, e.fleetLabel, { workdir });
+  const r = run(e.ctl, args, cwd, e.guardBin, {
+    ...restartEnv(e.box, bin, e.fleetLabel),
+    // The guard bin after the launchctl stub: its `ps` and `lsof` stubs keep the
+    // machine's own boards and supervisors out of the process block.
+    PATH: withHarness(e.box, bin, e.guardBin, process.env.PATH),
+  });
+  return { r, kicked: calls().some((l) => l.startsWith('kickstart')) };
+}
+
+test('--restart from the worktree its supervisor serves reloads it', () => {
+  const e = boardEstate('wt-restart');
+  const dry = against(e, e.board, e.board, ['--restart', '--dry-run']);
+  assert.equal(dry.r.status, 0, dry.r.out);
+  assert.doesNotMatch(dry.r.out, /ANOTHER checkout/);
+  assert.ok(dry.r.out.includes(`would reload ${e.fleetLabel}`), dry.r.out);
+  assert.equal(dry.kicked, false, 'a dry run reloads nothing');
+
+  // `--agents` reads the estate's desks, which the estate check guards.
+  const agents = against(e, e.board, e.board, ['--restart', '--dry-run', '--agents']);
+  assert.equal(agents.r.status, 0, agents.r.out);
+  assert.match(agents.r.out, /^agents:$/m);
+
+  const real = against(e, e.board, e.board, ['--restart', '--wait', '10']);
+  assert.equal(real.r.status, 0, real.r.out);
+  assert.match(real.r.out, /old pid: 4242/);
+  assert.match(real.r.out, /new pid: 5555/);
+  assert.equal(real.kicked, true, 'the supervisor was kickstarted');
+});
+
+test('--restart from the main checkout reloads a supervisor serving a linked worktree', () => {
+  const e = boardEstate('wt-restart-main');
+  const real = against(e, e.board, e.root, ['--restart', '--wait', '10']);
+  assert.equal(real.r.status, 0, real.r.out);
+  assert.equal(real.kicked, true);
+});
+
+test('--stop from the worktree its supervisor serves stops the estate agents, then unloads it', () => {
+  // THE DESKS ARE THE REPOSITORY'S, NOT THE WORKTREE'S: the agent below lives
+  // under M's desk root, and the run starts in W.
+  const e = boardEstate('wt-stop');
+  const desk = path.join(e.root, '.worktrees', 'feature-d');
+  git(e.root, 'worktree', 'add', '-q', '-b', 'feature/d', desk);
+  const sleeper = record(execFileSync('bash', ['-c', 'sleep 30 >/dev/null 2>&1 & echo $!'], { encoding: 'utf8' }).trim());
+  fs.writeFileSync(path.join(desk, '.plot-worker.pid'), `${sleeper}\n`);
+  const stopped = path.join(e.box, 'dispatch.stopped');
+  const dispatch = path.join(e.root, 'skills', 'plot', 'scripts', 'plot-dispatch.sh');
+  fs.writeFileSync(dispatch,
+    `#!/usr/bin/env bash\necho "$*" >> '${stopped}'\nps -o command= -p ${sleeper} | grep -qx 'sleep 30' && kill ${sleeper} 2>/dev/null\nexit 0\n`);
+  fs.chmodSync(dispatch, 0o755);
+  const marker = armedMarker(e.board);
+  const bin = stubUnload(e.box, { sticky: 1, workdir: e.board });
+  try {
+    const r = run(e.ctl, ['--stop', '--wait', '10'], e.board, e.guardBin, {
+      HOME: fakeHome(e.box, { unit: true, label: e.fleetLabel }),
+      PLOT_FLEET_LABEL: e.fleetLabel,
+      PATH: withHarness(e.box, bin, e.guardBin, process.env.PATH),
+    });
+    assert.equal(r.status, 0, r.out);
+    assert.doesNotMatch(r.out, /not part of the estate|ANOTHER checkout/);
+    assert.match(r.out, /feature\/d\s+signalled.*exited/s, r.out);
+    assert.match(r.out, /supervisor unloaded/);
+    assert.equal(fs.readFileSync(stopped, 'utf8').trim(), '--stop feature/d');
+    assert.equal(fs.existsSync(marker), false, 'the start marker of the checkout that started the fleet is cleared');
+  } finally {
+    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    fs.rmSync(desk, { recursive: true, force: true });
+  }
+});
+
+test('--stop from the main checkout unloads a supervisor serving a linked worktree', () => {
+  const e = boardEstate('wt-stop-main');
+  const bin = stubUnload(e.box, { sticky: 1, workdir: e.board });
+  const r = run(e.ctl, ['--stop', '--wait', '10'], e.root, e.guardBin, {
+    HOME: fakeHome(e.box, { unit: true, label: e.fleetLabel }),
+    PLOT_FLEET_LABEL: e.fleetLabel,
+    PATH: withHarness(e.box, bin, e.guardBin, process.env.PATH),
+  });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /supervisor unloaded/);
+});
+
+test('--status from the worktree its supervisor serves reads the repository estate', () => {
+  const e = boardEstate('wt-status');
+  const { r } = against(e, e.board, e.board, ['--status']);
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /not part of the estate/);
+  assert.match(r.out, new RegExp(`^  serves:  THIS repository \\(${rx(e.board)}\\)$`, 'm'), r.out);
+  assert.match(r.out, new RegExp(`desk-a|no fleet worktrees under ${rx(path.join(e.root, '.worktrees'))}`), 'the desks are read from the main checkout');
+  assert.match(r.out, /^summary: /m);
+});
+
+test('--start names a supervisor serving a linked worktree as this repository, not as another checkout', () => {
+  const e = boardEstate('wt-start');
+  for (const cwd of [e.root, e.board]) {
+    const { r } = against(e, e.board, cwd, ['--start']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /is already loaded, serving THIS repository/, r.out);
+    assert.doesNotMatch(r.out, /ANOTHER checkout|not yours to stop/);
+  }
+});
+
+test('--start under a configured label refuses beside a default-label supervisor serving a linked worktree', () => {
+  const { r } = startAndReadLabel('label-default-worktree', {}, {
+    plotConfig: CONFIGURED_LABEL,
+    defaultLoaded: {
+      workdir: (root) => {
+        const board = path.join(path.dirname(root), 'board');
+        git(root, 'worktree', 'add', '-q', '-b', 'board/served', board);
+        return board;
+      },
+    },
+    expectRefusal: true,
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
+});
+
+// THE TWO READINGS AGREE. For every directory a job can name and every checkout
+// the verbs can run from, the `serves:` line of `--status` and the outcome of
+// `--restart --dry-run` come from one reading: restart proceeds exactly when
+// the line says THIS repository.
+const SERVES = {
+  'the linked worktree': { at: (e) => e.board, word: 'THIS repository' },
+  'the main checkout': { at: (e) => e.root, word: 'THIS repository' },
+  'a desk': { at: (e) => e.desk, word: 'THIS repository' },
+  'a directory inside the main checkout': { at: (e) => path.join(e.root, 'skills'), word: 'THIS repository' },
+  'another repository': { at: (e) => e.foreign, word: 'ANOTHER checkout' },
+  'a worktree of another repository': { at: (e) => e.foreignWt, word: 'ANOTHER checkout' },
+  'a directory that is gone': { at: (e) => e.gone, word: 'ANOTHER checkout' },
+  'no working directory': { at: () => null, word: 'cannot determine' },
+};
+
+test('--status and --restart agree on which jobs serve this repository, from every checkout', () => {
+  const e = boardEstate('wt-agree');
+  for (const [name, { at, word }] of Object.entries(SERVES)) {
+    for (const [from, cwd] of [['the main checkout', e.root], ['a desk', e.desk], ['the linked worktree', e.board]]) {
+      const where = `a job in ${name}, run from ${from}`;
+      const status = against(e, at(e), cwd, ['--status']).r;
+      const line = status.out.match(/^  serves:  (THIS repository|ANOTHER checkout|cannot determine)/m)?.[1];
+      assert.equal(line, word, `${where}: --status said ${line}\n${status.out}`);
+      const restart = against(e, at(e), cwd, ['--restart', '--dry-run']);
+      const proceeds = word === 'THIS repository';
+      assert.equal(restart.r.status, proceeds ? 0 : 1, `${where}: --restart --dry-run\n${restart.r.out}`);
+      assert.equal(/would reload/.test(restart.r.out), proceeds, `${where}: --restart --dry-run\n${restart.r.out}`);
+    }
+  }
+});
+
+test('--restart and --stop still refuse a supervisor of another repository, and touch nothing', () => {
+  for (const [name, workdir] of [['another repository', (e) => e.foreign], ['a worktree of another repository', (e) => e.foreignWt]]) {
+    const e = boardEstate(`wt-other-${name.replace(/\W+/g, '-')}`);
+    for (const cwd of [e.root, e.desk]) {
+      const restart = against(e, workdir(e), cwd, ['--restart', '--wait', '10']);
+      assert.equal(restart.r.status, 1, restart.r.out);
+      assert.match(restart.r.out, new RegExp(`serves ANOTHER checkout \\(${rx(workdir(e))}\\), not this repository`), restart.r.out);
+      assert.equal(restart.kicked, false, `${name}: nothing was reloaded`);
+    }
+    const marker = armedMarker(e.root);
+    const calls = holdLabel(e.box, e.guardBin, workdir(e));
+    const stop = run(e.ctl, ['--stop'], e.root, e.guardBin, { HOME: fakeHome(e.box), PLOT_FLEET_LABEL: e.fleetLabel });
+    assert.equal(stop.status, 1, stop.out);
+    assert.match(stop.out, /serves ANOTHER checkout .*not this repository .* it was not unloaded/s, stop.out);
+    assert.deepEqual(launchctlCalls(calls), [], `${name}: nothing was booted out`);
+    assert.equal(fs.existsSync(marker), true, 'the start marker survives a refused stop');
+  }
+});
+
+test('--restart refuses a job that names no working directory, and reloads nothing', () => {
+  const e = boardEstate('wt-restart-unknown');
+  const { r, kicked } = against(e, null, e.root, ['--restart', '--wait', '10']);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /which checkout it serves cannot be determined/);
+  assert.doesNotMatch(r.out, /THIS repository/);
+  assert.equal(kicked, false);
+});
+
+test('a worktree the supervisor does not serve stays outside the estate', () => {
+  // THE EXCEPTION IS ONE DIRECTORY WIDE. #1439: a scratch worktree of the
+  // repository reached the main checkout's desks. The loaded job names W, so W
+  // is in the estate; `stray` shares the git directory and is not.
+  const e = boardEstate('wt-stray');
+  for (const workdir of [e.root, e.board]) {
+    for (const args of [['--stop'], ['--status'], ['--restart', '--dry-run', '--agents']]) {
+      const { r, kicked } = against(e, workdir, e.stray, args);
+      assert.equal(r.status, 3, `${args.join(' ')} against a job in ${workdir}\n${r.out}`);
+      assert.match(r.out, new RegExp(`run from ${rx(e.stray)}, which is not part of the estate at ${rx(e.root)}`));
+      assert.equal(kicked, false);
+    }
+  }
+});
+
+test('a job that names no working directory makes no worktree part of the estate', () => {
+  // `cd ""` succeeds in bash and stays where it is, so an empty reading
+  // compared as a path would match the very worktree the verb runs in.
+  const e = boardEstate('wt-stray-unknown');
+  for (const args of [['--stop'], ['--status']]) {
+    const { r } = against(e, null, e.board, args);
+    assert.equal(r.status, 3, `${args.join(' ')}\n${r.out}`);
+    assert.match(r.out, /which is not part of the estate at/);
+  }
 });
