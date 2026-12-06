@@ -3,6 +3,8 @@ import {
   BOARD_PHASES, ELIGIBLE_NOTE, RowKindSchema,
   type Board, type Fleet, type RowKind,
 } from '../../src/contract/schema.js';
+import { planFactsOf } from '../../src/server/plan-facts.js';
+import { stateFor } from '../fixtures/card-controls.js';
 
 /**
  * THE CATALOGUE — every state a test can ask for, by name.
@@ -1053,6 +1055,68 @@ const aSprintThatDeliversAndFinds = (): Scenario => {
 };
 
 /**
+ * THE BOARD AT PHONE WIDTH — the shapes the live board had on 2026-12-06 and
+ * the older scenarios lack.
+ *
+ * `the-board-fits-a-phone.browser.test.ts` measures edges at 320 and 375 px
+ * against this state. Each slice of `the-board-fits-a-phone-screen` adds the
+ * shapes its own case needs, so the scenario grows with the test file.
+ *
+ * | card | phase | why it is here |
+ * |---|---|---|
+ * | `phone-design-plan` | Design | a 60-character title, six slices, a release line |
+ * | `phone-delivered-plan` | Testing | the same shapes on a Delivered plan |
+ *
+ * The release line comes from the sprint's `Release:`. `card()` computes facts
+ * with no sprints, so `withSprintFacts` recomputes them against this sprint.
+ * `every-delivery-section` and `a-whole-small-estate` stay as they are: tests
+ * count their rows.
+ */
+const PHONE_SPRINT = sprint({
+  slug: 'plot-runs-axsy-unattended', title: 'Plot runs axsy unattended', phase: 'active', release: '2.42.0',
+  members: [
+    { slug: 'phone-design-plan', tier: 'must', checked: false },
+    { slug: 'phone-delivered-plan', tier: 'must', checked: true },
+  ],
+});
+
+const SIX_SLICES = { slices: 6, branches: 6, claimed: 0, eligible: 0, deferred: 0 };
+
+const withSprintFacts = (over: Parameters<typeof card>[0]): ReturnType<typeof card> => {
+  const built = card(over);
+  return { ...built, facts: planFactsOf(built, { state: stateFor(over ?? {}), sprints: [PHONE_SPRINT] }) };
+};
+
+const theBoardAtPhoneWidth = (): Scenario => ({
+  board: board({
+    sprints: [PHONE_SPRINT],
+    columns: [
+      column({
+        phase: 'Design',
+        cards: [
+          withSprintFacts({
+            slug: 'phone-design-plan', title: 'The board fits a phone screen at any text size and any theme',
+            type: 'bug', phase: 'Design', path: 'docs/plans/2026-12-06-phone-design-plan.md',
+            sprint: PHONE_SPRINT.slug, sliceSummary: SIX_SLICES,
+          }),
+        ],
+      }),
+      column({
+        phase: 'Testing',
+        cards: [
+          withSprintFacts({
+            slug: 'phone-delivered-plan', title: 'Plot runs as TypeScript on Node 26 with every helper bundled',
+            type: 'infra', phase: 'Testing', path: 'docs/plans/2026-12-06-phone-delivered-plan.md',
+            sprint: PHONE_SPRINT.slug, sliceSummary: SIX_SLICES,
+          }),
+        ],
+      }),
+    ],
+  }),
+  fleet: fleet(),
+});
+
+/**
  * The catalogue itself.
  *
  * Each entry is a FUNCTION, so every `open()` gets a fresh payload and one
@@ -1090,6 +1154,7 @@ export const SCENARIOS = {
   'an-empty-estate': anEmptyEstate,
   'every-delivery-section': everyDeliverySection,
   'a-sprint-that-delivers-and-finds': aSprintThatDeliversAndFinds,
+  'the-board-at-phone-width': theBoardAtPhoneWidth,
 } satisfies Record<string, () => Scenario>;
 
 /** Every name the catalogue serves. */
