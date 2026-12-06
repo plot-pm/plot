@@ -29,6 +29,7 @@ const REASON_ORDER: readonly YouReason[] = [
   'agent-died',
   'blocked-marker',
   'person-comment',
+  'pr-held',
   'review-pr',
   'test-delivered-plan',
   'draft-plan',

@@ -522,7 +522,7 @@ describe('the remaining branches', () => {
 describe('the You row', () => {
   const all: readonly YouReason[] = [
     'draft-plan', 'plan-approval', 'spike-approval', 'release-approval', 'test-delivered-plan', 'review-pr',
-    'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'agent-died', 'loose',
+    'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'pr-held', 'agent-died', 'loose',
   ];
   const kindOf = (r: YouReason): ItemPlacement['kind'] =>
     r === 'loose' ? 'branch' : ['draft-plan', 'plan-approval', 'spike-approval', 'test-delivered-plan'].includes(r) ? 'plan' : 'slice';
@@ -546,6 +546,7 @@ describe('the You row', () => {
       'fleet-stuck': ['Unblock', 'red', 'the fleet waits'],
       'merge-conflict': ['Resolve', 'red', 'the merge waits'],
       'person-comment': ['Answer', 'red', 'the merge waits'],
+      'pr-held': ['Lift', 'red', 'the merge waits'],
       'agent-died': ['Restart', 'red', 'the slice stopped'],
       loose: ['Release or delete', 'grey', null],
       unbooked: ['Book as Released', 'red', 'the plans stay Delivered'],

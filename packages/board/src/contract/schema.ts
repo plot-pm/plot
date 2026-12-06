@@ -1579,6 +1579,16 @@ export const BoardSchema = z.object({
    */
   releaseHold: ReleaseHoldViewSchema.optional(),
   /**
+   * The person holds of the open PRs, read per request from
+   * `.plot/state/pr-hold/<pr>.json` for each OPEN row of the PR index. One
+   * entry per PR that holds: a person's hold, or a hold file that does not
+   * read. `.optional()`, and an absent entry is no reading, never "not held".
+   */
+  prHolds: z.array(z.discriminatedUnion('word', [
+    z.object({ holds: z.literal(true), word: z.literal('person-hold'), pr: z.number(), since: z.string(), by: z.string(), reason: z.string() }),
+    z.object({ holds: z.literal(true), word: z.literal('pr-hold-unreadable'), pr: z.number(), since: z.null(), by: z.null(), reason: z.literal('pr-hold-unreadable') }),
+  ])).optional(),
+  /**
    * Whether the board's OWN checkout — the one every read above walked — is
    * clean (`git status --porcelain` empty). `null` where it could not be
    * read; `.optional()` for an older server that predates this field. Neither

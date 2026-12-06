@@ -120,6 +120,7 @@ import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseComplete
 import { extractTopics, type StoryDocument } from './topics.js';
 import { defaultBranchIn, stateHomeFor } from './state-home.js';
 import { releaseHoldViewFor } from './release-hold-view.js';
+import { prHoldsViewFor } from './pr-hold-view.js';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
@@ -3099,6 +3100,10 @@ async function buildBoardOver(
   // files, plus the backend word and the default branch's name. No host call.
   const releaseHold = await releaseHoldViewFor(opts, checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600')));
 
+  // The person holds of the open PRs: one file per PR, read per build, and
+  // the PR index's OPEN rows name which. No host call; no copy kept.
+  const prHolds = await prHoldsViewFor(opts);
+
   // The board's own spawn contract against the gate's. `bundleHash` rides in
   // on `opts.startBundle`, captured once at process start; everything
   // else here — including the comparison "now" hash — is read fresh per
@@ -3482,6 +3487,7 @@ async function buildBoardOver(
     topics: extractTopics(stories.map((s) => storyTopicInput(s))),
     defaultBranch: defaultBranchReading,
     ...(releaseHold === undefined ? {} : { releaseHold }),
+    prHolds,
     checkoutClean,
     spawnContract,
     // Unset until `discoveryLanes` fills them in: the Discovery lane cache

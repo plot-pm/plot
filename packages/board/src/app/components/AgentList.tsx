@@ -505,6 +505,7 @@ export function AgentList({
   passkey = null,
   lastRelease = null,
   releaseHold,
+  prHolds,
 }: AgentListProps) {
   // THE BOARD'S PLAN INDEX — every card and draft plan, keyed by file
   // basename and by slug, built once here and threaded to every row builder
@@ -953,6 +954,7 @@ export function AgentList({
     slicePrsOf: (planFile: string) => cardForPlanFile?.(planFile)?.facts?.progress?.slicePrs,
     plans: countedPlanFactsOf(fleet.plans),
     releaseHold,
+    prHolds,
   };
   const mapping = deliveryMapping(mappingInput);
   const view = placeMapping(mapping, fleet.slices, activeSprints, sprintScope, new Date(Date.now()), planIndex);

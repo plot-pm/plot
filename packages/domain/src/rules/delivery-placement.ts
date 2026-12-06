@@ -61,6 +61,8 @@ export interface WorkItemReading {
   mergeConflict?: boolean;
   /** A person's comment on the PR is unanswered, bound to the PR's head and last update. */
   personComment?: boolean;
+  /** A person's hold holds the open PR, read from its hold file; never read from the draft flag. */
+  held?: boolean;
   /** The fleet cannot pass the gate holding the item alone. */
   gateUnpassable?: boolean;
   /** A slice's merged PR, or a plan in Delivered or Released, has left the fleet's hands. */
@@ -152,6 +154,7 @@ export type YouReason =
   | 'fleet-stuck'
   | 'merge-conflict'
   | 'person-comment'
+  | 'pr-held'
   | 'agent-died'
   | 'loose'
   | 'unbooked';
@@ -228,6 +231,7 @@ const YOU_GROUP_OF: Record<YouReason, YouGroup> = {
   'fleet-stuck': 'blocks-delivery',
   'merge-conflict': 'blocks-delivery',
   'person-comment': 'blocks-delivery',
+  'pr-held': 'blocks-delivery',
   'agent-died': 'blocks-delivery',
   loose: 'unblock',
   unbooked: 'unblock',
@@ -367,6 +371,7 @@ export const youCaseOfItem = (
   if (item.stage === 'pr' && pr !== undefined) {
     const spent = (item.corrections ?? 0) >= input.correctionBudget;
     const failing = pr.ci === 'failed' || pr.review === 'high';
+    if (item.held === true) return YOU_CASES['pr-held'];
     if (item.gateUnpassable === true || (failing && spent)) return YOU_CASES['fleet-stuck'];
     if (item.mergeConflict === true && live === 0) return YOU_CASES['merge-conflict'];
     if (item.personComment === true) return YOU_CASES['person-comment'];

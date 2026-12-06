@@ -1,5 +1,6 @@
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
+import type { PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
@@ -376,6 +377,8 @@ export interface AgentListProps {
   lastRelease?: { tag: string; date: string } | null;
   /** The board payload's `releaseHold`; absent where the board carried none, which shows no hold. */
   releaseHold?: ReleaseHoldView | undefined;
+  /** The board payload's `prHolds`; absent where the board carried none, which shows every open PR's Hold. */
+  prHolds?: readonly PrPersonHold[] | undefined;
 }
 
 /**

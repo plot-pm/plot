@@ -172,6 +172,14 @@ describe('the six You cases', () => {
     expect(only(item({ id: 's', stage: 'pr', pr }))).toMatchObject({ section: 'work-items', group: 'at-a-gate' });
   });
 
+  it('a held PR places under Blocks delivery as pr-held, ahead of every other PR case; a draft alone holds nothing', () => {
+    const pr = { ci: 'passed', review: 'passed' } as const;
+
+    expect(only(item({ id: 's', stage: 'pr', pr, held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(item({ id: 's', stage: 'pr', pr: failedCi, corrections: 2, mergeConflict: true, personComment: true, held: true }))).toMatchObject({ reason: 'pr-held' });
+    expect(only(item({ id: 's', stage: 'pr', pr }))).toMatchObject({ section: 'work-items', group: 'at-a-gate' });
+  });
+
   it('a PR that meets fleet-stuck and person-comment reads fleet-stuck; merge-conflict leads person-comment', () => {
     const stuck = item({ id: 's', stage: 'pr', pr: failedCi, corrections: 2, personComment: true });
     const conflicted = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, mergeConflict: true, personComment: true });
@@ -665,6 +673,7 @@ describe('the You cases and their markers', () => {
     ['fleet-stuck', 'blocks-delivery', 'blocks-delivery'],
     ['merge-conflict', 'blocks-delivery', 'blocks-delivery'],
     ['person-comment', 'blocks-delivery', 'blocks-delivery'],
+    ['pr-held', 'blocks-delivery', 'blocks-delivery'],
     ['agent-died', 'blocks-delivery', 'blocks-delivery'],
     ['loose', 'unblock', 'clean-up'],
   ];
