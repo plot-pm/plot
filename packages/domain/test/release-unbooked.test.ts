@@ -102,7 +102,7 @@ describe('releaseUnbooked — the 2.36.0 release', () => {
       shipped: [],
       tagSlices: new Map(),
     });
-    expect(out).toEqual({ version: 'v2.36.0', plans: ['a'], sprintOpen: null });
+    expect(out).toEqual({ version: 'v2.36.0', plans: ['a'], sprintOpen: null, sprintHeld: null });
   });
 
   it('counts a docs-type plan that only a removed changeset names', () => {
@@ -113,7 +113,7 @@ describe('releaseUnbooked — the 2.36.0 release', () => {
       shipped: [{ file: 'docs-only.md', plan: 'docs/plans/2026-11-01-docs-only.md' }],
       tagSlices: new Map(),
     });
-    expect(out).toEqual({ version: 'v2.36.0', plans: ['docs-only'], sprintOpen: null });
+    expect(out).toEqual({ version: 'v2.36.0', plans: ['docs-only'], sprintOpen: null, sprintHeld: null });
   });
 
   it('answers none for a fully booked release', () => {
@@ -136,7 +136,49 @@ describe('releaseUnbooked — the 2.36.0 release', () => {
       shipped: [],
       tagSlices: new Map(),
     });
-    expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47' });
+    expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: null });
+  });
+
+  it('names the open sprint and its unfinished Must plans as sprintHeld, with nothing owed', () => {
+    const out = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [
+        sprint({ state: 'Active', slugs: ['m1', 'done', 'm2', 's1'], tiers: { m1: 'must', done: 'must', m2: 'must', s1: 'should' } }),
+      ],
+      plans: [
+        plan('m1', { phase: 'approved' }),
+        plan('done', { phase: 'released', releasedRecord: '2026-11-20, v2.35.0' }),
+        plan('s1', { phase: 'approved' }),
+      ],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: { slug: 'w47', musts: ['m1', 'm2'] } });
+  });
+
+  it('holds nothing where only a Should or Could plan of the open sprint is unfinished', () => {
+    const out = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [sprint({ state: 'Active', slugs: ['s1', 'c1'], tiers: { s1: 'should', c1: 'could' } })],
+      plans: [plan('s1', { phase: 'approved' }), plan('c1', { phase: 'draft' })],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: null });
+  });
+
+  it("reads the open sprint's own Must plans, never a closed sibling's", () => {
+    const out = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [
+        sprint({ slug: 'sibling', state: 'Closed', slugs: ['left'], tiers: { left: 'must' } }),
+        sprint({ slug: 'w47', state: 'Active', slugs: ['ok'], tiers: { ok: 'must' } }),
+      ],
+      plans: [plan('left', { phase: 'approved' }), plan('ok', { phase: 'released', releasedRecord: '2026-11-23, v2.36.0' })],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: null });
   });
 
   it.each(['tag', 'sprints', 'plans', 'shipped'] as const)('answers unaskable where the %s read failed', (read) => {
@@ -224,7 +266,7 @@ describe('releaseUnbooked and releaseFinish — one scope', () => {
     const plans = [plan('a'), plan('late'), plan('sq')];
     const w47 = sprint({ slugs: ['a', 'late', 'sq'] });
     const out = releaseUnbooked({ tag: { tag: 'v2.36.0', date: '2026-11-23' }, sprints: [w47], plans, shipped: [], tagSlices });
-    expect(out).toEqual({ version: 'v2.36.0', plans: ['a', 'sq'], sprintOpen: null });
+    expect(out).toEqual({ version: 'v2.36.0', plans: ['a', 'sq'], sprintOpen: null, sprintHeld: null });
     const finish = releaseFinish(
       {
         caller: 'person',
@@ -249,7 +291,7 @@ describe('releaseUnbooked and releaseFinish — one scope', () => {
 
 describe('releaseUnbookedDiff — the channel slot', () => {
   const NOW = '2026-11-24T10:00:00.000Z';
-  const owed = { version: 'v2.36.0', plans: ['a', 'b'], sprintOpen: null };
+  const owed = { version: 'v2.36.0', plans: ['a', 'b'], sprintOpen: null, sprintHeld: null };
 
   it('publishes an owed release once and not again with the same evidence', () => {
     const first = releaseUnbookedDiff([], owed, NOW);
@@ -308,15 +350,23 @@ describe('releaseScope — the sprints and plans of a release', () => {
 
 describe('releaseUnbookedEvidence — the finding line', () => {
   it('names an open sprint and omits the plan list where no plan is owed', () => {
-    expect(releaseUnbookedEvidence({ version: 'v2.36.0', plans: [], sprintOpen: 'w47' })).toBe('v2.36.0: 0 plan(s) unbooked; sprint w47 open');
+    expect(releaseUnbookedEvidence({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: null })).toBe('v2.36.0: 0 plan(s) unbooked; sprint w47 open');
+  });
+
+  it('names the Must plans that hold the open sprint', () => {
+    expect(
+      releaseUnbookedEvidence({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: { slug: 'w47', musts: ['m1', 'm2'] } }),
+    ).toBe('v2.36.0: 0 plan(s) unbooked; sprint w47 held open by unfinished Must: m1, m2');
   });
 });
 
 describe('the evidence read back', () => {
   const cases: ReleaseUnbooked[] = [
-    { version: 'v2.36.0', plans: ['alpha', 'beta', 'manual'], sprintOpen: '2026-w46' },
-    { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null },
-    { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46' },
+    { version: 'v2.36.0', plans: ['alpha', 'beta', 'manual'], sprintOpen: '2026-w46', sprintHeld: null },
+    { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null, sprintHeld: null },
+    { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: null },
+    { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1', 'm2'] } },
+    { version: 'v2.36.0', plans: ['alpha'], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1'] } },
   ];
 
   it.each(cases)('reads back what releaseUnbookedEvidence wrote: %o', (answer) => {
@@ -344,7 +394,7 @@ describe('the answer the board shows', () => {
 
   it('takes fleetd\'s finding while fleetd is live, and reads nothing itself', () => {
     expect(releaseUnbookedShown([finding()], never)).toEqual({
-      answer: { version: 'v2.36.0', plans: ['alpha'], sprintOpen: '2026-w46' },
+      answer: { version: 'v2.36.0', plans: ['alpha'], sprintOpen: '2026-w46', sprintHeld: null },
       source: 'fleetd',
     });
   });

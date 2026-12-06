@@ -713,7 +713,7 @@ describe('the You cases and their markers', () => {
 });
 
 describe('an unbooked release', () => {
-  const owed = { version: 'v2.36.0', plans: ['alpha', 'beta'], sprintOpen: '2026-w46' };
+  const owed = { version: 'v2.36.0', plans: ['alpha', 'beta'], sprintOpen: '2026-w46', sprintHeld: null };
   const place = (items: WorkItemReading[]) => placeDelivery({ items, agents: [] }, input());
 
   it('places under You › Unblock with reason unbooked, and not on the release cards', () => {
@@ -727,7 +727,7 @@ describe('an unbooked release', () => {
   });
 
   it('places a release whose plans are all Released but whose sprint is open', () => {
-    const placed = place([item({ id: 'u', kind: 'release', ownership: 'unknown', unbooked: { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46' } })]);
+    const placed = place([item({ id: 'u', kind: 'release', ownership: 'unknown', unbooked: { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: null } })]);
     expect(placed.items.map((p) => [p.id, p.section, p.reason])).toEqual([['u', 'you', 'unbooked']]);
   });
 

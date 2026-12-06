@@ -99,7 +99,13 @@ export type FinishOutcome =
       /** The slug of the sprint the booking closed, or `null`. */
       readonly sprintClosed: string | null;
     }
-  | { readonly outcome: 'already-released'; readonly version: string; readonly detail: string }
+  | {
+      readonly outcome: 'already-released';
+      readonly version: string;
+      readonly detail: string;
+      /** The finish's own lines; `[detail]`. */
+      readonly notes: readonly string[];
+    }
   | { readonly outcome: 'refused'; readonly reason: string; readonly detail: string };
 
 /**
@@ -137,7 +143,7 @@ export const recordedOutcome = async (
       outcome: outcome.outcome,
       reason: outcome.outcome === 'refused' ? outcome.reason : '',
       booked: outcome.outcome === 'booked' ? outcome.booked : [],
-      notes: outcome.outcome === 'booked' ? outcome.notes : [],
+      notes: outcome.outcome === 'refused' ? [] : [...outcome.notes],
       sprintClosed: outcome.outcome === 'booked' ? outcome.sprintClosed : null,
     });
   const written = await write().catch(() => ({ ok: false as const }));
@@ -448,7 +454,7 @@ const finishTail = async (
       if (r.reason === 'already-released') {
         write(`already-released: ${r.detail}\n`);
         await cleanup();
-        return { outcome: 'already-released', version: tag, detail: r.detail };
+        return { outcome: 'already-released', version: tag, detail: r.detail, notes: [r.detail] };
       }
       await cleanup();
       return refusedWith(label, warn, r.reason, r.detail);
