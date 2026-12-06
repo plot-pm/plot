@@ -248,6 +248,13 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
     expect(calls).toEqual([]);
   });
 
+  it('refuses a release PR a person holds as person-hold and merges nothing', async () => {
+    const { p, calls } = ports(pr());
+    const held = { ...p, prHold: { ...NO_PR_HOLD, read: async (n: number) => ({ ok: true, value: { kind: 'record', record: { v: 1, pr: n, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' } } }) } } as unknown as MergePorts;
+    expect(await releaseApproveAt(held, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'person-hold' });
+    expect(calls).toEqual([]);
+  });
+
   it('reads the diff at the pinned sha and merges a clean head', async () => {
     const { p, diffed } = ports(pr());
     expect((await releaseApproveAt(p, 42, HEAD, PROOF)).approved).toBe(true);
