@@ -16,8 +16,8 @@ export interface PlanHeadLines {
 const sharedLine = (lines: readonly (string | null)[]): string | null => {
   const counts = new Map<string, number>();
   for (const line of lines) if (line !== null) counts.set(line, (counts.get(line) ?? 0) + 1);
-  const repeated = [...counts].filter(([, n]) => n >= 2).map(([line]) => line);
-  return repeated.length === 1 ? (repeated[0] ?? null) : null;
+  const [only, ...more] = [...counts].filter(([, n]) => n >= 2).map(([line]) => line);
+  return only !== undefined && more.length === 0 ? only : null;
 };
 
 /**
