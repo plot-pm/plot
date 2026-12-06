@@ -190,4 +190,38 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
       }
     }
   });
+
+  it('Discovery: the story lanes stack at 375 px, with no page scroll, no card content past its card, and a clamped title carrying its full text', async () => {
+    const page = await cat.open('the-board-at-phone-width', { tab: 'discovery', viewport: PHONE });
+    try {
+      // An empty walk passes every check below, so the scenario's shapes must be there first.
+      await expect.poll(() => page.locator('[data-story-lane]').count(), { timeout: 10_000 }).toBe(3);
+      await page.locator('#story-the-board-fits-a-phone-screen [data-alert="status-behind"]').waitFor({ timeout: 10_000 });
+      await page.locator('[data-discovery-group="tickets"]').waitFor({ timeout: 10_000 });
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+        .toBeLessThanOrEqual(0);
+      // A card's `overflow-hidden` hides the pill, count and bar from the page scroll; the per-card walk does not.
+      expect(await overflowingChildren(page, 'article[data-card]')).toEqual([]);
+
+      // A fix that shrinks the content into three 104 px columns passes the checks above and fails here.
+      const lanes = await page.locator('[data-story-lane]').evaluateAll((els) =>
+        els.map((el) => ({ lane: el.getAttribute('data-story-lane'), width: el.getBoundingClientRect().width })));
+      for (const l of lanes) expect(l.width, l.lane ?? '').toBeGreaterThanOrEqual(300);
+
+      const titles = await page.locator('article[data-card] [data-card-title]').evaluateAll((els) =>
+        els.map((el) => {
+          const clamp = el.closest('.line-clamp-2');
+          return {
+            text: (el.textContent ?? '').trim(),
+            title: el.getAttribute('title') ?? '',
+            cut: clamp !== null && clamp.scrollHeight > clamp.clientHeight + 1,
+          };
+        }));
+      expect(titles.length).toBeGreaterThanOrEqual(4);
+      for (const t of titles.filter((x) => x.cut)) expect(t.title).toBe(t.text);
+    } finally {
+      await page.close();
+    }
+  });
 });
