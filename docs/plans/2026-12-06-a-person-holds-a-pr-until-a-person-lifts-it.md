@@ -103,7 +103,7 @@ The new record has a different file name and a different refusal name (`person-h
 
 ### Every merge refuses a held PR
 
-- `bug/a-held-pr-refuses-every-merge` — `mergeArm` holds `person-hold`, `mergeAt` refuses `person-hold`, and `MergePorts.prHold` is required and wired in fleetd's `auto-merge.ts`, `plot-ask.mjs merge`, the board's merge ports and `release-approve` <!-- tests: packages/domain/test/slice-pr-next.test.ts: a green, reviewed row with a hold record answers hold('person-hold') on the default-branch path and on another base; packages/domain/test/workflows-merge.test.ts: mergeAt refuses person-hold for caller person and unattended and makes no pr-merge call -->
+- `bug/a-held-pr-refuses-every-merge` — `mergeArm` holds `person-hold`, `mergeAt` refuses `person-hold`, and `MergePorts.prHold` is required and wired in fleetd's `auto-merge.ts`, `plot-ask.mjs merge`, the board's merge ports and `release-approve` <!-- tests: packages/domain/test/slice-pr-next.test.ts: a green, reviewed row with a hold record answers hold('person-hold') on the default-branch path and on another base; packages/domain/test/workflows-merge.test.ts: mergeAt refuses person-hold for caller person and unattended and makes no pr-merge call --> → #3957
 
 ### The loop leaves a held PR alone
 
