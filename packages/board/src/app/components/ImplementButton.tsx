@@ -3,6 +3,7 @@ import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import type { DispatchInfo } from '../../contract/schema.js';
 import { implementStartOutcome } from '../lib/implement-start-outcome.js';
 import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Implement* — the entrance a person walks, run from the board.
@@ -115,7 +116,7 @@ export function ImplementButton({
     const startedAt = Date.now();
     const tick = async () => {
       try {
-        const res = await fetch(`/api/implement/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
+        const res = await fetch(boardUrl(`/api/implement/${encodeURIComponent(slug)}`), { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
         const body = (await res.json()) as { state?: string; message?: string };
         if (cancelled) return;
         if (body.state === 'failed') {
@@ -150,7 +151,7 @@ export function ImplementButton({
   const run = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetch('/api/implement', {
+      const res = await fetch(boardUrl('/api/implement'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE SLUG, AND NOTHING ELSE. The server passes it to /plot-implement,

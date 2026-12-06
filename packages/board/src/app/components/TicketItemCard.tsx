@@ -6,6 +6,7 @@ import { Card, type LinkFor } from './Card.js';
 import { CreatePlanButton } from './CreatePlanButton.js';
 import { CreateStoryButton } from './CreateStoryButton.js';
 import type { ReactNode } from 'react';
+import { boardUrl } from '../lib/board-path.js';
 
 /** What a ticket's card and its modal both read. */
 export interface TicketControls {
@@ -97,7 +98,7 @@ export const TicketItemCard = ({ ticket, onOpenTicket, ...controls }: TicketItem
         className="flex flex-col gap-1.5 rounded-xl border border-(--card-border) bg-(--card-surface) p-4 shadow-(--card-shadow)"
       >
         <a
-          href={ticket.url}
+          href={boardUrl(ticket.url)}
           target="_blank"
           rel="noreferrer"
           data-card-title

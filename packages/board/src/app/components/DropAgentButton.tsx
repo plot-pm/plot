@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import type { DispatchInfo, AgentEntry } from '../../contract/schema.js';
 import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Drop this agent* — the manual reconciliation for registry entries the
@@ -108,7 +109,7 @@ export function DropAgentButton({ agent, drop, onActing, onDropped }: DropAgentB
   const run = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetch('/api/registry/drop', {
+      const res = await fetch(boardUrl('/api/registry/drop'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session: agent.session }),

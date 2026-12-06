@@ -45,6 +45,7 @@ import {
   withSprintCounts,
   writeList,
 } from './lib/filters.js';
+import { boardUrl } from './lib/board-path.js';
 
 // Artifacts move in days, agents in minutes — different time axes, and the
 // reason these are two tabs rather than one view. The split is also what lets
@@ -286,7 +287,7 @@ export function App() {
   // lanes the kept rows into Done on the server.
   const loadClosed = useCallback(async () => {
     try {
-      const res = await fetch('/api/issues/closed', { signal: AbortSignal.timeout(CLOSED_TIMEOUT_MS) });
+      const res = await fetch(boardUrl('/api/issues/closed'), { signal: AbortSignal.timeout(CLOSED_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as { absence?: string | null };
       setClosedAbsence(data.absence ?? null);
@@ -512,7 +513,7 @@ export function App() {
         // Bounded, same reason as the board poll: a hung fetch would leave
         // `fleetUnreachable` false and the stale banner unshown, which is the
         // 2026-08-16 misdiagnosis this file's comments already describe.
-        res = await fetch('/api/fleet', { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
+        res = await fetch(boardUrl('/api/fleet'), { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
       } catch (e) {
         reached = false;
         throw e;
@@ -998,7 +999,7 @@ export function App() {
     if (card) {
       setOpenPlan(card);
     } else {
-      location.assign(planRoute(file));
+      location.assign(boardUrl(planRoute(file)));
     }
   }, [pendingPlan, board, cardForPlanFile]);
 
@@ -1011,7 +1012,7 @@ export function App() {
     const file = pendingPlan;
     const id = setTimeout(() => {
       setPendingPlan('');
-      location.assign(planRoute(file));
+      location.assign(boardUrl(planRoute(file)));
     }, PENDING_PLAN_TIMEOUT_MS);
     return () => clearTimeout(id);
   }, [pendingPlan]);
@@ -1026,7 +1027,7 @@ export function App() {
     if (!pendingPlan || !boardUnreachable) return;
     const file = pendingPlan;
     setPendingPlan('');
-    location.assign(planRoute(file));
+    location.assign(boardUrl(planRoute(file)));
   }, [pendingPlan, boardUnreachable]);
 
   /**

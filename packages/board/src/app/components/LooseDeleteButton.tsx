@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Delete branch* — deletes the remote ref of a loose branch.
@@ -36,7 +37,7 @@ export const LooseDeleteButton = ({ branch, fetcher = fetch, label: idle = 'Dele
   const remove = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetcher('/api/loose-delete', {
+      const res = await fetcher(boardUrl('/api/loose-delete'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ branch }),

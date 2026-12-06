@@ -36,6 +36,7 @@ import { WorkerLogModal } from '../../components/WorkerLogModal.js';
 import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type RowMenuView, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.js';
 import { DispatchLogModal } from '../../components/DispatchLogModal.js';
 import { ChangedFilesModal } from '../../components/ChangedFilesModal.js';
+import { boardUrl } from '../board-path.js';
 
 /**
  * Whether a row offers its worker's log.
@@ -631,7 +632,7 @@ export function RowActions({
     switch (item.action) {
       case 'open':
         return (
-          <a href={openUrl} target="_blank" rel="noreferrer" data-open-link aria-label={`${item.label} ${row.branch} on the git host`} className={ITEM_LINK}>
+          <a href={boardUrl(openUrl)} target="_blank" rel="noreferrer" data-open-link aria-label={`${item.label} ${row.branch} on the git host`} className={ITEM_LINK}>
             {item.label}
           </a>
         );
@@ -648,7 +649,7 @@ export function RowActions({
         return slice?.reslice ? <ResliceButton slug={slice.slug} reslice={slice.reslice} onActing={onStarting} /> : null;
       case 'open-run':
         return (
-          <a href={runUrl} target="_blank" rel="noreferrer" data-stuck-link onClick={onTaken} aria-label={`${item.label} for ${row.branch}`} className={ITEM_LINK}>
+          <a href={boardUrl(runUrl)} target="_blank" rel="noreferrer" data-stuck-link onClick={onTaken} aria-label={`${item.label} for ${row.branch}`} className={ITEM_LINK}>
             {item.label}
           </a>
         );
@@ -817,7 +818,7 @@ export function DispatchAllButton({
     try {
       // NO `--max` — the difference from StartWorkButton. `plot-dispatch.sh`
       // treats no cap as "all eligible branches".
-      const res = await fetch('/api/dispatch', {
+      const res = await fetch(boardUrl('/api/dispatch'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug: card.slug }),
@@ -1057,7 +1058,7 @@ export function IssueRowActions(
         return <CreateStoryButton issue={issue} story={story} issueAnswer={issueAnswer} />;
       case 'open-issue':
         return (
-          <a href={issue.url} target="_blank" rel="noreferrer" data-issue-open aria-label={`Open issue #${issue.number} on the host`} className={ITEM_LINK}>
+          <a href={boardUrl(issue.url)} target="_blank" rel="noreferrer" data-issue-open aria-label={`Open issue #${issue.number} on the host`} className={ITEM_LINK}>
             {item.label}
           </a>
         );
@@ -1093,7 +1094,7 @@ export const ScopeTicketActions = (
         return issue === null ? null : <CreateStoryButton issue={issue} story={story} issueAnswer={issueAnswer} />;
       case 'open-issue':
         return (
-          <a href={menu.openOnHost.href} target="_blank" rel="noreferrer" data-issue-open aria-label={`Open issue #${ticketKey} on the host`} className={ITEM_LINK}>
+          <a href={boardUrl(menu.openOnHost.href)} target="_blank" rel="noreferrer" data-issue-open aria-label={`Open issue #${ticketKey} on the host`} className={ITEM_LINK}>
             {item.label}
           </a>
         );
@@ -1162,7 +1163,7 @@ export const FleetAgentMenu = ({ facts, agent, onActing, onOpenPlan, onRevealBra
         return <button type="button" {...{ [`data-agent-${item.action}`]: '' }} onClick={() => setPanelOpen(true)} className={ITEM_LINK}>{item.label}</button>;
       case 'open':
         return (
-          <a href={facts.openUrl} target="_blank" rel="noreferrer" data-open-link aria-label={`${item.label} ${facts.branch} on the git host`} className={ITEM_LINK}>
+          <a href={boardUrl(facts.openUrl)} target="_blank" rel="noreferrer" data-open-link aria-label={`${item.label} ${facts.branch} on the git host`} className={ITEM_LINK}>
             {item.label}
           </a>
         );

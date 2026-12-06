@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ContinueRefusal } from '@plot-pm/domain';
 import { refusalWord } from './ContinueWithAnAnswer.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** The button's label. */
 export const RESTART_LABEL = 'Restart the worker';
@@ -44,7 +45,7 @@ export const RestartTheWorker = ({ branch, available, unavailableReason, fetcher
   const send = () => {
     if (phase.at === 'sending') return;
     setPhase({ at: 'sending' });
-    fetcher('/api/restart', {
+    fetcher(boardUrl('/api/restart'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branch }),

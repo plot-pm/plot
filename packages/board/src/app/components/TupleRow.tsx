@@ -35,6 +35,7 @@ import { splitBranch, KIND_ICON_PATH,
 import type { RowKind } from '../../contract/schema.js';
 import type { ActivityPace } from '../lib/agent-rows/activity.js';
 import { ActivitySlot } from '../lib/agent-rows/marks.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * The tuple's tracks — the marks lane and the Delivery tab's seven columns,
@@ -562,7 +563,7 @@ export function TupleLinkView({
   };
   return (
     <a
-      href={link.href}
+      href={boardUrl(link.href)}
       data-tuple-link={link.what}
       // THE NUMBER IS A LINK — said here and only here, because this branch is
       // the one with an address. `valueAttr` stamps `data-pr-number` on both

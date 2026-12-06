@@ -3,6 +3,7 @@ import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import type { DispatchInfo, IssueAnswer, IssueRow } from '../../contract/schema.js';
 import { createFromIssueVerdict } from '@plot-pm/domain/rules/create-from-issue';
 import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Create plan* — the issue row's ONE action, and the only thing on this board
@@ -139,7 +140,7 @@ export function CreatePlanButton({ issue, idea, issueAnswer, factsRefusal = '', 
     const startedAt = Date.now();
     const tick = async () => {
       try {
-        const res = await fetch(`/api/idea/${issue.number}`, { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
+        const res = await fetch(boardUrl(`/api/idea/${issue.number}`), { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
         const body = (await res.json()) as { state?: string; message?: string };
         if (cancelled) return;
         if (body.state === 'failed') {
@@ -178,7 +179,7 @@ export function CreatePlanButton({ issue, idea, issueAnswer, factsRefusal = '', 
   const run = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetch('/api/idea', {
+      const res = await fetch(boardUrl('/api/idea'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE NUMBER, AND NOTHING ELSE. The server reads the issue's title and

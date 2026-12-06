@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Release claim* — removes the claim on a branch that holds no work.
@@ -35,7 +36,7 @@ export const ReleaseClaimButton = ({ branch, fetcher = fetch, label: idle = 'Rel
   const release = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetcher('/api/release-claim', {
+      const res = await fetcher(boardUrl('/api/release-claim'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ branch }),

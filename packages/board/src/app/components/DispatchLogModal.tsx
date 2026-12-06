@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DispatchLog } from '../../server/dispatch.js';
 import { LOG_POLL_MS, sizeLabel } from './WorkerLogModal.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * THE DISPATCHER'S OWN WORDS, on demand — the durable home the button's old
@@ -74,7 +75,7 @@ export function DispatchLogModal({ slug, onClose, fetcher = fetch }: DispatchLog
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      fetcher(`/api/dispatch-log?slug=${encodeURIComponent(slug)}`)
+      fetcher(boardUrl(`/api/dispatch-log?slug=${encodeURIComponent(slug)}`))
         .then(async (res) => {
           const body = (await res.json()) as DispatchLog | { error: string };
           if (cancelled) return;

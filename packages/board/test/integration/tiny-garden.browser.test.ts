@@ -405,8 +405,10 @@ describe('tiny-garden: the standalone plan page (the server assembles it)', () =
       expect(await popup.locator('h1').textContent()).toBe('Plant heirloom tomatoes');
 
       // The titlebar's back link points at the board and actually navigates there.
+      // The attribute is relative, so a board under a path stays under it; from
+      // `/plan/<file>` it resolves to `/`.
       const back = popup.locator('a.plan-back');
-      expect(await back.getAttribute('href')).toBe('/');
+      expect(await back.evaluate((a) => (a as HTMLAnchorElement).href)).toBe(baseURL);
       await back.click();
       await popup.getByRole('heading', { name: 'Plot' }).waitFor({ timeout: 10_000 });
       await popup.close();

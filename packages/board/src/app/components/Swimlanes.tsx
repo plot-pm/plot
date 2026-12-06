@@ -6,6 +6,7 @@ import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.js';
 import { PlanCard } from './PlanCard.js';
 import { PlanSourceLine } from './PlanSourceLine.js';
 import { PlanningRepoRefusal } from './PlanningRepoRefusal.js';
+import { boardUrl } from '../lib/board-path.js';
 
 export interface SwimlanesProps {
   board: Board;
@@ -202,7 +203,7 @@ export function Swimlanes({
                       than no link. Same rule as a card's story badge. */}
                   {onOpenStory && lane.story && storyHref(lane.story) ? (
                     <a
-                      href={storyHref(lane.story)}
+                      href={boardUrl(storyHref(lane.story))}
                       onClick={(e) => {
                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                         e.preventDefault();
