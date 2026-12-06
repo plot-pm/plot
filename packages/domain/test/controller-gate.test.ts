@@ -563,6 +563,12 @@ describe('a merge of a held PR', () => {
     expect(text).toContain('plot-ask.mjs pr-hold-lift 3940');
   });
 
+  it('names a hold with an empty reason as given no reason', () => {
+    const empty: PrHoldReading = { kind: 'record', record: { v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: '' } };
+    const [hold] = holdsOf(`gh pr merge 3940 --match-head-commit ${SHA}`, { 3940: empty });
+    expect(prHoldMergeRefusal(hold, '/s')).toContain('since 2026-12-06T10:00:00Z: (no reason given)');
+  });
+
   it('names an unreadable hold file and an unread hold', () => {
     const [hold] = holdsOf('gh pr merge 3940', { 3940: { kind: 'unreadable' } });
     expect(prHoldMergeRefusal(hold, '/s')).toContain('pr-hold-unreadable');
