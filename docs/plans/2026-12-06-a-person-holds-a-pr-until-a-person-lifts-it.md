@@ -113,7 +113,7 @@ The new record has a different file name and a different refusal name (`person-h
 
 ### The board holds and lifts a PR
 
-- `bug/the-board-holds-and-lifts-a-pr` — `POST /api/pr-hold` and `POST /api/pr-hold-lift`, the controller gate's refusal of both from a shell, `prHoldAction` and the held and draft row lines, and the Hold / Lift control on every open PR row <!-- tests: packages/domain/test/pr-hold-action.test.ts (new): Hold enabled on an open unheld row, Lift on a held row, Hold disabled with merged or closed; packages/domain/test/controller-gate.test.ts: a curl POST /api/pr-hold refuses with no receipt escape and names plot-ask.mjs pr-hold; one board test that the Lift control shows the domain's line -->
+- `bug/the-board-holds-and-lifts-a-pr` — `POST /api/pr-hold` and `POST /api/pr-hold-lift`, the controller gate's refusal of both from a shell, `prHoldAction` and the held and draft row lines, and the Hold / Lift control on every open PR row <!-- tests: packages/domain/test/pr-hold-action.test.ts (new): Hold enabled on an open unheld row, Lift on a held row, Hold disabled with merged or closed; packages/domain/test/controller-gate.test.ts: a curl POST /api/pr-hold refuses with no receipt escape and names plot-ask.mjs pr-hold; one board test that the Lift control shows the domain's line --> → #3962
 
 ### The gate refuses a shell merge of a held PR
 
