@@ -22,6 +22,7 @@ import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.js';
 import { mergeAt, nameRepairPrAt } from './merge.js';
 import { releaseApproveAt } from './release-approve.js';
 import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
+import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.js';
 import { finishContextFor, mergePortsFor, versionFinishContextFor } from './merge-ports.js';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.js';
 import { recordActionReceipt } from '../action-receipt.js';
@@ -49,6 +50,8 @@ import type { PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs repair-pr <pr>
  * node skills/plot/scripts/board/plot-ask.mjs release-hold <sha> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs release-hold-lift <sha> [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
  * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...   (a third field names a merged branch)
@@ -91,6 +94,12 @@ import type { PortResult } from '@plot-pm/domain';
  * {@link releaseHoldLiftAt}, and print one JSON line; each exits 0 on a write
  * and 1 on a refusal. `PLOT_UNATTENDED=1` refuses before any read.
  *
+ * **`pr-hold` and `pr-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write a
+ * person's hold of one PR to `.plot/state/pr-hold/<pr>.json`, through
+ * {@link prHoldAt} and {@link prHoldLiftAt}, and print one JSON line; each
+ * exits 0 on a write, 1 on a refusal and 2 on a usage error.
+ * `PLOT_UNATTENDED=1` refuses before any read.
+ *
  * **`spike` answers one line of words, not JSON.** It reads a plan through the
  * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
  * exits 0, `unlicensed <reason> <date or ->` exits 1, and `unaskable <why>`
@@ -112,6 +121,24 @@ import type { PortResult } from '@plot-pm/domain';
  * reason it gives: node is already required to run the board and every test
  * suite.
  */
+
+/**
+ * Reads the `--flag <value>` pairs after a PR hold verb's PR number.
+ *
+ * @param rest - the arguments after the PR number.
+ * @param allowed - the flags the verb takes.
+ * @returns each flag's value, or `null` for an unknown or repeated flag, or a flag with no value.
+ */
+const prHoldFlags = (rest: readonly string[], allowed: readonly string[]): Record<string, string> | null => {
+  const flags: Record<string, string> = {};
+  for (let i = 0; i < rest.length; i += 2) {
+    const flag = rest[i] ?? '';
+    const value = rest[i + 1];
+    if (!allowed.includes(flag) || flag in flags || value === undefined || value === '') return null;
+    flags[flag] = value;
+  }
+  return flags;
+};
 
 /** Where the plot helper scripts sit, relative to this artifact. */
 const scriptsDirFor = (here: string): string =>
@@ -393,6 +420,22 @@ export const run = async (
     const { opts } = contextFrom(here);
     const ports = await releaseHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(name));
     const result = act === 'release-hold' ? await releaseHoldAt(ports, sha) : await releaseHoldLiftAt(ports, sha);
+    write(`${JSON.stringify(result)}\n`);
+    return result.ok ? 0 : 1;
+  }
+
+  if (argv[0] === 'pr-hold' || argv[0] === 'pr-hold-lift') {
+    const [act, pr] = argv;
+    const flags = prHoldFlags(argv.slice(2), act === 'pr-hold' ? ['--reason', '--who'] : ['--who']);
+    if (!pr || !/^[1-9][0-9]*$/.test(pr) || flags === null) {
+      process.stderr.write(act === 'pr-hold'
+        ? 'usage: plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]\n'
+        : 'usage: plot-ask.mjs pr-hold-lift <pr> [--who <name>]\n');
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const ports = prHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
+    const result = act === 'pr-hold' ? await prHoldAt(ports, Number(pr), flags['--reason'] ?? '') : await prHoldLiftAt(ports, Number(pr));
     write(`${JSON.stringify(result)}\n`);
     return result.ok ? 0 : 1;
   }
