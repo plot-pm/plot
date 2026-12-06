@@ -106,7 +106,7 @@ None.
 
 ### Branch names
 
-- `bug/a-branch-name-truncates-at-phone-width` — `FoldedLabel` no longer wraps below `sm` (`TupleRow.tsx:302-303`). Failing first: an assertion added to the Delivery tab case in `the-board-fits-a-phone.browser.test.ts` that every `a[data-tuple-link="branch"]` and every branch link in Work items and Fleet is one line tall (height at most 28 px) and its `title` holds the full branch name.
+- `bug/a-branch-name-truncates-at-phone-width` — `FoldedLabel` no longer wraps below `sm` (`TupleRow.tsx:302-303`). Failing first: an assertion added to the Delivery tab case in `the-board-fits-a-phone.browser.test.ts` that every `a[data-tuple-link="branch"]` and every branch link in Work items and Fleet is one line tall (height at most 28 px) and its `title` holds the full branch name. → #3961
 
 ### Said once
 
