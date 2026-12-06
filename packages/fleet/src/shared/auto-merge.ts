@@ -22,6 +22,7 @@ import {
   prIndexFile,
   releaseHoldFile,
   releaseHoldPersonFile,
+  prHoldPersonFile,
   repairRecordFile,
   type MergerAppReader,
 } from '@plot-pm/domain/adapters';
@@ -248,7 +249,7 @@ const baseRepairReadings = async (
  */
 export const mergeTick = async (
   rows: readonly PrIndexRow[],
-  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge'> & {
+  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge' | 'prHold'> & {
     /** The reading kept for each non-default base among the rows, keyed by base name. */
     baseReadings?: ReadonlyMap<string, DefaultBranchReading | null>;
   },
@@ -265,7 +266,12 @@ export const mergeTick = async (
   const live = liveReviewRuns(repoRoot, pidAlive, readings.now, REVIEW_BOUND_MS);
   const { baseReadings, ...shared } = readings;
   const baseRepairMerges = await baseRepairReadings(rows, baseReadings, ports, readings.now);
-  const rowSteps = rows.map((row) => {
+  // A person's hold, read once per pass for every row whatever its base; a failed read holds.
+  const prHolds = await Promise.all(rows.map(async (row) => {
+    const read = await ports.prHold.read(row.number);
+    return read.ok ? read.value : ('unaskable' as const);
+  }));
+  const rowSteps = rows.map((row, i) => {
     const run = live?.find((e) => e.pr === row.number) ?? null;
     const step = slicePrNext({
       ...shared,
@@ -273,6 +279,7 @@ export const mergeTick = async (
       ...(baseRepairMerges.has(row.base ?? '') ? { baseRepairMerge: baseRepairMerges.get(row.base ?? '') } : {}),
       ...(repairMerge === undefined ? {} : { repairMerge }),
       row,
+      prHold: prHolds[i] ?? 'unaskable',
       reviewRun: run === null ? null : { head: run.head, pid: run.pid, startedAt: run.startedAt, live: true },
       reviewStarts: null,
     });
@@ -484,6 +491,8 @@ export const runAutoMergePass = async (
     requireReading: true,
     caller: 'fleetd',
     repair: repairRecordFile(home),
+    // A person's hold of one PR; fleetd reads it and never writes it.
+    prHold: prHoldPersonFile(home),
     // The composed client reads a `<workflow>/<job>` check's jobs; the script
     // reads none, so the repair exception would fold the red commit `unknown`.
     build: await buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, apiForReads(context)),

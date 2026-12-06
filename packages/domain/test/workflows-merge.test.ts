@@ -5,6 +5,10 @@ import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { PrReviewReading } from '../src/ports/host.js';
 import type { RepairRecord } from '../src/entities/repair-record.js';
 import type { RepairMergeReading } from '../src/rules/repair-pr.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -62,6 +66,7 @@ const readings = (over: Partial<MergeReadings> = {}): MergeReadings => ({
   review: review(),
   conversation: { prAuthor: 'author', rows: [] },
   caller: 'person',
+  prHold: { kind: 'absent' },
   ...over,
 });
 
@@ -511,6 +516,7 @@ describe('mergeAt — the workflow wired to its ports', () => {
       checksWaitMs: WAIT_MS2,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls };
   };
@@ -530,6 +536,74 @@ describe('mergeAt — the workflow wired to its ports', () => {
       expect(unread.calls).toEqual([]);
     }
     expect(asked).toEqual([]);
+  });
+
+  describe('the person hold', () => {
+    const store = (read: unknown, asked: number[] = []) =>
+      ({ read: async (n: number) => { asked.push(n); return read; }, write: async () => ({ ok: true, value: undefined }) }) as unknown as MergePorts['prHold'];
+    const hold = (n = 7) => ({
+      ok: true,
+      value: { kind: 'record', record: { v: 1, pr: n, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: 'waits on the demo' } },
+    });
+
+    it('refuses person-hold for caller person, names by, since and reason, and makes no pr-merge call', async () => {
+      const held = ports(prFixture());
+      const asked: number[] = [];
+      held.p.prHold = store(hold(), asked);
+      const review: string[] = [];
+      held.p.host.prReview = async () => { review.push('prReview'); throw new Error('review'); };
+      const out = await mergeAt(held.p, 7, HEAD2);
+      expect(out).toMatchObject({ merged: false, reason: 'person-hold' });
+      if (out.merged) return;
+      expect(out.detail).toContain('jwloka');
+      expect(out.detail).toContain('2026-12-06T21:53:00Z');
+      expect(out.detail).toContain('waits on the demo');
+      expect(out.detail).toContain('nothing was merged');
+      expect(asked).toEqual([7]);
+      expect(review).toEqual([]);
+      expect(held.calls.filter((c) => c[0] === 'pr-merge')).toEqual([]);
+    });
+
+    it('refuses a held PR into a sprint/* base as well', async () => {
+      const held = ports(prFixture({ base: 'sprint/x' }));
+      held.p.prHold = store(hold());
+      expect(await mergeAt(held.p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'person-hold' });
+      expect(held.calls.filter((c) => c[0] === 'pr-merge')).toEqual([]);
+    });
+
+    it('refuses an unattended caller as unattended, which wins over the hold, and makes no pr-merge call', async () => {
+      const held = ports(prFixture());
+      held.p.prHold = store(hold());
+      held.p.caller = 'unattended';
+      expect(await mergeAt(held.p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'unattended' });
+      expect(held.calls.filter((c) => c[0] === 'pr-merge')).toEqual([]);
+    });
+
+    it('refuses pr-hold-unreadable for a file that does not decode and for a failed read', async () => {
+      const bad = ports(prFixture());
+      bad.p.prHold = store({ ok: true, value: { kind: 'unreadable' } });
+      expect(await mergeAt(bad.p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'pr-hold-unreadable' });
+      const failedRead = ports(prFixture());
+      failedRead.p.prHold = store({ ok: false, why: 'failed' });
+      expect(await mergeAt(failedRead.p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'pr-hold-unreadable' });
+      expect([...bad.calls, ...failedRead.calls].filter((c) => c[0] === 'pr-merge')).toEqual([]);
+    });
+
+    it('merges where the file is missing or holds a lift', async () => {
+      const missing = ports(prFixture());
+      missing.p.prHold = store({ ok: true, value: { kind: 'absent' } });
+      expect(await mergeAt(missing.p, 7, HEAD2)).toMatchObject({ merged: true });
+      const lifted = ports(prFixture());
+      const lift = hold();
+      lifted.p.prHold = store({ ...lift, value: { ...lift.value, record: { ...lift.value.record, act: 'lift', reason: '' } } });
+      expect(await mergeAt(lifted.p, 7, HEAD2)).toMatchObject({ merged: true });
+    });
+
+    it('refuses a held draft as draft, and a held PR before its checks', () => {
+      const prHold = hold().value as MergeReadings['prHold'];
+      expect(refusalOf(readings({ prHold, pr: pr({ draft: true }) }))).toBe('draft');
+      expect(refusalOf(readings({ prHold, pr: pr({ checks: 'failing' }) }))).toBe('person-hold');
+    });
   });
 
   it('merges a PR into another base over an unread home, reading no store', async () => {
@@ -943,6 +1017,7 @@ describe('mergeAt — the repair PR on a red default branch', () => {
       checksWaitMs: WAIT,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls, asked, head };
   };
@@ -1113,6 +1188,7 @@ describe('mergeAt — the conversation read', () => {
       checksWaitMs: 3_600_000,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls, read };
   };
@@ -1308,6 +1384,7 @@ describe('mergeAt — the default-branch holds read the PR base', () => {
       now: () => NOW,
       caller: over.caller ?? 'person',
       ...(over.caller === 'fleetd' ? { requireReading: true } : {}),
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls, asked };
   };

@@ -626,6 +626,41 @@ describe('the merge arm', () => {
     expect(merging()).toEqual({ step: 'merge', head: HEAD });
   });
 
+  describe('the person hold', () => {
+    const holdOf = (act: 'hold' | 'lift'): SlicePrNextReadings['prHold'] => ({
+      kind: 'record',
+      record: { v: 1, pr: passed.number, act, at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: act === 'hold' ? 'waits on the demo' : '' },
+    });
+    const SPRINT = 'sprint/x';
+    const intoSprint = (over: Partial<SlicePrNextReadings> = {}) =>
+      merging({ row: { ...passed, base: SPRINT }, defaultBranchName: 'main', baseReading: null, ...over });
+
+    it('holds person-hold on the default-branch path and on another base', () => {
+      expect(merging({ row: { ...passed, base: 'main' }, defaultBranchName: 'main', prHold: holdOf('hold') }))
+        .toEqual({ step: 'hold', reason: 'person-hold' });
+      expect(intoSprint({ prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
+
+    it('merges the same row with a lift record and with no record', () => {
+      expect(merging({ prHold: holdOf('lift') })).toEqual({ step: 'merge', head: HEAD });
+      expect(merging({ prHold: { kind: 'absent' } })).toEqual({ step: 'merge', head: HEAD });
+      expect(intoSprint({ prHold: holdOf('lift') })).toEqual({ step: 'merge', head: HEAD });
+      expect(intoSprint({ prHold: { kind: 'absent' } })).toEqual({ step: 'merge', head: HEAD });
+    });
+
+    it('holds pr-hold-unreadable for a file that does not decode and for a failed read', () => {
+      expect(merging({ prHold: { kind: 'unreadable' } })).toEqual({ step: 'hold', reason: 'pr-hold-unreadable' });
+      expect(merging({ prHold: 'unaskable' })).toEqual({ step: 'hold', reason: 'pr-hold-unreadable' });
+      expect(intoSprint({ prHold: 'unaskable' })).toEqual({ step: 'hold', reason: 'pr-hold-unreadable' });
+    });
+
+    it('answers person-hold rather than a default-branch hold', () => {
+      const red = reading({ settled: { sha: TIP, state: 'red' }, head: 'red' });
+      expect(merging({ defaultBranch: red, prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+      expect(merging({ defaultBranch: null, prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
+  });
+
   it('answers none for a review not on the head, and for a row never asked', () => {
     expect(merging({ row: row({ plotReview: 'success', plotReviewSha: OLD }) })).toEqual({ step: 'review', head: HEAD });
     expect(merging({ row: row({ plotReview: 'failure', plotReviewSha: HEAD }) })).toMatchObject({ step: 'none' });
@@ -853,6 +888,12 @@ describe('the merge arm', () => {
     it('still holds conflicting after admission', () => {
       expect(into({ baseRepairMerge: baseRepairMerge(), row: { ...sprintRow, mergeable: 'conflicting' } })).toEqual({ step: 'hold', reason: 'conflicting' });
     });
+    it('does not admit the base\'s repair PR a person holds', () => {
+      const prHold: SlicePrNextReadings['prHold'] = {
+        kind: 'record', record: { v: 1, pr: sprintRow.number, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' },
+      };
+      expect(into({ baseRepairMerge: baseRepairMerge(), prHold })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
     it('admits nothing for a base reading that is not red', () => {
       expect(into({ baseReading: null, baseRepairMerge: baseRepairMerge() })).toEqual({ step: 'merge', head: HEAD });
     });
@@ -882,6 +923,13 @@ describe('the merge arm', () => {
 
     it('merges the PR the record names on a settled red', () => {
       expect(onRed()).toEqual({ step: 'merge', head: HEAD });
+    });
+
+    it('does not admit the repair PR a person holds', () => {
+      const prHold: SlicePrNextReadings['prHold'] = {
+        kind: 'record', record: { v: 1, pr: passed.number, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' },
+      };
+      expect(onRed({ prHold })).toEqual({ step: 'hold', reason: 'person-hold' });
     });
 
     it('holds default-branch-red for a PR the record does not name', () => {
