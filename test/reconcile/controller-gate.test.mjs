@@ -14,7 +14,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -1025,4 +1025,25 @@ test('controller gate: a quoted separator in a read does not split it, and a rea
   assert.equal(read.status, 0, `a quoted | is not a separator (stderr: ${read.stderr})`);
   const real = run(dir, 'true && bash skills/plot/scripts/plot-approve.sh x');
   assert.equal(real.status, 2, `an unquoted && still splits (stderr: ${real.stderr})`);
+});
+
+test('controller gate: a pinned merge of a held PR refuses from a linked worktree, and another PR passes', () => {
+  const dir = repo();
+  const desk = path.join(path.dirname(dir), 'desk');
+  execSync(`git worktree add -q ${JSON.stringify(desk)} -b desk`, { cwd: dir, stdio: 'pipe' });
+  // The record plot-ask.mjs pr-hold writes; its writer asks the host whether the PR is open, so this sandbox writes the file.
+  mkdirSync(path.join(dir, '.plot', 'state', 'pr-hold'), { recursive: true });
+  writeFileSync(
+    path.join(dir, '.plot', 'state', 'pr-hold', '3940.json'),
+    JSON.stringify({ v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: 'client review' }),
+  );
+  for (const command of ['gh pr merge 3940 --squash --match-head-commit deadbeef', 'bash skills/plot/scripts/plot-host.sh pr-merge 3940 --match-head deadbeef']) {
+    const held = run(desk, command);
+    assert.equal(held.status, 2, `must block ${command} (stderr: ${held.stderr})`);
+    assert.match(held.stderr, /person-hold/);
+    assert.match(held.stderr, /jwloka/);
+    assert.match(held.stderr, /pr-hold-lift 3940/);
+  }
+  const other = run(desk, 'gh pr merge 12 --squash --match-head-commit deadbeef');
+  assert.equal(other.status, 0, `another PR passes (stderr: ${other.stderr})`);
 });

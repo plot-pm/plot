@@ -7,6 +7,7 @@
  */
 import { isReadSegment, programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.js';
 import { blankSpans, readShell, type ShellCommand, type ShellWord } from './shell-reading.js';
+import type { PrPersonHold } from './pr-hold-person.js';
 
 /** The actions a controller owns. */
 export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift';
@@ -268,20 +269,20 @@ const unpinnedProgram = (words: readonly string[]): MergeProgram | null => {
 /** The merge program a simple command runs, pinned or not, or `null`. */
 const anyProgram = (words: readonly string[]): MergeProgram | null => mergeCall(words)?.program ?? null;
 
-/** Each merge program `pick` reads in a command: segment by segment, then through `readShell` where no segment answers. */
-const mergesBy = (command: string, pick: (words: readonly string[]) => MergeProgram | null): MergeProgram[] => {
+/** Each answer `pick` reads in a command: segment by segment, then through `readShell` where no segment answers. */
+const mergesBy = <T>(command: string, pick: (words: readonly string[]) => T | null): T[] => {
   const segments = withoutQuotes(withoutComments(command))
     .split(/&&|\|\||[;|\n]/)
     .map((segment) => segment.trim().split(/\s+/).filter((word) => word !== ''))
     .filter((words) => words.length > 0)
     .flatMap((words) => {
-      const program = pick(words);
-      return program === null ? [] : [program];
+      const answer = pick(words);
+      return answer === null ? [] : [answer];
     });
   if (segments.length > 0) return segments;
   return (readShell(command)?.commands ?? []).flatMap((simple) => {
-    const program = pick(simple.words.map((word) => word.value ?? word.raw));
-    return program === null ? [] : [program];
+    const answer = pick(simple.words.map((word) => word.value ?? word.raw));
+    return answer === null ? [] : [answer];
   });
 };
 
@@ -310,6 +311,49 @@ export const unpinnedMerges = (command: string): MergeProgram[] => mergesBy(comm
  * @returns each merge program a command runs, in order; empty when none.
  */
 export const mergeCalls = (command: string): MergeProgram[] => mergesBy(command, anyProgram);
+
+/** The flags of each merge program whose next word is their value. */
+const MERGE_VALUE_FLAGS: Record<MergeProgram, ReadonlySet<string>> = {
+  gh: new Set(['--match-head-commit', '-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email', '-R', '--repo']),
+  'plot-host': new Set(['--match-head']),
+};
+
+/** One merge a command runs, and the PR number it names; `pr` is `null` where its target is not a number or a `/pull/<n>` URL. */
+export interface MergeTarget {
+  readonly program: MergeProgram;
+  readonly pr: number | null;
+}
+
+/** The PR number a positional merge target names: a plain number, or the number of a `/pull/<n>` URL. */
+const targetNumber = (word: string): number | null => {
+  if (/^[1-9]\d{0,9}$/.test(word)) return Number(word);
+  const url = /\/pull\/([1-9]\d{0,9})(?:[/?#]|$)/.exec(word);
+  return url === null ? null : Number(url[1]);
+};
+
+/** The merge a simple command runs and the PR it names, or `null` where it runs no merge. */
+const mergeTarget = (words: readonly string[]): MergeTarget | null => {
+  const call = mergeCall(words);
+  if (call === null) return null;
+  const { program } = call;
+  const verb = program === 'gh' ? call.words.findIndex((w, i) => w === 'pr' && call.words[i + 1] === 'merge') + 1 : call.words.indexOf('pr-merge');
+  const rest = call.words.slice(verb + 1);
+  const positional = rest.find((word, i) => !word.startsWith('-') && !(i > 0 && MERGE_VALUE_FLAGS[program].has(rest[i - 1])));
+  return { program, pr: positional === undefined ? null : targetNumber(positional) };
+};
+
+/**
+ * The merges a command runs, pinned or not, each with the PR number it names.
+ * Commands are read exactly as {@link mergeCalls} reads them. The number is
+ * the first word after `gh pr merge` or `plot-host.sh pr-merge` that is not a
+ * flag and not the value of a flag that takes one; `--flag=value` is one
+ * word. A plain number and a URL ending `/pull/<n>` name a PR.
+ *
+ * @param command - the command line.
+ * @returns each merge in order; `pr` is `null` for a merge that names no
+ *   number (no argument, a branch name, a quoted or substituted word).
+ */
+export const mergeTargets = (command: string): MergeTarget[] => mergesBy(command, mergeTarget);
 
 /** Quotes a path for a shell, leaving a plain one bare. */
 const shellQuote = (value: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
@@ -496,6 +540,34 @@ export const unpinnedMergeRefusal = (scriptDir: string, program: MergeProgram): 
       : []),
     '',
   ].join('\n');
+
+
+/**
+ * The refusal for a merge of a PR that a person's hold holds.
+ *
+ * @param hold - the hold {@link prPersonHold} answered for the PR.
+ * @param scriptDir - the absolute directory holding the plot scripts.
+ * @returns the text for stderr, naming the PR, `by`, `since` and the reason.
+ */
+export const prHoldMergeRefusal = (hold: Extract<PrPersonHold, { holds: true }>, scriptDir: string): string =>
+  [
+    hold.word === 'person-hold'
+      ? `plot-controller-gate: refused person-hold — PR #${hold.pr} is held by ${hold.by} since ${hold.since}: ${hold.reason === '' ? '(no reason given)' : hold.reason}`
+      : `plot-controller-gate: refused pr-hold-unreadable — the hold file of PR #${hold.pr} exists and does not read.`,
+    '',
+    "  Only a person's lift ends the hold: the board's Lift button, or",
+    `      node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} pr-hold-lift ${hold.pr}`,
+    '',
+  ].join('\n');
+
+/**
+ * The refusal for a merge whose PR hold could not be read.
+ *
+ * @param pr - the PR the merge names.
+ * @returns the text for stderr.
+ */
+export const prHoldUnreadRefusal = (pr: number): string =>
+  `plot-controller-gate: refused — the hold of PR #${pr} could not be read, so the gate cannot tell whether a person holds it. A merge cannot be undone.`;
 
 
 /** What the controller gate's entry has read of git so far. */
