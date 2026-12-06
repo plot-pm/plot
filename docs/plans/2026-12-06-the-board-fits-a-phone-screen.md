@@ -116,7 +116,7 @@ None.
 
 ### Story lanes stack
 
-- `bug/story-lanes-stack-at-phone-width` — the Discovery tab's story lanes stack below 640 px (`StoriesTab.tsx:370-375`, inline `gridTemplateColumns` replaced by a `--story-lanes` property applied from `sm` up), and a card's status line 1 wraps (`Card.tsx:624`). Failing first: the Discovery case in `the-board-fits-a-phone.browser.test.ts` (no horizontal scroll, no element past its card, every story lane at least 300 px wide).
+- `bug/story-lanes-stack-at-phone-width` — the Discovery tab's story lanes stack below 640 px (`StoriesTab.tsx:370-375`, inline `gridTemplateColumns` replaced by a `--story-lanes` property applied from `sm` up), and a card's status line 1 wraps (`Card.tsx:624`). Failing first: the Discovery case in `the-board-fits-a-phone.browser.test.ts` (no horizontal scroll, no element past its card, every story lane at least 300 px wide). → #3965
 
 ## Notes
 
