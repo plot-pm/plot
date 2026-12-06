@@ -23,6 +23,7 @@ import {
   CALLER_ENV,
   deskFs,
   hostShell,
+  prHoldPersonFile,
   processExec,
   processesShell,
   refsGit,
@@ -30,6 +31,7 @@ import {
   refusedSlicesFile,
   runLogFile,
   sliceSpendFile,
+  stateHomeAtSync,
   transcriptFs,
   treesGit,
   type ShellContext,
@@ -84,6 +86,10 @@ import type { ShaRun } from '@plot-pm/domain/entities/build';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { RemoteHeadAnswer } from '@plot-pm/domain/ports/refs';
 import type { Reexec } from '@plot-pm/domain/ports/reexec';
+import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
+import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
+import type { StateHomeAnswer } from '@plot-pm/domain/rules/state-home';
+import { failed } from '@plot-pm/domain';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
 import { answer as promptAnswer, read as readAgentCharter } from './prompt.js';
@@ -246,7 +252,38 @@ export interface WorkerLoopPorts extends LoopWritePorts {
    *   transcript head, `null` where no transcript is readable.
    */
   readonly resumeHandleReadings: (worktree: string, handle: string) => Pick<ResumeHandleReadings, 'roleSessions' | 'head'>;
+  /**
+   * A person's hold record of each PR, read on the pass that reaches row 13.
+   * The loop reads it and never writes it.
+   */
+  readonly prHold: Pick<PrHoldPersonStore, 'read'>;
 }
+
+/**
+ * The PR hold store under a state home. An unread state home gives a store
+ * whose every read fails, so the loop counts the PR as held.
+ *
+ * @param answer - the state home resolver's answer for the checkout.
+ * @returns the store over `.plot/state/pr-hold/` under the home, or a failing store.
+ */
+export const prHoldOf = (answer: StateHomeAnswer): Pick<PrHoldPersonStore, 'read'> =>
+  'home' in answer ? prHoldPersonFile(answer.home) : { read: async () => failed() };
+
+/**
+ * Whether a person's hold holds the PR `pr`, for `markReadyDecision`.
+ *
+ * A failed read holds, as `pr-hold-unreadable` does: a wrong `pr-ready` lets
+ * the merge arm merge a held PR, and a missed one costs one pass. A missing
+ * record and a lift hold nothing.
+ *
+ * @param store - the PR hold store.
+ * @param pr - the PR's number.
+ * @returns `true` where the PR is held or its record could not be read.
+ */
+export const prHeldOf = async (store: Pick<PrHoldPersonStore, 'read'>, pr: number): Promise<boolean> => {
+  const reading = await store.read(pr);
+  return reading.ok ? prPersonHold(pr, reading.value).holds : true;
+};
 
 /**
  * Builds the real ports this loop runs against.
@@ -300,6 +337,9 @@ export const workerLoopPorts = async (
       roleSessions: roleSessions(worktree),
       head: transcriptHead(transcriptDir(worktree), handle),
     }),
+    // The loop runs in a linked worktree; the state home is the common git
+    // dir's checkout, so the loop and fleetd read one file.
+    prHold: prHoldOf(stateHomeAtSync(context.repoRoot)),
   };
 };
 
@@ -1000,6 +1040,7 @@ export const readPass = async (
     mergeable: null,
     prDraft: null,
     prHeadSha: undefined,
+    prHeld: false,
     lastPushSha: prompt.pushedSha,
     correctionText: '',
     // A HANDLE THE RULE REJECTS IS NOT CARRIED: a pass that ends before any
@@ -1153,7 +1194,7 @@ export const readPass = async (
   }
 
   if (config.checksWaitSeconds <= 0) {
-    return { ...base, pushed, prOpen, pr: prNumber, mergeable, prDraft, prHeadSha, checks: 'none', waitedSeconds };
+    return { ...base, pushed, prOpen, pr: prNumber, mergeable, prDraft, prHeadSha, prHeld: false, checks: 'none', waitedSeconds };
   }
 
   const pushedSha = prompt.pushedSha;
@@ -1171,6 +1212,8 @@ export const readPass = async (
 
   const checks = checksFromRuns({ pushedSha, run, tip, waitedSeconds, boundSeconds: config.checksWaitSeconds });
   const checksPassed = checks === 'settled' && runForPushedSha !== null ? runForPushedSha.conclusion === 'success' : null;
+  // ROW 13 alone consults the hold, so only a pass that reaches it reads the record.
+  const prHeld = checksPassed === true && prNumber !== null ? await prHeldOf(ports.prHold, prNumber) : false;
 
   return {
     ...base,
@@ -1180,6 +1223,7 @@ export const readPass = async (
     mergeable,
     prDraft,
     prHeadSha,
+    prHeld,
     lastPushSha: pushedSha,
     tip,
     checks,

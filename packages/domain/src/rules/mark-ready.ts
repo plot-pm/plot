@@ -18,6 +18,11 @@ export interface MarkReadyReadings {
   readonly headSha?: string;
   /** The last commit the agent pushed for this slice. */
   readonly lastPushSha: string;
+  /**
+   * Whether a person's hold holds the PR, or its hold record could not be
+   * read. A held PR is never marked ready.
+   */
+  readonly held: boolean;
 }
 
 /**
@@ -25,19 +30,20 @@ export interface MarkReadyReadings {
  * own readings.
  *
  * Answers `true` only where the worker state is `finished`, the PR is open,
- * the PR is a draft, and the PR's head names the agent's last push by
+ * the PR is a draft, no hold holds the PR, and the PR's head names the agent's last push by
  * {@link sameCommit}'s rule: both are hex of at least 7 characters, case is
  * ignored, and one is a prefix of the other, so a 12-character host head
  * matches a 40-character push. Every other worker state, a closed or
- * non-draft PR, a missing head, a non-hex or too-short head, and a head that
+ * non-draft PR, a held PR, a missing head, a non-hex or too-short head, and a head that
  * names another commit all answer `false`.
  *
- * @param readings - the worker state and the PR's draft flag, open state and head.
+ * @param readings - the worker state and the PR's draft flag, open state, hold and head.
  * @returns whether to mark the PR ready.
  */
 export const markReadyDecision = (readings: MarkReadyReadings): boolean =>
   readings.worker === 'finished' &&
   readings.prOpen &&
   readings.draft &&
+  !readings.held &&
   readings.headSha !== undefined &&
   sameCommit(readings.headSha, readings.lastPushSha);

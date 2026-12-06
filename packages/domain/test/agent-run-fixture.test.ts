@@ -64,6 +64,7 @@ const freeLoop: AgentLoopReadings = {
   pr: null,
   mergeable: null,
   prDraft: null,
+  prHeld: false,
   lastPushSha: '',
   correctionText: '',
   resumeId: '',
