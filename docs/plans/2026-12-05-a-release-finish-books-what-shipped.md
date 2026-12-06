@@ -64,7 +64,7 @@ Verified on `origin/main` at `e700e11e3` on 2026-12-05, and on this branch at `c
 
 ### Sprint arm reads the tag
 
-- `bug/a-sprint-plan-books-only-from-its-tag` — `releaseScope` applies `tagVerdict` to Delivered sprint plans, so a plan whose slices merged after the tag, or shipped in another version, is named and not booked <!-- tests: domain tests that fail before the fix: rules-release-scope.test.ts, a Delivered sprint plan with verdict slice-after-tag and one with outside are not owed by releaseOwed and are named with their reason; in-tag is owed; no-merge-subject and slice-foreign are owed with the unproven source; a missing reading and an unaskable reading are owed as today. workflows-release-finish.test.ts: a re-run of a closed sprint's version books nothing for a sprint plan delivered after the tag. release-unbooked.test.ts: releaseUnbooked and releaseFinish agree on the narrowed set. -->
+- `bug/a-sprint-plan-books-only-from-its-tag` — `releaseScope` applies `tagVerdict` to Delivered sprint plans, so a plan whose slices merged after the tag, or shipped in another version, is named and not booked <!-- tests: domain tests that fail before the fix: rules-release-scope.test.ts, a Delivered sprint plan with verdict slice-after-tag and one with outside are not owed by releaseOwed and are named with their reason; in-tag is owed; no-merge-subject and slice-foreign are owed with the unproven source; a missing reading and an unaskable reading are owed as today. workflows-release-finish.test.ts: a re-run of a closed sprint's version books nothing for a sprint plan delivered after the tag. release-unbooked.test.ts: releaseUnbooked and releaseFinish agree on the narrowed set. --> → #3948
 
 ### Finish tells the person
 
