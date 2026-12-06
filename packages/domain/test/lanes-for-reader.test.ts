@@ -168,9 +168,9 @@ describe('lanesForReader', () => {
       expect(actual.hiddenCount).toBe(4);
     });
 
-    it('counts nothing in all mode', () => {
+    it('hides nothing in all mode and still counts the unknown rows', () => {
       const actual = lanesForReader(stories, TICKETS, reader, 'all');
-      expect(actual).toMatchObject({ hiddenCount: 0, unknownCount: 0 });
+      expect(actual).toMatchObject({ hiddenCount: 0, unknownCount: 2 });
     });
   });
 

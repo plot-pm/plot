@@ -492,6 +492,8 @@ describe('the plans tab filters to my work', () => {
       // «Mine» is off: the control shows, disabled, with its reason as the title.
       await expect.poll(() => strictToggle.isDisabled()).toBe(true);
       expect(await strictToggle.getAttribute('title')).toBe(MINE_STRICT_MINE_OFF);
+      // The disabled control names the real count, the same one it reads once «Mine» is on.
+      expect(((await strictToggle.textContent()) ?? '').trim()).toBe('hide 2 unknown');
 
       await page.locator('[data-mine-toggle]').check();
       // `by-nobody` and `by-stranger` have no known owner; `by-colleague` is somebody else's.

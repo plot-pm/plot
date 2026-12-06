@@ -388,9 +388,9 @@ export const ticketsForReader = <T extends Pick<IssueRow, 'assignees'> & Partial
  * The board with only the plan cards that stay in view, how many cards the
  * effective mode hides, and how many cards have no known owner.
  *
- * `all` returns the board untouched and both counts `0`. `unknownCount`
+ * `all` returns the board untouched and `hiddenCount` `0`. `unknownCount`
  * counts every card answering `unknown`, before the filter, so it is the
- * same in `mine-and-unknown` and `mine`. Otherwise each column
+ * same in every mode, `all` included. Otherwise each column
  * keeps the cards {@link ownsLeniently} (`mine-and-unknown`) or
  * {@link isMineStrict} (`mine`) keeps for {@link ownedFromCard}; a card whose
  * assignee is empty or undeclared stays only under the lenient rule. Nothing
@@ -401,14 +401,16 @@ export const boardForReader = (
   reader: Reader,
   mode: MineMode,
 ): { board: Board; hiddenCount: number; unknownCount: number } => {
-  if (mode === 'all') return { board, hiddenCount: 0, unknownCount: 0 };
+  const unknownCount = board.columns.reduce(
+    (sum, column) => sum + column.cards.filter((card) => ownership(ownedFromCard(card), reader) === 'unknown').length,
+    0,
+  );
+  if (mode === 'all') return { board, hiddenCount: 0, unknownCount };
   const owns = mode === 'mine' ? isMineStrict : ownsLeniently;
   let hiddenCount = 0;
-  let unknownCount = 0;
   const columns = board.columns.map((column) => {
     const cards = column.cards.filter((card) => owns(ownedFromCard(card), reader));
     hiddenCount += column.cards.length - cards.length;
-    unknownCount += column.cards.filter((card) => ownership(ownedFromCard(card), reader) === 'unknown').length;
     return { ...column, cards };
   });
   return { board: { ...board, columns }, hiddenCount, unknownCount };

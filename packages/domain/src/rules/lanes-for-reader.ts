@@ -24,7 +24,7 @@ export interface OwnerFilteredLane<T> {
   readonly hiddenByOwner: boolean;
   /** How many of the lane's rows the ownership filter hid. */
   readonly hiddenCount: number;
-  /** How many of the lane's rows have no known owner, counted before the filter; `0` in `all` mode. */
+  /** How many of the lane's rows have no known owner, counted before the filter, in every mode. */
   readonly unknownCount: number;
 }
 
@@ -47,7 +47,7 @@ export interface LanesForReader<S, L extends string = string> {
   readonly tickets: OwnerFilteredTicketLanes | null;
   /** How many rows the filter hides, over every story and ticket lane. */
   readonly hiddenCount: number;
-  /** How many rows have no known owner, over every story and ticket lane; `0` in `all` mode. */
+  /** How many rows have no known owner, over every story and ticket lane, in every mode. */
   readonly unknownCount: number;
 }
 
@@ -74,10 +74,10 @@ const filterByReader = <T>(
   reader: Reader,
   mode: MineMode,
 ): OwnerFilteredLane<T> => {
-  if (mode === 'all') return { rows: [...rows], hiddenByOwner: false, hiddenCount: 0, unknownCount: 0 };
+  const unknownCount = rows.filter((row) => ownership(ownedOf(row), reader) === 'unknown').length;
+  if (mode === 'all') return { rows: [...rows], hiddenByOwner: false, hiddenCount: 0, unknownCount };
   const owns = mode === 'mine' ? isMineStrict : (row: OwnedRow, who: Reader) => ownership(row, who) !== 'theirs';
   const kept = rows.filter((row) => owns(ownedOf(row), reader));
-  const unknownCount = rows.filter((row) => ownership(ownedOf(row), reader) === 'unknown').length;
   return { rows: kept, hiddenByOwner: rows.length > 0 && kept.length === 0, hiddenCount: rows.length - kept.length, unknownCount };
 };
 
