@@ -71,7 +71,7 @@ describe('Mine on the Release delivery plan rows, release scope', () => {
       mine: { reader, mode: 'mine-and-unknown', visibleRows: [], visibleAgents: [], releasePlans: v.releaseMine },
       waitingOnMe: { on: false },
     });
-    expect(row.mineStrict?.unknownCount).toBe(1);
+    expect(row.mineStrict.unknownCount).toBe(1);
     expect(row.mine.hiddenCount).toBe(1);
   });
 

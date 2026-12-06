@@ -106,7 +106,7 @@ describe('chipReadings — a branch counts once for the Mine chip', () => {
     ] as ChipReadingsInput['agents'];
     const chips = chipRow(chipReadings(input([], { rows: branchRows, sprintFilteredRows: branchRows, agents, mode: 'mine' })));
     expect(chips.mine.hiddenCount).toBe(2);
-    expect(chips.mineStrict).toEqual({ label: 'show 2 unknown', pressed: true, unknownCount: 2 });
+    expect(chips.mineStrict).toEqual({ label: 'show 2 unknown', pressed: true, unknownCount: 2, disabled: null });
   });
 });
 

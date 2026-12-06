@@ -167,8 +167,8 @@ describe('plan cards reach the rule by their assignee', () => {
     expect(boardForReader(kanban, bare, 'mine-and-unknown').unknownCount).toBeGreaterThan(0);
   });
 
-  it('counts nothing in all mode', () => {
-    expect(boardForReader(kanban, reader, 'all')).toMatchObject({ hiddenCount: 0, unknownCount: 0 });
+  it('hides nothing in all mode and still counts the unknown cards', () => {
+    expect(boardForReader(kanban, reader, 'all')).toMatchObject({ hiddenCount: 0, unknownCount: 2 });
   });
 });
 

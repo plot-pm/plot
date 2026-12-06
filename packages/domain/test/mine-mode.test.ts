@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  MINE_STRICT_MINE_OFF,
+  MINE_STRICT_NO_UNKNOWN,
   mineCounts,
+  mineDisabledReason,
   mineHiddenCount,
   mineMode,
   mineStrictControl,
@@ -125,21 +128,34 @@ describe('mineHiddenCount', () => {
   });
 });
 
-describe('mineStrictControl shows only in a «Mine» mode with unknown rows', () => {
-  it('is null in all mode, whatever the unknown count', () => {
-    expect(mineStrictControl('all', 23)).toBeNull();
+describe('mineStrictControl always returns the control', () => {
+  const on = (mode: 'mine-and-unknown' | 'mine', unknownCount: number) => mineStrictControl({ reader, mineOnly: true, mode, unknownCount });
+
+  it('is a disabled control naming why in all mode', () => {
+    expect(mineStrictControl({ reader, mineOnly: false, mode: 'all', unknownCount: 23 })).toEqual({
+      label: 'hide 23 unknown',
+      pressed: false,
+      unknownCount: 23,
+      disabled: MINE_STRICT_MINE_OFF,
+    });
   });
 
-  it('is null with no unknown row, in either «Mine» mode', () => {
-    expect(mineStrictControl('mine-and-unknown', 0)).toBeNull();
-    expect(mineStrictControl('mine', 0)).toBeNull();
+  it('is a disabled control naming why with no unknown row', () => {
+    expect(on('mine-and-unknown', 0)).toEqual({ label: 'hide 0 unknown', pressed: false, unknownCount: 0, disabled: MINE_STRICT_NO_UNKNOWN });
+    expect(on('mine', 0)).toEqual({ label: 'show 0 unknown', pressed: true, unknownCount: 0, disabled: MINE_STRICT_NO_UNKNOWN });
+  });
+
+  it('names the missing login before Mine is off', () => {
+    const emailOnly: Reader = { gitEmail: 'jan@example.com' };
+    expect(mineStrictControl({ reader: emailOnly, mineOnly: false, mode: 'all', unknownCount: 0 }).disabled).toBe(mineDisabledReason(emailOnly));
+    expect(mineStrictControl({ reader: {}, mineOnly: true, mode: 'all', unknownCount: 4 }).disabled).toBe(mineDisabledReason({}));
   });
 
   it('offers to hide the unknown rows in mine-and-unknown', () => {
-    expect(mineStrictControl('mine-and-unknown', 23)).toEqual({ label: 'hide 23 unknown', pressed: false, unknownCount: 23 });
+    expect(on('mine-and-unknown', 23)).toEqual({ label: 'hide 23 unknown', pressed: false, unknownCount: 23, disabled: null });
   });
 
   it('offers to show the unknown rows in mine', () => {
-    expect(mineStrictControl('mine', 23)).toEqual({ label: 'show 23 unknown', pressed: true, unknownCount: 23 });
+    expect(on('mine', 23)).toEqual({ label: 'show 23 unknown', pressed: true, unknownCount: 23, disabled: null });
   });
 });

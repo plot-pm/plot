@@ -97,6 +97,10 @@ describe('the discovery tab filters to my work', () => {
       const shown = await text(page);
       for (const t of ['My story', 'Their story', 'Nobodys story']) expect(shown).toContain(t);
       for (const t of ['My ticket', 'Their ticket', 'Nobodys ticket']) expect(shown).toContain(t);
+      // The disabled control names the real count while «Mine» is off.
+      const strict = page.locator('[data-mine-strict-toggle]');
+      await expect.poll(async () => ((await strict.textContent()) ?? '').trim()).toBe('hide 2 unknown');
+      expect(await strict.isDisabled()).toBe(true);
     } finally {
       await page.close();
     }
