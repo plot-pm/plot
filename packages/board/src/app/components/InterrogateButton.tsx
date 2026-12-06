@@ -4,6 +4,7 @@ import type { Card, DispatchInfo } from '../../contract/schema.js';
 import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
 import { useReasonTooltip } from './ui/reason-tooltip.js';
 import { ActionMessage } from './ui/action-message.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Interrogate* — sends a Draft plan to `/plot-panel`, beside *Approve*.
@@ -45,7 +46,7 @@ interface StatusBody {
 }
 
 const readStatus = async (slug: string): Promise<StatusBody> => {
-  const res = await fetch(`/api/interrogate/${encodeURIComponent(slug)}`, {
+  const res = await fetch(boardUrl(`/api/interrogate/${encodeURIComponent(slug)}`), {
     signal: AbortSignal.timeout(ACTION_TIMEOUT_MS),
   });
   return (await res.json()) as StatusBody;
@@ -130,7 +131,7 @@ export const InterrogateButton = ({ card, interrogate, pulse = 0, onActing }: In
   const run = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetch('/api/interrogate', {
+      const res = await fetch(boardUrl('/api/interrogate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug: card.slug }),

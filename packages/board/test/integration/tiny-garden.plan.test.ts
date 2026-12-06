@@ -41,7 +41,11 @@ describe('tiny-garden: plan viewer (built artifact renders /plan/<file>)', () =>
     // than the docs tree. This assertion read the raw path until 2026-08-29,
     // when the rewrite landed (d23c03a0) and turned it into an assertion that
     // the bug was still there.
-    expect(body).toContain('href="/story/raised-beds"');
+    //
+    // RELATIVE TO THE PAGE since the board can be served under a path it does
+    // not know: `../story/raised-beds` from `/plan/<file>` is `/story/raised-beds`.
+    expect(body).toContain('href="../story/raised-beds"');
+    expect(new URL('../story/raised-beds', `http://localhost${PLAN}`).pathname).toBe('/story/raised-beds');
     expect(body).not.toContain('../stories/raised-beds/STORY-raised-beds.md');
     expect(body).toMatch(/<pre>[\s\S]*20 minutes[\s\S]*<\/pre>/);
   });
@@ -50,8 +54,8 @@ describe('tiny-garden: plan viewer (built artifact renders /plan/<file>)', () =>
     const { body } = await fetchRaw(server.port, PLAN);
     // The titlebar element (not just the CSS rule, which is always present).
     expect(body).toContain('<header class="plan-titlebar">');
-    // A working link back to the board root.
-    expect(body).toMatch(/<a[^>]*class="plan-back"[^>]*href="\/"/);
+    // A working link back to the board root, one level up from `/plan/<file>`.
+    expect(body).toMatch(/<a[^>]*class="plan-back"[^>]*href="\.\.\/"/);
     expect(body).toContain('Board');
   });
 
@@ -63,6 +67,9 @@ describe('tiny-garden: plan viewer (built artifact renders /plan/<file>)', () =>
     expect(body).not.toContain('class="plan-back"');
     // …but still renders the plan itself.
     expect(body).toContain('<h1>Plant heirloom tomatoes</h1>');
+    // The modal shows this copy as a `srcdoc`, which resolves against the board
+    // page, so its links start at the board page.
+    expect(body).toContain('href="./story/raised-beds"');
   });
 
   it('strips YAML front matter before rendering', async () => {

@@ -5,6 +5,7 @@ import { AgentPanelFacts } from './AgentPanelFacts.js';
 import { ContinueWithAnAnswer } from './ContinueWithAnAnswer.js';
 import { RestartTheWorker } from './RestartTheWorker.js';
 import { logMissWord, restartOffered } from '@plot-pm/domain';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * How often an open panel re-fetches, in ms.
@@ -139,7 +140,7 @@ export function WorkerLogModal({
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      fetcher(`/api/worker-log?branch=${encodeURIComponent(branch)}`)
+      fetcher(boardUrl(`/api/worker-log?branch=${encodeURIComponent(branch)}`))
         .then(async (res) => {
           // A 404 carries a real answer (`no-worktree`) rather than an HTTP
           // failure, so it is parsed like any other reply. Only a body that is
@@ -188,7 +189,7 @@ export function WorkerLogModal({
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      fetcher(`/api/agent-panel?branch=${encodeURIComponent(branch)}`)
+      fetcher(boardUrl(`/api/agent-panel?branch=${encodeURIComponent(branch)}`))
         .then(async (res) => {
           const body = (await res.json()) as AgentPanel | { error: string };
           if (cancelled || 'error' in body) return;

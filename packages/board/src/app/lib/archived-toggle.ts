@@ -1,3 +1,5 @@
+import { boardUrl } from './board-path.js';
+
 /** The one query parameter the Discovery tab's *Show archived* toggle keeps. */
 export const ARCHIVED_PARAM = 'archived';
 
@@ -31,4 +33,4 @@ export const withArchived = (href: string, on: boolean): URL => {
  * @param search - a `location.search` value.
  * @returns the path and query of the board fetch.
  */
-export const boardPath = (search: string): string => `/api/board${archivedOn(search) ? `?${ARCHIVED_PARAM}=1` : ''}`;
+export const boardPath = (search: string): string => boardUrl(`/api/board${archivedOn(search) ? `?${ARCHIVED_PARAM}=1` : ''}`);

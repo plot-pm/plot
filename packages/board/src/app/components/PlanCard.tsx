@@ -9,6 +9,7 @@ import { ApproveButton } from './ApproveButton.js';
 import { InterrogateButton } from './InterrogateButton.js';
 import { DeliverButton } from './DeliverButton.js';
 import { SupersedeButton } from './SupersedeButton.js';
+import { boardUrl } from '../lib/board-path.js';
 
 type Card = PlanCardData;
 
@@ -185,7 +186,7 @@ export function PlanCard({
         className={`flex flex-col gap-1.5 rounded-xl border border-l-4 border-(--card-border) bg-(--card-surface) p-4 shadow-(--card-shadow) ${PHASE_ACCENT[accent] ?? PHASE_ACCENT.neutral}`}
       >
         <a
-          href={planRoute(card.path)}
+          href={boardUrl(planRoute(card.path))}
           data-card-title
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

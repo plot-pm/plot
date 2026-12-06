@@ -3,6 +3,7 @@ import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
 import type { TicketLaneRow } from '../../contract/schema.js';
 import { fetchDoc } from '../lib/bounded-fetch.js';
 import { ticketAction, ticketLinkFor, ticketSections, type TicketControls } from './TicketItemCard.js';
+import { boardUrl } from '../lib/board-path.js';
 
 export interface TicketModalProps extends TicketControls {
   ticket: TicketLaneRow;
@@ -46,7 +47,7 @@ export const TicketModal = ({ ticket, onClose, ...controls }: TicketModalProps) 
   useEffect(() => {
     let cancelled = false;
     setIssue({ kind: 'loading' });
-    fetchDoc(`/api/issue/${encodeURIComponent(ticket.id)}`)
+    fetchDoc(boardUrl(`/api/issue/${encodeURIComponent(ticket.id)}`))
       .then(async (res) => {
         const answer = await res.json() as { ok?: boolean; body?: string; error?: string };
         if (!res.ok || answer.ok !== true) throw new Error(answer.error ?? `HTTP ${res.status}`);
@@ -134,7 +135,7 @@ export const TicketModal = ({ ticket, onClose, ...controls }: TicketModalProps) 
                       ) : (
                         <a
                           key={refKey(ref)}
-                          href={link.href}
+                          href={boardUrl(link.href)}
                           {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
                           onClick={(e) => {
                             if (link.onOpen === undefined || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -169,7 +170,7 @@ export const TicketModal = ({ ticket, onClose, ...controls }: TicketModalProps) 
               </span>
             ))}
             <a
-              href={ticket.url}
+              href={boardUrl(ticket.url)}
               target="_blank"
               rel="noopener noreferrer"
               data-ticket-host-link

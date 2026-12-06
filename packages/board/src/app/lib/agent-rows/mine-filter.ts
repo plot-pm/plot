@@ -1,5 +1,6 @@
 import { isMineStrict, mineOwnership, ownedTicket, ownership, readerIsKnown, type MineMode, type OwnedRow, type Ownership, type Reader } from '@plot-pm/domain';
 import { type AgentEntry, type AgentRow, type Board, type Card, type DraftPlan, type IssueRow, type TicketSourceShape } from '../../../contract/schema.js';
+import { boardScoped } from '../board-path.js';
 
 /**
  * The lenient «Mine» match: true for `mine` and for `unknown`, false only
@@ -73,7 +74,7 @@ export const MINE_ONLY_BY_DEFAULT = false;
  */
 export const readMineOnly = (storage?: Pick<Storage, 'getItem'>): boolean => {
   try {
-    const raw = (storage ?? globalThis.localStorage)?.getItem(MINE_KEY) ?? null;
+    const raw = (storage ?? globalThis.localStorage)?.getItem(boardScoped(MINE_KEY)) ?? null;
     if (raw === null) return MINE_ONLY_BY_DEFAULT;
     return raw === '1';
   } catch {
@@ -84,7 +85,7 @@ export const readMineOnly = (storage?: Pick<Storage, 'getItem'>): boolean => {
 /** Persist the preference. Silent on failure — see {@link readMineOnly}. */
 export const writeMineOnly = (on: boolean, storage?: Pick<Storage, 'setItem'>): void => {
   try {
-    (storage ?? globalThis.localStorage)?.setItem(MINE_KEY, on ? '1' : '0');
+    (storage ?? globalThis.localStorage)?.setItem(boardScoped(MINE_KEY), on ? '1' : '0');
   } catch {
     // A reader who cannot persist still gets a working checkbox this session.
   }
@@ -103,7 +104,7 @@ export const writeMineOnly = (on: boolean, storage?: Pick<Storage, 'setItem'>): 
  */
 export const readMineStrict = (storage?: Pick<Storage, 'getItem'>): string | undefined => {
   try {
-    return (storage ?? globalThis.localStorage)?.getItem(MINE_STRICT_KEY) ?? undefined;
+    return (storage ?? globalThis.localStorage)?.getItem(boardScoped(MINE_STRICT_KEY)) ?? undefined;
   } catch {
     return undefined;
   }
@@ -112,7 +113,7 @@ export const readMineStrict = (storage?: Pick<Storage, 'getItem'>): string | und
 /** Persist the strict-mode preference. Silent on failure — see {@link readMineStrict}. */
 export const writeMineStrict = (on: boolean, storage?: Pick<Storage, 'setItem'>): void => {
   try {
-    (storage ?? globalThis.localStorage)?.setItem(MINE_STRICT_KEY, on ? '1' : '0');
+    (storage ?? globalThis.localStorage)?.setItem(boardScoped(MINE_STRICT_KEY), on ? '1' : '0');
   } catch {
     // A reader who cannot persist still gets a working checkbox this session.
   }

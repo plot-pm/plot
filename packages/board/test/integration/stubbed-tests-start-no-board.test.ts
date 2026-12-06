@@ -578,7 +578,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // 103 → 104 on 2026-12-02: `test/unit/a-card-names-its-planning-repository.test.ts`, which imports the catalogue's `card` builder
 // (`drivesAPage` counts it) to prove a clone plan's card names its repository, an own plan's card names none, and facts without the
 // field render. It renders static markup and starts no board.
-const EXPECTED_FILES = 104;
+// 104 → 105 on 2026-12-06: `the-board-serves-under-a-path.browser.test.ts`, for a board behind a proxy that strips its path. It
+// starts a real board for the event stream and the server's plan page under the path, and two mock boards behind one origin.
+const EXPECTED_FILES = 105;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -990,7 +992,8 @@ const EXPECTED_FILES = 104;
 // 767 → 770 on 2026-12-02: the three `it(` in the new `test/unit/a-card-names-its-planning-repository.test.ts` (103 → 104 files): a clone plan's card shows the clone's `owner/repo`, an own plan's card shows none, and facts with no `planningRepo` render without throwing. Added, not moved.
 // 770 → 771 on 2026-12-05: one `it(` added to `mine-filter.browser.test.ts`: with Mine on, the Release delivery section hides the plan row another person owns and keeps the reader's own, and Mine off shows both again. Added, not moved.
 // 771 → 772 on 2026-12-06: `discovery-mine-filter.browser.test.ts` splits its Mine-checked test in two: with Mine on and no strict key, Discovery hides the unassigned ticket and story and the control reads «show 2 unknown»; one press of «show N unknown» shows them again. One rewritten, one added.
-const EXPECTED_TESTS = 772;
+// 772 → 778 on 2026-12-06: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (104 → 105 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
+const EXPECTED_TESTS = 778;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
@@ -1047,5 +1050,10 @@ const EXPECTED_TESTS = 772;
  * POST that runs a real script, `dead-fetch` needs a real socket to abandon, and
  * `tiny-garden` asserts the page the SERVER assembles, where the board is the
  * thing under test rather than the thing serving the test.
+ *
+ * 5 → 6 on 2026-12-06: `the-board-serves-under-a-path`, by the server's own page
+ * assembly arm — a plan page under a path, opened in a popup, and its `plan-back`
+ * link — and the write arm, a POST past the same-origin check under the path. It
+ * also reads `/api/events` through the proxy, which the mock does not serve.
  */
-const EXPECTED_EXCEPTIONS = 5;
+const EXPECTED_EXCEPTIONS = 6;

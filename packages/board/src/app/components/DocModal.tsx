@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { fetchDoc } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 
 export interface DocModalProps {
   /** The static chrome label — "Plan" or "Story", never the document's title. */
@@ -7,7 +8,7 @@ export interface DocModalProps {
   /** Accessible name for the dialog, e.g. `Plan: Fix the leaky hose`. */
   ariaLabel: string;
   /** The viewer route: `/plan/<file>` or `/story/<slug>`. */
-  href: string;
+  route: string;
   /** `title` on the embedded iframe — how a test names the frame. */
   frameTitle: string;
   /**
@@ -37,15 +38,15 @@ export interface DocModalProps {
 export function DocModal({
   label,
   ariaLabel,
-  href,
+  route,
   frameTitle,
   onShowInBoard,
   onClose,
   children,
 }: DocModalProps) {
   // The embedded view drops the back-to-board titlebar (that navigation only
-  // makes sense on the full page). "Open in new tab" uses the plain href.
-  const embedSrc = `${href}?embed=1`;
+  // makes sense on the full page). "Open in new tab" uses the plain route.
+  const embedSrc = `${boardUrl(route)}?embed=1`;
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,7 +121,7 @@ export function DocModal({
             </button>
           )}
           <a
-            href={href}
+            href={boardUrl(route)}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"

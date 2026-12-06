@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 import { parallelAgentsCapText, workingCounts } from '@plot-pm/domain';
 import type { Fleet, RegistryInfo, Supervisor } from '../../contract/schema.js';
 import type { NotWorkingEntry } from '../lib/agent-rows/working-agents.js';
@@ -33,9 +34,6 @@ import type { NotWorkingEntry } from '../lib/agent-rows/working-agents.js';
  * a running worker, whose home is the agent panel.
  */
 
-/** The one endpoint both controls write through. */
-const ENDPOINT = '/api/fleet-controls';
-
 /** The floor the stepper refuses to cross, matching the server's own clamp. */
 export const MIN_PARALLEL_AGENTS = 1;
 
@@ -49,7 +47,8 @@ async function postControls(
   patch: Partial<Fleet['fleetControls']>,
 ): Promise<Fleet['fleetControls'] | null> {
   try {
-    const res = await fetch(ENDPOINT, {
+    // The one endpoint both controls write through.
+    const res = await fetch(boardUrl('/api/fleet-controls'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),

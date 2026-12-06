@@ -416,6 +416,12 @@ describe('the arms have a population in the real suite', () => {
       // temp repo and `plot-dispatch.sh` is never configured, so nothing is
       // pushed — the entitlement is about the transport, not the blast radius.
       //
+      // the-board-serves-under-a-path.browser.test.ts joined it on 2026-12-06. It
+      // POSTs `/api/fleet-controls` through a proxy that strips the board's path
+      // and intercepts nothing: the subject is that a write under a path passes
+      // the same-origin check, which only the real handler decides. Its body is
+      // refused as not an object, so nothing is written.
+      //
       // THE LIST STAYS EXACT. It is `toEqual` because an arm that quietly
       // widened is the failure this mechanism exists to prevent, so a new
       // holder is added deliberately with its reason, never absorbed by a
@@ -430,6 +436,7 @@ describe('the arms have a population in the real suite', () => {
       expect(holders.sort()).toEqual([
         'approve.browser.test.ts',
         'serves-while-it-dispatches.test.ts',
+        'the-board-serves-under-a-path.browser.test.ts',
       ]);
     });
 
@@ -467,9 +474,12 @@ describe('the arms have a population in the real suite', () => {
       ]);
     });
 
-    it("finds exactly the one file that asserts the server's page assembly", () => {
+    it("finds exactly the two files that assert the server's page assembly", () => {
       // ONE, which is what "the signal separates" means for this arm. It was two
       // when the arm was `a rendered document`; `serveDoc` retired the other.
+      // Two again on 2026-12-06: the-board-serves-under-a-path opens the plan page
+      // under a path in a popup and reads its `plan-back` link, which the server
+      // writes relative to the path it cannot see.
       const holders = fs
         .readdirSync(INTEGRATION)
         .filter((f) => f.endsWith('.test.ts'))
@@ -477,7 +487,7 @@ describe('the arms have a population in the real suite', () => {
           entitlementsHeld(sourceOf(f)).includes(
             "the server's own page assembly — a popup opened AND its page shell read",
           ));
-      expect(holders.sort()).toEqual(['tiny-garden.browser.test.ts']);
+      expect(holders.sort()).toEqual(['the-board-serves-under-a-path.browser.test.ts', 'tiny-garden.browser.test.ts']);
     });
   });
 

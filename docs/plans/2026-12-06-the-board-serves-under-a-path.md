@@ -13,7 +13,7 @@
 ## Changelog
 
 - The board works behind a reverse proxy that mounts it under a path and strips that path, such as `tailscale serve --set-path /plot http://localhost:7777`. The page takes its base from its own address, so its API calls, its live event stream, the plan, story and design pages and the links between them stay under the path, and `/plot` opens as `/plot/`. A board at `/` requests and links the same addresses as before.
-- Two boards behind one origin keep separate live streams, separate stored view settings (folded rows, Mine) and separate passkeys on a device.
+- Two boards behind one origin keep separate live streams and separate stored view settings (folded rows, Mine), and register their passkeys under separate user handles.
 
 <!-- Board impact: the client builds every board address through one function, `boardUrl`; the server's plan, story and design pages link relative to where they are shown. No route, contract, plan format, template, helper script or docs/plans layout changes. Docs: skills/plot-board/SKILL.md › Remote access. -->
 
@@ -34,11 +34,11 @@ Verified on `origin/main` at `5cbec3543` on 2026-12-06:
 
 ### Approach
 
-- **The page reads its base from its own address.** `boardBaseOf(pathname)` (`packages/board/src/app/lib/board-path.ts`) is the page's path with a trailing `index.html` removed and a `/` appended where it is missing: `/` and `/index.html` give `/`; `/plot`, `/plot/` and `/plot/index.html` give `/plot/`. The board serves its page only at `/` and `/index.html` of its own namespace, so the page's path names its base. The base is read at call time, never stored, and reads `/` where there is no `location`.
+- **The page reads its base from its own address.** `boardBaseOf(pathname)` (`packages/board/src/app/lib/board-path.ts`) is the page's path with a trailing `index.html` removed and a `/` appended where it is missing: `/` and `/index.html` give `/`; `/plot`, `/plot/` and `/plot/index.html` give `/plot/`. The board serves its page only at `/` and `/index.html` of its own namespace, so the page's path names its base. The base is read at call time, never stored, and reads `/` where there is no `location`. **It is always a path on the page's own origin:** leading slashes collapse to one, because the server also answers `//evil.example/` with the page (`new URL(req.url, base)` reads that as a host), and a base of `//evil.example/` would send the page's reads, writes and passkey challenges to that host.
 - **Every address the page uses goes through `boardUrl`.** `boardUrl(x)` puts the base in front of a root-relative `x` (`/api/board` → `/plot/api/board`) and returns any other value unchanged: an `https:` URL, a `//` URL, a `#` jump, an empty string. At `/` it returns its input, so a board at the root requests and links exactly what it did. **Routes stay data:** `planRoute` and `planRouteOfDocLink` keep returning `/plan/<file>`, and the conversion happens where a route becomes a request (`fetch`, `EventSource`, `location.assign`) or an anchor's `href`.
 - **The address is canonical.** A page opened at `/plot` rewrites its address to `/plot/` with `history.replaceState` before the first render. Addresses the browser resolves against the page then land under the prefix: the plan in the modal, which is a `srcdoc` and resolves against the board page, and later #3939's manifest link and service worker scope.
 - **The server's documents link relative to where they are shown.** The full plan, story and design page links back with one `../` per path segment below its route prefix (`/plan/x.md` → `../`; a design page typed as `/design/<story>/<doc>`, which renders today, → `../../`), and writes document links as that root plus the route. The embedded copy (`?embed=1`) is shown in the board page's `srcdoc`, so its links start `./`. At `/` both resolve to the addresses of today.
-- **Names the origin shares carry the base.** The Web Lock and `BroadcastChannel` of the shared stream, the `localStorage` keys and the passkey's user handle are `<name>` at `/` and `<name>:<base>` under a path (`boardScoped`). Two boards behind one origin keep their own stream, settings and passkey, and a board at `/` keeps the settings and passkey it holds.
+- **Names the origin shares carry the base.** The Web Lock and `BroadcastChannel` of the shared stream, the `localStorage` keys and the passkey's user handle are `<name>` at `/` and `<name>:<base>` under a path (`boardScoped`); the passkey's user handle is the SHA-256 of `plot-board:<base>` under a path (`passkeyUserHandleAt`), because WebAuthn caps a user handle at 64 bytes. Two boards behind one origin keep their own stream, settings and passkey, and a board at `/` keeps the settings and passkey it holds.
 - **The server learns nothing.** No flag, no Plot Config key, no request header: the proxy strips the prefix. Rejected:
   - *An environment variable* (`PLOT_BOARD_BASE=/plot`) would also serve a proxy that forwards the prefix, at the cost of a second setting per board that must match the proxy's.
   - *A Plot Config key* would put a machine's mount into the repository, which every clone shares.
@@ -51,8 +51,8 @@ Verified on `origin/main` at `5cbec3543` on 2026-12-06:
 
 ### Open Questions
 
-- [x] `[decision-how-the-base-reaches-the-board]` Does the board learn its prefix from a flag, a config key, a proxy header, or the page's own address? **Answer:** the page's own address, and the proxy strips the prefix. **Reason:** it needs no setting per board and fits `tailscale serve` as it is. Decided by homebot on 2026-12-06 inside the operator's go to implement path serving.
-- [ ] `[question-two-boards-one-passkey-name]` Under a path the passkey's user handle is `plot-board:<base>`, but its `name` and `displayName` stay `plot` and `Plot board`, so a device that keeps two boards' passkeys for one host lists both under the same name. The switcher's plan decides whether they carry the board's name.
+- [x] `[decision-how-the-base-reaches-the-board]` Does the board learn its prefix from a flag, a config key, a proxy header, or the page's own address? **Answer:** the page's own address, and the proxy strips the prefix. **Reason:** it needs no setting per board and fits `tailscale serve` as it is. Decided on 2026-12-06 within the operator's go to implement path serving.
+- [ ] `[question-two-boards-one-passkey-name]` Under a path the passkey's user handle is derived from the base, but its `name` and `displayName` stay `plot` and `Plot board`, so a device that keeps two boards' passkeys for one host lists both under the same name. The switcher's plan decides whether they carry the board's name.
 
 ## Slices
 
@@ -62,6 +62,6 @@ Verified on `origin/main` at `5cbec3543` on 2026-12-06:
 
 ## Notes
 
-- 2026-12-06: written on the operator's go to implement path serving and open a PR (Heads-Up ask 871). One PR carries the plan and the code (`Review: pr`, `Impl: same branch`); the plan is approved by that PR's review. The Type (`feature`) was set by the author.
+- 2026-12-06: written on the operator's go to implement path serving and open a PR. One PR carries the plan and the code (`Review: pr`, `Impl: same branch`); the plan is approved by that PR's review. The Type (`feature`) was set by the author.
 - Deliverable search (`plot-deliverable-search.sh`) for `boardUrl`, `boardBase`, `base path` and `path prefix`: no candidate.
 - `tailscale serve` was read in its source, not run: this plan changes no proxy on any machine.

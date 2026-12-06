@@ -1,4 +1,5 @@
 import { DELIVERY_LAYOUT } from '@plot-pm/domain';
+import { boardScoped } from '../board-path.js';
 
 /** A section or a group of `DELIVERY_LAYOUT`: the keys a collapse toggle holds. */
 export type CollapseKey = string;
@@ -58,7 +59,7 @@ const DEFAULTS_KEY = 'plot-board:agents:collapsed-defaults';
 const withNewDefaults = (kept: Set<CollapseKey>, storage: Partial<Pick<Storage, 'getItem' | 'setItem'>> | undefined): Set<CollapseKey> => {
   let applied: string[] = [];
   try {
-    const raw = storage?.getItem?.(DEFAULTS_KEY) ?? null;
+    const raw = storage?.getItem?.(boardScoped(DEFAULTS_KEY)) ?? null;
     const parsed: unknown = raw === null ? [] : JSON.parse(raw);
     if (Array.isArray(parsed)) applied = parsed.filter((k): k is string => typeof k === 'string');
   } catch {
@@ -74,7 +75,7 @@ const withNewDefaults = (kept: Set<CollapseKey>, storage: Partial<Pick<Storage, 
 /** Records every default key as applied. Silent on failure, as `writeCollapsed` is. */
 const recordDefaults = (storage: Partial<Pick<Storage, 'setItem'>> | undefined): void => {
   try {
-    storage?.setItem?.(DEFAULTS_KEY, JSON.stringify(COLLAPSED_BY_DEFAULT));
+    storage?.setItem?.(boardScoped(DEFAULTS_KEY), JSON.stringify(COLLAPSED_BY_DEFAULT));
   } catch {
     // The defaults are added again on the next read, which folds nothing the reader opened since.
   }
@@ -102,7 +103,7 @@ export function readCollapsed(storage?: Partial<Pick<Storage, 'getItem' | 'setIt
   let raw: string | null = null;
   try {
     store = storage ?? globalThis.localStorage;
-    raw = store?.getItem?.(COLLAPSE_KEY) ?? null;
+    raw = store?.getItem?.(boardScoped(COLLAPSE_KEY)) ?? null;
   } catch {
     return fallback;
   }
@@ -136,7 +137,7 @@ export function writeCollapsed(
   storage?: Pick<Storage, 'setItem'>,
 ): void {
   try {
-    (storage ?? globalThis.localStorage)?.setItem(COLLAPSE_KEY, JSON.stringify([...collapsed]));
+    (storage ?? globalThis.localStorage)?.setItem(boardScoped(COLLAPSE_KEY), JSON.stringify([...collapsed]));
   } catch {
     // A reader who cannot persist still gets a working toggle for this session.
   }
