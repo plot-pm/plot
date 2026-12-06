@@ -111,7 +111,7 @@ None.
 
 ### Said once
 
-- `bug/a-plan-says-its-slice-state-once` — the rule `planHeadLines` in `packages/domain/src/rules/plan-head-lines.ts`, rendered by `sliceBody` (`AgentList.tsx:1596`) and the You plan head. Failing first: `packages/domain/test/plan-head-lines.test.ts` (the measured six-slice block, a one-slice block, a block with no shared line, a block where two different notes each repeat), then one case added to `packages/board/test/integration/a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts` that a Draft plan block shows "still in review" and "slices wait" once. <!-- builds: planHeadLines, the plan head's shared slice lines -->
+- `bug/a-plan-says-its-slice-state-once` — the rule `planHeadLines` in `packages/domain/src/rules/plan-head-lines.ts`, rendered by `sliceBody` (`AgentList.tsx:1596`) and the You plan head. Failing first: `packages/domain/test/plan-head-lines.test.ts` (the measured six-slice block, a one-slice block, a block with no shared line, a block where two different notes each repeat), then one case added to `packages/board/test/integration/a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts` that a Draft plan block shows "still in review" and "slices wait" once. <!-- builds: planHeadLines, the plan head's shared slice lines --> → #3963
 
 ### Story lanes stack
 
