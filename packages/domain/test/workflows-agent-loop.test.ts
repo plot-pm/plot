@@ -60,6 +60,7 @@ const freeLoop: AgentLoopReadings = {
   pr: null,
   mergeable: null,
   prDraft: null,
+  prHeld: false,
   lastPushSha: '',
   correctionText: '',
   resumeId: '',
@@ -1289,11 +1290,30 @@ describe('agentLoop — row 13: checks pass', () => {
       pr: 2550,
       prDraft: true,
       prHeadSha: 'abc1234',
+      prHeld: false,
       lastPushSha: 'abc1234',
     });
     expect(kindsOf(result.writes)).toEqual(['declaration', 'slice-spend', 'pr-ready', 'assignment-clear']);
     const prReady = result.writes.find((w) => w.kind === 'pr-ready');
     expect(prReady).toMatchObject({ pr: 2550 });
+  });
+
+  it('performs no pr-ready write for a held PR and still declares, records the spend and clears the assignment', () => {
+    const result = agentLoop({
+      ...freeLoop,
+      assignedBranch: BRANCH,
+      exit: { answer: 'ran' },
+      pushed: true,
+      prOpen: true,
+      checks: 'settled',
+      checksPassed: true,
+      pr: 2550,
+      prDraft: true,
+      prHeadSha: 'abc1234',
+      prHeld: true,
+      lastPushSha: 'abc1234',
+    });
+    expect(kindsOf(result.writes)).toEqual(['declaration', 'slice-spend', 'assignment-clear']);
   });
 
   it('performs no pr-ready write for an already-ready (non-draft) PR', () => {

@@ -10,6 +10,7 @@ const readings = (over: Partial<MarkReadyReadings> = {}): MarkReadyReadings => (
   draft: true,
   headSha: SHA,
   lastPushSha: SHA,
+  held: false,
   ...over,
 });
 
@@ -62,5 +63,11 @@ describe('markReadyDecision — a short host head against a full push', () => {
 
   it('answers false for a 6-character head below the prefix floor', () => {
     expect(markReadyDecision(readings({ headSha: FULL.slice(0, 6), lastPushSha: FULL }))).toBe(false);
+  });
+});
+
+describe('markReadyDecision — a person holds the PR', () => {
+  it('answers false for a finished worker, an open draft and a matching head while the PR is held', () => {
+    expect(markReadyDecision(readings({ held: true }))).toBe(false);
   });
 });

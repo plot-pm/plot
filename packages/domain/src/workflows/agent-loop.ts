@@ -272,6 +272,13 @@ export interface AgentLoopReadings {
    */
   readonly prHeadSha?: string;
   /**
+   * Whether a person's hold holds the open PR, read on the pass that reaches
+   * row 13. A hold record that does not read, and a read that fails, count as
+   * held. `false` outside the wait, where nothing consults it. Feeds
+   * {@link markReadyDecision} only: a held PR's seal carries no `pr-ready`.
+   */
+  readonly prHeld: boolean;
+  /**
    * The commit this pass's claim push (or the run's own push) last landed on
    * the remote. Compared against {@link prHeadSha} so a PR carrying someone
    * else's later commit is never marked ready.
@@ -517,6 +524,7 @@ const settled = (readings: AgentLoopReadings, branch: string): Decision<AgentLoo
         draft: readings.prDraft === true,
         headSha: readings.prHeadSha,
         lastPushSha: readings.lastPushSha,
+        held: readings.prHeld,
       })
         ? { pr: readings.pr }
         : null;

@@ -13,9 +13,11 @@ import {
   refusedSlicesFixture,
   runLogFixture,
 } from '@plot-pm/domain/adapters';
-import type { BoundedRun } from '@plot-pm/domain';
+import { failed, type BoundedRun } from '@plot-pm/domain';
+import { prHoldPersonAt } from '@plot-pm/domain/adapters';
 import {
   loopWritesOf,
+  prHoldOf,
   readManifestFields,
   readPass,
   readResetRefusals,
@@ -59,6 +61,7 @@ const ports = (over: Partial<WorkerLoopPorts> = {}): WorkerLoopPorts => ({
   recordLimits: async () => 0,
   sliceCostUsd: async () => null,
   resumeHandleReadings: () => ({ roleSessions: new Set<string>(), head: null }),
+  prHold: { read: async () => ({ ok: true, value: { kind: 'absent' } }) },
   ...over,
 });
 
@@ -504,6 +507,71 @@ describe('readPass — ROWS 12-18, the CI wait', () => {
     const readings = await readPass(conflictingPorts, file, prompt, CONFIG, clock);
     expect(readings.mergeable).toBe('conflicting');
   });
+
+  describe('the person hold on row 13', () => {
+    const GREEN = buildFixture({
+      shaRuns: { 'infra/x': [{ sha: 'abc123', status: 'completed', conclusion: 'success', url: '', startedAt: '' }] },
+    });
+    const RECORD = { v: 1, pr: 7, at: '2026-12-06T21:53:00.000Z', by: 'jwloka', reason: 'wait for me' };
+
+    const heldAfter = async (store: Pick<WorkerLoopPorts['prHold'], 'read'>): Promise<boolean | undefined> => {
+      const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+      const clock = { since: null as number | null };
+      const prompt: PromptState = { running: null, exit: { answer: 'ran' }, pushedSha: 'abc123' };
+      const readings = await readPass(pushedPorts({ build: GREEN, prHold: store }), file, prompt, CONFIG, clock);
+      expect(readings.checksPassed).toBe(true);
+      return readings.prHeld;
+    };
+
+    const onDisk = (text: string | null): WorkerLoopPorts['prHold'] => {
+      const dir = tempDir('plot-pr-hold-');
+      if (text !== null) fs.writeFileSync(path.join(dir, '7.json'), text);
+      return prHoldPersonAt(dir);
+    };
+
+    it('reads a hold record on disk as held', async () => {
+      expect(await heldAfter(onDisk(JSON.stringify({ ...RECORD, act: 'hold' })))).toBe(true);
+    });
+
+    it('reads a lift record as not held', async () => {
+      expect(await heldAfter(onDisk(JSON.stringify({ ...RECORD, act: 'lift', reason: '' })))).toBe(false);
+    });
+
+    it('reads a missing file as not held', async () => {
+      expect(await heldAfter(onDisk(null))).toBe(false);
+    });
+
+    it('reads an unparseable file as held', async () => {
+      expect(await heldAfter(onDisk('{not json'))).toBe(true);
+    });
+
+    it('reads a failing store as held', async () => {
+      expect(await heldAfter({ read: async () => failed() })).toBe(true);
+    });
+
+    it('reads no record on a pass whose checks did not pass', async () => {
+      const asked: number[] = [];
+      const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+      const clock = { since: null as number | null };
+      const prompt: PromptState = { running: null, exit: { answer: 'ran' }, pushedSha: 'abc123' };
+      const store = { read: async (pr: number) => (asked.push(pr), failed<never>()) };
+      const readings = await readPass(pushedPorts({ prHold: store }), file, prompt, CONFIG, clock);
+      expect(readings.prHeld).toBe(false);
+      expect(asked).toEqual([]);
+    });
+
+    it('reads no record inside a wait that holds no PR number', async () => {
+      const asked: number[] = [];
+      const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+      const clock = { since: Date.now(), pr: null, mergeable: 'mergeable' as const, draft: true, headSha: 'abc123', base: '' };
+      const prompt: PromptState = { running: null, exit: { answer: 'ran' }, pushedSha: 'abc123' };
+      const store = { read: async (pr: number) => (asked.push(pr), failed<never>()) };
+      const readings = await readPass(pushedPorts({ build: GREEN, prHold: store }), file, prompt, CONFIG, clock);
+      expect(readings.checksPassed).toBe(true);
+      expect(readings.prHeld).toBe(false);
+      expect(asked).toEqual([]);
+    });
+  });
 });
 
 describe('loopWritesOf', () => {
@@ -528,5 +596,22 @@ describe('loopWritesOf', () => {
     expect(() =>
       loopWritesOf([{ kind: 'checks', branch: 'infra/x', worktree: '/w', resumeId: 'r', summary: 's' }]),
     ).toThrow('a checks write on infra/x without the SDK runner');
+  });
+});
+
+describe('prHoldOf', () => {
+  it('reads the record under the state home', async () => {
+    const home = tempDir('plot-state-home-');
+    fs.mkdirSync(path.join(home, '.plot', 'state', 'pr-hold'), { recursive: true });
+    fs.writeFileSync(
+      path.join(home, '.plot', 'state', 'pr-hold', '7.json'),
+      JSON.stringify({ v: 1, pr: 7, act: 'hold', at: '2026-12-06T21:53:00.000Z', by: 'jwloka', reason: '' }),
+    );
+    const read = await prHoldOf({ home: home as never }).read(7);
+    expect(read).toMatchObject({ ok: true, value: { kind: 'record' } });
+  });
+
+  it('fails every read where the state home is unread', async () => {
+    expect((await prHoldOf({ unread: true }).read(7)).ok).toBe(false);
   });
 });
