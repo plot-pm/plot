@@ -118,7 +118,7 @@ The new record has a different file name and a different refusal name (`person-h
 
 ### The gate refuses a shell merge of a held PR
 
-- `bug/the-gate-refuses-a-shell-merge-of-a-held-pr` — the controller gate reads the hold record for the PR number in `gh pr merge <n>` and `plot-host.sh pr-merge <n>` and refuses `person-hold` <!-- tests: packages/domain/test/controller-gate.test.ts: gh pr merge 3940 --match-head-commit <sha> with a hold record for 3940 refuses person-hold; the same call for an unheld PR passes; plot-host.sh pr-merge 3940 --match-head <sha> refuses the same way -->
+- `bug/the-gate-refuses-a-shell-merge-of-a-held-pr` — the controller gate reads the hold record for the PR number in `gh pr merge <n>` and `plot-host.sh pr-merge <n>` and refuses `person-hold` <!-- tests: packages/domain/test/controller-gate.test.ts: gh pr merge 3940 --match-head-commit <sha> with a hold record for 3940 refuses person-hold; the same call for an unheld PR passes; plot-host.sh pr-merge 3940 --match-head <sha> refuses the same way --> → #3964
 
 ## Docs
 
