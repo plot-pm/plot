@@ -14,6 +14,7 @@
 - **Started:** 2026-12-06, Jan Wloka, `bug/a-person-holds-a-pr-in-a-record`
 - **Started:** 2026-12-06, Jan Wloka, `bug/a-held-pr-refuses-every-merge`
 - **Started:** 2026-12-06, Jan Wloka, `bug/the-loop-does-not-mark-a-held-pr-ready`
+- **Started:** 2026-12-06, Jan Wloka, `bug/the-board-holds-and-lifts-a-pr`
 
 ## Changelog
 
