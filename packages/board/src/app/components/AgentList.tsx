@@ -181,6 +181,9 @@ import { workingAgentRows, draftPlanRows, fleetRowFacts, notWorkingEntries } fro
 import { DraftPlanRowView } from '../lib/agent-rows/draft-plan-row.js';
 import { planFileFromFleet, verificationRows } from '../lib/agent-rows/plan-level-row.js';
 import { specRows } from '../lib/agent-rows/spec-row.js';
+import { prHoldFactsOf } from '../lib/agent-rows/pr-hold-facts.js';
+import { prHoldViewOf } from '@plot-pm/domain/rules/pr-hold-person';
+import { PrHoldControl } from './PrHoldControl.js';
 // RE-EXPORTED, not redefined — the same allowance `splitBranch` above is given.
 // These moved out of this file when the row estate was split into three
 // modules; the unit suite and `App.tsx` import them from here, and a second
@@ -1532,6 +1535,17 @@ export function AgentList({
         );
         // The links to the agents acting on the item. A loose item's actions sit in its row's `⋯` menu.
         const itemTail = (item: PlacedItemView) => [
+          ...item.rows.flatMap((r) => {
+            const facts = prHoldFactsOf(r);
+            if (facts === null || r.pr === null) return [];
+            return [
+              <li key={`pr-hold-${item.anchor}-${r.pr.number}`} role="row" data-delivery-pr-hold={r.pr.number} className="min-w-0 px-3 pb-1 text-xs text-slate-500 dark:text-slate-400">
+                <span role="gridcell" className="block min-w-0">
+                  <PrHoldControl pr={r.pr.number} facts={facts} hold={prHoldViewOf(mapping.prHolds, r.pr.number)} />
+                </span>
+              </li>,
+            ];
+          }),
           linkLine(`links-${item.anchor}`, item.links, '← agents:'),
         ];
         const openOf = (item: PlacedItemView) => item.rows[0]?.pr?.url || item.rows[0]?.branchUrl || '';
