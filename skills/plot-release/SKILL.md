@@ -440,7 +440,7 @@ process and nothing came back afterwards.
 
 **`release-approve` already runs this for every plan it books.** It books the
 sprint's scope plans and any Delivered plan outside the sprint that a changeset
-shipped under the tag names on its `plan:` line. It also books every Delivered plan whose slices first shipped in the tag: each slice's `→ #N` PR has a merge commit on the default branch or on an `origin/sprint/*` branch whose subject is the host's merge subject for that PR, and the tag is the first release tag that contains every such merge. That reading uses local git only and makes no host call. Its first note names every booked plan with its source: `sprint`, `changeset` or `tag`. It names every other Delivered
+shipped under the tag names on its `plan:` line. It also books every Delivered plan whose slices first shipped in the tag: each slice's `→ #N` PR has a merge commit on the default branch or on an `origin/sprint/*` branch whose subject is the host's merge subject for that PR, and the tag is the first release tag that contains every such merge. That reading uses local git only and makes no host call. Its first note names every booked plan with its source: `sprint`, `sprint, unproven by the tag`, `changeset` or `tag`. It names every other Delivered
 plan outside the sprint and every named plan it skipped (not Delivered, or no
 file), and prints `shipped-unread` where it could not read the release merge's
 changesets and `range-unread` where it could not read the slice merges. The note `in the tag and not booked` names each plan the tag touched and left, with its reason:
@@ -451,6 +451,8 @@ changesets and `range-unread` where it could not read the slice merges. The note
 - `not-delivered` or `already-released`: the plan's state excludes it.
 
 Run `plot-deliver.sh --release` for a plan it named and you accept.
+
+**A Delivered sprint plan books only from its tag.** The finish reads the same slice merges for each Delivered sprint plan with no `Released:` record. A plan whose every slice first shipped in the tag books with the source `sprint`. A plan with a slice after the tag, or with no slice in the tag, is not booked: the note `in the sprint and not in the tag: <slug> (<reason>)` names it with `slice-after-tag` or `outside`, and the next release's finish books it from its own tag. A plan with no merge subject, a slice in another repository, or no slice that is not deferred books on sprint membership with the source `sprint, unproven by the tag`. A sprint plan with no reading, and every sprint plan where the slice merges could not be read, books on membership.
 
 **An unfinished sprint plan does not stop the booking.** A sprint plan with no file, or in a phase other than `delivered`, `released`, `superseded` or `rejected`, is unfinished. The finish books the Delivered plans and names each unfinished one in the note `not booked, unfinished in sprint <slug>: <slug> (<tier>, phase <phase>)`. It closes the release's open sprint unless a Must plan of that sprint is unfinished; a Should or a Could does not hold it, and a superseded or rejected Must does not hold it. A held sprint stays open with the note `sprint <slug> left open: <n> Must plan(s) unfinished: <slugs>; close it with /plot-sprint close`. No later finish closes it, so close it with `/plot-sprint close` once its Musts are decided. Where nothing remains to book and the sprint is held, the finish answers `already-released` and names the unfinished Musts.
 

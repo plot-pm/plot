@@ -159,3 +159,86 @@ describe('releaseScope — the tag arm', () => {
     expect(releaseOwed(scope, [plan('a'), plan('b'), plan('c')])).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('releaseScope — the sprint arm reads the tag', () => {
+  const plan = (slug: string, over: Partial<ReleaseScopePlan> = {}): ReleaseScopePlan => ({
+    slug,
+    file: `docs/plans/2026-11-01-${slug}.md`,
+    phase: 'delivered',
+    releasedRecord: '',
+    ...over,
+  });
+  const pr = (number: number, tags: readonly string[], mergeCommit = `m${number}`): ReleaseTagPrRow => ({
+    number,
+    mergeCommit,
+    mergedAt: mergeCommit === '' ? '' : '2026-11-25T00:00:00Z',
+    containingTags: tags,
+  });
+  const reading = (merges: readonly ReleaseTagPrRow[], over: Partial<ReleaseTagPlanReading> = {}): ReleaseTagPlanReading => ({
+    references: merges.map((m) => ({ reference: { repo: '', number: m.number }, deferred: false })),
+    merges,
+    foreignCommit: false,
+    ...over,
+  });
+  const sprintOf = (slugs: readonly string[]) => [{ slug: 's', state: 'Closed', start: '', release: '2.37.0', slugs, tiers: {} }];
+  const scopeOf = (plans: readonly ReleaseScopePlan[], slices: ReleaseTagSlices) =>
+    releaseScope('v2.37.0', '2026-11-27', sprintOf(plans.map((p) => p.slug)), [], slices, plans);
+
+  const inTag = reading([pr(1, ['v2.37.0'])]);
+  const afterTag = reading([pr(2, ['v2.38.0'])]);
+  const split = reading([pr(3, ['v2.37.0', 'v2.38.0']), pr(4, ['v2.38.0'])]);
+  const before = reading([pr(5, ['v2.36.0', 'v2.37.0'])]);
+
+  it('holds back a slice-after-tag plan and an outside plan with their reasons, and does not owe them', () => {
+    const plans = [plan('split'), plan('before'), plan('later')];
+    const scope = scopeOf(plans, new Map([['split', split], ['before', before], ['later', afterTag]]));
+    expect(scope.sprintHeldBack).toEqual([
+      { slug: 'split', reason: 'slice-after-tag' },
+      { slug: 'before', reason: 'outside' },
+      { slug: 'later', reason: 'outside' },
+    ]);
+    expect(scope.sprintUnproven).toEqual([]);
+    expect(releaseOwed(scope, plans)).toEqual([]);
+  });
+
+  it('owes an in-tag sprint plan and names it in neither list', () => {
+    const scope = scopeOf([plan('a')], new Map([['a', inTag]]));
+    expect(scope).toMatchObject({ sprintHeldBack: [], sprintUnproven: [] });
+    expect(releaseOwed(scope, [plan('a')])).toEqual(['a']);
+  });
+
+  it('owes a no-merge-subject and a slice-foreign sprint plan and names both unproven', () => {
+    const squashed = reading([pr(1, [], '')]);
+    const foreign = reading([pr(2, ['v2.38.0'])], { foreignCommit: true });
+    const plans = [plan('squashed'), plan('foreign')];
+    const scope = scopeOf(plans, new Map([['squashed', squashed], ['foreign', foreign]]));
+    expect(scope).toMatchObject({ sprintHeldBack: [], sprintUnproven: ['squashed', 'foreign'] });
+    expect(releaseOwed(scope, plans)).toEqual(['squashed', 'foreign']);
+  });
+
+  it('owes a sprint plan whose only slice is deferred, and one with Impl: none, and names both unproven', () => {
+    const deferred = reading([], { references: [{ reference: null, deferred: true }] });
+    const none = reading([], { references: [] });
+    const plans = [plan('deferred'), plan('none')];
+    const scope = scopeOf(plans, new Map([['deferred', deferred], ['none', none]]));
+    expect(scope).toMatchObject({ sprintHeldBack: [], sprintUnproven: ['deferred', 'none'] });
+    expect(releaseOwed(scope, plans)).toEqual(['deferred', 'none']);
+  });
+
+  it('owes a sprint plan with no reading, and every sprint plan where the reading is unaskable', () => {
+    const plans = [plan('a'), plan('b')];
+    const missing = scopeOf(plans, new Map([['b', afterTag]]));
+    expect(missing.sprintHeldBack).toEqual([{ slug: 'b', reason: 'outside' }]);
+    expect(releaseOwed(missing, plans)).toEqual(['a']);
+    const unaskable = scopeOf(plans, 'unaskable');
+    expect(unaskable).toMatchObject({ sprintHeldBack: [], sprintUnproven: [] });
+    expect(releaseOwed(unaskable, plans)).toEqual(['a', 'b']);
+  });
+
+  it('leaves a sprint plan with a Released record or in phase released to the record test', () => {
+    const plans = [plan('recorded', { releasedRecord: '2026-11-20, v2.36.0' }), plan('released', { phase: 'released' })];
+    const scope = scopeOf(plans, new Map([['recorded', afterTag], ['released', afterTag]]));
+    expect(scope).toMatchObject({ sprintHeldBack: [], sprintUnproven: [] });
+    expect(releaseOwed(scope, plans)).toEqual(['released']);
+  });
+});
