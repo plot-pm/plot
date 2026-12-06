@@ -454,7 +454,7 @@ const APPROVE_MJS = 'plot-approve.mjs';
 const ASK_MJS = 'plot-ask.mjs';
 
 /** The lifecycle actions a gated script call can be. */
-export type GatedAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift';
+export type GatedAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift';
 
 /** The scripts a command may run, and the action each bare call is. */
 const GATED: Record<string, 'dispatch' | 'approve' | 'deliver'> = {
@@ -615,7 +615,8 @@ const HTTP_PROGRAMS: ReadonlySet<string> = new Set(['curl', 'wget', 'http', 'htt
  * The board routes this gate refuses, each requiring a POST, longest
  * first so `/api/release-approve`, `/api/release-finish`, `/api/release-hold-lift`
  * and `/api/release-hold` are tried before
- * the `/api/release` prefix they would otherwise also match.
+ * the `/api/release` prefix they would otherwise also match, and
+ * `/api/pr-hold-lift` is tried before `/api/pr-hold`.
  */
 const ROUTE_ACTION: ReadonlyArray<readonly [string, GatedAction]> = [
   ['/api/release-approve', 'release-approve'],
@@ -628,6 +629,8 @@ const ROUTE_ACTION: ReadonlyArray<readonly [string, GatedAction]> = [
   ['/api/needs-design', 'needs-design'],
   ['/api/supersede', 'supersede'],
   ['/api/story-status', 'story-status'],
+  ['/api/pr-hold-lift', 'pr-hold-lift'],
+  ['/api/pr-hold', 'pr-hold'],
 ];
 
 /** The quote characters a URL or a method may be wrapped in, dropped before either is read. */

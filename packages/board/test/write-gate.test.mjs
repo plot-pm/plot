@@ -132,6 +132,10 @@ const WRITE_ROUTES = [
   // answer a request that arrives off loopback.
   { path: '/api/release-hold', body: { sha: 'abcdef1' } },
   { path: '/api/release-hold-lift', body: { sha: 'abcdef1' } },
+  // A PR hold and its lift write a person's act to one PR's hold record,
+  // which every merge of that PR reads.
+  { path: '/api/pr-hold', body: { pr: 1, reason: 'x' } },
+  { path: '/api/pr-hold-lift', body: { pr: 1 } },
 ];
 
 /** Give a spawn that should NOT have happened time to leave its mark. */

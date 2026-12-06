@@ -260,7 +260,23 @@ describe('controllerInvocation reads plot-ask.mjs and the gated HTTP routes', ()
     ['release-finish', 'curl -X POST http://localhost:4000/api/release-finish'],
     ['release-hold', 'curl -X POST http://localhost:4000/api/release-hold'],
     ['release-hold-lift', 'curl -X POST http://localhost:4000/api/release-hold-lift'],
+    ['pr-hold', 'curl -X POST http://localhost:4000/api/pr-hold'],
+    ['pr-hold-lift', 'curl -X POST http://localhost:4000/api/pr-hold-lift'],
   ])('answers %s for a POST to its route', (action, command) => expect(controllerInvocation(command)).toBe(action));
+
+  it('reads /api/pr-hold-lift as pr-hold-lift, never as /api/pr-hold', () => {
+    expect(controllerHttpAction('curl -X POST http://localhost:4000/api/pr-hold-lift -d \'{"pr":3940}\'')).toBe('pr-hold-lift');
+    expect(controllerHttpAction('curl --json \'{"pr":3940}\' http://localhost:4000/api/pr-hold')).toBe('pr-hold');
+    expect(mayRunController('curl -X POST http://localhost:4000/api/pr-hold')).toBe(true);
+  });
+
+  it.each([
+    ['a GET of /api/pr-hold', 'curl http://localhost:4000/api/pr-hold'],
+    ['a GET of /api/pr-hold-lift', 'curl -X GET http://localhost:4000/api/pr-hold-lift'],
+  ])('does not refuse %s', (_label, command) => {
+    expect(controllerInvocation(command)).toBeNull();
+    expect(controllerHttpAction(command)).toBeNull();
+  });
 
   it('answers restart for --request POST', () => {
     expect(controllerInvocation('curl --request POST http://localhost:4000/api/restart')).toBe('restart');
@@ -437,6 +453,13 @@ describe('finalControllerRefusal', () => {
     const text = finalControllerRefusal(action, dir);
     expect(text).toContain(`POST /api/${action} {"sha"`);
     expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <sha>`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+  });
+
+  it.each(['pr-hold', 'pr-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
+    const text = finalControllerRefusal(action, dir);
+    expect(text).toContain(`POST /api/${action} {"pr"`);
+    expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <pr>`);
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 

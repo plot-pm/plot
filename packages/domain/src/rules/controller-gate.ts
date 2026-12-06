@@ -9,7 +9,7 @@ import { isReadSegment, programWords, withoutComments, withoutQuotes, wordBasena
 import { blankSpans, readShell, type ShellCommand, type ShellWord } from './shell-reading.js';
 
 /** The actions a controller owns. */
-export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift';
+export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift';
 
 /**
  * Blanks the body of every single-quoted heredoc (`<<'EOF'` or `<<-'EOF'`),
@@ -204,7 +204,7 @@ export const withoutMessageSinks = (command: string): string => {
 };
 
 /** The board routes `mayRunController` watches for, so a bare `curl .../api/restart` is not filtered out before `controllerInvocation` can read its method. */
-const API_ROUTES = ['/api/release', '/api/release-approve', '/api/release-finish', '/api/restart', '/api/loose-delete', '/api/needs-design', '/api/supersede', '/api/story-status', '/api/release-hold', '/api/release-hold-lift'];
+const API_ROUTES = ['/api/release', '/api/release-approve', '/api/release-finish', '/api/restart', '/api/loose-delete', '/api/needs-design', '/api/supersede', '/api/story-status', '/api/release-hold', '/api/release-hold-lift', '/api/pr-hold', '/api/pr-hold-lift'];
 
 /**
  * Whether a command could name a controller-owned script, call `plot-ask`, hit
@@ -329,6 +329,8 @@ const ENDPOINT: Record<ControllerAction, string> = {
   'story-status': 'POST /api/story-status {"slug":"<slug>","status":"<status>"}',
   'release-hold': 'POST /api/release-hold {"sha":"<release head>"}',
   'release-hold-lift': 'POST /api/release-hold-lift {"sha":"<held head>"}',
+  'pr-hold': 'POST /api/pr-hold {"pr":<pr>,"reason":"<reason>"}',
+  'pr-hold-lift': 'POST /api/pr-hold-lift {"pr":<pr>}',
 };
 
 /** The release bundle with its arguments in the order `plot-deliver.mjs` parses them. */
@@ -355,13 +357,13 @@ export const carriesSpikeFlag = (command: string): boolean =>
  * the shell route, and the text names both.
  *
  * @param action - the action the command runs; `loose-delete`, `needs-design`,
- *   `supersede`, `story-status`, `release-finish`, `release-hold` and `release-hold-lift` have no receipt escape and take {@link finalControllerRefusal} instead.
+ *   `supersede`, `story-status`, `release-finish`, `release-hold`, `release-hold-lift`, `pr-hold` and `pr-hold-lift` have no receipt escape and take {@link finalControllerRefusal} instead.
  * @param scriptDir - the absolute directory holding the plot scripts.
  * @param spike - whether the command line carries `--spike`; an `approve`
  *   refusal then names the request body that carries `"spike":true`.
  * @returns the text for stderr.
  */
-export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift'>, scriptDir: string, spike = false): string => {
+export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift'>, scriptDir: string, spike = false): string => {
   const owner = action === 'release' ? 'deliver' : action === 'restart' ? 'dispatch' : action;
   const named = action === 'release-approve' ? 'plot-ask.mjs release-approve' : `plot-${owner}.sh`;
   const lines = [`plot-controller-gate: ${named} is a controller-owned action.`, '', action === 'release' ? "  The board's Release button sends:" : '  Call the controller instead:'];
@@ -403,13 +405,14 @@ export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delet
 };
 
 /** Actions refused with no receipt escape: a release approval, and the HTTP routes whose board-free bundle is the master agent's route. */
-export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift';
+export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift';
 
 /**
  * The refusal for `plot-ask.mjs release-approve`, or an HTTP POST to
  * `/api/release`, `/api/release-approve`, `/api/restart`, `/api/loose-delete`,
  * `/api/needs-design`, `/api/supersede`, `/api/story-status`,
- * `/api/release-finish`, `/api/release-hold` or `/api/release-hold-lift`. Unlike
+ * `/api/release-finish`, `/api/release-hold`, `/api/release-hold-lift`,
+ * `/api/pr-hold` or `/api/pr-hold-lift`. Unlike
  * {@link controllerRefusal}, this names only the person's route — the
  * board's button for `release`/`restart`, `plot-ask.mjs release-approve`'s
  * own bundle for `release-approve` — and offers no receipt bypass: a receipt
@@ -446,6 +449,8 @@ export const finalControllerRefusal = (action: FinalAction, scriptDir: string): 
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-finish <version>`
               : action === 'release-hold' || action === 'release-hold-lift'
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <sha>`
+              : action === 'pr-hold' || action === 'pr-hold-lift'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <pr>`
               : `node ${shellQuote(`${scriptDir}/board/plot-restart-command.mjs`)} <branch>`;
   if (action === 'release') {
     return [
