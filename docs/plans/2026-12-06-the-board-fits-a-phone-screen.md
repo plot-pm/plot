@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-06, jwloka, plan-PR #3953 merged
+- **Started:** 2026-12-06, Jan Wloka, `bug/the-tab-bar-wraps-at-phone-width`
 
 ## Changelog
 
