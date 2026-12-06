@@ -1150,7 +1150,7 @@ const PHONE_STORIES = () => {
   const done = story({ slug: 'plot-runs-on-node-26', title: 'Plot runs as TypeScript on Node 26', status: 'done' });
   return {
     stories: [behind, active, done],
-    storyLanes: [{ lane: 'Draft', stories: [behind] }, { lane: 'Active', stories: [active] }, { lane: 'Done', stories: [done] }],
+    storyLanes: [{ lane: 'Draft' as const, stories: [behind] }, { lane: 'Active' as const, stories: [active] }, { lane: 'Done' as const, stories: [done] }],
   };
 };
 
@@ -1158,7 +1158,7 @@ const PHONE_STORIES = () => {
 const PHONE_TICKETS = () => withTicketFacts({
   open: [{
     id: '4012', title: 'The story lanes squeeze into three narrow columns on a phone', url: 'https://github.com/tiny/garden/issues/4012',
-    createdAt: new Date(Date.now() - 90 * 60_000).toISOString(), body: null, status: 'Open', statusCategory: 'To Do', closedAt: null,
+    createdAt: new Date(Date.now() - 90 * 60_000).toISOString(), body: null, status: 'Open', statusCategory: 'To Do', closedAt: null, type: null, owner: null, assignees: [], source: null,
   }],
   'in-progress': [],
   done: [],
