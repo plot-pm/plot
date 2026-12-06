@@ -2,6 +2,7 @@ import {
   baseBranchFile,
   baseRepairFile,
   defaultBranchFile,
+  prHoldPersonFile,
   releaseFinishRecordFile,
   releaseHoldPersonFile,
   repairRecordFile,
@@ -11,6 +12,7 @@ import type { StateHomeAnswer } from '@plot-pm/domain';
 import { failed } from '@plot-pm/domain';
 import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
+import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
 import type { ReleaseHoldPersonStore } from '@plot-pm/domain/ports/release-hold-person';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 
@@ -108,3 +110,18 @@ const unreadReleaseHoldPerson: ReleaseHoldPersonStore = {
  */
 export const releaseHoldPersonIn = (answer: StateHomeAnswer): ReleaseHoldPersonStore =>
   'home' in answer ? releaseHoldPersonFile(answer.home) : unreadReleaseHoldPerson;
+
+/** A PR hold store over no directory: every read and write fails. */
+const unreadPrHoldPerson: PrHoldPersonStore = {
+  read: async () => failed(),
+  write: async () => failed<void>(),
+};
+
+/**
+ * The PR hold files' store under a state home.
+ *
+ * @param answer - the resolved state home.
+ * @returns the file store, or a store whose reads and writes fail where the home is unread.
+ */
+export const prHoldPersonIn = (answer: StateHomeAnswer): PrHoldPersonStore =>
+  'home' in answer ? prHoldPersonFile(answer.home) : unreadPrHoldPerson;

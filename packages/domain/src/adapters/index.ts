@@ -361,6 +361,10 @@ export { processExec, type ExecveHost } from './reexec/process-exec.js';
 // machine, written by the release-hold and release-hold-lift controllers only.
 export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } from './release-hold-person/release-hold-person-file.js';
 
+// THE PR HOLD'S FILE ADAPTER. One file per PR under `.plot/state/pr-hold/`, local
+// to the machine, written by the pr-hold and pr-hold-lift controllers only.
+export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.js';
+
 // THE AUTOMATIC RELEASE HOLD'S FILE ADAPTER. One file under `.plot/state/`,
 // local to the machine, written by fleetd's merge pass only.
 export { releaseHoldAt, releaseHoldFile, releaseHoldPath } from './release-hold/release-hold-file.js';
