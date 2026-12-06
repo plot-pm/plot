@@ -368,6 +368,7 @@ describe('the in-process Jenkins reads agree with plot-host.sh', () => {
     expect(conclusions).toEqual(new Set(['FAILURE', 'SUCCESS', 'in_progress', null, 'success']));
     const by = (name: string, op: string): Pair | undefined => runsOf().find((p) => p.scenario.name === name && p.op.op === op);
     expect((by('runs-rebuild-of-one-commit', 'runsForSha')?.shell.value as unknown[]).length).toBe(1);
+    expect((by('runs-shared-library-record', 'runsForSha')?.shell.value as unknown[]).length).toBe(1);
     expect((by('runs-many-aborted', 'runs')?.shell.value as unknown[]).length).toBeGreaterThan(0);
     expect(by('runs-never-indexed-multibranch', 'runs')?.shell.klass).toBe('answered');
     for (const name of ['runs-transport-failure', 'runs-html', 'runs-oauth-redirect', 'runs-third-host-redirect', 'runs-forbidden']) {

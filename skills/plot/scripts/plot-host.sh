@@ -2089,7 +2089,7 @@ jenkins_sha_runs() {
     fi
     exit 4
   fi
-  printf '%s' "$body" | jq -c --arg sha "$sha" --arg job "$job" --arg branch "$branch" --arg plain "$plain" --argjson limit "$limit" 'def headsha($records): ($records | map(select(any(.branches[]; . == $branch))) | first.sha) // (if [$records[].branches[]] | length == 0 then $records | last.sha // "" else "" end);
+  printf '%s' "$body" | jq -c --arg sha "$sha" --arg job "$job" --arg branch "$branch" --arg plain "$plain" --argjson limit "$limit" 'def asked: (.sha // "") as $h | $sha != "" and ($h == $sha or (($sha | test("^[0-9a-f]{7,}$")) and ($h | startswith($sha)))); def headsha($records): ($records | map(select(any(.branches[]; . == $branch))) | ((map(select(asked)) | first.sha) // first.sha)) // (if [$records[].branches[]] | length == 0 then $records | last.sha // "" else "" end);
     [ .builds[]
       | { records: [ .actions[]? | select(.lastBuiltRevision) | .lastBuiltRevision
             | { sha: .SHA1, branches: [ .branch[]?.name // empty | sub("^(refs/remotes/|refs/heads/)"; "") | sub("^origin/"; "") ] } ],

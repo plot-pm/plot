@@ -4140,6 +4140,30 @@ test('host: runs-for-sha on a plain job returns the matching build rather than e
     'the job is named, because that is what a reader opens');
 });
 
+test('host: runs-for-sha on a plain job matches the repository record where a shared library record names the same branch first', () => {
+  // A pipeline that loads a shared library records the library's checkout as a
+  // second `BuildData`, on a branch that can share the default branch's name.
+  // The first record naming the branch is the library's, so a sha lookup for
+  // the repository's own head matched no build and the default branch read
+  // `unknown` while its build was green.
+  const repo = makeJenkinsRepo({ instance: 'ci.test/quaweb/continuous-deploy' });
+  const hostStubs = makeStubs({ ghJson: '[]' });
+  const jen = makeJenStub({ jobsJson: 'null', viewJson: JEN_VIEW_PLAIN });
+  const builds = JSON.stringify({ builds: [
+    { number: 9, result: 'SUCCESS', building: false, timestamp: 1790000000000, url: 'https://ci.test/9/',
+      actions: [{ lastBuiltRevision: { SHA1: 'library-sha', branch: [{ name: 'develop' }] } },
+                { lastBuiltRevision: { SHA1: 'repository-sha', branch: [{ name: 'refs/remotes/origin/develop' }] } }] },
+  ] });
+  makeJenkinsRestBin(jen, builds, { job: 'quaweb/continuous-deploy' });
+  const res = runJenkinsAllowFail(['runs-for-sha', 'develop', 'repository-sha'],
+    { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
+  assert.equal(res.code, 0, res.stderr);
+  const rows = JSON.parse(res.stdout.trim());
+  assert.equal(rows.length, 1, 'the build carries the repository head, so it belongs to it');
+  assert.equal(rows[0].sha, 'repository-sha', 'the run names the commit that was asked, not the library checkout');
+  assert.equal(rows[0].conclusion, 'SUCCESS');
+});
+
 test('host: a shape nobody measured reports unknown, never failed', () => {
   // EXACTLY TWO SHAPES ARE READ, and the third answer is honest rather than
   // convenient. A `FreeStyleProject` HAS a `color` and would be readable — this
@@ -5064,7 +5088,7 @@ test('host: runs-for-sha on a plain job does not fall back to the last record wh
 // convention `headsha`'s branch-match already used for a single match — so a
 // build whose own re-run recorded two revisions for the same branch cannot
 // silently prefer the later one over the one Jenkins actually built first.
-test('host: runs-for-sha on a plain job binds the first record naming the branch when two disagree', () => {
+test('host: runs-for-sha on a plain job binds the record that holds the asked commit when two name the branch', () => {
   const repo = makeJenkinsRepo({ instance: 'ci.test/quaweb/continuous-deploy' });
   const hostStubs = makeStubs({ ghJson: '[]' });
   const jen = makeJenStub({ jobsJson: 'null', viewJson: JEN_VIEW_PLAIN });
@@ -5081,12 +5105,18 @@ test('host: runs-for-sha on a plain job binds the first record naming the branch
   const firstRes = runJenkinsAllowFail(['run-for-sha', 'feature/other', firstSha],
     { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
   assert.equal(firstRes.code, 0, firstRes.stderr);
-  assert.equal(JSON.parse(firstRes.stdout.trim()).sha, firstSha, 'the first record naming the branch binds the build');
+  assert.equal(JSON.parse(firstRes.stdout.trim()).sha, firstSha, 'the record naming the branch that holds the asked commit binds the build');
 
   const secondRes = runJenkinsAllowFail(['run-for-sha', 'feature/other', secondSha],
     { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
   assert.equal(secondRes.code, 0, secondRes.stderr);
-  assert.equal(secondRes.stdout.trim(), '', 'the second, disagreeing record does not bind the build');
+  assert.equal(JSON.parse(secondRes.stdout.trim()).sha, secondSha,
+    'a second record naming the branch binds the build where it holds the asked commit: a shared library records its own checkout first');
+
+  const otherRes = runJenkinsAllowFail(['run-for-sha', 'feature/other', 'cccccccccccccccccccccccccccccccccccc3333'],
+    { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
+  assert.equal(otherRes.code, 0, otherRes.stderr);
+  assert.equal(otherRes.stdout.trim(), '', 'a commit that no record naming the branch holds does not bind the build');
 });
 
 // `run-for-sha`/`runs-for-sha` require a non-empty sha (`${1:?$op needs a

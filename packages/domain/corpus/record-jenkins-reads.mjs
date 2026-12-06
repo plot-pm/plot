@@ -402,6 +402,22 @@ const SCENARIOS = [
     },
   },
   {
+    name: 'runs-shared-library-record',
+    kind: 'runs',
+    // A pipeline that loads a shared library records the library's checkout first, on a branch that can share the default branch's name.
+    ops: [{ op: 'runsForSha', branch: 'main', sha: A }, { op: 'runsForSha', branch: 'main', sha: B }, { op: 'runs', branch: 'main' }],
+    routes: {
+      [MAIN + '/api/json']: {
+        body: {
+          _class: 'x',
+          builds: [
+            { ...build(9, 'SUCCESS', A), actions: [{ lastBuiltRevision: { SHA1: B, branch: [{ name: 'main' }] } }, { lastBuiltRevision: { SHA1: A, branch: [{ name: 'refs/remotes/origin/main' }] } }] },
+          ],
+        },
+      },
+    },
+  },
+  {
     name: 'runs-many-aborted',
     kind: 'runs',
     ops: [{ op: 'runs', branch: 'main', limit: 5 }, { op: 'runs', branch: 'main', limit: 2 }],
