@@ -6,12 +6,17 @@ import {
   type ControllerGateReadings,
   mayRunController,
   mergeCalls,
+  mergeTargets,
+  prHoldMergeRefusal,
+  prHoldUnreadRefusal,
   unpinnedMerges,
   unpinnedMergeRefusal,
   withoutMessageSinks,
   withoutQuotedHeredocs,
 } from '../src/rules/controller-gate.js';
 import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.js';
+import { prPersonHold } from '../src/rules/pr-hold-person.js';
+import type { PrHoldReading } from '../src/entities/pr-hold-person.js';
 
 describe('withoutQuotedHeredocs', () => {
   it('blanks the body of a single-quoted heredoc and keeps the opener, the terminator and every line', () => {
@@ -484,6 +489,85 @@ describe('mergeCalls', () => {
   it.each(['gh pr view 42 && git merge origin/main', 'echo "gh pr merge 42"', 'grep pr-merge plot-host.sh'])('reads no merge in %s', (command) =>
     expect(mergeCalls(command)).toEqual([]),
   );
+});
+
+describe('mergeTargets', () => {
+  const SHA = 'deadbeefcafe';
+  it.each([
+    [`gh pr merge 3940 --match-head-commit ${SHA}`, [{ program: 'gh', pr: 3940 }]],
+    [`plot-host.sh pr-merge 3940 --match-head ${SHA}`, [{ program: 'plot-host', pr: 3940 }]],
+    [`bash skills/plot/scripts/plot-host.sh pr-merge 3940 --squash --match-head=${SHA}`, [{ program: 'plot-host', pr: 3940 }]],
+    [`gh pr merge --match-head-commit 1234567 3940`, [{ program: 'gh', pr: 3940 }]],
+    [`gh pr merge --match-head-commit=${SHA} --squash 3940`, [{ program: 'gh', pr: 3940 }]],
+    [`gh -R o/r pr merge --repo o/r 3940 --squash`, [{ program: 'gh', pr: 3940 }]],
+    [`gh pr merge --body "a 12 b" 3940`, [{ program: 'gh', pr: 3940 }]],
+    [`gh pr merge https://github.com/o/r/pull/3940 --match-head-commit ${SHA}`, [{ program: 'gh', pr: 3940 }]],
+    [`command gh pr merge 3940`, [{ program: 'gh', pr: 3940 }]],
+    [`gh pr merge 3940 --match-head-commit ${SHA} && gh pr merge 12 --match-head-commit ${SHA}`, [{ program: 'gh', pr: 3940 }, { program: 'gh', pr: 12 }]],
+    [`git commit -m "$(gh pr merge 12 --match-head-commit abc)"`, [{ program: 'gh', pr: 12 }]],
+    ['gh pr merge', [{ program: 'gh', pr: null }]],
+    ['gh pr merge bug/some-branch --squash', [{ program: 'gh', pr: null }]],
+    ['gh pr merge "$PR" --squash', [{ program: 'gh', pr: null }]],
+    ['gh pr merge 0', [{ program: 'gh', pr: null }]],
+  ])('reads %s', (command, targets) => expect(mergeTargets(command)).toEqual(targets));
+
+  it.each(['gh pr view 3940', 'git commit -m "gh pr merge 3940"', 'echo "gh pr merge 3940"', 'grep pr-merge plot-host.sh 3940'])(
+    'reads no merge in %s',
+    (command) => expect(mergeTargets(command)).toEqual([]),
+  );
+});
+
+describe('a merge of a held PR', () => {
+  const SHA = 'deadbeefcafe';
+  const record = (pr: number, act: 'hold' | 'lift'): PrHoldReading => ({
+    kind: 'record',
+    record: { v: 1, pr, act, at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: act === 'hold' ? 'waiting on the client' : '' },
+  });
+  /** The holds the merges of `command` meet, read against one reading per PR; a PR with no reading has no file. */
+  const holdsOf = (command: string, readings: Record<number, PrHoldReading>) =>
+    mergeTargets(command).flatMap(({ pr }) => {
+      if (pr === null) return [];
+      const hold = prPersonHold(pr, readings[pr] ?? { kind: 'absent' });
+      return hold.holds ? [hold] : [];
+    });
+
+  it.each([
+    `gh pr merge 3940 --match-head-commit ${SHA}`,
+    `plot-host.sh pr-merge 3940 --match-head ${SHA}`,
+  ])('%s refuses person-hold where 3940 is held', (command) => {
+    const holds = holdsOf(command, { 3940: record(3940, 'hold') });
+    expect(holds.map((h) => h.word)).toEqual(['person-hold']);
+  });
+
+  it('passes the same call for an unheld PR', () => {
+    expect(holdsOf(`gh pr merge 3940 --match-head-commit ${SHA}`, {})).toEqual([]);
+  });
+
+  it('passes a merge of PR 12 while 3940 is held', () => {
+    expect(holdsOf(`gh pr merge 12 --match-head-commit ${SHA}`, { 3940: record(3940, 'hold') })).toEqual([]);
+  });
+
+  it('passes a lifted PR and refuses an unreadable record', () => {
+    expect(holdsOf(`gh pr merge 3940 --match-head-commit ${SHA}`, { 3940: record(3940, 'lift') })).toEqual([]);
+    expect(holdsOf(`gh pr merge 3940 --match-head-commit ${SHA}`, { 3940: { kind: 'unreadable' } }).map((h) => h.word)).toEqual(['pr-hold-unreadable']);
+  });
+
+  it('names the PR, by, since, the reason and the lift command', () => {
+    const [hold] = holdsOf(`gh pr merge 3940 --match-head-commit ${SHA}`, { 3940: record(3940, 'hold') });
+    const text = prHoldMergeRefusal(hold, '/s');
+    expect(text).toContain('person-hold');
+    expect(text).toContain('#3940');
+    expect(text).toContain('jwloka');
+    expect(text).toContain('2026-12-06T10:00:00Z');
+    expect(text).toContain('waiting on the client');
+    expect(text).toContain('plot-ask.mjs pr-hold-lift 3940');
+  });
+
+  it('names an unreadable hold file and an unread hold', () => {
+    const [hold] = holdsOf('gh pr merge 3940', { 3940: { kind: 'unreadable' } });
+    expect(prHoldMergeRefusal(hold, '/s')).toContain('pr-hold-unreadable');
+    expect(prHoldUnreadRefusal(3940)).toContain('#3940 could not be read');
+  });
 });
 
 describe('unpinnedMerges', () => {

@@ -9,6 +9,9 @@ import {
   controllerRefusal,
   finalControllerRefusal,
   mayRunController,
+  mergeTargets,
+  prHoldMergeRefusal,
+  prHoldUnreadRefusal,
   unpinnedMergeRefusal,
   unpinnedMerges,
   withoutMessageSinks,
@@ -33,6 +36,9 @@ import { gateInsideTree, gateInsideTreeRefusal, roleDeniesCommand, roleDeniesPat
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { licensedSpike, type LicensedSpike } from '@plot-pm/domain/rules/spike';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
+import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
+import type { PortResult } from '@plot-pm/domain';
+import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 
 /**
  * The `node` entry point `plot-gates.sh` launches: one PreToolUse hook that
@@ -989,7 +995,43 @@ export interface ControllerReadings {
   readonly desk: (cwd: string) => boolean;
   readonly where: (cwd: string, scriptDir: string) => Promise<Where>;
   readonly backend: (cwd: string, scriptDir: string) => Promise<string>;
+  /** Reads the PR hold record of `pr` from the state home that `cwd`'s repository shares with every worktree. */
+  readonly prHold: (cwd: string, pr: number) => Promise<PortResult<PrHoldReading>>;
 }
+
+/**
+ * Reads one PR's hold record from the state home under the common git
+ * directory, so a linked worktree reads the main checkout's record.
+ *
+ * @param cwd - the working directory of the call.
+ * @param pr - the PR's number.
+ * @returns the store's reading; a failed result where the state home or the file does not read.
+ */
+export const prHoldReadingAt = async (cwd: string, pr: number): Promise<PortResult<PrHoldReading>> => {
+  const { stateHomeAtSync } = await import('@plot-pm/domain/adapters/main-checkout');
+  const { prHoldPersonFile } = await import('@plot-pm/domain/adapters/pr-hold-person/pr-hold-person-file');
+  const answer = stateHomeAtSync(cwd);
+  return 'home' in answer ? prHoldPersonFile(answer.home).read(pr) : { ok: false, why: 'failed' };
+};
+
+/**
+ * The refusals for each merge in `command` whose PR a person's hold holds, or
+ * whose hold does not read. A merge with no PR number gives nothing to read.
+ */
+const prHoldRefusals = async (readings: ControllerReadings, command: string, cwd: string, scriptDir: string): Promise<string[]> => {
+  const prs = [...new Set(mergeTargets(command).flatMap(({ pr }) => (pr === null ? [] : [pr])))];
+  const refusals: string[] = [];
+  for (const pr of prs) {
+    const read = await readings.prHold(cwd, pr);
+    if (!read.ok) {
+      refusals.push(prHoldUnreadRefusal(pr));
+      continue;
+    }
+    const hold = prPersonHold(pr, read.value);
+    if (hold.holds) refusals.push(prHoldMergeRefusal(hold, scriptDir));
+  }
+  return refusals;
+};
 
 const reviewStatusRefusal = (): string =>
   'plot-controller-gate: refused — plot/review has one writer. Run plot-review.mjs <pr>; it writes the status itself. A hand-written commit-status or gh api statuses call does not count.';
@@ -1004,7 +1046,11 @@ const reviewStatusRefusal = (): string =>
  * -m`/`--message` value, the body of a heredoc the `git commit -F -` command
  * itself opens, and a `plot-state-receipt.sh --unowned-action` reason are
  * message text a process never runs, and a span that holds a substitution
- * stays); two text tests that read no git — the per-word prefilter, and
+ * stays); then, for a named call, each `gh pr merge <n>` and `plot-host.sh
+ * pr-merge <n>` reads PR `<n>`'s hold record through `readings.prHold`, and
+ * a record that holds, a hold file that does not read, or a failed read
+ * refuses before git is read, from any checkout; then two text tests that
+ * read no git — the per-word prefilter, and
  * for an unattended agent
  * (`PLOT_UNATTENDED=1`) whether the working directory or one above it holds
  * `.plot-worker.pid` or `.plot-verify.pid`; when both answer no, the call is
@@ -1055,6 +1101,14 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
         || httpAction === 'release-finish' || httpAction === 'release-hold' || httpAction === 'release-hold-lift'
         || httpAction === 'pr-hold' || httpAction === 'pr-hold-lift'
       ) return finalControllerRefusal(httpAction, scriptDir);
+    }
+
+    // A merge of a held PR refuses from any checkout: before git is read for
+    // the arm and before the linked-worktree return, so a desk agent with a
+    // pinned merge meets the hold too.
+    if (named) {
+      const held = await prHoldRefusals(readings, stripped, cwd, scriptDir);
+      if (held.length > 0) return held.join('\n').trimEnd();
     }
 
     const unattended = process.env.PLOT_UNATTENDED === '1';
@@ -1122,7 +1176,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
   onError: 'refuse',
 });
 
-const controllerGate = controllerGateOf({ desk: underDesk, where: gitWhere, backend: hostBackend });
+const controllerGate = controllerGateOf({ desk: underDesk, where: gitWhere, backend: hostBackend, prHold: prHoldReadingAt });
 
 /** What the role-deny gate reads from the world, so a test can replace it. */
 export interface RoleDenyReadings {

@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EXIT, controllerGateOf, runGates, type ControllerReadings, type Where } from '../../src/server/entry/gate.js';
+import { execFileSync } from 'node:child_process';
+import { prHoldPersonFile } from '@plot-pm/domain/adapters';
+import type { PortResult } from '@plot-pm/domain';
+import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
+import { EXIT, controllerGateOf, prHoldReadingAt, runGates, type ControllerReadings, type Where } from '../../src/server/entry/gate.js';
 import { run as approve } from '../../src/server/entry/approve.js';
 import { run as deliver } from '../../src/server/entry/deliver.js';
 
@@ -15,7 +19,10 @@ import { run as deliver } from '../../src/server/entry/deliver.js';
 const GATED = ['bash skills/plot/scripts/plot-', 'deliver.sh s'].join('');
 
 /** Readings that count the git reads and answer `where`, or throw it. */
-const readings = (where: Where | Error, { desk = false, backend = 'github' } = {}) => {
+const readings = (
+  where: Where | Error,
+  { desk = false, backend = 'github', prHold = async () => ({ ok: true, value: { kind: 'absent' } }) as PortResult<PrHoldReading> }: { desk?: boolean; backend?: string; prHold?: ControllerReadings['prHold'] } = {},
+) => {
   const reads = { where: 0, backend: 0 };
   const r: ControllerReadings = {
     desk: () => desk,
@@ -28,6 +35,7 @@ const readings = (where: Where | Error, { desk = false, backend = 'github' } = {
       reads.backend += 1;
       return backend;
     },
+    prHold,
   };
   return { r, reads };
 };
@@ -366,5 +374,124 @@ describe('--who takes a name (H2, #1449)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('a merge of a held PR refuses from any checkout', () => {
+  const SHA = 'deadbeefcafe';
+  const RECORD = { v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: 'client review' } as const;
+  const HELD: PrHoldReading = { kind: 'record', record: RECORD };
+  /** A hold reader that answers `HELD` for 3940 and no file for every other PR, and counts its reads. */
+  const holding = (reading: PrHoldReading = HELD) => {
+    const asked: number[] = [];
+    const prHold: ControllerReadings['prHold'] = async (_cwd, pr) => {
+      asked.push(pr);
+      return { ok: true, value: pr === 3940 ? reading : { kind: 'absent' } };
+    };
+    return { prHold, asked };
+  };
+  const LINKED: Where = { root: { ok: true, value: '/nowhere/desk' }, linked: true };
+
+  it.each([`gh pr merge 3940 --match-head-commit ${SHA}`, `bash skills/plot/scripts/plot-host.sh pr-merge 3940 --match-head ${SHA}`])(
+    'refuses %s with person-hold, naming by, since, the reason and the lift',
+    async (command) => {
+      const { r } = readings(MAIN, { prHold: holding().prHold });
+      const answer = await ask(r, command);
+      expect(answer.code).toBe(EXIT.refuse);
+      for (const fact of ['person-hold', '#3940', 'jwloka', '2026-12-06T10:00:00Z', 'client review', 'pr-hold-lift 3940']) expect(answer.warned).toContain(fact);
+    },
+  );
+
+  it('passes the same pinned merge for an unheld PR', async () => {
+    const { r } = readings(MAIN);
+    expect((await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`)).code).toBe(EXIT.allow);
+  });
+
+  it('refuses in a linked worktree, before the worker-own-call return', async () => {
+    const { r } = readings(LINKED, { prHold: holding().prHold });
+    expect((await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`)).code).toBe(EXIT.refuse);
+  });
+
+  it('refuses when git cannot be read, and reads no git first', async () => {
+    const { r, reads } = readings(new Error('git is broken'), { prHold: holding().prHold });
+    expect((await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`)).code).toBe(EXIT.refuse);
+    expect(reads.where).toBe(0);
+  });
+
+  it('passes a merge of PR 12 while 3940 is held', async () => {
+    const { r } = readings(MAIN, { prHold: holding().prHold });
+    expect((await ask(r, `gh pr merge 12 --match-head-commit ${SHA}`)).code).toBe(EXIT.allow);
+  });
+
+  it('refuses a chain whose first merge is held and whose second is not', async () => {
+    const { prHold, asked } = holding();
+    const { r } = readings(LINKED, { prHold });
+    const answer = await ask(r, `gh pr merge 3940 --match-head-commit ${SHA} && gh pr merge 12 --match-head-commit ${SHA}`);
+    expect(answer.code).toBe(EXIT.refuse);
+    expect(answer.warned).toContain('#3940');
+    expect(asked).toEqual([3940, 12]);
+  });
+
+  it('refuses a chain whose last merge is held', async () => {
+    const { r } = readings(MAIN, { prHold: holding().prHold });
+    expect((await ask(r, `gh pr merge 12 --match-head-commit ${SHA} && gh pr merge 3940 --match-head-commit ${SHA}`)).code).toBe(EXIT.refuse);
+  });
+
+  it('refuses an unreadable hold file as pr-hold-unreadable', async () => {
+    const { r } = readings(LINKED, { prHold: holding({ kind: 'unreadable' }).prHold });
+    const answer = await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`);
+    expect(answer.code).toBe(EXIT.refuse);
+    expect(answer.warned).toContain('pr-hold-unreadable');
+  });
+
+  it('passes a lifted record', async () => {
+    const lifted: PrHoldReading = { kind: 'record', record: { ...RECORD, act: 'lift', reason: '' } };
+    const { r } = readings(MAIN, { prHold: holding(lifted).prHold });
+    expect((await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`)).code).toBe(EXIT.allow);
+  });
+
+  it('refuses where the hold read fails, and says the hold could not be read', async () => {
+    const { r } = readings(LINKED, { prHold: async () => ({ ok: false, why: 'failed' }) });
+    const answer = await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`);
+    expect(answer.code).toBe(EXIT.refuse);
+    expect(answer.warned).toContain('could not be read');
+  });
+
+  it.each(['gh pr view 3940', 'git commit -m "gh pr merge 3940"'])('passes %s and reads no hold', async (command) => {
+    const { prHold, asked } = holding();
+    const { r } = readings(MAIN, { prHold });
+    expect((await ask(r, command)).code).toBe(EXIT.allow);
+    expect(asked).toEqual([]);
+  });
+
+  it('reads no hold for a merge that names no number', async () => {
+    const { prHold, asked } = holding();
+    const { r } = readings(MAIN, { prHold });
+    expect((await ask(r, 'gh pr merge some-branch --match-head-commit abc')).code).toBe(EXIT.allow);
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('prHoldReadingAt reads the record from the common git dir', () => {
+  const made: string[] = [];
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('finds a hold recorded in the main checkout from inside a linked worktree', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'plot-gate-hold-')));
+    made.push(root);
+    const main = join(root, 'main');
+    mkdirSync(main);
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: main, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+    git('worktree', 'add', '-q', join(root, 'desk'), '-b', 'desk');
+    expect((await prHoldPersonFile(main).write({ v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: 'r' })).ok).toBe(true);
+
+    const fromDesk = await prHoldReadingAt(join(root, 'desk'), 3940);
+    expect(fromDesk.ok && fromDesk.value.kind).toBe('record');
+    const other = await prHoldReadingAt(join(root, 'desk'), 12);
+    expect(other.ok && other.value.kind).toBe('absent');
   });
 });
