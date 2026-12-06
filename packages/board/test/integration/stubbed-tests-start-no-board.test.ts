@@ -995,7 +995,8 @@ const EXPECTED_FILES = 105;
 // 772 → 774 on 2026-12-06: the two `it(` in the new `the-board-fits-a-phone.browser.test.ts` (104 → 105 files): every view tab stays inside a 320 px viewport at a 20 px root font and takes a click, and the Planning tab at 375 px has no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
 // 774 → 775 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Delivery tab at 375 and 320 px has no page scroll, no content past its card, and every Work items status pill shows its whole words inside its cell. Added, not moved.
 // 775 → 776 on 2026-12-06: one `it(` added to `a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts`: a Draft plan block of four slices says "still in review" and "slices wait" once, on the plan head, and every slice row keeps its `Interrogate` verb and its own note. Added, not moved.
-const EXPECTED_TESTS = 776;
+// 776 → 777 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Discovery tab at 375 px stacks its three story lanes at least 300 px wide, with no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
+const EXPECTED_TESTS = 777;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
