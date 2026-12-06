@@ -114,6 +114,40 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
           };
         }));
         for (const p of pills) expect({ ...p, width: viewport.width }).toEqual({ word: p.word, text: p.word, shown: true, inside: true, width: viewport.width });
+
+        // A Release plan row takes two lines: the name on the first, and phase, strip, owner and menu on the second.
+        // `[data-plan-row]` also marks plan heads outside the Release table, so the walk reads the table only.
+        const planRows = await page.locator('[data-plan-table] [data-plan-row]').evaluateAll((els) => els.map((el) => {
+          const box = (sel: string) => {
+            const found = el.querySelector(sel);
+            if (found === null) return null;
+            const r = found.getBoundingClientRect();
+            return { top: r.top, width: r.width };
+          };
+          return {
+            plan: el.getAttribute('data-plan-row') ?? '',
+            name: box('.delivery-release-plan'),
+            phase: box('[data-plan-phase-chip]'),
+            strip: box('[data-plan-strip]'),
+            owner: box('[data-plan-owner]'),
+            menu: box('[data-row-cell="do"] button'),
+            scroll: el.scrollWidth - el.clientWidth,
+          };
+        }));
+        // An empty walk passes every check below, so the scenario's plan row must be there, with every part shown.
+        // A fix that hides a part passes the shared-line check and fails here.
+        const long = planRows.find((r) => r.plan === 'a-release-plan-row-takes-two-phone-lines');
+        expect(long, `${viewport.width} px`).toBeDefined();
+        for (const part of [long!.name, long!.phase, long!.strip, long!.owner, long!.menu]) expect(part?.width ?? 0, `${viewport.width} px`).toBeGreaterThan(0);
+        // A plan with no phase or no owner renders no chip or no owner, so each row is checked over the parts it has.
+        for (const r of planRows) {
+          const at = `${r.plan} at ${viewport.width} px`;
+          expect(r.scroll, at).toBeLessThanOrEqual(0);
+          const line = [r.phase, r.strip, r.owner, r.menu].filter((part) => part !== null && part.width > 0);
+          // A fix that puts everything on one overflowing line passes the shared-line check and fails here.
+          for (const part of line) expect(r.name!.top, at).toBeLessThan(part!.top);
+          for (const part of line) expect(Math.abs(part!.top - line[0]!.top), at).toBeLessThanOrEqual(4);
+        }
       } finally {
         await page.close();
       }
