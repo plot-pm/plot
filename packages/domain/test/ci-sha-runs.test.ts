@@ -61,6 +61,19 @@ describe('ciRunsOf', () => {
     expect(ciRunsOf([named], input({ sha: B }))).toEqual([]);
   });
 
+  it('belongs a build to the asked commit where a shared library record names the same branch first', () => {
+    // A pipeline that loads a shared library records the library's checkout beside the repository's own, and both can name `main`.
+    const withLibrary = { ...build(9, 'SUCCESS', A), actions: [{ lastBuiltRevision: { SHA1: B, branch: [{ name: 'main' }] } }, { lastBuiltRevision: { SHA1: A, branch: [{ name: 'refs/remotes/origin/main' }] } }] };
+    expect(ciRunsOf([withLibrary], input()).map((run) => run.sha)).toEqual([A]);
+    expect(ciRunsOf([withLibrary], input({ sha: A.slice(0, 7) })).map((run) => run.sha)).toEqual([A]);
+    expect(ciRunsOf([withLibrary], input({ sha: 'c'.repeat(40) }))).toEqual([]);
+  });
+
+  it('names the first record for the branch where no commit is asked', () => {
+    const withLibrary = { ...build(9, 'SUCCESS', A), actions: [{ lastBuiltRevision: { SHA1: B, branch: [{ name: 'main' }] } }, { lastBuiltRevision: { SHA1: A, branch: [{ name: 'refs/remotes/origin/main' }] } }] };
+    expect(ciRunsOf([withLibrary], input({ sha: '' })).map((run) => run.sha)).toEqual([B]);
+  });
+
   it('takes the last record where none names a branch, and none where several name others', () => {
     const unnamed = { ...build(8, 'SUCCESS', A), actions: [{ lastBuiltRevision: { SHA1: B, branch: [] } }, { lastBuiltRevision: { SHA1: A } }] };
     expect(ciRunsOf([unnamed], input()).map((run) => run.sha)).toEqual([A]);
