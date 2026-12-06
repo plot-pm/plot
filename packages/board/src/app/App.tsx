@@ -1312,7 +1312,7 @@ export function App() {
             `restartCommand` and `port`, so this deletion adds no new dead code.
         */}
         {/* Tab order: Discovery · Planning · Delivery — strategy → artifacts → execution */}
-        <nav className="mr-auto flex gap-1" aria-label="Views">
+        <nav className="mr-auto flex min-w-0 flex-wrap gap-1" aria-label="Views">
           {([
             ['discovery', 'Discovery'],
             ['planning', 'Planning'],

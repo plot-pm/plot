@@ -578,7 +578,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // 103 → 104 on 2026-12-02: `test/unit/a-card-names-its-planning-repository.test.ts`, which imports the catalogue's `card` builder
 // (`drivesAPage` counts it) to prove a clone plan's card names its repository, an own plan's card names none, and facts without the
 // field render. It renders static markup and starts no board.
-const EXPECTED_FILES = 104;
+// 104 → 105 on 2026-12-06: `the-board-fits-a-phone.browser.test.ts`, for the app header's tab bar at 320 px with a 20 px root
+// font and the Planning tab's card edges at 375 px. It serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 105;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -990,7 +992,8 @@ const EXPECTED_FILES = 104;
 // 767 → 770 on 2026-12-02: the three `it(` in the new `test/unit/a-card-names-its-planning-repository.test.ts` (103 → 104 files): a clone plan's card shows the clone's `owner/repo`, an own plan's card shows none, and facts with no `planningRepo` render without throwing. Added, not moved.
 // 770 → 771 on 2026-12-05: one `it(` added to `mine-filter.browser.test.ts`: with Mine on, the Release delivery section hides the plan row another person owns and keeps the reader's own, and Mine off shows both again. Added, not moved.
 // 771 → 772 on 2026-12-06: `discovery-mine-filter.browser.test.ts` splits its Mine-checked test in two: with Mine on and no strict key, Discovery hides the unassigned ticket and story and the control reads «show 2 unknown»; one press of «show N unknown» shows them again. One rewritten, one added.
-const EXPECTED_TESTS = 772;
+// 772 → 774 on 2026-12-06: the two `it(` in the new `the-board-fits-a-phone.browser.test.ts` (104 → 105 files): every view tab stays inside a 320 px viewport at a 20 px root font and takes a click, and the Planning tab at 375 px has no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
+const EXPECTED_TESTS = 774;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
