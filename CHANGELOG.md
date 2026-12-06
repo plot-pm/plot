@@ -1,5 +1,209 @@
 # plot — entries before 2026-08-30 may show a bare comment marker instead of a description ([why](#a-note-on-entries-before-2026-08-30))
 
+## 2.42.0
+
+### Minor Changes
+
+- [#3955](https://github.com/plot-pm/plot/pull/3955) [`1965542`](https://github.com/plot-pm/plot/commit/1965542c3355dbbc6a6532f33bd21dd2396ea636) Thanks [@jwloka](https://github.com/jwloka)! - Sprint `plot-runs-axsy-unattended` adds new behaviour, so this release is a minor one: a release finish books what shipped and names what it left, «Mine» shows only the reader's own tickets in Discovery, a person can hold one PR in a record, and fleetd's merge queue passes up to 50 bookkeeping commits on the default branch.
+
+### Patch Changes
+
+- [#3931](https://github.com/plot-pm/plot/pull/3931) [`7c8bfed`](https://github.com/plot-pm/plot/commit/7c8bfed38ac6c7dd1a58231b13fe5ec4db9baea6) Thanks [@jwloka](https://github.com/jwloka)! - A merge into the default branch passes a tip whose first-parent commits past a green settled commit, up to 50, change only Plot paths or the generated bundles; the limit was 5. The git adapter holds each commit's changed paths per process, so a merge pass reads each commit's diff once.
+
+  <!--
+  plan: docs/plans/2026-12-05-bookkeeping-commits-leave-main-settled.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3913](https://github.com/plot-pm/plot/pull/3913) [`95fa101`](https://github.com/plot-pm/plot/commit/95fa101d09daf9ceeb1f92d03632f2fa6aac2885) Thanks [@jwloka](https://github.com/jwloka)! - A continuation on a desk with no manifest writes the new manifest with no `sliceRuns` count, so the loop's first run reads 1 rather than 2 and a write-path desk gets the full `Slice max runs` budget.
+
+  <!--
+  plan: docs/plans/2026-12-05-a-continuation-counts-one-run.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3957](https://github.com/plot-pm/plot/pull/3957) [`dda0877`](https://github.com/plot-pm/plot/commit/dda0877a4e81ed240da5fa9bc5b691b61e9c7d50) Thanks [@jwloka](https://github.com/jwloka)! - A person can hold one pull request from the board or with `plot-ask.mjs pr-hold <pr>`. fleetd's merge arm, `plot-ask.mjs merge`, the board's merges and a shell `gh pr merge` refuse a held PR as `person-hold`, the agent loop does not mark a held PR ready, and the hold lasts until a person lifts it. A draft is not a hold, and the board says so on a draft row.
+
+  <!--
+  plan: docs/plans/2026-12-06-a-person-holds-a-pr-until-a-person-lifts-it.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3930](https://github.com/plot-pm/plot/pull/3930) [`3568166`](https://github.com/plot-pm/plot/commit/3568166538d6c227e8aedd7380058a5ef939e63b) Thanks [@jwloka](https://github.com/jwloka)! - The `pr-merge-unnamed` refusal of `plot-approve` names its cause: the host's reason for having no answer by commit, such as Bitbucket indexing the commit (HTTP 202), a PR absent from the newest 100 merged PRs, or a confirm read that disagreed with the listing. It asks for a host credential only where the host says none is set.
+
+  <!--
+  plan: docs/plans/2026-12-05-an-approve-refusal-names-the-host-cause.md
+  bumps:
+    skills:
+      plot-approve: patch
+  -->
+
+- [#3949](https://github.com/plot-pm/plot/pull/3949) [`15460d3`](https://github.com/plot-pm/plot/commit/15460d3dcc3be3f72d728af640d9b44a73390b26) Thanks [@jwloka](https://github.com/jwloka)! - A person can hold one pull request from the board or with `plot-ask.mjs pr-hold <pr>`. fleetd's merge arm, `plot-ask.mjs merge`, the board's merges and a shell `gh pr merge` refuse a held PR as `person-hold`, the agent loop does not mark a held PR ready, and the hold lasts until a person lifts it. A draft is not a hold, and the board says so on a draft row.
+
+  <!--
+  plan: docs/plans/2026-12-06-a-person-holds-a-pr-until-a-person-lifts-it.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3917](https://github.com/plot-pm/plot/pull/3917) [`a39f17a`](https://github.com/plot-pm/plot/commit/a39f17a7bdbcaefe40d7a1a5de20e87c30226f4a) Thanks [@jwloka](https://github.com/jwloka)! - `plot-reap` pins a branch's tip from `refs/heads/<branch>`, so a tag with the same name as the branch no longer makes it pin the tag's commit and delete the branch. Pruning old reaped pins keeps a pinned ref while a younger row still names it, so restoring a branch and reaping it again keeps the second restore command working for its full 30 days.
+
+  <!--
+  plan: docs/plans/2026-12-05-a-pin-names-the-full-ref.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3922](https://github.com/plot-pm/plot/pull/3922) [`8bc5721`](https://github.com/plot-pm/plot/commit/8bc57216aec19f8776b81c129e4e33ad185d4faa) Thanks [@jwloka](https://github.com/jwloka)! - A PR pass that no longer holds the reader lock publishes no reader state and asks no recorded PR: fleetd and `plot-pr-reader.mjs` re-read the lock's holder immediately before `writeReaderState`, also after a failed host read, so a pass that lost the lock mid-pass no longer overwrites the new holder's `prError`, `prNextAt` and `prAt`. The heartbeat stays unfenced.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-pr-reader-publishes-only-what-it-holds.md
+  -->
+
+- [#3911](https://github.com/plot-pm/plot/pull/3911) [`b990573`](https://github.com/plot-pm/plot/commit/b990573bf28b7c9dfef66b7dcd3179f52675cc9d) Thanks [@jwloka](https://github.com/jwloka)! - The release finish books the Delivered plans of a merged release even where a sprint plan is unfinished. It names each unfinished sprint plan with its tier and phase, and it closes the release's open sprint unless a Must plan of that sprint is unfinished. The `plan-unbookable` refusal is removed.
+
+  <!--
+  plan: docs/plans/2026-12-05-a-release-finish-books-what-shipped.md
+  bumps:
+    skills:
+      plot-release: patch
+  -->
+
+- [#3952](https://github.com/plot-pm/plot/pull/3952) [`0693e34`](https://github.com/plot-pm/plot/commit/0693e34358115e85ce0f135bbc5bc1303e26b0b6) Thanks [@jwloka](https://github.com/jwloka)! - A release finish shows what it left. After _Book as Released_, the board prints the booked plans followed by the finish's notes, and for `already-released` the finish's detail, which names the unfinished Must plans that hold the sprint open. The release-finish record keeps the notes of an `already-released` finish. `releaseUnbooked` names the held sprint and its unfinished Musts as `sprintHeld`, the `release unbooked` finding carries them as `; sprint <slug> held open by unfinished Must: <slugs>`, and the `unbooked` row reads `sprint <slug> held open`. Where no plan is owed and Must plans hold the sprint, _Book as Released_ is disabled with the reason `sprint <slug> held open by unfinished Must: <slugs>; close it with /plot-sprint close`.
+
+  <!--
+  plan: docs/plans/2026-12-05-a-release-finish-books-what-shipped.md
+  bumps:
+    skills:
+      plot-release: patch
+  -->
+
+- [#3944](https://github.com/plot-pm/plot/pull/3944) [`d3b0259`](https://github.com/plot-pm/plot/commit/d3b02590d3217edca8dc0cc0ef46d7019f54c332) Thanks [@eins78](https://github.com/eins78)! - A Jenkins build whose pipeline loads a shared library no longer hides the default branch's CI result. Such a build records the library's checkout beside the repository's own, and both records can name the same branch, for example `develop`. The sha lookup took the first record naming the branch, which is the library's, so `Default branch job` matched no build for the repository's head and the default branch read `unknown` while its build was green. Where a commit is asked, the record naming the branch that holds that commit now decides, in `plot-host.sh`'s `jenkins_sha_runs` and in the declared duplicate `ciRunsOf`; with no commit asked, the first record naming the branch still decides. A build whose records name the branch but hold a different commit still binds to none.
+
+  <!--
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3948](https://github.com/plot-pm/plot/pull/3948) [`3889316`](https://github.com/plot-pm/plot/commit/3889316f21da6a172cc659b607e191916dfe9a60) Thanks [@jwloka](https://github.com/jwloka)! - A release finish books a Delivered sprint plan only where its slices first shipped in the release's tag. A sprint plan with a slice after the tag, or no slice in the tag, is not booked and is named in the note `in the sprint and not in the tag: <slug> (<reason>)`. A sprint plan with no merge subject, a slice in another repository or no slice that is not deferred books on membership, marked `sprint, unproven by the tag`. `releaseUnbooked` reads the same narrowed set.
+
+  <!--
+  plan: docs/plans/2026-12-05-a-release-finish-books-what-shipped.md
+  bumps:
+    skills:
+      plot-release: patch
+  -->
+
+- [#3912](https://github.com/plot-pm/plot/pull/3912) [`1092384`](https://github.com/plot-pm/plot/commit/109238429d651db26677bedd4af050637b515d46) Thanks [@jwloka](https://github.com/jwloka)! - Releasing a claim refuses `pr-open` as soon as the host reports the branch's PR as open or merged, and asks the merged question only for a closed PR or no PR. A refusing release costs one host call instead of two. Where the host answers a closed PR or no PR and cannot say whether the branch ever merged, a release without claim-only evidence refuses with its own sentence: `the host answered <branch>'s pull request (#N, CLOSED) but could not say whether the branch ever merged`. Before, a failed merged check read as "could not ask the host", and an `unknown` answer read as not merged. fleetd's `nothing-done` log line now prints the refusal's sentence instead of the bare reason `pr-open`.
+
+  <!--
+  plan: docs/plans/2026-12-05-a-throttled-host-keeps-a-claim.md
+  bumps:
+    skills:
+      plot-dispatch: patch
+  -->
+
+- [#3926](https://github.com/plot-pm/plot/pull/3926) [`914fc0a`](https://github.com/plot-pm/plot/commit/914fc0a2b902acbdcc459eb37eef2159ab4bd966) Thanks [@jwloka](https://github.com/jwloka)! - `plot-undeliver` now writes `Approved` into every state bullet spelling it recognises (`- State:`, `- **state:**`, `- **State**:`), and writes its `Rejected:` record into `## Status` even where another section holds a `Rejected:` bullet.
+
+  <!--
+  plan: docs/plans/2026-12-05-plot-undeliver-reads-the-config.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3918](https://github.com/plot-pm/plot/pull/3918) [`72e222d`](https://github.com/plot-pm/plot/commit/72e222d649afbb709f23aa726b521c33ca39cba9) Thanks [@jwloka](https://github.com/jwloka)! - On Bitbucket, `plot-host.sh pr-state` and `pr-list --rich` with `--repo` compare the `--repo` slug and the clone's `origin` slug in lower case, so a slug that differs only in letter case folds `mergeable` from the local clone instead of reading `unknown`.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-bitbucket-fold-compares-slugs-in-any-case.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3920](https://github.com/plot-pm/plot/pull/3920) [`d2e31ca`](https://github.com/plot-pm/plot/commit/d2e31cafd894d73eb7903911ded31b68659f2224) Thanks [@jwloka](https://github.com/jwloka)! - The changelog wrapper writes its placeholder delimiter as the `\0` escape instead of two raw NUL bytes, so `grep` and `git diff` read `.changeset/changelog-functions.js` as text. A backtick span no longer crosses a line end, so a fenced code block in a changeset summary keeps the two-space indent of its release line in `CHANGELOG.md`.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-changelog-functions-carry-no-nul.md
+  -->
+
+- [#3950](https://github.com/plot-pm/plot/pull/3950) [`bf2205a`](https://github.com/plot-pm/plot/commit/bf2205a61d8b4fbfccca9516903e456e501d952e) Thanks [@eins78](https://github.com/eins78)! - `plot-fleetctl.sh` reads a loaded supervisor's working directory against the repository, not against one checkout. A job in the main checkout or in any linked worktree of this repository serves this repository for `--status`, `--restart`, `--stop` and the `--start` conflict check, so a fleet started in a linked worktree can be restarted and stopped, and `--status` and `--restart` agree about it. `--status`, `--stop` and `--restart --agents` also run from the worktree the loaded supervisor serves, which the estate check refused. A job in another repository, in a directory that cannot be entered, or with no readable directory is still refused, and a scratch worktree that the supervisor does not serve stays outside the estate.
+
+  <!--
+  bumps:
+    skills:
+      plot-fleet: patch
+  -->
+
+- [#3919](https://github.com/plot-pm/plot/pull/3919) [`3d03d74`](https://github.com/plot-pm/plot/commit/3d03d74bcb3c099e0fbc6120aea39f5073fc30d6) Thanks [@jwloka](https://github.com/jwloka)! - `plot-undeliver.sh` moves the plan's index entry in the directories `Active index` and `Delivered index` name, exits 1 and writes nothing when it cannot read the plan's branches, and refuses a `--why` that holds a line break or a tab.
+
+  <!--
+  plan: docs/plans/2026-12-05-plot-undeliver-reads-the-config.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3936](https://github.com/plot-pm/plot/pull/3936) [`f2f10d5`](https://github.com/plot-pm/plot/commit/f2f10d5c552f3b7b408376b146a4e01d560efa14) Thanks [@jwloka](https://github.com/jwloka)! - fleetd's revert arm reads past a Plot-data commit on the default branch that has no CI run, as it reads past a cancelled one, and names the red PR merge beside it. A run-less commit that changes code still holds. The default-branch refresh no longer warns that a declared check matched no run for a head with no run at all.
+
+  <!--
+  plan: docs/plans/2026-12-05-bookkeeping-commits-leave-main-settled.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3929](https://github.com/plot-pm/plot/pull/3929) [`f1fb3c3`](https://github.com/plot-pm/plot/commit/f1fb3c3988b46abb1bf499f45a5a6f4da88a8468) Thanks [@jwloka](https://github.com/jwloka)! - The bash 3.2 gate now refuses a construct after `$#`, `${#a[@]}` or `${x#pre}` on the same line, refuses `local -A`, `typeset -A` and `declare -gA`, and refuses a line that mentions a `scripts/board/` path. A `#` starts a comment only at line start or after whitespace, and the bundler and test exclusions read the file name only.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-shell-runs-on-an-adopter-machine.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3923](https://github.com/plot-pm/plot/pull/3923) [`edd29bd`](https://github.com/plot-pm/plot/commit/edd29bdb35a70d0ca99c863541fd8068bf186eac) Thanks [@jwloka](https://github.com/jwloka)! - The controller gate chooses its arm through `controllerGateArm`, a domain rule that takes the gate's readings as values, so each arm is unit-testable without the gate bundle. The gate's behaviour does not change.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-controller-gate-arm-is-a-domain-rule.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3964](https://github.com/plot-pm/plot/pull/3964) [`596ebf0`](https://github.com/plot-pm/plot/commit/596ebf03ad93bce9a1afbe503a4761f12fa2bdf4) Thanks [@jwloka](https://github.com/jwloka)! - The controller gate refuses a shell `gh pr merge <n>` and `plot-host.sh pr-merge <n>` for a PR a person holds, from the main checkout and from a linked worktree, and names who holds it, since when, the reason and `plot-ask.mjs pr-hold-lift <n>`.
+
+  <!--
+  plan: docs/plans/2026-12-06-a-person-holds-a-pr-until-a-person-lifts-it.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3937](https://github.com/plot-pm/plot/pull/3937) [`3832a56`](https://github.com/plot-pm/plot/commit/3832a56bdb3ce4fe36c3732d9c5c7255725ecd1f) Thanks [@jwloka](https://github.com/jwloka)! - fleetd's merged set asks the plain merged listing once an hour, and on its first tick, even where the PR index could answer a delta, so a merged PR the host's delta missed no longer waits up to 24 hours for the daily full read. fleetd unions the merged heads of its last whole plain listing into every later delta tick, and the tick line prints `merged-set=whole(aged)` for the hourly listing.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-pr-reader-publishes-only-what-it-holds.md
+  -->
+
+- [#3924](https://github.com/plot-pm/plot/pull/3924) [`4448c61`](https://github.com/plot-pm/plot/commit/4448c61ff46a88cbd949cfeec2e9ec195d58b12d) Thanks [@jwloka](https://github.com/jwloka)! - The adoption probe finds a ticket prefix such as `QUACDS-12` with mawk 1.3.4, the default awk of Ubuntu 22.04 and Debian 12, and counts every prefix on a commit subject or branch name once per line instead of only the leftmost match ([#2704](https://github.com/plot-pm/plot/issues/2704)).
+
+  <!--
+  plan: docs/plans/2026-12-05-the-shell-runs-on-an-adopter-machine.md
+  bumps:
+    skills:
+      plot-init: patch
+  -->
+
 ## 2.41.0
 
 ### Minor Changes
@@ -8034,12 +8238,12 @@ Planning` where the template says `Planned`, so the population is _not Closed_
   It sits below `== blocking sections end ==` and stays out of `attention=`. A
   delivery stopped by this would be stopped by somebody else's paperwork.
 
-                                                                          <!--
-                                                                          plan: docs/plans/2026-09-06-a-sprint-knows-when-it-ended.md
-                                                                          bumps:
-                                                                            skills:
-                                                                              plot: minor
-                                                                          -->
+                                                                            <!--
+                                                                            plan: docs/plans/2026-09-06-a-sprint-knows-when-it-ended.md
+                                                                            bumps:
+                                                                              skills:
+                                                                                plot: minor
+                                                                            -->
 
 - [#747](https://github.com/plot-pm/plot/pull/747) [`1acc015`](https://github.com/plot-pm/plot/commit/1acc0151d7cadcb778167d8fa48c19248758feb5) Thanks [@jwloka](https://github.com/jwloka)! - A `post-commit` hook records a commit that set a file to content that path already held, and says nothing otherwise. Twice on 2026-09-06 a commit reverted a plan annotation its author never edited; a third occurrence, `8d45eaca`, was found by this hook while it was being written and nobody had noticed it.
 
@@ -9091,11 +9295,11 @@ O_EXCL` is exclusive but publishes the NAME before the CONTENT: a second process
   flight and room for three more. A cap that refuses nothing and reports nothing
   is indistinguishable from no cap at all.
 
-                                                                            <!--
-                                                                            bumps:
-                                                                              skills:
-                                                                                plot: minor
-                                                                            -->
+                                                                              <!--
+                                                                              bumps:
+                                                                                skills:
+                                                                                  plot: minor
+                                                                              -->
 
 - [#655](https://github.com/plot-pm/plot/pull/655) [`6fbe6ca`](https://github.com/plot-pm/plot/commit/6fbe6ca25473e09179b56c0ce2fea949a8891ee6) Thanks [@jwloka](https://github.com/jwloka)! - Every host call appends one line to a budget record the whole computer shares,
   and the spend rate is readable back over the connector's own window.
@@ -9184,11 +9388,11 @@ QUIET_SECONDS` (900 s, 1.5x the measured max) is therefore a gate: past it the
   agent's build is running. Where no transcript can be read the capability is
   unavailable, nothing is published, and `Worker bound` ends the worker.
 
-                                                                            <!--
-                                                                            bumps:
-                                                                              skills:
-                                                                                plot: minor
-                                                                            -->
+                                                                              <!--
+                                                                              bumps:
+                                                                                skills:
+                                                                                  plot: minor
+                                                                              -->
 
 - [#637](https://github.com/plot-pm/plot/pull/637) [`10cefcf`](https://github.com/plot-pm/plot/commit/10cefcfa5ef74c40914b71c3c39e3ad7e4bbd91f) Thanks [@jwloka](https://github.com/jwloka)! - The fleet scan holds a slice whose prerequisite has not merged. A branch's `waits:` annotation names a prerequisite branch, and the scan reports two new branch counters beside the wave ones: `waiting=` where the prerequisite exists and has not merged, and `prereq_missing=` where the host has never seen a PR for it. The first resolves by waiting and the second by editing the plan, so they travel separately rather than as one number. Silence is never permission to start.
 
@@ -9973,11 +10177,11 @@ sleeps after an idle ending`, this file's last test. Every test passed. Node
   locally is that the change is correct and harmless; that it cures the hang can
   only be shown on CI.
 
-                                                                            <!--
-                                                                            bumps:
-                                                                              skills:
-                                                                                plot: patch
-                                                                            -->
+                                                                              <!--
+                                                                              bumps:
+                                                                                skills:
+                                                                                  plot: patch
+                                                                              -->
 
 - [#562](https://github.com/plot-pm/plot/pull/562) [`2b71f18`](https://github.com/plot-pm/plot/commit/2b71f1877fe7004cf99dc5a431e1d7f918f1abb0) Thanks [@jwloka](https://github.com/jwloka)! - A wedged CI run says what it was holding.
 
@@ -10737,11 +10941,11 @@ instance` configured exits 3, because that is a config error the op cannot
   since a multibranch container is the parent of a branch and cannot be derived
   from the branch name.
 
-                                                                                  <!--
-                                                                                  bumps:
-                                                                                    skills:
-                                                                                      plot: minor
-                                                                                  -->
+                                                                                    <!--
+                                                                                    bumps:
+                                                                                      skills:
+                                                                                        plot: minor
+                                                                                    -->
 
 - [#447](https://github.com/plot-pm/plot/pull/447) [`bedff09`](https://github.com/plot-pm/plot/commit/bedff09b465aaa5775a02d4b9214f24c956a50af) Thanks [@jwloka](https://github.com/jwloka)! - A plan can cite a tracker key (`PROJ-123`) where `## Plot Config` names a
   non-GitHub `Tracker:`.
@@ -11395,11 +11599,11 @@ instance` configured exits 3, because that is a config error the op cannot
   The check is per-FLAG, not per-version — a high version number that rejects
   `--json` is still rejected.
 
-                                                                                  <!--
-                                                                                  bumps:
-                                                                                    skills:
-                                                                                      plot: patch
-                                                                                  -->
+                                                                                    <!--
+                                                                                    bumps:
+                                                                                      skills:
+                                                                                        plot: patch
+                                                                                    -->
 
 - [#487](https://github.com/plot-pm/plot/pull/487) [`27ab657`](https://github.com/plot-pm/plot/commit/27ab657521e86bf82c9c0e722a4a5f17c2a50d80) Thanks [@jwloka](https://github.com/jwloka)! - <!--
   bumps:
@@ -11765,11 +11969,11 @@ instance` configured exits 3, because that is a config error the op cannot
   The write is replace-or-insert-after-`Impl:` and touches nothing else: `##
 Status` holds the transition records, which nothing in the repo can reconstruct.
 
-                                                                                    <!--
-                                                                                    bumps:
-                                                                                      skills:
-                                                                                        challenge-the-plan: minor
-                                                                                    -->
+                                                                                      <!--
+                                                                                      bumps:
+                                                                                        skills:
+                                                                                          challenge-the-plan: minor
+                                                                                      -->
 
 ### Patch Changes
 
@@ -12098,13 +12302,13 @@ auth status` exits 0 and prints "Keycloak: signed in" for a slug that does not
   keys are read back by the skill to check auth against the right instance, and
   the skill says plainly that the board does not yet display Jenkins status.
 
-                                                                                        <!--
-                                                                                        bumps:
-                                                                                          skills:
-                                                                                            plot-board-setup: minor
-                                                                                            plot-init: patch
-                                                                                            plot: patch
-                                                                                        -->
+                                                                                          <!--
+                                                                                          bumps:
+                                                                                            skills:
+                                                                                              plot-board-setup: minor
+                                                                                              plot-init: patch
+                                                                                              plot: patch
+                                                                                          -->
 
 - [#253](https://github.com/plot-pm/plot/pull/253) [`2e389a1`](https://github.com/plot-pm/plot/commit/2e389a12eef6c928fc8b8127103b1c04df8c512d) Thanks [@jwloka](https://github.com/jwloka)! - plot-sprint: sprint creation proposes the plans that serve the goal
 
@@ -12292,12 +12496,12 @@ auth status` exits 0 and prints "Keycloak: signed in" for a slug that does not
   `/plot-idea` unattended stops without one and writes no plan file, which is
   exactly the exit-0-having-done-nothing failure `docs/unattended.md` documents.
 
-                                                                                        <!--
-                                                                                        bumps:
-                                                                                          skills:
-                                                                                            plot: minor
-                                                                                            plot-idea: minor
-                                                                                        -->
+                                                                                          <!--
+                                                                                          bumps:
+                                                                                            skills:
+                                                                                              plot: minor
+                                                                                              plot-idea: minor
+                                                                                          -->
 
 - [#242](https://github.com/plot-pm/plot/pull/242) [`5c2cf58`](https://github.com/plot-pm/plot/commit/5c2cf58faaade305776a7bc1a6cc52a570260058) Thanks [@jwloka](https://github.com/jwloka)! - The board renders what has arrived
 
@@ -12819,13 +13023,13 @@ plan (decision log / note?)`. What changes is the claim, and that it no longer
   slices the report at section 7 (`sed -n '/^== 7\./q;p'`) before grepping, so the
   sections that mean _defect_ still block and the convenience section never does.
 
-                                                                                        <!--
-                                                                                        bumps:
-                                                                                          skills:
-                                                                                            plot: minor
-                                                                                            plot-reconcile: minor
-                                                                                            plot-deliver: patch
-                                                                                        -->
+                                                                                          <!--
+                                                                                          bumps:
+                                                                                            skills:
+                                                                                              plot: minor
+                                                                                              plot-reconcile: minor
+                                                                                              plot-deliver: patch
+                                                                                          -->
 
 - [#265](https://github.com/plot-pm/plot/pull/265) [`e50de93`](https://github.com/plot-pm/plot/commit/e50de93c0d075efa36ee4b211cf62542ee0f3a7e) Thanks [@jwloka](https://github.com/jwloka)! - plot: the two pre-Approved gates know the Design phase
 
@@ -13106,11 +13310,11 @@ api rate_limit')` that feeds the pure parser, and it returns null on any throw s
   the throttle is `feature/every-host-consumer-slows-down`; the banner and the note
   that say a spent budget from an unreachable host are the two `Says` branches.
 
-                                                                                        <!--
-                                                                                        bumps:
-                                                                                          skills:
-                                                                                            plot: minor
-                                                                                        -->
+                                                                                          <!--
+                                                                                          bumps:
+                                                                                            skills:
+                                                                                              plot: minor
+                                                                                          -->
 
 ### Patch Changes
 
@@ -13851,12 +14055,12 @@ api rate_limit')` that feeds the pure parser, and it returns null on any throw s
   -->
 
 - [#219](https://github.com/plot-pm/plot/pull/219) [`a4ecf36`](https://github.com/plot-pm/plot/commit/a4ecf3632db03b9c40f7062a304eabcd742f481e) Thanks [@jwloka](https://github.com/jwloka)! - <!--
-                                                                                            bumps:
-                                                                                              skills:
-                                                                                                plot: minor
-                                                                                                plot-dispatch: minor
-                                                                                                plot-fleet: minor
-                                                                                            -->
+                                                                                              bumps:
+                                                                                                skills:
+                                                                                                  plot: minor
+                                                                                                  plot-dispatch: minor
+                                                                                                  plot-fleet: minor
+                                                                                              -->
 
   plot: `finished` is not a verdict
 
@@ -14082,11 +14286,11 @@ api rate_limit')` that feeds the pure parser, and it returns null on any throw s
   -->
 
 - [#215](https://github.com/plot-pm/plot/pull/215) [`2175cb5`](https://github.com/plot-pm/plot/commit/2175cb561ec6d4e6cd1518e131b3a32556ebd73e) Thanks [@jwloka](https://github.com/jwloka)! - <!--
-                                                                                              bumps:
-                                                                                                skills:
-                                                                                                  plot: patch
-                                                                                                  plot-dispatch: patch
-                                                                                              -->
+                                                                                                bumps:
+                                                                                                  skills:
+                                                                                                    plot: patch
+                                                                                                    plot-dispatch: patch
+                                                                                                -->
 
   plot: the phase gate reads the plan from the shared ref
 
@@ -14329,11 +14533,11 @@ kill` guard inside `cleanup` would abort the trap whenever `pid` was empty and
   skip the tempfile removal — the handler that exists to prevent a leak would
   become one.
 
-                                                                                              <!--
-                                                                                              bumps:
-                                                                                                skills:
-                                                                                                  plot: patch
-                                                                                              -->
+                                                                                                <!--
+                                                                                                bumps:
+                                                                                                  skills:
+                                                                                                    plot: patch
+                                                                                                -->
 
 - [#214](https://github.com/plot-pm/plot/pull/214) [`890163c`](https://github.com/plot-pm/plot/commit/890163cb551d97c1e5bd34279ad2cbc4d0922e3b) Thanks [@jwloka](https://github.com/jwloka)! - Board test suite retries git calls when index.lock is held by the servers scan
 
