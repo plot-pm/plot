@@ -91,7 +91,7 @@ None.
 
 ### Tab bar
 
-- `bug/the-tab-bar-wraps-at-phone-width` — `App.tsx:1315` nav wraps (`flex-wrap`, `min-w-0`). Failing first: the header case in `packages/board/test/integration/the-board-fits-a-phone.browser.test.ts`, with the new scenario `the-board-at-phone-width`. The slice also adds the Planning case, which passes on `main` and guards the measured state. <!-- builds: the-board-fits-a-phone.browser.test.ts, the phone-width browser test -->
+- `bug/the-tab-bar-wraps-at-phone-width` — `App.tsx:1315` nav wraps (`flex-wrap`, `min-w-0`). Failing first: the header case in `packages/board/test/integration/the-board-fits-a-phone.browser.test.ts`, with the new scenario `the-board-at-phone-width`. The slice also adds the Planning case, which passes on `main` and guards the measured state. <!-- builds: the-board-fits-a-phone.browser.test.ts, the phone-width browser test --> → #3954
 
 ### Card edges
 
