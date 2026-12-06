@@ -9,7 +9,7 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { MergePorts } from './merge.js';
 import { stateSyncGateFor } from './state-sync-gate.js';
 import { stateHomeReadOf } from '@plot-pm/domain';
-import { releaseHoldPersonIn, repairRecordIn, stateHomeFor } from '../state-home.js';
+import { prHoldPersonIn, releaseHoldPersonIn, repairRecordIn, stateHomeFor } from '../state-home.js';
 import { prIndexFile, releaseHoldFile } from '@plot-pm/domain/adapters';
 import type { FinishContext } from './release-finish.js';
 import { plotPathSetOf } from '@plot-pm/fleet/shared/auto-merge';
@@ -75,6 +75,9 @@ export const mergePortsFor = async (
     plotPaths: plotPathSetOf({ repoRoot: opts.repoRoot, scriptsDir: opts.scriptsDir }),
     checks: checkNamesOf(await readConfigAsync(opts, 'Default branch checks', '')),
     mergeChecks: checkNamesOf(await readConfigAsync(opts, 'Merge checks', '')),
+    // A person's hold of one PR, read for every PR whatever its base. Where the
+    // home is unread the store's read fails, and `mergeAt` refuses `pr-hold-unreadable`.
+    prHold: prHoldPersonIn(home),
     // The release holds, a person's and fleetd's automatic one: `mergeAt`
     // refuses `release-waiting` for a PR into the default branch while either holds.
     releaseHold: {

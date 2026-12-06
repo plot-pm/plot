@@ -4,6 +4,10 @@ import type { MergePorts } from '../src/workflows/merge.js';
 import type { Pr } from '../src/entities/pr.js';
 import type { PrReviewReading } from '../src/ports/host.js';
 import type { FileChange } from '../src/ports/refs.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -226,6 +230,7 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
       checksWaitMs: 3_600_000,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, reads, calls, diffed };
   };
