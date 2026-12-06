@@ -4426,7 +4426,12 @@ const ReleaseRowSchema = z.object({ releases: z.array(z.string()).optional() });
 /** One `releaseUnbooked` answer and its source. */
 export const ReleaseUnbookedShownSchema = z.object({
   answer: z.union([
-    z.object({ version: z.string(), plans: z.array(z.string()).readonly(), sprintOpen: z.string().nullable() }),
+    z.object({
+      version: z.string(),
+      plans: z.array(z.string()).readonly(),
+      sprintOpen: z.string().nullable(),
+      sprintHeld: z.object({ slug: z.string(), musts: z.array(z.string()).readonly() }).nullable().default(null),
+    }),
     z.literal('none'),
     z.literal('unaskable'),
   ]),

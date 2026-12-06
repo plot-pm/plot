@@ -21,7 +21,7 @@ import { execFileSync } from 'node:child_process';
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const live = { beatAt: NOW - 1_000 } as unknown as FleetdHeartbeat;
 const stale = { beatAt: NOW - 3_600_000 } as unknown as FleetdHeartbeat;
-const owed = { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null };
+const owed = { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null, sprintHeld: null };
 const held: Finding = {
   monitor: 'ReleaseMonitor', branch: 'release', worktree: '', finding: 'release unbooked',
   since: '2026-11-24T10:00:00Z', evidence: 'v2.36.0: 1 plan(s) unbooked (alpha)', measuredAt: '2026-11-24T10:00:00Z',

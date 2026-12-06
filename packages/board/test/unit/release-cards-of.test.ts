@@ -41,7 +41,7 @@ describe('releaseCardsOf', () => {
   });
 
   it('reads the payload\'s release tags: a tagged version with no release row reads released, and the group offers its booking', () => {
-    const owed = { version: 'v1.2.0', plans: ['a'], sprintOpen: 's-1.2.0' };
+    const owed = { version: 'v1.2.0', plans: ['a'], sprintOpen: 's-1.2.0', sprintHeld: null };
     const over = { releaseTags: [{ tag: 'v1.2.0', date: '2026-12-03' }], releaseUnbooked: owed };
     const { cards } = releaseCardsOf([sprint('1.2.0')], directory, input(over));
     expect(cards[0]).toMatchObject({ stateText: 'released v1.2.0 · 2026-12-03', released: { tag: 'v1.2.0', book: owed } });

@@ -578,7 +578,7 @@ describe('deliveryMapping briefs', () => {
 });
 
 describe('the unbooked release', () => {
-  const owed = { version: 'v2.36.0', plans: ['alpha', 'beta'], sprintOpen: '2026-w46' };
+  const owed = { version: 'v2.36.0', plans: ['alpha', 'beta'], sprintOpen: '2026-w46', sprintHeld: null };
 
   it('maps one release item that places under You › Unblock with reason unbooked, in every Mine mode', () => {
     for (const mode of ['all', 'mine-and-unknown', 'mine'] as const) {
@@ -591,10 +591,10 @@ describe('the unbooked release', () => {
   });
 
   it('renders the item in the Unblock group with the owed release', () => {
-    const view = placeMapping(deliveryMapping(input({ releaseUnbooked: { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46' } })));
+    const view = placeMapping(deliveryMapping(input({ releaseUnbooked: { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: null } })));
     const unblock = view.sections.find((s) => s.key === 'you')!.groups.find((g) => g.key === 'unblock')!;
     expect(unblock.items.map((i) => [i.label, i.unbooked])).toEqual([
-      ['release v2.36.0', { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46' }],
+      ['release v2.36.0', { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: null }],
     ]);
   });
 

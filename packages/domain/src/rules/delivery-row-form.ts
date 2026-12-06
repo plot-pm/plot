@@ -1029,7 +1029,10 @@ export interface UnbookedReleaseRow {
   object: string;
   /** `unbooked · <version> · <n> plans`. */
   status: string;
-  /** The owed plans by slug, then `sprint <slug> open` where a sprint is open; `null` where neither holds. */
+  /**
+   * The owed plans by slug, then `sprint <slug> open` where a sprint is open, or `sprint <slug> held open` where
+   * unfinished Must plans hold it; `null` where neither holds.
+   */
   names: string | null;
   /** What the action button posts and whether it may. */
   action: BookReleasedAction;
@@ -1052,11 +1055,20 @@ export interface BookReleasedAction {
  *
  * @param unbooked - what the release owes.
  * @param pending - a finish request for this release has not answered yet.
- * @returns the button, enabled where a plan is owed or a sprint is open and no request is pending.
+ * @returns the button, enabled where a plan is owed, or a sprint is open that no unfinished Must plan holds,
+ *   and no request is pending; disabled with `sprint <slug> held open by unfinished Must: <slugs>; close it with
+ *   /plot-sprint close` where no plan is owed and Must plans hold the open sprint.
  */
 export const bookReleasedAction = (unbooked: ReleaseUnbooked, pending = false): BookReleasedAction => {
   const owes = unbooked.plans.length > 0 || unbooked.sprintOpen !== null;
-  const reason = !owes ? 'nothing is owed' : pending ? 'booking runs' : null;
+  const held = unbooked.plans.length === 0 ? unbooked.sprintHeld : null;
+  const reason = !owes
+    ? 'nothing is owed'
+    : held !== null
+      ? `sprint ${held.slug} held open by unfinished Must: ${held.musts.join(', ')}; close it with /plot-sprint close`
+      : pending
+        ? 'booking runs'
+        : null;
   return { label: REASON_DO.unbooked.verb, version: unbooked.version, enabled: reason === null, reason };
 };
 
@@ -1075,7 +1087,11 @@ export const unbookedReleaseRow = (
   lastFinish: LastFinish | null = null,
 ): UnbookedReleaseRow => {
   const n = unbooked.plans.length;
-  const names = [...(n === 0 ? [] : [unbooked.plans.join(', ')]), ...(unbooked.sprintOpen === null ? [] : [`sprint ${unbooked.sprintOpen} open`])];
+  const sprint =
+    unbooked.sprintOpen === null
+      ? []
+      : [`sprint ${unbooked.sprintOpen} ${unbooked.sprintHeld === null ? 'open' : 'held open'}`];
+  const names = [...(n === 0 ? [] : [unbooked.plans.join(', ')]), ...sprint];
   return {
     verb: REASON_DO.unbooked.verb,
     tone: REASON_DO.unbooked.tone,

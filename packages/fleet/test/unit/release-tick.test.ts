@@ -120,7 +120,7 @@ describe('releaseTick — release unbooked', () => {
     const first = await releaseTick(p, config, start(), NOW);
     await releaseTick(p, config, start(), NOW + 1000);
 
-    expect(first.unbooked).toEqual({ version: 'v2.36.0', plans: ['x'], sprintOpen: null });
+    expect(first.unbooked).toEqual({ version: 'v2.36.0', plans: ['x'], sprintOpen: null, sprintHeld: null });
     expect(channel.findings()).toMatchObject([
       { monitor: 'ReleaseMonitor', branch: 'release', finding: 'release unbooked', evidence: 'v2.36.0: 1 plan(s) unbooked (x)' },
     ]);

@@ -238,7 +238,7 @@ describe('releaseStatusLine', () => {
 });
 
 describe('releaseStatusLine for a released version', () => {
-  const owed = { version: 'v1.2.0', plans: ['a-plan'], sprintOpen: 's1' };
+  const owed = { version: 'v1.2.0', plans: ['a-plan'], sprintOpen: 's1', sprintHeld: null };
   const released = (unbooked: typeof owed | 'none', rows: ReleaseRowReading[] = []) => {
     const sprints = [sprint({ release: '1.2.0' })];
     return releaseGroup({
