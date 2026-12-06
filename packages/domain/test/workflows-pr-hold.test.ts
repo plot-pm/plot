@@ -143,6 +143,12 @@ describe('prHoldLiftAt', () => {
     expect(m.files.get(12)).toMatchObject({ kind: 'record', record: { act: 'lift' } });
   });
 
+  it('refuses a failed write as unaskable, and the hold stays', async () => {
+    const m = memory({ 12: { kind: 'record', record: HOLD } }, { writeFails: true });
+    expect(await prHoldLiftAt(portsOf(m.store).ports, 12)).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(m.files.get(12)).toEqual({ kind: 'record', record: HOLD });
+  });
+
   it('refuses a failed store read as unaskable', async () => {
     const m = memory({}, { readFails: true });
     expect(await prHoldLiftAt(portsOf(m.store).ports, 12)).toMatchObject({ ok: false, reason: 'unaskable' });
