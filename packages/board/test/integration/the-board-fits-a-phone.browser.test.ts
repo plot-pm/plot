@@ -83,4 +83,27 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
       await page.close();
     }
   });
+
+  it('Delivery: no page scroll, no content past its card, and every work-grid status pill still shows', async () => {
+    const page = await cat.open('the-board-at-phone-width', { tab: 'delivery', viewport: PHONE });
+    try {
+      await page.locator('.delivery-card').first().waitFor({ timeout: 10_000 });
+      // The shapes the scenario adds for this case, so the edge walk has something to catch.
+      await page.locator('[data-agent-sprint]').first().waitFor({ timeout: 10_000 });
+      await page.locator('[data-item-links] a[href$="bug/main-repair-0a4fed7b6afc"]').first().waitFor({ timeout: 10_000 });
+      const workPills = page.locator('[data-row-cell="status"] [data-status-pill]');
+      expect(await workPills.count()).toBeGreaterThanOrEqual(2);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+        .toBeLessThanOrEqual(0);
+      // A card's `overflow-hidden` hides an element from the page scroll; the per-card walk does not.
+      expect(await overflowingChildren(page, '.delivery-card')).toEqual([]);
+
+      // A fix that clips the pill instead of wrapping it fails here.
+      const widths = await workPills.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+      for (const w of widths) expect(w).toBeGreaterThan(0);
+    } finally {
+      await page.close();
+    }
+  });
 });

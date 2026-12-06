@@ -1087,6 +1087,42 @@ const withSprintFacts = (over: Parameters<typeof card>[0]): ReturnType<typeof ca
   return { ...built, facts: planFactsOf(built, { state: stateFor(over ?? {}), sprints: [PHONE_SPRINT] }) };
 };
 
+const PHONE_GH = 'https://github.com/tiny/garden/tree/';
+const PHONE_PR = 'https://github.com/tiny/garden/pull/';
+
+/**
+ * The Delivery shapes, each long enough to pass a 375 px card on `main` before the fix:
+ *
+ * | branch | section | shape |
+ * |---|---|---|
+ * | `feature/the-review-arm-reads-the-index` | You | an open PR whose review waits |
+ * | `bug/delivery-content-stays-in-its-card` | Work items, Fleet | two status pills, and an agent whose plan line carries the sprint pill |
+ * | `bug/main-repair-0a4fed7b6afc` | Work items | an open PR on an unsegmented branch link |
+ * | `bug/a-release-plan-row-takes-two-lines` | Work items | a claim held elsewhere: two long status pills |
+ */
+const PHONE_DELIVERY_ROWS = () => [
+  row({
+    branch: 'feature/the-review-arm-reads-the-index', plan: 'phone-review-plan', planFile: '2026-12-06-phone-review-plan.md',
+    wave: 'Review arm', state: 'wip', group: 'waiting-on-you', branchUrl: `${PHONE_GH}feature/the-review-arm-reads-the-index`, ageMinutes: 5,
+    pr: { number: 3961, url: `${PHONE_PR}3961`, draft: false, state: 'green', open: true, ciChecks: 'green', plotReview: 'pending' },
+  }),
+  row({
+    branch: 'bug/delivery-content-stays-in-its-card', plan: 'the-board-fits-a-phone-screen', planFile: '2026-12-06-the-board-fits-a-phone-screen.md',
+    wave: 'Card edges', state: 'wip', group: 'working', worker: 'running', sprint: PHONE_SPRINT.slug, localAhead: 3,
+    branchUrl: `${PHONE_GH}bug/delivery-content-stays-in-its-card`, ageMinutes: 15,
+  }),
+  row({
+    kind: 'pr', branch: 'bug/main-repair-0a4fed7b6afc', plan: '', planFile: '', wave: '', state: 'open', group: 'waiting-on-you',
+    branchUrl: `${PHONE_GH}bug/main-repair-0a4fed7b6afc`, ageMinutes: 40,
+    pr: { number: 3962, url: `${PHONE_PR}3962`, draft: false, state: 'pending', open: true, ciChecks: 'pending', plotReview: 'pending' },
+  }),
+  row({
+    branch: 'bug/a-release-plan-row-takes-two-lines', plan: 'the-board-fits-a-phone-screen', planFile: '2026-12-06-the-board-fits-a-phone-screen.md',
+    wave: 'Release rows', state: 'wip', group: 'not-started', worker: 'elsewhere', quietKind: 'orphaned-claim',
+    branchUrl: `${PHONE_GH}bug/a-release-plan-row-takes-two-lines`, ageMinutes: 2900,
+  }),
+];
+
 const theBoardAtPhoneWidth = (): Scenario => ({
   board: board({
     sprints: [PHONE_SPRINT],
@@ -1113,7 +1149,7 @@ const theBoardAtPhoneWidth = (): Scenario => ({
       }),
     ],
   }),
-  fleet: fleet(),
+  fleet: fleet({ rows: PHONE_DELIVERY_ROWS() }),
 });
 
 /**
