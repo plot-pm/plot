@@ -43,3 +43,12 @@ export const planHeadLines = (rows: readonly SliceLines[]): PlanHeadLines => {
     })),
   };
 };
+
+/**
+ * The head lines a plan head row adds to its own You consequence: every line of `head` whose text differs from `own`.
+ *
+ * @param head - the `head` that {@link planHeadLines} answered for the block.
+ * @param own - the consequence the plan head row already shows; `null` where it shows none.
+ * @returns the lines to add, in `head`'s order.
+ */
+export const planHeadAdds = (head: readonly string[], own: string | null): string[] => head.filter((line) => line !== own);

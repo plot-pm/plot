@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planHeadLines } from '../src/rules/plan-head-lines.js';
+import { planHeadAdds, planHeadLines } from '../src/rules/plan-head-lines.js';
 
 const REVIEW = 'plan not approved yet — still in review';
 const SIX = '6 slices wait';
@@ -54,5 +54,12 @@ describe('planHeadLines', () => {
     expect(answer.head).toEqual([SIX]);
     expect(answer.rows.map((r) => r.note)).toEqual(rows.map((r) => r.note));
     expect(answer.rows.every((r) => r.consequence === null)).toBe(true);
+  });
+});
+
+describe('planHeadAdds', () => {
+  it('adds a head line once where the plan head already shows it', () => {
+    expect(planHeadAdds([REVIEW, SIX], SIX)).toEqual([REVIEW]);
+    expect(planHeadAdds([REVIEW, SIX], null)).toEqual([REVIEW, SIX]);
   });
 });
