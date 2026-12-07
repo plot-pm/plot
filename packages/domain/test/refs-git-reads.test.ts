@@ -1266,3 +1266,76 @@ describe('refsGit: commitFiles holds an answer per sha and rename mode', () => {
     }
   });
 });
+
+describe('refsGit: branchPlanAuthors reads the range, not a ref', () => {
+  let estate = '';
+
+  beforeAll(() => {
+    // main holds one plan by Test. `idea/x` adds a plan and a second plan as
+    // Ada; Bob renames the second on the branch. `idea/merged` adds a plan as
+    // Ada and then merges main, which moved on, into itself.
+    estate = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-refs-branch-authors-'));
+    git(estate, ['init', '--quiet', '--initial-branch=main']);
+    git(estate, ['config', 'user.email', 'test@example.com']);
+    git(estate, ['config', 'user.name', 'Test']);
+    fs.mkdirSync(path.join(estate, 'docs/plans'), { recursive: true });
+    fs.writeFileSync(path.join(estate, 'docs/plans/on-main.md'), '# on main\n');
+    git(estate, ['add', '-A']);
+    git(estate, ['commit', '--quiet', '-m', 'main plan']);
+    git(estate, ['checkout', '--quiet', '-b', 'idea/x']);
+    fs.writeFileSync(path.join(estate, 'docs/plans/x.md'), '# x\n');
+    fs.writeFileSync(path.join(estate, 'docs/plans/y-old.md'), '# y\n\nbody that survives a rename\n');
+    git(estate, ['add', '-A']);
+    git(estate, ['-c', 'user.name=Ada', 'commit', '--quiet', '-m', 'add plans']);
+    git(estate, ['mv', 'docs/plans/y-old.md', 'docs/plans/y-new.md']);
+    git(estate, ['-c', 'user.name=Bob', 'commit', '--quiet', '-m', 'retitle plan']);
+    git(estate, ['checkout', '--quiet', 'main']);
+    git(estate, ['checkout', '--quiet', '-b', 'idea/merged']);
+    fs.writeFileSync(path.join(estate, 'docs/plans/m.md'), '# m\n');
+    git(estate, ['add', '-A']);
+    git(estate, ['-c', 'user.name=Ada', 'commit', '--quiet', '-m', 'add plan m']);
+    git(estate, ['checkout', '--quiet', 'main']);
+    fs.writeFileSync(path.join(estate, 'README.md'), 'readme\n');
+    git(estate, ['add', '-A']);
+    git(estate, ['commit', '--quiet', '-m', 'main moves']);
+    git(estate, ['checkout', '--quiet', 'idea/merged']);
+    git(estate, ['-c', 'user.name=Bob', 'merge', '--no-ff', '--quiet', '-m', 'merge main', 'main']);
+    git(estate, ['checkout', '--quiet', 'main']);
+    git(estate, ['remote', 'add', 'origin', estate]);
+    git(estate, ['fetch', '--quiet', 'origin']);
+  });
+
+  afterAll(() => {
+    if (estate) fs.rmSync(estate, { recursive: true, force: true });
+  });
+
+  const reader = () => refsGit({ repoRoot: estate, scriptDir: path.join(estate, 'scripts') });
+
+  it('answers the author of the commit on the branch that added each plan', async () => {
+    const answer = await reader().branchPlanAuthors('origin/main', 'origin/idea/x', 'docs/plans/');
+    expect(answer.ok).toBe(true);
+    if (!answer.ok) return;
+    expect(answer.value.get('docs/plans/x.md')).toBe('Ada');
+    expect(answer.value.has('docs/plans/on-main.md')).toBe(false);
+  });
+
+  it('keeps the first author of a plan renamed on the branch', async () => {
+    const answer = await reader().branchPlanAuthors('origin/main', 'origin/idea/x', 'docs/plans/');
+    expect(answer.ok).toBe(true);
+    if (!answer.ok) return;
+    expect(answer.value.get('docs/plans/y-new.md')).toBe('Ada');
+  });
+
+  it('answers the adding author on a branch that merged the default branch into itself', async () => {
+    const answer = await reader().branchPlanAuthors('origin/main', 'origin/idea/merged', 'docs/plans/');
+    expect(answer.ok).toBe(true);
+    if (!answer.ok) return;
+    expect(answer.value.get('docs/plans/m.md')).toBe('Ada');
+    expect(answer.value.has('docs/plans/on-main.md')).toBe(false);
+  });
+
+  it('fails where a revision cannot be read', async () => {
+    const answer = await reader().branchPlanAuthors('origin/main', 'origin/idea/absent', 'docs/plans/');
+    expect(answer.ok).toBe(false);
+  });
+});
