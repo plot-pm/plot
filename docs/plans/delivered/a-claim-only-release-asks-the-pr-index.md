@@ -1,0 +1,1 @@
+../2026-12-07-a-claim-only-release-asks-the-pr-index.md
