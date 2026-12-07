@@ -10,8 +10,6 @@ import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync
 import path from 'node:path';
 
 import type { Processes, Scripts, Trees } from '@plot-pm/domain';
-import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
-import { shellContext } from '@plot-pm/domain/adapters/scripts';
 import { bookingTreeCandidates, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
 import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
@@ -45,7 +43,7 @@ export interface LadderContext {
   retryWait?: () => Promise<void>;
   /** The default-branch push lock; {@link realLockFor} where absent. */
   lock?: PushLock;
-  /** Answers whether a leftover booking's pid still runs; {@link processesShell} where absent. */
+  /** Answers whether a leftover booking's pid still runs; `processesShell` where absent. */
   processes?: Processes;
 }
 
@@ -274,7 +272,10 @@ export const clearStaleBooking = async (ctx: LadderContext, bookbr: string, writ
   if (!listed.ok) return null;
   const candidates = bookingTreeCandidates(bookbr, listed.value);
   if (candidates.length === 0) return null;
-  const processes = ctx.processes ?? processesShell(shellContext(ctx.repoRoot));
+  // Loaded on first use, as `gate.ts` loads its adapters: a caller of this
+  // module that books nothing, such as a receipt writer, loads no adapter.
+  // `processesShell` reads only `repoRoot` from its context.
+  const processes = ctx.processes ?? (await import('@plot-pm/domain/adapters/processes/processes-shell')).processesShell({ repoRoot: ctx.repoRoot, scriptDir: '' });
   const answers = new Map<number, boolean>();
   for (const { pid } of candidates) {
     const read = await processes.isAlive(pid);

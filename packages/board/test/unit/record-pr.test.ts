@@ -65,6 +65,7 @@ const contextOver = (files: Map<string, string>, calls: string[], sprint: string
     fetch: async () => answered(undefined),
     mainRoot: async () => answered('/repo'),
     excludePath: async () => answered(undefined),
+    list: async () => answered([]),
     addBranch: async (path: string, branch: string, start: string) => {
       calls.push(`addBranch ${path} ${branch} ${start}`);
       return answered(undefined);
