@@ -28,6 +28,11 @@
 - [ ] A second person runs the Bitbucket run sheet in `quatico/axsy-integrationlayer` and the fleet takes one slice from an approved plan to a merged pull request with no person writing the brief, reviewing or merging; the run answers the open questions `question-bitbucket-state-branch`, `question-bitbucket-status-account` and `question-bitbucket-merge-check` of plan `plot-runs-in-a-bitbucket-code-repository`
 
 ### Should Have
+- [ ] [a-claim-only-release-asks-the-pr-index] A claim-only release asks the PR index (#3909) <!-- pr: #3969, branch: bug/a-claim-only-release-asks-the-pr-index -->
+- [ ] [a-killed-booking-frees-its-branch] A killed booking frees its branch (#2741) <!-- pr: #3969, branch: bug/a-killed-booking-frees-its-branch -->
+- [ ] [a-recovered-default-branch-warns-again] A recovered default branch warns again (#2677) <!-- pr: #3969, branch: bug/a-recovered-default-branch-warns-again -->
+- [ ] [the-pending-re-ask-costs-one-call-per-interval] The pending re-ask costs one call per interval (#2605) <!-- pr: #3969, branch: bug/the-pending-re-ask-costs-one-call-per-interval -->
+- [ ] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
 
 <!-- add items here -->
 
