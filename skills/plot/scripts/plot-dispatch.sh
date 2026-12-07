@@ -1651,9 +1651,7 @@ if [ "$mode" = "release" ]; then
   # BEFORE THE PHASE GATE, beside --stop and --restart: a claimed branch is
   # work in flight whatever the plan's phase now says.
   if [ -z "$mode_branch" ]; then
-    echo "plot-dispatch: --release needs a branch name, e.g. --release feature/x" >&2
-    echo "  A slug is not enough: which claim is abandoned is your call, and" >&2
-    echo "  a release deletes a ref that cannot be re-created." >&2
+    printf '%s\n' "plot-dispatch: --release needs a branch name, e.g. --release feature/x" "  A slug is not enough: which claim is abandoned is your call, and" "  a release deletes a ref that cannot be re-created." >&2
     exit 1
   fi
   br="$mode_branch"
@@ -1668,8 +1666,7 @@ if [ "$mode" = "release" ]; then
   # worker pushed since the last fetch, and those are the real work this must
   # refuse on. A fetch that fails is a remote this cannot read.
   if ! git fetch -q --prune origin </dev/null 2>/dev/null; then
-    echo "plot-dispatch: cannot fetch origin — refusing to release $br." >&2
-    echo "  Without a fresh reading this cannot tell a claim from pushed work." >&2
+    printf '%s\n' "plot-dispatch: cannot fetch origin — refusing to release $br." "  Without a fresh reading this cannot tell a claim from pushed work." >&2
     exit 1
   fi
   # THE TIP IS READ ONCE, here: step 3 counts commits against it, and the
@@ -1692,9 +1689,7 @@ if [ "$mode" = "release" ]; then
       exit 1
     fi
     if ! pr_json=$("$script_dir/plot-host.sh" pr-state "$br" </dev/null 2>/dev/null); then
-      echo "plot-dispatch: the host could not be asked whether $br has a PR — refusing." >&2
-      echo "  A release deletes a ref that cannot be re-created, so silence is not" >&2
-      echo "  permission. Check the host (plot-host.sh pr-state $br) and retry." >&2
+      printf '%s\n' "plot-dispatch: the host could not be asked whether $br has a PR — refusing." "  A release deletes a ref that cannot be re-created, so silence is not" "  permission. Check the host (plot-host.sh pr-state $br) and retry." >&2
       exit 1
     fi
     pr_state=$(printf '%s' "$pr_json" | sed -n 's/.*"state":"\([A-Z]*\)".*/\1/p')
@@ -1704,14 +1699,11 @@ if [ "$mode" = "release" ]; then
     merged_answer=$("$script_dir/plot-host.sh" pr-merged "$br" </dev/null 2>/dev/null) || merged_answer=unknown
     case "$pr_state:$merged_answer" in
       OPEN:*|MERGED:*|*:merged)
-        echo "plot-dispatch: $br has a pull request (#${pr_num:-?}, ${pr_state:-MERGED}) — refusing." >&2
-        echo "  An open PR is work under review; a merged branch's ref is released by" >&2
-        echo "  plot-release-refs.sh when its plan is delivered. Nothing was written." >&2
+        printf '%s\n' "plot-dispatch: $br has a pull request (#${pr_num:-?}, ${pr_state:-MERGED}) — refusing." "  An open PR is work under review; a merged branch's ref is released by" "  plot-release-refs.sh when its plan is delivered. Nothing was written." >&2
         exit 1
         ;;
       *:unknown|*:)
-        echo "plot-dispatch: the host could not say whether $br ever merged — refusing." >&2
-        echo "  Check it (plot-host.sh pr-merged $br) and retry. Nothing was written." >&2
+        printf '%s\n' "plot-dispatch: the host could not say whether $br ever merged — refusing." "  Check it (plot-host.sh pr-merged $br) and retry. Nothing was written." >&2
         exit 1
         ;;
     esac
@@ -1770,8 +1762,7 @@ if [ "$mode" = "release" ]; then
     case "$release_state" in
       running*)
         echo "plot-dispatch: a worker is alive on $br (pid $(printf '%s' "$release_state" | cut -f2)) — refusing." >&2
-        echo "  A live worker has not abandoned its claim. Stop it first if you mean to:" >&2
-        echo "    plot-dispatch.sh --stop $br" >&2
+        printf '%s\n' "  A live worker has not abandoned its claim. Stop it first if you mean to:" "    plot-dispatch.sh --stop $br" >&2
         exit 1
         ;;
     esac
@@ -1790,10 +1781,7 @@ if [ "$mode" = "release" ]; then
       exit 1
     fi
     if [ "$remote_work" -gt 0 ]; then
-      echo "plot-dispatch: origin/$br carries $remote_work commit(s) that change files — refusing." >&2
-      echo "  That is work, not an abandoned claim. Review it, or open its PR:" >&2
-      echo "    plot-open-pr.sh $br" >&2
-      echo "  Nothing was written." >&2
+      printf '%s\n' "plot-dispatch: origin/$br carries $remote_work commit(s) that change files — refusing." "  That is work, not an abandoned claim. Review it, or open its PR:" "    plot-open-pr.sh $br" "  Nothing was written." >&2
       exit 1
     fi
   fi
@@ -1806,9 +1794,7 @@ if [ "$mode" = "release" ]; then
       echo "plot-dispatch: the desk at $release_wt holds work for $br — refusing." >&2
       [ "${desk_unpushed:-0}" -gt 0 ] && echo "  $desk_unpushed unpushed commit(s) that change files" >&2
       [ -n "$desk_dirty" ] && echo "  uncommitted changes: $(printf '%s' "$desk_dirty" | tr '\n' ' ')" >&2
-      echo "  Releasing would hand the slice to an agent that cannot see this work." >&2
-      echo "  Push it, or hand the branch to a new worker: plot-dispatch.sh --restart $br" >&2
-      echo "  Nothing was written." >&2
+      printf '%s\n' "  Releasing would hand the slice to an agent that cannot see this work." "  Push it, or hand the branch to a new worker: plot-dispatch.sh --restart $br" "  Nothing was written." >&2
       exit 1
     fi
 
@@ -1816,17 +1802,13 @@ if [ "$mode" = "release" ]; then
     # waiting on an answer is not abandoned. Asked through
     # `plot_worker_blocked_file`, where the marker's spelling lives.
     if marker=$(plot_worker_blocked_file "$release_wt") && [ -n "$marker" ]; then
-      echo "plot-dispatch: $br is blocked on a question — refusing." >&2
-      echo "  the question is in $release_wt/$marker" >&2
-      echo "  Answer it and delete the marker; the agent's slice is not abandoned." >&2
-      echo "  Nothing was written." >&2
+      printf '%s\n' "plot-dispatch: $br is blocked on a question — refusing." "  the question is in $release_wt/$marker" "  Answer it and delete the marker; the agent's slice is not abandoned." "  Nothing was written." >&2
       exit 1
     fi
   fi
 
   if [ "$ref_present" = 0 ] && [ "${#named_manifests[@]}" -eq 0 ]; then
-    echo "$br holds no claim: origin/$br does not exist and no manifest names it."
-    echo "  Nothing to release."
+    printf '%s\n' "$br holds no claim: origin/$br does not exist and no manifest names it." "  Nothing to release."
     exit 0
   fi
 
@@ -1848,8 +1830,7 @@ if [ "$mode" = "release" ]; then
   fi
   for m in ${named_manifests[@]+"${named_manifests[@]}"}; do
     if ! clear_manifest_branch "$m"; then
-      echo "plot-dispatch: could not clear the assignment in $m — refusing to delete the ref." >&2
-      echo "  The claim on origin/$br stands; fix the file and run --release again." >&2
+      printf '%s\n' "plot-dispatch: could not clear the assignment in $m — refusing to delete the ref." "  The claim on origin/$br stands; fix the file and run --release again." >&2
       exit 1
     fi
     released_manifests=$((released_manifests + 1))
@@ -1859,26 +1840,21 @@ if [ "$mode" = "release" ]; then
   # Exit 3: the pin did not land; 4: the lease refused a moved tip. Each
   # deleted nothing. Any other failure is verified, not trusted: the host has
   # returned 503 on a push that landed.
-  pin_ref=none
   if [ "$ref_present" = 1 ]; then
-    pin_said=$(node "$pin_bundle" "$br" "$release_tip" </dev/null 2>&1) && pin_rc=0 || pin_rc=$?
-    case "$pin_rc" in
-      0) ;;
+    pin_said=$(node "$pin_bundle" "$br" "$release_tip" </dev/null 2>&1)
+    case $? in
       3) echo "plot-dispatch: $pin_said" >&2; exit 1 ;;
       4) echo "plot-dispatch: $pin_said, and the manifests are already free" >&2; exit 1 ;;
-      *)
-        git fetch -q --prune origin </dev/null 2>/dev/null || true
+      [1-9]*)
+        git fetch -q --prune origin </dev/null 2>/dev/null
         if git rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null 2>&1; then
-          echo "plot-dispatch: could not delete origin/$br — the claim still locks the slice." >&2
-          echo "  The manifests are already free, so nothing hands it out twice. Retry:" >&2
-          echo "    plot-dispatch.sh --release $br" >&2
+          printf '%s\n' "plot-dispatch: could not delete origin/$br — the claim still locks the slice." "  The manifests are already free, so nothing hands it out twice. Retry:" "    plot-dispatch.sh --release $br" >&2
           exit 1
         fi
         ;;
     esac
     pin_ref="refs/plot/reaped/$br/$release_tip"
-    echo "  deleted the claim ref origin/$br"
-    echo "  pinned at $pin_ref; restore: git push origin $pin_ref:refs/heads/$br"
+    printf '%s\n' "  deleted the claim ref origin/$br" "  pinned at $pin_ref; restore: git push origin $pin_ref:refs/heads/$br"
   else
     echo "  origin/$br does not exist — only the assignment needed releasing"
   fi
@@ -1951,7 +1927,7 @@ if [ "$mode" = "release" ]; then
 $release_holders
 EOF
   echo "released $br — the slice returns to the queue"
-  echo "summary: released=1 manifests=$released_manifests ref=$([ "$ref_present" = 1 ] && echo deleted || echo absent) detached=$detached_desks pin=$pin_ref${claim_only:+ via=claim-only}"
+  echo "summary: released=1 manifests=$released_manifests ref=$([ "$ref_present" = 1 ] && echo deleted || echo absent) detached=$detached_desks pin=${pin_ref:-none}${claim_only:+ via=claim-only}"
   exit 0
 fi
 
