@@ -1224,7 +1224,8 @@ export const editedAfterEndingReading = (
   if (changedAt.length === 0) return false;
   const ending = endingAt === null ? Number.NaN : Date.parse(endingAt);
   if (Number.isNaN(ending)) return 'unanswerable';
-  if (changedAt.some((at) => typeof at === 'number' && at > ending)) return true;
+  // `endingAt` carries whole milliseconds, so a path's time is compared at the same precision.
+  if (changedAt.some((at) => typeof at === 'number' && Math.floor(at) > ending)) return true;
   return changedAt.includes('unreadable') ? 'unanswerable' : false;
 };
 

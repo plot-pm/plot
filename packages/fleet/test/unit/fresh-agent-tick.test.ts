@@ -855,6 +855,11 @@ describe('editedAfterEndingReading', () => {
     expect(editedAfterEndingReading(ending, [at(ending), 'no-time'])).toBe(false);
   });
 
+  it('compares a path time at the ending time\'s whole-millisecond precision', () => {
+    expect(editedAfterEndingReading(ending, [at(ending) + 0.7])).toBe(false);
+    expect(editedAfterEndingReading(ending, [at(ending) + 1])).toBe(true);
+  });
+
   it('answers unanswerable for an unreadable path, an unread ending time and an unparseable one', () => {
     expect(editedAfterEndingReading(ending, ['unreadable'])).toBe('unanswerable');
     expect(editedAfterEndingReading(null, [at('2026-10-05T10:00:00.000Z')])).toBe('unanswerable');
