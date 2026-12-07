@@ -352,6 +352,46 @@ describe('controllerInvocation', () => {
     });
   });
 
+  describe('#3967: the edges of the print-only grammar, per row', () => {
+    const D = 'skills/plot/scripts/plot-dispatch.sh';
+    it.each([
+      `sed -n -e 1p -e '$p' ${D}`,
+      `sed --quiet -E '/^a/,/^b/p;' -- ${D}`,
+      `sed -n 1p - ${D}`,
+      `awk -F: -v x=1 -F , '$1 > 3 {print $2}' ${D}`,
+      `gawk 1 ${D}`,
+      `mawk 1 ${D}`,
+      `less -N ${D}`,
+      `/usr/bin/sed -n 1p ${D}`,
+    ])('%s answers null', (command) => {
+      expect(controllerInvocation(command)).toBeNull();
+    });
+
+    it.each([
+      `sed -n ${D} -e`,
+      `sed -n && ${D} x`,
+      `sed -s 1p ${D}`,
+      `sed -n "$s" ${D}`,
+      `sed -n 1p -i ${D}`,
+      `sed -n '1p ${D}`,
+      `sed -n 1p x & ${D} x`,
+      `X=sed -n 1p ${D}`,
+      `"$s" -n 1p ${D}`,
+      `awk -F && ${D} x`,
+      `awk && ${D} x`,
+      `awk -v "$v" 1 ${D}`,
+      `awk -v x 1 ${D}`,
+      `awk "$p" ${D}`,
+      `awk -- 1 ${D}`,
+      `awk '{getline < "x"}' ${D}`,
+      `less -k keys ${D}`,
+      `less --lesskey-src=keys ${D}`,
+      `less "$x" ${D}`,
+    ])('%s answers dispatch', (command) => {
+      expect(controllerInvocation(command)).toBe('dispatch');
+    });
+  });
+
   it('a reader name as an argument, not the program, is still a run', () => {
     expect(controllerInvocation('bash skills/plot/scripts/plot-dispatch.sh grep')).toBe('dispatch');
   });
