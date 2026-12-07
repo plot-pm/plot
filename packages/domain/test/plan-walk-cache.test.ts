@@ -196,7 +196,8 @@ describe('a held answer is served without asking git', () => {
     await wrapped.changedFiles('origin/feature/a');
     await wrapped.changedFiles('origin/feature/gone', 'main');
     await wrapped.conflictPaths('HEAD', 'origin/feature/a');
-    expect(calls).toHaveLength(10);
+    await wrapped.branchPlanAuthors(MAIN, 'origin/feature/gone', 'docs/plans/');
+    expect(calls).toHaveLength(11);
     expect(cache.size()).toBe(0);
   });
 
