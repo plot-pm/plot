@@ -21,7 +21,7 @@
 // `PLOT_UNATTENDED=1` set (not deleted) and with no `PLOT_MAIN_CHECKOUT_WRITER`.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -214,4 +214,51 @@ test('plot-brief-book.mjs: refuses when no plan names the given branch, and stil
 
   const worktrees = git(main, 'worktree', 'list', '--porcelain');
   assert.doesNotMatch(worktrees, /plot-brief-book-unnamed/, 'the booking worktree must be removed on refusal too');
+});
+
+/** The pid of a process this test started and reaped, so it names no live process. */
+const deadPid = () => {
+  const child = spawnSync(process.execPath, ['-e', '']);
+  assert.equal(child.status, 0);
+  return child.pid;
+};
+
+/** A worktree a killed booking left behind: `.plot-brief-book-<slug>.<pid>` holding `plot/brief-book-<slug>`. */
+const leaveBooking = (main, slug, pid) => {
+  const leftover = path.join(main, '.worktrees', `.plot-brief-book-${slug}.${pid}`);
+  git(main, 'worktree', 'add', '-q', '-b', `plot/brief-book-${slug}`, leftover, 'origin/main');
+  return leftover;
+};
+
+test('plot-brief-book.mjs: a leftover booking worktree whose pid is gone is removed, and the booking lands', () => {
+  const branch = 'bug/brief-book-killed';
+  const { tmp, origin, main, desk } = makeEstate('killed', branch);
+  const leftover = leaveBooking(main, 'brief-book-killed', deadPid());
+
+  const briefFile = path.join(tmp, 'brief.md');
+  fs.writeFileSync(briefFile, 'the hand-off brief');
+  const run = spawnSync('node', [briefBook, 'brief-book-killed', branch, briefFile], { cwd: desk, encoding: 'utf8', env: childEnv() });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /removed a leftover booking worktree .*\.plot-brief-book-brief-book-killed\.\d+ \(pid \d+ is gone\)/);
+  assert.match(run.stdout, /push: clean/);
+  assert.equal(fs.existsSync(leftover), false, 'the leftover worktree must be gone');
+  assert.doesNotMatch(git(main, 'worktree', 'list', '--porcelain'), /plot-brief-book-brief-book-killed/);
+
+  const check = path.join(tmp, 'check');
+  git(tmp, 'clone', '-q', origin, check);
+  assert.equal(fs.readFileSync(path.join(check, '.plot', 'briefs', 'brief-book-killed.md'), 'utf8'), 'the hand-off brief');
+});
+
+test('plot-brief-book.mjs: a leftover booking worktree whose pid still runs is kept, and the booking refuses', () => {
+  const branch = 'bug/brief-book-live';
+  const { tmp, main, desk } = makeEstate('live', branch);
+  const leftover = leaveBooking(main, 'brief-book-live', process.pid);
+
+  const briefFile = path.join(tmp, 'brief.md');
+  fs.writeFileSync(briefFile, 'the hand-off brief');
+  const run = spawnSync('node', [briefBook, 'brief-book-live', branch, briefFile], { cwd: desk, encoding: 'utf8', env: childEnv() });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /could not prepare a booking worktree/);
+  assert.equal(fs.existsSync(leftover), true, 'a worktree whose pid runs must be kept');
+  assert.match(git(main, 'worktree', 'list', '--porcelain'), /branch refs\/heads\/plot\/brief-book-brief-book-live/);
 });

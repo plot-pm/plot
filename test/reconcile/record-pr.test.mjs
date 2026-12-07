@@ -20,7 +20,7 @@
 // checkout with no commit there); the rest prove the new script's behaviour.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -209,4 +209,57 @@ test('plot-record-pr.sh: a launcher that execs its bundle and decides nothing', 
   assert.match(text, /bundle="\$script_dir\/board\/plot-record-pr\.mjs"/, 'the launcher must resolve board/plot-record-pr.mjs');
   assert.match(text, /^exec node "\$bundle" "\$@"$/m, 'the launcher must exec the bundle with its arguments');
   assert.doesNotMatch(text, /^\s*git /m, 'the launcher must run no git command of its own');
+});
+
+/** The pid of a process this test started and reaped, so it names no live process. */
+const deadPid = () => {
+  const child = spawnSync(process.execPath, ['-e', '']);
+  assert.equal(child.status, 0);
+  return child.pid;
+};
+
+/** A worktree a killed record left behind: `.plot-record-pr-<slug>.<pid>` holding `plot/record-pr-<slug>`. */
+const leaveRecord = (main, slug, pid, start = 'origin/main') => {
+  const leftover = path.join(main, '.worktrees', `.plot-record-pr-${slug}.${pid}`);
+  git(main, 'worktree', 'add', '-q', '-b', `plot/record-pr-${slug}`, leftover, start);
+  return leftover;
+};
+
+test('plot-record-pr.sh: a leftover record worktree whose pid is gone is removed, and the record lands', () => {
+  const branch = 'bug/record-pr-killed';
+  const { main, desk } = makeEstate('killed', branch);
+  const leftover = leaveRecord(main, 'record-pr-killed', deadPid());
+
+  const run = spawnSync('bash', [recordPr, branch, '4243'], { cwd: desk, encoding: 'utf8', env: childEnv() });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /removed a leftover booking worktree .*\.plot-record-pr-record-pr-killed\.\d+ \(pid \d+ is gone\)/);
+  assert.equal(fs.existsSync(leftover), false, 'the leftover worktree must be gone');
+
+  git(main, 'fetch', '-q', 'origin', 'main');
+  assert.match(git(main, 'show', `origin/main:docs/plans/${PLAN_NAME}`), /do the thing → #4243/);
+});
+
+test('plot-record-pr.sh: --branch removes a leftover record worktree whose pid is gone, and the record lands', () => {
+  const branch = 'bug/record-pr-killed-named';
+  const { main, sprintBranch } = makeSprintEstate('killednamed', branch, 'killed-one');
+  const leftover = leaveRecord(main, 'record-pr-killed-named', deadPid(), `origin/${sprintBranch}`);
+
+  const run = spawnSync('bash', [recordPr, '--branch', sprintBranch, branch, '79'], { cwd: main, encoding: 'utf8', env: childEnv() });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /removed a leftover booking worktree/);
+  assert.equal(fs.existsSync(leftover), false, 'the leftover worktree must be gone');
+
+  git(main, 'fetch', '-q', 'origin');
+  assert.match(git(main, 'show', `origin/${sprintBranch}:docs/plans/${PLAN_NAME}`), /do the thing → #79/);
+});
+
+test('plot-record-pr.sh: a leftover record worktree whose pid still runs is kept, and the record refuses', () => {
+  const branch = 'bug/record-pr-live';
+  const { main, desk } = makeEstate('live', branch);
+  const leftover = leaveRecord(main, 'record-pr-live', process.pid);
+
+  const run = spawnSync('bash', [recordPr, branch, '4244'], { cwd: desk, encoding: 'utf8', env: childEnv() });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /could not prepare a booking worktree/);
+  assert.equal(fs.existsSync(leftover), true, 'a worktree whose pid runs must be kept');
 });
