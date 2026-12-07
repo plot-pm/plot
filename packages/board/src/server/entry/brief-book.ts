@@ -33,7 +33,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { commitAndPush, cutBooking, localDate, Refused, type LadderContext, type Printer } from './ladder.js';
+import { clearStaleBooking, commitAndPush, cutBooking, localDate, Refused, type LadderContext, type Printer } from './ladder.js';
 import { findPlanForBranch } from './plan-lookup.js';
 import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
 
@@ -181,7 +181,8 @@ export const bookBrief = async (ctx: BriefBookContext, args: BriefBookArgs, writ
 
   // A named target is cut and pushed as given: the `State branch` route
   // belongs to the default branch only.
-  const added = args.target === undefined ? await cutBooking(ctx, tmpwt, bookbr, main, 'add') : await ctx.trees.addBranch(tmpwt, bookbr, `origin/${main}`);
+  if (args.target !== undefined) await clearStaleBooking(ctx, bookbr, write);
+  const added = args.target === undefined ? await cutBooking(ctx, tmpwt, bookbr, main, 'add', write) : await ctx.trees.addBranch(tmpwt, bookbr, `origin/${main}`);
   if (!added.ok) throw new Refused(`could not prepare a booking worktree at ${tmpwt}`);
   try {
     const store = ctx.planStoreAt(tmpwt);

@@ -9,7 +9,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Scripts, Trees } from '@plot-pm/domain';
+import type { Processes, Scripts, Trees } from '@plot-pm/domain';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { shellContext } from '@plot-pm/domain/adapters/scripts';
+import { bookingTreeCandidates, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
 import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
 
@@ -42,6 +45,8 @@ export interface LadderContext {
   retryWait?: () => Promise<void>;
   /** The default-branch push lock; {@link realLockFor} where absent. */
   lock?: PushLock;
+  /** Answers whether a leftover booking's pid still runs; {@link processesShell} where absent. */
+  processes?: Processes;
 }
 
 /** The maintainer's number (issue #1737): five attempts in total before `commitAndPush` gives up. */
@@ -246,6 +251,43 @@ export type BookingOnto = 'default' | 'named';
 /** The ref a booking pushes at: the full state ref where one is declared, else `main`. */
 export const pushTargetOf = (target: StateWriteTarget | null, main: string): string => (target === null ? main : target.pushRef);
 
+/** Prints to stdout: the printer a booking step uses where its caller passes none. */
+const stdoutPrinter: Printer = (s) => {
+  process.stdout.write(s);
+};
+
+/**
+ * Removes the leftover worktree of a killed booking that still holds `bookbr`.
+ *
+ * Reads the worktree list, asks whether the pid in each candidate's basename
+ * still runs, and removes the worktree and the branch that
+ * {@link staleBookingTree} names. A live pid, a failed liveness read and a
+ * failed worktree list remove nothing, so `addBranch` then refuses as before.
+ *
+ * @param ctx - the ladder's ports; `ctx.processes` answers liveness.
+ * @param bookbr - the booking branch's short name.
+ * @param write - where the one line naming a removed worktree goes.
+ * @returns the removed path, or `null` where nothing was removed.
+ */
+export const clearStaleBooking = async (ctx: LadderContext, bookbr: string, write: Printer = stdoutPrinter): Promise<string | null> => {
+  const listed = await ctx.trees.list();
+  if (!listed.ok) return null;
+  const candidates = bookingTreeCandidates(bookbr, listed.value);
+  if (candidates.length === 0) return null;
+  const processes = ctx.processes ?? processesShell(shellContext(ctx.repoRoot));
+  const answers = new Map<number, boolean>();
+  for (const { pid } of candidates) {
+    const read = await processes.isAlive(pid);
+    if (read.ok) answers.set(pid, read.value);
+  }
+  const stale = staleBookingTree(bookbr, listed.value, (pid) => answers.get(pid));
+  if (stale === null) return null;
+  await ctx.trees.removeWithBranch(stale, bookbr);
+  const pid = candidates.find((tree) => tree.path === stale)?.pid;
+  write(`step: removed a leftover booking worktree ${stale} (pid ${pid} is gone)\n`);
+  return stale;
+};
+
 /**
  * Cuts the booking branch for a lifecycle write, in `tmpwt`.
  *
@@ -260,6 +302,8 @@ export const pushTargetOf = (target: StateWriteTarget | null, main: string): str
  * @param bookbr - the booking branch.
  * @param main - the default branch's short name.
  * @param mode - `add` for the entry's first cut, `reset` for a retry's re-cut.
+ *   An `add` first removes a killed booking's leftover worktree ({@link clearStaleBooking}).
+ * @param write - where {@link clearStaleBooking}'s line goes; stdout where absent.
  * @returns `ok: false` where the cut could not be prepared; the caller's own refusal follows.
  * @throws {Refused} where the key is invalid, the origin could not be asked about the state ref,
  *   or the forward merge conflicts, naming the files. A first cut removes its own worktree before it throws on a conflict.
@@ -270,7 +314,9 @@ export const cutBooking = async (
   bookbr: string,
   main: string,
   mode: 'add' | 'reset',
+  write: Printer = stdoutPrinter,
 ): Promise<{ ok: boolean }> => {
+  if (mode === 'add') await clearStaleBooking(ctx, bookbr, write);
   const target = await stateTargetOf(ctx, main);
   const cut = (start: string) => (mode === 'add' ? ctx.trees.addBranch(tmpwt, bookbr, start) : ctx.trees.resetBranch(tmpwt, bookbr, start));
   if (target === null) return cut(`origin/${main}`);
