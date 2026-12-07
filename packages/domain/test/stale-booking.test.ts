@@ -36,6 +36,15 @@ describe('staleBookingTree', () => {
     expect(staleBookingTree(BRANCH, trees({ path: LEFTOVER, branch: 'plot/brief-book-other' }), () => false)).toBeNull();
   });
 
+  it('keeps a worktree whose pid suffix is past the largest safe integer', () => {
+    expect(staleBookingTree(BRANCH, trees({ path: '/repo/.worktrees/.plot-brief-book-smoke.99999999999999999999', branch: BRANCH }), () => false)).toBeNull();
+  });
+
+  it('reads the pid from a path with a trailing slash or no directory', () => {
+    expect(staleBookingTree(BRANCH, trees({ path: `${LEFTOVER}/`, branch: BRANCH }), () => false)).toBe(`${LEFTOVER}/`);
+    expect(staleBookingTree(BRANCH, trees({ path: '.plot-brief-book-smoke.4242', branch: BRANCH }), () => false)).toBe('.plot-brief-book-smoke.4242');
+  });
+
   it('reads the pid from the basename, not from a parent directory', () => {
     expect(staleBookingTree(BRANCH, trees({ path: '/repo.4242/.worktrees/desk', branch: BRANCH }), () => false)).toBeNull();
   });

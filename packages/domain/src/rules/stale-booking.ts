@@ -24,7 +24,10 @@ export interface BookingTreeCandidate {
 /** A basename ending in `.<decimal pid>`; the pid is group 1. */
 const PID_SUFFIX = /\.([1-9][0-9]*)$/;
 
-const basenameOf = (path: string): string => path.replace(/\/+$/, '').split('/').at(-1) ?? '';
+const basenameOf = (path: string): string => {
+  const clean = path.replace(/\/+$/, '');
+  return clean.slice(clean.lastIndexOf('/') + 1);
+};
 
 /**
  * The worktrees that hold the booking branch and name a pid in their basename.
