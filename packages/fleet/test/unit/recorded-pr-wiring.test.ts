@@ -25,9 +25,9 @@ const enclosedAt = (text: string, open: number): string => {
   return text.slice(open + 1);
 };
 
-const RECORDED = /\brecorded:\s*recordedPrWorld\(\s*recordedPrNumbersOf\(/;
+const RECORDED = /\brecorded:\s*recordedPrWorld\(\s*recordedPrNumbersOf\([^)]*\),\s*\{\s*openSweep:\s*true\s*\}\s*\)/;
 
-describe('both PR reader compositions pass the recorded-PR world', () => {
+describe('both PR reader compositions pass the recorded-PR world with the open sweep enabled', () => {
   it('fleetd hands it to fleetPrs', () => {
     const text = fs.readFileSync(path.join(entry, 'registryd-main.ts'), 'utf8');
     const call = text.indexOf('fleetPrs(');
