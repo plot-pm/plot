@@ -1,0 +1,1 @@
+../2026-12-07-a-branch-only-plan-carries-its-author.md
