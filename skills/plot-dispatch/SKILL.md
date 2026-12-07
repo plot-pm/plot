@@ -564,6 +564,8 @@ output says so. A ref already deleted by hand with a manifest still naming the
 branch is released too — the manifest is the half that was missed. A refusal
 writes nothing.
 
+**A claim-only release asks the PR index.** fleetd's nothing-done step releases a branch that holds no commit beyond its claim with `--claim-only`, and that release proceeds where the host cannot be asked. Before it runs, `releaseClaim` reads the PR index: where the index records an `OPEN` or `MERGED` pull request for the branch, the release refuses `pr-open` with `the PR index records <branch>'s pull request #<n> as <OPEN|MERGED>, and the host could not be asked`, and the next attempt asks again. The index is read only where the host gave no answer. A missing or unreadable index, and a `CLOSED` or draft row, leave the release to the local evidence.
+
 **A released desk gives the branch up.** After the ref is deleted, a desk still
 on the branch holds at most empty claim commits. `--release` detaches it at
 `origin/<main>` and deletes the local branch, so the next agent handed the slice

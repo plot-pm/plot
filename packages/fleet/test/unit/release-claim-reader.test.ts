@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
+import { PR_INDEX_VERSION } from '@plot-pm/domain';
 import { gatherReadingsAndRelease } from '../../src/shared/release-claim-reader.js';
 
 // A REPO WITH NO MATCHING BRANCH AND NO MANIFEST: `releaseClaim` answers
@@ -153,5 +154,61 @@ describe('gatherReadingsAndRelease on a claimed branch whose PR the host partly 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// THE PR INDEX, SEEDED: `PLOT_PR_INDEX_HOME` points the store at a private
+// directory, and the stub host names its backend so the reader can find the
+// connector's file. `pr-state` fails, so the host gives no answer.
+const withIndexedClaim = async (
+  rows: readonly { number: number; state: string }[],
+  run: (dir: string) => Promise<void>,
+) => {
+  const dir = repoWithClaim('echo broke >&2; exit 1', 'echo broke >&2; exit 1');
+  const home = mkdtempSync(join(tmpdir(), 'release-claim-index-'));
+  const host = readFileSync(join(dir, 'plot-host.sh'), 'utf8');
+  writeFileSync(join(dir, 'plot-host.sh'), host.replace('case "$1" in\n', 'case "$1" in\n  backend) echo github ;;\n'));
+  writeFileSync(
+    join(home, 'github.json'),
+    JSON.stringify({
+      v: PR_INDEX_VERSION,
+      connector: 'github',
+      watermark: null,
+      complete: false,
+      at: '2026-12-07T00:00:00Z',
+      rows: rows.map((row) => ({ ...row, head: CLAIMED, draft: false, checks: 'none', review: '', url: '' })),
+    }),
+  );
+  const before = process.env.PLOT_PR_INDEX_HOME;
+  process.env.PLOT_PR_INDEX_HOME = home;
+  try {
+    await run(dir);
+  } finally {
+    if (before === undefined) delete process.env.PLOT_PR_INDEX_HOME;
+    else process.env.PLOT_PR_INDEX_HOME = before;
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+};
+
+describe('gatherReadingsAndRelease on claim-only evidence asks the PR index where the host did not answer', () => {
+  it('refuses with the index sentence and runs no release where the index records an OPEN PR', async () => {
+    await withIndexedClaim([{ number: 12, state: 'OPEN' }], async (dir) => {
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+      expect(status).toBe(409);
+      expect(result.released).toBe(false);
+      expect(result.detail).toBe(
+        `pr-open: plot-dispatch: the PR index records ${CLAIMED}'s pull request #12 as OPEN, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.`,
+      );
+      expect(dispatchArgs(dir)).toBeNull();
+    });
+  });
+
+  it('releases with --claim-only where the index holds only a CLOSED row for the branch', async () => {
+    await withIndexedClaim([{ number: 12, state: 'CLOSED' }], async (dir) => {
+      const { status } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+      expect(status).toBe(200);
+      expect(dispatchArgs(dir)).toBe(`--release ${CLAIMED} --claim-only`);
+    });
   });
 });
