@@ -6,14 +6,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { editHoldAt } from '../src/adapters/edit-hold/edit-hold-file.js';
 import {
   EDIT_HOLD_VERSION,
+  decodeEditHoldAmend,
+  decodeEditHoldPerson,
+  encodeEditHold,
   editHoldStem,
   type EditHoldAmendReading,
   type EditHoldAmendRecord,
   type EditHoldPersonReading,
   type EditHoldPersonRecord,
 } from '../src/entities/edit-hold.js';
-import { editHeldOnBranch, editHold, editHoldPid, type EditHoldAmendReadings } from '../src/rules/edit-hold.js';
+import { editHeldOnBranch, editHeldOnRow, editHold, editHoldPid, type EditHoldAmendReadings } from '../src/rules/edit-hold.js';
 import { editHoldAt as holdAt, editHoldLiftAt, type EditHoldPorts } from '../src/workflows/edit-hold.js';
+import type { EditHoldStore } from '../src/ports/edit-hold.js';
+import { failed } from '../src/port-result.js';
 
 const BRANCH = 'bug/a-claim-only-release-asks-the-pr-index';
 const HEAD = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -107,6 +112,35 @@ describe('editHeldOnBranch', () => {
   });
 });
 
+describe('editHeldOnRow', () => {
+  const row = (over: Partial<{ number: number; state: 'OPEN' | 'MERGED'; headSha: string | undefined }> = {}) =>
+    ({ number: 3971, head: BRANCH, state: 'OPEN' as const, headSha: MOVED, ...over });
+  const deadRun = { person: absent, amend: amendReading, pid: 'dead' } as const;
+
+  it('holds nothing with no reading, and holds a failed read', () => {
+    expect(editHeldOnRow(undefined, row())).toBe(false);
+    expect(editHeldOnRow('unaskable', null)).toBe(true);
+  });
+
+  it('holds nothing with no row', () => {
+    expect(editHeldOnRow(deadRun, null)).toBe(false);
+  });
+
+  it('ends a dead amendment run once its open row carries a new head', () => {
+    expect(editHeldOnRow(deadRun, row())).toBe(false);
+  });
+
+  it('holds a dead amendment run where the row is not its open PR or carries no head', () => {
+    expect(editHeldOnRow(deadRun, row({ number: 1 }))).toBe(true);
+    expect(editHeldOnRow(deadRun, row({ state: 'MERGED' }))).toBe(true);
+    expect(editHeldOnRow(deadRun, row({ headSha: undefined }))).toBe(true);
+  });
+
+  it('holds a person hold on any row', () => {
+    expect(editHeldOnRow({ person: personHold, amend: absent, pid: 'unread' }, row())).toBe(true);
+  });
+});
+
 describe('editHoldPid', () => {
   const started = new Date(2026, 11, 7, 15, 40, 1).getTime();
 
@@ -126,6 +160,23 @@ describe('editHoldPid', () => {
   it('reads a record with no readable start as unread', () => {
     expect(editHoldPid({ ...amendRecord, pidStartedAt: '' }, true, started)).toBe('unread');
     expect(editHoldPid({ ...amendRecord, pidStartedAt: 'yesterday' }, true, started)).toBe('unread');
+    const { pidStartedAt: _dropped, ...noStart } = amendRecord;
+    expect(editHoldPid(noStart, true, started)).toBe('unread');
+    expect(editHoldPid(amendRecord, true, null)).toBe('unread');
+  });
+});
+
+describe('the edit-hold record decoders', () => {
+  it('decodes a written record back to itself', () => {
+    expect(decodeEditHoldPerson(encodeEditHold(personRecord))).toEqual(personRecord);
+    expect(decodeEditHoldAmend(encodeEditHold(amendRecord))).toEqual(amendRecord);
+  });
+
+  it('reads empty text, unparseable JSON, another version and another shape as no record', () => {
+    expect(decodeEditHoldPerson('  \n')).toBeNull();
+    expect(decodeEditHoldPerson('{')).toBeNull();
+    expect(decodeEditHoldPerson(encodeEditHold({ ...personRecord, v: EDIT_HOLD_VERSION + 1 } as unknown as EditHoldPersonRecord))).toBeNull();
+    expect(decodeEditHoldAmend(encodeEditHold(personRecord))).toBeNull();
   });
 });
 
@@ -213,5 +264,34 @@ describe('the edit-hold writers', () => {
     await holdAt(portsIn(dir), BRANCH);
     await editHoldLiftAt(portsIn(dir), BRANCH);
     expect(await editHoldLiftAt(portsIn(dir), BRANCH)).toMatchObject({ ok: false, reason: 'not-held' });
+  });
+});
+
+describe('the edit-hold writers on a broken store', () => {
+  const holding: EditHoldPersonReading = personHold;
+  const store = (over: Partial<EditHoldStore>): EditHoldStore => ({
+    readPerson: async () => ({ ok: true, value: absent }),
+    readAmend: async () => ({ ok: true, value: absent }),
+    writePerson: async () => ({ ok: true, value: undefined }),
+    writeAmend: async () => ({ ok: true, value: undefined }),
+    removeAmend: async () => ({ ok: true, value: undefined }),
+    ...over,
+  });
+  const ports = (over: Partial<EditHoldStore>): EditHoldPorts => ({ caller: 'person', who: 'jwloka', store: store(over), now: () => 0 });
+
+  it('refuses a hold as unaskable where the person record cannot be read or written', async () => {
+    expect(await holdAt(ports({ readPerson: async () => failed() }), BRANCH)).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(await holdAt(ports({ writePerson: async () => failed() }), BRANCH)).toMatchObject({ ok: false, reason: 'unaskable' });
+  });
+
+  it('refuses a lift as unaskable where either record cannot be read', async () => {
+    expect(await editHoldLiftAt(ports({ readPerson: async () => failed() }), BRANCH)).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(await editHoldLiftAt(ports({ readAmend: async () => failed() }), BRANCH)).toMatchObject({ ok: false, reason: 'unaskable' });
+  });
+
+  it('refuses a lift as unaskable where the lift cannot be written or the amendment record cannot be removed', async () => {
+    const held = { readPerson: async () => ({ ok: true as const, value: holding }) };
+    expect(await editHoldLiftAt(ports({ ...held, writePerson: async () => failed() }), BRANCH)).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(await editHoldLiftAt(ports({ ...held, removeAmend: async () => failed() }), BRANCH)).toMatchObject({ ok: false, reason: 'unaskable' });
   });
 });
