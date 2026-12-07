@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { assertCleared, deadPid, plantLeftover, runBoth, withOwnPins } from './leftover-booking.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -209,4 +210,35 @@ test('plot-record-pr.sh: a launcher that execs its bundle and decides nothing', 
   assert.match(text, /bundle="\$script_dir\/board\/plot-record-pr\.mjs"/, 'the launcher must resolve board/plot-record-pr.mjs');
   assert.match(text, /^exec node "\$bundle" "\$@"$/m, 'the launcher must exec the bundle with its arguments');
   assert.doesNotMatch(text, /^\s*git /m, 'the launcher must run no git command of its own');
+});
+
+// docs/plans/2026-12-07-a-killed-booking-frees-its-branch.md: a record killed
+// before its `finally` leaves `.plot-record-pr-<slug>.<pid>` holding
+// `plot/record-pr-<slug>`, and every later record for the slug used to refuse.
+
+test('plot-record-pr.sh: a dead record\'s leftover worktree is pinned, removed, and the PR is recorded', () => {
+  const branch = 'bug/record-pr-leftover';
+  const { main, desk } = makeEstate('leftover', branch);
+  const bookbr = 'plot/record-pr-record-pr-leftover';
+  const planted = plantLeftover(main, '.plot-record-pr-record-pr-leftover', deadPid(), bookbr);
+
+  const r = runBoth('bash', [recordPr, branch, '91'], { cwd: desk, env: withOwnPins(childEnv()) });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /push: clean/);
+  assertCleared(main, bookbr, planted, r.out);
+  git(main, 'fetch', '-q', 'origin');
+  assert.match(git(main, 'show', `origin/main:docs/plans/${PLAN_NAME}`), /do the thing → #91/);
+});
+
+test('plot-record-pr.sh: --branch clears a dead record\'s leftover worktree and records on the named branch', () => {
+  const branch = 'bug/record-pr-leftover-named';
+  const { main, sprintBranch } = makeSprintEstate('leftover-named', branch, 'leftover-one');
+  const bookbr = 'plot/record-pr-record-pr-leftover-named';
+  const planted = plantLeftover(main, '.plot-record-pr-record-pr-leftover-named', deadPid(), bookbr, `origin/${sprintBranch}`);
+
+  const r = runBoth('bash', [recordPr, '--branch', sprintBranch, branch, '92'], { cwd: main, env: withOwnPins(childEnv()) });
+  assert.equal(r.code, 0, r.out);
+  assertCleared(main, bookbr, planted, r.out);
+  git(main, 'fetch', '-q', 'origin');
+  assert.match(git(main, 'show', `origin/${sprintBranch}:docs/plans/${PLAN_NAME}`), /do the thing → #92/);
 });
