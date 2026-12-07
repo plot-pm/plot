@@ -60,7 +60,7 @@ Verified on `origin/main` at `1a37fdf35` on 2026-12-07.
 
 ### Open sweep
 
-- `bug/an-open-row-the-open-listing-drops-is-asked-by-number` — the recorded-PR pass sweeps the open listing hourly and folds a terminal answer for each stored OPEN row the listing dropped. builds: vanishedOpenNumbers and the open sweep in refreshRecordedPrs
+- `bug/an-open-row-the-open-listing-drops-is-asked-by-number` — the recorded-PR pass sweeps the open listing hourly and folds a terminal answer for each stored OPEN row the listing dropped. builds: vanishedOpenNumbers and the open sweep in refreshRecordedPrs → #4000
 
   Failing-first tests, by file:
 
