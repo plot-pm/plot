@@ -696,6 +696,7 @@ export * from './rules/release-prepare.js';
 export * from './rules/release-hold-person.js';
 export * from './rules/pr-hold-person.js';
 export * from './rules/edit-hold.js';
+export * from './rules/amend-target.js';
 export * from './rules/release-unbooked.js';
 export * from './rules/sprint-scope.js';
 export * from './rules/sprint-membership.js';
