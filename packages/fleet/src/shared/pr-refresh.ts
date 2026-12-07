@@ -13,6 +13,9 @@ import {
   loweredConcurrency,
   needsReviewJudgment,
   pendingOpenPrNumbers,
+  pendingReaskNumbers,
+  PR_PENDING_REASK_LIMIT,
+  PR_PENDING_REASK_SLOW_MS,
   prWindowFor,
   reactionTo,
   refreshIntervalMs,
@@ -261,9 +264,9 @@ export const PR_BACKOFF_MAX_MS = 120_000;
  * cost stays what it always was. Baking it into this static table would
  * stretch every GitHub refresh to pay for a question most refreshes never
  * ask, the over-declaring failure the paragraph above already names. What
- * bounds its real cost instead is `PR_PENDING_REASK_LIMIT`: a PR cannot be
- * re-asked more than a fixed number of consecutive times, so the worst case
- * is small and finite rather than one more request forever.
+ * bounds its real cost instead is `PR_PENDING_REASK_LIMIT` with
+ * `PR_PENDING_REASK_SLOW_MS`: once every pending PR has spent its streak, the
+ * re-ask costs at most one listing per 300 s in total.
  */
 export const PR_REQUESTS_PER_REFRESH: Record<string, number> = {
   // One `gh pr list --state all` call, whatever the states asked for; the
@@ -293,21 +296,17 @@ export const PR_REQUESTS_PER_REFRESH: Record<string, number> = {
 };
 
 /**
- * How many consecutive re-asks a stuck-`pending` open PR survives before the
- * delta slows down to asking about it by number once per
- * `PR_PENDING_REASK_SLOW_MS` instead of every delta.
+ * The pending re-ask's bounds, re-exported from `rules/pending-reask.ts`.
  *
- * A check queue that never runs would otherwise be re-asked every delta
- * forever — one more request per refresh with no answer ever arriving. 5
- * consecutive no-progress answers, at the GitHub cadence this table prices
- * above (one delta roughly every 60 s), is on the order of five minutes of
- * asking before the cadence slows; the PR is still asked, just at the slower
- * rate, however long it stays open (#2560).
+ * A stuck-`pending`, `failing` or `none` open PR is re-asked on every delta
+ * until it has `PR_PENDING_REASK_LIMIT` (5) consecutive no-progress answers.
+ * After that the re-ask slows but does not stop, and has no cutoff on how
+ * long the PR is open (#2560). All pending numbers share one schedule: one
+ * listing answers and stamps all of them, so once every streak is spent the
+ * re-ask costs at most one `pr-list --state open --rich` call per
+ * `PR_PENDING_REASK_SLOW_MS` (300 s) in total, however many PRs are pending.
  */
-export const PR_PENDING_REASK_LIMIT = 5;
-
-/** The shortest gap between re-asks once `PR_PENDING_REASK_LIMIT` is spent, in ms. */
-export const PR_PENDING_REASK_SLOW_MS = 300_000;
+export { PR_PENDING_REASK_LIMIT, PR_PENDING_REASK_SLOW_MS };
 
 /**
  * How many PRs to ask the host for. The CLI's own default is 30, which is
@@ -1613,10 +1612,14 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       // `pending` until the next full read, as long as `PR_FULL_READ_MS` (24h).
       // `failing` is included — a re-run can turn it green — and so is `none`,
       // which a check or status that reports after the read replaces.
-      const askable = pending.filter((n) => (
-        (entry.prPendingReaskStreak.get(n) ?? 0) < PR_PENDING_REASK_LIMIT
-        || startedAt - (entry.prReaskAt.get(n) ?? 0) >= PR_PENDING_REASK_SLOW_MS
-      ));
+      //
+      // ONE SCHEDULE FOR ALL PENDING NUMBERS: the listing answers every open PR,
+      // so where one number is due `pendingReaskNumbers` answers all of them,
+      // and the stamp below gives them one time. Once every streak is spent,
+      // the re-ask costs at most one listing per `PR_PENDING_REASK_SLOW_MS`.
+      const askable = pendingReaskNumbers(
+        pending, entry.prPendingReaskStreak, entry.prReaskAt, startedAt,
+      );
       if (askable.length > 0) {
         try {
           for (const n of askable) entry.prReaskAt.set(n, startedAt);
