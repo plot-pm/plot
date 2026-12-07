@@ -1930,7 +1930,7 @@ if [ "$mode" = "release" ]; then
 $release_holders
 EOF
   echo "released $br — the slice returns to the queue"
-  echo "summary: released=1 manifests=$released_manifests ref=$([ "$ref_present" = 1 ] && echo deleted || echo absent) detached=$detached_desks"
+  echo "summary: released=1 manifests=$released_manifests ref=$([ "$ref_present" = 1 ] && echo deleted || echo absent) detached=$detached_desks${claim_only:+ via=claim-only}"
   exit 0
 fi
 

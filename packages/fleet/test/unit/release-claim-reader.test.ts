@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, writeFileSync, chmodSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+
+import { PR_INDEX_VERSION, encodePrIndex, type PrIndex } from '@plot-pm/domain/entities/pr-index';
 
 import { gatherReadingsAndRelease } from '../../src/shared/release-claim-reader.js';
 
@@ -153,5 +155,75 @@ describe('gatherReadingsAndRelease on a claimed branch whose PR the host partly 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// THE PR INDEX ON THE CLAIM-ONLY PATH: `PLOT_PR_INDEX_HOME` names the store's
+// directory, and `plot-host.sh backend` names the file the reader opens.
+describe('gatherReadingsAndRelease reads the PR index where claim-only evidence meets a silent host', () => {
+  const OPEN_SENTENCE =
+    "pr-open: plot-dispatch: the PR index records feature/claimed's pull request #12 as OPEN, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.";
+  const savedHome = process.env.PLOT_PR_INDEX_HOME;
+
+  const withIndex = async (
+    backend: 'github' | 'bitbucket',
+    storeText: string | null,
+    run: (dir: string) => Promise<void>,
+  ) => {
+    const dir = repoWithClaim('echo broke >&2; exit 1', 'echo not-merged; exit 0');
+    writeFileSync(
+      join(dir, 'plot-host.sh'),
+      `#!/usr/bin/env bash\ncase "$1" in\n  backend) echo ${backend} ;;\n  pr-state) echo broke >&2; exit 1 ;;\n  pr-merged) echo not-merged ;;\nesac\n`,
+    );
+    const home = join(dir, 'pr-index');
+    mkdirSync(home);
+    if (storeText !== null) writeFileSync(join(home, `${backend}.json`), storeText);
+    process.env.PLOT_PR_INDEX_HOME = home;
+    try {
+      await run(dir);
+    } finally {
+      if (savedHome === undefined) delete process.env.PLOT_PR_INDEX_HOME;
+      else process.env.PLOT_PR_INDEX_HOME = savedHome;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  const store = (backend: string, state: string): string =>
+    encodePrIndex({
+      v: PR_INDEX_VERSION,
+      connector: backend,
+      watermark: '2026-12-07T10:00:00Z',
+      complete: true,
+      at: '2026-12-07T10:00:00Z',
+      wholeAt: '2026-12-07T10:00:00Z',
+      rows: [{ number: 12, head: CLAIMED, state, draft: false, checks: 'none', review: '', url: '' }],
+    } as PrIndex);
+
+  for (const backend of ['github', 'bitbucket'] as const) {
+    it(`refuses with the index sentence for an OPEN row in ${backend}.json, running no release`, async () => {
+      await withIndex(backend, store(backend, 'OPEN'), async (dir) => {
+        const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+        expect(status).toBe(409);
+        expect(result.released).toBe(false);
+        expect(result.detail).toBe(OPEN_SENTENCE);
+        expect(dispatchArgs(dir)).toBeNull();
+      });
+    });
+  }
+
+  it('releases with --claim-only where the store does not parse', async () => {
+    await withIndex('github', '{ not json', async (dir) => {
+      const { status } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+      expect(status).toBe(200);
+      expect(dispatchArgs(dir)).toBe(`--release ${CLAIMED} --claim-only`);
+    });
+  });
+
+  it('reads no index where the local evidence is unknown, refusing as the host silence does', async () => {
+    await withIndex('github', store('github', 'OPEN'), async (dir) => {
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir });
+      expect(status).toBe(409);
+      expect(result.detail).toMatch(/could not ask the host/);
+    });
   });
 });

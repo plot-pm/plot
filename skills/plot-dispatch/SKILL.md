@@ -549,7 +549,7 @@ on that judgment.
 
 | measurement | answer |
 |---|---|
-| the PR index holds a settled merged row for the branch | **refuse** `merged` — names the PR; read from the index file with no host call, before the worker reading |
+| a claim-only release (fleetd passes `--claim-only`) where the host cannot be asked, or answered the PR but not whether it merged | `releaseClaim` reads the PR index for the host's backend first: an OPEN row, draft or not, **refuses** `pr-open` where the host gave no answer, and a merged non-draft row **refuses** `merged`; each names the indexed PR. A missing, unreadable or other-version store and a branch with no row release as before. A host that answered fully decides alone |
 | an open or merged PR exists | **refuse** — review it, or let `plot-release-refs.sh` release a merged ref |
 | the host cannot be asked, or `--offline` | **refuse** — a deleted ref cannot be re-created |
 | a live process (`running`) | **refuse** — names the pid; `--stop` it first if you mean to |

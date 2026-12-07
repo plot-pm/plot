@@ -77,6 +77,7 @@ test('--release --claim-only releases a claim-only branch with the host failing,
   const out = release(repo, '--claim-only');
   assert.equal(out.status, 0, out.stderr);
   assert.match(out.stdout, /released bug\/claim-only/);
+  assert.match(out.stdout, /^summary: released=1 .* via=claim-only$/m);
   assert.equal(trackingRef(repo), false);
   const remote = git(repo, 'ls-remote', '--heads', 'origin', 'bug/claim-only');
   assert.equal(remote.trim(), '');

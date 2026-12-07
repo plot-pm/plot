@@ -10,7 +10,9 @@ import {
   type ClaimReleasePrReading,
   type PortResult,
 } from '@plot-pm/domain';
-import { agentsFs, processesFiles, refsGit, hostShell, claimReleaseShell } from '@plot-pm/domain/adapters';
+import { agentsFs, processesFiles, refsGit, hostShell, claimReleaseShell, prIndexFile } from '@plot-pm/domain/adapters';
+import { indexPrNumbers, type IndexedPrNumbers } from '@plot-pm/domain/rules/known-pr';
+import { prIndexRowsOf } from './walk-index.js';
 
 /**
  * The host-call counter a reading adds to — the same shape
@@ -104,6 +106,27 @@ const prReading = async (
 };
 
 /**
+ * The PR numbers the PR index records for the branch, read from the store for
+ * the host's backend and never from the host. Read only where claim-only
+ * evidence meets a host reading that is unanswered or `mergedUnread`; every
+ * other caller gets null and reads nothing.
+ *
+ * @returns the numbers; both null where the backend, the store or a row for
+ *   the branch cannot be read.
+ */
+const indexedReading = async (
+  branch: string,
+  context: { repoRoot: string; scriptDir: string },
+  pr: PortResult<ClaimReleasePrReading>,
+  localEvidence: 'claim-only' | 'unknown',
+): Promise<IndexedPrNumbers | null> => {
+  if (localEvidence !== 'claim-only') return null;
+  if (isAnswered(pr) && pr.value.mergedUnread !== true) return null;
+  const rows = await prIndexRowsOf(hostShell(context), prIndexFile({ cwd: context.repoRoot }))().catch(() => []);
+  return indexPrNumbers(rows, branch);
+};
+
+/**
  * Gathers the readings `releaseClaim` needs, decides, and — on a decision
  * with a claim to release — runs the script. ONE FUNCTION so the route and
  * the CLI share one decision rather than two copies of it.
@@ -129,7 +152,8 @@ export async function gatherReadingsAndRelease(
     prReading(branch, context, tally),
   ]);
   const claimed = (isAnswered(branches) && branches.value.includes(branch)) || holders.length > 0;
-  const readings: ClaimReleaseReadings = { branch, claimed, holders, pr, localEvidence };
+  const indexed = await indexedReading(branch, context, pr, localEvidence);
+  const readings: ClaimReleaseReadings = { branch, claimed, holders, pr, localEvidence, indexed };
   const outcome = releaseClaim(readings);
 
   if (refused(outcome)) {
