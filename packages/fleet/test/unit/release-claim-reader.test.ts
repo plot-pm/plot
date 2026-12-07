@@ -161,22 +161,24 @@ describe('gatherReadingsAndRelease on a claimed branch whose PR the host partly 
 // directory, and the stub host names its backend so the reader can find the
 // connector's file. `pr-state` fails, so the host gives no answer.
 const withIndexedClaim = async (
-  rows: readonly { number: number; state: string }[],
+  rows: readonly { number: number; state: string; draft?: boolean }[],
   run: (dir: string) => Promise<void>,
+  backend: 'github' | 'bitbucket' = 'github',
+  file: 'github' | 'bitbucket' = backend,
 ) => {
   const dir = repoWithClaim('echo broke >&2; exit 1', 'echo broke >&2; exit 1');
   const home = mkdtempSync(join(tmpdir(), 'release-claim-index-'));
   const host = readFileSync(join(dir, 'plot-host.sh'), 'utf8');
-  writeFileSync(join(dir, 'plot-host.sh'), host.replace('case "$1" in\n', 'case "$1" in\n  backend) echo github ;;\n'));
+  writeFileSync(join(dir, 'plot-host.sh'), host.replace('case "$1" in\n', `case "$1" in\n  backend) echo ${backend} ;;\n`));
   writeFileSync(
-    join(home, 'github.json'),
+    join(home, `${file}.json`),
     JSON.stringify({
       v: PR_INDEX_VERSION,
-      connector: 'github',
+      connector: file,
       watermark: null,
       complete: false,
       at: '2026-12-07T00:00:00Z',
-      rows: rows.map((row) => ({ ...row, head: CLAIMED, draft: false, checks: 'none', review: '', url: '' })),
+      rows: rows.map((row) => ({ draft: false, ...row, head: CLAIMED, checks: 'none', review: '', url: '' })),
     }),
   );
   const before = process.env.PLOT_PR_INDEX_HOME;
@@ -198,7 +200,7 @@ describe('gatherReadingsAndRelease on claim-only evidence asks the PR index wher
       expect(status).toBe(409);
       expect(result.released).toBe(false);
       expect(result.detail).toBe(
-        `pr-open: plot-dispatch: the PR index records ${CLAIMED}'s pull request #12 as OPEN, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.`,
+        `pr-open: plot-dispatch: the PR index records ${CLAIMED}'s pull request #12 as OPEN, and the host could not be asked — an open PR is work under review; the next attempt asks again.`,
       );
       expect(dispatchArgs(dir)).toBeNull();
     });
@@ -210,5 +212,42 @@ describe('gatherReadingsAndRelease on claim-only evidence asks the PR index wher
       expect(status).toBe(200);
       expect(dispatchArgs(dir)).toBe(`--release ${CLAIMED} --claim-only`);
     });
+  });
+
+  it('refuses a draft OPEN row as open, as the host path does', async () => {
+    await withIndexedClaim([{ number: 14, state: 'OPEN', draft: true }], async (dir) => {
+      const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+      expect(status).toBe(409);
+      expect(result.detail).toMatch(/^pr-open: .*pull request #14 as OPEN/);
+      expect(dispatchArgs(dir)).toBeNull();
+    });
+  });
+
+  it('reads bitbucket.json where Git host names bitbucket, and refuses merged on a MERGED row', async () => {
+    await withIndexedClaim(
+      [{ number: 31, state: 'MERGED' }],
+      async (dir) => {
+        const { status, result } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+        expect(status).toBe(409);
+        expect(result.detail).toBe(
+          `merged: plot-dispatch: the PR index records ${CLAIMED} as merged in pull request #31, and the host could not be asked — a merged branch's ref is released by plot-release-refs.sh.`,
+        );
+        expect(dispatchArgs(dir)).toBeNull();
+      },
+      'bitbucket',
+    );
+  });
+
+  it('does not read another connector\'s file: a github.json row is not read under a bitbucket host', async () => {
+    await withIndexedClaim(
+      [{ number: 31, state: 'MERGED' }],
+      async (dir) => {
+        const { status } = await gatherReadingsAndRelease(CLAIMED, { repoRoot: dir, scriptDir: dir }, { calls: 0 }, 'claim-only');
+        expect(status).toBe(200);
+        expect(dispatchArgs(dir)).toBe(`--release ${CLAIMED} --claim-only`);
+      },
+      'bitbucket',
+      'github',
+    );
   });
 });

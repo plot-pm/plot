@@ -485,10 +485,10 @@ export interface ClaimReleaseReadings {
    */
   localEvidence?: 'claim-only' | 'unknown';
   /**
-   * The PR numbers the PR index holds for the branch: a non-draft `OPEN` row
-   * and a non-draft `MERGED` row whose head is the branch. `null` where the
-   * index could not be read; a null field where it holds no such row. Read
-   * only where `localEvidence` is `'claim-only'` and the host gave no answer.
+   * The PR numbers the PR index holds for the branch: an `OPEN` row, draft or
+   * not, and a non-draft `MERGED` row whose head is the branch. `null` where
+   * the index could not be read; a null field where it holds no such row. Read
+   * only where `localEvidence` is `'claim-only'` would license the release.
    */
   indexed?: { open: number | null; merged: number | null } | null;
 }
@@ -537,41 +537,53 @@ export interface ClaimReleaseDetail {
  * nothing but the claim. A reading that names an open or merged PR is never
  * overridden by local evidence.
  *
- * Where claim-only evidence would license that release, an `indexed` reading
- * naming an `OPEN` or `MERGED` row refuses `pr-open`, naming the row's number;
- * where both are set, the `OPEN` row is named. The index is read only where the
- * host gave no answer, and a null `indexed` reading or null fields leave the
- * release to the local evidence.
+ * Where claim-only evidence would license that release, the `indexed`
+ * reading can refuse it, and only the rows the host left unanswered count. On
+ * an unanswered host reading an `OPEN` row refuses `pr-open` and a `MERGED`
+ * row refuses `merged`, the `OPEN` row first. On a `mergedUnread` reading the
+ * host answered the PR's state, so only a `MERGED` row refuses, as `merged`;
+ * an `OPEN` row does not outrank that answer. A null `indexed` reading or null
+ * fields leave the release to the local evidence: the index never says no.
  *
  * @param readings - the branch, whether it is claimed, its manifest holders,
  *   its PR reading, the caller's local evidence and the PR index's rows.
- * @returns a decision naming the release, or `branch-missing`, `agent-live`
- *   or `pr-open`.
+ * @returns a decision naming the release, or `branch-missing`, `agent-live`,
+ *   `pr-open` or `merged`.
  */
 export const releaseClaim = (
   readings: ClaimReleaseReadings,
 ): Outcome<ClaimReleaseDetail, DispatchRefusal> => {
   const no = (reason: DispatchRefusal, detail: string) => refuse('dispatch', reason, detail);
-  const indexedRow = (): { number: number; state: 'OPEN' | 'MERGED' } | null => {
-    const indexed = readings.indexed ?? null;
-    if (indexed === null) return null;
-    if (indexed.open !== null) return { number: indexed.open, state: 'OPEN' };
-    if (indexed.merged !== null) return { number: indexed.merged, state: 'MERGED' };
-    return null;
-  };
-  const viaLocalEvidence = () => {
-    const row = indexedRow();
-    if (row !== null) {
-      return no(
-        'pr-open',
-        `plot-dispatch: the PR index records ${readings.branch}'s pull request #${row.number} as ${row.state}, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.`,
-      );
-    }
-    return decide('dispatch', [{ kind: 'claim-release', branch: readings.branch }], {
+  const indexed = readings.indexed ?? null;
+  const viaLocalEvidence = () =>
+    decide('dispatch', [{ kind: 'claim-release', branch: readings.branch }], {
       branch: readings.branch,
       hadClaim: true,
       viaLocalEvidence: true,
     } satisfies ClaimReleaseDetail);
+  const unansweredViaIndex = () => {
+    if (indexed?.open != null) {
+      return no(
+        'pr-open',
+        `plot-dispatch: the PR index records ${readings.branch}'s pull request #${indexed.open} as OPEN, and the host could not be asked — an open PR is work under review; the next attempt asks again.`,
+      );
+    }
+    if (indexed?.merged != null) {
+      return no(
+        'merged',
+        `plot-dispatch: the PR index records ${readings.branch} as merged in pull request #${indexed.merged}, and the host could not be asked — a merged branch's ref is released by plot-release-refs.sh.`,
+      );
+    }
+    return viaLocalEvidence();
+  };
+  const mergedUnreadViaIndex = (pr: string) => {
+    if (indexed?.merged != null) {
+      return no(
+        'merged',
+        `plot-dispatch: the host answered ${readings.branch}'s pull request ${pr} but could not say whether the branch ever merged, and the PR index records pull request #${indexed.merged} as MERGED — a merged branch's ref is released by plot-release-refs.sh.`,
+      );
+    }
+    return viaLocalEvidence();
   };
 
   if (readings.branch === '') {
@@ -594,7 +606,7 @@ export const releaseClaim = (
 
   if (!isAnswered(readings.pr)) {
     if (readings.localEvidence === 'claim-only') {
-      return viaLocalEvidence();
+      return unansweredViaIndex();
     }
     return no(
       'pr-open',
@@ -609,10 +621,10 @@ export const releaseClaim = (
     );
   }
   if (mergedUnread === true) {
-    if (readings.localEvidence === 'claim-only') {
-      return viaLocalEvidence();
-    }
     const pr = number === 0 && state === '' ? 'no pull request' : `(#${number}, ${state})`;
+    if (readings.localEvidence === 'claim-only') {
+      return mergedUnreadViaIndex(pr);
+    }
     return no(
       'pr-open',
       `plot-dispatch: the host answered ${readings.branch}'s pull request ${pr} but could not say whether the branch ever merged — a release deletes a ref that cannot be re-created; the next attempt asks again.`,

@@ -2114,6 +2114,8 @@ export interface NothingDoneApplied {
   outcome: 'released' | 'refused' | 'release-failed' | 'threw';
   /** One line saying why, or what happened. */
   detail: string;
+  /** `'claim-only'` where the release was asked on claim-only local evidence. */
+  via?: 'claim-only';
 }
 
 /**
@@ -2149,18 +2151,21 @@ export const applyNothingDoneDecisions = async (
   const out: NothingDoneApplied[] = [];
   for (const decision of decisions) {
     if (decision.verdict !== 'release-claim') continue;
+    const via = decision.localEvidence === true ? { via: 'claim-only' as const } : {};
     try {
       const result = await release(decision.branch, decision.localEvidence);
       out.push({
         branch: decision.branch,
         outcome: result.released ? 'released' : 'refused',
         detail: result.detail,
+        ...via,
       });
     } catch (error) {
       out.push({
         branch: decision.branch,
         outcome: 'threw',
         detail: error instanceof Error ? error.message : String(error),
+        ...via,
       });
     }
   }
@@ -2168,7 +2173,8 @@ export const applyNothingDoneDecisions = async (
 };
 
 /**
- * One log line per applied `nothing-done` outcome.
+ * One log line per applied `nothing-done` outcome. An outcome asked on
+ * claim-only local evidence carries `via=claim-only` after the outcome word.
  *
  * @param applied - what {@link applyNothingDoneDecisions} returned.
  * @returns the lines without newlines, each saying whether it belongs on the
@@ -2178,6 +2184,6 @@ export const nothingDoneLines = (
   applied: readonly NothingDoneApplied[],
 ): readonly { line: string; error: boolean }[] =>
   applied.map((entry) => ({
-    line: `plot-fleetd nothing-done ${entry.branch}: ${entry.outcome} — ${entry.detail}`,
+    line: `plot-fleetd nothing-done ${entry.branch}: ${entry.outcome}${entry.via === undefined ? '' : ` via=${entry.via}`} — ${entry.detail}`,
     error: entry.outcome !== 'released',
   }));

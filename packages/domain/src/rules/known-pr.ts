@@ -305,28 +305,30 @@ export const blockingBranches = (
 
 /** The PR numbers the PR index holds for one head branch, by state. */
 export interface IndexedPrNumbers {
-  /** The number of a non-draft `OPEN` row for the head, or null. */
+  /** The number of an `OPEN` row for the head, draft or not, or null. */
   readonly open: number | null;
   /** The number of a non-draft `MERGED` row for the head, or null. */
   readonly merged: number | null;
 }
 
 /**
- * The numbers of the non-draft `OPEN` and `MERGED` rows the PR index holds for
- * one head branch.
+ * The numbers of the `OPEN` rows, drafts included, and the non-draft `MERGED`
+ * rows the PR index holds for one head branch.
  *
- * Where several rows of one state name the head, the highest number is
- * returned. A `CLOSED`, `unknown` or draft row, and a missing row, give null
- * for that state; neither field ever means that no PR exists.
+ * A draft `OPEN` row counts as open because the host answers a draft PR's
+ * state as `OPEN`. Where several rows of one state name the head, the highest
+ * number is returned. A `CLOSED`, `unknown` or draft `MERGED` row, and a
+ * missing row, give null for that state; neither field ever means that no PR
+ * exists.
  *
  * @param rows - the index's rows; empty where there is no index.
  * @param head - the head branch.
  * @returns the open and merged row numbers for the head.
  */
 export const indexedPrNumbers = (rows: readonly PrIndexRow[], head: string): IndexedPrNumbers => {
-  const highest = (state: string): number | null =>
+  const highest = (state: string, drafts: boolean): number | null =>
     rows
-      .filter((row) => row.head === head && !row.draft && row.state.toUpperCase() === state)
+      .filter((row) => row.head === head && (drafts || !row.draft) && row.state.toUpperCase() === state)
       .reduce<number | null>((best, row) => (best === null || row.number > best ? row.number : best), null);
-  return { open: highest('OPEN'), merged: highest('MERGED') };
+  return { open: highest('OPEN', true), merged: highest('MERGED', false) };
 };

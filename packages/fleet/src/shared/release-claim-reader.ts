@@ -129,10 +129,17 @@ const indexedReading = async (
  *
  * @param tally - the host-call counter {@link prReading} adds to; a no-op
  *   tally where the caller does not track one (the board's own callers).
+ * Two callers pass claim-only evidence, both through fleetd's `releaseClaimOf`
+ * (`registryd-main.ts`): the nothing-done step, and `releaseEndedAttempt`
+ * (`revert-start.ts`), which releases an ended `bug/main-repair-<sha>` attempt
+ * with claim-only evidence unconditionally and leaves file-changing work to
+ * the script's own refusal.
+ *
  * @param localEvidence - `'claim-only'` where the caller read the branch as
  *   holding no commit beyond its claim; it licenses a release only where the
- *   host did not say the PR is open or merged, and the PR index records no
- *   open or merged PR for the branch.
+ *   host did not say the PR is open or merged, and the PR index records no PR
+ *   the host left unanswered: an open or merged row where the host gave no
+ *   answer, a merged row where the host answered the state but not the merge.
  * @returns the outcome, never throwing: a gathering failure refuses exactly
  *   as `releaseClaim` itself refuses an `unknown` PR reading.
  */

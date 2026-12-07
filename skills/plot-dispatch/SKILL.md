@@ -549,7 +549,7 @@ on that judgment.
 
 | measurement | answer |
 |---|---|
-| the PR index holds a settled merged row for the branch | **refuse** `merged` — names the PR; read from the index file with no host call, before the worker reading |
+| `--claim-only` (fleetd), and the PR index records the PR the host left unanswered | **refuse** `pr-open` or `merged` — names the PR; read from the index file before the script runs (see below) |
 | an open or merged PR exists | **refuse** — review it, or let `plot-release-refs.sh` release a merged ref |
 | the host cannot be asked, or `--offline` | **refuse** — a deleted ref cannot be re-created |
 | a live process (`running`) | **refuse** — names the pid; `--stop` it first if you mean to |
@@ -564,7 +564,7 @@ output says so. A ref already deleted by hand with a manifest still naming the
 branch is released too — the manifest is the half that was missed. A refusal
 writes nothing.
 
-**A claim-only release asks the PR index.** fleetd's nothing-done step releases a branch that holds no commit beyond its claim with `--claim-only`, and that release proceeds where the host cannot be asked. Before it runs, `releaseClaim` reads the PR index: where the index records an `OPEN` or `MERGED` pull request for the branch, the release refuses `pr-open` with `the PR index records <branch>'s pull request #<n> as <OPEN|MERGED>, and the host could not be asked`, and the next attempt asks again. The index is read only where the host gave no answer. A missing or unreadable index, and a `CLOSED` or draft row, leave the release to the local evidence.
+**A claim-only release asks the PR index.** fleetd releases a branch that holds no commit beyond its claim with `--claim-only` from two steps, the nothing-done step and the repair step's ended `bug/main-repair-<sha>` attempt, and that release proceeds where the host cannot be asked. Before it runs, `releaseClaim` reads the PR index file for the connector `Git host` names (`github.json` or `bitbucket.json`). Where the host gave no answer, an `OPEN` row, draft included, refuses `pr-open` and a non-draft `MERGED` row refuses `merged`. Where the host answered the PR's state but not whether the branch merged, only a `MERGED` row refuses, as `merged`, and an `OPEN` row does not outrank the host's answer. A missing or unreadable index, and a `CLOSED` row, leave the release to the local evidence. fleetd's log line carries `via=claim-only` for every release asked this way.
 
 **A released desk gives the branch up.** After the ref is deleted, a desk still
 on the branch holds at most empty claim commits. `--release` detaches it at

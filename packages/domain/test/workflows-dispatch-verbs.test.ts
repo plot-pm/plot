@@ -464,8 +464,10 @@ describe('--release: two refusals, not the script\'s six', () => {
     }
   });
 
-  const indexSentence = (n: number, state: string) =>
-    `plot-dispatch: the PR index records feature/x's pull request #${n} as ${state}, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.`;
+  const indexOpenSentence = (n: number) =>
+    `plot-dispatch: the PR index records feature/x's pull request #${n} as OPEN, and the host could not be asked — an open PR is work under review; the next attempt asks again.`;
+  const indexMergedSentence = (n: number) =>
+    `plot-dispatch: the PR index records feature/x as merged in pull request #${n}, and the host could not be asked — a merged branch's ref is released by plot-release-refs.sh.`;
 
   it('refuses an unanswered host on claim-only evidence where the PR index records an OPEN PR', () => {
     const out = releaseClaim(
@@ -474,18 +476,18 @@ describe('--release: two refusals, not the script\'s six', () => {
     expect(refused(out)).toBe(true);
     if (refused(out)) {
       expect(out.reason).toBe('pr-open');
-      expect(out.detail).toBe(indexSentence(12, 'OPEN'));
+      expect(out.detail).toBe(indexOpenSentence(12));
     }
   });
 
-  it('refuses an unanswered host on claim-only evidence where the PR index records a MERGED PR', () => {
+  it('refuses merged on an unanswered host and claim-only evidence where the PR index records a MERGED PR', () => {
     const out = releaseClaim(
       readings({ pr: unaskable(), localEvidence: 'claim-only', indexed: { open: null, merged: 9 } }),
     );
     expect(refused(out)).toBe(true);
     if (refused(out)) {
-      expect(out.reason).toBe('pr-open');
-      expect(out.detail).toBe(indexSentence(9, 'MERGED'));
+      expect(out.reason).toBe('merged');
+      expect(out.detail).toBe(indexMergedSentence(9));
     }
   });
 
@@ -494,22 +496,40 @@ describe('--release: two refusals, not the script\'s six', () => {
       readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: 12, merged: 9 } }),
     );
     expect(refused(out)).toBe(true);
-    if (refused(out)) expect(out.detail).toBe(indexSentence(12, 'OPEN'));
+    if (refused(out)) {
+      expect(out.reason).toBe('pr-open');
+      expect(out.detail).toBe(indexOpenSentence(12));
+    }
   });
 
-  it('refuses a mergedUnread reading on claim-only evidence where the PR index records an OPEN PR', () => {
+  it('refuses merged on a mergedUnread reading and claim-only evidence where the PR index records a MERGED PR', () => {
     const out = releaseClaim(
       readings({
         pr: answered({ open: false, merged: false, number: 7, state: 'CLOSED', mergedUnread: true }),
         localEvidence: 'claim-only',
-        indexed: { open: 12, merged: null },
+        indexed: { open: null, merged: 9 },
       }),
     );
     expect(refused(out)).toBe(true);
     if (refused(out)) {
-      expect(out.reason).toBe('pr-open');
-      expect(out.detail).toBe(indexSentence(12, 'OPEN'));
+      expect(out.reason).toBe('merged');
+      expect(out.detail).toBe(
+        "plot-dispatch: the host answered feature/x's pull request (#7, CLOSED) but could not say whether the branch ever merged, and the PR index records pull request #9 as MERGED — a merged branch's ref is released by plot-release-refs.sh.",
+      );
+      expect(out.detail).not.toContain('could not be asked');
     }
+  });
+
+  it('lets a mergedUnread host answer outrank an indexed OPEN row on claim-only evidence', () => {
+    const out = releaseClaim(
+      readings({
+        pr: answered({ open: false, merged: false, number: 0, state: '', mergedUnread: true }),
+        localEvidence: 'claim-only',
+        indexed: { open: 12, merged: null },
+      }),
+    );
+    expect(decided(out)).toBe(true);
+    if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true, viaLocalEvidence: true });
   });
 
   it('releases on claim-only evidence where the PR index could not be read', () => {

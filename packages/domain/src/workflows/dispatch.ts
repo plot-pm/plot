@@ -34,7 +34,7 @@ export type DispatchRefusal =
   | 'branch-missing'
   | 'no-worktree'
   | 'reached-review'
-  /** `--restart`: the PR index settles the branch as merged. */
+  /** `--restart`, or a claim-only `--release`: the PR index records the branch as merged. */
   | 'merged'
   | 'worker-alive'
   | 'blocked-marker'

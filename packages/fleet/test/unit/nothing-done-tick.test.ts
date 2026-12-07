@@ -396,6 +396,20 @@ describe('applyNothingDoneDecisions', () => {
     ]);
   });
 
+  it('marks an outcome reached on claim-only local evidence, released or refused', async () => {
+    const applied = await applyNothingDoneDecisions(
+      [
+        { branch: 'a', worktree: '/a', verdict: 'release-claim', localEvidence: true },
+        { branch: 'b', worktree: '/b', verdict: 'release-claim', localEvidence: true },
+      ],
+      async (branch) => ({ released: branch === 'a', detail: branch === 'a' ? 'released' : 'merged: indexed' }),
+    );
+    expect(applied).toEqual([
+      { branch: 'a', outcome: 'released', detail: 'released', via: 'claim-only' },
+      { branch: 'b', outcome: 'refused', detail: 'merged: indexed', via: 'claim-only' },
+    ]);
+  });
+
   it('skips every desk decided leave', async () => {
     const decisions: NothingDoneDecision[] = [{ branch: 'feature/x', worktree: '/w', verdict: 'leave' }];
     let calls = 0;
@@ -428,5 +442,16 @@ describe('nothingDoneLines', () => {
     ]);
     expect(lines.map((l) => l.error)).toEqual([false, true, true]);
     expect(lines[1]?.line).toBe('plot-fleetd nothing-done b: refused — no');
+  });
+
+  it('names a claim-only release with via=claim-only, so the path can be counted in the log', () => {
+    const lines = nothingDoneLines([
+      { branch: 'a', outcome: 'released', detail: 'ok', via: 'claim-only' },
+      { branch: 'b', outcome: 'refused', detail: 'no', via: 'claim-only' },
+    ]);
+    expect(lines.map((l) => l.line)).toEqual([
+      'plot-fleetd nothing-done a: released via=claim-only — ok',
+      'plot-fleetd nothing-done b: refused via=claim-only — no',
+    ]);
   });
 });

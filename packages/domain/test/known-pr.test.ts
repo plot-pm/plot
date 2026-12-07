@@ -321,8 +321,12 @@ describe('indexedPrNumbers', () => {
     });
   });
 
-  it('gives null for a closed, draft or missing row', () => {
-    expect(indexedPrNumbers([row(4, 'b', 'CLOSED'), row(5, 'b', 'OPEN', true), row(6, 'b', 'MERGED', true)], 'b')).toEqual({
+  it('names a draft OPEN row, since the host refuses a draft PR as open', () => {
+    expect(indexedPrNumbers([row(5, 'b', 'OPEN', true)], 'b')).toEqual({ open: 5, merged: null });
+  });
+
+  it('gives null for a closed row, a draft MERGED row or a missing row', () => {
+    expect(indexedPrNumbers([row(4, 'b', 'CLOSED'), row(6, 'b', 'MERGED', true)], 'b')).toEqual({
       open: null,
       merged: null,
     });

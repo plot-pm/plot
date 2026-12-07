@@ -3570,6 +3570,10 @@ export const run = async (
   // `bound`/`unreadable`/`quiet` desk, the nothing-done step every other
   // `release-claim`. SHARES `tally` with both steps, so a release either one
   // triggers counts toward the tick's own host spend.
+  // TWO CALLERS PASS CLAIM-ONLY EVIDENCE HERE: the nothing-done step, and the
+  // repair step's `releaseEndedAttempt` (`revert-start.ts`), which passes it for
+  // every ended `bug/main-repair-<sha>` attempt. Both reach the PR index read
+  // in `gatherReadingsAndRelease`.
   const releaseContext = { repoRoot, scriptDir: scriptsDir };
   const releaseClaimOf = async (branch: string, localEvidence?: true) => {
     const { result } = await gatherReadingsAndRelease(
