@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #1836, #1931
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3968 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-spec-restart-refuses-an-unreadable-plan`
+- **Delivered:** 2026-12-07
 
 ## Changelog
 
