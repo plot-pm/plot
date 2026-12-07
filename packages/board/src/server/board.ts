@@ -1177,6 +1177,8 @@ const collectPlanSources = async (
 interface BranchPlan {
   path: string;
   content: string;
+  /** The git author of the commit on the branch that added the plan; `''` where none was read. */
+  author: string;
 }
 
 /**
@@ -1333,6 +1335,7 @@ const readBranchPlans = async (
     trees.push({ branch, merged: containment, blobs: listing.ok ? listing.value : [] });
   }
   const plans: BranchPlan[] = [];
+  const authorsOf = new Map<string, ReadonlyMap<string, string>>();
   for (const { branch, path: relPath } of branchPlanSet(trees, onDefault)) {
     const blob = await refs.showFile(`origin/${branch}`, relPath);
     // An unreadable or empty blob is skipped rather than parsed, so a branch
@@ -1341,7 +1344,13 @@ const readBranchPlans = async (
     // by it: a plan file with no bytes parses to no phase, and a card with no
     // phase belongs in no column.
     if (!blob.ok || !blob.value) continue;
-    plans.push({ path: relPath, content: blob.value });
+    // One author read per branch that contributes a plan: the commits on the
+    // branch that `origin/<default>` lacks. A failed read gives no author.
+    if (!authorsOf.has(branch)) {
+      const read = await refs.branchPlanAuthors(`origin/${defaultBranch}`, `origin/${branch}`, planDir);
+      authorsOf.set(branch, read.ok ? read.value : new Map());
+    }
+    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? '' });
   }
   return plans;
 };
@@ -2534,6 +2543,9 @@ const readOwnEstate = async (
   // therefore not merely incomplete — it makes Draft unreachable, which is why
   // the Discovery column could never fill.
   const staged: string[] = [];
+  // Each staged branch plan's author, read from the commit on its branch that
+  // added it; `planAuthors` below takes it where the default branch has none.
+  const branchAuthors = new Map<string, string>();
   try {
     if (prefixes.length > 0) {
       const branchPlans = await collectBranchPlans(
@@ -2564,6 +2576,7 @@ const readOwnEstate = async (
           fs.writeFileSync(file, plan.content, 'utf8');
           canonicalPath.set(file, plan.path);
           staged.push(file);
+          if (plan.author !== '') branchAuthors.set(plan.path, plan.author);
         }
       }
     }
@@ -2645,12 +2658,19 @@ const readOwnEstate = async (
   //
   // The author is the git author of the commit that FIRST added the plan
   // file, read off `origin/${defaultBranch}` — the same ref `collectPlanSources`
-  // already walks. A plan not yet on that ref (freshly created, still local)
-  // is simply absent from the map, and gets no `card.author` below, the same
-  // way `card.assignee` is left off a field the parser could not read.
+  // already walks. A plan that exists only on a prefixed branch takes the
+  // author `collectBranchPlans` read from the commit on that branch that added
+  // it, and only where the default branch's map has no entry for the path. A
+  // plan with neither (freshly created, still local) is absent from the map,
+  // and gets no `card.author` below, the same way `card.assignee` is left off
+  // a field the parser could not read.
   const planAuthors = await (async () => {
     const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
-    return read.ok ? read.value : new Map<string, string>();
+    const authors = new Map<string, string>(read.ok ? read.value : []);
+    for (const [planPath, author] of branchAuthors) {
+      if (!authors.has(planPath)) authors.set(planPath, author);
+    }
+    return authors;
   })();
   const ref = `origin/${defaultBranch}`;
   const sprintFiles = await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'));
@@ -2841,9 +2861,14 @@ const readServedEstate = async (
   const localMetas = (await readPlanMeta(opts, local.map(([, entry]) => entry.absPath)))
     .map((meta) => ({ ...meta, file: path.relative(repoRoot, meta.file) }));
   const planSourcePaths = new Set([...refPaths, ...local.map(([relPath]) => relPath)]);
-  const branchMetas = served.branchPlans
-    .filter(({ path: planPath }) => !planSourcePaths.has(planPath))
-    .map(({ path: planPath, record }) => planMetaOf(record, planPath));
+  const branchOnly = served.branchPlans.filter(({ path: planPath }) => !planSourcePaths.has(planPath));
+  const branchMetas = branchOnly.map(({ path: planPath, record }) => planMetaOf(record, planPath));
+  // A branch-only plan takes the author of the commit on its branch that
+  // added it, where the default branch's authors have no entry for the path.
+  const planAuthors = new Map(Object.entries(served.authors));
+  for (const { path: planPath, author } of branchOnly) {
+    if (author && !planAuthors.has(planPath)) planAuthors.set(planPath, author);
+  }
   const metas = [...served.plans.map((plan) => planMetaOf(plan)), ...localMetas, ...branchMetas];
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
@@ -2886,7 +2911,7 @@ const readServedEstate = async (
     delivered,
     openQuestions,
     superseded,
-    planAuthors: new Map(Object.entries(served.authors)),
+    planAuthors,
     refSprints: served.sprints.map(({ sprint }) => ({
       ...sprint,
       timebox: 'none',
@@ -3583,9 +3608,9 @@ export interface PlanEstate {
  * plus the working tree. `fieldsBySlug` also reads every plan that exists only
  * on a branch under a configured `Branch prefixes` entry — the population
  * `buildBoard`'s cards read through `collectBranchPlans`, and served from the
- * same tip-SHA cache. A branch-only plan has no author, because
- * `refs.planAuthors` walks the default branch only; the card reads it the same
- * way.
+ * same tip-SHA cache. A branch-only plan's author is the author of the
+ * commit on its branch that added it, which `collectBranchPlans` reads through
+ * `refs.branchPlanAuthors`; the card reads it the same way.
  *
  * All answers come from one `plot-plan-meta.sh` parse, so the fleet's sprint
  * counts, its Draft plan list and its rows' owner fields cannot read two
@@ -3614,8 +3639,9 @@ async function readPlanEstate(
   // EACH PLAN'S AUTHOR, read the same way the Discovery card's `author` field
   // is: one batched `git log` walk over the default branch, keyed by the
   // repository-relative path `planAuthors` returns — the same key `relPath`
-  // below produces. A plan not yet on that ref is absent from the map, and
-  // gets no author, same as the card.
+  // below produces. A plan that exists only on a branch takes the author
+  // `collectBranchPlans` read from that branch's range, as the card does; a
+  // plan on neither is absent from both and gets no author.
   const planAuthors = await (async () => {
     const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
     return read.ok ? read.value : new Map<string, string>();
@@ -3650,7 +3676,7 @@ async function readPlanEstate(
     // plan on `idea/<slug>` owns its rows' "no PR" case (#2389), and neither
     // source above carries it. The same exclusion `buildBoard` applies: a plan
     // the working tree already supplies is not staged twice.
-    const branchOnly = new Set<string>();
+    const branchOnly = new Map<string, string>();
     const prefixes = (await readConfigAsync(opts, 'Branch prefixes', ''))
       .split(',')
       .map((p) => p.trim())
@@ -3669,7 +3695,7 @@ async function readPlanEstate(
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, plan.content, 'utf8');
       canonicalPath.set(file, plan.path);
-      branchOnly.add(plan.path);
+      branchOnly.set(plan.path, plan.author);
       files.push(file);
     }
     for (const meta of await readPlanMeta(opts, files)) {
@@ -3682,7 +3708,7 @@ async function readPlanEstate(
         if (!fieldsBySlug.has(slug)) {
           fieldsBySlug.set(slug, {
             assignee: meta.assignee,
-            author: '',
+            author: branchOnly.get(relPath) ?? '',
             approver: approverOf(meta.approved_raw),
           });
         }

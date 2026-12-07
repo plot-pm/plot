@@ -68,10 +68,12 @@ export interface BranchPlansInput {
  * @param refs - the ref reader.
  * @param store - the plan store that parses blobs by object name.
  * @param input - the default branch, its commit, the plan directory and the prefixes.
- * @returns one entry per selected plan, in branch order, with its record. A
- *   branch whose containment cannot be read is read as not contained; a
- *   branch whose tree cannot be listed adds no plan; an empty plan file is
- *   skipped. Fails where the branches or the default branch's plans cannot be
+ * @returns one entry per selected plan, in branch order, with its record and
+ *   the author of the commit on its branch that added it, `''` where that
+ *   read fails or finds no adding commit. A branch whose containment cannot
+ *   be read is read as not contained; a branch whose tree cannot be listed
+ *   adds no plan; an empty plan file is skipped. `branchPlanAuthors` is asked
+ *   once per branch that contributes a plan. Fails where the branches or the default branch's plans cannot be
  *   listed, or the parse fails.
  */
 export const readBranchPlans = async (
@@ -106,7 +108,17 @@ export const readBranchPlans = async (
   ).filter((ref) => ref.sha !== EMPTY_BLOB);
   const parsed = await store.readPlansAt(picked.map(({ sha, path }) => ({ sha, path })), input.prefixes);
   if (!parsed.ok) return failed();
-  return answered(picked.map(({ branch, path }, at) => ({ branch, path, record: parsed.value[at]! })));
+  const authors = new Map<string, ReadonlyMap<string, string>>();
+  for (const branch of new Set(picked.map((ref) => ref.branch))) {
+    const read = await refs.branchPlanAuthors(input.mainSha, `origin/${branch}`, input.planDir);
+    if (read.ok) authors.set(branch, read.value);
+  }
+  return answered(picked.map(({ branch, path }, at) => ({
+    branch,
+    path,
+    record: parsed.value[at]!,
+    author: authors.get(branch)?.get(path) ?? '',
+  })));
 };
 
 /**

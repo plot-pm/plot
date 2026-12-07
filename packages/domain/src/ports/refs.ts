@@ -781,6 +781,23 @@ export interface Refs {
   planAuthors(ref: string, dir: string): Promise<PortResult<ReadonlyMap<string, string>>>;
 
   /**
+   * The author of the commit that added each file under a directory inside
+   * one range: the commits `tip` holds and `base` does not.
+   *
+   * A file renamed inside the range maps to the author who added its original
+   * path, as {@link planAuthors} reads it. A file whose adding commit lies
+   * outside the range is absent from the answer.
+   *
+   * @param base - the revision the range excludes, such as `origin/main`.
+   * @param tip - the revision the range walks, such as `origin/idea/x`.
+   * @param dir - the directory, relative to the repository root.
+   * @returns each file's repository-relative path to its adding commit's
+   *   author name, as git's `%an` reports it. A failure where either revision
+   *   cannot be read.
+   */
+  branchPlanAuthors(base: string, tip: string, dir: string): Promise<PortResult<ReadonlyMap<string, string>>>;
+
+  /**
    * The newest commit on a ref's first-parent line that added a file.
    *
    * A merge commit is diffed against its first parent, so a file a merged

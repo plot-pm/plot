@@ -163,6 +163,8 @@ export interface WalkCache {
   recordCommit: OidCache<string | null>;
   /** Plan authors, keyed by (default-branch oid, directory). */
   planAuthors: OidCache<ReadonlyMap<string, string>>;
+  /** Branch plan authors, keyed by (base oid, tip oid, directory). */
+  branchPlanAuthors: OidCache<ReadonlyMap<string, string>>;
   /** Behind counts, keyed by (checked-out branch oid, default-branch oid). */
   countBehind: OidCache<number | null>;
   /** The default branch's name, keyed by the snapshot digest and the checked-out branch. */
@@ -200,6 +202,7 @@ export const freshWalkCache = (): WalkCache => {
     conflicts: oidCache<readonly string[]>(),
     recordCommit: oidCache<string | null>(),
     planAuthors: oidCache<ReadonlyMap<string, string>>(),
+    branchPlanAuthors: oidCache<ReadonlyMap<string, string>>(),
     countBehind: oidCache<number | null>(),
     defaultBranch: oidCache<string>(),
   };
@@ -416,6 +419,10 @@ export const cachedRefs = (inner: Refs, snapshot: RefSnapshot, cache: WalkCache)
     planAuthors: async (ref, dir) =>
       (await keyed(cache.planAuthors, [snapshot.oidOf(ref)], dir, ([oid]) => inner.planAuthors(oid!, dir)))
         ?? inner.planAuthors(ref, dir),
+
+    branchPlanAuthors: async (base, tip, dir) =>
+      (await keyed(cache.branchPlanAuthors, [snapshot.oidOf(base), snapshot.oidOf(tip)], dir, ([a, b]) => inner.branchPlanAuthors(a!, b!, dir)))
+        ?? inner.branchPlanAuthors(base, tip, dir),
 
     // A detached HEAD has no attached branch in the snapshot, so it is never
     // keyed: the inner read answers `null` for it, and a branch that was
