@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3988 merged
+- **Started:** 2026-12-07, Jan Wloka, `bug/a-branch-only-plan-carries-its-author`
 
 ## Changelog
 
