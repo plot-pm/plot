@@ -19,6 +19,7 @@ import {
   type BaseRefreshWorld,
   type DefaultBranchWorld,
 } from '../../src/shared/default-branch-refresh.js';
+import { warnOncePerPass } from '../../src/shared/warn-once.js';
 
 const WAIT = 3_600_000;
 const T0 = Date.parse('2026-10-10T10:00:00.000Z');
@@ -1071,6 +1072,31 @@ describe('refreshOnChange — reads the tip only where it may have moved', () =>
     r.clock(WAIT / 2 + 60_000);
     await refresh();
     expect(c.tips()).toBe(3);
+  });
+
+  it('warns a tip failure again after a pass that read the tip, through warnOncePerPass', async () => {
+    const r = rig();
+    r.runs('a1', [run('ci', 'success')]);
+    const lines: string[] = [];
+    const memo = warnOncePerPass((line) => lines.push(line));
+    const refresh = refreshOnChange(r.world, async () => null, memo.warn);
+    const pass = async (): Promise<void> => {
+      try {
+        await refresh();
+      } finally {
+        memo.endPass();
+      }
+    };
+    r.tip(null);
+    await pass();
+    r.tip('a1');
+    await pass();
+    r.tip(null);
+    await pass();
+    expect(lines).toEqual([
+      "plot-fleetd: default-branch read skipped — the remote tip of 'main' could not be read",
+      "plot-fleetd: default-branch read skipped — the remote tip of 'main' could not be read",
+    ]);
   });
 });
 
