@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3985
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3986 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/the-caret-folds-a-plan-with-an-exception`
+- **Delivered:** 2026-12-07
 
 ## Changelog
 
