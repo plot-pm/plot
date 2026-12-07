@@ -11,19 +11,33 @@ const REFUSAL_DETAIL = {
   'pulse-partial':
     "the board's scan has not finished and the last finished scan does not name that branch; ask again after the next pulse",
   'unknown-branch': 'no plan on this board names that branch',
+  'no-worktree': 'this machine holds no worktree for that branch',
+  unattended: "an unattended caller does not amend a slice; an amendment is a person's instruction",
+  'no-pr': 'the host holds no pull request for that branch; restart or continue it instead',
+  'pr-merged': "the branch's pull request is merged; nothing is left to amend",
+  'pr-closed': "the branch's pull request is closed; reopen it before you amend it",
+  'pr-unanswerable': 'the host could not say whether the branch has an open pull request',
+  'blocked-marker': 'an unanswered PLOT-BLOCKED marker sits in the tree; continue answers it',
+  'fixer-in-flight': 'a fixer runs on the pull request now, or its record could not be read',
+  'loop-alive': 'a live agent is working a turn on this desk; stop it and ask again',
 } as const;
 
+/** The refusals that say the branch or its desk was not found, answered 404. */
+const NOT_FOUND: ReadonlySet<string> = new Set(['no-pulse', 'pulse-partial', 'unknown-branch', 'no-worktree']);
+
 /**
- * The 404 refusal for a pulse lookup that found no branch.
+ * The refusal for a reason {@link REFUSAL_DETAIL} names: 404 where the pulse
+ * lookup found no branch or no worktree, 409 otherwise.
  *
- * @param reason - the rule's answer other than `listed`.
+ * @param reason - the refusal.
+ * @param pr - the pull request the refusal is about, named first in the detail where given.
  * @returns a refusal carrying the reason's detail.
  */
-export const refusal = (reason: keyof typeof REFUSAL_DETAIL): DeskContinuation => ({
+export const refusal = (reason: keyof typeof REFUSAL_DETAIL, pr?: number): DeskContinuation => ({
   kind: 'refused',
-  status: 404,
+  status: NOT_FOUND.has(reason) ? 404 : 409,
   reason,
-  detail: REFUSAL_DETAIL[reason],
+  detail: pr === undefined ? REFUSAL_DETAIL[reason] : `#${pr}: ${REFUSAL_DETAIL[reason]}`,
 });
 
 /** What {@link continueBranch} needs. */
