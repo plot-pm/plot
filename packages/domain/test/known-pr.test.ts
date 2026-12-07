@@ -331,5 +331,6 @@ describe('indexedPrNumbers', () => {
 
   it('names the highest number where several rows of one state name the head', () => {
     expect(indexedPrNumbers([row(4, 'b', 'merged'), row(8, 'b', 'MERGED')], 'b')).toEqual({ open: null, merged: 8 });
+    expect(indexedPrNumbers([row(8, 'b', 'OPEN'), row(4, 'b', 'OPEN')], 'b')).toEqual({ open: 8, merged: null });
   });
 });
