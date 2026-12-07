@@ -735,3 +735,4 @@ export * from './rules/todo-list.js';
 export * from './rules/link-icon.js';
 export * from './rules/fleet-not-working.js';
 export * from './rules/scope-tickets.js';
+export * from './rules/checkout-restore.js';

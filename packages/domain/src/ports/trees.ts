@@ -404,7 +404,8 @@ export interface Trees {
    * @param path - the checkout to check the branch out in, absolute.
    * @param branch - the branch to check out; must already exist.
    * @returns nothing; a failure means git refused the checkout (an unborn or
-   *   unknown branch, or a conflicting uncommitted change).
+   *   unknown branch, or a conflicting uncommitted change), and its `reason`
+   *   carries git's message where git printed one.
    */
   checkoutSync(path: string, branch: string): PortResult<void>;
 
