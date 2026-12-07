@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3986 merged
+- **Started:** 2026-12-07, Jan Wloka, `bug/the-caret-folds-a-plan-with-an-exception`
 
 ## Changelog
 
