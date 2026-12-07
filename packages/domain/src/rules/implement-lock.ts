@@ -174,6 +174,20 @@ export const decodeImplementHolder = (text: string): ImplementHolder | null => {
 };
 
 /**
+ * Whether the run that holds a lock settles the main checkout when it ends.
+ *
+ * Only an implement run whose starter waits for it settles the checkout. A
+ * brief run releases its lock without settling. A detached run outlives its
+ * starter: its agent is the lock's holder (`pid` equals `agent.pid`), and no
+ * end callback runs for it. A record that names no run settles nothing.
+ *
+ * @param holder - the holding record.
+ * @returns `true` where the holder settles the checkout on its exit.
+ */
+export const settlesCheckout = (holder: ImplementHolder): boolean =>
+  holder.run === 'implement' && (holder.agent === null || holder.agent.pid !== holder.pid);
+
+/**
  * Who holds an implement lock, as seen from one checkout.
  *
  * - `implement` — a `/plot-implement` run in this checkout, whose state file this checkout reads.

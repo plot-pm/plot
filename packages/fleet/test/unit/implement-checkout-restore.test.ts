@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeImplementHolder, encodeImplementHolder } from '@plot-pm/domain';
+import { decodeImplementHolder, encodeImplementHolder, type ImplementHolder } from '@plot-pm/domain';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { boardRunsSettled } from '../../src/shared/board-run.js';
 import { IMPLEMENT_COMMAND_KEY, implementLockPath, liveCheckoutRuns, startImplement } from '../../src/shared/implement-run.js';
@@ -140,14 +140,20 @@ describe('startImplement restores the checkout', () => {
 });
 
 /** Writes a lock for `slug` that this test process holds, as a sibling run's lock reads. */
-const holdSiblingLock = (slug: string): string => {
+const holdSiblingLock = (slug: string, over: Partial<ImplementHolder> = {}): string => {
   const lock = implementLockPath(repo, slug);
   const startedAt = processProbeSystem().startedAt(process.pid) ?? Date.now();
   fs.writeFileSync(
     lock,
-    encodeImplementHolder({ pid: process.pid, startedAt, pgid: null, at: Date.now(), agent: null, run: 'implement', tree: repo }),
+    encodeImplementHolder({ pid: process.pid, startedAt, pgid: null, at: Date.now(), agent: null, run: 'implement', tree: repo, ...over }),
   );
   return lock;
+};
+
+/** The lock a detached run leaves: its agent, here this test process, is the holder. */
+const detachedHolder = (): Partial<ImplementHolder> => {
+  const startedAt = processProbeSystem().startedAt(process.pid) ?? Date.now();
+  return { agent: { pid: process.pid, startedAt } };
 };
 
 const branchOf = (): string => git(repo, 'branch', '--show-current').trim();
@@ -168,6 +174,42 @@ describe('startImplement restores only its own move', () => {
     holdSiblingLock('plan-b');
     expect(liveCheckoutRuns(repo, 'plan-a')).toBe(1);
     expect(liveCheckoutRuns(repo, 'plan-b')).toBe(0);
+  });
+
+  it('leaves out a brief run and a detached run, which never settle the checkout', () => {
+    holdSiblingLock('plan-b', { run: 'brief' });
+    holdSiblingLock('plan-c', detachedHolder());
+    expect(liveCheckoutRuns(repo, 'plan-a')).toBe(0);
+  });
+
+  it('restores its starting branch while only a brief run and a detached run hold the checkout', async () => {
+    holdSiblingLock('plan-b', { run: 'brief' });
+    holdSiblingLock('plan-c', detachedHolder());
+    const log = await runToEnd('plan-a', 'git checkout -qb bug/a ; :');
+    expect(branchOf()).toBe('main');
+    expect(log).toContain('checkout: found bug/a, restored main');
+  });
+
+  it('leaves the restore to the sibling run that ends last', async () => {
+    const go = path.join(tmp, 'go');
+    const waiting = `while [ ! -f '${go}' ]; do sleep 0.1; done ; :`;
+    const siblingCodes: number[] = [];
+    const sibling = startImplement(opts(), 'plan-b', waiting, (code) => siblingCodes.push(code), configured(waiting));
+    if (!('log' in sibling)) throw new Error(`sibling did not start: ${sibling.failure.detail}`);
+    // Not `runToEnd`: `boardRunsSettled` would wait for the sibling too. The
+    // checkout is settled before `onExit` is called.
+    const moving = 'git checkout -qb bug/a ; :';
+    const codes: number[] = [];
+    const run = startImplement(opts(), 'plan-a', moving, (code) => codes.push(code), configured(moving));
+    if (!('log' in run)) throw new Error(`run did not start: ${run.failure.detail}`);
+    await vi.waitFor(() => expect(codes).toHaveLength(1), { timeout: 10_000 });
+    expect(branchOf()).toBe('bug/a');
+    expect(fs.readFileSync(run.log, 'utf8')).toContain('checkout: found bug/a, kept (another-run)');
+    fs.writeFileSync(go, '');
+    await vi.waitFor(() => expect(siblingCodes).toHaveLength(1), { timeout: 10_000 });
+    await boardRunsSettled();
+    expect(branchOf()).toBe('main');
+    expect(fs.readFileSync(sibling.log, 'utf8')).toContain('checkout: found bug/a, restored main');
   });
 
   it('keeps the checkout on its move while a sibling run holds the same checkout', async () => {

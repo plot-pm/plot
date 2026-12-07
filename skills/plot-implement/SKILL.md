@@ -144,9 +144,10 @@ worktree cut from `origin/<default>` and never opens the main checkout.
 run once the run ends, as a backstop for a run that deviates from this
 step — not licence to check out a branch under `--brief-only`, and not the
 mechanism either step relies on to keep the checkout clean. A run that ends
-while an implement or brief run for another plan holds the checkout leaves
-it where it is, and a run that started while another run held it restores
-the default branch instead of its starting branch. The run appends one
+while an implement run for another plan holds the checkout leaves it where
+it is; a brief run or a detached board run never restores the checkout, so
+it does not count. A run that started while another run held the checkout
+restores the default branch instead of its starting branch. The run appends one
 `checkout:` line to its log that names the branch it found and what it did. Three runs on
 2026-10-26 wrote the brief and the `Started:` line directly into the main
 checkout and left byte-identical leftovers there that made

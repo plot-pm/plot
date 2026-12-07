@@ -6,6 +6,7 @@ import {
   encodeImplementHolder,
   implementLockHeld,
   implementLockHolder,
+  settlesCheckout,
   type ImplementHolder,
   type ImplementLockHolder,
   type ImplementRunKind,
@@ -545,15 +546,17 @@ const restoreCheckedOutBranch = (tree: string, branch: string, scriptDir: string
 const IMPLEMENT_LOCK_NAME = /^plot-implement-(.+)\.state\.lock$/;
 
 /**
- * How many implement and brief runs for plans other than `exceptSlug` hold
- * their lock on this machine, read through {@link heldImplementLock}. They
- * share the main checkout with the run for `exceptSlug`. An unreadable lock
- * directory or lock counts as no run.
+ * How many runs for plans other than `exceptSlug` hold their lock on this
+ * machine and settle the checkout when they end, read through
+ * {@link heldImplementLock} and {@link settlesCheckout}. A brief run and a
+ * detached run hold a lock but never settle the checkout, so they are left out:
+ * a run that keeps its move for one of them leaves nothing to restore it. An
+ * unreadable lock directory or lock counts as no run.
  *
  * @param repoRoot - absolute path to the repository root.
  * @param exceptSlug - the plan slug of the asking run, left out of the count.
  * @param deps - the implement lock's test seams.
- * @returns the number of live sibling runs.
+ * @returns the number of live sibling runs that settle the checkout.
  */
 export const liveCheckoutRuns = (repoRoot: string, exceptSlug: string, deps: ImplementLockDeps = {}): number => {
   let names: string[];
@@ -565,7 +568,10 @@ export const liveCheckoutRuns = (repoRoot: string, exceptSlug: string, deps: Imp
   return names
     .map((name) => IMPLEMENT_LOCK_NAME.exec(name)?.[1])
     .filter((slug): slug is string => slug !== undefined && slug !== exceptSlug)
-    .filter((slug) => heldImplementLock(repoRoot, slug, deps) !== null).length;
+    .filter((slug) => {
+      const holder = heldImplementLock(repoRoot, slug, deps);
+      return holder !== null && settlesCheckout(holder);
+    }).length;
 };
 
 /**
