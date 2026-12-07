@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #2620
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3968 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/the-checks-wait-fetches-the-base-before-a-conflict-read`
+- **Delivered:** 2026-12-07
 
 ## Changelog
 
@@ -48,7 +49,7 @@ The Bitbucket `pr-state` fold already fetches the base with a time bound before 
 
 ### Fetch
 
-- `bug/the-checks-wait-fetches-the-base-before-a-conflict-read` — the mid-wait conflict read fetches `origin/<base>` first and keeps the entry reading where the fetch fails <!-- tests: failing first: packages/fleet/test/unit/worker-loop-midwait-base.test.ts — a bare origin and a desk where the PR branch merges cleanly into `main`; between two passes of the wait a conflicting commit lands on origin's `main` and the desk's `origin/main` is not fetched; the second pass answers `mergeable: conflicting` with the real `treesGit` and `refsRemoteGit` composed as the loop composes them. A second case: `fetchRemoteHead` answers `unknown`, `mergeConflict` is not called, and the pass keeps the entry reading. -->
+- `bug/the-checks-wait-fetches-the-base-before-a-conflict-read` — the mid-wait conflict read fetches `origin/<base>` first and keeps the entry reading where the fetch fails <!-- tests: failing first: packages/fleet/test/unit/worker-loop-midwait-base.test.ts — a bare origin and a desk where the PR branch merges cleanly into `main`; between two passes of the wait a conflicting commit lands on origin's `main` and the desk's `origin/main` is not fetched; the second pass answers `mergeable: conflicting` with the real `treesGit` and `refsRemoteGit` composed as the loop composes them. A second case: `fetchRemoteHead` answers `unknown`, `mergeConflict` is not called, and the pass keeps the entry reading. --> → #3975
 
 ## Notes
 

@@ -43,7 +43,7 @@ Verified on `origin/main` at `4058e7148` on 2026-12-07.
 
 ### Shared schedule
 
-- `bug/the-pending-re-ask-costs-one-call-per-interval` — `pendingReaskNumbers` answers every pending number when one is due, and the PR pass stamps and folds all of them <!-- builds: pendingReaskNumbers, the pending re-ask selection rule --> <!-- tests: tests that fail before the fix. packages/domain/test/pending-reask.test.ts: two spent numbers stamped 150 s apart, at a time when only the older one is due, answer both; none due answers empty. packages/fleet/test/unit/pr-store.test.ts: two PRs pending with spent streaks and prReaskAt 150 s apart, deltas every 60 s for 10 minutes, count the open --rich re-ask calls: at most 2 (fails before the fix with 4), and both rows carry the answer's checks after the first re-ask -->
+- `bug/the-pending-re-ask-costs-one-call-per-interval` — `pendingReaskNumbers` answers every pending number when one is due, and the PR pass stamps and folds all of them <!-- builds: pendingReaskNumbers, the pending re-ask selection rule --> <!-- tests: tests that fail before the fix. packages/domain/test/pending-reask.test.ts: two spent numbers stamped 150 s apart, at a time when only the older one is due, answer both; none due answers empty. packages/fleet/test/unit/pr-store.test.ts: two PRs pending with spent streaks and prReaskAt 150 s apart, deltas every 60 s for 10 minutes, count the open --rich re-ask calls: at most 2 (fails before the fix with 4), and both rows carry the answer's checks after the first re-ask --> → #3980
 
 ## Notes
 

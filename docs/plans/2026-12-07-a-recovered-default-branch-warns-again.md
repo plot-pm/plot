@@ -41,7 +41,7 @@ None.
 
 ### Warn once per pass
 
-- `bug/a-recovered-default-branch-warns-again` — `warnOncePerPass` replaces `warnDefaultBranchOnce`, and fleetd ends the pass after each default-branch read <!-- builds: warnOncePerPass, a per-pass log memo --> <!-- tests: tests that fail before the fix. packages/fleet/test/unit/warn-once.test.ts: fail, recover, fail prints the line twice; the same line in two passes in a row prints once; a default line and a base line in each of three passes print two lines in total. packages/fleet/test/unit/default-branch-refresh.test.ts: a world whose tip read fails, then answers, then fails, through refreshOnChange and warnOncePerPass with endPass after each call, warns twice -->
+- `bug/a-recovered-default-branch-warns-again` — `warnOncePerPass` replaces `warnDefaultBranchOnce`, and fleetd ends the pass after each default-branch read <!-- builds: warnOncePerPass, a per-pass log memo --> <!-- tests: tests that fail before the fix. packages/fleet/test/unit/warn-once.test.ts: fail, recover, fail prints the line twice; the same line in two passes in a row prints once; a default line and a base line in each of three passes print two lines in total. packages/fleet/test/unit/default-branch-refresh.test.ts: a world whose tip read fails, then answers, then fails, through refreshOnChange and warnOncePerPass with endPass after each call, warns twice --> → #3973
 
 ## Notes
 

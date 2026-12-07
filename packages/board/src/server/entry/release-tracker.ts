@@ -3,8 +3,8 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import type { PlanStore, Scripts } from '@plot-pm/domain';
 import {
   parsePlanSiblingLine,
-  releaseIssueDecisions,
   releaseIssueSummary,
+  releaseTrackerPlan,
   trackerReportOf,
   unfinishedIssuesOf,
   type ReleaseSkipReason,
@@ -94,17 +94,18 @@ export const tellTrackerAbout = async (
       const releasedMeta = await scripts.planMeta([bookedPlanFile]);
       const releasedLine = releasedMeta.ok ? releasedMeta.value.split('\n').map((l) => l.trim()).find(Boolean) : undefined;
       const releasedRecord = releasedLine === undefined ? null : parsePlanSiblingLine(releasedLine);
-      const releasedIssues: readonly string[] = releasedRecord?.issues ?? [];
-      const decisions = releaseIssueDecisions(releasedIssues, releasedRecord === null ? 'unreadable' : unfinishedIssues);
-      const skipIssues = decisions.filter((d) => d.skip !== null).map((d) => d.issue);
-      const skipFlags = skipIssues.flatMap((issue) => ['--skip-issue', issue]);
+      const trackerPlan = releaseTrackerPlan(releasedRecord, unfinishedIssues);
 
       if (unfinishedIssues === 'unreadable') {
         write(`  tracker: sibling read unreadable — could not parse a plot-plan-meta.sh line for a plan under ${planDir}; every issue this release names stays open.\n`);
       }
-      if (releasedRecord === null) {
-        write(`  tracker: could not parse the released plan's own plot-plan-meta.sh line (${bookedPlanFile}); every issue this release names stays open.\n`);
+      if (!trackerPlan.run) {
+        write(`  tracker: skipped — could not read the released plan's issues\n`);
+        perPlan.push(trackerPlan.reason);
+        outcomes.push(trackerPlan.reason);
+        continue;
       }
+      const { decisions, skipFlags } = trackerPlan;
 
       const statusTracker = await scripts.awaited('plot-issue-status.sh', [bookedPlanFile, ...skipFlags]);
       for (const line of statusTracker.stdout.split('\n')) {
