@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3967
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3995 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/the-controller-gate-passes-a-print-only-read`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
