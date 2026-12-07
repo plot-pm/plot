@@ -143,6 +143,8 @@ export interface RestartReadings {
   loop: DeskLoop;
   /** Who is asking for the restart; an unattended caller is refused. */
   caller: Caller;
+  /** Whether a person or an amendment run holds the branch (`editHeldOnBranch`); absent reads as not held. */
+  editHeld?: boolean;
 }
 
 /** What restarting decided. */
@@ -188,10 +190,10 @@ export interface RestartDetail {
  * @param readings - the branch, its desk and its PRs.
  * A branch the PR index settles as merged refuses `merged` before the
  * worktree, the PR and the worker are read. A null `indexMerged` changes
- * nothing.
+ * nothing. An edit-held branch refuses `edit-held` before the worktree is read.
  *
  * @returns a decision naming the launch, or `branch-missing`, `unattended`,
- *   `merged`, `no-worktree`, `reached-review`, `pr-unanswerable`, `loop-alive`,
+ *   `merged`, `edit-held`, `no-worktree`, `reached-review`, `pr-unanswerable`, `loop-alive`,
  *   `worker-alive`, `worker-finished` or `blocked-marker`.
  */
 export const restartWorker = (
@@ -215,6 +217,12 @@ export const restartWorker = (
     return no(
       'merged',
       `plot-dispatch: ${readings.branch} merged as PR #${readings.indexMerged} — a merged slice has nothing left to restart.`,
+    );
+  }
+  if (readings.editHeld === true) {
+    return no(
+      'edit-held',
+      `plot-dispatch: an edit hold holds ${readings.branch} — a person or an amendment run is changing it. Lift the hold with plot-ask.mjs edit-hold-lift before a restart.`,
     );
   }
   if (readings.tree === null) {

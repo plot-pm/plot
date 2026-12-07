@@ -1,3 +1,4 @@
+import type { EditHoldReading, PrIndexRow } from '@plot-pm/domain';
 import { mkdtempSync, writeFileSync, utimesSync, readFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -113,6 +114,7 @@ const noAsks: FreshAgentAskReads = {
   commitBeyondClaim: async () => 'unanswerable',
   prOpen: async () => 'unanswerable',
   unpushedCommits: async () => 'unanswerable',
+  editHeld: async () => false,
 };
 
 const endingFile = (reason: string, detail = '') =>
@@ -410,6 +412,7 @@ describe('freshAgentDecisions', () => {
     endingAsked: false,
     prMerged: 'unanswerable',
     freeWait: false,
+    editHeld: false,
   });
 
   it('answers needs-a-person for after-prompt holding-work, corrections-spent and turn-limit on their second reach, together with the five outright reasons — no row keyed on ending alone', () => {
@@ -483,6 +486,7 @@ const spentReading = (over: Partial<FreshAgentCandidateReadings> = {}): FreshAge
   commitBeyondClaim: 'unanswerable',
   prOpen: 'unanswerable',
   freeWait: false,
+  editHeld: false,
   ...over,
 });
 
@@ -691,6 +695,42 @@ describe('the holding-work readings and decisions', () => {
   });
 });
 
+describe('an edit-held desk', () => {
+  const holding = (_w: string, name: string) => (name === ENDING_FILENAME ? endingFile('holding-work') : null);
+
+  it('answers leave for an after-prompt holding-work desk a person holds, and starts nothing', async () => {
+    const { tickOver, world, starts, releases, calls } = rig(started);
+    world.heldFiles = ['a.ts'];
+    world.editHeld = true;
+    expect(await tickOver(holding)).toEqual([]);
+    expect(starts).toEqual([]);
+    expect(releases).toEqual([]);
+    expect(calls.blockedMarkers).toEqual([]);
+  });
+
+  it('starts a fresh agent on the same desk once the hold is lifted', async () => {
+    const { tickOver, world, starts } = rig(started);
+    world.heldFiles = ['a.ts'];
+    await tickOver(holding);
+    expect(starts.map((s) => s.branch)).toEqual(['feature/x']);
+  });
+
+  it('decides leave with no answer, no marker and no release before the ending is asked', () => {
+    const [decision] = freshAgentDecisions([spentReading({ ending: 'holding-work', heldFiles: ['a.ts'], editHeld: true })], 2);
+    expect(decision).toMatchObject({ verdict: 'leave', answer: '', escalate: false, markerText: '', releaseBranch: '' });
+  });
+
+  it('reads the hold for each candidate branch', async () => {
+    const asked: string[] = [];
+    const [reading] = await readFreshAgentCandidates([tree()], () => null, emptyStore, noHeldFiles, noMarker, {
+      ...noAsks,
+      editHeld: async (branch) => (asked.push(branch), true),
+    });
+    expect(reading?.editHeld).toBe(true);
+    expect(asked).toEqual([tree().branch]);
+  });
+});
+
 describe('the tick over a holding-work desk whose pull request merged', () => {
   const holdingDesk = () => (_w: string, name: string) =>
     name === ENDING_FILENAME
@@ -782,6 +822,7 @@ const rig = (continues: (input: Parameters<FreshAgentPorts['start']>[0]) => Prom
     heldFiles: [],
     unpushed: 'none',
     workAsks: 0,
+    editHeld: false,
   };
   const starts: { branch: string; answer: string }[] = [];
   const releases: string[] = [];
@@ -836,6 +877,7 @@ const rig = (continues: (input: Parameters<FreshAgentPorts['start']>[0]) => Prom
           return world.prOpen;
         },
         unpushedCommits: async () => world.unpushed,
+        editHeld: async () => world.editHeld,
       },
     );
     return applyFreshAgentDecisions(freshAgentDecisions(readings, 2), ports);
@@ -1215,6 +1257,40 @@ describe('one desk\'s missing marker text', () => {
 });
 
 describe('freshAgentDeskReads', () => {
+  describe('the edit hold', () => {
+    const amend = {
+      kind: 'record' as const,
+      record: { v: 1, branch: 'feature/x', pr: 7, head: 'a'.repeat(40), at: '2026-12-07T10:00:00Z', by: 'jwloka', pid: 4242 },
+    };
+    const readsWith = (reading: EditHoldReading | 'unaskable', rows: PrIndexRow[], read: string[]) =>
+      freshAgentDeskReads(
+        { repoRoot: '/nowhere', scriptDir: '/nonexistent' },
+        { asked: async () => ({ ok: true, value: false }) },
+        async () => ({ ok: true, value: 'not-merged' }),
+        undefined,
+        undefined,
+        async () => reading,
+        async () => (read.push('rows'), rows),
+      ).asks;
+
+    it('holds a failed read and a person hold without reading the index', async () => {
+      const read: string[] = [];
+      expect(await readsWith('unaskable', [], read).editHeld('feature/x')).toBe(true);
+      const person = { kind: 'record' as const, record: { v: 1, branch: 'feature/x', act: 'hold' as const, at: '2026-12-07T10:00:00Z', by: 'jwloka', reason: '' } };
+      expect(await readsWith({ person, amend: { kind: 'absent' }, pid: 'unread' }, [], read).editHeld('feature/x')).toBe(true);
+      expect(read).toEqual([]);
+    });
+
+    it('ends a dead amendment run whose PR row carries a new head, reading the index once', async () => {
+      const read: string[] = [];
+      const row = { number: 7, head: 'feature/x', state: 'OPEN', headSha: 'b'.repeat(40) } as PrIndexRow;
+      const asks = readsWith({ person: { kind: 'absent' }, amend, pid: 'dead' }, [row], read);
+      expect(await asks.editHeld('feature/x')).toBe(false);
+      expect(await asks.editHeld('feature/x')).toBe(false);
+      expect(read).toEqual(['rows']);
+    });
+  });
+
   const reads = () =>
     freshAgentDeskReads(
       { repoRoot: '/nowhere', scriptDir: '/nowhere' },
@@ -1599,7 +1675,15 @@ describe('a killed worker and a stopped worker through startFreshSession and con
     const asks = endingAskRecordFile({ home: root });
     const releases: string[] = [];
     const starts: string[] = [];
-    const reads = freshAgentDeskReads({ repoRoot: repo, scriptDir: '/nonexistent' }, asks, async () => ({ ok: true, value: 'not-merged' }));
+    // The repo is no git checkout, so its state home is unread; the edit hold reads as absent here.
+    const reads = freshAgentDeskReads(
+      { repoRoot: repo, scriptDir: '/nonexistent' },
+      asks,
+      async () => ({ ok: true, value: 'not-merged' }),
+      undefined,
+      undefined,
+      async () => ({ person: { kind: 'absent' }, amend: { kind: 'absent' }, pid: 'unread' }),
+    );
     // The shipped start `pnpm build:board` builds: the same wrapper a dispatch runs.
     const workerStart = fileURLToPath(new URL('../../../../skills/plot/scripts/board/plot-worker-start.mjs', import.meta.url));
     const opts = { repoRoot: repo, scriptsDir: '/nonexistent', manifestDir: manifests, workerStart };

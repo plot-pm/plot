@@ -130,3 +130,28 @@ export const editHeldOnRow = (
   const rowHead = record !== null && row.state === 'OPEN' && row.number === record.pr ? (row.headSha ?? null) : null;
   return editHold(row.head, reading.person, { reading: reading.amend, pid: reading.pid, rowHead }).holds;
 };
+
+/**
+ * Whether an edit hold holds a branch that a desk holds, with or without an open PR.
+ *
+ * The amendment record's row head is the `headSha` of the OPEN row whose head
+ * is the branch and whose number is the record's PR; with no such row the row
+ * head is unread, which holds. A person hold holds with no row. A reading that
+ * failed holds.
+ *
+ * @param reading - the branch's edit-hold reading; `'unaskable'` where a read failed.
+ * @param branch - the branch the desk holds.
+ * @param rows - the PR index rows; empty where the index is unread.
+ * @returns `true` where the hold holds.
+ */
+export const editHeldOnBranch = (
+  reading: EditHoldReading | 'unaskable',
+  branch: string,
+  rows: readonly Pick<PrIndexRow, 'number' | 'head' | 'state' | 'headSha'>[],
+): boolean => {
+  if (reading === 'unaskable') return true;
+  const record = reading.amend.kind === 'record' ? reading.amend.record : null;
+  const row = record === null ? undefined : rows.find((r) => r.head === branch && r.state === 'OPEN' && r.number === record.pr);
+  const rowHead = row?.headSha ?? null;
+  return editHold(branch, reading.person, { reading: reading.amend, pid: reading.pid, rowHead }).holds;
+};

@@ -16,8 +16,8 @@ const probeOf = (alive: boolean | null) => {
   return {
     asked,
     probe: {
-      alive: (pid: string) => (asked.push(`alive ${pid}`), alive),
-      startedAt: (pid: string) => (asked.push(`startedAt ${pid}`), null),
+      alive: (pid: number) => (asked.push(`alive ${pid}`), alive),
+      startedAt: (pid: number) => (asked.push(`startedAt ${pid}`), null),
     } as never,
   };
 };
@@ -38,7 +38,7 @@ describe('readEditHold', () => {
 
   it('reads a named pid that is gone as dead, without asking its start', async () => {
     const { probe, asked } = probeOf(false);
-    const record = { ...amend, pid: '4242', pidStartedAt: 'Mon Dec  7 10:00:00 2026' };
+    const record = { ...amend, pid: 4242, pidStartedAt: 'Mon Dec  7 10:00:00 2026' };
     const out = await readEditHold(storeOf({ ok: true, value: { kind: 'record', record } }), probe, 'feature/x');
     expect(out).toMatchObject({ pid: 'dead' });
     expect(asked).toEqual(['alive 4242']);
@@ -46,7 +46,7 @@ describe('readEditHold', () => {
 
   it('reads a live pid with no readable start as unread', async () => {
     const { probe, asked } = probeOf(true);
-    const record = { ...amend, pid: '4242', pidStartedAt: 'Mon Dec  7 10:00:00 2026' };
+    const record = { ...amend, pid: 4242, pidStartedAt: 'Mon Dec  7 10:00:00 2026' };
     const out = await readEditHold(storeOf({ ok: true, value: { kind: 'record', record } }), probe, 'feature/x');
     expect(out).toMatchObject({ pid: 'unread' });
     expect(asked).toEqual(['alive 4242', 'startedAt 4242']);

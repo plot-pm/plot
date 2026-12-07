@@ -62,6 +62,8 @@ export type ContinueRefusal =
   | 'reached-review'
   /** `restart`: the PR index settles the branch as merged, so nothing is left to restart. */
   | 'merged'
+  /** `restart`: a person or an amendment run holds the branch. */
+  | 'edit-held'
   /** `restart`: the host could not say whether the branch has a pull request. */
   | 'pr-unanswerable'
   /** `restart`: the worker state is `running`. */

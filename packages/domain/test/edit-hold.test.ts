@@ -12,7 +12,7 @@ import {
   type EditHoldPersonReading,
   type EditHoldPersonRecord,
 } from '../src/entities/edit-hold.js';
-import { editHold, editHoldPid, type EditHoldAmendReadings } from '../src/rules/edit-hold.js';
+import { editHeldOnBranch, editHold, editHoldPid, type EditHoldAmendReadings } from '../src/rules/edit-hold.js';
 import { editHoldAt as holdAt, editHoldLiftAt, type EditHoldPorts } from '../src/workflows/edit-hold.js';
 
 const BRANCH = 'bug/a-claim-only-release-asks-the-pr-index';
@@ -79,6 +79,31 @@ describe('editHold', () => {
 
   it('keeps a person hold after the amendment run ended', () => {
     expect(editHold(BRANCH, personHold, amend({ pid: 'dead', rowHead: MOVED }))).toMatchObject({ holds: true, word: 'person-hold' });
+  });
+});
+
+describe('editHeldOnBranch', () => {
+  const openRow = (headSha: string) => ({ number: 3971, head: BRANCH, state: 'OPEN' as const, headSha });
+
+  it('holds a person hold with no PR row', () => {
+    expect(editHeldOnBranch({ person: personHold, amend: absent, pid: 'unread' }, BRANCH, [])).toBe(true);
+  });
+
+  it('holds a failed read', () => {
+    expect(editHeldOnBranch('unaskable', BRANCH, [])).toBe(true);
+  });
+
+  it('holds a dead amendment run while the index has no open row for its PR', () => {
+    expect(editHeldOnBranch({ person: absent, amend: amendReading, pid: 'dead' }, BRANCH, [])).toBe(true);
+  });
+
+  it('ends a dead amendment run once its PR row carries a new head', () => {
+    expect(editHeldOnBranch({ person: absent, amend: amendReading, pid: 'dead' }, BRANCH, [openRow(MOVED)])).toBe(false);
+    expect(editHeldOnBranch({ person: absent, amend: amendReading, pid: 'dead' }, BRANCH, [openRow(HEAD)])).toBe(true);
+  });
+
+  it('does not hold a lifted branch', () => {
+    expect(editHeldOnBranch({ person: personLift, amend: absent, pid: 'unread' }, BRANCH, [])).toBe(false);
   });
 });
 
