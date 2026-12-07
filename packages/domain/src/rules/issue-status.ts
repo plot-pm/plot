@@ -136,6 +136,48 @@ export const releaseIssueDecisions = (
     skip: unfinishedIssues === 'unreadable' ? 'unreadable' : unfinishedIssues.has(issue) ? 'another-plan-unfinished' : null,
   }));
 
+/** Whether the tracker step writes a released plan's issues, and with which skips. */
+export type ReleaseTrackerPlan =
+  | {
+      /** The tracker scripts run for this plan. */
+      readonly run: true;
+      /** One decision per issue the released plan names. */
+      readonly decisions: readonly ReleaseIssueDecision[];
+      /** The `--skip-issue <issue>` arguments for every decision that skips. */
+      readonly skipFlags: readonly string[];
+    }
+  | {
+      /** No tracker script runs for this plan. */
+      readonly run: false;
+      /** Why the plan writes no tracker. */
+      readonly reason: 'unreadable';
+    };
+
+/**
+ * Decides whether the tracker step writes a released plan's issues.
+ *
+ * Where the released plan's own record is `null`, its issues are unknown, so
+ * no tracker script runs for it: each script re-reads the plan and would write
+ * every issue it names, shared ones included. Otherwise the plan's issues get
+ * one decision each from {@link releaseIssueDecisions}.
+ *
+ * @param releasedRecord - the released plan's own parsed `plot-plan-meta.sh`
+ *   line, or `null` where that line could not be read or parsed.
+ * @param unfinishedIssues - issues named by any OTHER plan not yet `released`,
+ *   or `'unreadable'` where that read could not be trusted.
+ * @returns `run: false` with the reason, or `run: true` with the decisions and
+ *   the skip arguments for the tracker scripts.
+ */
+export const releaseTrackerPlan = (
+  releasedRecord: PlanSiblingRecord | null,
+  unfinishedIssues: ReadonlySet<string> | 'unreadable',
+): ReleaseTrackerPlan => {
+  if (releasedRecord === null) return { run: false, reason: 'unreadable' };
+  const decisions = releaseIssueDecisions(releasedRecord.issues, unfinishedIssues);
+  const skipFlags = decisions.filter((d) => d.skip !== null).flatMap((d) => ['--skip-issue', d.issue]);
+  return { run: true, decisions, skipFlags };
+};
+
 /** One plan's phase and issues, as read from one `plot-plan-meta.sh` line. */
 export interface PlanSiblingRecord {
   /** The plan's phase, lowercased as `plot-plan-meta.sh` reports it. */

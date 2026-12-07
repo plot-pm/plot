@@ -8,6 +8,7 @@ import {
   planStateWrites,
   releaseIssueDecisions,
   releaseIssueSummary,
+  releaseTrackerPlan,
   trackerReportOf,
   trackerWriteSummary,
   unfinishedIssuesOf,
@@ -187,6 +188,34 @@ describe('a release decides which of its issues to close', () => {
 
   it('decides nothing where the plan names no issue, even where the sibling read is unreadable', () => {
     expect(releaseIssueDecisions([], 'unreadable')).toEqual([]);
+  });
+});
+
+describe('a release decides whether a plan writes its tracker', () => {
+  it("writes no tracker where the released plan's own record is unreadable", () => {
+    expect(releaseTrackerPlan(null, new Set())).toEqual({ run: false, reason: 'unreadable' });
+  });
+
+  it('runs with every issue skipped where the sibling read is unreadable', () => {
+    expect(releaseTrackerPlan({ phase: 'released', issues: ['7', '8'] }, 'unreadable')).toEqual({
+      run: true,
+      decisions: [
+        { issue: '7', skip: 'unreadable' },
+        { issue: '8', skip: 'unreadable' },
+      ],
+      skipFlags: ['--skip-issue', '7', '--skip-issue', '8'],
+    });
+  });
+
+  it('runs and skips only the shared issue where the record and the sibling read are readable', () => {
+    expect(releaseTrackerPlan({ phase: 'released', issues: ['7', '8'] }, new Set(['8']))).toEqual({
+      run: true,
+      decisions: [
+        { issue: '7', skip: null },
+        { issue: '8', skip: 'another-plan-unfinished' },
+      ],
+      skipFlags: ['--skip-issue', '8'],
+    });
   });
 });
 
