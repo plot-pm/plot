@@ -113,10 +113,10 @@ for (const [name, file] of [['template', template], ['this repository\'s install
   test(`${name}: names the amendment's heading only when the loop passes one`, () => {
     const heading = '## Amendment 0123456789ab';
     const amended = promptText(file, '', heading);
-    assert.ok(amended.includes(`The entry under the heading "${heading}" is a person's instruction for the open pull request, and it supersedes every earlier entry: act on it and push to this branch.`));
+    assert.ok(amended.includes(`The entry under the heading "${heading}" is a person’s instruction for the open pull request, and it supersedes every earlier entry: act on it and push to this branch.`));
     assert.ok(!amended.includes('PLOT-BLOCKED.md question'), 'an amendment carries no continuation sentence');
     const answered = promptText(file, '## Continuation answer 0123456789ab', '');
-    assert.ok(!answered.includes("a person's instruction for the open pull request"), 'a continuation carries no amendment sentence');
+    assert.ok(!answered.includes("a person’s instruction for the open pull request"), 'a continuation carries no amendment sentence');
     for (const neither of [promptText(file, '', ''), promptText(file, undefined, undefined)]) {
       assert.ok(!neither.includes('The entry under the heading'), 'a run with neither heading carries neither sentence');
     }

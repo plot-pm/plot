@@ -687,6 +687,7 @@ describe('runWorkerLoop — a prompt', () => {
       PLOT_SESSION_ID: '',
       PLOT_CORRECTION_FILE: path.join(r.wt, 'PLOT-CORRECTION.md'),
       PLOT_CONTINUATION_HEADING: '',
+      PLOT_AMENDMENT_HEADING: '',
       PLOT_SCRIPT_DIR: '/opt/plot/skills/plot/scripts',
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
       PLOT_BACKGROUND_DENY: 'Monitor,ScheduleWakeup,CronCreate,TaskStop,ListAgents',
