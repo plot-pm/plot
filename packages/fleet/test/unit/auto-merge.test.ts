@@ -119,6 +119,15 @@ describe('mergeTick', () => {
     expect(out.merged).toMatchObject({ pr: 3, result: { merged: true } });
   });
 
+  it('holds an edit-held PR as edit-held and merges the next one', async () => {
+    const { ports, calls } = portsFor('answered');
+    const editHolds = async (branch: string) =>
+      branch === 'feature/p3' ? ('unaskable' as const) : { person: { kind: 'absent' as const }, amend: { kind: 'absent' as const }, pid: 'unread' as const };
+    const out = await tick([row(3), row(5)], { editHolds }, ports);
+    expect(out.steps[0]).toEqual({ pr: 3, step: { step: 'hold', reason: 'edit-held' } });
+    expect(calls).toEqual([['pr-merge', '5', '--match-head', head(5)]]);
+  });
+
   it('merges nothing on a pass right after a merge: the tip moved, the reading did not refresh', async () => {
     const { ports, calls } = portsFor('answered');
     const out = await tick([row(5)], { newestMerged: { mergedAt: '2026-10-30T11:58:00Z' } }, ports);

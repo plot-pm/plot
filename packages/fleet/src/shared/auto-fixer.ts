@@ -64,6 +64,7 @@ import { roleFilesAt } from './role-files.js';
 import { commonGitDir } from './agent-log.js';
 import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readConfigAsync } from './config-reader.js';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
 /** What the fixer tick reads and acts through; a test replaces each. */
 export interface FixerTickWorld {
@@ -94,12 +95,14 @@ export interface FixerTickWorld {
   readonly starterPid: number;
   /** Starts the role agent; the `command` runner against real adapters by default. */
   readonly agentRun: (opts: ActOptions, fragment: string) => Pick<AgentRun, 'run'>;
+  /** Reads a head branch's edit hold; the state home's files by default, no reading where absent. */
+  readonly editHolds?: (opts: ActOptions) => EditHoldReader;
 }
 
 /** The readings one tick hands {@link fixerTick} besides the PR's own. */
 export type FixerTickReadings = Omit<
   SlicePrNextReadings,
-  'row' | 'desk' | 'correctionsSpentExhausted' | 'fixer' | 'baseTip' | 'scope'
+  'row' | 'desk' | 'correctionsSpentExhausted' | 'fixer' | 'baseTip' | 'scope' | 'editHold'
 > & {
   /** The queue and machine readings a start takes its slot from; `null` reads as `queue-unread`. */
   readonly slot: MachineSlot | null;
@@ -475,6 +478,7 @@ export const fixerTick = async (
 ): Promise<FixerTickResult[]> => {
   const results: FixerTickResult[] = [];
   const agents = declaredOnce(world.agents(opts));
+  const editHolds = world.editHolds?.(opts);
   for (const row of rows) {
     let attempts = await readAttempts(world, opts, row.number);
     const ended = endedFixerAttempts(attempts, world.pidCheck);
@@ -510,6 +514,7 @@ export const fixerTick = async (
       fixer,
       owner,
       ...(baseTip === undefined ? {} : { baseTip }),
+      ...(editHolds === undefined ? {} : { editHold: await editHolds(row.head) }),
     });
     if (step.step === 'rerun' && attempts !== 'unreadable') {
       const runs = await world.build(opts).runsForSha(row.head, step.head);
@@ -1047,6 +1052,7 @@ const killZero = (pid: string): PidCheck => {
 
 /** The ports built from the real adapters. */
 const defaultFixerTickWorld: FixerTickWorld = {
+  editHolds: (opts) => editHoldReader(stateHomeOfOpts(opts)),
   trees: (opts) => treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   host: (opts) => hostShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   worker: (opts) => processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),

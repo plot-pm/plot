@@ -274,6 +274,22 @@ describe('the restart on a desk', () => {
     expect(fs.existsSync(path.join(desk, '.plot-worker.pid'))).toBe(false);
   });
 
+  it('refuses edit-held where a person holds the branch, and starts nothing', async () => {
+    const { repo, desk } = fixture('true');
+    const asked: string[] = [];
+    const out = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: { ...deadWorker, editHeld: async (b) => (asked.push(b), true) },
+      monitors,
+    });
+    expect(out).toMatchObject({ kind: 'refused', status: 409, reason: 'edit-held' });
+    expect(asked).toEqual([branch]);
+    expect(fs.existsSync(path.join(desk, '.plot-worker.pid'))).toBe(false);
+  });
+
   it('refuses merged rather than worker-alive where the process table cannot be read', async () => {
     const { repo, desk } = fixture('true');
     const out = await restartBranch({

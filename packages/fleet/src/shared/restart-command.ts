@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { branchFromPulse, pulseBranchReading, type Caller, type ContinueRefusal, type FleetReading } from '@plot-pm/domain';
 import { hostShell, prIndexFile, processesFiles } from '@plot-pm/domain/adapters';
 import { indexMergedPr } from '@plot-pm/domain/rules/known-pr';
+import { editHeldOnBranch } from '@plot-pm/domain/rules/edit-hold';
 import type { ProcessReading } from '@plot-pm/domain/ports/processes';
 import { isOpenDraft, restartWorker, type BranchPrReading } from '@plot-pm/domain/workflows/dispatch-verbs';
 import { deskManifestFor } from './manifest-stamp.js';
@@ -16,6 +17,8 @@ import {
 import type { DeskMonitors } from '@plot-pm/domain';
 import { deskFromOrigin, type OriginDesk, type OriginDeskInput } from './origin-desk.js';
 import { prIndexRowsOf } from './walk-index.js';
+import { stateHomeOfOpts } from './action-log.js';
+import { editHoldReader } from './edit-hold-read.js';
 
 /** The prompt the restarted worker reads in place of a person's answer. */
 export const RESTART_ANSWER =
@@ -40,6 +43,8 @@ export interface RestartReaders {
   merged: (branch: string) => Promise<number | null>;
   /** The desk's worker, or `null` where the process table could not be read. */
   worker: (worktree: string, hasPr: boolean) => Promise<ProcessReading | null>;
+  /** Whether a person or an amendment run holds the branch; absent reads as not held. */
+  editHeld?: (branch: string) => Promise<boolean>;
 }
 
 /** What {@link restartBranch} needs. */
@@ -89,6 +94,10 @@ export const adapterReaders = (opts: ContinuationOptions, offline = false): Rest
   const rows = prIndexRowsOf(hostShell(context), prIndexFile({ cwd: opts.repoRoot }));
   return {
     merged: async (branch) => indexMergedPr(await rows(), branch),
+    editHeld: async (branch) => {
+      const reading = await editHoldReader(stateHomeOfOpts({ repoRoot: opts.repoRoot }))(branch);
+      return editHeldOnBranch(reading, branch, reading !== 'unaskable' && reading.amend.kind === 'record' ? await rows() : []);
+    },
     pr: async (branch) => {
       if (offline) return { reachedReview: false, draft: false, number: 0, state: '' };
       const asked = await hostShell(context).prState(branch);
@@ -109,6 +118,7 @@ const RESTART_REASONS: Readonly<Partial<Record<string, ContinueRefusal>>> = {
   'pr-unanswerable': 'pr-unanswerable',
   'reached-review': 'reached-review',
   merged: 'merged',
+  'edit-held': 'edit-held',
   'loop-alive': 'loop-alive',
   'worker-alive': 'worker-alive',
   'worker-finished': 'worker-finished',
@@ -137,7 +147,7 @@ const markerFile = (worktree: string): string => {
  * the branch, {@link deskFromOrigin} cuts one at `origin/<branch>` or refuses
  * with the reason `originResume` names, and the new manifest records the
  * slice's base. Then {@link continueOnDesk} holds the desk's continue lock, and under it this
- * reads the PR index's merged reading, the pull request, the worker and the live loop, asks `restartWorker`,
+ * reads the PR index's merged reading, the edit hold, the pull request, the worker and the live loop, asks `restartWorker`,
  * and starts a new worker only on its decision.
  *
  * @param input - the repository, the reading and the branch.
@@ -172,9 +182,10 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
   const readers = input.readers ?? adapterReaders(opts, input.offline);
   const restart = async (): Promise<RestartVerdict> => {
     const indexMerged = await readers.merged(branch);
+    const editHeld = (await readers.editHeld?.(branch)) === true;
     const pr = await readers.pr(branch);
     const worker = await readers.worker(worktree, pr.reachedReview === true && !isOpenDraft(pr));
-    if (worker === null && indexMerged === null) {
+    if (worker === null && indexMerged === null && !editHeld) {
       return { ok: false, status: 409, reason: 'worker-alive', detail: 'the process table could not be read; the worker is not known to be dead' };
     }
     const { loop } = readDeskLoop(worktree, deskManifestFor(opts.repoRoot, worktree, opts));
@@ -185,6 +196,7 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
         : { branch, path: worktree, state: worker.state, pid: worker.pid, blockedMarker: markerFile(worktree), dirty: false },
       pr,
       indexMerged,
+      editHeld,
       loop,
       caller: input.caller,
     });

@@ -1012,6 +1012,8 @@ export interface FreshAgentCandidateReadings {
    * for every other desk.
    */
   prOpen: PrOpenReading;
+  /** Whether a person or an amendment run holds the branch; `true` where the hold could not be read. */
+  editHeld: boolean;
   /**
    * Whether the desk's own records say this ending closed a free wait rather
    * than a slice (#1917) — {@link freeWaitEnded}'s own signature, or a sealed
@@ -1179,6 +1181,8 @@ export interface FreshAgentAskReads {
    * merged PR head holds; `'unanswerable'` where git or the host could not be asked.
    */
   unpushedCommits: (worktree: string, branch: string) => Promise<UnpushedReading>;
+  /** Whether a person or an amendment run holds the branch; `true` where the hold could not be read. */
+  editHeld: (branch: string) => Promise<boolean>;
 }
 
 /**
@@ -1277,6 +1281,7 @@ export const readFreshAgentCandidates = async (
       commitBeyondClaim: workDecides ? await asks.commitBeyondClaim(tree.path) : 'unanswerable',
       prOpen: workDecides ? await asks.prOpen(tree.branch) : 'unanswerable',
       freeWait,
+      editHeld: await asks.editHeld(tree.branch),
     });
   }
   return out;
@@ -1331,6 +1336,20 @@ export const markerTextFor = (reading: FreshAgentCandidateReadings): string => {
   }
 };
 
+/** The `leave` decision for an edit-held desk: no answer, no marker, no release. */
+const heldDecision = (reading: FreshAgentCandidateReadings): FreshAgentDecision => ({
+  plan: reading.plan,
+  branch: reading.branch,
+  worktree: reading.worktree,
+  verdict: 'leave',
+  answer: '',
+  runUrl: reading.runUrl,
+  escalate: false,
+  markerText: '',
+  endingAt: reading.endingAt,
+  releaseBranch: '',
+});
+
 /**
  * Decides every fresh-agent candidate this tick read.
  *
@@ -1362,6 +1381,9 @@ export const markerTextFor = (reading: FreshAgentCandidateReadings): string => {
  * real `dirtyTree`; {@link nothingDoneDecisions} answers `leave` for the same
  * desk.
  *
+ * An edit-held desk answers `leave` before `endingAction` is asked: no fresh
+ * session, no marker and no claim release.
+ *
  * @param candidates - what {@link readFreshAgentCandidates} read.
  * @param budget - the repository's `Correction budget`, for the composed answer.
  * @returns one decision per candidate, in the order given.
@@ -1372,6 +1394,7 @@ export const freshAgentDecisions = (
 ): readonly FreshAgentDecision[] =>
   candidates.map((reading) => {
     const bound = isBoundEnding(reading.ending);
+    if (reading.editHeld) return heldDecision(reading);
     const verdict = endingAction({
       ending: reading.ending,
       branch: reading.branch,

@@ -66,6 +66,8 @@ export function refusalWord(reason: ContinueRefusal): string {
       return 'This branch has a pull request, so its work is in review — review it or reap the worktree once it merges.';
     case 'merged':
       return 'This branch merged, so its slice has nothing left to restart — reap the worktree.';
+    case 'edit-held':
+      return 'A person or an amendment run holds this branch — lift its edit hold, then restart again.';
     case 'pr-unanswerable':
       return 'The host could not say whether this branch has a pull request — check the host, then restart again.';
     case 'worker-alive':

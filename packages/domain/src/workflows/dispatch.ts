@@ -36,6 +36,8 @@ export type DispatchRefusal =
   | 'reached-review'
   /** `--restart`: the PR index settles the branch as merged. */
   | 'merged'
+  /** `--restart`: a person or an amendment run holds the branch. */
+  | 'edit-held'
   | 'worker-alive'
   | 'blocked-marker'
   /** `--restart`: the host could not say whether the branch has a PR. */

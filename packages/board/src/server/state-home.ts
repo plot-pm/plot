@@ -2,6 +2,7 @@ import {
   baseBranchFile,
   baseRepairFile,
   defaultBranchFile,
+  editHoldFile,
   prHoldPersonFile,
   releaseFinishRecordFile,
   releaseHoldPersonFile,
@@ -11,6 +12,7 @@ import {
 import type { StateHomeAnswer } from '@plot-pm/domain';
 import { failed } from '@plot-pm/domain';
 import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import type { EditHoldStore } from '@plot-pm/domain/ports/edit-hold';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
 import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
 import type { ReleaseHoldPersonStore } from '@plot-pm/domain/ports/release-hold-person';
@@ -125,3 +127,20 @@ const unreadPrHoldPerson: PrHoldPersonStore = {
  */
 export const prHoldPersonIn = (answer: StateHomeAnswer): PrHoldPersonStore =>
   'home' in answer ? prHoldPersonFile(answer.home) : unreadPrHoldPerson;
+
+/** An edit-hold store over no directory: every read, write and removal fails. */
+const unreadEditHold: EditHoldStore = {
+  readPerson: async () => failed(),
+  readAmend: async () => failed(),
+  writePerson: async () => failed<void>(),
+  writeAmend: async () => failed<void>(),
+  removeAmend: async () => failed<void>(),
+};
+
+/**
+ * The edit-hold files' store under a state home.
+ *
+ * @param answer - the resolved state home.
+ * @returns the file store, or a store whose reads and writes fail where the home is unread.
+ */
+export const editHoldIn = (answer: StateHomeAnswer): EditHoldStore => ('home' in answer ? editHoldFile(answer.home) : unreadEditHold);

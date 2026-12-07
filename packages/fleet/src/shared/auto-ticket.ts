@@ -27,10 +27,11 @@ import {
 } from '@plot-pm/domain/adapters';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
 import { reviewVerdictPath, readFixerPass } from './auto-fixer.js';
-import { refsOf, runLogOf, scriptsOf, type ActOptions } from './action-log.js';
+import { refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
 /** The readings one tick hands {@link ticketTick} besides the PR's own. */
-export type TicketTickReadings = Omit<SlicePrNextReadings, 'row' | 'desk' | 'fixer' | 'ticket'>;
+export type TicketTickReadings = Omit<SlicePrNextReadings, 'row' | 'desk' | 'fixer' | 'ticket' | 'editHold'>;
 
 /** What one ticket pass acts on. */
 export interface TicketPassReading {
@@ -65,6 +66,8 @@ export interface TicketTickWorld {
   readonly readVerdictFile: (file: string) => string | null;
   /** Tells a person what the tick could not do; `console.error` by default. */
   readonly notify: (message: string) => void;
+  /** Reads a head branch's edit hold; the state home's files by default, no reading where absent. */
+  readonly editHolds?: (opts: ActOptions) => EditHoldReader;
 }
 
 /** What a ticket or status write came to. */
@@ -249,6 +252,7 @@ export const ticketTick = async (
   logged: Set<string> = new Set(),
 ): Promise<TicketTickResult[]> => {
   const results: TicketTickResult[] = [];
+  const editHolds = world.editHolds?.(opts);
   for (const row of rows) {
     const attempts = await readAttempts(world, opts, row.number);
     const recorded = await world.tickets(opts).read(row.number);
@@ -261,6 +265,7 @@ export const ticketTick = async (
       desk: { dead: false, why: 'elsewhere' },
       fixer: fixerReadingOf(attempts, head),
       ticket,
+      ...(editHolds === undefined ? {} : { editHold: await editHolds(row.head) }),
     });
     let acted: TicketActOutcome | undefined;
     if (step.step === 'ticket') {
@@ -322,6 +327,7 @@ const readOrNull = (file: string): string | null => {
 
 /** The ports built from the real adapters. */
 const defaultTicketTickWorld: TicketTickWorld = {
+  editHolds: (opts) => editHoldReader(stateHomeOfOpts(opts)),
   attempts: (opts) => fixerAttemptsFile(opts.repoRoot),
   tickets: (opts) => ticketRecordFile(opts.repoRoot),
   tracker: async (opts) => {

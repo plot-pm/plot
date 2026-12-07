@@ -61,7 +61,7 @@ import {
   type HostReads,
   type TrackerReads,
 } from '@plot-pm/domain/adapters';
-import { indexChange, type PrIndexRow, type ScanPlan } from '@plot-pm/domain';
+import { editHeldOnBranch, indexChange, type PrIndexRow, type ScanPlan } from '@plot-pm/domain';
 import { composeJenkins, jenkinsReads, type JenkinsComposition } from '@plot-pm/domain/adapters/build/jenkins-api';
 import { HOST_TRANSPORT_ENV, hostTransportLine } from '@plot-pm/domain/rules/host-transport';
 import { trackerTransportLine } from '@plot-pm/domain/rules/tracker-transport';
@@ -114,6 +114,7 @@ import type { Host, MergedAnswer, PrListingRow } from '@plot-pm/domain/ports/hos
 import { earliestDeadline, ISSUE_REFRESH_MS, nextDeadline, PR_READ_BEAT_MS, settledRed, type NextDeadline } from '@plot-pm/domain';
 import type { FleetdLoop, HeldSlice, PortResult, StateHome, StateHomeAnswer } from '@plot-pm/domain';
 import { stateHomeOfOpts } from '../../shared/action-log.js';
+import { editHoldReader, type EditHoldReader } from '../../shared/edit-hold-read.js';
 import { refusalReleaseHint } from '../../shared/dispatch-command.js';
 import { answered, failed } from '@plot-pm/domain';
 import { agentFindingsOver } from '../../shared/agent-findings.js';
@@ -2605,6 +2606,8 @@ export const freshAgentDeskReads = (
   tally: HostTally = { calls: 0 },
   askMergedHeads: (branch: string) => ReturnType<Host['prMergedHeads']> = (branch) =>
     hostShell(context).prMergedHeads(branch),
+  editHolds: EditHoldReader = editHoldReader(stateHomeOfOpts({ repoRoot: context.repoRoot })),
+  indexRows: () => Promise<readonly PrIndexRow[]> = prIndexRowsOf(hostShell(context), prIndexFile({ cwd: context.repoRoot })),
 ): {
   deskFile: (worktree: string, name: string) => string | null;
   loopAlive: (worktree: string) => boolean;
@@ -2612,6 +2615,7 @@ export const freshAgentDeskReads = (
   hasMarker: (worktree: string) => Promise<boolean>;
   asks: FreshAgentAskReads;
 } => {
+  let rows: Promise<readonly PrIndexRow[]> | undefined;
   const askedMemo = new Map<string, ReturnType<EndingAskRecordStore['asked']>>();
   const askedOnce: Pick<EndingAskRecordStore, 'asked'> = {
     asked: (plan, branch, endingAt) => {
@@ -2691,6 +2695,13 @@ export const freshAgentDeskReads = (
           head.ok ? head.value : 'main',
         );
         return commits === 'unknown' ? 'unanswerable' : commits.length > 0 ? 'some' : 'none';
+      },
+      // The index rows are read only where an amendment record names a PR, once per call.
+      editHeld: async (branch) => {
+        const reading = await editHolds(branch);
+        const needsRows = reading !== 'unaskable' && reading.amend.kind === 'record';
+        rows ??= needsRows ? indexRows() : undefined;
+        return editHeldOnBranch(reading, branch, needsRows && rows !== undefined ? await rows : []);
       },
     },
   };

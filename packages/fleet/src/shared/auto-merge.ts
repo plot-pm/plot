@@ -50,6 +50,7 @@ import { refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from '.
 import { readAutoReview, REVIEW_BOUND_MS } from './auto-review.js';
 import { readConfig } from './config-reader.js';
 import { pidAlive } from './fleet-run.js';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
 /** The `## Plot Config` key that names the GitHub App a merge runs as. */
 export const MERGER_APP_KEY = 'Merger app';
@@ -249,9 +250,11 @@ const baseRepairReadings = async (
  */
 export const mergeTick = async (
   rows: readonly PrIndexRow[],
-  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge' | 'prHold'> & {
+  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge' | 'prHold' | 'editHold'> & {
     /** The reading kept for each non-default base among the rows, keyed by base name. */
     baseReadings?: ReadonlyMap<string, DefaultBranchReading | null>;
+    /** Reads each row's head branch's edit hold; absent reads no edit hold. */
+    editHolds?: EditHoldReader;
   },
   ports: MergePorts,
   refused: MergeRefusals,
@@ -264,13 +267,15 @@ export const mergeTick = async (
 ): Promise<MergeTickResult> => {
   const repairMerge = readings.repairMerge ?? (await repairReading(rows, readings.defaultBranch, ports));
   const live = liveReviewRuns(repoRoot, pidAlive, readings.now, REVIEW_BOUND_MS);
-  const { baseReadings, ...shared } = readings;
+  const { baseReadings, editHolds, ...shared } = readings;
   const baseRepairMerges = await baseRepairReadings(rows, baseReadings, ports, readings.now);
   // A person's hold, read once per pass for every row whatever its base; a failed read holds.
   const prHolds = await Promise.all(rows.map(async (row) => {
     const read = await ports.prHold.read(row.number);
     return read.ok ? read.value : ('unaskable' as const);
   }));
+  // An edit hold, read once per pass for every row's head branch; a failed read holds.
+  const rowEditHolds = editHolds === undefined ? [] : await Promise.all(rows.map((row) => editHolds(row.head)));
   const rowSteps = rows.map((row, i) => {
     const run = live?.find((e) => e.pr === row.number) ?? null;
     const step = slicePrNext({
@@ -280,6 +285,7 @@ export const mergeTick = async (
       ...(repairMerge === undefined ? {} : { repairMerge }),
       row,
       prHold: prHolds[i] ?? 'unaskable',
+      ...(editHolds === undefined ? {} : { editHold: rowEditHolds[i] ?? 'unaskable' }),
       reviewRun: run === null ? null : { head: run.head, pid: run.pid, startedAt: run.startedAt, live: true },
       reviewStarts: null,
     });
@@ -525,6 +531,8 @@ export const runAutoMergePass = async (
     {
       defaultBranchName: defaultBranch.branch,
       baseReadings,
+      // A person's edit hold and an amendment run; fleetd reads both files and never writes them.
+      editHolds: editHoldReader(home),
       newestMerged: merged[0] === undefined ? null : { mergedAt: merged[0] },
       pathSet: plotPaths,
       ...(unsettled === undefined ? {} : { unsettled }),

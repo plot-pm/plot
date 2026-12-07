@@ -365,6 +365,11 @@ export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } fro
 // to the machine, written by the pr-hold and pr-hold-lift controllers only.
 export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.js';
 
+// THE EDIT HOLD'S FILE ADAPTER. Two files per branch under `.plot/state/edit-hold/`,
+// local to the machine. The edit-hold controllers write the person record;
+// fleetd reads both and writes neither.
+export { editHoldAt, editHoldDir, editHoldFile } from './edit-hold/edit-hold-file.js';
+
 // THE AUTOMATIC RELEASE HOLD'S FILE ADAPTER. One file under `.plot/state/`,
 // local to the machine, written by fleetd's merge pass only.
 export { releaseHoldAt, releaseHoldFile, releaseHoldPath } from './release-hold/release-hold-file.js';

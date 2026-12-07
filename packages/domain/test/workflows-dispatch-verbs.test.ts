@@ -142,6 +142,12 @@ describe('--restart: the PR is asked FIRST, then the loop, then the marker', () 
     expect(reason(restart({ indexMerged: 77, pr: pr({ reachedReview: 'unanswerable' }) }))).toBe('merged');
   });
 
+  it('refuses edit-held for a branch a person or an amendment run holds, before the worktree is read', () => {
+    expect(reason(restart({ editHeld: true }))).toBe('edit-held');
+    expect(reason(restart({ editHeld: true, tree: null }))).toBe('edit-held');
+    expect(reason(restart({ editHeld: false }))).toBe('decided');
+  });
+
   it('decides as before where the index does not settle the branch', () => {
     expect(reason(restart({ indexMerged: null }))).toBe('decided');
   });
