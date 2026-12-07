@@ -4,11 +4,12 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
+import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
 import { runProcess } from '@plot-pm/domain/adapters/run-script';
 import { stateHomeAt } from '@plot-pm/domain/adapters/state-home/state-home-git';
 import { claimTip, type ClaimAnswer } from '@plot-pm/domain/rules/claim';
-import { specIsEmpty } from '@plot-pm/domain/rules/design-work';
-import type { Host, PortResult, Refs, Trees } from '@plot-pm/domain';
+import { specRestartArm, type SpecPlanRead } from '@plot-pm/domain/rules/design-work';
+import type { Host, PinnedTips, PortResult, Refs, Trees } from '@plot-pm/domain';
 import type { CommitSubject } from '@plot-pm/domain/ports/refs';
 import {
   designBranch,
@@ -73,6 +74,7 @@ export interface Context {
   refs: Pick<Refs, 'defaultBranch' | 'remoteHead' | 'commitSubjects' | 'remoteSha' | 'showFile' | 'recordCommit'>;
   host: Pick<Host, 'prState' | 'prCreate' | 'prMerged'>;
   trees: Pick<Trees, 'deleteRemoteBranch'>;
+  pinnedTips: Pick<PinnedTips, 'pin'>;
 }
 
 /** The directory restart marks are written to. */
@@ -136,21 +138,59 @@ const runningHere = (repoRoot: string, slug: string): boolean => {
   return run !== undefined && designRunGoing(run, pidAlive, Date.now());
 };
 
+/** Where a ref's tree holds the plan: its path, no such file, or a listing that failed. */
+type PlanFile = { kind: 'found'; path: string } | { kind: 'missing' } | { kind: 'unreadable' };
+
 /**
  * Finds the plan's repository-relative path in a ref's tree, by slug.
  *
  * @param ctx - the ports and paths.
  * @param ref - the ref to list.
  * @param slug - the plan's slug.
- * @returns the path, or `''` where the ref cannot be listed or names no such plan.
+ * @returns the path; `missing` where the tree names no such plan; `unreadable`
+ *   where the ref cannot be listed.
  */
-const planFileAt = async (ctx: Context, ref: string, slug: string): Promise<string> => {
+const planFileAt = async (ctx: Context, ref: string, slug: string): Promise<PlanFile> => {
   const listed = await runProcess('git', ['-C', ctx.repoRoot, 'ls-tree', '-r', '--name-only', ref]);
-  if (listed.code !== 0) return '';
+  if (listed.code !== 0) return { kind: 'unreadable' };
   const planFile = listed.stdout
     .split('\n')
     .find((name) => name.startsWith('docs/plans/') && name.endsWith(`${slug}.md`));
-  return planFile ?? '';
+  return planFile === undefined ? { kind: 'missing' } : { kind: 'found', path: planFile };
+};
+
+/**
+ * Reads the plan's text from a ref.
+ *
+ * @param ctx - the ports and paths.
+ * @param ref - the ref to read.
+ * @param slug - the plan's slug.
+ * @returns the text; `missing` where the tree names no such plan;
+ *   `unreadable` where the listing or the file read failed.
+ */
+const planReadAt = async (ctx: Context, ref: string, slug: string): Promise<SpecPlanRead> => {
+  const planFile = await planFileAt(ctx, ref, slug);
+  if (planFile.kind !== 'found') return planFile;
+  const text = await ctx.refs.showFile(ref, planFile.path);
+  return text.ok ? { kind: 'read', text: text.value } : { kind: 'unreadable' };
+};
+
+/**
+ * Pins a spec branch's remote tip at `refs/plot/reaped/<branch>/<sha>`, then
+ * deletes the branch with a lease on that tip.
+ *
+ * @param ctx - the ports and paths.
+ * @param branch - the spec branch.
+ * @returns the pin ref; `unpinned` where the tip does not resolve or the pin
+ *   fails, and nothing is deleted; `not-deleted` where the delete fails.
+ */
+const pinThenDelete = async (ctx: Context, branch: string): Promise<{ pinned: string } | 'unpinned' | 'not-deleted'> => {
+  const tip = await ctx.refs.remoteSha(branch);
+  if (!tip.ok || tip.value === 'unknown') return 'unpinned';
+  const pinned = await ctx.pinnedTips.pin(branch, tip.value.sha);
+  if (!pinned.ok) return 'unpinned';
+  const deleted = await ctx.trees.deleteRemoteBranch(branch, tip.value.sha);
+  return deleted.ok ? { pinned: pinned.value } : 'not-deleted';
 };
 
 /**
@@ -167,8 +207,8 @@ const designCommitOf = async (ctx: Context, slug: string): Promise<string> => {
   const main = await ctx.refs.defaultBranch();
   if (!main.ok) return '';
   const planFile = await planFileAt(ctx, `origin/${main.value}`, slug);
-  if (planFile === '') return '';
-  const found = await ctx.refs.recordCommit(planFile, 'Design', `origin/${main.value}`);
+  if (planFile.kind !== 'found') return '';
+  const found = await ctx.refs.recordCommit(planFile.path, 'Design', `origin/${main.value}`);
   return found.ok && found.value !== null ? found.value : '';
 };
 
@@ -186,57 +226,34 @@ export const restart = async (ctx: Context, slug: string, write: Printer, warn: 
   const branch = designBranch(slug);
   const specRef = await specRefOf(ctx, branch);
   const designCommit = await designCommitOf(ctx, slug);
+  const work = specRef === 'work';
+  const prRead = await ctx.host.prState(branch);
+  const pr = prRead.ok ? prRead.value : 'unknown';
+  const merged = work ? await ctx.host.prMerged(branch) : undefined;
+  const answer = specRestartArm({
+    specRef,
+    runningHere: specRef === 'unknown' ? false : runningHere(ctx.repoRoot, slug),
+    pr,
+    plan: work ? await planReadAt(ctx, `origin/${branch}`, slug) : { kind: 'missing' },
+    merged: merged !== undefined && merged.ok ? merged.value : 'unknown',
+  });
 
-  if (specRef === 'unknown') {
-    warn(`plot-design: refused unknown: the host cannot answer about '${branch}'\n`);
+  if (answer.arm === 'refused') {
+    const why: Record<typeof answer.reason, string> = {
+      unknown: `the host cannot answer about '${branch}'`,
+      running: `a spec run of '${slug}' is already going on this machine`,
+      'open-pr': pr !== 'unknown' && pr !== null ? `${pr.repo}#${pr.number} is already open` : `'${branch}' has an open pull request`,
+      merged:
+        pr !== 'unknown' && pr !== null && pr.state === 'MERGED'
+          ? `'${branch}' already merged — the plan's text on the default branch decides from here`
+          : `'${branch}' cannot be confirmed unmerged — nothing was deleted`,
+      'plan-unreadable': `could not read the plan on '${branch}' — nothing was deleted`,
+    };
+    warn(`plot-design: refused ${answer.reason}: ${why[answer.reason]}\n`);
     return 1;
   }
 
-  if (specRef === 'claim-only' || specRef === 'absent') {
-    if (runningHere(ctx.repoRoot, slug)) {
-      warn(`plot-design: refused running: a spec run of '${slug}' is already going on this machine\n`);
-      return 1;
-    }
-    if (specRef === 'claim-only') {
-      const tip = await ctx.refs.remoteSha(branch);
-      const deleted = await ctx.trees.deleteRemoteBranch(branch, tip.ok && tip.value !== 'unknown' ? tip.value.sha : '');
-      if (!deleted.ok) {
-        warn(`plot-design: could not delete '${branch}' — another push may have landed first\n`);
-        return 1;
-      }
-    }
-    const closed = await ctx.host.prState(branch);
-    const answeredPr = closed.ok && closed.value !== null && closed.value.state !== 'OPEN' ? closed.value.number : undefined;
-    writeMark(ctx.repoRoot, slug, { kind: 'start', commit: designCommit, answeredPr });
-    write(`restart: start — the next pass with a free slot starts one run of '${slug}'\n`);
-    return 0;
-  }
-
-  // specRef === 'work'
-  if (runningHere(ctx.repoRoot, slug)) {
-    warn(`plot-design: refused running: a spec run of '${slug}' is already going on this machine\n`);
-    return 1;
-  }
-  const pr = await ctx.host.prState(branch);
-  if (!pr.ok) {
-    warn(`plot-design: refused unknown: the host cannot answer about '${branch}'\n`);
-    return 1;
-  }
-  if (pr.value !== null && pr.value.state === 'OPEN') {
-    warn(`plot-design: refused open-pr: ${pr.value.repo}#${pr.value.number} is already open\n`);
-    return 1;
-  }
-  if (pr.value !== null && pr.value.state === 'MERGED') {
-    warn(`plot-design: refused merged: '${branch}' already merged — the plan's text on the default branch decides from here\n`);
-    return 1;
-  }
-
-  const branchRef = `origin/${branch}`;
-  const planFile = await planFileAt(ctx, branchRef, slug);
-  const text = planFile === '' ? undefined : await ctx.refs.showFile(branchRef, planFile);
-  const written = text !== undefined && text.ok && !specIsEmpty(text.value);
-
-  if (pr.value === null && written) {
+  if (answer.arm === 'pr-opened') {
     const created = await ctx.host.prCreate({
       head: branch,
       title: `${slug}: spec`,
@@ -252,19 +269,22 @@ export const restart = async (ctx: Context, slug: string, write: Printer, warn: 
     return 0;
   }
 
-  // pr.value === null && !written, or a CLOSED pr: delete only once not merged.
-  const merged = await ctx.host.prMerged(branch);
-  if (!merged.ok || merged.value !== 'not-merged') {
-    warn(`plot-design: refused merged: '${branch}' cannot be confirmed unmerged — nothing was deleted\n`);
-    return 1;
+  if (answer.arm === 'delete-then-start') {
+    const deleted = await pinThenDelete(ctx, branch);
+    if (deleted === 'unpinned') {
+      warn(`plot-design: refused unpinned: the tip of '${branch}' could not be pinned — nothing was deleted\n`);
+      return 1;
+    }
+    if (deleted === 'not-deleted') {
+      warn(`plot-design: could not delete '${branch}' — another push may have landed first\n`);
+      return 1;
+    }
+    write(`restart: deleted '${branch}', its tip pinned at ${deleted.pinned}\n`);
+    write(`restore: git push origin ${deleted.pinned}:refs/heads/${branch}\n`);
   }
-  const tip = await ctx.refs.remoteSha(branch);
-  const deleted = await ctx.trees.deleteRemoteBranch(branch, tip.ok && tip.value !== 'unknown' ? tip.value.sha : '');
-  if (!deleted.ok) {
-    warn(`plot-design: could not delete '${branch}' — another push may have landed first\n`);
-    return 1;
-  }
-  const answeredPr = pr.value !== null ? pr.value.number : undefined;
+
+  // A closed PR is one this restart answers; an open or merged one refused above.
+  const answeredPr = pr !== 'unknown' && pr !== null && pr.state !== 'OPEN' ? pr.number : undefined;
   writeMark(ctx.repoRoot, slug, { kind: 'start', commit: designCommit, answeredPr });
   write(`restart: start — the next pass with a free slot starts one run of '${slug}'\n`);
   return 0;
@@ -325,6 +345,7 @@ export const run = async (
     refs: { ...refsGit(context), remoteSha: refsRemoteGit(context).remoteSha },
     host: hostShell(context),
     trees: treesGit(context),
+    pinnedTips: pinnedTipsFile({ cwd: repoRoot }),
   };
   return restart(ctx, parsed.slug, write, warn);
 };
