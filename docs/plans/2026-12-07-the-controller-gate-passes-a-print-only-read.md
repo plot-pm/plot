@@ -77,7 +77,7 @@ The refusal text does not change. The measurement shows that a refused read of `
 
 ### Open Questions
 
-- [ ] `[decision-reverse-2706]` Does the plan reverse #2706's and #2530's decision to keep `sed` and `awk` refused? The plan proposes yes, for the closed grammar above only. The plan PR's reviewer decides.
+- [x] `[decision-reverse-2706]` Does the plan reverse #2706's and #2530's decision to keep `sed` and `awk` refused? Yes, for the closed print-only grammar above only; every other `sed`, `awk`, `nl` and `less` form keeps refusing. Decided by jwloka on 2026-12-07.
 
 ## Slices
 
