@@ -109,7 +109,7 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
 - **Design command:** PLOT_UNATTENDED=1 CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 claude -p --model sonnet ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --strict-mcp-config --permission-mode bypassPermissions
 - **Auto-design:** false
 - **Auto-review:** true
-- **Release hold:** off
+- **Release hold:** auto
 - **Review app:** 5317669
 - **Merger app:** 5599192
 - **Writer app:** 5656981
