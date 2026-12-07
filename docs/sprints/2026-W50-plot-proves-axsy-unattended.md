@@ -38,7 +38,7 @@
 
 ### Could Have
 - [x] [an-unreadable-released-plan-writes-no-tracker] An unreadable released plan writes no tracker (#2589) <!-- pr: #3968, branch: bug/an-unreadable-released-plan-writes-no-tracker -->
-- [ ] [the-checks-wait-fetches-the-base-before-a-conflict-read] The checks wait fetches the base before a conflict read (#2620) <!-- pr: #3968, branch: bug/the-checks-wait-fetches-the-base-before-a-conflict-read -->
+- [x] [the-checks-wait-fetches-the-base-before-a-conflict-read] The checks wait fetches the base before a conflict read (#2620) <!-- pr: #3968, branch: bug/the-checks-wait-fetches-the-base-before-a-conflict-read -->
 - [ ] [a-spec-restart-refuses-an-unreadable-plan] A spec restart refuses an unreadable plan (#1836) <!-- pr: #3968, branch: bug/a-spec-restart-refuses-an-unreadable-plan -->
 
 <!-- add items here -->
