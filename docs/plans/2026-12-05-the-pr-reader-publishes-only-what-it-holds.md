@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2724, #2739
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-pr-pass-that-lost-the-lock-publishes-nothing`
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-merged-set-asks-the-plain-listing-hourly`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3927
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-run-less-bookkeeping-commit-names-no-culprit`
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-bookkeeping-push-starts-no-main-ci`
 - **Delivered:** 2026-12-06
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2704, #2681
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-ticket-probe-runs-on-mawk`
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-bash32-gate-reads-past-a-hash`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

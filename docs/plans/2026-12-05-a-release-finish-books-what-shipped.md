@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3905
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-sprint-plan-books-only-from-its-tag`
 - **Started:** 2026-12-06, Jan Wloka, `bug/a-release-finish-names-what-it-left`
 - **Delivered:** 2026-12-06
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

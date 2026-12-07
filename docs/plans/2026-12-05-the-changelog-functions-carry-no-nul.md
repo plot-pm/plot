@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** infra
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2696
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `infra/the-changelog-functions-carry-no-nul`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

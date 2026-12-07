@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3946
@@ -17,6 +17,7 @@
 - **Started:** 2026-12-06, Jan Wloka, `bug/the-board-holds-and-lifts-a-pr`
 - **Started:** 2026-12-06, Jan Wloka, `bug/the-gate-refuses-a-shell-merge-of-a-held-pr`
 - **Delivered:** 2026-12-06
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

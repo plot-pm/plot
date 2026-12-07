@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3951
@@ -18,6 +18,7 @@
 - **Started:** 2026-12-06, Jan Wloka, `bug/a-plan-says-its-slice-state-once`
 - **Started:** 2026-12-06, Jan Wloka, `bug/story-lanes-stack-at-phone-width`
 - **Delivered:** 2026-12-07
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 
