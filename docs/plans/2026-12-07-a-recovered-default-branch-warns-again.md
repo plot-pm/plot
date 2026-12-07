@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #2677
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3969 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-recovered-default-branch-warns-again`
+- **Delivered:** 2026-12-07
 
 ## Changelog
 
