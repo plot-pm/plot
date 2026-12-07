@@ -14,7 +14,7 @@ import { PASS_FILE } from '../../rules/worker-liveness.js';
 import type { CommitReading } from '../../rules/sample.js';
 import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
 import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.js';
-import { asLines, asText, runProcess, runScript, runScriptSync, type ScriptRun } from '../run-script.js';
+import { asLines, asText, runProcess, runProcessSync, runScript, runScriptSync, type ScriptRun } from '../run-script.js';
 import { scriptPath, type ShellContext } from '../scripts.js';
 
 /** Thirty-two megabytes: 22 worktrees' porcelain and status in one reply. */
@@ -609,8 +609,13 @@ export const treesGit = (
 
     // No `-f`, no `-B`: this checks an EXISTING branch out and nothing else,
     // unlike resetBranch above.
-    checkoutSync: (path, branch) =>
-      runScriptSync('git', ['-C', path, 'checkout', '-q', branch], () => undefined, inRepo),
+    // A refusal carries git's stderr as `reason`, so a caller can report why.
+    checkoutSync: (path, branch) => {
+      const run = runProcessSync('git', ['-C', path, 'checkout', '-q', branch], inRepo);
+      if (run.code === 0) return answered(undefined);
+      const said = run.stderr.trim();
+      return said === '' ? failed<void>() : failed<void>(said);
+    },
 
     // BEST-EFFORT, MATCHING THE SHELL'S `cleanup()`. Both commands run
     // regardless of the other's result, and the operation always answers —

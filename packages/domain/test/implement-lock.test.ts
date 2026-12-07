@@ -6,6 +6,7 @@ import {
   encodeImplementHolder,
   implementLockHeld,
   implementLockHolder,
+  settlesCheckout,
   type ImplementHolder,
   type ImplementHolderReadings,
 } from '../src/rules/implement-lock.js';
@@ -127,5 +128,24 @@ describe('implementLockHolder', () => {
     expect(implementLockHolder(null, TREE)).toBe('unknown');
     expect(implementLockHolder(holder(), TREE)).toBe('unknown');
     expect(implementLockHolder(holder({ run: 'implement', tree: null }), TREE)).toBe('unknown');
+  });
+});
+
+describe('settlesCheckout', () => {
+  it('answers true for an implement run whose starter waits for it', () => {
+    expect(settlesCheckout(holder({ run: 'implement', agent: null }))).toBe(true);
+    expect(settlesCheckout(holder({ run: 'implement', agent: { pid: 4200, startedAt: NOW } }))).toBe(true);
+  });
+
+  it('answers false for a brief run', () => {
+    expect(settlesCheckout(holder({ run: 'brief' }))).toBe(false);
+  });
+
+  it('answers false for a detached run, whose agent holds the lock', () => {
+    expect(settlesCheckout(holder({ run: 'implement', pid: 4200, agent: { pid: 4200, startedAt: NOW } }))).toBe(false);
+  });
+
+  it('answers false for a record that names no run', () => {
+    expect(settlesCheckout(holder({ run: null }))).toBe(false);
   });
 });
