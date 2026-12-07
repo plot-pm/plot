@@ -50,7 +50,7 @@ Verified on `origin/main` at `4058e7148` on 2026-12-07.
 
 ### Restore rule
 
-- `bug/an-implement-run-restores-only-its-own-move` — `checkoutRestore` decides the end-of-run restore from the start and end readings and the sibling runs, and the implement log records the outcome <!-- builds: checkoutRestore, the end-of-run checkout rule --> <!-- tests: tests that fail before the fix. packages/fleet/test/unit/implement-checkout-restore.test.ts: run A for slug a ends while a live implement lock for slug b holds the same checkout, and the checkout stays on bug/a; run B, started while A's lock was live, ends alone on bug/a and the checkout is restored to main; the implement log names the found and restored branches. packages/domain/test/checkout-restore.test.ts: siblingLive keeps another-run; overlappedAtStart targets the default branch; detached keeps; endedOn equal to the target keeps unchanged -->
+- `bug/an-implement-run-restores-only-its-own-move` — `checkoutRestore` decides the end-of-run restore from the start and end readings and the sibling runs, and the implement log records the outcome <!-- builds: checkoutRestore, the end-of-run checkout rule --> <!-- tests: tests that fail before the fix. packages/fleet/test/unit/implement-checkout-restore.test.ts: run A for slug a ends while a live implement lock for slug b holds the same checkout, and the checkout stays on bug/a; run B, started while A's lock was live, ends alone on bug/a and the checkout is restored to main; the implement log names the found and restored branches. packages/domain/test/checkout-restore.test.ts: siblingLive keeps another-run; overlappedAtStart targets the default branch; detached keeps; endedOn equal to the target keeps unchanged --> → #3981
 
 ## Notes
 
