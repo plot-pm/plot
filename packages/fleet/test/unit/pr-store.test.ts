@@ -5,7 +5,9 @@ import path from 'node:path';
 import { hostShell, prIndexFile, scriptsShell } from '@plot-pm/domain/adapters';
 import { decodePrIndex, PR_INDEX_VERSION, type PrIndex } from '@plot-pm/domain';
 
-import { freshPrState, refreshPrs, type PrRecord, type PrState } from '../../src/shared/pr-refresh.js';
+import {
+  PR_PENDING_REASK_LIMIT, freshPrState, refreshPrs, type PrRecord, type PrState,
+} from '../../src/shared/pr-refresh.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // THE SUBJECT: the fleet's `refreshPrs` reads a durable store before its host
@@ -1195,6 +1197,49 @@ describe('a pending check is asked again (#1277)', () => {
       expect(onDisk(home)?.rows.find((r) => r.number === 9)?.checks).toBe('green');
     },
   );
+
+  describe('two spent PRs share one re-ask schedule (#2605)', () => {
+    const t0 = 1_700_000_000_000;
+    const pendingRow = (number: number, checks = 'pending'): string => line({
+      number, head: `feature/n${number}`, state: 'OPEN', checks,
+      updatedAt: '2026-09-20T12:00:00Z',
+    });
+
+    /** A store holding #8 and #9 pending, and an entry whose streaks are spent with stamps 150 s apart. */
+    const seedSpent = async (home: string): Promise<PrState> => {
+      await refreshAt(t0, host([pendingRow(8), pendingRow(9)]), home);
+      const entry = freshPrState();
+      entry.prPendingReaskStreak.set(8, PR_PENDING_REASK_LIMIT);
+      entry.prPendingReaskStreak.set(9, PR_PENDING_REASK_LIMIT);
+      entry.prReaskAt.set(8, t0 - 240_000);
+      entry.prReaskAt.set(9, t0 - 90_000);
+      return entry;
+    };
+
+    it('asks at most two re-asks over ten minutes of deltas', async () => {
+      const home = storeHome();
+      let entry = await seedSpent(home);
+      let reasks = 0;
+      for (let i = 1; i <= 10; i += 1) {
+        const scripts = twoFacedHost([], [pendingRow(8), pendingRow(9)]);
+        // eslint-disable-next-line no-await-in-loop -- each pass depends on the entry the previous one produced.
+        entry = await refreshAt(t0 + i * 60_000, scripts, home, entry);
+        reasks += argvOf(scripts).filter((l) => l === reaskArgv).length;
+      }
+      expect(reasks).toBeLessThanOrEqual(2);
+    });
+
+    it('folds the answer into both rows when only the older one is due', async () => {
+      const home = storeHome();
+      const entry = await seedSpent(home);
+      const scripts = twoFacedHost([], [pendingRow(8, 'green'), pendingRow(9, 'green')]);
+      await refreshAt(t0 + 60_000, scripts, home, entry);
+      expect(argvOf(scripts).filter((l) => l === reaskArgv)).toHaveLength(1);
+      const rows = onDisk(home)?.rows ?? [];
+      expect(rows.find((r) => r.number === 8)?.checks).toBe('green');
+      expect(rows.find((r) => r.number === 9)?.checks).toBe('green');
+    });
+  });
 });
 
 describe('the index records the review', () => {
