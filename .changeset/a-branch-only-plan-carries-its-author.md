@@ -6,4 +6,7 @@ A plan that exists only on its own branch now carries its author on the board: t
 
 <!--
 plan: docs/plans/2026-12-07-a-branch-only-plan-carries-its-author.md
+bumps:
+  skills:
+    plot: patch
 -->
