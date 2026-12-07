@@ -47,7 +47,7 @@ This is the "a read failure looks like an empty set" defect that #2374 fixed for
 
 ### Skip
 
-- `bug/an-unreadable-released-plan-writes-no-tracker` — `tellTrackerAbout` runs no tracker call for a booked plan whose own meta line does not parse, and says so <!-- builds: releaseTrackerPlan, a domain rule deciding whether the release step writes the tracker --> <!-- tests: failing first: packages/board/test/unit/release-tracker-unreadable.test.ts — a fake `scripts.planMeta` answers a failed read for the booked plan, and the test asserts that `scripts.awaited` is never called with `plot-issue-status.sh` or `plot-plan-state.sh`, that the output names the skip, and that the summary reads one `unreadable`; a second booked plan in the same run still gets both calls. packages/domain/test/issue-status.test.ts covers releaseTrackerPlan for a null record, an unreadable sibling read and a readable record. -->
+- `bug/an-unreadable-released-plan-writes-no-tracker` — `tellTrackerAbout` runs no tracker call for a booked plan whose own meta line does not parse, and says so <!-- builds: releaseTrackerPlan, a domain rule deciding whether the release step writes the tracker --> <!-- tests: failing first: packages/board/test/unit/release-tracker-unreadable.test.ts — a fake `scripts.planMeta` answers a failed read for the booked plan, and the test asserts that `scripts.awaited` is never called with `plot-issue-status.sh` or `plot-plan-state.sh`, that the output names the skip, and that the summary reads one `unreadable`; a second booked plan in the same run still gets both calls. packages/domain/test/issue-status.test.ts covers releaseTrackerPlan for a null record, an unreadable sibling read and a readable record. --> → #3972
 
 ## Notes
 
