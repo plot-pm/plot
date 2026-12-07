@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-07, jwloka, plan-PR #3969 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-only-release-asks-the-pr-index`
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-only-release-asks-the-pr-index-v2`
+- **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-release-pins-what-it-deletes`
 
 ## Changelog
 
