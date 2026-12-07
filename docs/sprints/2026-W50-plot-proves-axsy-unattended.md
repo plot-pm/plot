@@ -35,6 +35,7 @@
 - [x] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
 - [ ] [a-person-amends-a-slice-in-review] A person amends a slice in review (#3978) <!-- pr: #3979, branch: bug/a-desk-edited-after-its-ending-is-left -->
 - [ ] [the-caret-folds-a-plan-with-an-exception] The caret folds a plan with an exception (#3985) <!-- pr: #3986, branch: bug/the-caret-folds-a-plan-with-an-exception -->
+- [ ] [a-branch-only-plan-carries-its-author] A branch-only plan carries its author (#3987) <!-- pr: #3988, branch: bug/a-branch-only-plan-carries-its-author -->
 
 <!-- add items here -->
 
@@ -63,5 +64,6 @@
 - 2026-12-07: Carried the second Bitbucket person run over from `plot-runs-axsy-unattended`, which closed with it unticked — an item with no plan, scored on its checkbox
 - 2026-12-07: Added [a-person-amends-a-slice-in-review] to Should — #3978, no channel to a slice agent in review; approved 2026-12-07
 - 2026-12-07: Added [the-caret-folds-a-plan-with-an-exception] to Should — #3985, a caret that shows and does nothing; approved 2026-12-07
+- 2026-12-07: Added [a-branch-only-plan-carries-its-author] to Should — #3987, a branch-only plan shows no author; approved 2026-12-07
 
 <!-- Session log, decisions, links -->

@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
+- **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3987
 - **Review:** pr
 - **Impl:** own branches
