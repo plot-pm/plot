@@ -1414,7 +1414,9 @@ describe('runWorkerLoop — after the prompt', () => {
         return { ok: true, value: 'conflicting' as const };
       },
     };
-    const ports = { ...r.ports, trees };
+    // The mid-wait read fetches the base first and reads the merge only on `present` (#2620).
+    const refs = { ...r.ports.refs, fetchRemoteHead: async () => ({ ok: true as const, value: 'present' as const }) };
+    const ports = { ...r.ports, trees, refs };
     const clock = { since: null, pr: null, mergeable: null, base: '' };
     const ran = { running: null, exit: { answer: 'ran' as const, status: 0, ranSeconds: 5 }, pushedSha: 'sha-1' } as never;
 

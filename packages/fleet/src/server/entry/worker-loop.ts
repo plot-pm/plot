@@ -79,7 +79,7 @@ import {
 } from '@plot-pm/domain/workflows/slice-spend';
 import { recordRunLimits } from '@plot-pm/domain/workflows/run-limits';
 import type { ResetRefusal } from '@plot-pm/domain/rules/reapable';
-import type { Agents, BoundedRun, Desk, Processes, Refs, Trees, Write } from '@plot-pm/domain';
+import type { Agents, BoundedRun, Desk, PortResult, Processes, Refs, Trees, Write } from '@plot-pm/domain';
 import type { AgentHandBack, AgentRun, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
@@ -959,6 +959,26 @@ export interface PassConfig {
 }
 
 /**
+ * The mid-wait mergeability of a desk against its PR's base, read after the
+ * base is fetched from origin.
+ *
+ * @param ports - where the base is fetched and the merge is read.
+ * @param worktree - the desk whose `HEAD` is merged.
+ * @param base - the PR's base branch, without `origin/`.
+ * @returns `trees.mergeConflict`'s answer, or `null` where the fetch answered
+ *   anything but `present`, so the caller keeps its entry reading.
+ */
+const midWaitMergeability = async (
+  ports: Pick<WorkerLoopPorts, 'refs' | 'trees'>,
+  worktree: string,
+  base: string,
+): Promise<PortResult<Mergeability> | null> => {
+  const fetched = await ports.refs.fetchRemoteHead(base);
+  if (!fetched.ok || fetched.value !== 'present') return null;
+  return ports.trees.mergeConflict(worktree, base);
+};
+
+/**
  * Builds this pass's {@link AgentLoopReadings}, in the table's own order —
  * `agentLoop`'s own doc comment names the order and the reason: a reading for
  * a place the pass is not in is never asked of the world, because asking costs
@@ -1186,7 +1206,13 @@ export const readPass = async (
   // still answers `mergeable` or `unknown` must not downgrade a mergeability
   // the host already settled on entry, since the local ref may simply be
   // behind the host's own view.
-  const midWaitMerge = enteringWait || clock.base === '' ? null : await ports.trees.mergeConflict(worktree, clock.base);
+  // THE BASE IS FETCHED FIRST (#2620): `mergeConflict` reads the local
+  // `origin/<base>`, which nothing else in this pass moves, so a merge landing
+  // on the base mid-wait stays invisible without the fetch. A fetch that does
+  // not answer `present` skips the read and keeps the entry reading: a stale
+  // `origin/<base>` can answer `conflicting` for a conflict a later base
+  // commit removed.
+  const midWaitMerge = enteringWait || clock.base === '' ? null : await midWaitMergeability(ports, worktree, clock.base);
   const mergeable = midWaitMerge !== null && midWaitMerge.ok && midWaitMerge.value === 'conflicting' ? 'conflicting' : clock.mergeable ?? 'unknown';
   clock.mergeable = mergeable;
   if (mergeable === 'conflicting') {
