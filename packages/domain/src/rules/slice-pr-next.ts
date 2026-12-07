@@ -10,6 +10,7 @@ import type { ReleaseHoldRecord } from '../entities/release-hold.js';
 import { releaseWaiting } from './release-hold.js';
 import type { PrHoldReading } from '../entities/pr-hold-person.js';
 import { prPersonHold } from './pr-hold-person.js';
+import { editHeldOnRow, type EditHoldReading } from './edit-hold.js';
 import type { DeskDeadAnswer } from './desk-dead.js';
 import { fleetScope, type FleetOwner } from './fleet-scope.js';
 import { trustedReview } from './pr-index.js';
@@ -160,6 +161,13 @@ export interface SlicePrNextReadings {
    * reaches {@link mergeArm} leaves it out.
    */
   readonly prHold?: PrHoldReading | 'unaskable';
+  /**
+   * The edit-hold records of this PR's head branch and the amendment pid's
+   * liveness, read once per tick. `'unaskable'` where a read failed, which
+   * holds. Absent holds nothing: only an arm caller that never reaches a held
+   * arm leaves it out.
+   */
+  readonly editHold?: EditHoldReading | 'unaskable';
   /** The host backend, as `Host.backend()` answers it. {@link mergeIdentity} reads this to decide an identity. */
   readonly backend: HostBackend;
   /**
@@ -204,6 +212,7 @@ export type HoldReason =
   | 'release-waiting'
   | 'person-hold'
   | 'pr-hold-unreadable'
+  | 'edit-held'
   | 'conflicting'
   | 'merger-app-missing'
   | 'merger-app-invalid'
@@ -234,6 +243,14 @@ export type SlicePrStep =
 const none = (why: string): SlicePrStep => ({ step: 'none', why });
 const hold = (reason: HoldReason): SlicePrStep => ({ step: 'hold', reason });
 const isNone = (step: SlicePrStep): boolean => step.step === 'none';
+
+/**
+ * A held arm's answer under an edit hold: any answer that is not `none` becomes
+ * an `edit-held` hold while {@link editHeldOnRow} holds the row's branch, and a
+ * `none` passes through, so the walk goes on to the arms after it.
+ */
+const editHeldOr = (readings: ArmReadings, step: SlicePrStep): SlicePrStep =>
+  !isNone(step) && editHeldOnRow(readings.editHold, readings.row) ? hold('edit-held') : step;
 
 /**
  * Arm 1. Whether the PR is one this fleet acts on at all.
@@ -309,12 +326,14 @@ export const restatusArm = (readings: ArmReadings): SlicePrStep => {
  * @param readings - the PR's readings.
  * @returns a `fixer-in-flight` hold, an `unread` hold, or `none`.
  */
-export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => {
+const fixerInFlightStep = (readings: ArmReadings): SlicePrStep => {
   const { fixer } = readings;
   if (fixer === undefined) return none('fixer-not-built');
   if (fixer.read === 'unread') return hold('unread');
   return fixer.inFlight ? hold('fixer-in-flight') : none('no-fixer-run');
 };
+/** {@link fixerInFlightStep}'s answer, held as `edit-held` where an edit hold holds the branch and the answer is not `none`. */
+export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, fixerInFlightStep(readings));
 
 /**
  * Arm 4 (#2903). A HIGH on the current head starts the fixer, and once the
@@ -332,7 +351,7 @@ export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => {
  * @returns an `unread` hold while the fixer or ticket record is unread, a
  *   `ticket-pending` hold, a `fixer`, `ticket` or `write-status` step, or `none`.
  */
-export const highArm = (readings: ArmReadings): SlicePrStep => {
+const highStep = (readings: ArmReadings): SlicePrStep => {
   const { row, fixer, ticket } = readings;
   if (ticket?.read === 'unread') return hold('unread');
   if (fixer === undefined) return none('fixer-not-built');
@@ -353,6 +372,8 @@ export const highArm = (readings: ArmReadings): SlicePrStep => {
     why: 'ticket-accepted',
   };
 };
+/** {@link highStep}'s answer, held as `edit-held` where an edit hold holds the branch and the answer is not `none`. */
+export const highArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, highStep(readings));
 
 /**
  * Arm 6 (#2903). CI red on the current head starts the fixer once the desk
@@ -375,7 +396,7 @@ export const highArm = (readings: ArmReadings): SlicePrStep => {
  * @returns an `unread` hold while the fixer record is unread, a budget-spent
  *   `hold`, a `fixer` step, or `none`.
  */
-export const ciRedArm = (readings: ArmReadings): SlicePrStep => {
+const ciRedStep = (readings: ArmReadings): SlicePrStep => {
   const { row, fixer } = readings;
   if (fixer === undefined) return none('fixer-not-built');
   if (fixer.read === 'unread') return hold('unread');
@@ -385,6 +406,8 @@ export const ciRedArm = (readings: ArmReadings): SlicePrStep => {
   if (!deskGone(readings, fixer)) return none('desk-alive');
   return { step: 'fixer', head: row.headSha, evidence: 'ci-red' };
 };
+/** {@link ciRedStep}'s answer, held as `edit-held` where an edit hold holds the branch and the answer is not `none`. */
+export const ciRedArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, ciRedStep(readings));
 
 /**
  * CI red on the current head re-runs the failed jobs once per head before
@@ -402,7 +425,7 @@ export const ciRedArm = (readings: ArmReadings): SlicePrStep => {
  * @param readings - the PR's readings.
  * @returns an `unread` or `rerun-running` hold, a `rerun` step, or `none`.
  */
-export const ciRerunArm = (readings: ArmReadings): SlicePrStep => {
+const ciRerunStep = (readings: ArmReadings): SlicePrStep => {
   const { row, fixer } = readings;
   if (fixer === undefined) return none('fixer-not-built');
   if (fixer.read === 'unread') return hold('unread');
@@ -417,6 +440,8 @@ export const ciRerunArm = (readings: ArmReadings): SlicePrStep => {
   if (!deskGone(readings, fixer)) return none('desk-alive');
   return { step: 'rerun', head: row.headSha };
 };
+/** {@link ciRerunStep}'s answer, held as `edit-held` where an edit hold holds the branch and the answer is not `none`. */
+export const ciRerunArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, ciRerunStep(readings));
 
 /**
  * Whether the desk that owned the PR is gone, as {@link ciRedArm} and
@@ -440,7 +465,7 @@ const deskGone = (readings: ArmReadings, fixer: Extract<FixerReading, { read: 'r
  * @param readings - the PR's readings.
  * @returns an `unread` hold, a conflict hold, a `fixer` step, or `none`.
  */
-export const conflictArm = (readings: ArmReadings): SlicePrStep => {
+const conflictStep = (readings: ArmReadings): SlicePrStep => {
   const { row, fixer, baseTip } = readings;
   if (row === null || row.headSha === undefined || row.mergeable !== MERGEABLE_CONFLICTING) return none('no-conflict');
   if (fixer === undefined) return none('fixer-not-built');
@@ -451,6 +476,8 @@ export const conflictArm = (readings: ArmReadings): SlicePrStep => {
   if (!deskGone(readings, fixer)) return none('desk-alive');
   return { step: 'fixer', head: row.headSha, evidence: 'conflict' };
 };
+/** {@link conflictStep}'s answer, held as `edit-held` where an edit hold holds the branch and the answer is not `none`. */
+export const conflictArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, conflictStep(readings));
 
 /**
  * Whether a row's trusted `plot/review` reads `pending` on its head for longer than the bound.
@@ -509,7 +536,8 @@ export const reviewArm = (readings: ArmReadings): SlicePrStep => {
  * `unread` hold on an unread repair record). Otherwise the first failing hold
  * answers: `person-hold` or `pr-hold-unreadable` from {@link prPersonHold} over
  * `readings.prHold`, on every base and before any default-branch hold, which no
- * repair record lifts; `default-branch-unread` for no reading; `default-branch-stale` for
+ * repair record lifts; `edit-held` where {@link editHeldOnRow} holds the
+ * row's branch, likewise on every base; `default-branch-unread` for no reading; `default-branch-stale` for
  * a reading whose `askedAt` is older than `Checks wait` or does not parse, red
  * or green; `default-branch-red`; `default-branch-unsettled` for a settled
  * state that is not green; `merge-in-flight` for a settled commit that is not
@@ -543,6 +571,7 @@ export const mergeArm = (readings: SlicePrNextReadings): SlicePrStep => {
     const held = prPersonHold(row.number, readings.prHold);
     if (held.holds) return hold(held.word);
   }
+  if (editHeldOnRow(readings.editHold, row)) return hold('edit-held');
   const base = row.base ?? '';
   if (!holdsApply(base, readings.defaultBranchName)) {
     if (baseBranchRed(base, readings.baseReading ?? null, now, config.checksWaitMs)) {

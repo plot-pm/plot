@@ -1,4 +1,5 @@
 import type { EditHoldAmendReading, EditHoldAmendRecord, EditHoldPersonReading } from '../entities/edit-hold.js';
+import type { PrIndexRow } from '../entities/pr-index.js';
 import { lstartMs, pidIsCurrent } from './pid-current.js';
 
 /**
@@ -95,4 +96,37 @@ export const editHoldPid = (record: EditHoldAmendRecord, alive: boolean | null, 
   const pidStartedAt = record.pidStartedAt ?? '';
   if (pidStartedAt === '' || lstartMs(pidStartedAt) === null || startedAtMs === null) return 'unread';
   return pidIsCurrent({ startedAt: '', pidStartedAt }, startedAtMs) ? 'alive' : 'dead';
+};
+
+/** A branch's two edit-hold records and the amendment pid's liveness, read once per tick. */
+export interface EditHoldReading {
+  /** The person record's reading. */
+  readonly person: EditHoldPersonReading;
+  /** The amendment record's reading. */
+  readonly amend: EditHoldAmendReading;
+  /** The amendment pid's liveness, from {@link editHoldPid}; `unread` where the record names no pid. */
+  readonly pid: EditHoldPid;
+}
+
+/**
+ * Whether an edit hold holds the head branch of one PR index row.
+ *
+ * The row's `headSha` is the amendment record's row head only where the row is
+ * OPEN and its number is the record's PR; any other row reads as no row, which
+ * holds. A reading that failed holds.
+ *
+ * @param reading - the branch's edit-hold reading; `'unaskable'` where a read failed; absent where none was read.
+ * @param row - the PR's index row.
+ * @returns `true` where the hold holds; `false` with no reading or no row.
+ */
+export const editHeldOnRow = (
+  reading: EditHoldReading | 'unaskable' | undefined,
+  row: Pick<PrIndexRow, 'number' | 'head' | 'state' | 'headSha'> | null,
+): boolean => {
+  if (reading === undefined) return false;
+  if (reading === 'unaskable') return true;
+  if (row === null) return false;
+  const record = reading.amend.kind === 'record' ? reading.amend.record : null;
+  const rowHead = record !== null && row.state === 'OPEN' && row.number === record.pr ? (row.headSha ?? null) : null;
+  return editHold(row.head, reading.person, { reading: reading.amend, pid: reading.pid, rowHead }).holds;
 };

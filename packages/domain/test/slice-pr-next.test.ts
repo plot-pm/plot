@@ -8,6 +8,7 @@ import type { RepairMergeReading } from '../src/rules/repair-pr.js';
 import type { FixerAttemptsRecord, FixerRerun } from '../src/entities/fixer-attempts.js';
 import { fixerReadingOf } from '../src/rules/fixer-attempts.js';
 import { fleetOwner } from '../src/rules/fleet-scope.js';
+import type { EditHoldPid } from '../src/rules/edit-hold.js';
 import { ciRedArm, ciRerunArm, conflictArm, fixerPrNext, highArm, mergeArm, nextMerge, repairAdmits, restatusArm, reviewArm, reviewPendingStale, reviewPrNext, slicePrNext, type ReviewPrNextReadings, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 
 const HEAD = 'a'.repeat(40);
@@ -658,6 +659,50 @@ describe('the merge arm', () => {
       const red = reading({ settled: { sha: TIP, state: 'red' }, head: 'red' });
       expect(merging({ defaultBranch: red, prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
       expect(merging({ defaultBranch: null, prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
+  });
+
+  describe('the edit hold', () => {
+    const amendment = (pid: EditHoldPid): SlicePrNextReadings['editHold'] => ({
+      person: { kind: 'absent' },
+      amend: {
+        kind: 'record',
+        record: { v: 1, branch: BRANCH, pr: passed.number, head: HEAD, at: '2026-12-07T15:40:00Z', by: 'jwloka', pid: 4242, pidStartedAt: 'Mon Dec  7 15:40:01 2026' },
+      },
+      pid,
+    });
+    const high = row({ plotReview: 'failure', plotReviewSha: HEAD });
+    const fixer = { read: 'record', inFlight: false, highExhausted: false, ciExhausted: false, conflictExhausted: false, conflictTried: false, pushedHead: false } as const;
+
+    it('holds edit-held from mergeArm and highArm while the amendment pid lives', () => {
+      expect(mergeArm(readings({ row: passed, defaultBranch: reading() }))).toEqual({ step: 'merge', head: HEAD });
+      expect(highArm(readings({ row: high, fixer }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      expect(mergeArm(readings({ row: passed, defaultBranch: reading(), editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(highArm(readings({ row: high, fixer, editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+    });
+
+    it('still holds with the pid dead while the row names the recorded head', () => {
+      expect(mergeArm(readings({ row: passed, defaultBranch: reading(), editHold: amendment('dead') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(highArm(readings({ row: high, fixer, editHold: amendment('dead') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+    });
+
+    it('answers none not-passed from mergeArm once the pid is dead and the head moved, until the new head is reviewed', () => {
+      const moved = row({ headSha: OLD, checksSha: OLD, plotReview: 'success', plotReviewSha: HEAD });
+      expect(mergeArm(readings({ row: moved, defaultBranch: reading(), editHold: amendment('dead') }))).toEqual({ step: 'none', why: 'not-passed' });
+    });
+
+    it('holds edit-held for a person hold and for a failed read', () => {
+      const person: SlicePrNextReadings['editHold'] = {
+        person: { kind: 'record', record: { v: 1, branch: BRANCH, act: 'hold', at: '2026-12-07T15:30:00Z', by: 'jwloka', reason: '' } },
+        amend: { kind: 'absent' },
+        pid: 'unread',
+      };
+      expect(merging({ editHold: person })).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(merging({ editHold: 'unaskable' })).toEqual({ step: 'hold', reason: 'edit-held' });
+    });
+
+    it('lets the review arm run on a held branch', () => {
+      expect(slicePrNext(readings({ editHold: amendment('alive') }))).toEqual({ step: 'review', head: HEAD });
     });
   });
 
