@@ -1672,8 +1672,10 @@ if [ "$mode" = "release" ]; then
     echo "  Without a fresh reading this cannot tell a claim from pushed work." >&2
     exit 1
   fi
+  # THE TIP IS READ ONCE, here: step 3 counts commits against it, and the
+  # delete pins it and leases on it, so a push after this read keeps the ref.
   ref_present=0
-  git rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null 2>&1 && ref_present=1
+  release_tip=$(git rev-parse -q --verify "refs/remotes/origin/$br^{commit}" 2>/dev/null) && ref_present=1
 
   # 1. A PULL REQUEST, ASKED FIRST — `handover_refusal`'s order and for its
   # reason: a worker's exit state says nothing about whether its work reached
@@ -1782,7 +1784,7 @@ if [ "$mode" = "release" ]; then
   # commits and uncommitted files that no remote reading can see. A count of
   # commits, not an ancestry verdict: a count above zero only ever REFUSES.
   if [ "$ref_present" = 1 ]; then
-    remote_work=$(git rev-list --count "refs/remotes/origin/$MAIN..refs/remotes/origin/$br" -- . </dev/null 2>/dev/null) || remote_work=""
+    remote_work=$(git rev-list --count "refs/remotes/origin/$MAIN..$release_tip" -- . </dev/null 2>/dev/null) || remote_work=""
     if [ -z "$remote_work" ]; then
       echo "plot-dispatch: cannot count the commits on origin/$br — refusing." >&2
       exit 1
@@ -1797,7 +1799,7 @@ if [ "$mode" = "release" ]; then
   fi
   if [ -n "$release_wt" ]; then
     desk_dirty=$(plot_worker_dirty "$release_wt")
-    if [ "$ref_present" = 1 ]; then desk_base="refs/remotes/origin/$br"; else desk_base="refs/remotes/origin/$MAIN"; fi
+    if [ "$ref_present" = 1 ]; then desk_base="$release_tip"; else desk_base="refs/remotes/origin/$MAIN"; fi
     # Local commits the remote lacks exist nowhere else, so any refuses.
     desk_unpushed=$(git -C "$release_wt" rev-list --count "$desk_base..HEAD" -- . </dev/null 2>/dev/null) || desk_unpushed=0
     if [ -n "$desk_dirty" ] || [ "${desk_unpushed:-0}" -gt 0 ]; then
@@ -1828,6 +1830,14 @@ if [ "$mode" = "release" ]; then
     exit 0
   fi
 
+  # NO PIN, NO DELETE: the bundle pins the tip before it deletes, and a bare
+  # `git push --delete` here would lose the sha on the machine whose build is stale.
+  pin_bundle="$script_dir/board/plot-pinned-delete.mjs"
+  if [ "$ref_present" = 1 ] && [ ! -f "$pin_bundle" ]; then
+    echo "plot-dispatch: board/plot-pinned-delete.mjs is missing — refusing to delete origin/$br without a pin; run pnpm build:board." >&2
+    exit 1
+  fi
+
   # THE MANIFESTS FIRST, THEN THE REF. If the ref deletion fails, the manifest
   # is already free and the ref still locks, so the scan still reads the slice
   # as claimed and nothing hands it out twice. The reverse order would leave the
@@ -1846,18 +1856,29 @@ if [ "$mode" = "release" ]; then
     echo "  cleared the assignment in $m"
   done
 
+  # Exit 3: the pin did not land; 4: the lease refused a moved tip. Each
+  # deleted nothing. Any other failure is verified, not trusted: the host has
+  # returned 503 on a push that landed.
+  pin_ref=none
   if [ "$ref_present" = 1 ]; then
-    if ! git push -q origin --delete "$br" </dev/null 2>/dev/null; then
-      # VERIFIED, NOT TRUSTED: the host has returned 503 on a push that landed.
-      git fetch -q --prune origin </dev/null 2>/dev/null || true
-      if git rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null 2>&1; then
-        echo "plot-dispatch: could not delete origin/$br — the claim still locks the slice." >&2
-        echo "  The manifests are already free, so nothing hands it out twice. Retry:" >&2
-        echo "    plot-dispatch.sh --release $br" >&2
-        exit 1
-      fi
-    fi
+    pin_said=$(node "$pin_bundle" "$br" "$release_tip" </dev/null 2>&1) && pin_rc=0 || pin_rc=$?
+    case "$pin_rc" in
+      0) ;;
+      3) echo "plot-dispatch: $pin_said" >&2; exit 1 ;;
+      4) echo "plot-dispatch: $pin_said, and the manifests are already free" >&2; exit 1 ;;
+      *)
+        git fetch -q --prune origin </dev/null 2>/dev/null || true
+        if git rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null 2>&1; then
+          echo "plot-dispatch: could not delete origin/$br — the claim still locks the slice." >&2
+          echo "  The manifests are already free, so nothing hands it out twice. Retry:" >&2
+          echo "    plot-dispatch.sh --release $br" >&2
+          exit 1
+        fi
+        ;;
+    esac
+    pin_ref="refs/plot/reaped/$br/$release_tip"
     echo "  deleted the claim ref origin/$br"
+    echo "  pinned at $pin_ref; restore: git push origin $pin_ref:refs/heads/$br"
   else
     echo "  origin/$br does not exist — only the assignment needed releasing"
   fi
@@ -1930,7 +1951,7 @@ if [ "$mode" = "release" ]; then
 $release_holders
 EOF
   echo "released $br — the slice returns to the queue"
-  echo "summary: released=1 manifests=$released_manifests ref=$([ "$ref_present" = 1 ] && echo deleted || echo absent) detached=$detached_desks${claim_only:+ via=claim-only}"
+  echo "summary: released=1 manifests=$released_manifests ref=$([ "$ref_present" = 1 ] && echo deleted || echo absent) detached=$detached_desks pin=$pin_ref${claim_only:+ via=claim-only}"
   exit 0
 fi
 

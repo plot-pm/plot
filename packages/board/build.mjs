@@ -1499,6 +1499,28 @@ await esbuild.build({
 fs.copyFileSync(claimAnswerArtifact, shippedClaimAnswer);
 fs.chmodSync(shippedClaimAnswer, 0o755);
 
+// plot-pinned-delete.mjs — pins a remote branch's tip at
+// `refs/plot/reaped/<branch>/<sha>`, then deletes the remote branch with a
+// lease on that tip, for `plot-dispatch.sh --release`. A launcher over
+// `PinnedTips` and `Trees.deleteRemoteBranch`, with no decision of its own.
+const pinnedDeleteArtifact = path.join(here, 'dist/plot-pinned-delete.mjs');
+const shippedPinnedDelete = path.join(here, '../../skills/plot/scripts/board/plot-pinned-delete.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/pinned-delete.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: pinnedDeleteArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(pinnedDeleteArtifact, shippedPinnedDelete);
+fs.chmodSync(shippedPinnedDelete, 0o755);
+
 // What has drifted, at one scope, for /plot-reconcile.
 //
 // ONCE PER SWEEP, which an operator runs casually — that is the property the
@@ -2346,6 +2368,7 @@ const supersedeKb = (fs.statSync(shippedSupersede).size / 1024).toFixed(1);
 const storyStatusKb = (fs.statSync(shippedStoryStatus).size / 1024).toFixed(1);
 const sprintMemberKb = (fs.statSync(shippedSprintMember).size / 1024).toFixed(1);
 const claimAnswerKb = (fs.statSync(shippedClaimAnswer).size / 1024).toFixed(1);
+const pinnedDeleteKb = (fs.statSync(shippedPinnedDelete).size / 1024).toFixed(1);
 const reapKb = (fs.statSync(shippedReap).size / 1024).toFixed(1);
 const gateKb = (fs.statSync(shippedGate).size / 1024).toFixed(1);
 const bitbucketMergeableKb = (fs.statSync(shippedBitbucketMergeable).size / 1024).toFixed(1);
@@ -2403,6 +2426,7 @@ console.log(`Built plot-supersede.mjs (${supersedeKb} KB) → skills/plot/script
 console.log(`Built plot-story-status.mjs (${storyStatusKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-sprint-member.mjs (${sprintMemberKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-claim-answer.mjs (${claimAnswerKb} KB) → skills/plot/scripts/board/`);
+console.log(`Built plot-pinned-delete.mjs (${pinnedDeleteKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-reap.mjs (${reapKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-gate.mjs (${gateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-bitbucket-mergeable.mjs (${bitbucketMergeableKb} KB) → skills/plot/scripts/board/`);
