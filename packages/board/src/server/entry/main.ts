@@ -23,6 +23,7 @@ import { mergeAt, nameRepairPrAt } from './merge.js';
 import { releaseApproveAt } from './release-approve.js';
 import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.js';
+import { editHoldAt, editHoldLiftAt, editHoldPortsFor } from './edit-hold.js';
 import { finishContextFor, mergePortsFor, versionFinishContextFor } from './merge-ports.js';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.js';
 import { recordActionReceipt } from '../action-receipt.js';
@@ -52,6 +53,8 @@ import type { PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs release-hold-lift <sha> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs edit-hold <branch> [--reason <text>] [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs edit-hold-lift <branch> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
  * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...   (a third field names a merged branch)
@@ -99,6 +102,13 @@ import type { PortResult } from '@plot-pm/domain';
  * {@link prHoldAt} and {@link prHoldLiftAt}, and print one JSON line; each
  * exits 0 on a write, 1 on a refusal and 2 on a usage error.
  * `PLOT_UNATTENDED=1` refuses before any read.
+ *
+ * **`edit-hold` and `edit-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write
+ * a person's hold of one branch for a hand edit under `.plot/state/edit-hold/`,
+ * through {@link editHoldAt} and {@link editHoldLiftAt}; the lift also removes
+ * the branch's amendment record. Each prints one JSON line and exits 0 on a
+ * write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
+ * before any read.
  *
  * **`spike` answers one line of words, not JSON.** It reads a plan through the
  * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
@@ -436,6 +446,22 @@ export const run = async (
     const { opts } = contextFrom(here);
     const ports = prHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
     const result = act === 'pr-hold' ? await prHoldAt(ports, Number(pr), flags['--reason'] ?? '') : await prHoldLiftAt(ports, Number(pr));
+    write(`${JSON.stringify(result)}\n`);
+    return result.ok ? 0 : 1;
+  }
+
+  if (argv[0] === 'edit-hold' || argv[0] === 'edit-hold-lift') {
+    const [act, branch] = argv;
+    const flags = prHoldFlags(argv.slice(2), act === 'edit-hold' ? ['--reason', '--who'] : ['--who']);
+    if (!branch || !/^[^-\s]\S*$/.test(branch) || flags === null) {
+      process.stderr.write(act === 'edit-hold'
+        ? 'usage: plot-ask.mjs edit-hold <branch> [--reason <text>] [--who <name>]\n'
+        : 'usage: plot-ask.mjs edit-hold-lift <branch> [--who <name>]\n');
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const ports = editHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
+    const result = act === 'edit-hold' ? await editHoldAt(ports, branch, flags['--reason'] ?? '') : await editHoldLiftAt(ports, branch);
     write(`${JSON.stringify(result)}\n`);
     return result.ok ? 0 : 1;
   }
