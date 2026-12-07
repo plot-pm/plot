@@ -104,6 +104,109 @@ const isProcessRead = (words: readonly string[]): boolean => {
   return true;
 };
 
+/** The `sed` options a print-only read may carry; `-e` takes the next word as a script. */
+const SED_PRINT_OPTIONS: ReadonlySet<string> = new Set(['-n', '--quiet', '--silent', '-E', '-r', '-e']);
+
+/** A `sed` address: a line number, `$`, or `/re/` with no `/` or `\` inside. */
+const SED_ADDRESS = String.raw`(?:\d+|\$|/[^/\\]*/)`;
+
+/** One print-only `sed` command: an optional address or address range, then `p`, `d`, `=` or `q`. */
+const SED_PRINT_COMMAND = new RegExp(String.raw`^\s*(?:${SED_ADDRESS}(?:\s*,\s*${SED_ADDRESS})?)?\s*[pd=q]\s*$`);
+
+/** The `awk` program texts that run a command, read input elsewhere, load code or write a file. */
+const AWK_UNSAFE = /system|getline|\||@|\bprintf?\b[^;{}]*>/;
+
+/** A `less` option that loads a key file, alone or in a short-option group. */
+const LESS_KEY_OPTION = /^(-[A-Za-z]*k|--lesskey-(file|src))/;
+
+/** Whether every `;`- or newline-separated command of a `sed` script is print-only. */
+const isSedPrintScript = (script: string): boolean => script.split(/[;\n]/).every((part) => part.trim() === '' || SED_PRINT_COMMAND.test(part));
+
+/**
+ * Whether a `sed` call only prints: every option is in `SED_PRINT_OPTIONS`,
+ * and every script (each `-e` value, or else the first operand) is known text
+ * of print-only commands (`isSedPrintScript`). An operand after `--` is a file.
+ */
+const isSedPrint = (args: readonly (string | null)[]): boolean => {
+  const scripts: (string | null)[] = [];
+  const operands: (string | null)[] = [];
+  let options = true;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (options && arg === '--') options = false;
+    else if (options && arg !== null && arg.startsWith('-') && arg !== '-') {
+      if (!SED_PRINT_OPTIONS.has(arg)) return false;
+      if (arg === '-e') { i += 1; if (i >= args.length) return false; scripts.push(args[i]); }
+    } else operands.push(arg);
+  }
+  if (scripts.length === 0) {
+    if (operands.length === 0) return false;
+    scripts.push(operands[0]);
+  }
+  return scripts.every((script) => script !== null && isSedPrintScript(script));
+};
+
+/**
+ * Whether an `awk` call only prints: its options are `-F <sep>`, `-F<sep>` and
+ * `-v <name>=<value>` with known values, and its program, the first operand,
+ * is known text that holds no `system`, `getline`, `|` or `@`, and no `>`
+ * after a `print` or `printf` in the same statement. A `>` comparison outside
+ * a print statement passes.
+ */
+const isAwkPrint = (args: readonly (string | null)[]): boolean => {
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i];
+    if (arg === '-F' || arg === '-v') {
+      const value = args[i + 1];
+      if (value === undefined || value === null) return false;
+      if (arg === '-v' && !/^[A-Za-z_]\w*=/.test(value)) return false;
+      i += 2;
+    } else if (arg !== null && arg.startsWith('-F') && arg.length > 2) i += 1;
+    else break;
+  }
+  const program = args[i];
+  if (program === undefined || program === null || program.startsWith('-')) return false;
+  return !AWK_UNSAFE.test(program);
+};
+
+/** Whether a `less` call only shows its files: no word starts with `+`, no key-file option, and no word of unknown value. */
+const isLessPrint = (args: readonly (string | null)[]): boolean =>
+  args.every((arg) => arg !== null && !arg.startsWith('+') && !LESS_KEY_OPTION.test(arg));
+
+/** The print-only grammar of each program `isPrintRead` admits. */
+const PRINT_READERS: Readonly<Record<string, (args: readonly (string | null)[]) => boolean>> = {
+  sed: isSedPrint,
+  awk: isAwkPrint,
+  gawk: isAwkPrint,
+  mawk: isAwkPrint,
+  nl: () => true,
+  less: isLessPrint,
+};
+
+/**
+ * Whether a simple command is a print-only read: its program is `sed`, `awk`,
+ * `gawk`, `mawk`, `nl` or `less`, and its words fit that program's closed
+ * print-only grammar (`isSedPrint`, `isAwkPrint`, `isLessPrint`; `nl` takes
+ * any word). The command must be one simple command that `readShell` reads,
+ * with no heredoc, no word that executes, and a program word that is plain
+ * text with no `=`. The words are read again with `readShell`, so the grammar
+ * sees quote-free values; a word whose value is unknown counts as `null`.
+ *
+ * @param words - one simple command, split on whitespace.
+ * @returns whether the command only prints its input.
+ */
+const isPrintRead = (words: readonly string[]): boolean => {
+  const reading = readShell(commandWords(words).join(' '));
+  if (reading === null || reading.commands.length !== 1 || reading.heredocs.length > 0) return false;
+  const [command] = reading.commands;
+  if (command.words.some((word) => word.executes)) return false;
+  const [program, ...rest] = command.words;
+  if (program === undefined || program.value === null || program.value.includes('=')) return false;
+  const name = wordBasename(program.value);
+  return Object.hasOwn(PRINT_READERS, name) && PRINT_READERS[name](rest.map((word) => word.value));
+};
+
 /**
  * The `git` subcommand of a program that starts with `git`: the first word
  * after `git` that is not a `-C <dir>` pair or `--no-pager`. Every other global
@@ -121,7 +224,8 @@ export const gitSubcommand = (program: readonly string[]): string | undefined =>
 /**
  * Whether a simple command's program is a reader: one of `READERS`,
  * `git diff|show|log|grep` (after `gitSubcommand`'s `-C <dir>` and
- * `--no-pager`), or a process-table read (`isProcessRead`).
+ * `--no-pager`), a process-table read (`isProcessRead`), or a print-only
+ * read (`isPrintRead`).
  */
 const isReader = (words: readonly string[]): boolean => {
   const program = programWords(words);
@@ -132,7 +236,7 @@ const isReader = (words: readonly string[]): boolean => {
     const sub = gitSubcommand(program);
     if (sub !== undefined && GIT_READERS.has(sub)) return true;
   }
-  return isProcessRead(words);
+  return isProcessRead(words) || isPrintRead(words);
 };
 
 /**
@@ -196,7 +300,8 @@ const bodySegments = (after: string): string[][] => {
  * command in the body is a read segment (`isReadSegment`), so its program is a
  * reader (`cmp`, `diff`, `cat`, `ls`, `grep`, `head`, `tail`, `wc`, `shasum`,
  * `sha256sum`, `stat`, `test`, `[`, `git diff|show|log|grep`, `pgrep`, `ps`,
- * `lsof`) with no substitution, no assignment or `env` prefix and no `git`
+ * `lsof`, or a print-only `sed`, `awk`, `gawk`, `mawk`, `nl` or `less` as
+ * `isPrintRead` reads it) with no substitution, no assignment or `env` prefix and no `git`
  * option that runs or writes. Any other body keeps the list, so a name in it
  * reads as a run.
  *
@@ -337,13 +442,19 @@ export const ciSuiteRefusal = (command: string, suites: readonly string[]): CiSu
  * | `curl http://localhost:4000/api/release` | `null` — GET, the default method |
  * | `curl -X POST http://localhost:4000/api/dispatch` | `null` — a different route |
  * | `grep release-approve docs/plans/*.md` | `null` — a read |
+ * | `sed -n '1,5p' plot-dispatch.sh` | `null` — a print-only read |
+ * | `awk 'NR>=1 && NR<=5' plot-dispatch.sh` | `null` — a print-only read |
+ * | `sed -n '1p;e plot-dispatch.sh x' README.md` | `'dispatch'` — `e` is not print-only |
  * | `node .../plot-approve.mjs --dry-run x` | `null` — no endpoint for this mode |
  *
  * A script named is a RUN unless its segment's program is a reader
  * (`isReadSegment`, delegating to `isReader`'s set, which includes a
  * process-table read: `pgrep`, `ps` or `lsof`, optionally after one `while` or
  * `until`, with no signal option; such a segment is a read only when every
- * other segment of its pipeline is a read) and the segment holds no
+ * other segment of its pipeline is a read; and a print-only read: `sed` whose
+ * scripts hold only `p`, `d`, `=` and `q` with line, `$` or `/re/` addresses,
+ * `awk` whose program runs, reads and writes nothing, `nl`, and `less` with
+ * no `+` command or key file) and the segment holds no
  * substitution, no assignment or `env` prefix, and no git option that runs or
  * writes. Everything else a script's basename appears in, including a loop
  * body or an unquoted heredoc line, is read as a run: that is deliberate, not
@@ -571,7 +682,8 @@ const scriptNamed = (word: string): string | null => {
 const GIT_RUN_OPTIONS = /^(--ext-diff|--textconv|--output(=.*)?|-O.*|--open-files-in-pager(=.*)?)$/;
 
 /**
- * Whether a segment's program is a read: `isReader`'s set, with none of a
+ * Whether a segment's program is a read: `isReader`'s set, which includes a
+ * print-only `sed`, `awk`, `gawk`, `mawk`, `nl` or `less` (`isPrintRead`), with none of a
  * command or process substitution in any word, an assignment or `env` prefix,
  * or (on `git`) an option that runs or writes a program.
  */
