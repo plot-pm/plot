@@ -1006,10 +1006,11 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
   // question: reused rather than a new counter, since a conflict resumed
   // unboundedly repeats the #1274-shaped failure mode a bound already exists
   // to prevent). Checked before {@link ciWait} so its switch gains no case
-  // for a value `ChecksFromRuns` has no slot for. `readings.checks === null`
-  // scopes this to the wait's first pass: once a real `checks` reading
-  // exists, a `conflicting` mid-wait re-read is ROW 16's `no-answer` case to
-  // read, not a reason to re-enter this correction on every later pass.
+  // for a value `ChecksFromRuns` has no slot for. `readPass` returns a
+  // `conflicting` reading before it reads `checks`, on the wait's entry pass
+  // and on every later pass alike, so `readings.checks` is `null` in both
+  // cases and this guard answers a mid-wait conflict with the same
+  // correction as one read on entry.
   if (readings.checks === null && readings.mergeable === 'conflicting') return mergeConflictCorrectionEnding(readings, branch);
 
   return ciWait(readings, branch);
