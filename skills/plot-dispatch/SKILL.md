@@ -556,13 +556,19 @@ on that judgment.
 | a commit on `origin/<branch>` that changes files | **refuse** — that is work, not a claim |
 | the desk holds unpushed commits or uncommitted changes | **refuse** — names the desk and the files |
 | a `PLOT-BLOCKED*` marker on the desk | **refuse** — the agent waits on a person |
-| none of the above | **release** — clear every manifest naming the branch, then delete the ref, then detach a desk still holding the branch |
+| `board/plot-pinned-delete.mjs` is missing | **refuse** before any manifest is cleared — *"board/plot-pinned-delete.mjs is missing — refusing to delete origin/<branch> without a pin; run pnpm build:board."* It never falls back to a bare `git push --delete` |
+| none of the above | **release** — clear every manifest naming the branch, then delete the ref through `board/plot-pinned-delete.mjs`, then detach a desk still holding the branch. The bundle pins the tip read after the first fetch at `refs/plot/reaped/<branch>/<sha>` with a `.plot/state/reaped.tsv` row, then deletes with `--force-with-lease` on that tip. The output prints *"pinned at refs/plot/reaped/<branch>/<sha>; restore: git push origin refs/plot/reaped/<branch>/<sha>:refs/heads/<branch>"*, and the `summary:` line carries `pin=<ref>` (`pin=none` where no ref existed) |
+| the pin does not land (bundle exit 3) | **stop** after the manifests are cleared — *"could not pin <sha> — nothing was deleted"*; the ref still locks the slice |
+| a push moved `origin/<branch>` after the read, so the lease refuses (bundle exit 4) | **stop** — *"origin/<branch> moved since the read (<old> → <new>); nothing was deleted, and the manifests are already free"*; the ref still locks the slice, and nothing rolls the manifests back |
+| the delete fails for another reason (bundle exit 1) | re-fetch: a ref that is gone counts as deleted, because the host has answered 503 on a push that landed; a ref still present **stops** with *"could not delete origin/<branch> — the claim still locks the slice."* and the retry command |
 
 A claim is an empty commit, so a claim-only ref changes no file and releases.
 No manifest naming the branch is not a failure: the ref is released and the
 output says so. A ref already deleted by hand with a manifest still naming the
 branch is released too — the manifest is the half that was missed. A refusal
 writes nothing.
+
+The pin's reach is one clone and one month. The pin lives in the common git dir of the clone that ran the release, so only that machine restores the branch by name, and the reap's prune removes the pin and its row after 30 days.
 
 **A released desk gives the branch up.** After the ref is deleted, a desk still
 on the branch holds at most empty claim commits. `--release` detaches it at
