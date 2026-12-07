@@ -253,7 +253,7 @@ export const run = async (
     // THE FOREIGN PR STORE'S ONE WRITER runs in this pass, under the reader lock, as on fleetd's.
     foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
     // A PR A PLAN RECORDS is asked on the next beat the lock is won, as on fleetd's.
-    recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts)),
+    recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts), { openSweep: true }),
   };
   const prPass = fleetPrs(world, state, prLock, warn);
   // THE DEFAULT BRANCH RIDES THE PR PASS, as on fleetd's PR beat: one writer

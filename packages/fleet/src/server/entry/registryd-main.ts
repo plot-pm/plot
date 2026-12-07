@@ -3742,7 +3742,7 @@ export const run = async (
       // THE FOREIGN PR STORE'S ONE WRITER runs in this pass, under the reader lock.
       foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
       // A PR A PLAN RECORDS is asked on the next beat the lock is won, not at the next listing.
-      recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts)),
+      recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts), { openSweep: true }),
     },
     prState,
     { lock: prReaderLock },

@@ -2,9 +2,10 @@ import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
+import { OPEN_SWEEP_MS, openSweepDue, vanishedOpenNumbers } from '@plot-pm/domain/rules/open-sweep';
 import { mapsOfRows, type PrRecord } from '@plot-pm/domain/rules/pr-maps';
 
-import { applyPrMaps, storeRow, writePrStore, type IssueGateReading, type PrState } from './pr-refresh.js';
+import { PR_LIMIT, applyPrMaps, storeRow, writePrStore, type IssueGateReading, type PrState } from './pr-refresh.js';
 
 /** The most recorded numbers one pass asks the host about. */
 export const RECORDED_PR_ASK_CAP = 5;
@@ -18,17 +19,27 @@ export interface RecordedPrWorld {
   named: () => Promise<readonly number[] | null>;
   /** Epoch ms before which each asked number is not asked again. The pass moves it. */
   nextAt: Map<number, number>;
+  /** Whether the pass lists the host's open PRs and asks about the stored OPEN rows the listing dropped. */
+  openSweep: boolean;
+  /** Epoch ms of the last open sweep, or null where none ran. The pass stamps it before the listing call. */
+  openSweptAt: number | null;
 }
 
 /**
- * Builds the recorded-PR world for one repository, with no number held back.
+ * Builds the recorded-PR world for one repository, with no number held back and no sweep run.
  *
  * @param named - reads the recorded PR numbers.
+ * @param options - `openSweep` enables the hourly open sweep; absent, the pass does not sweep.
  * @returns the world.
  */
-export const recordedPrWorld = (named: () => Promise<readonly number[] | null>): RecordedPrWorld => ({
+export const recordedPrWorld = (
+  named: () => Promise<readonly number[] | null>,
+  options: { openSweep?: boolean } = {},
+): RecordedPrWorld => ({
   named,
   nextAt: new Map(),
+  openSweep: options.openSweep === true,
+  openSweptAt: null,
 });
 
 /** What one recorded-PR pass reaches beside its world. */
@@ -85,9 +96,18 @@ export const recordOfPr = (pr: Pr): PrRecord => {
  * Asks nothing where the backend is unread, where a host back-off holds this
  * connector and account (`state.prNextIsBackoff` with `prNextAt` ahead, or the
  * issue gate's `backoffUntil`), where the index cannot be read or holds no
- * store yet, or where the plans cannot be read. Otherwise asks `prState` with
- * checks for at most {@link RECORDED_PR_ASK_CAP} numbers, highest first, each
- * not asked within the last {@link RECORDED_PR_REASK_MS}. A failed, null or
+ * store yet.
+ *
+ * Where `world.openSweep` is set, the store holds an OPEN row and the last
+ * sweep is at least {@link OPEN_SWEEP_MS} old, stamps the sweep and asks one
+ * open listing with no window. Each stored OPEN row a whole listing dropped is
+ * asked by `prState` without checks and held back for {@link OPEN_SWEEP_MS};
+ * only a `MERGED` or `CLOSED` answer writes a row, folded over the held row.
+ *
+ * Where the plans can be read, asks `prState` with checks for the recorded
+ * numbers the index lacks, highest first, each not asked within the last
+ * {@link RECORDED_PR_REASK_MS}. The dropped numbers and the recorded numbers
+ * share {@link RECORDED_PR_ASK_CAP}, dropped numbers first. A failed, null or
  * thrown answer writes no row. The answered rows are folded through
  * `writePrStore` as a `delta`, which keeps every held row and the store's
  * `complete` flag; a fence answering `false` writes nothing and changes no map.
@@ -114,14 +134,49 @@ export const refreshRecordedPrs = async (
   ) return 0;
   const held = await store.read(backend);
   if (!held.ok || held.value === null) return 0;
+  const stored = held.value;
+  let calls = 0;
+  let vanished: number[] = [];
+  if (
+    world.openSweep
+    && openSweepDue(world.openSweptAt, now)
+    && stored.rows.some((row) => row.state === 'OPEN')
+  ) {
+    // STAMPED BEFORE THE CALL, so a failed or thrown listing waits the hour too.
+    world.openSweptAt = now;
+    calls += 1;
+    try {
+      const listing = await ask(() => host.prListing({ state: 'open', limit: PR_LIMIT }));
+      vanished = vanishedOpenNumbers(stored, listing).filter((number) => (world.nextAt.get(number) ?? 0) <= now);
+    } catch {
+      // A thrown listing names nothing; the stamp above holds the next sweep back.
+    }
+  }
+  const vanishedDue = vanished.slice(0, RECORDED_PR_ASK_CAP);
   const named = await world.named();
-  if (named === null) return 0;
-  const indexed = new Set(held.value.rows.map((row) => row.number));
-  const due = [...new Set(named)]
+  const indexed = new Set(stored.rows.map((row) => row.number));
+  const due = named === null ? [] : [...new Set(named)]
     .filter((number) => !indexed.has(number) && (world.nextAt.get(number) ?? 0) <= now)
     .sort((a, b) => b - a)
-    .slice(0, RECORDED_PR_ASK_CAP);
+    .slice(0, RECORDED_PR_ASK_CAP - vanishedDue.length);
+  calls += vanishedDue.length + due.length;
   const rows: PrIndexRow[] = [];
+  for (const number of vanishedDue) {
+    world.nextAt.set(number, now + OPEN_SWEEP_MS);
+    try {
+      const answer = await ask(() => host.prState(number));
+      // ONLY A TERMINAL ANSWER IS WRITTEN. The index never says no: absence
+      // from the listing, an OPEN answer and no answer all leave the row OPEN.
+      if (
+        answer.ok && answer.value !== null && answer.value.number === number
+        && (answer.value.state === 'MERGED' || answer.value.state === 'CLOSED')
+      ) {
+        rows.push(storeRow(recordOfPr(answer.value), stored.rows.find((row) => row.number === number), now));
+      }
+    } catch {
+      // A thrown ask is an unanswered one: no row, and the hold above stands.
+    }
+  }
   for (const number of due) {
     world.nextAt.set(number, now + RECORDED_PR_REASK_MS);
     try {
@@ -133,9 +188,9 @@ export const refreshRecordedPrs = async (
       // A thrown ask is an unanswered one: no row, and the hold above stands.
     }
   }
-  if (rows.length === 0) return due.length;
-  if ((await pass.fenceFold?.()) === false) return due.length;
+  if (rows.length === 0) return calls;
+  if ((await pass.fenceFold?.()) === false) return calls;
   const folded = await writePrStore(backend, rows, 'delta', store, pass.holds);
   if (folded !== null) applyPrMaps(state, mapsOfRows(folded.rows));
-  return due.length;
+  return calls;
 };

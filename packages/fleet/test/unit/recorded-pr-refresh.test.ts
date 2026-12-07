@@ -5,9 +5,10 @@ import path from 'node:path';
 
 import { prIndexFile, readerLockFixture } from '@plot-pm/domain/adapters';
 import { answered, failed } from '@plot-pm/domain';
+import { OPEN_SWEEP_MS } from '@plot-pm/domain/rules/open-sweep';
 import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import type { Host } from '@plot-pm/domain/ports/host';
+import type { Host, PrListing, PrListingQuery } from '@plot-pm/domain/ports/host';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
@@ -153,6 +154,158 @@ describe('refreshRecordedPrs', () => {
     await refreshRecordedPrs(recordedPrWorld(async () => null), freshPrState(), passOf(hostOf(asked)));
     await refreshRecordedPrs(recordedPrWorld(async () => [77]), freshPrState(), passOf(hostOf(asked), { backend: '' }));
     expect(asked).toEqual([]);
+  });
+});
+
+describe('the open sweep', () => {
+  type Answer = 'MERGED' | 'CLOSED' | 'OPEN' | 'null' | 'failed' | 'thrown';
+  /** A host whose open listing holds `open` and whose `prState` answers each number per `answers`, MERGED by default. */
+  const sweepHost = (
+    log: { listings: PrListingQuery[]; asked: Array<[number, boolean]> },
+    open: number[],
+    answers: Record<number, Answer> = {},
+    listing: Partial<PrListing> | 'thrown' = {},
+  ): Host => ({
+    backend: async () => answered('bitbucket'),
+    prListing: async (query: PrListingQuery): Promise<PrListing> => {
+      log.listings.push(query);
+      if (listing === 'thrown') throw new Error('listing threw');
+      return { answer: 'answered', rows: open.map((number) => ({ number, state: 'OPEN' })), complete: { open: 'whole' }, refusal: null, ...listing };
+    },
+    prState: async (ref: string | number, o?: { withChecks?: boolean }) => {
+      const number = Number(ref);
+      log.asked.push([number, o?.withChecks === true]);
+      const word = answers[number] ?? 'MERGED';
+      if (word === 'thrown') throw new Error('prState threw');
+      if (word === 'failed') return failed();
+      if (word === 'null') return answered(null);
+      const pr = prOf(number);
+      return answered({
+        ...pr, head: number === 7 ? 'feature/held' : pr.head, state: word,
+        mergedAt: word === 'MERGED' ? '2026-12-04T09:00:00Z' : null,
+      });
+    },
+  }) as unknown as Host;
+  const logOf = () => ({ listings: [] as PrListingQuery[], asked: [] as Array<[number, boolean]> });
+  const sweepWorld = (named: () => Promise<readonly number[] | null> = async () => []) => recordedPrWorld(named, { openSweep: true });
+  const seed = async (rows: PrIndexRow[]): Promise<void> => { await writePrStore('bitbucket', rows, 'whole', store); };
+  const openRow = (number: number): PrIndexRow => ({ ...HELD, number, head: `feature/n${number}`, url: `https://example.test/pr/${number}` });
+  const bytesOf = async (): Promise<Buffer> => {
+    const file = await store.location('bitbucket');
+    return fs.readFileSync(file.ok ? file.value : '');
+  };
+
+  it('asks a stored OPEN row the open listing dropped by number, and a MERGED answer replaces it, keeping every other row and complete', async () => {
+    await seed([HELD, openRow(8)]);
+    const log = logOf();
+    const state = freshPrState();
+    expect(await refreshRecordedPrs(sweepWorld(), state, passOf(sweepHost(log, [8])))).toBe(2);
+    expect(log.listings).toEqual([{ state: 'open', limit: 1000 }]);
+    expect(log.asked).toEqual([[7, false]]);
+    const held = await store.read('bitbucket');
+    expect(held.ok && held.value?.complete).toBe(true);
+    expect(held.ok && held.value?.rows.map((r) => [r.number, r.state])).toEqual([[7, 'MERGED'], [8, 'OPEN']]);
+    expect(state.prsByNumber?.get(7)?.state).toBe('MERGED');
+    expect(state.prs?.get('feature/held')).toBeUndefined();
+    expect(state.prs?.get('feature/n8')?.number).toBe(8);
+  });
+
+  it('folds a CLOSED answer the same way', async () => {
+    const log = logOf();
+    const state = freshPrState();
+    await refreshRecordedPrs(sweepWorld(), state, passOf(sweepHost(log, [], { 7: 'CLOSED' })));
+    const held = await store.read('bitbucket');
+    expect(held.ok && held.value?.rows.map((r) => [r.number, r.state])).toEqual([[7, 'CLOSED']]);
+    expect(held.ok && held.value?.complete).toBe(true);
+    expect(state.prsByNumber?.get(7)?.state).toBe('CLOSED');
+  });
+
+  it.each(['OPEN', 'null', 'failed', 'thrown'] as const)('writes nothing for an %s answer, and the row stays OPEN', async (word) => {
+    const bytes = await bytesOf();
+    const log = logOf();
+    const state = freshPrState();
+    await refreshRecordedPrs(sweepWorld(), state, passOf(sweepHost(log, [], { 7: word })));
+    expect(log.asked).toEqual([[7, false]]);
+    expect((await bytesOf()).equals(bytes)).toBe(true);
+    expect(state.prsByNumber).toBeNull();
+  });
+
+  it('asks no open listing on a second pass within the hour, and asks again at the hour', async () => {
+    const log = logOf();
+    const world = sweepWorld();
+    await refreshRecordedPrs(world, freshPrState(), passOf(sweepHost(log, [7])));
+    await refreshRecordedPrs(world, freshPrState(), passOf(sweepHost(log, [7]), { now: T0 + OPEN_SWEEP_MS - 1 }));
+    expect(log.listings).toHaveLength(1);
+    await refreshRecordedPrs(world, freshPrState(), passOf(sweepHost(log, [7]), { now: T0 + OPEN_SWEEP_MS }));
+    expect(log.listings).toHaveLength(2);
+  });
+
+  it.each([
+    ['failed', { answer: 'failed', rows: [], refusal: { said: 'boom' } } as Partial<PrListing>],
+    ['thrown', 'thrown' as const],
+  ])('asks no number after a %s listing and waits the hour', async (_word, listing) => {
+    const log = logOf();
+    const world = sweepWorld();
+    await refreshRecordedPrs(world, freshPrState(), passOf(sweepHost(log, [], {}, listing)));
+    expect(log.asked).toEqual([]);
+    await refreshRecordedPrs(world, freshPrState(), passOf(sweepHost(log, []), { now: T0 + OPEN_SWEEP_MS - 1 }));
+    expect(log.listings).toHaveLength(1);
+    expect(log.asked).toEqual([]);
+  });
+
+  it('sweeps where named() answers null', async () => {
+    const log = logOf();
+    await refreshRecordedPrs(sweepWorld(async () => null), freshPrState(), passOf(sweepHost(log, [])));
+    expect(log.asked).toEqual([[7, false]]);
+    const held = await store.read('bitbucket');
+    expect(held.ok && held.value?.rows[0]?.state).toBe('MERGED');
+  });
+
+  it('asks dropped numbers before recorded numbers under the shared cap of 5', async () => {
+    await seed([20, 21, 22, 23, 24, 25].map(openRow));
+    const log = logOf();
+    const world = sweepWorld(async () => [90, 91]);
+    expect(await refreshRecordedPrs(world, freshPrState(), passOf(sweepHost(log, [20, 21, 22]), {}))).toBe(1 + RECORDED_PR_ASK_CAP);
+    expect(log.asked).toEqual([[25, false], [24, false], [23, false], [91, true], [90, true]]);
+    log.asked.length = 0;
+    await seed([20, 21, 22, 23, 24, 25, 26, 27, 28, 29].map(openRow));
+    const capped = sweepWorld(async () => [90]);
+    await refreshRecordedPrs(capped, freshPrState(), passOf(sweepHost(log, [])));
+    expect(log.asked).toEqual([[29, false], [28, false], [27, false], [26, false], [25, false]]);
+  });
+
+  it('holds an asked dropped number back for the sweep interval', async () => {
+    const log = logOf();
+    const world = sweepWorld();
+    const host = sweepHost(log, [], { 7: 'OPEN' });
+    await refreshRecordedPrs(world, freshPrState(), passOf(host));
+    world.openSweptAt = null;
+    await refreshRecordedPrs(world, freshPrState(), passOf(host, { now: T0 + OPEN_SWEEP_MS - 1 }));
+    expect(log.asked).toEqual([[7, false]]);
+  });
+
+  it('asks nothing while a back-off holds this connector and account', async () => {
+    const log = logOf();
+    const backoff: PrState = { ...freshPrState(), prNextAt: T0 + 60_000, prNextIsBackoff: true };
+    await refreshRecordedPrs(sweepWorld(), backoff, passOf(sweepHost(log, [])));
+    const gated = { ...freshPrState(), prAccount: 'acme' };
+    const issueGate = { connector: 'bitbucket', account: 'acme', requests: 1, nextAt: T0, backoffUntil: T0 + 60_000 };
+    await refreshRecordedPrs(sweepWorld(), gated, passOf(sweepHost(log, []), { issueGate }));
+    expect(log).toEqual({ listings: [], asked: [] });
+  });
+
+  it('writes nothing and changes no map where the fence answers false', async () => {
+    const bytes = await bytesOf();
+    const state = freshPrState();
+    await refreshRecordedPrs(sweepWorld(), state, passOf(sweepHost(logOf(), []), { fenceFold: async () => false }));
+    expect((await bytesOf()).equals(bytes)).toBe(true);
+    expect(state.prsByNumber).toBeNull();
+  });
+
+  it('does not sweep a world built without the sweep', async () => {
+    const log = logOf();
+    await refreshRecordedPrs(recordedPrWorld(async () => []), freshPrState(), passOf(sweepHost(log, [])));
+    expect(log).toEqual({ listings: [], asked: [] });
   });
 });
 
