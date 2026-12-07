@@ -125,6 +125,22 @@ export interface EndingActionReadings {
    * holding a slice must not be assumed clear of one.
    */
   readonly freeWait: boolean | 'unanswerable';
+  /**
+   * Whether a dirty path of the desk changed after its ending was written:
+   * `true` where any path `Trees.dirtyPaths` lists has a modification time
+   * later than the ending file's, `false` where none has.
+   *
+   * A deleted path reads through its nearest existing parent directory. The
+   * reading is `'unanswerable'` where the ending file's time or a path's time
+   * could not be read for a reason other than a missing path.
+   *
+   * Read by the after-prompt `holding-work` row and the
+   * `bound`/`unreadable`/`quiet` row, each before
+   * {@link EndingActionReadings.priorFreshSessions}: `true` answers `leave`,
+   * because the change belongs to someone who worked on the desk after its
+   * worker ended. `'unanswerable'` takes the same arm as `true`.
+   */
+  readonly editedAfterEnding: boolean | 'unanswerable';
 }
 
 /** Whether an open PR carries a branch, or `'unanswerable'` where the host could not be asked. */
@@ -347,11 +363,20 @@ const takeUpRefused = (refusedAssignment: string, branch: string): boolean =>
  * ask, so once the person removes the marker the row answers from the
  * desk's readings again, and a later second ending still reaches a person.
  *
+ * **AN EDIT AFTER THE ENDING STAYS WITH ITS AUTHOR.** An after-prompt
+ * `holding-work` desk past its take-up and merged-and-clean arms, and a
+ * `bound`/`unreadable`/`quiet` desk past its free-wait, merged and marker
+ * arms, answer `leave` where {@link EndingActionReadings.editedAfterEnding}
+ * is `true` or `'unanswerable'`, before the fresh-session count is read. A
+ * fresh session there would commit or discard a change made after the
+ * worker ended. `leave` writes no marker.
+ *
  * **ABSENT IS NOT FALSE.** A missing or unreadable ending answers `leave`;
  * `commitBeyondClaim: 'unanswerable'` takes the same arm as `'yes'`,
  * `prOpen: 'unanswerable'` the same arm as `true`, `dirtyTree:
- * 'unanswerable'` the same arm as `'yes'`, and `prMerged: 'unanswerable'` the
- * same arm as `'not-merged'`, for the same reason `priorFreshSessions` reads
+ * 'unanswerable'` the same arm as `'yes'`, `editedAfterEnding: 'unanswerable'`
+ * the same arm as `true`, and `prMerged: 'unanswerable'` the same arm as
+ * `'not-merged'`, for the same reason `priorFreshSessions` reads
  * `0` rather than refusing — a failed read must never point toward the
  * destructive or escalating action.
  *
@@ -397,6 +422,7 @@ const endingTableAnswer = (readings: EndingActionReadings): EndingActionVerdict 
       // merge did not carry is stranded work only a person can judge.
       return readings.unpushedCommits === 'none' ? 'leave' : 'needs-a-person';
     }
+    if (readings.editedAfterEnding !== false) return 'leave';
     return readings.priorFreshSessions > 0 ? 'needs-a-person' : 'start-fresh';
   }
   if (readings.ending !== null && FRESH_SESSION_ENDINGS.has(readings.ending)) {
@@ -406,6 +432,7 @@ const endingTableAnswer = (readings: EndingActionReadings): EndingActionVerdict 
     if (readings.freeWait !== false) return 'leave';
     if (readings.prMerged === 'merged') return 'leave';
     if (readings.blockedMarker) return 'leave';
+    if (readings.editedAfterEnding !== false) return 'leave';
     if (!boundBranchHoldsWork(readings)) return 'release-claim';
     return readings.priorFreshSessions > 0 ? 'needs-a-person' : 'start-fresh';
   }

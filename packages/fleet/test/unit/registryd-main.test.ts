@@ -3204,6 +3204,7 @@ describe('startFreshAgents', () => {
       record: { asked: async () => ({ ok: true as const, value: false }) },
       prMerged: async () => 'not-merged' as const,
       editHeld: async () => false,
+      pathChangedAt: async () => 'no-time' as const,
     },
     budget: 2,
     ports: {

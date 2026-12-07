@@ -233,6 +233,7 @@ import {
   nothingDoneLines,
   type FreshAgentPorts,
   type FreshAgentAskReads,
+  type PathChangedAt,
   type FreshAgentApplied,
   type NothingDoneApplied,
   TICK_INTERVAL_MS,
@@ -2580,6 +2581,38 @@ export const startFreshSession = async (
 };
 
 /**
+ * When one dirty path of a desk last changed, in epoch milliseconds.
+ *
+ * Takes one entry `Trees.dirtyPaths` listed: a rename reads its new path,
+ * and a quoted path is unquoted. A missing path reads through its nearest
+ * existing parent directory, whose time moves when the path is removed.
+ * The desk root's own time is never read, because the loop writes its
+ * records there after the ending.
+ *
+ * @param worktree - the desk.
+ * @param entry - one dirty path, relative to the desk.
+ * @returns the time; `'no-time'` where the nearest existing parent is the
+ *   desk root; `'unreadable'` where a stat failed for a reason other than a
+ *   missing path.
+ */
+export const pathChangedAt = async (worktree: string, entry: string): Promise<PathChangedAt> => {
+  const arrow = entry.indexOf(' -> ');
+  let path = arrow >= 0 ? entry.slice(arrow + 4) : entry;
+  if (path.length >= 2 && path.startsWith('"') && path.endsWith('"')) path = path.slice(1, -1);
+  path = path.replace(/\/+$/, '');
+  while (path !== '' && path !== '.' && path !== '/') {
+    try {
+      return (await stat(join(worktree, path))).mtimeMs;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return 'unreadable';
+    }
+    path = dirname(path);
+  }
+  return 'no-time';
+};
+
+/**
  * The desk reads {@link startFreshAgents} takes in production.
  *
  * `asks.asked` is memoized for the lifetime of this call — one call per
@@ -2696,6 +2729,7 @@ export const freshAgentDeskReads = (
         );
         return commits === 'unknown' ? 'unanswerable' : commits.length > 0 ? 'some' : 'none';
       },
+      pathChangedAt: (worktree, path) => pathChangedAt(worktree, path),
       // The index rows are read only where an amendment record names a PR, once per call.
       editHeld: async (branch) => {
         const reading = await editHolds(branch);
