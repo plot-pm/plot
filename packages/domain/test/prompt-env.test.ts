@@ -41,6 +41,18 @@ describe('promptEnvOf', () => {
     });
   });
 
+  it('names an amendment under PLOT_AMENDMENT_HEADING and leaves PLOT_CONTINUATION_HEADING empty', () => {
+    const env = promptEnvOf({ branch: 'b', worktree: '/w', continuationHeading: '', amendmentHeading: '## Amendment 0123456789ab', agentSettings: '' });
+    expect(env.PLOT_AMENDMENT_HEADING).toBe('## Amendment 0123456789ab');
+    expect(env.PLOT_CONTINUATION_HEADING).toBe('');
+  });
+
+  it('names a continuation under PLOT_CONTINUATION_HEADING and leaves PLOT_AMENDMENT_HEADING empty', () => {
+    const env = promptEnvOf({ branch: 'b', worktree: '/w', continuationHeading: '## Continuation answer 0123456789ab', amendmentHeading: '', agentSettings: '' });
+    expect(env.PLOT_CONTINUATION_HEADING).toBe('## Continuation answer 0123456789ab');
+    expect(env.PLOT_AMENDMENT_HEADING).toBe('');
+  });
+
   it('never names PLOT_MODEL, PLOT_CAPABILITIES, PLOT_HARNESS or PLOT_EFFORT', () => {
     const keys = Object.keys(promptEnvOf({ branch: 'b', worktree: '/w', session: { flag: '--session-id', id: '' }, agentSettings: '' }));
     for (const key of ['PLOT_MODEL', 'PLOT_CAPABILITIES', 'PLOT_HARNESS', 'PLOT_EFFORT']) expect(keys).not.toContain(key);

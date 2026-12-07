@@ -886,6 +886,31 @@ const consumeContinuation = async (resume: { readonly continuation: boolean } | 
 const continuationHeading = (text: string): string =>
   `## Continuation answer ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
 
+/** The first line that marks a continuation text as a person's amendment for a slice in review. */
+const AMENDMENT_MARKER = '<!-- plot:amendment -->';
+
+/**
+ * The heading and entry body of a continuation text that a person wrote as an
+ * amendment, or `null` for any other text.
+ *
+ * A text is an amendment where its first line is exactly
+ * `<!-- plot:amendment -->`. The heading's key is the first 12 hex digits of
+ * the SHA-256 of the whole text, marker line included, the derivation
+ * {@link continuationHeading} uses.
+ *
+ * @param text - the continuation file's text.
+ * @returns `## Amendment <key>` and the text without its marker line, or `null`
+ *   where the first line is not the marker.
+ */
+const amendmentOf = (text: string): { readonly heading: string; readonly body: string } | null => {
+  const [first, ...rest] = text.split('\n');
+  if (first !== AMENDMENT_MARKER) return null;
+  return {
+    heading: `## Amendment ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`,
+    body: rest.join('\n'),
+  };
+};
+
 /**
  * Whether `worktree`'s `PLOT-CORRECTION.md` already carries the entry for this
  * exact answer.
@@ -1859,6 +1884,8 @@ const runPrompt = async (
   // THE SETTINGS FILE, OR THE VARIABLE UNSET: an inherited value must not
   // reach a prompt this loop resolved no settings file for.
   const settings = deps.agentSettings ?? '';
+  // AN AMENDMENT RIDES THE CONTINUATION CARRIER under its own heading.
+  const amendment = resume !== null && resume.continuation ? amendmentOf(resume.text) : null;
   const env: Record<string, string> = {
     ...promptEnvOf({
       branch: manifest.branch,
@@ -1867,7 +1894,8 @@ const runPrompt = async (
       correctionFile: join(worktree, 'PLOT-CORRECTION.md'),
       // THE ANSWER NAMES ITS OWN ENTRY: `PLOT-CORRECTION.md` only grows, so the
       // prompt names the heading a person's answer sits under; empty otherwise.
-      continuationHeading: resume !== null && resume.continuation ? continuationHeading(resume.text) : '',
+      continuationHeading: resume !== null && resume.continuation && amendment === null ? continuationHeading(resume.text) : '',
+      amendmentHeading: amendment === null ? '' : amendment.heading,
       scriptDir: deps.scriptDir ?? '',
       agentSettings: settings,
     }),
@@ -1953,9 +1981,10 @@ const runPrompt = async (
   // (#1382, #1383): the per-answer heading skips that repeat and appends every
   // different answer in the same slice.
   if (resume !== null && resume.continuation) {
-    const heading = env.PLOT_CONTINUATION_HEADING;
+    const heading = amendment === null ? continuationHeading(resume.text) : amendment.heading;
+    const body = amendment === null ? resume.text : amendment.body;
     if (!(await correctionHasContinuation(worktree, heading))) {
-      await deps.ports.desk.appendCorrection(worktree, `${heading}\n\n${resume.text}`);
+      await deps.ports.desk.appendCorrection(worktree, `${heading}\n\n${body}`);
     }
   }
   const unset = settings === '' ? ['-u', 'PLOT_REPO_ROOT', '-u', 'PLOT_AGENT_SETTINGS'] : ['-u', 'PLOT_REPO_ROOT'];

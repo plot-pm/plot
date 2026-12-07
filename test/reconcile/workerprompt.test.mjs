@@ -86,12 +86,14 @@ test('template: carries the invocation and no session decision of its own', () =
 // person's answer sits below every earlier finding. Measured 2026-11-15: an
 // agent read the first 40 lines, found only an old restart entry and stayed
 // blocked. The prompt names the answer's heading only when the loop passes one.
-const promptText = (file, heading) => {
+const promptText = (file, heading, amendment) => {
   const fake = path.join(tmp, 'fake-harness');
   fs.writeFileSync(fake, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@"\n', { mode: 0o755 });
   const env = { ...process.env, PLOT_HARNESS: fake, PLOT_BRANCH: 'feature/x', PLOT_SESSION_ID: '' };
   delete env.PLOT_CONTINUATION_HEADING;
+  delete env.PLOT_AMENDMENT_HEADING;
   if (heading !== undefined) env.PLOT_CONTINUATION_HEADING = heading;
+  if (amendment !== undefined) env.PLOT_AMENDMENT_HEADING = amendment;
   return execFileSync('/bin/bash', [file], { env, encoding: 'utf8' });
 };
 
@@ -105,6 +107,18 @@ for (const [name, file] of [['template', template], ['this repository\'s install
     for (const unanswered of [promptText(file, ''), promptText(file, undefined)]) {
       assert.match(unanswered, /the last entry is the newest/);
       assert.ok(!unanswered.includes('The entry under the heading'), 'no heading sentence without a continuation');
+    }
+  });
+
+  test(`${name}: names the amendment's heading only when the loop passes one`, () => {
+    const heading = '## Amendment 0123456789ab';
+    const amended = promptText(file, '', heading);
+    assert.ok(amended.includes(`The entry under the heading "${heading}" is a person’s instruction for the open pull request, and it supersedes every earlier entry: act on it and push to this branch.`));
+    assert.ok(!amended.includes('PLOT-BLOCKED.md question'), 'an amendment carries no continuation sentence');
+    const answered = promptText(file, '## Continuation answer 0123456789ab', '');
+    assert.ok(!answered.includes("a person’s instruction for the open pull request"), 'a continuation carries no amendment sentence');
+    for (const neither of [promptText(file, '', ''), promptText(file, undefined, undefined)]) {
+      assert.ok(!neither.includes('The entry under the heading'), 'a run with neither heading carries neither sentence');
     }
   });
 }
