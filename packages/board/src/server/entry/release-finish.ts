@@ -341,7 +341,13 @@ const finishTail = async (
   const wtRoot = deskRoot({ configured: worktreeCfg.ok ? worktreeCfg.value.trim() : '', repoRoot: ctx.repoRoot });
   const bookbr = `plot/release-${tag}`;
   const tmpwt = path.join(wtRoot, `.plot-release-finish-${tag}.${process.pid}`);
-  const added = await cutBooking(ctx, tmpwt, bookbr, mainBranch, 'add');
+  let added: { ok: boolean };
+  try {
+    added = await cutBooking(ctx, tmpwt, bookbr, mainBranch, 'add');
+  } catch (err) {
+    if (err instanceof Refused) return refusedWith(label, warn, 'booking-unprepared', err.message);
+    throw err;
+  }
   if (!added.ok) {
     return refusedWith(label, warn, 'booking-unprepared', `could not prepare a booking worktree at ${tmpwt}; the finish writes nothing.`);
   }
