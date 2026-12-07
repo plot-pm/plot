@@ -10,10 +10,6 @@ import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSy
 import path from 'node:path';
 
 import type { PinnedTips, Processes, Refs, Scripts, Trees } from '@plot-pm/domain';
-import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
-import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
-import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { shellContext } from '@plot-pm/domain/adapters/scripts';
 import { bookingLeftovers, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
 import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
@@ -313,6 +309,10 @@ export const clearStaleBooking = async (
   if (holder === undefined) return null;
 
   const ownPath = asListed(tmpwt);
+  // The adapters load here and not at the top: a module that imports this
+  // file and never books, such as the state gate's test, loads none of them.
+  const { shellContext } = await import('@plot-pm/domain/adapters/scripts');
+  const { processesShell } = await import('@plot-pm/domain/adapters/processes/processes-shell');
   const processes = ctx.processes ?? processesShell(shellContext(ctx.repoRoot));
   const leftovers = bookingLeftovers(ownPath, bookbr, listed.value);
   const answers = new Map<number, boolean | null>();
@@ -326,9 +326,11 @@ export const clearStaleBooking = async (
   const stale = staleBookingTree({ ownPath, bookbr, trees: listed.value, alive: (pid) => answers.get(pid) ?? null });
   if (stale === null) return kept;
 
+  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
   const refs = ctx.refs ?? refsGit(shellContext(ctx.repoRoot));
   const tip = await refs.resolve(`refs/heads/${bookbr}`);
   if (!tip.ok) return kept;
+  const { pinnedTipsFile } = await import('@plot-pm/domain/adapters/pinned-tips/pinned-tips-file');
   const pinnedTips = ctx.pinnedTips ?? pinnedTipsFile({ cwd: ctx.repoRoot });
   const pinned = await pinnedTips.pin(bookbr, tip.value);
   if (!pinned.ok) return kept;
