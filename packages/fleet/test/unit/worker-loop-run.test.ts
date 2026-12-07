@@ -2336,6 +2336,65 @@ describe('readContinuation — #1383', () => {
 const continuationEntry = (text: string): string =>
   `## Continuation answer ${createHash('sha256').update(text).digest('hex').slice(0, 12)}\n\n${text}`;
 
+const AMENDMENT = '<!-- plot:amendment -->\nrename the flag to --dry-run';
+
+/** The heading the command runner gives one amendment: the key hashes the whole text, marker line included. */
+const amendmentHeading = (text: string): string => `## Amendment ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
+
+describe('runWorkerLoop on the command runner — an amendment names its own heading', () => {
+  it('appends a marked continuation under ## Amendment <key> once, without the marker line, and removes the file after the run starts', async () => {
+    const r = rig(
+      { ...ASSIGNED, resumeId: 'h-1' },
+      [{ status: 1 }, { status: 1 }, {}],
+      { config: { ...rigConfig(), maxStartRetries: 1 } },
+    );
+    const baseDesk = r.ports.desk;
+    Object.assign(r.ports, {
+      trees: treesFixture({ quiet: { [r.wt]: 5000 }, commits: { [r.wt]: 'no' }, branches: { [r.wt]: BRANCH } }),
+      desk: {
+        ...baseDesk,
+        appendCorrection: async (worktree: string, correction: string) => {
+          fs.appendFileSync(path.join(worktree, 'PLOT-CORRECTION.md'), `${correction}\n`);
+          return baseDesk.appendCorrection(worktree, correction);
+        },
+      },
+    });
+    r.deps = { ...r.deps, idle: { ...r.deps.idle, transcript: transcriptFixture({ spoken: [`${r.wt}\th-1`] }) } };
+    const file = path.join(r.wt, '.plot-worker.continue.md');
+    fs.writeFileSync(file, AMENDMENT);
+    const heading = amendmentHeading(AMENDMENT);
+
+    expect(await runWorkerLoop(r.deps)).toBe(1);
+    expect(r.deskCalls.appendedCorrections).toEqual([{ worktree: r.wt, correction: `${heading}\n\nrename the flag to --dry-run` }]);
+    expect(r.runs[0].env).toMatchObject({ PLOT_AMENDMENT_HEADING: heading, PLOT_CONTINUATION_HEADING: '' });
+    expect(fs.existsSync(file)).toBe(true);
+
+    r.write({ ...r.read(), attempts: 0 });
+    r.runs.length = 0;
+
+    await runWorkerLoop(r.deps);
+
+    expect(r.deskCalls.appendedCorrections).toHaveLength(1);
+    const correction = fs.readFileSync(path.join(r.wt, 'PLOT-CORRECTION.md'), 'utf8');
+    expect(correction.split('\n').filter((l) => l === heading)).toHaveLength(1);
+    expect(correction).not.toContain('<!-- plot:amendment -->');
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('names no amendment heading for an unmarked continuation', async () => {
+    const r = rig({ ...ASSIGNED, resumeId: 'h-1' }, [{}]);
+    Object.assign(r.ports, {
+      trees: treesFixture({ quiet: { [r.wt]: 5000 }, commits: { [r.wt]: 'no' }, branches: { [r.wt]: BRANCH } }),
+    });
+    r.deps = { ...r.deps, idle: { ...r.deps.idle, transcript: transcriptFixture({ spoken: [`${r.wt}\th-1`] }) } };
+    fs.writeFileSync(path.join(r.wt, '.plot-worker.continue.md'), 'use fetch');
+
+    await runWorkerLoop(r.deps);
+
+    expect(r.runs[0].env).toMatchObject({ PLOT_AMENDMENT_HEADING: '', PLOT_CONTINUATION_HEADING: continuationEntry('use fetch').split('\n')[0] });
+  });
+});
+
 describe('runWorkerLoop on the command runner — a continuation resumes the blocked session', () => {
   it('appends the file’s text to PLOT-CORRECTION.md before the command starts, resumes the session, and removes the file after', async () => {
     const atStart: { corrections: unknown[]; endings: number; file: boolean }[] = [];

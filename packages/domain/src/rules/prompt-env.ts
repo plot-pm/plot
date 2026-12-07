@@ -25,6 +25,8 @@ export interface PromptEnvReadings {
   readonly correctionFile?: string;
   /** The heading of the answer the prompt resumes with; omitted, the result carries no `PLOT_CONTINUATION_HEADING`. */
   readonly continuationHeading?: string;
+  /** The heading of the person's amendment the prompt resumes with; omitted, the result carries no `PLOT_AMENDMENT_HEADING`. */
+  readonly amendmentHeading?: string;
   /** Plot's script directory; `''` or omitted, the result carries no `PLOT_SCRIPT_DIR`. */
   readonly scriptDir?: string;
   /** The `Agent settings` file the loop resolved; `''` for none, and the result then carries no `PLOT_AGENT_SETTINGS`. */
@@ -49,6 +51,7 @@ export const promptEnvOf = (readings: PromptEnvReadings): Readonly<Record<string
     : { PLOT_SESSION_FLAG: readings.session.flag, PLOT_SESSION_ID: readings.session.id }),
   ...(readings.correctionFile === undefined ? {} : { PLOT_CORRECTION_FILE: readings.correctionFile }),
   ...(readings.continuationHeading === undefined ? {} : { PLOT_CONTINUATION_HEADING: readings.continuationHeading }),
+  ...(readings.amendmentHeading === undefined ? {} : { PLOT_AMENDMENT_HEADING: readings.amendmentHeading }),
   ...(readings.scriptDir ? { PLOT_SCRIPT_DIR: readings.scriptDir } : {}),
   ...backgroundGateEnv(),
   ...spawnContractEnv(),
