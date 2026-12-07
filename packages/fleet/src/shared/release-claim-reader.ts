@@ -10,7 +10,8 @@ import {
   type ClaimReleasePrReading,
   type PortResult,
 } from '@plot-pm/domain';
-import { agentsFs, processesFiles, refsGit, hostShell, claimReleaseShell } from '@plot-pm/domain/adapters';
+import { agentsFs, processesFiles, refsGit, hostShell, claimReleaseShell, prIndexFile } from '@plot-pm/domain/adapters';
+import { indexedPrNumbers, type IndexedPrNumbers } from '@plot-pm/domain/rules/known-pr';
 
 /**
  * The host-call counter a reading adds to — the same shape
@@ -104,6 +105,24 @@ const prReading = async (
 };
 
 /**
+ * The PR numbers the PR index holds for `branch`, read from the file and never
+ * from the host.
+ *
+ * @returns the open and merged row numbers, or null where the backend or the
+ *   index cannot be read.
+ */
+const indexedReading = async (
+  branch: string,
+  context: { repoRoot: string; scriptDir: string },
+): Promise<IndexedPrNumbers | null> => {
+  const backend = await hostShell(context).backend();
+  if (!backend.ok) return null;
+  const store = await prIndexFile({ cwd: context.repoRoot }).read(backend.value);
+  if (!store.ok || store.value === null) return null;
+  return indexedPrNumbers(store.value.rows, branch);
+};
+
+/**
  * Gathers the readings `releaseClaim` needs, decides, and — on a decision
  * with a claim to release — runs the script. ONE FUNCTION so the route and
  * the CLI share one decision rather than two copies of it.
@@ -112,7 +131,8 @@ const prReading = async (
  *   tally where the caller does not track one (the board's own callers).
  * @param localEvidence - `'claim-only'` where the caller read the branch as
  *   holding no commit beyond its claim; it licenses a release only where the
- *   host did not say the PR is open or merged.
+ *   host did not say the PR is open or merged, and the PR index records no
+ *   open or merged PR for the branch.
  * @returns the outcome, never throwing: a gathering failure refuses exactly
  *   as `releaseClaim` itself refuses an `unknown` PR reading.
  */
@@ -123,13 +143,14 @@ export async function gatherReadingsAndRelease(
   localEvidence: 'claim-only' | 'unknown' = 'unknown',
 ): Promise<{ status: number; result: ReleaseClaimResult }> {
   const refs = refsGit(context);
-  const [branches, holders, pr] = await Promise.all([
+  const [branches, holders, pr, indexed] = await Promise.all([
     refs.listBranches(true),
     liveHolders(branch, context),
     prReading(branch, context, tally),
+    localEvidence === 'claim-only' ? indexedReading(branch, context) : Promise.resolve(null),
   ]);
   const claimed = (isAnswered(branches) && branches.value.includes(branch)) || holders.length > 0;
-  const readings: ClaimReleaseReadings = { branch, claimed, holders, pr, localEvidence };
+  const readings: ClaimReleaseReadings = { branch, claimed, holders, pr, localEvidence, indexed };
   const outcome = releaseClaim(readings);
 
   if (refused(outcome)) {

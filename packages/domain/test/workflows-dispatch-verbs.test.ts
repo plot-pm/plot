@@ -464,6 +464,88 @@ describe('--release: two refusals, not the script\'s six', () => {
     }
   });
 
+  const indexSentence = (n: number, state: string) =>
+    `plot-dispatch: the PR index records feature/x's pull request #${n} as ${state}, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.`;
+
+  it('refuses an unanswered host on claim-only evidence where the PR index records an OPEN PR', () => {
+    const out = releaseClaim(
+      readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: 12, merged: null } }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) {
+      expect(out.reason).toBe('pr-open');
+      expect(out.detail).toBe(indexSentence(12, 'OPEN'));
+    }
+  });
+
+  it('refuses an unanswered host on claim-only evidence where the PR index records a MERGED PR', () => {
+    const out = releaseClaim(
+      readings({ pr: unaskable(), localEvidence: 'claim-only', indexed: { open: null, merged: 9 } }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) {
+      expect(out.reason).toBe('pr-open');
+      expect(out.detail).toBe(indexSentence(9, 'MERGED'));
+    }
+  });
+
+  it('names the OPEN row where the PR index records both an OPEN and a MERGED PR', () => {
+    const out = releaseClaim(
+      readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: 12, merged: 9 } }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) expect(out.detail).toBe(indexSentence(12, 'OPEN'));
+  });
+
+  it('refuses a mergedUnread reading on claim-only evidence where the PR index records an OPEN PR', () => {
+    const out = releaseClaim(
+      readings({
+        pr: answered({ open: false, merged: false, number: 7, state: 'CLOSED', mergedUnread: true }),
+        localEvidence: 'claim-only',
+        indexed: { open: 12, merged: null },
+      }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) {
+      expect(out.reason).toBe('pr-open');
+      expect(out.detail).toBe(indexSentence(12, 'OPEN'));
+    }
+  });
+
+  it('releases on claim-only evidence where the PR index could not be read', () => {
+    const out = releaseClaim(readings({ pr: failed(), localEvidence: 'claim-only', indexed: null }));
+    expect(decided(out)).toBe(true);
+    if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true, viaLocalEvidence: true });
+  });
+
+  it('releases on claim-only evidence where the PR index holds no open or merged row', () => {
+    const out = releaseClaim(
+      readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: null, merged: null } }),
+    );
+    expect(decided(out)).toBe(true);
+    if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true, viaLocalEvidence: true });
+  });
+
+  it('lets an answered host reading decide, whatever the PR index records', () => {
+    const out = releaseClaim(
+      readings({
+        pr: answered({ open: false, merged: false, number: 7, state: 'CLOSED' }),
+        localEvidence: 'claim-only',
+        indexed: { open: 12, merged: 9 },
+      }),
+    );
+    expect(decided(out)).toBe(true);
+    if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true });
+  });
+
+  it('refuses an unanswered host with unknown evidence by the host sentence, not the index one', () => {
+    const out = releaseClaim(
+      readings({ pr: failed(), localEvidence: 'unknown', indexed: { open: 12, merged: null } }),
+    );
+    expect(refused(out)).toBe(true);
+    if (refused(out)) expect(out.detail).toContain('could not ask the host');
+  });
+
   it('refuses a live holder even with claim-only evidence', () => {
     const out = releaseClaim(readings({ pr: failed(), holders: ['s1'], localEvidence: 'claim-only' }));
     expect(refused(out)).toBe(true);

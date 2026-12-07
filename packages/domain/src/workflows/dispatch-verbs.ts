@@ -484,6 +484,13 @@ export interface ClaimReleaseReadings {
    * other value, and an absent field, license nothing.
    */
   localEvidence?: 'claim-only' | 'unknown';
+  /**
+   * The PR numbers the PR index holds for the branch: a non-draft `OPEN` row
+   * and a non-draft `MERGED` row whose head is the branch. `null` where the
+   * index could not be read; a null field where it holds no such row. Read
+   * only where `localEvidence` is `'claim-only'` and the host gave no answer.
+   */
+  indexed?: { open: number | null; merged: number | null } | null;
 }
 
 /** What releasing decided. */
@@ -530,8 +537,14 @@ export interface ClaimReleaseDetail {
  * nothing but the claim. A reading that names an open or merged PR is never
  * overridden by local evidence.
  *
+ * Where claim-only evidence would license that release, an `indexed` reading
+ * naming an `OPEN` or `MERGED` row refuses `pr-open`, naming the row's number;
+ * where both are set, the `OPEN` row is named. The index is read only where the
+ * host gave no answer, and a null `indexed` reading or null fields leave the
+ * release to the local evidence.
+ *
  * @param readings - the branch, whether it is claimed, its manifest holders,
- *   its PR reading and the caller's local evidence.
+ *   its PR reading, the caller's local evidence and the PR index's rows.
  * @returns a decision naming the release, or `branch-missing`, `agent-live`
  *   or `pr-open`.
  */
@@ -539,12 +552,27 @@ export const releaseClaim = (
   readings: ClaimReleaseReadings,
 ): Outcome<ClaimReleaseDetail, DispatchRefusal> => {
   const no = (reason: DispatchRefusal, detail: string) => refuse('dispatch', reason, detail);
-  const viaLocalEvidence = () =>
-    decide('dispatch', [{ kind: 'claim-release', branch: readings.branch }], {
+  const indexedRow = (): { number: number; state: 'OPEN' | 'MERGED' } | null => {
+    const indexed = readings.indexed ?? null;
+    if (indexed === null) return null;
+    if (indexed.open !== null) return { number: indexed.open, state: 'OPEN' };
+    if (indexed.merged !== null) return { number: indexed.merged, state: 'MERGED' };
+    return null;
+  };
+  const viaLocalEvidence = () => {
+    const row = indexedRow();
+    if (row !== null) {
+      return no(
+        'pr-open',
+        `plot-dispatch: the PR index records ${readings.branch}'s pull request #${row.number} as ${row.state}, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.`,
+      );
+    }
+    return decide('dispatch', [{ kind: 'claim-release', branch: readings.branch }], {
       branch: readings.branch,
       hadClaim: true,
       viaLocalEvidence: true,
     } satisfies ClaimReleaseDetail);
+  };
 
   if (readings.branch === '') {
     return no(

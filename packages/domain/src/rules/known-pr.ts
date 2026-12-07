@@ -302,3 +302,31 @@ export const blockingBranches = (
   const first = verdicts.findIndex((verdict) => verdict !== 'complete');
   return first !== -1 && verdicts[first] === 'eligible' ? open[first] : [];
 };
+
+/** The PR numbers the PR index holds for one head branch, by state. */
+export interface IndexedPrNumbers {
+  /** The number of a non-draft `OPEN` row for the head, or null. */
+  readonly open: number | null;
+  /** The number of a non-draft `MERGED` row for the head, or null. */
+  readonly merged: number | null;
+}
+
+/**
+ * The numbers of the non-draft `OPEN` and `MERGED` rows the PR index holds for
+ * one head branch.
+ *
+ * Where several rows of one state name the head, the highest number is
+ * returned. A `CLOSED`, `unknown` or draft row, and a missing row, give null
+ * for that state; neither field ever means that no PR exists.
+ *
+ * @param rows - the index's rows; empty where there is no index.
+ * @param head - the head branch.
+ * @returns the open and merged row numbers for the head.
+ */
+export const indexedPrNumbers = (rows: readonly PrIndexRow[], head: string): IndexedPrNumbers => {
+  const highest = (state: string): number | null =>
+    rows
+      .filter((row) => row.head === head && !row.draft && row.state.toUpperCase() === state)
+      .reduce<number | null>((best, row) => (best === null || row.number > best ? row.number : best), null);
+  return { open: highest('OPEN'), merged: highest('MERGED') };
+};

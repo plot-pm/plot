@@ -6,6 +6,7 @@ import {
   blockingBranches,
   indexMergedHeads,
   indexMergedPr,
+  indexedPrNumbers,
   indexOpenHeads,
   indexSettledMergedHeads,
   indexSettledMergedTips,
@@ -299,5 +300,36 @@ describe('indexMergedPr', () => {
 
   it('answers null for an empty branch name, matching no row whose head the host omitted', () => {
     expect(indexMergedPr([row(70, '', 'MERGED')], '')).toBeNull();
+  });
+});
+
+describe('indexedPrNumbers', () => {
+  const row = (number: number, head: string, state: string, draft = false): PrIndexRow => ({
+    number,
+    head,
+    state,
+    draft,
+    checks: 'none',
+    review: '',
+    url: '',
+  });
+
+  it('names the open and merged rows of the head', () => {
+    expect(indexedPrNumbers([row(12, 'b', 'OPEN'), row(9, 'b', 'MERGED'), row(3, 'other', 'OPEN')], 'b')).toEqual({
+      open: 12,
+      merged: 9,
+    });
+  });
+
+  it('gives null for a closed, draft or missing row', () => {
+    expect(indexedPrNumbers([row(4, 'b', 'CLOSED'), row(5, 'b', 'OPEN', true), row(6, 'b', 'MERGED', true)], 'b')).toEqual({
+      open: null,
+      merged: null,
+    });
+    expect(indexedPrNumbers([], 'b')).toEqual({ open: null, merged: null });
+  });
+
+  it('names the highest number where several rows of one state name the head', () => {
+    expect(indexedPrNumbers([row(4, 'b', 'merged'), row(8, 'b', 'MERGED')], 'b')).toEqual({ open: null, merged: 8 });
   });
 });
