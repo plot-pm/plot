@@ -1176,6 +1176,14 @@ export const refsGit = (
         { ...inRepo, maxBuffer: REFS_MAX_BUFFER },
       ),
 
+    branchPlanAuthors: (base, tip, dir) =>
+      runScript(
+        'git',
+        ['log', `${base}..${tip}`, '--diff-filter=AR', '--name-status', '--format=@%H\t%an', '--', dir],
+        authorsOf,
+        { ...inRepo, maxBuffer: REFS_MAX_BUFFER },
+      ),
+
     firstParentAddition: (ref, path) =>
       runScript(
         'git',

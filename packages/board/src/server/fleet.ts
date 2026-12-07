@@ -8219,10 +8219,11 @@ export function rowsFromPulse(
       supervisionCause: null,
       // THE IDEA PLAN'S OWNER FIELDS, keyed the same way `plan: ideaSlug` above
       // is. `fieldsBySlug` carries a plan that exists only on its `idea/`
-      // branch, so these name the plan's assignee and approver; `author` is
-      // `''` for such a plan, because `planAuthors` walks the default branch
-      // only. `ownedFromRow` does not read them for this row: every row here
-      // carries a PR, and the `pr` arm wins.
+      // branch, so these name the plan's assignee, approver and author; the
+      // author of such a plan is the author of the commit on its branch that
+      // added it, read through `refs.branchPlanAuthors`. `ownedFromRow` does
+      // not read them for this row: every row here carries a PR, and the `pr`
+      // arm wins.
       assignee: fieldsBySlug?.get(ideaSlug)?.assignee ?? '',
       author: fieldsBySlug?.get(ideaSlug)?.author ?? '',
       approver: fieldsBySlug?.get(ideaSlug)?.approver ?? '',
