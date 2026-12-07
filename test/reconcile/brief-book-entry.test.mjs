@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { assertCleared, assertKept, deadPid, plantLeftover, runBoth, withOwnPins } from './leftover-booking.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -214,4 +215,72 @@ test('plot-brief-book.mjs: refuses when no plan names the given branch, and stil
 
   const worktrees = git(main, 'worktree', 'list', '--porcelain');
   assert.doesNotMatch(worktrees, /plot-brief-book-unnamed/, 'the booking worktree must be removed on refusal too');
+});
+
+// docs/plans/2026-12-07-a-killed-booking-frees-its-branch.md: a booking killed
+// before its `finally` leaves `.plot-brief-book-<slug>.<pid>` holding the
+// booking branch, and every later booking for the slug used to refuse.
+
+/** The estate plus a `sprint/leftover` branch on origin that also holds the plan. */
+const makeNamedEstate = (label, branch) => {
+  const estate = makeEstate(label, branch);
+  git(estate.main, 'push', '-q', 'origin', 'main:refs/heads/sprint/leftover');
+  git(estate.main, 'fetch', '-q', 'origin');
+  return estate;
+};
+
+const bookWithLeftover = (label, { named = false, pid = deadPid(), lock = false, env = {} } = {}) => {
+  const slug = `leftover-${label}`;
+  const branch = `bug/${slug}`;
+  const estate = named ? makeNamedEstate(label, branch) : makeEstate(label, branch);
+  const bookbr = `plot/brief-book-${slug}`;
+  const planted = plantLeftover(estate.main, `.plot-brief-book-${slug}`, pid, bookbr);
+  if (lock) git(estate.main, 'worktree', 'lock', planted.leftover);
+  const briefFile = path.join(estate.tmp, 'brief.md');
+  fs.writeFileSync(briefFile, 'the hand-off brief');
+  const argv = [briefBook, ...(named ? ['--branch', 'sprint/leftover'] : []), slug, branch, briefFile];
+  const run = runBoth('node', argv, { cwd: estate.desk, env: { ...withOwnPins(childEnv()), ...env } });
+  if (lock) git(estate.main, 'worktree', 'unlock', planted.leftover);
+  return { ...estate, ...run, slug, bookbr, planted };
+};
+
+test('plot-brief-book.mjs: a dead booking\'s leftover worktree is pinned, removed, and the brief books', () => {
+  const r = bookWithLeftover('dead');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /push: clean/);
+  assertCleared(r.main, r.bookbr, r.planted, r.out);
+  git(r.main, 'fetch', '-q', 'origin');
+  assert.equal(git(r.main, 'show', `origin/main:.plot/briefs/${r.slug}.md`), 'the hand-off brief');
+});
+
+test('plot-brief-book.mjs: --branch clears a dead booking\'s leftover worktree and books on the named branch', () => {
+  const r = bookWithLeftover('dead-named', { named: true });
+  assert.equal(r.code, 0, r.out);
+  assertCleared(r.main, r.bookbr, r.planted, r.out);
+  git(r.main, 'fetch', '-q', 'origin');
+  assert.equal(git(r.main, 'show', `origin/sprint/leftover:.plot/briefs/${r.slug}.md`), 'the hand-off brief');
+});
+
+test('plot-brief-book.mjs: a leftover whose pid is alive is kept, and the refusal names it', () => {
+  const r = bookWithLeftover('live', { pid: process.pid });
+  assert.equal(r.code, 1, r.out);
+  assertKept(r.main, r.bookbr, r.planted, r.out);
+  assert.match(r.out, new RegExp(`pid ${process.pid}, alive`));
+});
+
+test('plot-brief-book.mjs: a locked leftover is kept, logs no removal, and the refusal names it', () => {
+  const r = bookWithLeftover('locked', { lock: true });
+  assert.equal(r.code, 1, r.out);
+  assertKept(r.main, r.bookbr, r.planted, r.out);
+  assert.match(r.out, /pid \d+, gone/);
+});
+
+test('plot-brief-book.mjs: a pin that does not land removes nothing', () => {
+  const blocker = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-briefbook-pinfail-')));
+  temps.push(blocker);
+  fs.writeFileSync(path.join(blocker, 'file'), 'not a directory');
+  const r = bookWithLeftover('pinfail', { env: { PLOT_PINNED_TIPS_HOME: path.join(blocker, 'file', 'state') } });
+  assert.equal(r.code, 1, r.out);
+  assertKept(r.main, r.bookbr, r.planted, r.out);
+  assert.equal(fs.existsSync(path.join(r.main, '.git', '.plot', 'state', 'reaped.tsv')), false);
 });

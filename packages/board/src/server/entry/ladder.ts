@@ -6,10 +6,11 @@
 // duplicate of the pair `state-receipt.corpus.test.ts` already keeps in sync
 // against the shell.
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Scripts, Trees } from '@plot-pm/domain';
+import type { PinnedTips, Processes, Refs, Scripts, Trees } from '@plot-pm/domain';
+import { bookingLeftovers, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
 import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
 
@@ -42,6 +43,12 @@ export interface LadderContext {
   retryWait?: () => Promise<void>;
   /** The default-branch push lock; {@link realLockFor} where absent. */
   lock?: PushLock;
+  /** Answers whether a leftover booking's pid is alive; `processesShell` where absent. */
+  processes?: Pick<Processes, 'isAlive'>;
+  /** Resolves a leftover booking branch's tip; `refsGit` where absent. */
+  refs?: Pick<Refs, 'resolve'>;
+  /** Pins a leftover booking branch's tip before its removal; `pinnedTipsFile` where absent. */
+  pinnedTips?: PinnedTips;
 }
 
 /** The maintainer's number (issue #1737): five attempts in total before `commitAndPush` gives up. */
@@ -246,6 +253,109 @@ export type BookingOnto = 'default' | 'named';
 /** The ref a booking pushes at: the full state ref where one is declared, else `main`. */
 export const pushTargetOf = (target: StateWriteTarget | null, main: string): string => (target === null ? main : target.pushRef);
 
+/** A worktree that still holds the booking branch after {@link clearStaleBooking} ran. */
+export interface KeptBooking {
+  /** The worktree's path, as git lists it. */
+  path: string;
+  /** The pid its path names, or `null` where the path names none. */
+  pid: number | null;
+  /** The pid's liveness: `true` alive, `false` gone, `null` unasked or unanswered. */
+  alive: boolean | null;
+}
+
+/** Writes one line to stderr. */
+const toStderr: Printer = (s) => {
+  process.stderr.write(s.endsWith('\n') ? s : `${s}\n`);
+};
+
+/** `tmpwt` with its directory resolved as git lists worktree paths, or as given where that directory does not resolve. */
+const asListed = (tmpwt: string): string => {
+  try {
+    return path.join(realpathSync(path.dirname(tmpwt)), path.basename(tmpwt));
+  } catch {
+    return tmpwt;
+  }
+};
+
+/**
+ * Removes a leftover booking worktree that holds `bookbr` at the caller's own
+ * path prefix with a pid that is gone, so the booking's cut can take the branch.
+ *
+ * Reads `Trees.list()` and `Processes.isAlive` per candidate pid, and asks
+ * `staleBookingTree` which path to remove. It resolves `refs/heads/<bookbr>`
+ * and pins it through `PinnedTips.pin` first; a tip that does not resolve or a
+ * pin that does not land removes nothing. It then runs `Trees.removeOnly` and
+ * `Trees.deleteBranch`, reads `Trees.list()` again, and prints the removal
+ * line only where no worktree holds `bookbr` any more. A failed list, or a
+ * `Trees` with no `list`, removes nothing.
+ *
+ * @param ctx - the ladder's ports.
+ * @param tmpwt - the caller's own booking worktree, `<prefix>.<pid>`.
+ * @param bookbr - the booking branch.
+ * @param write - where the removal line goes; stderr where absent.
+ * @returns the worktree that still holds `bookbr` and is not the main
+ *   checkout, or `null` where none does or the list could not be read.
+ */
+export const clearStaleBooking = async (
+  ctx: LadderContext,
+  tmpwt: string,
+  bookbr: string,
+  write: Printer = toStderr,
+): Promise<KeptBooking | null> => {
+  if (typeof ctx.trees.list !== 'function') return null;
+  const listed = await ctx.trees.list();
+  if (!listed.ok) return null;
+  const holder = listed.value.find((tree) => !tree.isMain && tree.branch === bookbr);
+  if (holder === undefined) return null;
+
+  const ownPath = asListed(tmpwt);
+  // The adapters load here and not at the top: a module that imports this
+  // file and never books, such as the state gate's test, loads none of them.
+  const { shellContext } = await import('@plot-pm/domain/adapters/scripts');
+  const { processesShell } = await import('@plot-pm/domain/adapters/processes/processes-shell');
+  const processes = ctx.processes ?? processesShell(shellContext(ctx.repoRoot));
+  const leftovers = bookingLeftovers(ownPath, bookbr, listed.value);
+  const answers = new Map<number, boolean | null>();
+  for (const leftover of leftovers) {
+    const read = await processes.isAlive(leftover.pid);
+    answers.set(leftover.pid, read.ok ? read.value : null);
+  }
+  const named = leftovers.find((leftover) => leftover.path === holder.path);
+  const kept: KeptBooking = { path: holder.path, pid: named?.pid ?? null, alive: named === undefined ? null : (answers.get(named.pid) ?? null) };
+
+  const stale = staleBookingTree({ ownPath, bookbr, trees: listed.value, alive: (pid) => answers.get(pid) ?? null });
+  if (stale === null) return kept;
+
+  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
+  const refs = ctx.refs ?? refsGit(shellContext(ctx.repoRoot));
+  const tip = await refs.resolve(`refs/heads/${bookbr}`);
+  if (!tip.ok) return kept;
+  const { pinnedTipsFile } = await import('@plot-pm/domain/adapters/pinned-tips/pinned-tips-file');
+  const pinnedTips = ctx.pinnedTips ?? pinnedTipsFile({ cwd: ctx.repoRoot });
+  const pinned = await pinnedTips.pin(bookbr, tip.value);
+  if (!pinned.ok) return kept;
+
+  const removed = await ctx.trees.removeOnly(stale);
+  if (removed.ok) await ctx.trees.deleteBranch(bookbr);
+  const after = await ctx.trees.list();
+  if (!after.ok || after.value.some((tree) => !tree.isMain && tree.branch === bookbr)) return kept;
+  write(`removed a leftover booking worktree ${stale} (pid ${kept.pid} is gone); its tip is pinned at ${pinned.value}`);
+  return null;
+};
+
+/**
+ * The refusal for a booking whose branch a leftover worktree still holds.
+ *
+ * @param kept - the worktree {@link clearStaleBooking} kept.
+ * @param bookbr - the booking branch.
+ * @returns the refusal text, naming the path, its pid, the pid's liveness and the command that clears it.
+ */
+export const keptBookingRefusal = (kept: KeptBooking, bookbr: string): string => {
+  const liveness = kept.alive === true ? 'alive' : kept.alive === false ? 'gone' : 'liveness unknown';
+  const pid = kept.pid === null ? 'its path names no pid' : `pid ${kept.pid}, ${liveness}`;
+  return `a leftover booking worktree ${kept.path} holds ${bookbr} (${pid}).\n  Once that process is no booking, clear it: git worktree remove --force ${kept.path} && git branch -D ${bookbr}`;
+};
+
 /**
  * Cuts the booking branch for a lifecycle write, in `tmpwt`.
  *
@@ -272,7 +382,12 @@ export const cutBooking = async (
   mode: 'add' | 'reset',
 ): Promise<{ ok: boolean }> => {
   const target = await stateTargetOf(ctx, main);
-  const cut = (start: string) => (mode === 'add' ? ctx.trees.addBranch(tmpwt, bookbr, start) : ctx.trees.resetBranch(tmpwt, bookbr, start));
+  const kept = mode === 'add' ? await clearStaleBooking(ctx, tmpwt, bookbr) : null;
+  const cut = async (start: string): Promise<{ ok: boolean }> => {
+    const done = mode === 'add' ? await ctx.trees.addBranch(tmpwt, bookbr, start) : await ctx.trees.resetBranch(tmpwt, bookbr, start);
+    if (!done.ok && kept !== null) throw new Refused(keptBookingRefusal(kept, bookbr));
+    return done;
+  };
   if (target === null) return cut(`origin/${main}`);
 
   const state = await ctx.trees.fetchRef(ctx.repoRoot, target.pushRef, target.trackRef);
