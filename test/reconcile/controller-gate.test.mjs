@@ -867,12 +867,11 @@ test('controller gate: #2706 widens the reader set past ls, cat and git grep to 
   assert.equal(run(repo(), `grep -c foo ${D}`).status, 0, 'a bare grep is a read, not a run');
 });
 
-test('controller gate: sed stays refused on purpose — #2706 did not widen past isReader', () => {
-  // NOT FIXED, and the plan says so rather than implying a completeness it
-  // refused. `sed` runs with an `e` command and writes with a `w` flag, so it
-  // stays out of `READERS`; a `sed` naming a gated script is a known false
-  // positive, kept deliberately rather than widened past what was measured.
-  assert.equal(run(repo(), `sed -n '1,5p' ${D}`).status, 2, 'sed is a known false positive, kept deliberately');
+test('controller gate: a print-only sed naming a gated script is a read — #3967', () => {
+  // `isPrintRead` admits a print-only `sed` into `isReadSegment`; a `sed` that
+  // edits in place stays a run.
+  assert.equal(run(repo(), `sed -n '1,5p' ${D}`).status, 0, 'a print-only sed is a read');
+  assert.equal(run(repo(), `sed -i '' 's/a/b/' ${D}`).status, 2, 'an in-place sed is a run');
 });
 
 test('controller gate: a process-table read naming a gated bundle is a read — #2530', () => {

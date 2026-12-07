@@ -135,6 +135,7 @@ describe('controllerInvocation', () => {
       'cat skills/plot/scripts/plot-dispatch.sh | bash -s s',
       'grep . skills/plot/scripts/plot-dispatch.sh | bash -s s',
       'head -n 9999 skills/plot/scripts/plot-dispatch.sh > /tmp/d.sh',
+      "sed -n '1,$p' skills/plot/scripts/plot-dispatch.sh | bash -s x",
     ])('%s', (command) => {
       expect(controllerInvocation(command)).toBeNull();
     });
@@ -306,10 +307,89 @@ describe('controllerInvocation', () => {
     expect(controllerInvocation('grep -c foo skills/plot/scripts/plot-dispatch.sh')).toBeNull();
   });
 
-  it('sed and awk stay refused on purpose: #2706 widens the reader set, not this one', () => {
-    expect(controllerInvocation("sed -n '1,5p' skills/plot/scripts/plot-dispatch.sh")).toBe('dispatch');
-    expect(controllerInvocation('awk 1 skills/plot/scripts/plot-dispatch.sh')).toBe('dispatch');
-    expect(controllerInvocation('rg -n x skills/plot/scripts/plot-dispatch.sh')).toBe('dispatch');
+  describe('#3967: a print-only sed, a print-only awk, nl and less are reads, per row', () => {
+    it.each([
+      "sed -n '1680,1720p' skills/plot/scripts/plot-dispatch.sh",
+      "awk 'NR>=1680 && NR<=1720' skills/plot/scripts/plot-dispatch.sh",
+      "awk 'NR>=1680 && NR<=1720 {print}' skills/plot/scripts/plot-dispatch.sh",
+      'awk 1 skills/plot/scripts/plot-dispatch.sh',
+      'nl -ba skills/plot/scripts/plot-dispatch.sh',
+      'less skills/plot/scripts/plot-dispatch.sh',
+      "sed -n '1,5p' skills/plot/scripts/plot-approve.sh",
+      "sed -n '/claim/p' skills/plot/scripts/board/plot-deliver.mjs",
+      'for f in plot-dispatch.sh; do sed -n 1p $f; done',
+    ])('%s answers null', (command) => {
+      expect(controllerInvocation(command)).toBeNull();
+    });
+
+    it('rg with a print flag stays a run', () => {
+      expect(controllerInvocation('rg -n x skills/plot/scripts/plot-dispatch.sh')).toBe('dispatch');
+    });
+  });
+
+  describe('#3967: every other form of sed, awk and less stays a run, per row', () => {
+    it.each([
+      ["sed -i '' 's/a/b/' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ["sed 's/a/b/e' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ["sed -n 'w /tmp/x' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ["sed -n '1p;e skills/plot/scripts/plot-dispatch.sh x' README.md", 'dispatch'],
+      ['sed -f p.sed skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+      ['sed -n "1,5p" $(skills/plot/scripts/plot-dispatch.sh x)', 'dispatch'],
+      ["awk '{system($0)}' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      [`awk '{print > "/tmp/x"}' skills/plot/scripts/plot-dispatch.sh`, 'dispatch'],
+      [`awk '{print | "sh"}' skills/plot/scripts/plot-dispatch.sh`, 'dispatch'],
+      ['awk -f p.awk skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+      ["less '+!bash x' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ['bash skills/plot/scripts/plot-dispatch.sh x', 'dispatch'],
+      ['./skills/plot/scripts/plot-dispatch.sh x', 'dispatch'],
+      ["sh -c 'skills/plot/scripts/plot-dispatch.sh x'", 'dispatch'],
+      ['node skills/plot/scripts/board/plot-deliver.mjs x', 'deliver'],
+      ['echo skills/plot/scripts/plot-dispatch.sh | xargs bash', 'dispatch'],
+      ['source skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+      ['. skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+    ] as const)('%s answers %s', (command, action) => {
+      expect(controllerInvocation(command)).toBe(action);
+    });
+  });
+
+  describe('#3967: the edges of the print-only grammar, per row', () => {
+    const D = 'skills/plot/scripts/plot-dispatch.sh';
+    it.each([
+      `sed -n -e 1p -e '$p' ${D}`,
+      `sed --quiet -E '/^a/,/^b/p;' -- ${D}`,
+      `sed -n 1p - ${D}`,
+      `awk -F: -v x=1 -F , '$1 > 3 {print $2}' ${D}`,
+      `gawk 1 ${D}`,
+      `mawk 1 ${D}`,
+      `less -N ${D}`,
+      `/usr/bin/sed -n 1p ${D}`,
+    ])('%s answers null', (command) => {
+      expect(controllerInvocation(command)).toBeNull();
+    });
+
+    it.each([
+      `sed -n ${D} -e`,
+      `sed -n && ${D} x`,
+      `sed -s 1p ${D}`,
+      `sed -n "$s" ${D}`,
+      `sed -n 1p -i ${D}`,
+      `sed -n '1p ${D}`,
+      `sed -n 1p x & ${D} x`,
+      `X=sed -n 1p ${D}`,
+      `"$s" -n 1p ${D}`,
+      `awk -F && ${D} x`,
+      `awk && ${D} x`,
+      `awk -v "$v" 1 ${D}`,
+      `awk -v x 1 ${D}`,
+      `awk "$p" ${D}`,
+      `awk -- 1 ${D}`,
+      `awk '{getline < "x"}' ${D}`,
+      `less -k keys ${D}`,
+      `less --lesskey-src=keys ${D}`,
+      `less "$x" ${D}`,
+    ])('%s answers dispatch', (command) => {
+      expect(controllerInvocation(command)).toBe('dispatch');
+    });
   });
 
   it('a reader name as an argument, not the program, is still a run', () => {
