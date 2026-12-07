@@ -29,7 +29,7 @@
 
 ### Should Have
 - [ ] [a-claim-only-release-asks-the-pr-index] A claim-only release asks the PR index (#3909) <!-- pr: #3969, branch: bug/a-claim-only-release-asks-the-pr-index -->
-- [ ] [a-killed-booking-frees-its-branch] A killed booking frees its branch (#2741) <!-- pr: #3969, branch: bug/a-killed-booking-frees-its-branch -->
+- [x] [a-killed-booking-frees-its-branch] A killed booking frees its branch (#2741) <!-- pr: #3969, branch: bug/a-killed-booking-frees-its-branch -->
 - [x] [a-recovered-default-branch-warns-again] A recovered default branch warns again (#2677) <!-- pr: #3969, branch: bug/a-recovered-default-branch-warns-again -->
 - [x] [the-pending-re-ask-costs-one-call-per-interval] The pending re-ask costs one call per interval (#2605) <!-- pr: #3969, branch: bug/the-pending-re-ask-costs-one-call-per-interval -->
 - [x] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
