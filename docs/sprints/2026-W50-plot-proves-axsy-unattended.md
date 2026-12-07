@@ -32,7 +32,7 @@
 - [ ] [a-killed-booking-frees-its-branch] A killed booking frees its branch (#2741) <!-- pr: #3969, branch: bug/a-killed-booking-frees-its-branch -->
 - [x] [a-recovered-default-branch-warns-again] A recovered default branch warns again (#2677) <!-- pr: #3969, branch: bug/a-recovered-default-branch-warns-again -->
 - [x] [the-pending-re-ask-costs-one-call-per-interval] The pending re-ask costs one call per interval (#2605) <!-- pr: #3969, branch: bug/the-pending-re-ask-costs-one-call-per-interval -->
-- [ ] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
+- [x] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
 - [ ] [a-person-amends-a-slice-in-review] A person amends a slice in review (#3978) <!-- pr: #3979, branch: bug/a-desk-edited-after-its-ending-is-left -->
 
 <!-- add items here -->
