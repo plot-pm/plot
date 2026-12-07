@@ -2982,6 +2982,7 @@ describe('the tick starts a fresh session on a desk whose ending asks for one, w
         endingAt: async () => '2026-10-08T11:00:00.000Z',
         record: { asked: async () => ({ ok: true, value: false }) },
         prMerged: async () => 'not-merged',
+        editHeld: async () => false,
       },
     );
     const applied = await applyFreshAgentDecisions(freshAgentDecisions(readings, 2), {

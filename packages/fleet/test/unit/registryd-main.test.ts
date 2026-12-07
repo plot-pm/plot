@@ -3203,6 +3203,7 @@ describe('startFreshAgents', () => {
       endingAt: async () => '2026-10-05T11:00:00.000Z',
       record: { asked: async () => ({ ok: true as const, value: false }) },
       prMerged: async () => 'not-merged' as const,
+      editHeld: async () => false,
     },
     budget: 2,
     ports: {
