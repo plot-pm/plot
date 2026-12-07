@@ -44,7 +44,7 @@ None.
 
 ### Stale booking
 
-- `bug/a-killed-booking-frees-its-branch` — `clearStaleBooking` removes a leftover worktree holding the booking branch whose path names a dead pid, before every booking cut <!-- builds: staleBookingTree, a rule naming a dead booking's leftover worktree --> <!-- tests: tests that fail before the fix. test/reconcile/brief-book-entry.test.mjs: with a worktree .plot-brief-book-<slug>.<pid of an exited process> holding plot/brief-book-<slug>, a booking exits 0, pushes the brief, and the leftover path is gone. test/reconcile/record-pr.test.mjs: the same for plot/record-pr-<slug>, with and without --branch. Guards: a leftover whose pid is this test's own process keeps the tree and the booking exits 1. packages/domain/test/stale-booking.test.ts: dead pid names the path; live pid, failed liveness, no pid suffix and another branch answer null -->
+- `bug/a-killed-booking-frees-its-branch` — `clearStaleBooking` removes a leftover worktree holding the booking branch whose path names a dead pid, before every booking cut <!-- builds: staleBookingTree, a rule naming a dead booking's leftover worktree --> <!-- tests: tests that fail before the fix. test/reconcile/brief-book-entry.test.mjs: with a worktree .plot-brief-book-<slug>.<pid of an exited process> holding plot/brief-book-<slug>, a booking exits 0, pushes the brief, and the leftover path is gone. test/reconcile/record-pr.test.mjs: the same for plot/record-pr-<slug>, with and without --branch. Guards: a leftover whose pid is this test's own process keeps the tree and the booking exits 1. packages/domain/test/stale-booking.test.ts: dead pid names the path; live pid, failed liveness, no pid suffix and another branch answer null --> → #3974
 
 ## Notes
 
