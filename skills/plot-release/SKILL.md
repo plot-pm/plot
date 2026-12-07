@@ -503,7 +503,10 @@ For each plan currently at `State: Delivered`:
    A write that fails is reported and never undoes or repeats the release
    record. The summary line's `tracker=<outcome>` vocabulary is unchanged;
    a second line, `summary: issues closed=<N> left-open=<M> (<reason>=<count> …)`,
-   reports the per-issue outcome.
+   reports the per-issue outcome. A released plan whose own issues cannot be
+   read writes no tracker: the call prints `tracker: skipped — could not read
+   the released plan's issues`, runs neither script for that plan, and counts
+   it once as `unreadable`.
 
 3. **Read back what the call actually did — a call sent is not a plan
    released.** A sweep over many plans issues one call per plan and moves on;
