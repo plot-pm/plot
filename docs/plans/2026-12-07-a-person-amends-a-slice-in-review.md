@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-07, jwloka, plan-PR #3979 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/an-edit-hold-stops-a-second-writer`
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-desk-edited-after-its-ending-is-left`
+- **Started:** 2026-12-07, Jan Wloka, `bug/an-amendment-names-its-own-heading`
 
 ## Changelog
 
