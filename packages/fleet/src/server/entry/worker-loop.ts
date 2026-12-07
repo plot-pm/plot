@@ -903,12 +903,11 @@ const AMENDMENT_MARKER = '<!-- plot:amendment -->';
  *   where the first line is not the marker.
  */
 const amendmentOf = (text: string): { readonly heading: string; readonly body: string } | null => {
-  const newline = text.indexOf('\n');
-  const first = newline === -1 ? text : text.slice(0, newline);
-  if (first.replace(/\r$/, '') !== AMENDMENT_MARKER) return null;
+  const [first, ...rest] = text.split('\n');
+  if (first !== AMENDMENT_MARKER) return null;
   return {
     heading: `## Amendment ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`,
-    body: newline === -1 ? '' : text.slice(newline + 1),
+    body: rest.join('\n'),
   };
 };
 
