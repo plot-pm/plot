@@ -10,6 +10,7 @@
 - **Issue:** #2741
 - **Review:** pr
 - **Impl:** own branches
+- **Rounds:** 1
 - **Approved:** 2026-12-07, jwloka, plan-PR #3969 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-killed-booking-frees-its-branch`
 
