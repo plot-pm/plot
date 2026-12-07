@@ -76,6 +76,14 @@ export function refusalWord(reason: ContinueRefusal): string {
       return 'The worker finished with its work unlanded — the reaper and continue handle that desk, not a restart.';
     case 'blocked-marker':
       return 'The worker left a question in its tree — answer it with Continue with an answer.';
+    case 'no-pr':
+      return 'The host holds no pull request for this branch — restart or continue it instead of amending it.';
+    case 'pr-merged':
+      return 'The pull request of this branch merged — there is nothing left to amend.';
+    case 'pr-closed':
+      return 'The pull request of this branch is closed — reopen it before you amend it.';
+    case 'fixer-in-flight':
+      return 'A fixer runs on this pull request now — wait for it to finish, then amend again.';
     case 'unattended':
       return 'An unattended caller restarts nothing — ask a person to restart this branch.';
     case 'origin-unreadable':
