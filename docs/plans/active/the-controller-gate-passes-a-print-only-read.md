@@ -1,0 +1,1 @@
+../2026-12-07-the-controller-gate-passes-a-print-only-read.md
