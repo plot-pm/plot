@@ -34,6 +34,7 @@
 - [x] [the-pending-re-ask-costs-one-call-per-interval] The pending re-ask costs one call per interval (#2605) <!-- pr: #3969, branch: bug/the-pending-re-ask-costs-one-call-per-interval -->
 - [x] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
 - [ ] [a-person-amends-a-slice-in-review] A person amends a slice in review (#3978) <!-- pr: #3979, branch: bug/a-desk-edited-after-its-ending-is-left -->
+- [ ] [the-caret-folds-a-plan-with-an-exception] The caret folds a plan with an exception (#3985) <!-- pr: #3986, branch: bug/the-caret-folds-a-plan-with-an-exception -->
 
 <!-- add items here -->
 
@@ -61,5 +62,6 @@
 
 - 2026-12-07: Carried the second Bitbucket person run over from `plot-runs-axsy-unattended`, which closed with it unticked — an item with no plan, scored on its checkbox
 - 2026-12-07: Added [a-person-amends-a-slice-in-review] to Should — #3978, no channel to a slice agent in review; approved 2026-12-07
+- 2026-12-07: Added [the-caret-folds-a-plan-with-an-exception] to Should — #3985, a caret that shows and does nothing; approved 2026-12-07
 
 <!-- Session log, decisions, links -->
