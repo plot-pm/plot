@@ -35,6 +35,8 @@ import {
   type FreshAgentPorts,
   type FreshAgentAskReads,
   type FreshAgentCandidateReadings,
+  type PathChangedAt,
+  editedAfterEndingReading,
 } from '../../src/server/entry/registryd.js';
 import { continueOnDesk, type DeskContinuation } from '../../src/shared/continuation.js';
 import {
@@ -43,6 +45,7 @@ import {
   startFreshAgents,
   startNothingDoneReleases,
   killedWorkerReads,
+  pathChangedAt,
 } from '../../src/server/entry/registryd-main.js';
 import { markerReading } from '../../src/shared/worker-question.js';
 import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
@@ -115,6 +118,7 @@ const noAsks: FreshAgentAskReads = {
   prOpen: async () => 'unanswerable',
   unpushedCommits: async () => 'unanswerable',
   editHeld: async () => false,
+  pathChangedAt: async () => 'no-time',
 };
 
 const endingFile = (reason: string, detail = '') =>
@@ -413,6 +417,7 @@ describe('freshAgentDecisions', () => {
     prMerged: 'unanswerable',
     freeWait: false,
     editHeld: false,
+    editedAfterEnding: false,
   });
 
   it('answers needs-a-person for after-prompt holding-work, corrections-spent and turn-limit on their second reach, together with the five outright reasons — no row keyed on ending alone', () => {
@@ -487,6 +492,7 @@ const spentReading = (over: Partial<FreshAgentCandidateReadings> = {}): FreshAge
   prOpen: 'unanswerable',
   freeWait: false,
   editHeld: false,
+  editedAfterEnding: false,
   ...over,
 });
 
@@ -731,6 +737,140 @@ describe('an edit-held desk', () => {
   });
 });
 
+describe('a desk edited after its ending', () => {
+  const holding = (_w: string, name: string) => (name === ENDING_FILENAME ? endingFile('holding-work') : null);
+  const after = Date.parse('2026-10-05T11:30:00.000Z');
+
+  it.each([
+    ['an after-prompt holding-work', holding],
+    ['a bound', boundDesk()],
+  ])('starts no session and writes no marker for %s desk whose dirty file changed after the ending', async (_name, desk) => {
+    const { tickOver, world, starts, releases, calls } = rig(started);
+    world.heldFiles = ['a.ts'];
+    world.commitBeyondClaim = 'yes';
+    world.pathChangedAt = async () => after;
+    expect(await tickOver(desk)).toEqual([]);
+    expect(starts).toEqual([]);
+    expect(releases).toEqual([]);
+    expect(calls.blockedMarkers).toEqual([]);
+  });
+
+  it('starts no session where a dirty path could not be read', async () => {
+    const { tickOver, world, starts } = rig(started);
+    world.heldFiles = ['a.ts'];
+    world.pathChangedAt = async () => 'unreadable';
+    expect(await tickOver(holding)).toEqual([]);
+    expect(starts).toEqual([]);
+  });
+
+  it('starts no session where the ending file\'s time could not be read', async () => {
+    const { tickOver, world, starts } = rig(started);
+    world.heldFiles = ['a.ts'];
+    world.endingAt = null;
+    expect(await tickOver(holding)).toEqual([]);
+    expect(starts).toEqual([]);
+  });
+
+  it('reads no path time for an ending whose row does not read the answer', async () => {
+    const { tickOver, world, starts } = rig(started);
+    const asked: string[] = [];
+    world.heldFiles = ['a.ts'];
+    world.pathChangedAt = async (_w, path) => (asked.push(path), after);
+    await tickOver(spentDesk());
+    expect(asked).toEqual([]);
+    expect(starts).toHaveLength(1);
+  });
+
+  describe('on a real desk', () => {
+    const ENDED = new Date('2026-10-05T11:00:00.000Z');
+    const desk = () => {
+      const home = mkdtempSync(join(tmpdir(), 'plot-edited-desk-'));
+      homes.push(home);
+      writeFileSync(join(home, ENDING_FILENAME), endingFile('holding-work'));
+      utimesSync(join(home, ENDING_FILENAME), ENDED, ENDED);
+      return home;
+    };
+    const tickOn = async (home: string, held: readonly string[]) => {
+      const { tickOver, world, starts } = rig(started);
+      world.heldFiles = held;
+      world.endingAt = ENDED.toISOString();
+      world.pathChangedAt = pathChangedAt;
+      await tickOver(holding, home);
+      return starts;
+    };
+
+    it('starts no session where the dirty file changed after the ending file', async () => {
+      const home = desk();
+      writeFileSync(join(home, 'a.ts'), 'edited\n');
+      utimesSync(join(home, 'a.ts'), new Date(ENDED.getTime() + 60_000), new Date(ENDED.getTime() + 60_000));
+      expect(await tickOn(home, ['a.ts'])).toEqual([]);
+    });
+
+    it('starts the session where the dirty file predates the ending file', async () => {
+      const home = desk();
+      writeFileSync(join(home, 'a.ts'), 'left\n');
+      utimesSync(join(home, 'a.ts'), new Date(ENDED.getTime() - 60_000), new Date(ENDED.getTime() - 60_000));
+      expect((await tickOn(home, ['a.ts'])).map((s) => s.branch)).toEqual(['feature/x']);
+    });
+
+    it('starts the session where the only change is a deletion made before the ending', async () => {
+      const home = desk();
+      mkdirSync(join(home, 'src'));
+      const before = new Date(ENDED.getTime() - 60_000);
+      utimesSync(join(home, 'src'), before, before);
+      expect(await pathChangedAt(home, 'src/gone.ts')).toBe(before.getTime());
+      expect((await tickOn(home, ['src/gone.ts'])).map((s) => s.branch)).toEqual(['feature/x']);
+    });
+
+    it('starts no session where a deletion moved its parent directory after the ending', async () => {
+      const home = desk();
+      mkdirSync(join(home, 'src'));
+      const later = new Date(ENDED.getTime() + 60_000);
+      utimesSync(join(home, 'src'), later, later);
+      expect(await tickOn(home, ['src/gone.ts'])).toEqual([]);
+    });
+
+    it('reads no time for a deleted path whose nearest parent is the desk root', async () => {
+      expect(await pathChangedAt(desk(), 'gone.ts')).toBe('no-time');
+    });
+
+    it('reads a rename\'s new path and an unquoted path', async () => {
+      const home = desk();
+      writeFileSync(join(home, 'b c.ts'), 'x\n');
+      utimesSync(join(home, 'b c.ts'), ENDED, ENDED);
+      expect(await pathChangedAt(home, 'a.ts -> "b c.ts"')).toBe(ENDED.getTime());
+    });
+  });
+});
+
+describe('editedAfterEndingReading', () => {
+  const ending = '2026-10-05T11:00:00.000Z';
+  const at = (iso: string) => Date.parse(iso);
+
+  it('answers true where any path changed after the ending, even beside an unreadable one', () => {
+    expect(editedAfterEndingReading(ending, [at('2026-10-05T10:00:00.000Z'), 'unreadable', at('2026-10-05T11:00:00.001Z')])).toBe(true);
+  });
+
+  it('answers false where every path changed at or before the ending, or had no time to read', () => {
+    expect(editedAfterEndingReading(ending, [at(ending), 'no-time'])).toBe(false);
+  });
+
+  it('compares a path time at the ending time\'s whole-millisecond precision', () => {
+    expect(editedAfterEndingReading(ending, [at(ending) + 0.7])).toBe(false);
+    expect(editedAfterEndingReading(ending, [at(ending) + 1])).toBe(true);
+  });
+
+  it('answers unanswerable for an unreadable path, an unread ending time and an unparseable one', () => {
+    expect(editedAfterEndingReading(ending, ['unreadable'])).toBe('unanswerable');
+    expect(editedAfterEndingReading(null, [at('2026-10-05T10:00:00.000Z')])).toBe('unanswerable');
+    expect(editedAfterEndingReading('not a time', ['no-time'])).toBe('unanswerable');
+  });
+
+  it('answers false for a desk that listed no path, whatever the ending time', () => {
+    expect(editedAfterEndingReading(null, [])).toBe(false);
+  });
+});
+
 describe('the tick over a holding-work desk whose pull request merged', () => {
   const holdingDesk = () => (_w: string, name: string) =>
     name === ENDING_FILENAME
@@ -813,6 +953,8 @@ const rig = (continues: (input: Parameters<FreshAgentPorts['start']>[0]) => Prom
     heldFiles: readonly string[] | null;
     unpushed: UnpushedReading;
     workAsks: number;
+    editHeld: boolean;
+    pathChangedAt: (worktree: string, path: string) => Promise<PathChangedAt>;
   } = {
     endingAt: '2026-10-05T11:00:00.000Z',
     merged: 'not-merged',
@@ -823,6 +965,7 @@ const rig = (continues: (input: Parameters<FreshAgentPorts['start']>[0]) => Prom
     unpushed: 'none',
     workAsks: 0,
     editHeld: false,
+    pathChangedAt: async () => Date.parse('2026-10-05T10:00:00.000Z'),
   };
   const starts: { branch: string; answer: string }[] = [];
   const releases: string[] = [];
@@ -878,6 +1021,7 @@ const rig = (continues: (input: Parameters<FreshAgentPorts['start']>[0]) => Prom
         },
         unpushedCommits: async () => world.unpushed,
         editHeld: async () => world.editHeld,
+        pathChangedAt: (worktree, path) => world.pathChangedAt(worktree, path),
       },
     );
     return applyFreshAgentDecisions(freshAgentDecisions(readings, 2), ports);

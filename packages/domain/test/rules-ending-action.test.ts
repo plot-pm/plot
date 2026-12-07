@@ -33,6 +33,7 @@ const readings = (over: Partial<EndingActionReadings> = {}): EndingActionReading
   endingAsked: false,
   blockedMarker: false,
   freeWait: false,
+  editedAfterEnding: false,
   ...over,
 });
 
@@ -318,6 +319,55 @@ describe('endingAction', () => {
     for (const ending of EndingReasonSchema.options) {
       expect(endingAction(readings({ ending, hasManifest: true, branch: 'infra/prior', refusedAssignment: 'infra/x' }))).toBe('leave');
     }
+  });
+});
+
+describe('endingAction — a desk edited after its ending', () => {
+  const holding = (over: Partial<EndingActionReadings>) =>
+    readings({ ending: 'holding-work', branch: 'infra/x', dirtyTree: 'yes', priorFreshSessions: 0, ...over });
+  const bound = (over: Partial<EndingActionReadings>) =>
+    readings({ ending: 'bound', branch: 'infra/x', commitBeyondClaim: 'yes', dirtyTree: 'yes', priorFreshSessions: 0, ...over });
+
+  it.each([
+    ['an after-prompt holding-work', holding],
+    ['a bound ending whose branch holds work', bound],
+  ])('leaves %s desk edited after its ending, at no prior fresh session', (_name, desk) => {
+    expect(endingAction(desk({ editedAfterEnding: true }))).toBe('leave');
+  });
+
+  it.each([
+    ['an after-prompt holding-work', holding],
+    ['a bound ending whose branch holds work', bound],
+  ])('leaves %s desk whose edit time could not be read — absent is not false', (_name, desk) => {
+    expect(endingAction(desk({ editedAfterEnding: 'unanswerable' }))).toBe('leave');
+  });
+
+  it.each([
+    ['an after-prompt holding-work', holding],
+    ['a bound ending whose branch holds work', bound],
+  ])('starts a fresh session for %s desk with no edit after its ending', (_name, desk) => {
+    expect(endingAction(desk({ editedAfterEnding: false }))).toBe('start-fresh');
+  });
+
+  it('leaves an edited desk at the second-session count rather than asking a person', () => {
+    expect(endingAction(holding({ editedAfterEnding: true, priorFreshSessions: 1 }))).toBe('leave');
+    expect(endingAction(bound({ editedAfterEnding: true, priorFreshSessions: 1 }))).toBe('leave');
+  });
+
+  it('still releases the refused assignment of a take-up holding-work edited after its ending', () => {
+    const takeUp = readings({ ending: 'holding-work', branch: 'infra/prior', refusedAssignment: 'infra/x', editedAfterEnding: true });
+    expect(endingAction(takeUp)).toBe('release-claim');
+  });
+
+  it('keeps leave for a merged, clean holding-work desk and asks a person for its unpushed commit, whatever the edit reading', () => {
+    expect(endingAction(holding({ dirtyTree: 'no', prMerged: 'merged', editedAfterEnding: true }))).toBe('leave');
+    expect(endingAction(holding({ dirtyTree: 'no', prMerged: 'merged', unpushedCommits: 'some', editedAfterEnding: true }))).toBe('needs-a-person');
+  });
+
+  it('still releases a bound desk whose branch holds nothing only when no edit came after the ending', () => {
+    const empty = { commitBeyondClaim: 'no' as const, prOpen: false, dirtyTree: 'no' as const };
+    expect(endingAction(bound({ ...empty, editedAfterEnding: false }))).toBe('release-claim');
+    expect(endingAction(bound({ ...empty, editedAfterEnding: true }))).toBe('leave');
   });
 });
 
