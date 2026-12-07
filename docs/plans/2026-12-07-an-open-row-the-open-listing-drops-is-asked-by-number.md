@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3910
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3996 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/an-open-row-the-open-listing-drops-is-asked-by-number`
+- **Delivered:** 2026-12-07
 
 ## Changelog
 

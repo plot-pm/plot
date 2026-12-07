@@ -44,7 +44,7 @@
 - [x] [an-unreadable-released-plan-writes-no-tracker] An unreadable released plan writes no tracker (#2589) <!-- pr: #3968, branch: bug/an-unreadable-released-plan-writes-no-tracker -->
 - [x] [the-checks-wait-fetches-the-base-before-a-conflict-read] The checks wait fetches the base before a conflict read (#2620) <!-- pr: #3968, branch: bug/the-checks-wait-fetches-the-base-before-a-conflict-read -->
 - [x] [a-spec-restart-refuses-an-unreadable-plan] A spec restart refuses an unreadable plan (#1836) <!-- pr: #3968, branch: bug/a-spec-restart-refuses-an-unreadable-plan -->
-- [ ] [an-open-row-the-open-listing-drops-is-asked-by-number] An open row the open listing drops is asked by number (#3910) <!-- pr: #3996, branch: bug/an-open-row-the-open-listing-drops-is-asked-by-number -->
+- [x] [an-open-row-the-open-listing-drops-is-asked-by-number] An open row the open listing drops is asked by number (#3910) <!-- pr: #3996, branch: bug/an-open-row-the-open-listing-drops-is-asked-by-number -->
 
 <!-- add items here -->
 
