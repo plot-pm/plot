@@ -267,6 +267,7 @@ import { readConfig } from '../../shared/config-reader.js';
 import { continueOnDesk, deskTranscriptHandles, type DeskContinuation, type DeskContinuationInput } from '../../shared/continuation.js';
 import { recordRoleSessions } from '../../shared/role-sessions.js';
 import { readDeskLoop } from '../../shared/desk-loop.js';
+import { warnOncePerPass } from '../../shared/warn-once.js';
 import type { Desk } from '@plot-pm/domain/ports/desk';
 import { randomUUID } from 'node:crypto';
 import type { Agents } from '@plot-pm/domain/ports/agents';
@@ -3726,31 +3727,34 @@ export const run = async (
         record: recordSnapshot,
       });
   const defaultBranchWorld = composedDefault?.world ?? null;
-  // WARNS ONCE PER CAUSE: `refreshDefaultBranch` is asked every tick, and a
-  // lasting read failure would otherwise repeat the same line every tick
-  // forever. `lastDefaultBranchWarning` holds the last line passed through;
-  // an identical line is dropped, a changed one (a new cause, or the
-  // reading recovering to no warning at all) passes and replaces it.
-  let lastDefaultBranchWarning: string | null = null;
-  const warnDefaultBranchOnce = (line: string): void => {
-    if (line === lastDefaultBranchWarning) return;
-    lastDefaultBranchWarning = line;
-    warn(line);
+  // WARNS ONCE WHILE A CAUSE REPEATS: `refreshDefaultBranch` is asked every
+  // tick. A line prints where the previous pass did not hold it, so a lasting
+  // failure prints once, a pass with no failure clears every line, and a
+  // default line and a `[base <name>]` line in one pass each print once.
+  // `endPass` runs after each `readDefaultBranch` call.
+  const defaultBranchWarnings = warnOncePerPass(warn);
+  const endingPass = (read: () => Promise<void>): (() => Promise<void>) => async () => {
+    try {
+      await read();
+    } finally {
+      defaultBranchWarnings.endPass();
+    }
   };
   // THE TIP IS READ WHERE IT MAY HAVE MOVED (`tipMovedFor`). A push that
   // neither a fetch nor a merge shows is read when the held reading is next due.
   const tipMoved = tipMovedFor({ repoRoot, scriptDir: scriptsDir });
   const refreshDefault = defaultBranchWorld === null
     ? null
-    : refreshOnChange(defaultBranchWorld, tipMoved, warnDefaultBranchOnce);
+    : refreshOnChange(defaultBranchWorld, tipMoved, defaultBranchWarnings.warn);
   // EACH `sprint/*` BASE IS READ WHERE THE DEFAULT BRANCH READ ITS TIP: a pass
   // that asked nothing starts no process. A sprint tip that moves while
   // `origin/<default>` does not is read when the default branch's reading is
   // next due, at most once per half `Checks wait`.
-  const readDefaultBranch = seams.readDefaultBranch ?? (
-    refreshDefault === null || defaultBranchWorld === null || home === null
+  const readDefaultBranch = seams.readDefaultBranch !== undefined
+    ? endingPass(seams.readDefaultBranch)
+    : refreshDefault === null || defaultBranchWorld === null || home === null
       ? async (): Promise<void> => undefined
-      : refreshWithBases(
+      : endingPass(refreshWithBases(
           refreshDefault,
           () => composedDefault?.takeTips() ?? null,
           {
@@ -3767,9 +3771,8 @@ export const run = async (
               return reading.ok && record.ok;
             },
           },
-          warnDefaultBranchOnce,
-        )
-  );
+          defaultBranchWarnings.warn,
+        ));
   // THE CHANNEL IS THE LOOP'S ALONE: `--once` opens no socket, which would
   // leave a stale file behind. A bind that fails at start is one warning; the
   // daemon runs without the channel until a later PR beat binds it. The PR

@@ -278,9 +278,7 @@ const adoptReaderState = (state: PrState, published: { prError: string | null; p
  * listing.
  *
  * A `failed` lock (its directory itself unwritable) skips the pass and warns
- * once per distinct cause, not once per beat, the same shape
- * `warnDefaultBranchOnce` in `registryd-main.ts` uses for its own repeating
- * condition.
+ * once per distinct cause, not once per beat.
  *
  * The lock's key is the connector `resolveBackend` resolves — `(realpath(common
  * git dir), connector)` once the adapter scopes it to this repository — read
