@@ -135,8 +135,7 @@ import {
   anchorOwner,
   groupAnchor,
   placeMapping,
-  planBlockShown,
-  planBlockToggleKey,
+  planBlockFold,
   releasePlanAnchor,
   FLEET_CONTROLS_ANCHOR,
   UNPLACED_ANCHOR,
@@ -307,11 +306,13 @@ export function soleSliceFor(planName: string, slices: Slice[] | undefined): Sli
  * required to agree by a comment; the verdict made a third, and three copies of
  * a four-term boolean is where drift starts.
  *
- * A FOLD WITH EXCEPTIONS STAYS OPEN — *folding may hide repetition, never
- * exceptions* — so `hasExceptions` wins over the reader's override. The override
- * itself is keyed two ways because the DEFAULT differs: a plan of several slices
- * is folded until opened (`open:`), a plan of one is open until shut (`shut:`),
- * so one Set holds overrides rather than states.
+ * AN EXCEPTION OPENS THE FOLD BY DEFAULT AND DOES NOT LOCK IT. A plan group
+ * with an exception among its rows is open until a person shuts it, and its
+ * caret toggles `shut:`; a folded head still names the exception in its
+ * `exceptionSummary`. Without an exception, a plan of several slices is folded
+ * until opened (`open:`) and a plan of one is open until shut (`shut:`), so one
+ * Set holds overrides rather than states. `planBlockFold` answers the fold and
+ * the key together from the domain's `planHeadFold`.
  *
  * @param planHeads Whether this section draws plan heads at all. Where it does
  *   not, the rows are never folded and this is trivially true.
@@ -660,7 +661,7 @@ export function AgentList({
 
 
   // A PLAN HEAD'S FOLD OVERRIDES, keyed `open:<block>` and `shut:<block>` —
-  // see `planBlockShown`. Not persisted: opening one plan's slices is a
+  // see `planBlockFold`. Not persisted: opening one plan's slices is a
   // momentary question, and a board reloaded several times an hour must not
   // restore it.
   const [openPlans, setOpenPlans] = useState<Set<string>>(() => new Set());
@@ -1709,11 +1710,13 @@ export function AgentList({
           ];
         };
         // A PLAN HEAD OVER ITS SLICES — `PlanRow`, then its slice rows nested
-        // beneath. `nestItems` decided which items it holds; `planBlockShown`
-        // decides whether they are on the page.
+        // beneath. `nestItems` decided which items it holds; `planBlockFold`
+        // decides whether they are on the page and which override the caret toggles.
         const headLead = (block: PlanBlockView, node: React.ReactNode, add: readonly string[] = []) => (block.head === null ? node : withLead(block.head, node, undefined, null, add));
         const planBody = (block: PlanBlockView) => {
-          const shown = planBlockShown(block, openPlans);
+          const fold = planBlockFold(block, openPlans);
+          const shown = fold.shown;
+          const toggleKey = fold.toggleKey;
           const lines = blockLines(block);
           const group = { plan: block.plan, planFile: block.planFile, rows: block.rows };
           return (
@@ -1732,7 +1735,7 @@ export function AgentList({
                 onOpenPlan={onOpenPlan}
                 ageMinutes={block.mode === 'progress' ? block.ageMinutes : undefined}
                 expanded={shown}
-                onToggle={shown === null ? undefined : () => togglePlan(planBlockToggleKey(block))}
+                onToggle={toggleKey === null ? undefined : () => togglePlan(toggleKey)}
                 active={block.rows.some((r) => active.has(rowKey(r)))}
                 marked={block.rows.some((r) => marked.has(rowKey(r)))}
                 card={cardForPlanFile?.(block.planFile) ?? null}

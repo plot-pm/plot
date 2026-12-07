@@ -55,6 +55,8 @@ import {
   type MineCounts,
   type MineMode,
   type PlanOwnerReadings,
+  planHeadFold,
+  type PlanHeadFold,
 } from '@plot-pm/domain';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { AgentRow, Card, DispatchInfo, DraftPlan, FleetSprint, IssueAnswer, IssueRow, Slice } from '../../../contract/schema.js';
@@ -952,27 +954,24 @@ export const groupLooseItems = (scope: string, blocks: readonly BlockView[]): Bl
 };
 
 /**
- * Whether a plan head's slices are on the page, or `null` where the head has no fold.
+ * A plan head's fold: whether its slices are on the page, and the override its caret toggles.
  *
- * A head with an exception among its rows stays open. A `start` head over one
- * slice row has no fold; over several it is folded until opened. A `progress`
- * head over several slices is folded until opened, over one it is open until shut.
+ * Reads the head's mode, slice fold, exceptions and slice count, and answers `planHeadFold`'s rule: a head with an
+ * exception is open by default and folds on `shut:<key>`, like a `progress` head over one slice; every other head is
+ * folded by default and opens on `open:<key>`; a `start` head with no slice fold answers `null` twice.
  *
  * @param block - the plan head.
  * @param overrides - the reader's fold overrides, keyed `open:<key>` and `shut:<key>`.
+ * @returns `shown` and `toggleKey`, both `null` where the head has no fold.
  */
-export const planBlockShown = (block: PlanBlockView, overrides: ReadonlySet<string>): boolean | null => {
-  if (block.mode === 'start') {
-    if (!showsSliceFold({ plan: block.plan, planFile: block.planFile, rows: block.rows })) return null;
-    return overrides.has(`open:${block.key}`) || hasExceptions(block.rows);
-  }
-  if (hasExceptions(block.rows)) return true;
-  return block.slices.length > 1 ? overrides.has(`open:${block.key}`) : !overrides.has(`shut:${block.key}`);
-};
-
-/** The override a click on a plan head's caret toggles. */
-export const planBlockToggleKey = (block: PlanBlockView): string =>
-  block.mode === 'start' || block.slices.length > 1 ? `open:${block.key}` : `shut:${block.key}`;
+export const planBlockFold = (block: PlanBlockView, overrides: ReadonlySet<string>): PlanHeadFold =>
+  planHeadFold({
+    key: block.key,
+    mode: block.mode,
+    sliceFold: showsSliceFold({ plan: block.plan, planFile: block.planFile, rows: block.rows }),
+    exceptions: hasExceptions(block.rows),
+    slices: block.slices.length,
+  }, overrides);
 
 /**
  * Orders the rule's placement as the tab renders it: sections and groups in

@@ -726,6 +726,7 @@ export * from './rules/agent-time-left.js';
 export * from './rules/agent-run-tokens.js';
 export * from './rules/delivery-row-form.js';
 export * from './rules/plan-head-lines.js';
+export * from './rules/plan-head-fold.js';
 export * from './rules/delivery-work-columns.js';
 export * from './rules/status-pill.js';
 export * from './rules/fleet-section.js';
