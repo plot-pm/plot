@@ -127,6 +127,35 @@ export const indexMergedPr = (rows: readonly PrIndexRow[], branch: string): numb
   return Math.max(...rows.filter((row) => row.head === branch && isMergedRow(row)).map((row) => row.number));
 };
 
+/** The PR numbers the PR index records for one branch, by state. */
+export interface IndexedPrNumbers {
+  /** The highest number among the branch's `OPEN` rows, draft or not, or null. */
+  open: number | null;
+  /** The highest number among the branch's merged, non-draft rows, or null. */
+  merged: number | null;
+}
+
+/**
+ * The PR numbers the PR index records for one branch, read unsettled.
+ *
+ * A merged row counts beside an `OPEN` row on the same head, and a `CLOSED`
+ * row counts as neither. Null means *the index does not say*, never *no PR*.
+ *
+ * @param rows - the index's rows; empty where there is no index.
+ * @param branch - the head branch to look up.
+ * @returns the highest `OPEN` number and the highest merged, non-draft number
+ *   whose `head` is the branch; each null where no such row exists.
+ */
+export const indexPrNumbers = (rows: readonly PrIndexRow[], branch: string): IndexedPrNumbers => {
+  const highest = (held: readonly PrIndexRow[]): number | null =>
+    held.length === 0 ? null : Math.max(...held.map((row) => row.number));
+  const own = branch === '' ? [] : rows.filter((row) => row.head === branch);
+  return {
+    open: highest(own.filter((row) => row.state.toUpperCase() === 'OPEN')),
+    merged: highest(own.filter(isMergedRow)),
+  };
+};
+
 /**
  * The status word of a slice the PR index settles as merged.
  *

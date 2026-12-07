@@ -7,6 +7,7 @@ import {
   indexMergedHeads,
   indexMergedPr,
   indexOpenHeads,
+  indexPrNumbers,
   indexSettledMergedHeads,
   indexSettledMergedTips,
   indexSettlesBranch,
@@ -299,5 +300,30 @@ describe('indexMergedPr', () => {
 
   it('answers null for an empty branch name, matching no row whose head the host omitted', () => {
     expect(indexMergedPr([row(70, '', 'MERGED')], '')).toBeNull();
+  });
+});
+
+describe('indexPrNumbers', () => {
+  it('answers the highest OPEN number, draft included', () => {
+    const rows = [row(12, 'feature/a', 'OPEN'), row(15, 'feature/a', 'OPEN', true), row(20, 'feature/b', 'OPEN')];
+    expect(indexPrNumbers(rows, 'feature/a')).toEqual({ open: 15, merged: null });
+  });
+
+  it('answers the highest merged, non-draft number, beside an OPEN row too', () => {
+    const rows = [
+      row(5, 'feature/a', 'MERGED'),
+      row(9, 'feature/a', 'merged'),
+      row(30, 'feature/a', 'MERGED', true),
+      row(40, 'feature/a', 'CLOSED'),
+      row(11, 'feature/a', 'OPEN'),
+    ];
+    expect(indexPrNumbers(rows, 'feature/a')).toEqual({ open: 11, merged: 9 });
+  });
+
+  it('answers null for a missing branch, a CLOSED row only and no rows', () => {
+    expect(indexPrNumbers([row(1, 'feature/b', 'OPEN')], 'feature/a')).toEqual({ open: null, merged: null });
+    expect(indexPrNumbers([row(1, 'feature/a', 'CLOSED')], 'feature/a')).toEqual({ open: null, merged: null });
+    expect(indexPrNumbers([], 'feature/a')).toEqual({ open: null, merged: null });
+    expect(indexPrNumbers([row(1, '', 'OPEN')], '')).toEqual({ open: null, merged: null });
   });
 });

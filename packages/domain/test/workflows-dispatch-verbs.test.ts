@@ -350,6 +350,7 @@ describe('--release: two refusals, not the script\'s six', () => {
     claimed: true,
     holders: [],
     pr: answered({ open: false, merged: false, number: 0, state: '' }),
+    indexed: null,
     ...over,
   });
 
@@ -474,6 +475,78 @@ describe('--release: two refusals, not the script\'s six', () => {
     const out = releaseClaim(readings({ pr: failed(), holders: ['s1'], localEvidence: 'claim-only' }));
     expect(refused(out)).toBe(true);
     if (refused(out)) expect(out.reason).toBe('agent-live');
+  });
+
+  describe('claim-only evidence reads the PR index', () => {
+    const OPEN_SENTENCE =
+      "plot-dispatch: the PR index records feature/x's pull request #12 as OPEN, and the host could not be asked — a release deletes a ref that cannot be re-created; the next attempt asks again.";
+    const MERGED_SENTENCE =
+      "plot-dispatch: the PR index records feature/x's pull request #9 as MERGED, and the host could not be asked — a merged branch's ref is released by plot-release-refs.sh.";
+    const closedUnread = answered({ open: false, merged: false, number: 7, state: 'CLOSED', mergedUnread: true as const });
+
+    it('refuses pr-open where the host gave no answer and the index holds an OPEN row', () => {
+      for (const pr of [failed<ClaimReleasePrReading>(), unaskable<ClaimReleasePrReading>()]) {
+        const out = releaseClaim(readings({ pr, localEvidence: 'claim-only', indexed: { open: 12, merged: null } }));
+        expect(refused(out)).toBe(true);
+        if (refused(out)) {
+          expect(out.reason).toBe('pr-open');
+          expect(out.detail).toBe(OPEN_SENTENCE);
+        }
+      }
+    });
+
+    it('refuses pr-open for a draft OPEN row, which the index numbers as OPEN', () => {
+      // indexPrNumbers counts a draft OPEN row; the decision sees only the number.
+      const out = releaseClaim(readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: 12, merged: null } }));
+      expect(refused(out)).toBe(true);
+      if (refused(out)) expect(out.detail).toBe(OPEN_SENTENCE);
+    });
+
+    it('names the OPEN row where the index holds both an OPEN and a MERGED row', () => {
+      const out = releaseClaim(readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: 12, merged: 9 } }));
+      expect(refused(out)).toBe(true);
+      if (refused(out)) expect(out.reason).toBe('pr-open');
+    });
+
+    it('refuses merged where the host gave no answer and the index holds a MERGED row', () => {
+      const out = releaseClaim(readings({ pr: failed(), localEvidence: 'claim-only', indexed: { open: null, merged: 9 } }));
+      expect(refused(out)).toBe(true);
+      if (refused(out)) {
+        expect(out.reason).toBe('merged');
+        expect(out.detail).toBe(MERGED_SENTENCE);
+      }
+    });
+
+    it('refuses merged where the host could not read the merge and the index holds a MERGED row', () => {
+      const out = releaseClaim(readings({ pr: closedUnread, localEvidence: 'claim-only', indexed: { open: null, merged: 9 } }));
+      expect(refused(out)).toBe(true);
+      if (refused(out)) {
+        expect(out.reason).toBe('merged');
+        expect(out.detail).toBe(
+          "plot-dispatch: the host answered feature/x's pull request (#7, CLOSED) but could not say whether it merged, and the PR index records pull request #9 as MERGED.",
+        );
+      }
+    });
+
+    it('releases on local evidence where the index was not read or holds no row', () => {
+      for (const indexed of [null, { open: null, merged: null }]) {
+        const out = releaseClaim(readings({ pr: failed(), localEvidence: 'claim-only', indexed }));
+        expect(decided(out)).toBe(true);
+        if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true, viaLocalEvidence: true });
+      }
+    });
+
+    it('lets the host answer stand over an OPEN row where it could not read the merge', () => {
+      const out = releaseClaim(readings({ pr: closedUnread, localEvidence: 'claim-only', indexed: { open: 12, merged: null } }));
+      expect(decided(out)).toBe(true);
+      if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true, viaLocalEvidence: true });
+    });
+
+    it('ignores the index where the host answered fully', () => {
+      const out = releaseClaim(readings({ localEvidence: 'claim-only', indexed: { open: 12, merged: 9 } }));
+      expect(decided(out)).toBe(true);
+      if (decided(out)) expect(out.detail).toEqual({ branch: 'feature/x', hadClaim: true });
+    });
   });
 
   it('releases a claimed branch with no live agent and no PR, naming one write', () => {
