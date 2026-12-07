@@ -340,7 +340,7 @@ const finishTail = async (
   const sprintDir = sprintDirCfg.ok ? sprintDirCfg.value.trim() : 'docs/sprints/';
   const wtRoot = deskRoot({ configured: worktreeCfg.ok ? worktreeCfg.value.trim() : '', repoRoot: ctx.repoRoot });
   const bookbr = `plot/release-${tag}`;
-  const tmpwt = path.join(wtRoot, `.plot-release-finish-${process.pid}`);
+  const tmpwt = path.join(wtRoot, `.plot-release-finish-${tag}.${process.pid}`);
   const added = await cutBooking(ctx, tmpwt, bookbr, mainBranch, 'add');
   if (!added.ok) {
     return refusedWith(label, warn, 'booking-unprepared', `could not prepare a booking worktree at ${tmpwt}; the finish writes nothing.`);

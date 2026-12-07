@@ -30,7 +30,9 @@ import { NO_STATE_BRANCH } from '@plot-pm/domain/rules/write-target';
 import { deliverabilityOf, type DeliverabilityPorts } from '../controllers/deliverability.js';
 import { tellTrackerAbout } from './release-tracker.js';
 import {
+  clearStaleBooking,
   commitAndPush, cutBooking,
+  keptBookingRefusal,
   localDate,
   moveIndexLink,
   realPlanPath,
@@ -521,8 +523,10 @@ const runDeliver = async (
   // With `--branch`, the detached worktree becomes the booking worktree here:
   // `bookbr` is created or reset at `origin/<target>`, as `addBranch` does on
   // the default path.
+  const kept = copy !== null ? await clearStaleBooking(ctx, tmpwt, bookbr) : null;
   const added = copy !== null ? await ctx.trees.resetBranch(tmpwt, bookbr, `origin/${main}`) : await cutBooking(ctx, tmpwt, bookbr, main, 'add');
   if (copy !== null && added.ok) copy.handedOver = true;
+  if (!added.ok && kept !== null) throw new Refused(`${keptBookingRefusal(kept, bookbr)}\n  Nothing has been written locally; the plan is untouched.`);
   if (!added.ok) {
     throw new Refused(`could not prepare a booking worktree at ${tmpwt}.\n  Most often origin/${main} is not fetched, or '${bookbr}' is checked out in\n  another worktree. Check both: git fetch origin ${main} && git worktree list\n  Nothing has been written locally; the plan is untouched.`);
   }

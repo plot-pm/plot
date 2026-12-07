@@ -27,7 +27,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { commitAndPush, cutBooking, Refused, type LadderContext, type Printer } from './ladder.js';
+import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, Refused, type LadderContext, type Printer } from './ladder.js';
 import { findPlanForBranch, planBaseFor } from './plan-lookup.js';
 import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
 
@@ -40,7 +40,7 @@ export interface RecordPrContext extends LadderContext {
   /** Names the booking worktree apart from a concurrent run's. */
   pid: number;
   /** The ref reader `planBaseFor` asks where the plan file is held. */
-  refs: Pick<Refs, 'defaultBranch' | 'fileExistsSync' | 'branchTips' | 'contains'>;
+  refs: Pick<Refs, 'defaultBranch' | 'fileExistsSync' | 'branchTips' | 'contains' | 'resolve'>;
   /** The planning clone the record goes to; absent records in this repository. */
   source?: RecordSource;
 }
@@ -171,8 +171,9 @@ export const recordPr = async (ctx: RecordPrContext, args: RecordPrArgs, write: 
 
   // A named branch is cut and pushed as given: the `State branch` route
   // belongs to the default branch only, as in `plot-brief-book.mjs`.
+  const kept = named ? await clearStaleBooking(ctx, tmpwt, bookbr) : null;
   const added = named ? await ctx.trees.addBranch(tmpwt, bookbr, `origin/${main}`) : await cutBooking(ctx, tmpwt, bookbr, main, 'add');
-  if (!added.ok) throw new Refused(`could not prepare a booking worktree at ${tmpwt}`);
+  if (!added.ok) throw new Refused(kept === null ? `could not prepare a booking worktree at ${tmpwt}` : keptBookingRefusal(kept, bookbr));
   try {
     // Read inside the booking worktree, so the search sees origin/<main>'s
     // plan directory and nothing a dirty main checkout holds.
