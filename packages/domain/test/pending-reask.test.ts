@@ -29,6 +29,10 @@ describe('pendingReaskNumbers', () => {
     expect(pendingReaskNumbers([3], new Map(), new Map(), T)).toEqual([3]);
   });
 
+  it('counts a spent number with no stamp as due', () => {
+    expect(pendingReaskNumbers([1, 2], spent, new Map([[2, T]]), T)).toEqual([1, 2]);
+  });
+
   it('answers the empty list for no pending numbers', () => {
     expect(pendingReaskNumbers([], new Map(), new Map(), T)).toEqual([]);
   });
