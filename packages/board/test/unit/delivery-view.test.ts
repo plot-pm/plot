@@ -4,7 +4,7 @@ import type { AgentRow, DraftPlan, Slice } from '../../src/contract/schema.js';
 import { countedPlanFactsOf, deliveryMapping, sliceItemId, sprintCardViewOf, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
 import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
 import { rowFormsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
-import { anchorOwner, FLEET_CONTROLS_ANCHOR, STOPPED_NOTE, itemAnchor, releasePlanAnchor, sectionAnchor, ticketAnchor, UNPLACED_ANCHOR, deleteWords, releaseWords, youRowKindOf, groupAnchor, nestItems, placeMapping, planBlockShown, summarise, type PlacedItemView } from '../../src/app/lib/agent-rows/delivery-view.js';
+import { anchorOwner, FLEET_CONTROLS_ANCHOR, STOPPED_NOTE, itemAnchor, releasePlanAnchor, sectionAnchor, ticketAnchor, UNPLACED_ANCHOR, deleteWords, releaseWords, youRowKindOf, groupAnchor, nestItems, placeMapping, planBlockFold, summarise, type PlacedItemView } from '../../src/app/lib/agent-rows/delivery-view.js';
 
 const row = (over: Record<string, unknown>): AgentRow => ({
   branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'wip',
@@ -232,9 +232,22 @@ describe('delivery view nesting', () => {
       if (b.kind !== 'plan') throw new Error('not a plan head');
       return b;
     };
-    expect(planBlockShown(head(one), new Set())).toBe(true);
-    expect(planBlockShown(head(two), new Set())).toBe(false);
-    expect(planBlockShown(head(two), new Set([`open:${head(two).key}`]))).toBe(true);
+    expect(planBlockFold(head(one), new Set()).shown).toBe(true);
+    expect(planBlockFold(head(two), new Set()).shown).toBe(false);
+    expect(planBlockFold(head(two), new Set([`open:${head(two).key}`])).shown).toBe(true);
+  });
+
+  it('folds a plan head over two slices with an exception once its own caret key is toggled', () => {
+    const v = view([
+      row({ branch: 'feature/a', plan: 'p', wave: 'A', stuck: { state: 'unsliced-wave', sliceSiblings: ['feature/a', 'feature/b'] } }),
+      row({ branch: 'feature/b', plan: 'p', wave: 'B' }),
+    ]);
+    const b = v.sections.flatMap((s) => s.groups.flatMap((g) => g.blocks)).find((x) => x.kind === 'plan')!;
+    if (b.kind !== 'plan') throw new Error('not a plan head');
+    expect(b.slices.length).toBe(2);
+    const fold = planBlockFold(b, new Set());
+    expect(fold.shown).toBe(true);
+    expect(planBlockFold(b, new Set([fold.toggleKey!])).shown).toBe(false);
   });
 });
 
