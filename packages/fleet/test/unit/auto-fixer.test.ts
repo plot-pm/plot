@@ -15,7 +15,7 @@ import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
 import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.js';
-import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { notifierFixture, runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
 import { removeTree as rmTree } from '../rm-tree.mjs';
@@ -665,6 +665,127 @@ describe('fixerTick logs each step to the run log', () => {
     const opts = fixture();
     await fixerTick([baseRow], baseReadings, opts, world());
     expect(opts.runLog.lines).toEqual([]);
+  });
+});
+
+describe('fixerTick — nobody', () => {
+  const spentRecord: FixerAttemptsRecord = {
+    v: 1,
+    pr: 7,
+    attempts: [
+      { headSha: HEAD, finding: { kind: 'ci', runId: HEAD } },
+      { headSha: HEAD, finding: { kind: 'ci', runId: HEAD } },
+    ],
+  };
+  const spentWorld = () => world({ workerState: 'failed', attempts: spentRecord });
+  const nobodyOf = async (runLog: ReturnType<typeof runLogFile>) => {
+    const read = await runLog.read();
+    expect(read.ok).toBe(true);
+    return read.ok ? read.value.filter((l) => l.step === 'nobody') : [];
+  };
+  const setup = (failCode = 0) => {
+    const { repoRoot, scriptsDir } = fixture();
+    const home = path.join(repoRoot, 'run-log');
+    const sent: string[] = [];
+    const opts = {
+      repoRoot,
+      scriptsDir,
+      runLog: runLogFile({ home }),
+      planOf: async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : ''),
+      notifier: async () => notifierFixture({ sent, failCode }),
+    };
+    return { opts, home, sent };
+  };
+
+  it('appends one nobody line and sends one notification for a ci-red-attempts-spent hold, read back through the file adapter', async () => {
+    const { opts, sent } = setup();
+    const [result] = await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    expect(result!.step).toEqual({ step: 'hold', reason: 'ci-red-attempts-spent' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('#7');
+    expect(sent[0]).toContain('ci-red-attempts-spent');
+    const lines = await nobodyOf(opts.runLog);
+    expect(lines).toEqual([
+      {
+        plan: '2026-12-05-plan-a',
+        branch: 'feature/x',
+        pr: '7',
+        head: HEAD,
+        step: 'nobody',
+        outcome: 'sent: ci-red-attempts-spent',
+        at: new Date(NOW).toISOString(),
+      },
+    ]);
+  });
+
+  it('sends nothing on a second tick on the same head, and nothing after a restart reads the same log', async () => {
+    const { opts, home, sent } = setup();
+    await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 60_000 }, opts, spentWorld());
+    // A fleetd restart: new options, a new run-log instance, a new refusal set.
+    const restarted = { ...opts, runLog: runLogFile({ home }) };
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 120_000 }, restarted, spentWorld(), new Set());
+    expect(sent).toHaveLength(1);
+    expect(await nobodyOf(restarted.runLog)).toHaveLength(1);
+  });
+
+  it('sends one notification for a new head', async () => {
+    const { opts, sent } = setup();
+    await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    const moved: PrIndexRow = { ...ciRedRow, headSha: OTHER_HEAD, checksSha: OTHER_HEAD };
+    const movedRecord: FixerAttemptsRecord = {
+      ...spentRecord,
+      attempts: [...spentRecord.attempts, { headSha: OTHER_HEAD, finding: { kind: 'ci', runId: OTHER_HEAD } }],
+    };
+    await fixerTick([moved], baseReadings, opts, world({ workerState: 'failed', attempts: movedRecord }));
+    expect(sent).toHaveLength(2);
+    expect((await nobodyOf(opts.runLog)).map((l) => l.head)).toEqual([HEAD, OTHER_HEAD]);
+  });
+
+  it('appends the line for a send that fails, and the next tick sends nothing', async () => {
+    const { opts, sent } = setup(3);
+    await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 60_000 }, opts, spentWorld());
+    expect(sent).toHaveLength(1);
+    expect((await nobodyOf(opts.runLog)).map((l) => l.outcome)).toEqual(['failed 3: ci-red-attempts-spent']);
+  });
+
+  it('writes unaskable and sends nothing where no notifier is threaded', async () => {
+    const { opts } = setup();
+    const { notifier: _none, ...bare } = opts;
+    await fixerTick([ciRedRow], baseReadings, bare, spentWorld());
+    expect((await nobodyOf(bare.runLog)).map((l) => l.outcome)).toEqual(['unaskable: ci-red-attempts-spent']);
+  });
+
+  it('notifies once for a fixer start held after a failed start', async () => {
+    const { opts, sent } = setup();
+    const record: FixerAttemptsRecord = rerunSeen(HEAD, {
+      v: 1,
+      pr: 7,
+      attempts: [{ headSha: HEAD, finding: { kind: 'ci', runId: HEAD }, start: 'failed' }],
+    });
+    const w = world({ deskPath: path.join(opts.repoRoot, 'desk'), workerState: 'failed', attempts: record });
+    const [result] = await fixerTick([ciRedRow], baseReadings, opts, w);
+    expect(result!.started).toEqual({ started: false, why: 'fixer-start-failed' });
+    expect(sent).toHaveLength(1);
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 60_000 }, opts, w);
+    expect(sent).toHaveLength(1);
+    expect((await nobodyOf(opts.runLog)).map((l) => l.outcome)).toEqual(['sent: fixer-start-failed']);
+  });
+
+  it('writes nothing for a hold the next tick can clear', async () => {
+    const { opts, sent } = setup();
+    await fixerTick([highRow], baseReadings, opts, world({ prState: { number: 7, state: 'CLOSED', headSha: HEAD } }));
+    expect(sent).toHaveLength(0);
+    expect(await nobodyOf(opts.runLog)).toEqual([]);
+  });
+
+  it('keeps every result where the run-log append fails', async () => {
+    const { opts, sent } = setup();
+    const failing = { ...opts, runLog: { read: async () => ({ ok: true, value: [] }), append: async () => ({ ok: false, why: 'failed' }) } as never };
+    const results = await fixerTick([ciRedRow, { ...highRow, number: 8 }], baseReadings, failing, spentWorld());
+    expect(results.map((r) => r.pr)).toEqual([7, 8]);
+    expect(sent).toHaveLength(1);
   });
 });
 

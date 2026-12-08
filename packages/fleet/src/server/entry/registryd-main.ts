@@ -3970,6 +3970,8 @@ export const run = async (
               planOf: heldPlanNames(() =>
                 readPlanLines(fleetPlanStore({ repoRoot, scriptDir: scriptsDir }, refsGit({ repoRoot, scriptDir: scriptsDir }))),
               ),
+              // THE NOTIFIER THE IDLE NOTIFY SENDS THROUGH, for the fixer pass's `nobody` notification.
+              notifier,
             },
             warn,
             () => queueHolds.held,
