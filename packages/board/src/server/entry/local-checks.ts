@@ -29,6 +29,7 @@ import {
   parseBundleInputs,
   parseLocalChecks,
   planOnlyChange,
+  planOnlyChecks,
   testsNaming,
   type BundleInputs,
   type LauncherMap,
@@ -67,9 +68,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * `#` lines, then a `summary:` line. Exit 0 always; 2 outside a git repository.
  *
  * A plan-only change (`planOnlyChange`: every changed path under the plan,
- * sprint, story or panel directories) prints no command. It prints the line
- * `# plan-only change: CI runs gates only`, the `CI suites` it skips, and the
- * `summary:` line.
+ * sprint, story or panel directories) selects no test file. It prints the line
+ * `# plan-only change: CI runs gates only` first, then the declared checks
+ * whose command holds no `{tests}` (`planOnlyChecks`), and the report.
  *
  * The changes are read against the branch's base, which `localChecksBase`
  * chooses: the `--base` argument, as `<branch>` or `origin/<branch>` where
@@ -205,19 +206,8 @@ export const render = (answer: LocalChecksAnswer, ciSuites: readonly string[]): 
   return `${lines.join('\n')}\n`;
 };
 
-/**
- * Renders a plan-only change: CI runs `gates` alone, so no command is printed.
- *
- * @param ciSuites - the `CI suites` entries, which the change skips.
- * @returns the lines to print.
- */
-export const renderPlanOnly = (ciSuites: readonly string[]): string =>
-  [
-    '# plan-only change: CI runs gates only',
-    ...(ciSuites.length > 0 ? [`# CI suites: gates only; this change skips ${ciSuites.join('; ')}`] : []),
-    'summary: commands=0 tests=0 over_limit=0 untested=0',
-    '',
-  ].join('\n');
+/** The first line of the report for a plan-only change. */
+export const PLAN_ONLY_LINE = '# plan-only change: CI runs gates only';
 
 /**
  * Reads the text of each file the rule may map a changed path to: the tracked
@@ -410,23 +400,19 @@ export const run = async (
     tests,
   );
 
-  const output = planOnly
-    ? renderPlanOnly(ciSuites)
-    : render(
-      localChecks({
-        changed,
-        generated,
-        references,
-        corpus,
-        tests,
-        bundles,
-        launchers,
-        checks,
-        limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
-        root: repoRoot,
-      }),
-      ciSuites,
-    );
+  const answer = localChecks({
+    changed,
+    generated,
+    references: planOnly ? new Map() : references,
+    corpus,
+    tests: planOnly ? [] : tests,
+    bundles: planOnly ? [] : bundles,
+    launchers,
+    checks: planOnly ? planOnlyChecks(checks) : checks,
+    limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
+    root: repoRoot,
+  });
+  const output = `${planOnly ? `${PLAN_ONLY_LINE}\n` : ''}${render(answer, ciSuites)}`;
   const head = [...(fallback === null ? [] : [fallback]), ...(chosen === null ? [] : [baseLine(chosen.base, chosen.candidates)])];
   write(`${head.map((line) => `${line}\n`).join('')}${output}`);
   return runChecks ? runPrinted(context, printedCommands(output), write) : EXIT.ok;

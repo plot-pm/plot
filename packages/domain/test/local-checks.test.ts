@@ -11,6 +11,7 @@ import {
   plotReads,
   parseList,
   parseLocalChecks,
+  planOnlyChecks,
   searchTerms,
   shellWord,
   testsNaming,
@@ -522,6 +523,13 @@ describe('launcher selection', () => {
   it('with no launcher map the launcher test is not selected', () => {
     const selection = ciSelection({ changed: [WORKFLOW], generated: [], checks: BOARD_CHECKS, tests: [BATCH], corpus: [], corpusFiles: [], sync, bundles: [APPROVE] });
     expect(selection.tests).toEqual([]);
+  });
+});
+
+describe('planOnlyChecks', () => {
+  it('keeps each check with no {tests} placeholder, in order', () => {
+    const checks = parseLocalChecks('docs/** = echo plan {changed}; docs/** = node --test {tests}; ** = echo gates');
+    expect(planOnlyChecks(checks).map((check) => check.command)).toEqual(['echo plan {changed}', 'echo gates']);
   });
 });
 

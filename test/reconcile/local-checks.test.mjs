@@ -350,6 +350,30 @@ test('a plan-only change prints the plan-only line and no test command, and --ci
   }
 });
 
+test('a plan-only change keeps a declared check with no {tests} and drops one with {tests}', () => {
+  const config = [
+    '## Plot Config',
+    '',
+    '- **Local checks:** docs/** = echo check-plan {changed}; docs/** = node --test {tests}; ** = echo gates',
+    '',
+  ].join('\n');
+  const repo = sandbox(config);
+  const list = path.join(repo, '.git', 'changed.txt');
+  try {
+    fs.writeFileSync(path.join(repo, 'test', 'plan.test.mjs'), '// runs docs/plans/x.md\n');
+    fs.writeFileSync(list, 'docs/plans/x.md\n');
+    const res = runIn(repo, '--files', list);
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /^# plan-only change: CI runs gates only$/m, res.stdout);
+    assert.match(res.stdout, /^echo check-plan .*docs\/plans\/x\.md$/m, res.stdout);
+    assert.match(res.stdout, /^echo gates$/m, res.stdout);
+    assert.doesNotMatch(res.stdout, /^node --test/m, res.stdout);
+    assert.match(res.stdout, /^summary: commands=2 tests=0 /m, res.stdout);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('--ci with an unknown argument exits 2', () => {
   const repo = sandbox();
   try {

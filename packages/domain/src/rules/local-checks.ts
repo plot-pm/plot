@@ -390,6 +390,16 @@ export const planOnlyChange = (
   return paths.length > 0 && syncPathVerdict(paths, set).ok;
 };
 
+/**
+ * The checks a plan-only change runs locally: each declared check whose
+ * command selects no test file, that is, holds no `{tests}` placeholder.
+ *
+ * @param checks - the declared checks, in declaration order.
+ * @returns those checks, in the same order.
+ */
+export const planOnlyChecks = (checks: readonly LocalCheck[]): LocalCheck[] =>
+  checks.filter((check) => !check.command.includes(TESTS));
+
 /** The suite name {@link ciSelection} gives the corpus tier. */
 export const CORPUS_SUITE = 'corpus';
 
