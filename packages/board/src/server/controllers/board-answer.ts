@@ -1,5 +1,6 @@
 import { type BuildBoardOptions, storyTopicInput } from '../board.js';
-import { planRefAgeSeconds, ticketLaneData } from '../fleet.js';
+import { planRefAgeSeconds, pulseFor, ticketLaneData } from '../fleet.js';
+import { editHoldsViewFor } from '../edit-hold-view.js';
 import { discoveryLanes } from '../discovery-lanes.js';
 import { extractTopics } from '../topics.js';
 import { serverInfo } from '../server-info.js';
@@ -97,6 +98,11 @@ export const boardAnswer = async (
     implement: implementAvailability(host),
     drop: dropAvailability(host),
     story: storyAvailability(host),
+    // The edit holds of this machine's desks, derived from the hold files on
+    // every request and never persisted. It reads the pulse cache that
+    // `fleet.ts` holds, which `boardState` does not depend on.
+    editHolds: await editHoldsViewFor(opts, pulseFor(opts)),
+    unattended: process.env.PLOT_UNATTENDED === '1',
     // D7's Discovery lanes. `archived` reflects the TAB'S own toggle, read
     // off this request's query string — not `?released=1`, which Planning
     // owns. Computed here rather than inside `boardState`: the cache

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AgentPanel } from '../../server/agent-panel.js';
 import type { LogMissReason, WorkerLog } from '../../server/worker-log.js';
 import { AgentPanelFacts } from './AgentPanelFacts.js';
+import { AmendControls } from './AmendControls.js';
 import { ContinueWithAnAnswer } from './ContinueWithAnAnswer.js';
 import { RestartTheWorker } from './RestartTheWorker.js';
 import { logMissWord, restartOffered } from '@plot-pm/domain';
@@ -386,6 +387,10 @@ export function WorkerLogModal({
             fetcher={fetcher}
           />
         )}
+
+        {/* Amend and Hold for edit, always shown on a panel that read its agent;
+            `amendAction` and `editHoldAction` decide each button and its reason. */}
+        {panel?.ok && <AmendControls branch={branch} worker={panel.worker} fetcher={fetcher} />}
 
         {/* The path, always — including for the misses that know one. It is the
             answer to "then where should I look", and for `no-log` it is the

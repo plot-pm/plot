@@ -153,7 +153,7 @@ export type RowMenuAction =
   | 'approve' | 'needs-design' | 'deliver' | 'implement' | 'dispatch' | 'start-work' | 'reslice'
   | 'open' | 'release-claim' | 'resolve-conflict' | 'write-brief' | 'open-run' | 'worker-log' | 'status' | 'changed-files'
   | 'create-plan' | 'create-story' | 'open-issue' | 'delete-branch'
-  | 'continue' | 'restart' | 'drop-agent' | 'open-plan' | 'reveal-branch';
+  | 'continue' | 'restart' | 'amend' | 'edit-hold' | 'drop-agent' | 'open-plan' | 'reveal-branch';
 
 /** One item of a row's `⋯` menu. */
 export interface RowMenuItem {
@@ -283,6 +283,10 @@ export interface FleetAgentMenuFacts {
   continueWith?: DispatchInfo;
   restartWith?: DispatchInfo;
   drop?: DispatchInfo;
+  /** `amendAction`'s reason for the agent: `null` where Amend acts; absent where the board read no amend facts. */
+  amendReason?: string | null;
+  /** `editHoldAction`'s label and reason for the agent's branch; absent where the board read no amend facts. */
+  editHold?: { label: string; reason: string | null };
 }
 
 /** The Tickets row's facts. */
@@ -431,9 +435,13 @@ const restartReason = (f: FleetAgentMenuFacts): string | null => firstReason(
   bindingReason(f.restartWith, 'restart a worker'),
 );
 
+/** The reason Amend and Hold for edit show where the board read no amend facts. */
+const NO_AMEND_FACTS = 'this board has not read the amend facts';
+
 /**
  * The fixed item set of a Fleet agent row. A broken agent lists Restart and Drop agent; any other agent with a
- * branch lists Show the agent, Open, Continue, Restart, Open plan and Reveal branch; an agent with neither lists none.
+ * branch lists Show the agent, Open, Continue, Restart, Amend, Hold for edit (or Lift edit hold), Open plan and
+ * Reveal branch; an agent with neither lists none.
  */
 const fleetAgentItems = (f: FleetAgentMenuFacts): RowMenuItem[] => {
   const restart = item('restart', 'Restart', restartReason(f));
@@ -451,6 +459,8 @@ const fleetAgentItems = (f: FleetAgentMenuFacts): RowMenuItem[] => {
     item('open', f.openLabel || 'Open', f.openUrl === '' ? 'no address' : null),
     item('continue', 'Continue', firstReason(f.state !== 'waiting' && 'the agent asks no question', bindingReason(f.continueWith, 'continue a worker'))),
     restart,
+    item('amend', 'Amend', f.amendReason === undefined ? NO_AMEND_FACTS : f.amendReason),
+    item('edit-hold', f.editHold?.label ?? 'Hold for edit', f.editHold === undefined ? NO_AMEND_FACTS : f.editHold.reason),
     item('open-plan', 'Open plan', firstReason(f.planFile === '' && 'the agent acts on no plan', !f.canOpenPlan && 'this view opens no plan')),
     item('reveal-branch', 'Reveal branch', f.canReveal ? null : 'this view reveals no branch'),
   ];

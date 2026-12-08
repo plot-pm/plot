@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AmendReadingsContext } from './AmendControls.js';
 import {
   type AgentRow,
   type Fleet,
@@ -727,6 +728,7 @@ export function AgentList({
   // branch name is never consulted.
   const reader = useMemo(() => readerFrom(server), [server]);
   const ticketHref = useContext(TicketHrefContext);
+  const amendReadings = useContext(AmendReadingsContext);
   // THE EFFECTIVE «MINE» MODE — the single value every filter below reads,
   // never the raw `mineOnly`/`mineStrict` flags. Gated on `comparableLogin`
   // inside `mineMode` itself, so a disabled chip and an emptied board can never
@@ -1796,7 +1798,7 @@ export function AgentList({
                 <FleetAgentMenu
                   facts={fleetAgentMenuFacts(agent.entry, agent.row, agent.state, {
                     continueWith, restartWith, drop, canOpenPlan: onOpenPlan !== undefined, canReveal: onRevealBranch !== undefined,
-                  })}
+                  }, amendReadings)}
                   agent={agent.entry}
                   onActing={onStarting}
                   onOpenPlan={onOpenPlan}

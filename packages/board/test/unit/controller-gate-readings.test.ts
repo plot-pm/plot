@@ -224,6 +224,9 @@ describe('release-approve and the HTTP routes refuse with no receipt escape', ()
     ['release-hold-lift', 'curl -X POST http://localhost:4000/api/release-hold-lift -d \'{"sha":"e150fd7c1"}\''],
     ['pr-hold', 'curl -X POST http://localhost:4000/api/pr-hold -d \'{"pr":3940,"reason":"x"}\''],
     ['pr-hold-lift', 'curl -X POST http://localhost:4000/api/pr-hold-lift -d \'{"pr":3940}\''],
+    ['amend', 'curl -X POST http://localhost:4000/api/amend -d \'{"branch":"bug/x","instruction":"fix"}\''],
+    ['edit-hold', 'curl -X POST http://localhost:4000/api/edit-hold -d \'{"branch":"bug/x","reason":"x"}\''],
+    ['edit-hold-lift', 'curl -X POST http://localhost:4000/api/edit-hold-lift -d \'{"branch":"bug/x"}\''],
     // The same POST written the other ways an agent writes it. Each of these
     // passed the gate while only the bare `-X POST` form was read.
     ['a quoted URL', 'curl -X POST "http://localhost:4000/api/release"'],

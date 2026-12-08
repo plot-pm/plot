@@ -1100,6 +1100,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
         || httpAction === 'needs-design' || httpAction === 'supersede' || httpAction === 'story-status'
         || httpAction === 'release-finish' || httpAction === 'release-hold' || httpAction === 'release-hold-lift'
         || httpAction === 'pr-hold' || httpAction === 'pr-hold-lift'
+        || httpAction === 'amend' || httpAction === 'edit-hold' || httpAction === 'edit-hold-lift'
       ) return finalControllerRefusal(httpAction, scriptDir);
     }
 
@@ -1160,7 +1161,8 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     const action = controllerInvocation(stripped);
     const refusals = unpinnedMerges(stripped).map((program) => unpinnedMergeRefusal(scriptDir, program));
     if (action === 'loose-delete' || action === 'needs-design' || action === 'supersede' || action === 'story-status' || action === 'release-finish'
-      || action === 'release-hold' || action === 'release-hold-lift' || action === 'pr-hold' || action === 'pr-hold-lift') {
+      || action === 'release-hold' || action === 'release-hold-lift' || action === 'pr-hold' || action === 'pr-hold-lift'
+      || action === 'amend' || action === 'edit-hold' || action === 'edit-hold-lift') {
       refusals.unshift(finalControllerRefusal(action, scriptDir));
     } else if (action !== null) {
       if (!existsSync(join(root.value, '.plot', 'state'))) {
