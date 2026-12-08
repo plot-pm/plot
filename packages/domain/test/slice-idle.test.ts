@@ -100,6 +100,16 @@ describe('sliceIdle', () => {
     expect(sliceIdle(world({ slices: [slice], now: () => pastBoundOfMove }))[0].idle).toBe(true);
   });
 
+  it('a `route` line on the slice\'s branch does not move its clock — a route outcome is never `moved`', () => {
+    const slice = reading({
+      lines: [{ branch: 'feature/x', step: 'route', outcome: 'fixer HIGH F1: stays inside builds', at: new Date(FLEETD_STARTED_AT + 3_600_000).toISOString() }],
+    });
+    const now = FLEETD_STARTED_AT + BOUND_MS + 1;
+    const result = sliceIdle(world({ slices: [slice], now: () => now }));
+    expect(result[0].idle).toBe(true);
+    expect(result[0].episodeStart).toBe(sliceIdle(world({ now: () => now }))[0].episodeStart);
+  });
+
   it('a recorded episode answers `isNew: false` — the once-per-stall rule', () => {
     const now = FLEETD_STARTED_AT + BOUND_MS + 1;
     const clockStart = new Date(FLEETD_STARTED_AT).toISOString();

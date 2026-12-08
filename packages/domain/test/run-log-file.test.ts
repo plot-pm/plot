@@ -105,6 +105,30 @@ describe('decodeRunLogLine', () => {
     expect(answer(await log.read())).toEqual([line({ plan: '', step: 'fixer-start' })]);
   });
 
+  it('decodes a route line, whose step the enum declares', () => {
+    expect(decodeRunLogLine(['plan', 'feature/x', '12', 'abc1234', 'route', 'fixer HIGH F1: stays inside builds', 'at'].join('\t'))).toEqual({
+      plan: 'plan',
+      branch: 'feature/x',
+      pr: '12',
+      head: 'abc1234',
+      step: 'route',
+      outcome: 'fixer HIGH F1: stays inside builds',
+      at: 'at',
+    });
+  });
+
+  it('decodes a person line, whose step the enum declares', () => {
+    expect(decodeRunLogLine(['', '', '4050', '', 'person', 'merge: #4050', 'at'].join('\t'))).toEqual({
+      plan: '',
+      branch: '',
+      pr: '4050',
+      head: '',
+      step: 'person',
+      outcome: 'merge: #4050',
+      at: 'at',
+    });
+  });
+
   it('skips a line whose step is not one of the declared steps', () => {
     expect(decodeRunLogLine(['plan', 'b', 'c', 'd', 'not-a-step', 'moved', 'at'].join('\t'))).toBeNull();
   });
