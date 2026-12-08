@@ -45,6 +45,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-held-pr-blocks-delivery-in-every-phase] A held PR blocks delivery in every phase (#4022) <!-- pr: #4024, branch: bug/a-held-pr-blocks-delivery-in-every-phase -->
 - [x] [the-board-shows-a-review-while-it-runs] The board shows a review while it runs (#4023) <!-- pr: #4024, branch: bug/review-locks-read-as-reviewer-runs -->
 - [x] [the-sprint-filter-groups-by-tier] The sprint filter groups by tier <!-- pr: #4024, branch: feature/the-delivery-tab-shows-tiers -->
+- [ ] [a-plan-names-its-shape-and-what-it-keeps] A plan names its shape and what it keeps <!-- pr: #4041, branch: feature/a-plan-names-its-shape-blind -->
 
 <!-- add items here -->
 
@@ -70,5 +71,6 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - 2026-12-08: Added [the-sprint-filter-groups-by-tier] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
 - 2026-12-08: Added [a-release-hold-lift-names-the-head-it-ends] to Should — stops that needed a person on 2026-12-08 (#4020, #4033); approved by jwloka
 - 2026-12-08: Added [a-merge-into-the-base-re-asks-open-mergeability] to Should — stops that needed a person on 2026-12-08 (#4020, #4033); approved by jwloka
+- 2026-12-08: Added [a-plan-names-its-shape-and-what-it-keeps] to Could — feature-shapes step 2 (story feature-shapes), panelled twice; approved by jwloka 2026-12-08
 
 <!-- Session log, decisions, links -->
