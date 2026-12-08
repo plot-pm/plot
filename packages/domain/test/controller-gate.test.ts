@@ -267,6 +267,9 @@ describe('controllerInvocation reads plot-ask.mjs and the gated HTTP routes', ()
     ['release-hold-lift', 'curl -X POST http://localhost:4000/api/release-hold-lift'],
     ['pr-hold', 'curl -X POST http://localhost:4000/api/pr-hold'],
     ['pr-hold-lift', 'curl -X POST http://localhost:4000/api/pr-hold-lift'],
+    ['amend', 'curl -X POST http://localhost:4000/api/amend'],
+    ['edit-hold', 'curl -X POST http://localhost:4000/api/edit-hold'],
+    ['edit-hold-lift', 'curl -X POST http://localhost:4000/api/edit-hold-lift'],
   ])('answers %s for a POST to its route', (action, command) => expect(controllerInvocation(command)).toBe(action));
 
   it('reads /api/pr-hold-lift as pr-hold-lift, never as /api/pr-hold', () => {
@@ -275,9 +278,18 @@ describe('controllerInvocation reads plot-ask.mjs and the gated HTTP routes', ()
     expect(mayRunController('curl -X POST http://localhost:4000/api/pr-hold')).toBe(true);
   });
 
+  it('reads /api/edit-hold-lift as edit-hold-lift, never as /api/edit-hold', () => {
+    expect(controllerHttpAction('curl -X POST http://localhost:4000/api/edit-hold-lift -d \'{"branch":"bug/x"}\'')).toBe('edit-hold-lift');
+    expect(controllerHttpAction('curl --json \'{"branch":"bug/x","reason":"r"}\' http://localhost:4000/api/edit-hold')).toBe('edit-hold');
+    expect(mayRunController('curl -X POST http://localhost:4000/api/edit-hold')).toBe(true);
+    expect(mayRunController('curl -X POST http://localhost:4000/api/amend')).toBe(true);
+  });
+
   it.each([
     ['a GET of /api/pr-hold', 'curl http://localhost:4000/api/pr-hold'],
     ['a GET of /api/pr-hold-lift', 'curl -X GET http://localhost:4000/api/pr-hold-lift'],
+    ['a GET of /api/amend', 'curl http://localhost:4000/api/amend'],
+    ['a GET of /api/edit-hold', 'curl http://localhost:4000/api/edit-hold'],
   ])('does not refuse %s', (_label, command) => {
     expect(controllerInvocation(command)).toBeNull();
     expect(controllerHttpAction(command)).toBeNull();
@@ -466,6 +478,21 @@ describe('finalControllerRefusal', () => {
     expect(text).toContain(`POST /api/${action} {"pr"`);
     expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <pr>`);
     expect(text).not.toContain('plot-state-receipt.sh');
+  });
+
+  it.each(['edit-hold', 'edit-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
+    const text = finalControllerRefusal(action, dir);
+    expect(text).toContain(`POST /api/${action} {"branch"`);
+    expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <branch>`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+  });
+
+  it('names the board button and plot-amend-command for amend, with no receipt bypass', () => {
+    const text = finalControllerRefusal('amend', dir);
+    expect(text).toContain('POST /api/amend {"branch"');
+    expect(text).toContain(`node ${dir}/board/plot-amend-command.mjs <branch> <instruction | ->`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+    expect(text).not.toContain('plot-restart-command');
   });
 
   it('names the board button and the release-finish bundle for release-finish, with no receipt bypass', () => {

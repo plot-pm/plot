@@ -39,6 +39,8 @@ import { handleSupersede } from './supersede.js';
 import { handleReleaseFinish } from './release-finish-route.js';
 import { handleReleaseHold, handleReleaseHoldLift } from './release-hold-route.js';
 import { handlePrHold, handlePrHoldLift } from './pr-hold-route.js';
+import { handleEditHold, handleEditHoldLift } from './edit-hold-route.js';
+import { handleAmend } from './amend.js';
 import { handleStoryStatus } from './story-status.js';
 import { handleIdea, ideaStatus, readIssue } from './idea.js';
 import { handleStory, storyStatus } from './story.js';
@@ -332,6 +334,11 @@ async function handleRequest(
     // person lifts it. In-process and awaited. Every merge reads the file.
     { path: '/api/pr-hold', verb: 'holding a PR', handle: handlePrHold },
     { path: '/api/pr-hold-lift', verb: 'lifting a PR hold', handle: handlePrHoldLift },
+    // POST /api/edit-hold and /api/edit-hold-lift — a person holds one branch
+    // for a hand edit until a person lifts it; a lift also removes the
+    // branch's amendment record. In-process and awaited.
+    { path: '/api/edit-hold', verb: 'holding a branch for an edit', handle: handleEditHold },
+    { path: '/api/edit-hold-lift', verb: 'lifting an edit hold', handle: handleEditHoldLift },
     // POST /api/passkey/challenge and /api/passkey/register — the two halves of
     // the passkey the approval above needs. A challenge is single-use and
     // bound to one subject; registration keeps the first credential.
@@ -358,6 +365,10 @@ async function handleRequest(
     // The same class of route as /api/continue, and the same guards; the rule is
     // `restartWorker`, asked in restart.ts through `restartBranch`.
     { path: '/api/restart', verb: 'restarting', handle: handleRestart },
+    // POST /api/amend — a NEW agent on a slice whose PR is open, with a
+    // person's instruction. The same class of route as /api/restart; the rule
+    // is `amendTarget`, asked in amend.ts through `amendSlice`.
+    { path: '/api/amend', verb: 'amending', handle: handleAmend },
     // POST /api/loose-delete — the remote ref of a branch no plan names and nobody works on,
     // pinned at refs/plot/reaped first. The rule is `looseDelete`, asked in loose-delete.ts.
     { path: '/api/loose-delete', verb: 'deleting a loose branch', handle: handleLooseDelete },

@@ -136,6 +136,11 @@ const WRITE_ROUTES = [
   // which every merge of that PR reads.
   { path: '/api/pr-hold', body: { pr: 1, reason: 'x' } },
   { path: '/api/pr-hold-lift', body: { pr: 1 } },
+  // Amend starts an agent on a desk, and an edit hold and its lift write a
+  // person's act to one branch's hold record, which the fleet reads.
+  { path: '/api/amend', body: { branch: 'bug/x', instruction: 'x' } },
+  { path: '/api/edit-hold', body: { branch: 'bug/x', reason: 'x' } },
+  { path: '/api/edit-hold-lift', body: { branch: 'bug/x' } },
 ];
 
 /** Give a spawn that should NOT have happened time to leave its mark. */
