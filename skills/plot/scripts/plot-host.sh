@@ -5215,7 +5215,6 @@ case "$op" in
       # read that form. `url` is built from the base + /browse/<key>; Jira's
       # search payload carries no browse URL, and the base is ours to know
       # (Principle 3: this script is the one place that knows a host URL's shape).
-      base="$(tracker_base_url)"
       # `status` is the workflow's own word (*Internal Approving*) and may be
       # localised; `statusCategory` is Jira's stable three-value vocabulary
       # (To Do / In Progress / Done). BOTH are carried because neither
@@ -5227,7 +5226,7 @@ case "$op" in
       # `{"nextPageToken":"…"}`, for the adapter to strip and loop on. An open
       # read without `--paged` prints no token line: the readers of that read
       # take every line as an issue.
-      printf '%s' "$body" | jq -c --arg base "$base" --arg state "$state" --arg paged "$paged" "$JIRA_JQ"'(.issues[]? | {
+      printf '%s' "$body" | jq -c --arg base "$(tracker_base_url)" --arg state "$state" --arg paged "$paged" "$JIRA_JQ"'(.issues[]? | {
           number: .key,
           title: (.fields.summary // ""),
           url: ($base + "/browse/" + .key),
