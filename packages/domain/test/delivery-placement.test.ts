@@ -190,6 +190,29 @@ describe('the six You cases', () => {
     expect(only(plan({ phase: 'draft' }))).toMatchObject({ section: 'you', group: 'input-to-the-fleet', reason: 'draft-plan' });
   });
 
+  it('a ci-red-attempts-spent nobody reading places under Blocks delivery as no-actor', () => {
+    const spent = item({ id: 's', stage: 'pr', pr: failedCi, corrections: 1, nobody: 'ci-red-attempts-spent' });
+
+    expect(only(spent)).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'no-actor' });
+  });
+
+  it('a conflict-attempts-spent nobody reading on a conflicting PR stays merge-conflict', () => {
+    const conflicted = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, mergeConflict: true, nobody: 'conflict-attempts-spent' });
+
+    expect(only(conflicted)).toMatchObject({ group: 'blocks-delivery', reason: 'merge-conflict' });
+  });
+
+  it('a nobody reading leads person-comment, and a live agent on the item places no no-actor', () => {
+    const refused = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, nobody: 'role-files-failed', personComment: true });
+
+    expect(only(refused)).toMatchObject({ reason: 'no-actor' });
+    expect(only(refused, [agent({ id: 'a', actsOn: 's' })])).toMatchObject({ reason: 'person-comment' });
+  });
+
+  it('an item with no nobody reading places as before', () => {
+    expect(only(item({ id: 's', stage: 'pr', pr: failedCi, corrections: 1 }))).toMatchObject({ section: 'work-items', group: 'at-a-gate' });
+  });
+
   it('a PR that meets fleet-stuck and person-comment reads fleet-stuck; merge-conflict leads person-comment', () => {
     const stuck = item({ id: 's', stage: 'pr', pr: failedCi, corrections: 2, personComment: true });
     const conflicted = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, mergeConflict: true, personComment: true });
@@ -685,6 +708,7 @@ describe('the You cases and their markers', () => {
     ['person-comment', 'blocks-delivery', 'blocks-delivery'],
     ['pr-held', 'blocks-delivery', 'blocks-delivery'],
     ['agent-died', 'blocks-delivery', 'blocks-delivery'],
+    ['no-actor', 'blocks-delivery', 'blocks-delivery'],
     ['loose', 'unblock', 'clean-up'],
   ];
 
@@ -706,7 +730,7 @@ describe('the You cases and their markers', () => {
   });
 
   it('counts the former Unblock reasons as stuck, and an approval as not', () => {
-    for (const r of ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'agent-died', 'loose'] as const) expect(isStuckReason(r)).toBe(true);
+    for (const r of ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose'] as const) expect(isStuckReason(r)).toBe(true);
     for (const r of ['plan-approval', 'spike-approval', 'release-approval', 'test-delivered-plan', 'review-pr', 'draft-plan'] as const) expect(isStuckReason(r)).toBe(false);
   });
 

@@ -35,14 +35,17 @@ const openPr = (rows: readonly AgentRow[]): AgentRow | undefined =>
  *
  * The board reads no fixer step and no supervisor reading per row, so both are
  * `unread`; a row whose `fixerInFlight` is `true` passes the `fixer-in-flight`
+ * hold, a row whose `nobody.cause` is `conflict-attempts-spent` passes that
  * hold, and a `running` worker names the agent on the branch.
  *
  * @param row - the payload row of the conflicting branch or PR.
  * @returns the wording `conflictActionOf` gives.
  */
-export const rowConflictAction = (row: Pick<AgentRow, 'worker' | 'fixerInFlight'>): ConflictAction =>
+export const rowConflictAction = (row: Pick<AgentRow, 'worker' | 'fixerInFlight' | 'nobody'>): ConflictAction =>
   conflictActionOf({
-    fixer: row.fixerInFlight === true ? { step: 'hold', reason: 'fixer-in-flight' } : 'unread',
+    fixer: row.fixerInFlight === true
+      ? { step: 'hold', reason: 'fixer-in-flight' }
+      : row.nobody?.cause === 'conflict-attempts-spent' ? { step: 'hold', reason: 'conflict-attempts-spent' } : 'unread',
     fleet: 'unread',
     liveWorker: row.worker === 'running',
   });
@@ -138,6 +141,8 @@ export const itemRowFactsOf = (mapping: DeliveryMapping, id: string): ItemRowFac
   if (agents.length > 0) facts.agents = agents;
   const conflicting = rows.find(conflicts);
   if (conflicting !== undefined) facts.conflictAction = rowConflictAction(conflicting);
+  const nobody = open?.nobody?.cause;
+  if (nobody !== undefined) facts.nobody = nobody;
   return facts;
 };
 

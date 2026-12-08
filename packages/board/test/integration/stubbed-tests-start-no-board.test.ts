@@ -583,7 +583,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // 105 → 106 on 2026-12-08: `amend-controls.browser.test.ts`, for the fleet agent row menu's Amend and Hold for edit items at 375 px
 // and the agent panel's Amend controls, hold line, Lift and armed instruction field inside the panel. It serves its state through the
 // catalogue and starts no board.
-const EXPECTED_FILES = 106;
+// 106 → 107 on 2026-12-08: `no-actor-under-blocks-delivery.browser.test.ts`, for a PR no fleet actor moves under You › Blocks delivery
+// with its verb and consequence at 375 px and no content past its card. It serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 107;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1002,7 +1004,8 @@ const EXPECTED_FILES = 106;
 // 777 → 778 on 2026-12-07: one `it(` added to `folded-plan-pr-fold.browser.test.ts`: a click on the caret folds a plan group with an `unsliced-wave` row, and its head still names the exception. Added, not moved.
 // 778 → 781 on 2026-12-08: the three `it(` in the new `amend-controls.browser.test.ts` (105 → 106 files): at 375 px the fleet agent row menu lists Amend and Hold for edit inside the menu, and the agent panel keeps its disabled reason, hold line, Lift and armed instruction field inside the panel. Added, not moved.
 // 781 → 782 on 2026-12-08: the one `it(` added to `the-board-fits-a-phone.browser.test.ts`: with one sprint selected, a Work items row shows its tier label at 1280 px, and at 375 px the Must heading shows and no row content passes its card. Added, not moved.
-const EXPECTED_TESTS = 782;
+// 782 → 783 on 2026-12-08: the one `it(` in the new `no-actor-under-blocks-delivery.browser.test.ts` (106 → 107 files): at 375 px a PR whose run log names `ci-red-attempts-spent` on its head sits under Blocks delivery with Fix CI and its consequence, and no content passes its card. Added, not moved.
+const EXPECTED_TESTS = 783;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

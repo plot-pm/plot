@@ -3454,6 +3454,13 @@ export const AgentRowSchema = z.object({
    */
   fixerInFlight: z.boolean().optional(),
   /**
+   * The `nobody` line of `.plot/state/run-log.tsv` that holds on this row's open PR head, as `nobodyHolds` answers:
+   * fleetd found that no fleet actor will move the PR. `cause` is the hold reason or the fixer start refusal, `head`
+   * the PR head the line names, `at` when fleetd wrote it. Absent where the log was not read or no line holds; absent
+   * never says an actor will move the PR.
+   */
+  nobody: z.object({ cause: z.string(), head: z.string(), at: z.string() }).optional(),
+  /**
    * A worktree on this machine holds this row's branch. Read from the worktree
    * listing for a planless row only — the rows the loose-end rule asks — and absent
    * everywhere else and where the listing failed. Absent is not false.

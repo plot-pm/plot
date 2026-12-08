@@ -153,6 +153,8 @@ export interface ItemRowFacts {
   releaseWaiting?: number;
   /** What the fleet does about the item's merge conflict, as `conflictActionOf` answered; absent where nobody read it. */
   conflictAction?: ConflictAction;
+  /** The cause of the `nobody` run-log line that holds on the item's open PR, as `nobodyHolds` answered; absent where none holds or nobody read the log. */
+  nobody?: string;
 }
 
 /** One agent acting on an item, as its By cell names it. */
@@ -266,6 +268,7 @@ const REASON_STATUS: Record<YouReason, string> = {
   'person-comment': 'comment',
   'pr-held': 'held',
   'agent-died': 'agent died',
+  'no-actor': 'no actor',
   loose: 'loose',
   unbooked: 'unbooked',
 };
@@ -273,8 +276,8 @@ const REASON_STATUS: Record<YouReason, string> = {
 /** The tone of a You row's verb: red where delivery waits, amber where the fleet waits on input, grey for clean-up. */
 export type VerbTone = 'red' | 'amber' | 'grey';
 
-/** The counts a You row's consequence reads. */
-export interface ConsequenceFacts {
+/** The counts and readings a You row's consequence reads. */
+export interface ConsequenceFacts extends Pick<ItemRowFacts, 'nobody'> {
   /** How many slices the item's plan holds; `undefined` where nobody counted them. */
   slices?: number;
 }
@@ -292,9 +295,36 @@ const slicesWait = ({ slices }: ConsequenceFacts): string =>
   slices === undefined ? 'the slices wait' : slices === 1 ? '1 slice waits' : `${slices} slices wait`;
 const fixed = (text: string) => (): string => text;
 
+/** The verb of a You row other than `merge-conflict`: a `no-actor` row's comes from its cause. */
+const youVerbOf = (reason: YouReason, facts: ItemRowFacts): string =>
+  reason === 'no-actor' ? noActorDo(facts.nobody).verb : REASON_DO[reason].verb;
+
 /** The conflict action of an item, or the unread answer where the facts carry none. */
 const conflictDoes = (facts: ItemRowFacts): string =>
   (facts.conflictAction ?? conflictActionOf({ fixer: 'unread', fleet: 'unread', liveWorker: false })).does;
+
+/** The verb and consequence of a `no-actor` row. */
+export interface NoActorDo {
+  verb: string;
+  consequence: string;
+}
+
+/**
+ * The verb and consequence of a `no-actor` row, by the cause of the `nobody` line that placed it.
+ *
+ * `ci-red-attempts-spent` reads `Fix CI`, `conflict-attempts-spent` reads `Resolve`, and every other cause is a
+ * refused fixer start (`role-files-failed`, `role-command-refused`, …), which reads `Repair the fixer` with the
+ * refusal in its consequence. An absent cause reads `Take over`.
+ *
+ * @param cause - the cause `nobodyHolds` answered; `undefined` where the row facts carry none.
+ * @returns the verb and the consequence phrase without the age.
+ */
+export const noActorDo = (cause: string | undefined): NoActorDo => {
+  if (cause === undefined) return { verb: 'Take over', consequence: 'no fleet actor moves the PR' };
+  if (cause === 'ci-red-attempts-spent') return { verb: 'Fix CI', consequence: 'the fixer spent its CI attempts' };
+  if (cause === 'conflict-attempts-spent') return { verb: 'Resolve', consequence: 'the fixer spent its conflict attempts' };
+  return { verb: 'Repair the fixer', consequence: `fixer refused: ${cause}` };
+};
 
 /**
  * The verb, action, tone and consequence of every You reason. `release-approval` reaches no row,
@@ -313,6 +343,7 @@ export const REASON_DO: Record<YouReason, ReasonDo> = {
   'person-comment': { verb: 'Answer', action: 'answer-comment', tone: 'red', consequence: fixed('the merge waits') },
   'pr-held': { verb: 'Lift', action: 'pr-hold-lift', tone: 'red', consequence: fixed('the merge waits') },
   'agent-died': { verb: 'Restart', action: 'restart', tone: 'red', consequence: fixed('the slice stopped') },
+  'no-actor': { verb: noActorDo(undefined).verb, action: 'no-actor', tone: 'red', consequence: ({ nobody }) => noActorDo(nobody).consequence },
   loose: { verb: 'Release or delete', action: 'release-or-delete', tone: 'grey', consequence: () => null },
   unbooked: { verb: 'Book as Released', action: 'release-finish', tone: 'red', consequence: fixed('the plans stay Delivered') },
 };
@@ -414,7 +445,7 @@ export const rowShape = (placement: ItemPlacement, facts: ItemRowFacts): RowShap
   }
   if (kind === 'pr' && facts.plan === undefined) return 'pr-no-plan';
   if (placement.section === 'you') {
-    return ['fleet-stuck', 'blocked-marker', 'agent-died', 'merge-conflict'].includes(placement.reason)
+    return ['fleet-stuck', 'blocked-marker', 'agent-died', 'merge-conflict', 'no-actor'].includes(placement.reason)
       ? 'slice-stuck' : 'slice-at-a-gate';
   }
   switch (placement.group) {
@@ -571,7 +602,7 @@ export const itemRowCells = (placement: ItemPlacement, facts: ItemRowFacts): Row
     ? null
     : placement.reason === 'merge-conflict'
       ? { value: conflictDoes(facts), links: [] }
-      : link(`${REASON_DO[placement.reason].verb} ›`, { to: 'action', action: REASON_DO[placement.reason].action, id: placement.id });
+      : link(`${youVerbOf(placement.reason, facts)} ›`, { to: 'action', action: REASON_DO[placement.reason].action, id: placement.id });
   return {
     kind: link(shape === 'pr-no-plan' ? 'PR' : placement.kind),
     item: itemCell,
@@ -949,6 +980,7 @@ const consequenceCell = (values: readonly (string | null)[]): Cell | null => {
  * The cells of a You row in `YOU_COLUMNS`: the reason's verb, the item's tuple, the consequence and the `⋯`.
  * The verb and the `⋯` both link to the row's menu, so the verb opens the same choice and runs nothing.
  * A `merge-conflict` row's verb is what the fleet does about the conflict (`facts.conflictAction`), never `Resolve`.
+ * A `no-actor` row's verb and consequence come from `noActorDo` of `facts.nobody`.
  *
  * @param placement - what `placeDelivery` returned for the item.
  * @param facts - the names and numbers the links point at; `slices` counts the plan's slices.
@@ -967,7 +999,7 @@ export const youRowCells = (
   const age = facts.ageMinutes === undefined ? null : ageValue(facts.ageMinutes);
   const menu: LinkTarget = { to: 'menu', id: placement.id };
   return {
-    verb: { value: placement.reason === 'merge-conflict' ? conflictDoes(facts) : how.verb, links: [menu] },
+    verb: { value: placement.reason === 'merge-conflict' ? conflictDoes(facts) : youVerbOf(placement.reason, facts), links: [menu] },
     object: row.item,
     consequence: consequenceCell([how.consequence(facts), age, sprint]),
     menu: { value: '⋯', links: [menu] },
