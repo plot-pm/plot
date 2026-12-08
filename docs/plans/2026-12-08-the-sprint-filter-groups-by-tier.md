@@ -49,7 +49,7 @@ Verified on `origin/main` at `68fb855d8` on 2026-12-08. The operator asked on 20
 
 ### Tier rule
 
-- `feature/the-sprint-filter-groups-by-tier` — the domain rule gives each row's tier label, the grouping mode and each tier heading, with unit tests <!-- builds: tierOfRow, tierGrouping, tierHeading --> <!-- tests: tests that fail before the change (the module does not exist). packages/domain/test/sprint-tier.test.ts: tierOfRow with no sprint selected answers null; with one sprint selected and the plan under Must answers Must; with two sprints selected answers `<title> · Should`; a plan under Must and Could answers Must; a deferred member answers null; tierGrouping answers tiers for one selected sprint and stages for zero or two; tierHeading for two Must slices with one complete answers `Must · 1 of 2 merged`; a plan with no slice counts as one unit --> → TBD
+- `feature/the-sprint-filter-groups-by-tier` — the domain rule gives each row's tier label, the grouping mode and each tier heading, with unit tests <!-- builds: tierOfRow, tierGrouping, tierHeading --> <!-- tests: tests that fail before the change (the module does not exist). packages/domain/test/sprint-tier.test.ts: tierOfRow with no sprint selected answers null; with one sprint selected and the plan under Must answers Must; with two sprints selected answers `<title> · Should`; a plan under Must and Could answers Must; a deferred member answers null; tierGrouping answers tiers for one selected sprint and stages for zero or two; tierHeading for two Must slices with one complete answers `Must · 1 of 2 merged`; a plan with no slice counts as one unit --> → TBD → #4027
 
 ### Tier view
 
