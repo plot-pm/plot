@@ -79,6 +79,17 @@ export const whoseTurn = (tick: TurnTick): WhoseTurn => {
 export const nobodyEpisodeKey = (branch: string, head: string, cause: string): string => `${branch}\t${head}\t${cause}`;
 
 /**
+ * The cause a `nobody` line's outcome names: the text after the outcome's first `: `.
+ *
+ * @param outcome - the line's outcome, as `encodeNotifyOutcome(status, [cause])` writes it.
+ * @returns the cause, or `null` where the outcome holds no `: `.
+ */
+export const nobodyCauseOf = (outcome: string): string | null => {
+  const at = outcome.indexOf(': ');
+  return at < 0 ? null : outcome.slice(at + 2);
+};
+
+/**
  * The `nobody` episodes the run log already records.
  *
  * Reads each `nobody` line's branch, head, and the cause after the outcome's
@@ -91,9 +102,9 @@ export const nobodyEpisodesOf = (lines: readonly RunLogLine[]): ReadonlySet<stri
   const keys = new Set<string>();
   for (const line of lines) {
     if (line.step !== 'nobody') continue;
-    const at = line.outcome.indexOf(': ');
-    if (at < 0) continue;
-    keys.add(nobodyEpisodeKey(line.branch, line.head, line.outcome.slice(at + 2)));
+    const cause = nobodyCauseOf(line.outcome);
+    if (cause === null) continue;
+    keys.add(nobodyEpisodeKey(line.branch, line.head, cause));
   }
   return keys;
 };
