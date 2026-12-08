@@ -43,6 +43,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { appendPersonLine } from './person-line.js';
 
 /**
  * The `node` entry point `plot-approve.sh` launches, once per plan approved.
@@ -166,6 +169,8 @@ export interface Context {
   refs: Refs;
   scripts: Scripts;
   trees: Trees;
+  /** The run log a landed approval by a person appends its `person` line to; no line where absent. */
+  runLog?: RunLog;
 }
 
 /** The directories the approval reads and writes, as `## Plot Config` names them. */
@@ -912,6 +917,7 @@ export const run = async (
     refs: refsGit(context),
     scripts,
     trees: treesGit(context),
+    runLog: runLogFile({ cwd: repoRoot }),
   };
 
   try {
@@ -1452,6 +1458,21 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
   } finally {
     approvedPlan.dispose();
+  }
+
+  // A PERSON LINE FOR THE APPROVAL THAT LANDED. A re-run that found the record
+  // already written changed nothing, and an unattended caller is no person.
+  // A failed append leaves the approval and its exit code as they are.
+  const landed = merged === 'yes' || (push !== 'nothing-to-commit' && push !== 'n/a');
+  if (landed && ctx.runLog !== undefined && process.env.PLOT_UNATTENDED !== '1') {
+    await appendPersonLine(ctx.runLog, {
+      act: 'approve',
+      detail: slug,
+      plan: path.basename(rel, '.md'),
+      branch: args.spike ? verdict.detail.spike ?? '' : '',
+      pr: pr.number === null || inSession ? '' : String(pr.number),
+      head: inSession ? '' : pr.headSha ?? '',
+    });
   }
 
   write(summary(report, push, planState, trackerStatus));

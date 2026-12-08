@@ -1,10 +1,13 @@
 import http from 'node:http';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { EditHoldPorts } from '@plot-pm/domain/workflows/edit-hold';
 import type { BuildBoardOptions } from './board.js';
 import { isSameOrigin, readJsonBody } from './dispatch.js';
 import { holdWho } from './entry/release-hold.js';
 import { editHoldAt, editHoldLiftAt, editHoldPortsFor, type EditHoldResult } from './entry/edit-hold.js';
+import { appendPersonLine } from './entry/person-line.js';
 import { prHoldStatus } from './pr-hold-route.js';
 
 /** What the two edit hold routes need of the server. */
@@ -14,6 +17,8 @@ export interface EditHoldOptions extends BuildBoardOptions {
   ports?: EditHoldPorts;
   /** The environment the caller is read from; `process.env` where absent. */
   env?: NodeJS.ProcessEnv;
+  /** The run log a landed lift appends its `person` line to; the repository's own where absent. */
+  runLog?: RunLog;
 }
 
 const routeFor = (act: (ports: EditHoldPorts, branch: string, reason: string) => Promise<EditHoldResult>) =>
@@ -38,6 +43,9 @@ const routeFor = (act: (ports: EditHoldPorts, branch: string, reason: string) =>
       ? editHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
     const result = await act(ports, branch.trim(), (reason ?? '').trim());
+    if (result.ok && result.act === 'lift') {
+      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'edit-hold-lift', detail: result.branch, branch: result.branch });
+    }
     json(result.ok ? 200 : prHoldStatus(result.reason), result);
   };
 
@@ -55,6 +63,8 @@ export const handleEditHold = routeFor((ports, branch, reason) => editHoldAt(por
  * Handles `POST /api/edit-hold-lift {"branch":"<branch>"}`.
  *
  * Runs `editHoldLiftAt` in this process; answers as {@link handleEditHold}.
+ * A landed lift appends one `person` line, `edit-hold-lift: <branch>`, to the
+ * run log; a failed append leaves the answer unchanged.
  * `reason` is ignored.
  */
 export const handleEditHoldLift = routeFor((ports, branch) => editHoldLiftAt(ports, branch));

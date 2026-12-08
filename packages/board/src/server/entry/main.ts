@@ -21,6 +21,7 @@ import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.js';
 import { mergeAt, nameRepairPrAt, type MergeResult } from './merge.js';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { appendPersonLine, type PersonLine } from './person-line.js';
 import { readPlanLines } from '@plot-pm/fleet/shared/plan-lines';
 import { releaseApproveAt } from './release-approve.js';
 import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
@@ -111,6 +112,12 @@ import type { PortResult } from '@plot-pm/domain';
  * the branch's amendment record. Each prints one JSON line and exits 0 on a
  * write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
  * before any read.
+ *
+ * **A landed `merge`, `pr-hold-lift`, `edit-hold-lift` or `release-hold-lift`
+ * appends one `person` run-log line**, `merge: #<pr>`, `pr-hold-lift: #<pr>`,
+ * `edit-hold-lift: <branch>` or `release-hold-lift: <head>`. A merge also keeps
+ * its `merged by hand` line, so it appends two. A refusal appends none, and a
+ * failed append is reported on stderr and leaves the exit code unchanged.
  *
  * **`spike` answers one line of words, not JSON.** It reads a plan through the
  * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
@@ -361,6 +368,21 @@ export const appendHandMergeLine = async (
 };
 
 /**
+ * Appends the `person` line for a lift that landed, and reports a failed
+ * append on stderr; the lift's exit code does not change.
+ *
+ * @param repoRoot - the repository whose run log takes the line.
+ * @param command - the `plot-ask.mjs` command, for the stderr report.
+ * @param line - the act, its detail and the fields it knows.
+ * @returns once the append was tried; never rejects.
+ */
+const appendLiftLine = async (repoRoot: string, command: string, line: PersonLine): Promise<void> => {
+  if (!(await appendPersonLine(runLogFile({ cwd: repoRoot }), line))) {
+    process.stderr.write(`plot-ask: ${command}: the lift landed, but could not append its person line to the run log\n`);
+  }
+};
+
+/**
  * Answer one question and print it.
  *
  * **`askOnce`, not `askOncePerEstate`, and the difference is the point.** One
@@ -412,10 +434,18 @@ export const run = async (
     write(`${JSON.stringify(result)}\n`);
     if (!result.merged) return 1;
     // THE MERGE HAS LANDED: a failed append is reported and never changes the exit code.
-    const planOf = async (branch: string): Promise<string> =>
-      (await readPlanLines(estateFromEnv(opts).planStore))?.get(branch)?.plan ?? '';
-    if (!(await appendHandMergeLine(result, runLogFile({ cwd: opts.repoRoot }), planOf))) {
+    // The plan is read once: the `merge` line and the `person` line name the same plan.
+    let planRead: Promise<string> | undefined;
+    const planOf = (branch: string): Promise<string> =>
+      (planRead ??= readPlanLines(estateFromEnv(opts).planStore).then((plans) => plans?.get(branch)?.plan ?? ''));
+    const log = runLogFile({ cwd: opts.repoRoot });
+    if (!(await appendHandMergeLine(result, log, planOf))) {
       process.stderr.write(`plot-ask: merge: PR #${pr} merged, but could not append its line to the run log\n`);
+    }
+    const plan = result.branch === '' ? '' : await planOf(result.branch).catch(() => '');
+    const person = { act: 'merge', detail: `#${result.pr}`, plan, branch: result.branch, pr: String(result.pr), head: result.sha } as const;
+    if (!(await appendPersonLine(log, person))) {
+      process.stderr.write(`plot-ask: merge: PR #${pr} merged, but could not append its person line to the run log\n`);
     }
     return 0;
   }
@@ -477,6 +507,9 @@ export const run = async (
     const ports = await releaseHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(name));
     const result = act === 'release-hold' ? await releaseHoldAt(ports, sha) : await releaseHoldLiftAt(ports, sha);
     write(`${JSON.stringify(result)}\n`);
+    if (result.ok && result.act === 'lift') {
+      await appendLiftLine(opts.repoRoot, act, { act: 'release-hold-lift', detail: result.head, pr: String(result.pr), head: result.head });
+    }
     return result.ok ? 0 : 1;
   }
 
@@ -493,6 +526,9 @@ export const run = async (
     const ports = prHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
     const result = act === 'pr-hold' ? await prHoldAt(ports, Number(pr), flags['--reason'] ?? '') : await prHoldLiftAt(ports, Number(pr));
     write(`${JSON.stringify(result)}\n`);
+    if (result.ok && result.act === 'lift') {
+      await appendLiftLine(opts.repoRoot, act, { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
+    }
     return result.ok ? 0 : 1;
   }
 
@@ -509,6 +545,9 @@ export const run = async (
     const ports = editHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
     const result = act === 'edit-hold' ? await editHoldAt(ports, branch, flags['--reason'] ?? '') : await editHoldLiftAt(ports, branch);
     write(`${JSON.stringify(result)}\n`);
+    if (result.ok && result.act === 'lift') {
+      await appendLiftLine(opts.repoRoot, act, { act: 'edit-hold-lift', detail: result.branch, branch: result.branch });
+    }
     return result.ok ? 0 : 1;
   }
 
