@@ -135,6 +135,7 @@ export const actionPlace = (action: string): 'plan' | 'pr' | 'branch' => {
     case 'answer-comment':
     case 'pr-hold-lift':
     case 'release-approve':
+    case 'no-actor':
       return 'pr';
     case 'continue':
     case 'unblock':

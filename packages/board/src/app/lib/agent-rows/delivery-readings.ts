@@ -322,6 +322,7 @@ const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined
     item.pr = { ci: ciOf(open.pr), review: liveReviewOf(reviewOf(open.pr), runs, open.pr.headSha, open.pr.number) };
     if (open.pr.state === 'conflicts') item.mergeConflict = true;
     if (personCommentHolds(open.pr.personComment, open.pr)) item.personComment = true;
+    if (open.nobody !== undefined) item.nobody = open.nobody.cause;
     if (prHoldViewOf(prHolds, open.pr.number) !== null) item.held = true;
   } else if (rows.some((r) => r.state === 'wip' || r.state === 'claimed')) {
     item.stage = 'building';
