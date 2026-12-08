@@ -747,6 +747,11 @@ describe('mergeAt — the workflow wired to its ports', () => {
     expect(calls).toEqual([['pr-merge', '7', '--match-head', HEAD2]]);
   });
 
+  it('names the head branch prState read on a landed merge', async () => {
+    const { p } = ports(prFixture());
+    expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: true, branch: prFixture().head });
+  });
+
   it('refuses an unattended caller, asking the host nothing', async () => {
     const { p, calls } = ports(prFixture());
     p.caller = 'unattended';
