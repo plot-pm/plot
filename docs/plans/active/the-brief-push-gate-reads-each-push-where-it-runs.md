@@ -1,0 +1,1 @@
+../2026-12-08-the-brief-push-gate-reads-each-push-where-it-runs.md
