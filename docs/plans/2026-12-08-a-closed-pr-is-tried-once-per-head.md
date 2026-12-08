@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-closed-pr-is-tried-once-per-head`
+- **Rounds:** 1
 
 ## Changelog
 
