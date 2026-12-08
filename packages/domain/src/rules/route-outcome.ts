@@ -12,6 +12,18 @@ export type Route = z.infer<typeof RouteSchema>;
 export const RouteSeveritySchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
 export type RouteSeverity = z.infer<typeof RouteSeveritySchema>;
 
+/** Who wrote a route line: the reviewer, or the fixer for a reroute (`by fixer`). */
+// plot-state: classification — the writer of one route line. A source never
+// transitions into another: a fixer reroute writes its own line beside the
+// reviewer's.
+export const RouteSourceSchema = z.enum(['reviewer', 'fixer']);
+export type RouteSource = z.infer<typeof RouteSourceSchema>;
+
+/** Why a text is not a valid route outcome. */
+// plot-state: classification — one refusal of one decode or encode. A refusal
+// never transitions into another: each call answers its own text.
+export const RouteOutcomeRefusedSchema = z.enum(['unparseable', 'unknown-route', 'unknown-severity', 'high-drop', 'unrouted-key', 'no-reason']);
+
 /**
  * One `route` run-log line's outcome, decoded.
  *
@@ -28,12 +40,12 @@ export const RouteOutcomeSchema = z.discriminatedUnion('kind', [
     route: RouteSchema,
     severity: RouteSeveritySchema,
     key: z.string().regex(/^F[1-9][0-9]*$/).optional(),
-    source: z.enum(['reviewer', 'fixer']),
+    source: RouteSourceSchema,
     reason: z.string().min(1),
   }),
   z.object({
     kind: z.literal('refused'),
-    why: z.enum(['unparseable', 'unknown-route', 'unknown-severity', 'high-drop', 'unrouted-key', 'no-reason']),
+    why: RouteOutcomeRefusedSchema,
   }),
 ]);
 export type RouteOutcome = z.infer<typeof RouteOutcomeSchema>;

@@ -22,6 +22,11 @@ export const PersonActSchema = z.enum([
 ]);
 export type PersonAct = z.infer<typeof PersonActSchema>;
 
+/** Why a text is not a valid person outcome. */
+// plot-state: classification — one refusal of one decode or encode. A refusal
+// never transitions into another: each call answers its own text.
+export const PersonOutcomeRefusedSchema = z.enum(['unparseable', 'unknown-act', 'no-detail']);
+
 /**
  * One `person` run-log line's outcome, decoded.
  *
@@ -33,7 +38,7 @@ export type PersonAct = z.infer<typeof PersonActSchema>;
 //                       the only parser and `encodePersonOutcome` the only writer.
 export const PersonOutcomeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('person'), act: PersonActSchema, detail: z.string().min(1) }),
-  z.object({ kind: z.literal('refused'), why: z.enum(['unparseable', 'unknown-act', 'no-detail']) }),
+  z.object({ kind: z.literal('refused'), why: PersonOutcomeRefusedSchema }),
 ]);
 export type PersonOutcome = z.infer<typeof PersonOutcomeSchema>;
 export type PersonLineOutcome = Extract<PersonOutcome, { kind: 'person' }>;
