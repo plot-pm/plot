@@ -18,7 +18,7 @@
 The axsy sprints made the fleet run a Bitbucket repository unattended. This week's runs still showed stops nothing acts on: spent conflict and red-CI attempts with no escalation, a merge retry with no bound, a run log 69 % of which is never read back, and gates and refusals that mislead the person who has to act. This sprint closes those, so a person is asked only where a decision is theirs. Max's amended `handoffs` plan carries the run-log repairs and the `nobody` hold once he accepts PR #3984.
 
 ### Must Have
-- [ ] [a-closed-pr-is-tried-once-per-head] A closed PR is tried once per head (#4007) <!-- pr: #4010, branch: bug/a-closed-pr-is-tried-once-per-head -->
+- [x] [a-closed-pr-is-tried-once-per-head] A closed PR is tried once per head (#4007) <!-- pr: #4010, branch: bug/a-closed-pr-is-tried-once-per-head -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
      it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
