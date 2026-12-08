@@ -25,6 +25,7 @@
 // remove.
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import { PlanTicketKeys, TicketHrefContext } from './PlanTicketKeys.js';
+import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import type { TupleLink, TupleRow as TupleRowData, TupleSegment } from '../lib/tuple-row.js';
 import { splitBranch, KIND_ICON_PATH,
   LINK_ICON_PATH,
@@ -107,6 +108,13 @@ export interface YouLead {
  * `consequence` in the status slot; `null` keeps the kind word and the status.
  */
 export const YouLeadContext = createContext<YouLead | null>(null);
+
+/**
+ * The tier label of the row being rendered, `tierLabelOf`'s answer for its plan under the sprint filter. A
+ * `TupleRowView` inside a provider with a value shows the label beside the item's name; a `secondary` label hides
+ * where the row's container is narrower than `delivery.css` allows. `null` shows none.
+ */
+export const TierLabelContext = createContext<TierLabel | null>(null);
 
 export const TUPLE_TRACKS =
   'grid-cols-[1.5rem_4.5rem_minmax(12rem,auto)_1fr_8rem_minmax(0rem,auto)_4.5rem_var(--delivery-menu-track)]';
@@ -834,6 +842,7 @@ export function TupleRowView({
 }) {
   const ticketHref = useContext(TicketHrefContext);
   const lead = useContext(YouLeadContext);
+  const tier = useContext(TierLabelContext);
   const workGrid = useContext(WorkGridContext) && lead === null;
   const shownStatus = lead === null ? pills : lead.consequence;
   const tupleViews = (keep: (what: TupleLink['what']) => boolean, chip = false) => linkTuplesOf(tuple.links, ticketHref)
@@ -852,6 +861,7 @@ export function TupleRowView({
       id={id}
       data-tuple-kind={tuple.kind}
       data-delivery-row=""
+      data-tier-row={tier === null ? undefined : ''}
       data-highlighted={highlighted ? 'true' : undefined}
       {...rowAttr}
       // The ring is `-inset` so it hugs the row without a track of its own, and
@@ -943,6 +953,16 @@ export function TupleRowView({
           </span>
         ) : null}
         {beside}
+        {tier !== null && (
+          <span
+            data-tier-label={tier.text}
+            data-emphasis={tier.emphasis}
+            className="delivery-tier-label min-w-0 truncate rounded-full bg-slate-100 px-1.5 py-0 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            title={`Tier ${tier.text} in the selected sprint`}
+          >
+            {tier.text}
+          </span>
+        )}
         {workGrid && (
           <span data-item-links className="flex min-w-0 max-w-full sm:shrink-0 items-baseline gap-x-2 text-xs font-normal">
             {tupleViews((what) => what !== 'plan', true)}

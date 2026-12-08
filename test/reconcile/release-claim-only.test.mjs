@@ -142,7 +142,8 @@ test('--release keeps origin/<branch> when a push lands between the read and the
   const moved = originTip(repo);
   assert.notEqual(moved, '');
   assert.notEqual(moved, tip);
-  assert.match(out.stderr, new RegExp(`origin/bug/claim-only moved since the read \\(${tip} → ${moved}\\); nothing was deleted, and the manifests are already free`));
+  assert.match(out.stderr, new RegExp(`origin/bug/claim-only moved since the read \\(${tip} → ${moved}\\); nothing was deleted\n`));
+  assert.match(out.stderr, /plot-dispatch: nothing was deleted, and the manifests are already free/);
 });
 
 test('--release refuses to delete without the pin bundle, and keeps origin/<branch>', () => {
@@ -152,4 +153,96 @@ test('--release refuses to delete without the pin bundle, and keeps origin/<bran
   assert.equal(out.status, 1, out.stdout);
   assert.match(out.stderr, /board\/plot-pinned-delete\.mjs is missing — refusing to delete origin\/bug\/claim-only without a pin; run pnpm build:board\./);
   assert.equal(originTip(repo), tip);
+});
+
+// A copy of the scripts dir whose pin bundle is `body`, a stand-in for a
+// crash or a failure the real bundle would report.
+const scriptsWithPinStub = (label, body) => {
+  const dir = path.join(tmp, `scripts-${label}`);
+  fs.cpSync(scripts, dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'board', 'plot-pinned-delete.mjs'), body);
+  return dir;
+};
+
+test('--release prints no pin when the pinned delete exits 127, even with origin/<branch> gone', () => {
+  const repo = claimedRepo('exit-127');
+  const dir = scriptsWithPinStub('exit-127', [
+    "import { execFileSync } from 'node:child_process';",
+    "execFileSync('git', ['push', '-q', 'origin', '--delete', process.argv[2]]);",
+    'process.exit(127);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.equal(originTip(repo), '');
+  assert.doesNotMatch(out.stdout + out.stderr, /pinned at/);
+  assert.match(out.stderr, /the pinned delete exited 127; nothing is known to be deleted/);
+  assert.match(out.stderr, /run pnpm build:board, then: plot-dispatch\.sh --release bug\/claim-only/);
+});
+
+test("--release carries git's text and the verified pin when the pinned delete exits 1", () => {
+  const repo = claimedRepo('exit-1');
+  const tip = originTip(repo);
+  const pin = `refs/plot/reaped/bug/claim-only/${tip}`;
+  const dir = scriptsWithPinStub('exit-1', [
+    "process.stderr.write('could not delete origin/bug/claim-only: error: failed to push some refs\\n');",
+    `process.stdout.write('pinned ${pin}\\n');`,
+    'process.exit(1);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.equal(originTip(repo), tip);
+  assert.match(out.stderr, /error: failed to push/);
+  assert.match(out.stderr, new RegExp(`pinned at ${pin}; restore: git push origin ${pin}:refs/heads/bug/claim-only`));
+  assert.match(out.stderr, /plot-dispatch\.sh --release bug\/claim-only/);
+});
+
+test('--release says origin/<branch> was already gone when the bundle answers gone', () => {
+  const repo = claimedRepo('gone');
+  const tip = originTip(repo);
+  const pin = `refs/plot/reaped/bug/claim-only/${tip}`;
+  const dir = scriptsWithPinStub('gone', [
+    "import { execFileSync } from 'node:child_process';",
+    "execFileSync('git', ['push', '-q', 'origin', '--delete', process.argv[2]]);",
+    `process.stdout.write('gone ${pin}\\n');`,
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /origin\/bug\/claim-only was already gone/);
+  assert.doesNotMatch(out.stdout, /deleted the claim ref/);
+  assert.match(out.stdout, new RegExp(`pinned at ${pin}; restore`));
+  assert.match(out.stdout, new RegExp(`^summary: .* ref=gone .*pin=${pin} via=claim-only$`, 'm'));
+});
+
+test('--release prints the verified pin and its restore command when the pinned delete throws after the read-back', () => {
+  const repo = claimedRepo('exit-5-pinned');
+  const tip = originTip(repo);
+  const pin = `refs/plot/reaped/bug/claim-only/${tip}`;
+  const dir = scriptsWithPinStub('exit-5-pinned', [
+    "import { execFileSync } from 'node:child_process';",
+    "execFileSync('git', ['push', '-q', 'origin', '--delete', process.argv[2]]);",
+    "process.stderr.write('plot-pinned-delete: threw: boom\\n');",
+    `process.stdout.write('pinned ${pin}\\n');`,
+    'process.exit(5);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.match(out.stderr, /the pinned delete exited 5; nothing is known to be deleted/);
+  assert.match(out.stderr, new RegExp(`pinned at ${pin}; restore: git push origin ${pin}:refs/heads/bug/claim-only`));
+});
+
+test('--release prints no pin when the pinned delete throws before the pin', () => {
+  const repo = claimedRepo('exit-5-unpinned');
+  const dir = scriptsWithPinStub('exit-5-unpinned', [
+    "process.stderr.write('plot-pinned-delete: threw: boom\\n');",
+    'process.exit(5);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.doesNotMatch(out.stdout + out.stderr, /pinned at|may still lock/);
+  assert.match(out.stderr, /the pinned delete exited 5; nothing is known to be deleted/);
 });

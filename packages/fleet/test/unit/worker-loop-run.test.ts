@@ -2156,6 +2156,8 @@ describe('workerLoopPorts and main', () => {
     expect(await ports.transcriptQuietSeconds(r.wt)).toBe('unavailable');
     // A desk with no transcripts records nothing, and the seal is not failed for it.
     await expect(ports.recordSpend(r.wt, BRANCH, '2026-10-06T00:00:00Z')).resolves.toBeUndefined();
+    // A desk whose plans cannot be read names no plan for a run-log line.
+    expect(await ports.planOf?.(BRANCH)).toBe('');
   });
 
   it('composes the run records: a run line read back as the slice cost, a no-cost refusal, no budget entry for no reading', async () => {

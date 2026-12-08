@@ -28,17 +28,21 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 
 
 ### Should Have
-- [ ] [a-claim-release-prints-only-a-pin-it-wrote] A claim release prints only a pin it wrote (#4008) <!-- pr: #4010, branch: bug/a-claim-release-prints-only-a-pin-it-wrote -->
-- [ ] [the-brief-push-gate-reads-each-push-where-it-runs] The brief-push gate reads each push where it runs (#2647) <!-- pr: #4010, branch: bug/the-brief-push-gate-reads-each-push-where-it-runs -->
-- [ ] [the-reset-gate-refuses-a-head-move-without-hard] The reset gate refuses a HEAD move without --hard (#2632) <!-- pr: #4010, branch: bug/the-reset-gate-refuses-a-head-move-without-hard -->
+- [x] [a-claim-release-prints-only-a-pin-it-wrote] A claim release prints only a pin it wrote (#4008) <!-- pr: #4010, branch: bug/a-claim-release-prints-only-a-pin-it-wrote -->
+- [x] [the-brief-push-gate-reads-each-push-where-it-runs] The brief-push gate reads each push where it runs (#2647) <!-- pr: #4010, branch: bug/the-brief-push-gate-reads-each-push-where-it-runs -->
+- [x] [the-reset-gate-refuses-a-head-move-without-hard] The reset gate refuses a HEAD move without --hard (#2632) <!-- pr: #4010, branch: bug/the-reset-gate-refuses-a-head-move-without-hard -->
 - [x] [a-review-of-an-empty-change-writes-failure] A review of an empty change writes failure (#1833) <!-- pr: #4010, branch: bug/a-review-of-an-empty-change-writes-failure -->
 - [ ] [a-heading-slice-records-its-pr] A heading slice records its PR (#2624) <!-- pr: #4010, branch: bug/a-heading-slice-records-its-pr -->
+- [ ] [handoffs] Handoffs: the board shows whose turn a slice is <!-- pr: #4021, branch: feature/handoffs-nobody -->
 
 <!-- add items here -->
 
 ### Could Have
 - [x] [jira-issue-list-reads-closed-as-issue-view-does] Jira issue-list reads closed as issue-view does (#2524) <!-- pr: #4009, branch: bug/jira-issue-list-reads-closed-as-issue-view-does -->
 - [ ] [an-absent-spawn-contract-blames-no-spawner] An absent spawn contract blames no spawner (#2746) <!-- pr: #4009, branch: bug/an-absent-spawn-contract-blames-no-spawner -->
+- [x] [a-held-pr-blocks-delivery-in-every-phase] A held PR blocks delivery in every phase (#4022) <!-- pr: #4024, branch: bug/a-held-pr-blocks-delivery-in-every-phase -->
+- [x] [the-board-shows-a-review-while-it-runs] The board shows a review while it runs (#4023) <!-- pr: #4024, branch: bug/review-locks-read-as-reviewer-runs -->
+- [x] [the-sprint-filter-groups-by-tier] The sprint filter groups by tier <!-- pr: #4024, branch: feature/the-delivery-tab-shows-tiers -->
 
 <!-- add items here -->
 
@@ -58,5 +62,9 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 - 2026-12-08: Created from the triage of 2026-12-08; plans join as they are approved
+- 2026-12-08: Added [handoffs] to Should — Max's amended handoffs plan: run-log repairs and the nobody hold; approved by jwloka 2026-12-08
+- 2026-12-08: Added [a-held-pr-blocks-delivery-in-every-phase] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
+- 2026-12-08: Added [the-board-shows-a-review-while-it-runs] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
+- 2026-12-08: Added [the-sprint-filter-groups-by-tier] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
 
 <!-- Session log, decisions, links -->

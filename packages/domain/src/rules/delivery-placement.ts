@@ -348,6 +348,10 @@ const mineAllows = (mode: DeliveryMine, ownership: Ownership): boolean =>
 /**
  * The person-facing case an item meets, in the order the rule checks them.
  *
+ * A person's hold of the item's PR (`held`) comes second, after an unbooked
+ * release and before the phase, the owed approvals, the blocked marker and
+ * every PR case: the hold stops every merge of the PR in every phase.
+ *
  * @param item - the item's reading.
  * @param input - the `Auto-review` key and the `Correction budget`.
  * @param live - the running agents acting on the item.
@@ -361,6 +365,7 @@ export const youCaseOfItem = (
   stopped: number,
 ): YouCase | null => {
   if (item.kind === 'release' && item.unbooked !== undefined) return YOU_CASES['unbooked'];
+  if (item.held === true) return YOU_CASES['pr-held'];
   if (item.phase === 'draft' || item.phase === 'design') return YOU_CASES['draft-plan'];
   if (item.approvalOwed === 'plan') return YOU_CASES['plan-approval'];
   if (item.approvalOwed === 'spike') return YOU_CASES['spike-approval'];
@@ -371,7 +376,6 @@ export const youCaseOfItem = (
   if (item.stage === 'pr' && pr !== undefined) {
     const spent = (item.corrections ?? 0) >= input.correctionBudget;
     const failing = pr.ci === 'failed' || pr.review === 'high';
-    if (item.held === true) return YOU_CASES['pr-held'];
     if (item.gateUnpassable === true || (failing && spent)) return YOU_CASES['fleet-stuck'];
     if (item.mergeConflict === true && live === 0) return YOU_CASES['merge-conflict'];
     if (item.personComment === true) return YOU_CASES['person-comment'];

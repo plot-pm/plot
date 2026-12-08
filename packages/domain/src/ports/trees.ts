@@ -471,9 +471,24 @@ export interface Trees {
    *
    * @param branch - the branch name, without a remote prefix.
    * @param expectedTip - the branch's tip as the caller last read it.
-   * @returns nothing; a failure means the lease was stale or git refused.
+   * @returns nothing; a failure means the lease was stale or git refused, and
+   *   carries the push's stderr as `reason` where git wrote any.
    */
   deleteRemoteBranch(branch: string, expectedTip: string): Promise<PortResult<void>>;
+
+  /**
+   * Deletes this clone's remote-tracking ref for a branch.
+   *
+   * `git update-ref -d refs/remotes/origin/<branch>`. A successful
+   * {@link Trees.deleteRemoteBranch} removes the ref itself; a push that the
+   * host answered with an error after it landed does not, and a later local
+   * read of `origin/<branch>` would still see the branch.
+   *
+   * @param branch - the branch name, without a remote prefix.
+   * @returns nothing; a ref that does not exist is not a failure. A failure
+   *   means git refused, and carries git's stderr as `reason`.
+   */
+  dropRemoteTracking(branch: string): Promise<PortResult<void>>;
 
   /**
    * The commits on a checkout's `HEAD` that no remote-tracking ref holds,

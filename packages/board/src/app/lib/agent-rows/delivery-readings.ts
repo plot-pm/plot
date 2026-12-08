@@ -37,6 +37,7 @@ import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable'
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { ReleaseCardTagReadings, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
+import { liveReviewOf } from '@plot-pm/domain/rules/live-review';
 import { prHoldViewOf, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import { ticketMarkOf, ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
 import type { AgentEntry, AgentRow, DraftPlan, IssueRow, ReleaseTickets, Slice, TicketSourceShape } from '../../../contract/schema.js';
@@ -300,7 +301,7 @@ const looseOf = (rows: readonly AgentRow[], manifests: ReadonlySet<string>): Wor
 const joinRowOf = (row: AgentRow): { branch: string; desk?: string } =>
   row.workerDesk === undefined ? { branch: row.branch } : { branch: row.branch, desk: row.workerDesk };
 
-const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined, reader: Reader, held: ReadonlySet<string> = new Set(), registryRead = false, prHolds: readonly PrPersonHold[] = []): WorkItemReading => {
+const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined, reader: Reader, held: ReadonlySet<string> = new Set(), registryRead = false, prHolds: readonly PrPersonHold[] = [], runs: readonly RoleRun[] = []): WorkItemReading => {
   const first = rows[0]!;
   const open = rows.find(hasOpenPr);
   const item: WorkItemReading = {
@@ -318,7 +319,7 @@ const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined
   if (rows.every((r) => r.group === null)) return item;
   if (open !== undefined && open.pr !== null) {
     item.stage = 'pr';
-    item.pr = { ci: ciOf(open.pr), review: reviewOf(open.pr) };
+    item.pr = { ci: ciOf(open.pr), review: liveReviewOf(reviewOf(open.pr), runs, open.pr.headSha, open.pr.number) };
     if (open.pr.state === 'conflicts') item.mergeConflict = true;
     if (personCommentHolds(open.pr.personComment, open.pr)) item.personComment = true;
     if (prHoldViewOf(prHolds, open.pr.number) !== null) item.held = true;
@@ -409,7 +410,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
   const items: WorkItemReading[] = Object.entries(rowsByItem).map(([id, rows]) => {
     const first = rows[0]!;
     const slice = rowInSlice(first) ? sliceByKey.get(sliceKeyOf(first.plan, first.wave)) : undefined;
-    return rowItem(id, rows, slice, input.reader, heldBranches, input.registryRead === true, input.prHolds ?? []);
+    return rowItem(id, rows, slice, input.reader, heldBranches, input.registryRead === true, input.prHolds ?? [], input.roleRuns ?? []);
   });
 
   const withRow = new Set(input.rows.map((r) => r.plan).filter((p) => p !== ''));

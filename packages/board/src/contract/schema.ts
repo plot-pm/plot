@@ -4605,7 +4605,9 @@ export type DesignStatus = z.infer<typeof DesignStatusSchema>;
 /**
  * One reviewer, fixer, design or verify agent the server read from a state file
  * (`.plot/state/review-in-flight.json`, `fixer-attempts/<pr>.json`,
- * `auto-design-in-flight.json`, `auto-verify-in-flight.json`).
+ * `auto-design-in-flight.json`, `auto-verify-in-flight.json`). A reviewer run
+ * also comes from a `plot-review` run lock, `<common git dir>/plot/state/reviews/<pr>-<sha>.lock`;
+ * a lock and an in-flight entry on the same PR and head give one run.
  */
 export const RoleRunSchema = z.object({
   id: z.string(),
@@ -4624,6 +4626,8 @@ export const RoleRunSchema = z.object({
   attempt: z.number().int().positive().optional(),
   /** A fixer run's kind of finding, read from its in-flight attempt; absent from an older server and from every other role. */
   finding: z.enum(['high', 'ci', 'conflict']).optional(),
+  /** A reviewer run's head commit, possibly abbreviated; absent from an older server and from every other role. A run with no head matches no PR. */
+  head: z.string().optional(),
 });
 export type RoleRunPayload = z.infer<typeof RoleRunSchema>;
 

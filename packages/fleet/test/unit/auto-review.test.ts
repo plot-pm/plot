@@ -8,7 +8,7 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { Detached } from '@plot-pm/domain/ports/detached';
 import { readReviewStarts, reviewInFlightPath, reviewStartsPath } from '@plot-pm/domain/adapters/review-start/review-start-node';
 import { REVIEW_START_GRACE_MS } from '@plot-pm/domain/rules/review-run';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
 import { removeTree } from '../rm-tree.mjs';
@@ -264,6 +264,21 @@ describe('runAutoReviewPass', () => {
     expect(o.runLog.lines).toEqual([
       { plan: '', branch: 'feature/x', pr: '7', head: HEAD, step: 'review-start', outcome: 'moved', at: new Date(NOW).toISOString() },
     ]);
+  });
+
+  it('names the plan that names the branch on the review-start line, read back through the file adapter', async () => {
+    const runLog = runLogFile({ home: path.join(root, 'run-log') });
+    const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+    await runAutoReviewPass({ repoRoot: root, scriptsDir: root, runLog, planOf }, new Set(), NOW, world(), async () => reading([row]));
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step, l.outcome])).toEqual([['2026-12-05-plan-a', 'feature/x', 'review-start', 'moved']]);
+  });
+
+  it('writes an empty plan on the review-start line where no plan names the branch, and the line reads back', async () => {
+    const runLog = runLogFile({ home: path.join(root, 'run-log') });
+    await runAutoReviewPass({ repoRoot: root, scriptsDir: root, runLog, planOf: async () => '' }, new Set(), NOW, world(), async () => reading([row]));
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/x', 'review-start']]);
   });
 
   it('starts none on a head that already has a plot/review status', async () => {

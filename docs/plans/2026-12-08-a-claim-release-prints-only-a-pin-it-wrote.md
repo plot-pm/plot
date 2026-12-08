@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4008
@@ -12,10 +12,12 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-claim-release-prints-only-a-pin-it-wrote`
+- **Rounds:** 1
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
-- `plot-dispatch.sh --release` no longer prints a recovery point that does not exist. It prints `pinned at refs/plot/reaped/<branch>/<sha>` only where that ref is read back, shows `git push`'s error text when the delete fails, and names the exit code when the pinned-delete bundle fails for another reason, such as a missing `node`.
+- `plot-dispatch.sh --release` no longer prints a recovery point that does not exist. It prints `pinned at refs/plot/reaped/<branch>/<sha>` only where that ref is read back: after a delete, and with the restore command where git refused the delete or the bundle threw after the read-back. It says `origin/<branch> was already gone` rather than `deleted` where the branch was absent, shows `git push`'s error text when the delete fails, and names the exit code and the next step when the pinned-delete bundle fails for another reason, such as a missing `node`.
 
 <!-- Board impact: none on rendering. The helper script plot-dispatch.sh and the board bundle plot-pinned-delete.mjs change; no plan-format, template or docs/plans change. -->
 
@@ -32,20 +34,24 @@ Verified on `origin/main` at `ab2bf0ba6` on 2026-12-08.
 ### Approach
 
 - **`[decision-verdict-in-the-bundle]` The bundle answers the outcome, and the shell prints it.** `pinned-delete.ts` decides what happened and exits with one code per outcome; the shell's case maps each code to its line and runs no `git fetch` or `rev-parse` of its own. The re-fetch-and-verify block at `:1849-1853` moves into the bundle, which lowers the shipped shell's command count for `scripts/check-shell-lines.sh`.
-- **The pin is read back before it is named.** After `pin` answers, the entry reads `refs/plot/reaped/<branch>/<sha>` back through a `Refs` read and prints it on stdout only where it resolves to `<sha>`. A pin that does not read back exits 3, as an unlanded pin does today.
-- **A failed delete is verified against the remote.** Where `deleteRemoteBranch` fails, the entry asks the remote whether `refs/heads/<branch>` still exists with a three-valued read (present, absent, unknown) over `git ls-remote --exit-code origin refs/heads/<branch>`, where exit 2 means absent. Absent with a verified pin exits 0, which covers a host that answered 503 on a push that landed. Present exits 1. Unknown exits 1 with a line that says the remote could not be read.
-- **Exit 1 carries git's text.** `deleteRemoteBranch` passes the push's stderr as its `failed(reason)`, and the entry prints it after `could not delete origin/<branch>:`.
-- **The shell takes the retry arm for exit 1 only.** The case reads `0` (print the deleted and pinned lines), `1` (print the bundle's text and the retry command), `3`, `4` (unchanged), and `*` (print `the pinned delete exited <code>: <text>; nothing is known to be deleted` and exit 1). The manifests are already free on every non-zero path, and the refusal says so, as the `4` line does today.
+- **The pin is read back before the delete.** After `pin` answers and before `deleteRemoteBranch`, the entry reads `refs/plot/reaped/<branch>/<sha>` back through `Refs.resolve`. A read that fails exits 3 with `could not read <pin> back — nothing was deleted`; a read that answers another sha exits 3 with `<pin> reads back as <other>, not <sha>`.
+- **The bundle's stdout carries the verified pin, and the shell prints it.** Stdout is one line, `<state> <pin>`, written only after the read-back: `deleted` where the push succeeded, `gone` where it failed and origin no longer holds the branch, and `pinned` on exit 1 and on exit 5 after the read-back. The shell captures stdout alone and reads the pin from it, so the restore command it prints names the ref the bundle verified, never one it builds from its own variables. The bundle's stderr passes through to the caller as it is, and the board's release button shows it through `claimReleaseShell`.
+- **One timed remote reading verifies a failed delete.** Where `deleteRemoteBranch` fails, the entry calls `Refs.fetchRemoteHead` once (`git fetch -q origin <branch>`, then `git ls-remote --heads`, each bounded at 30 s). On `present`, a fetch that lands also moves `refs/remotes/origin/<branch>`; the entry resolves that ref first and exits 4 where it names another sha. `present` at `<sha>` exits 1. `absent` exits 0, which covers a host that answered 503 on a push that landed. `unknown` exits 1 with a line that says the remote could not be read.
+- **An absent branch is "already gone", and its tracking ref goes.** On `absent` the bundle writes `gone`, the shell prints `origin/<branch> was already gone` and `summary: … ref=gone`, because another process may have deleted the branch. The bundle drops `refs/remotes/origin/<branch>` through `Trees.dropRemoteTracking` (`git update-ref -d`), which replaces the `git fetch --prune` the shell ran before.
+- **Exit 1 carries git's text and the pin.** `deleteRemoteBranch` passes the push's stderr as its `failed(reason)`, and the entry prints it after `could not delete origin/<branch>:`. The shell prints the verified pin with its restore command and the retry command, because a retry after a push that landed finds no ref and no manifest and answers "Nothing to release".
+- **A throw exits 5.** The entry catches every exception in `run` and exits 5, so exit 1 means only that git refused the delete. A throw after a landed delete reads as `*`, never as a lock that still stands. A throw after the read-back also writes `pinned <pin>` on stdout, the form exit 1 uses, and the shell's `*` arm prints that pin with its restore command; a throw before the read-back writes no stdout, and the arm prints no pin. An error while the bundle module loads still exits 1 from Node; the bundle is built and loaded before `run`, so that case precedes any pin.
+- **The shell takes the retry arm for exit 1 only.** The case reads `0` (print `deleted the claim ref` or `was already gone`, and the pin), `1` (the pin, its restore command and the retry command), `3`, `4` (`nothing was deleted, and the manifests are already free`), and `*` (`the pinned delete exited <code>; nothing is known to be deleted, and the manifests are already free.` and the next step: check that `node` runs, run `pnpm build:board`, retry). The manifests are already free on every non-zero path, and each refusal says so.
+- **`[decision-manifests-first]` `--release` keeps freeing the manifests before the ref delete.** Decided 2026-12-08 on the panel's question. Every path where a pin exists now prints it with its restore command, so a retry that answers "Nothing to release" no longer hides the recovery point. Deleting the ref first would bring back the failure the block's comment records: no ref, and a manifest still naming the branch, which hands the slice out twice. Exit 5 names the pin too where the throw came after the read-back. A throw before the read-back leaves no verified pin to name; the next `--release` pins the same sha again where the ref still exists.
 
 ### Open Questions
 
-- [ ] `[question-port-home]` Does the three-valued remote read belong on `Refs` beside `remoteSha`, or on the `refsRemoteGit` adapter only? `remoteSha` answers `unknown` for both a failed call and no such branch (`ports/refs.ts:976-980`), so it cannot be reused as is.
+- [x] `[question-port-home]` Does the three-valued remote read belong on `Refs` beside `remoteSha`, or on the `refsRemoteGit` adapter only? Answered 2026-12-08: neither needs a new read. `Refs.fetchRemoteHead` already answers `present`, `absent` or `unknown` with a 30 s timeout, and the tracking ref it moves answers the moved-tip check. `remoteSha` stays unchanged.
 
 ## Slices
 
 ### Verified pin
 
-- `bug/a-claim-release-prints-only-a-pin-it-wrote` — the pinned-delete bundle verifies the pin and the remote, exits one code per outcome, and `--release` maps each code to its own line <!-- tests: tests that fail before the fix. packages/board/test/unit/pinned-delete.test.ts (new): a pin that does not read back exits 3 and prints no ref; a failed delete with the remote absent and the pin verified exits 0 and prints the ref; a failed delete with the remote present exits 1 and prints the reason the port gave. test/reconcile/release-claim-only.test.mjs: a copied scripts dir whose board/plot-pinned-delete.mjs is a stub that deletes origin/<branch> and exits 127: --release prints no "pinned at" (fails before the fix) and names exit 127; a stub that writes "error: failed to push" to stderr and exits 1 with the ref present: the output carries that text --> → #4011
+- `bug/a-claim-release-prints-only-a-pin-it-wrote` — the pinned-delete bundle verifies the pin and the remote, exits one code per outcome, and `--release` maps each code to its own line <!-- tests: tests that fail before the fix. packages/board/test/unit/pinned-delete.test.ts (amended: the portsWith fixture gains the read-back, fetchRemoteHead and dropRemoteTracking ports, and the exact-stderr case for exit 1 now reads `could not delete origin/bug/x: <reason>`): a pin that cannot be read back and one that reads back as another sha each exit 3 with their own line and print no ref; a failed delete with the remote absent exits 0, prints `gone <pin>` and drops the tracking ref; a failed delete with the remote present exits 1 and prints the reason and `pinned <pin>`; an unknown remote exits 1 and prints `pinned <pin>`; a moved tracking ref exits 4; a throw in the delete or the fetch exits 5 and prints `pinned <pin>`; a throw in the pin exits 5, prints no ref and deletes nothing. test/reconcile/release-claim-only.test.mjs: a stub that deletes origin/<branch> and exits 127 prints no "pinned at" and names exit 127 and the next step; a stub that writes "error: failed to push" and `pinned <pin>` and exits 1 carries that text and the pin's restore command; a stub that deletes the ref and answers `gone <pin>` prints "was already gone" and `ref=gone`; a stub that deletes the ref, writes `pinned <pin>` and exits 5 prints the pin's restore command; a stub that exits 5 with no stdout prints no pin --> → #4011
 
 ## Notes
 

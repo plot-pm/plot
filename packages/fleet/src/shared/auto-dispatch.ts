@@ -206,17 +206,6 @@ export function runAutoDispatch(
     // controller acting, and the gate cannot tell a timer's dispatch from a
     // hand-typed one by the command line alone.
     recordActionReceipt(opts.repoRoot, 'dispatch', plan.slug);
-    // FIRE-AND-FORGET, like the spawn beside it: a run-log write must never
-    // make a dispatch wait on it, and a failed append is not a failed dispatch.
-    void runLogOf(opts).append({
-      plan: plan.slug,
-      branch: '',
-      pr: '',
-      head: '',
-      step: 'dispatch',
-      outcome: 'moved',
-      at: new Date().toISOString(),
-    });
     // `fleetd` as the caller: the hand-over keeps a refused slice's line, so
     // only a person's dispatch ends that hold.
     scriptsOf(opts).start(DISPATCH_SCRIPT, ['--max', String(plan.max), plan.slug], {
@@ -231,6 +220,17 @@ export function runAutoDispatch(
     // script starts at most that many.
     const branches = startableBranches(pulse, plan.slug, inFlight, missingBriefs).slice(0, plan.max);
     newlyInFlight.push(...branches);
+    // ONE LINE PER BRANCH MARKED IN FLIGHT, so a reader joins a dispatch to its
+    // slice. FIRE-AND-FORGET, like the spawn above: a run-log write must never
+    // make a dispatch wait on it, and a failed append is not a failed dispatch.
+    // The appends are chained so the lines land in the order of `branches`.
+    const runLog = runLogOf(opts);
+    const at = new Date().toISOString();
+    void branches.reduce<Promise<unknown>>(
+      (prior, branch) =>
+        prior.then(() => runLog.append({ plan: plan.slug, branch, pr: '', head: '', step: 'dispatch', outcome: 'moved', at })),
+      Promise.resolve(),
+    );
   }
   return newlyInFlight;
 }

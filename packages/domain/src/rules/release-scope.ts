@@ -7,7 +7,7 @@ import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from '
 /** The MoSCoW tier a sprint file lists a plan under. */
 export type ScopeTier = 'must' | 'should' | 'could';
 
-const TIER_STRENGTH: Record<ScopeTier, number> = { must: 3, should: 2, could: 1 };
+export const TIER_STRENGTH: Readonly<Record<ScopeTier, number>> = { must: 3, should: 2, could: 1 };
 
 /**
  * The unstruck plan slugs under the Must, Should and Could headings of a sprint file, with each one's tier.

@@ -21,6 +21,30 @@ export interface ReviewStart {
   readonly lastAt: number;
 }
 
+/**
+ * The pid a review run lock names.
+ *
+ * `plot-review` writes the lock as one line, `<pid>\t<run id>`.
+ *
+ * @param text - the lock file's text.
+ * @returns the pid, or `null` where the text is not such a line.
+ */
+export const reviewLockPid = (text: string): number | null => {
+  const [pid, runId] = text.trim().split('\t');
+  const parsed = Number(pid);
+  return Number.isInteger(parsed) && parsed > 0 && runId !== undefined && runId !== '' ? parsed : null;
+};
+
+/**
+ * Whether two commit names, either of which may be abbreviated, name the same commit.
+ *
+ * @param a - a commit name, full or abbreviated.
+ * @param b - a commit name, full or abbreviated.
+ * @returns `true` where the shorter is a prefix of the longer; an empty name matches nothing.
+ */
+export const sameHead = (a: string, b: string): boolean =>
+  a !== '' && b !== '' && (a.length <= b.length ? b.startsWith(a) : a.startsWith(b));
+
 /** How long a run whose pid is dead still counts as live, so a start is not repeated before the process shows. */
 export const REVIEW_START_GRACE_MS = 30_000;
 

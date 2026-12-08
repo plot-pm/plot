@@ -15,7 +15,7 @@ import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
 import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.js';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
 import { removeTree as rmTree } from '../rm-tree.mjs';
@@ -642,6 +642,23 @@ describe('fixerTick logs each step to the run log', () => {
     await fixerTick([highRow], baseReadings, opts, w, logged);
     await fixerTick([highRow], baseReadings, opts, w, logged);
     expect(opts.runLog.lines.map((l) => [l.step, l.outcome])).toEqual([['fixer-start', 'failed: pr-not-open']]);
+  });
+
+  it('names the plan that names the branch on fixer-start, read back through the file adapter', async () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+    await fixerTick([highRow], baseReadings, { repoRoot, scriptsDir, runLog, planOf }, world());
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step, l.outcome])).toEqual([['2026-12-05-plan-a', 'feature/x', 'fixer-start', 'moved']]);
+  });
+
+  it('writes an empty plan on fixer-start where no plan names the branch, and the line reads back', async () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    await fixerTick([highRow], baseReadings, { repoRoot, scriptsDir, runLog, planOf: async () => '' }, world());
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/x', 'fixer-start']]);
   });
 
   it('logs nothing for a row whose step is not a fixer start', async () => {
@@ -1307,6 +1324,15 @@ describe('deskDeadFromWorkerState never reads elsewhere as dead', () => {
 describe('fixerTick re-runs a red head once before a fixer starts', () => {
   const dead = (o: WorldOptions = {}): WorldOptions => ({ deskPath: path.join(os.tmpdir(), 'desk'), workerState: 'failed', ...o });
   const pendingRow: PrIndexRow = { ...ciRedRow, ciChecks: 'pending' };
+
+  it('names the plan that names the branch on ci-rerun, read back through the file adapter', async () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+    await fixerTick([ciRedRow], baseReadings, { repoRoot, scriptsDir, runLog, planOf }, world(dead()));
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.step, l.outcome])).toEqual([['2026-12-05-plan-a', 'ci-rerun', 'moved: asked']]);
+  });
 
   it('writes the re-run record before it calls rerunFailed, once, with the branch and head', async () => {
     const opts = fixture();

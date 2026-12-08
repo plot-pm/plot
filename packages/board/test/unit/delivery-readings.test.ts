@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { placeDelivery } from '@plot-pm/domain';
+import { placeDelivery, workItemCells } from '@plot-pm/domain';
 import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.js';
 import { RoleRunSchema, type AgentRow, type Slice } from '../../src/contract/schema.js';
-import { agentRowFactsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
+import { agentRowFactsOf, itemRowFactsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
 import {
   deliveryMapping,
   rateLimitOf,
@@ -180,6 +180,16 @@ describe('deliveryMapping plan states', () => {
       rows: [row({ branch: 'idea/x', kind: 'pr', phase: 'Ideas', planState: 'draft', pr: pr({ ciChecks: 'green', plotReview: 'success' }) })],
     }));
     expect(place(m).items[0]).toMatchObject({ section: 'you', group: 'input-to-the-fleet', reason: 'draft-plan' });
+  });
+
+  it('reads a held plan PR row as a held draft and places it under Blocks delivery', () => {
+    const hold = { holds: true, word: 'person-hold', pr: 4021, since: '2026-12-08T00:00:00Z', by: 'me', reason: 'wait' } as const;
+    const m = deliveryMapping(input({
+      rows: [row({ branch: 'idea/x', plan: 'x', wave: '', kind: 'pr', phase: 'Ideas', planState: 'draft', pr: pr({ number: 4021, ciChecks: 'green', plotReview: 'success' }) })],
+      prHolds: [hold],
+    }));
+    expect(m.readings.items[0]).toMatchObject({ phase: 'draft', held: true });
+    expect(place(m).items[0]).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
   });
 
   it('counts a delivered plan\'s row as delivered where a custom map names its column', () => {
@@ -494,6 +504,11 @@ describe('deliveryMapping: agent roles', () => {
     expect(parsed.branch).toBeUndefined();
   });
 
+  it('accepts a reviewer run from an older server that carries no head', () => {
+    const parsed = RoleRunSchema.parse({ id: 'agent:reviewer:7:abcdef1', role: 'reviewer', pr: 7, startedAt: 5 });
+    expect(parsed.head).toBeUndefined();
+  });
+
   it('adds no agent when the payload carries no runs', () => {
     expect(deliveryMapping(input({ roleRuns: null })).readings.agents).toEqual([]);
   });
@@ -628,5 +643,39 @@ describe('the agent join of a row with no branch', () => {
     expect(queued({ registryRead: true }, branchless)).toBe(true);
     expect(queued({}, named)).toBeUndefined();
     expect(queued({ registryRead: true }, row({ branch: '', plan: 'p', wave: 'Konfiguration', kind: 'slice', state: 'wip' }))).toBeUndefined();
+  });
+});
+
+describe('the review word while a review runs', () => {
+  const HEAD = 'abcdef1234567890abcdef1234567890abcdef12';
+  const reviewer = (prNumber: number, head?: string) =>
+    ({ id: `agent:reviewer:${prNumber}`, role: 'reviewer' as const, pr: prNumber, startedAt: 5, ...(head === undefined ? {} : { head }) });
+  const open = (branch: string, prNumber: number, over: Record<string, unknown> = {}) =>
+    row({ branch, pr: pr({ number: prNumber, headSha: HEAD, ciChecks: 'green', plotReview: 'absent', ...over }) });
+
+  it('maps an open PR with no review and a reviewer run on its head to pending, printed as review running', () => {
+    const m = deliveryMapping(input({ rows: [open('feature/y', 7)], roleRuns: [reviewer(7, HEAD.slice(0, 7))] }));
+    expect(m.readings.items.find((i) => i.id === 'branch:feature/y')?.pr?.review).toBe('pending');
+    const placed = place(m).items.find((i) => i.id === 'branch:feature/y')!;
+    const cells = workItemCells(placed, itemRowFactsOf(m, placed.id));
+    const words = JSON.stringify(cells?.cells.status);
+    expect(words).toContain('review running');
+    expect(words).not.toContain('review not asked');
+  });
+
+  it('keeps an open PR with no review at none where the run names another head', () => {
+    const m = deliveryMapping(input({ rows: [open('feature/y', 7)], roleRuns: [reviewer(7, '0123456789')] }));
+    expect(m.readings.items.find((i) => i.id === 'branch:feature/y')?.pr?.review).toBe('none');
+  });
+
+  it('keeps a passed review passed while a run names the head', () => {
+    const m = deliveryMapping(input({ rows: [open('feature/y', 7, { plotReview: 'success' })], roleRuns: [reviewer(7, HEAD)] }));
+    expect(m.readings.items.find((i) => i.id === 'branch:feature/y')?.pr?.review).toBe('passed');
+  });
+
+  it('leaves the word of PR B unchanged by a reviewer run on PR A', () => {
+    const m = deliveryMapping(input({ rows: [open('feature/a', 7), open('feature/b', 8)], roleRuns: [reviewer(7, HEAD)] }));
+    const review = Object.fromEntries(m.readings.items.map((i) => [i.id, i.pr?.review]));
+    expect(review).toEqual({ 'branch:feature/a': 'pending', 'branch:feature/b': 'none' });
   });
 });

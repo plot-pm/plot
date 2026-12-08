@@ -78,9 +78,31 @@ describe('decodeRunLogLine', () => {
     expect(decodeRunLogLine('')).toBeNull();
   });
 
-  it('skips a line with an empty required field', () => {
-    expect(decodeRunLogLine(['', 'b', 'c', 'd', 'dispatch', 'moved', 'at'].join('\t'))).toBeNull();
+  it('skips a line with an empty at', () => {
     expect(decodeRunLogLine(['plan', 'b', 'c', 'd', 'dispatch', 'moved', ''].join('\t'))).toBeNull();
+  });
+
+  it('decodes a line with an empty plan', () => {
+    expect(decodeRunLogLine(['', 'b', '12', 'd', 'review-start', 'moved', 'at'].join('\t'))).toEqual({
+      plan: '',
+      branch: 'b',
+      pr: '12',
+      head: 'd',
+      step: 'review-start',
+      outcome: 'moved',
+      at: 'at',
+    });
+  });
+
+  it('skips a line with six or eight fields', () => {
+    expect(decodeRunLogLine(['', 'b', 'c', 'd', 'dispatch', 'moved'].join('\t'))).toBeNull();
+    expect(decodeRunLogLine(['', 'b', 'c', 'd', 'dispatch', 'moved', 'at', 'x'].join('\t'))).toBeNull();
+  });
+
+  it('reads back an appended line with an empty plan', async () => {
+    const log = runLogFile({ home: tempDir('plot-run-log-') });
+    answer(await log.append(line({ plan: '', step: 'fixer-start' })));
+    expect(answer(await log.read())).toEqual([line({ plan: '', step: 'fixer-start' })]);
   });
 
   it('skips a line whose step is not one of the declared steps', () => {

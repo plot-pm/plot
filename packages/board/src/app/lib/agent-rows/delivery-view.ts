@@ -64,6 +64,8 @@ import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import { countedSlicesByPlan, type PlanCountedSlice } from '@plot-pm/domain/rules/counted-slices';
 import { createFromIssueVerdict } from '@plot-pm/domain/rules/create-from-issue';
 import { NO_TICKET_ROW_REASON, type ScopeRowMenu } from '@plot-pm/domain/rules/scope-tickets';
+import { tierGrouping, type TierPlanReading, type TierSprint } from '@plot-pm/domain/rules/sprint-tier';
+import { TIER_GROUP_ORDER, tierGroupHeading, tierGroupOf, tierLabelOf, type TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import { createPlanRefusal } from '../card-presentation.js';
 import { armedLabel as approveConfirm } from '../../components/ApproveButton.js';
 import { armedLabel as deliverConfirm } from '../../components/DeliverButton.js';
@@ -102,6 +104,10 @@ const GROUP_LABELS: Record<string, { label: string; hint: string }> = {
   'at-a-gate': { label: 'At a gate', hint: 'CI, review or another gate holds it' },
   'being-built': { label: 'Being built', hint: 'an agent works on it' },
   queued: { label: 'Queued', hint: 'nobody has taken it' },
+  must: { label: 'Must', hint: 'the sprint commits to it' },
+  should: { label: 'Should', hint: 'the sprint aims for it' },
+  could: { label: 'Could', hint: 'the sprint takes it if time allows' },
+  'no-tier': { label: 'No tier', hint: 'the sprint filter keeps it, and the sprint gives it no tier' },
   working: { label: 'Working', hint: 'an agent acts on an item' },
   blocked: { label: 'Blocked', hint: 'an agent waits on a gate' },
   free: { label: 'Free agents', hint: 'an agent holds no item' },
@@ -125,6 +131,8 @@ export interface PlacedItemView {
   links: LinkView[];
   /** The `⋯` menu of the item's row: the loose items for a loose item, the branch row's own menu otherwise. */
   menu: RowMenuView;
+  /** `tierLabelOf`'s label for the item's plan under the sprint filter; `null` with the filter off or where the plan has no tier. */
+  tier: TierLabel | null;
 }
 
 /**
@@ -688,6 +696,8 @@ export type BlockView = PlanBlockView | ItemBlockView | LooseGroupBlockView;
 export interface GroupView {
   key: string;
   label: string;
+  /** The words the group's heading shows: the label, or `tierGroupHeading`'s text for a tier group. */
+  heading: string;
   hint: string;
   items: PlacedItemView[];
   agents: PlacedAgentView[];
@@ -863,6 +873,9 @@ const isPlanRow = (item: PlacedItemView): boolean =>
 
 const planOfItem = (item: PlacedItemView): string => item.rows[0]?.plan ?? '';
 
+/** The plan an item stands for: its first row's plan, else its Draft card's plan, else `''`. */
+const itemPlanOf = (rows: readonly AgentRow[], draft: DraftPlan | null): string => rows[0]?.plan || draft?.plan || '';
+
 const isSliceItem = (item: PlacedItemView): boolean => item.rows.length > 0 && rowInSlice(item.rows[0]!);
 
 /**
@@ -1025,6 +1038,9 @@ export const deliveryView = (
   const labelOfItem = (id: string): string =>
     mapping.unbookedByItem[id] !== undefined ? `release ${mapping.unbookedByItem[id].version}` : itemLabel(id, mapping.rowsByItem[id] ?? [], mapping.draftsByItem[id] ?? null, mapping.ticketsByItem[id] ?? null, planIndex);
   const labelOfAgent = (id: string): string => agentLabel(id, mapping.agentsById[id] ?? null);
+  // The sprint filter's tier readings: the selection `deliveryScope` gives and the Active sprints' members.
+  const selection = scope.selection ?? [];
+  const tierSprints = new Map<string, TierSprint>(sprints.map((sp) => [sp.slug, { title: sp.title, members: sp.members }]));
   const kindOfItem = (id: string): LinkIconKind | null => {
     const item = placement.items.find((i) => i.id === id);
     return item === undefined ? null : linkIconKind(item.kind);
@@ -1040,6 +1056,7 @@ export const deliveryView = (
     anchor: itemAnchor(p.id),
     links: p.agents.map((a) => ({ label: labelOfAgent(a), anchor: agentAnchor(a), icon: linkIconKind('agent') })),
     menu: rowMenuOf({ kind: 'placed', placement: p, rows: mapping.rowsByItem[p.id] ?? [], actions: looseActions(mapping.readings.items.find((i) => i.id === p.id) ?? { kind: 'slice' }) }),
+    tier: tierLabelOf(itemPlanOf(mapping.rowsByItem[p.id] ?? [], mapping.draftsByItem[p.id] ?? null), selection, tierSprints),
   }));
   const stateOf = (id: string): string => {
     const entry = mapping.agentsById[id];
@@ -1078,42 +1095,6 @@ export const deliveryView = (
     return isPlanRow(v) ? sliceHome.get(planOfItem(v)) ?? at.group : at.group;
   };
 
-  // A slice that holds no branch (so no agent either) is a To do line of its plan row, never a Work items row.
-  const leavesWorkItems = (v: PlacedItemView): boolean =>
-    v.placement?.section === 'work-items' && v.placement.group === 'queued' && isSliceItem(v) && v.rows.every((r) => isUnbegun(r) && r.branch === '');
-  const sections = DELIVERY_LAYOUT.map(({ section, groups }): SectionView => {
-    const groupViews = groups.map((group): GroupView => {
-      const grouped = itemViews.filter((v) => !leavesWorkItems(v)).filter((v) => (section === 'work-items'
-        ? homeGroup(v) === group
-        : v.placement?.section === section && v.placement.group === group));
-      const items = section === 'you' ? oneRowPerDraftPlan(grouped) : grouped;
-      const agents = agentViews.filter((v) => section === 'fleet' && v.placement.group === group);
-      const meta = GROUP_LABELS[group] ?? { label: group, hint: '' };
-      const rows = [...items.flatMap((v) => v.rows), ...agents.flatMap((v) => (v.row === null ? [] : [v.row]))];
-      const nested = nestItems(group, items, slices, section === 'you');
-      const blocks = section === 'you' ? groupLooseItems(group, nested) : nested;
-      const heads = blocks.flatMap((b) => (b.kind === 'plan' ? [b] : []));
-      const sliceCount = heads.reduce((n, b) => n + b.slices.length, 0);
-      const loose = nested.length - heads.length;
-      const count = items.length + agents.length;
-      const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-      const tally = heads.length > 0 && (heads.length !== sliceCount || loose > 0)
-        ? [plural(heads.length, 'plan'), plural(sliceCount, 'slice'), ...(loose > 0 ? [`${loose} ${loose === 1 ? 'branch' : 'branches'}`] : [])].join(' · ')
-        : String(count);
-      return {
-        key: group, ...meta, items, agents, blocks, rows, count,
-        tally,
-      };
-    });
-    return {
-      key: section, ...SECTION_LABELS[section], groups: groupViews, summary: summarise(groupViews, section),
-      oldest: section === 'work-items'
-        ? oldestWaitsClause(groupViews.flatMap((g) => g.items.map((v) => itemRowFactsOf(mapping, v.placement?.id ?? '').ageMinutes)))
-        : null,
-      rows: groupViews.flatMap((g) => g.rows), count: groupViews.reduce((n, g) => n + g.count, 0),
-    };
-  });
-
   const view = (u: Unplaced): UnplacedView => ({
     id: u.id,
     subject: u.subject,
@@ -1126,6 +1107,79 @@ export const deliveryView = (
   });
   const notPlaced = placement.unplaced.filter((u) => u.reason === 'unread' || u.reason === 'stopped').map(view);
   const delivered = placement.unplaced.filter((u) => u.reason === 'delivered').map(view);
+
+  // A delivered slice the pulse did not carry is still a slice of its plan: its row names both.
+  const carried = new Set((slices ?? []).map((s) => sliceItemId(s.plan, s.name)));
+  const strays = delivered.flatMap((d) => {
+    const r = d.rows[0];
+    return r === undefined || r.plan === '' || r.wave === '' || carried.has(d.id)
+      ? []
+      : [{ plan: r.plan, name: r.wave, branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 1, merge: 'merged' } as unknown as Slice];
+  });
+  const counted = [...(slices ?? []), ...strays].filter((s) => s.merge !== 'none');
+  // The person cards' bars read the counted slices per plan, as the sprint card does (`countedSlicesByPlan`).
+  // A plan with a row, a Draft card or a slice the pulse carries has an entry, `[]` where it holds no counted
+  // slice. A plan the payload read nothing for has no entry, so its bar reads missing.
+  const DRAFT_ID_PREFIX = draftItemId('');
+  const draftPlans = mapping.wholeReadings.items.filter((i) => i.id.startsWith(DRAFT_ID_PREFIX)).map((i) => i.id.slice(DRAFT_ID_PREFIX.length));
+  const slicesByPlan = countedSlicesByPlan({
+    seen: [...Object.values(mapping.rowsByItem).flat().map((r) => r.plan), ...draftPlans, ...(slices ?? []).map((s) => s.plan)],
+    slices: counted.map((s): PlanCountedSlice => {
+      const id = sliceItemId(s.plan, s.name);
+      const delivered = mapping.wholeReadings.items.find((i) => i.id === id)?.delivered === true;
+      return { plan: s.plan, id, merge: s.merge === 'none' ? 'open' : s.merge ?? (s.complete || delivered ? 'merged' : 'open') };
+    }),
+    plans: mapping.plans,
+  });
+
+  // A slice that holds no branch (so no agent either) is a To do line of its plan row, never a Work items row.
+  const leavesWorkItems = (v: PlacedItemView): boolean =>
+    v.placement?.section === 'work-items' && v.placement.group === 'queued' && isSliceItem(v) && v.rows.every((r) => isUnbegun(r) && r.branch === '');
+  const groupView = (key: string, heading: string, items: PlacedItemView[], agents: PlacedAgentView[], nested: BlockView[], inYou: boolean): GroupView => {
+    const meta = GROUP_LABELS[key] ?? { label: key, hint: '' };
+    const rows = [...items.flatMap((v) => v.rows), ...agents.flatMap((v) => (v.row === null ? [] : [v.row]))];
+    const blocks = inYou ? groupLooseItems(key, nested) : nested;
+    const heads = blocks.flatMap((b) => (b.kind === 'plan' ? [b] : []));
+    const sliceCount = heads.reduce((n, b) => n + b.slices.length, 0);
+    const loose = nested.length - heads.length;
+    const count = items.length + agents.length;
+    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const tally = heads.length > 0 && (heads.length !== sliceCount || loose > 0)
+      ? [plural(heads.length, 'plan'), plural(sliceCount, 'slice'), ...(loose > 0 ? [`${loose} ${loose === 1 ? 'branch' : 'branches'}`] : [])].join(' · ')
+      : String(count);
+    return { key, ...meta, heading: heading === '' ? meta.label : heading, items, agents, blocks, rows, count, tally };
+  };
+  const workStages = DELIVERY_LAYOUT.find((l) => l.section === 'work-items')?.groups ?? [];
+  const workItemsOf = (stage: string): PlacedItemView[] => itemViews.filter((v) => !leavesWorkItems(v) && homeGroup(v) === stage);
+  // ONE SPRINT SELECTED: the Work items rows group under the tier `tierGroupOf` gives their plan, stage order inside a
+  // tier, and a tier with no row is omitted. The plan row and its slices share the plan, so they share a tier.
+  const phaseOf = new Map(mapping.plans.map((p) => [p.plan, p.phase]));
+  const readingOf = (plan: string): TierPlanReading => ({ phase: phaseOf.get(plan) ?? '', slices: slicesByPlan.get(plan) });
+  const tierGroups = (): GroupView[] => TIER_GROUP_ORDER.flatMap((tier): GroupView[] => {
+    const byStage = workStages.map((stage) => ({ stage, items: workItemsOf(stage).filter((v) => tierGroupOf(itemPlanOf(v.rows, v.draft), selection, tierSprints) === tier) }));
+    const items = byStage.flatMap((b) => b.items);
+    if (items.length === 0) return [];
+    const nested = byStage.flatMap((b) => (b.items.length === 0 ? [] : nestItems(b.stage, b.items, slices)));
+    return [groupView(tier, tierGroupHeading(tier, selection, tierSprints, readingOf), items, [], nested, false)];
+  });
+  const sections = DELIVERY_LAYOUT.map(({ section, groups }): SectionView => {
+    const groupViews = section === 'work-items' && tierGrouping(selection) === 'tiers' ? tierGroups() : groups.map((group): GroupView => {
+      const grouped = section === 'work-items'
+        ? workItemsOf(group)
+        : itemViews.filter((v) => !leavesWorkItems(v) && v.placement?.section === section && v.placement.group === group);
+      const items = section === 'you' ? oneRowPerDraftPlan(grouped) : grouped;
+      const agents = agentViews.filter((v) => section === 'fleet' && v.placement.group === group);
+      return groupView(group, '', items, agents, nestItems(group, items, slices, section === 'you'), section === 'you');
+    });
+    return {
+      key: section, ...SECTION_LABELS[section], groups: groupViews, summary: summarise(groupViews, section),
+      oldest: section === 'work-items'
+        ? oldestWaitsClause(groupViews.flatMap((g) => g.items.map((v) => itemRowFactsOf(mapping, v.placement?.id ?? '').ageMinutes)))
+        : null,
+      rows: groupViews.flatMap((g) => g.rows), count: groupViews.reduce((n, g) => n + g.count, 0),
+    };
+  });
+
 
   const placedItem = new Map(itemViews.filter((v) => v.placement !== null && !leavesWorkItems(v)).map((v) => [v.placement!.id, v]));
   const factsOf = (slice: Slice): PlanSliceFact => {
@@ -1153,15 +1207,6 @@ export const deliveryView = (
       ...(readingAge === undefined ? {} : { readingAge }),
     };
   };
-  // A delivered slice the pulse did not carry is still a slice of its plan: its row names both.
-  const carried = new Set((slices ?? []).map((s) => sliceItemId(s.plan, s.name)));
-  const strays = delivered.flatMap((d) => {
-    const r = d.rows[0];
-    return r === undefined || r.plan === '' || r.wave === '' || carried.has(d.id)
-      ? []
-      : [{ plan: r.plan, name: r.wave, branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 1, merge: 'merged' } as unknown as Slice];
-  });
-  const counted = [...(slices ?? []), ...strays].filter((s) => s.merge !== 'none');
   const approved = [...new Set(counted.map((s) => s.plan))];
   const sprintOwnerOf = (plan: string): string => sprints.find((sp) => sp.members.some((m) => m.slug === plan) && sp.ownerHandle !== '')?.ownerHandle ?? '';
   // Plan slug → the person fields its Owner and its «Mine» answer read.
@@ -1186,20 +1231,6 @@ export const deliveryView = (
     const { label, keys } = planReference({ file: planFile || undefined, slug: plan }, planIndex);
     return { ...planRowFacts(plan, planOwner(ownerReadingsOf(plan, wholeRows), mapping.directory), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys };
   };
-  const DRAFT_ID_PREFIX = draftItemId('');
-  // The person cards' bars read the counted slices per plan, as the sprint card does (`countedSlicesByPlan`).
-  // A plan with a row, a Draft card or a slice the pulse carries has an entry, `[]` where it holds no counted
-  // slice. A plan the payload read nothing for has no entry, so its bar reads missing.
-  const draftPlans = mapping.wholeReadings.items.filter((i) => i.id.startsWith(DRAFT_ID_PREFIX)).map((i) => i.id.slice(DRAFT_ID_PREFIX.length));
-  const slicesByPlan = countedSlicesByPlan({
-    seen: [...Object.values(mapping.rowsByItem).flat().map((r) => r.plan), ...draftPlans, ...(slices ?? []).map((s) => s.plan)],
-    slices: counted.map((s): PlanCountedSlice => {
-      const id = sliceItemId(s.plan, s.name);
-      const delivered = mapping.wholeReadings.items.find((i) => i.id === id)?.delivered === true;
-      return { plan: s.plan, id, merge: s.merge === 'none' ? 'open' : s.merge ?? (s.complete || delivered ? 'merged' : 'open') };
-    }),
-    plans: mapping.plans,
-  });
   const scopeFacts = { kind: scope.kind, sprints: scope.sprints.map((sp) => ({ slug: sp.slug, title: sp.title, members: (sp.members ?? []).map((m) => m.slug) })) };
   const sprintGroups = sprintDeliveryGroups(scopeFacts, approved);
   const sectionTitle = sprintDeliveryTitle(scopeFacts);
@@ -1256,6 +1287,8 @@ export const deliveryView = (
 export interface DeliveryViewScope {
   kind: DeliveryScopeKind;
   sprints: readonly Pick<FleetSprint, 'slug' | 'title' | 'members'>[];
+  /** The sprint slugs `deliveryScope` gives as its selection; absent reads as none selected. */
+  selection?: readonly string[];
 }
 
 /** Maps the payload and places it: the one call the tab makes. */

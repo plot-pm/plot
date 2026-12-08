@@ -115,6 +115,15 @@ Items in flight that do not need the developer.
 - **Item** is the plan § slice, linked. **Where** is the PR, with the branch beneath it. **By** is the agent's role chip and name, linked to its Fleet row; a fixer adds its attempt ("1/2").
 - **A closed PR or branch no plan names moves to You › Unblock**, not Queued.
 
+### Tiers under the sprint filter
+
+- **Tier label:** while the sprint filter is on, every row of a selected sprint's plan, in Work items and in You, carries a small label with the plan's tier in that sprint: `Must`, `Should` or `Could`. With two or more sprints selected the label reads `<sprint title> · <Tier>`. The label is secondary: a container query on the row hides it where the row is narrower than 36rem, so the label never pushes row content past its card.
+- **Tier groups:** with exactly one sprint selected, Work items groups by tier instead of by stage: Must, Should, Could and `No tier`, in that order. `No tier` holds rows whose plan is exempt, deferred, unknown to the sprint or outside it. An empty tier group is omitted. Inside a tier the rows keep their stage order: at a gate, being built, queued.
+- **Tier heading:** a tier group's heading counts the merged slices of every plan the sprint puts in that tier, for example `Must · 1 of 2 merged`. The `No tier` heading carries no count.
+- **You keeps its groups.** Its rows still carry the tier label.
+- With two or more sprints selected, Work items keeps its stage groups. With the filter off, the tab shows no tier label and no tier group.
+- `tierLabelOf`, `tierGroupOf` and `tierGroupHeading` (`packages/domain/src/rules/sprint-tier-groups.ts`) decide the label, the group and the heading; the view decides nothing.
+
 ## Fleet
 
 One row per agent, agent-centric.
