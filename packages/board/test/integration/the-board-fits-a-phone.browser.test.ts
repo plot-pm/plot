@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, type Catalogue, type Scenario } from '../catalogue/index.js';
+import { type FleetSprint } from '../../src/contract/schema.js';
 
 // The board at phone width, one `it` per surface, all against the scenario
 // `the-board-at-phone-width`. The plan `the-board-fits-a-phone-screen` names the
@@ -22,6 +23,30 @@ const overflowingChildren = (page: Page, container: string): Promise<string[]> =
     }
     return out;
   }, container);
+
+/** The reader who owns the tiered sprint, so the Delivery tab's sprint filter can select it. */
+const TIER_READER = 'gardener';
+const TIER_SPRINT = 'the-phone-sprint-has-tiers';
+
+/**
+ * The phone scenario with one Active sprint the reader owns: the Work items plan
+ * `the-board-fits-a-phone-screen` is Must, the You plan `phone-review-plan` is Should.
+ */
+const tieredPhone = (): Partial<Scenario> => {
+  const built = scenario('the-board-at-phone-width');
+  const members = [
+    { slug: 'the-board-fits-a-phone-screen', text: '', tier: 'must', checked: false, known: true },
+    { slug: 'phone-review-plan', text: '', tier: 'should', checked: false, known: true },
+  ];
+  const sprint = {
+    slug: TIER_SPRINT, title: 'The phone sprint has tiers', release: '', timebox: 'none', timeboxLabel: '', ownerHandle: TIER_READER,
+    counts: { total: members.length, open: 0, wip: members.length, done: 0, withdrawn: 0 }, members,
+  } as unknown as FleetSprint;
+  return {
+    board: { ...built.board, server: { ...built.board.server, hostUser: TIER_READER, people: { [TIER_READER]: TIER_READER } } },
+    fleet: { ...built.fleet, sprints: [sprint] },
+  };
+};
 
 describe('the board fits a phone screen (real browser renders the shipped artifact)', () => {
   let cat: Catalogue;
@@ -185,6 +210,30 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
         expect({ cut: folded.headCut, ellipsis: folded.headEllipsis, width: viewport.width })
           .toEqual({ cut: true, ellipsis: 'ellipsis', width: viewport.width });
         for (const l of branchLinks.filter((x) => x.headCut)) expect(l.headEllipsis, `${l.branch} at ${viewport.width} px`).toBe('ellipsis');
+      } finally {
+        await page.close();
+      }
+    }
+  });
+
+  it('Delivery with one sprint selected: a Work items row shows its tier label at 1280 px, and at 375 px the Must heading shows and no row content passes its card', async () => {
+    for (const viewport of [{ width: 1280, height: 900 }, PHONE]) {
+      const page = await cat.open('the-board-at-phone-width', { tab: 'delivery', viewport, over: tieredPhone() });
+      try {
+        await page.goto(`${cat.mock.baseURL}?tab=delivery&deliverySprint=${TIER_SPRINT}`);
+        const heading = page.locator('h3[data-delivery-group="must"]');
+        await heading.waitFor({ timeout: 10_000 });
+        const at = `${viewport.width} px`;
+        expect((await heading.textContent())?.trim(), at).toMatch(/^Must · \d+ of \d+ merged/);
+        expect(await heading.isVisible(), at).toBe(true);
+        const label = page.locator('[data-group="must"] [data-tier-label="Must"]').first();
+        expect(await label.count(), at).toBe(1);
+        if (viewport.width === 1280) {
+          expect(await label.isVisible(), at).toBe(true);
+        } else {
+          expect(await overflowingChildren(page, '.delivery-card'), at).toEqual([]);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), at).toBeLessThanOrEqual(0);
+        }
       } finally {
         await page.close();
       }
