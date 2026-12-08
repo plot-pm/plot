@@ -1312,6 +1312,7 @@ export const refsGit = (
     remoteTip: async () => unaskable<RemoteTipReading>(),
     fetchRemoteHead: async () => unaskable<RemoteHeadAnswer>(),
     remoteSha: async () => unaskable<RemoteShaReading>(),
+    remoteRef: async () => unaskable<RemoteHeadAnswer>(),
     remoteTips: async () => unaskable<RemoteTipsReading>(),
   };
   return self;

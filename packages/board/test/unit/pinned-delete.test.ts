@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { answered, failed } from '@plot-pm/domain';
-import type { RemoteShaReading } from '@plot-pm/domain/ports/refs';
+import type { RemoteHeadAnswer, RemoteShaReading } from '@plot-pm/domain/ports/refs';
 import { run, type PinnedDeletePorts } from '../../src/server/entry/pinned-delete.js';
 
 const TIP = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);
 
-/** Ports that record each delete, with the pin, delete and remote reading given. */
-const portsWith = (opts: { pin: boolean; delete: boolean; remote?: RemoteShaReading }) => {
+/** Ports that record each delete, with the pin, its read-back, the delete and the remote readings given. */
+const portsWith = (opts: {
+  pin: boolean;
+  delete: boolean;
+  remote?: RemoteShaReading;
+  readBack?: string | null;
+  held?: RemoteHeadAnswer;
+  reason?: string;
+}) => {
   const deletes: string[] = [];
   const ports: PinnedDeletePorts = {
     pinnedTips: {
@@ -16,10 +23,17 @@ const portsWith = (opts: { pin: boolean; delete: boolean; remote?: RemoteShaRead
     trees: {
       deleteRemoteBranch: async (branch, tip) => {
         deletes.push(`${branch}@${tip}`);
-        return opts.delete ? answered(undefined) : failed<void>();
+        return opts.delete ? answered(undefined) : failed<void>(opts.reason);
       },
     },
-    refs: { remoteSha: async () => answered<RemoteShaReading>(opts.remote ?? 'unknown') },
+    refs: {
+      remoteSha: async () => answered<RemoteShaReading>(opts.remote ?? 'unknown'),
+      remoteRef: async () => answered<RemoteHeadAnswer>(opts.held ?? 'present'),
+      resolve: async () => {
+        const back = opts.readBack === undefined ? TIP : opts.readBack;
+        return back === null ? failed<string>() : answered(back);
+      },
+    },
   };
   return { ports, deletes };
 };
@@ -49,16 +63,38 @@ describe('plot-pinned-delete pins before it deletes', () => {
     expect(res.stderr).toBe(`origin/bug/x moved since the read (${TIP} → ${MOVED}); nothing was deleted\n`);
   });
 
-  it('a failed delete with the remote still at the read tip exits 1', async () => {
-    const { ports } = portsWith({ pin: true, delete: false, remote: { sha: TIP } });
-    const res = await ask(['bug/x', TIP], ports);
-    expect(res.code).toBe(1);
-    expect(res.stderr).toBe('could not delete origin/bug/x\n');
+  it('a pin that does not read back exits 3, prints no ref and deletes nothing', async () => {
+    for (const readBack of [null, MOVED]) {
+      const { ports, deletes } = portsWith({ pin: true, delete: true, readBack });
+      const res = await ask(['bug/x', TIP], ports);
+      expect(res.code).toBe(3);
+      expect(res.stdout).toBe('');
+      expect(deletes).toEqual([]);
+      expect(res.stderr).toBe(`refs/plot/reaped/bug/x/${TIP} does not read back as ${TIP} — nothing was deleted\n`);
+    }
   });
 
-  it('a failed delete with an unreadable remote exits 1', async () => {
-    const { ports } = portsWith({ pin: true, delete: false });
-    expect((await ask(['bug/x', TIP], ports)).code).toBe(1);
+  it('a failed delete with the remote branch absent and the pin verified exits 0 and prints the ref', async () => {
+    const { ports } = portsWith({ pin: true, delete: false, held: 'absent', reason: 'HTTP 503' });
+    const res = await ask(['bug/x', TIP], ports);
+    expect(res).toEqual({ code: 0, stdout: `refs/plot/reaped/bug/x/${TIP}\n`, stderr: '' });
+  });
+
+  it('a failed delete with the remote branch present exits 1 and prints the reason the port gave', async () => {
+    const reason = 'error: failed to push some refs';
+    const { ports } = portsWith({ pin: true, delete: false, remote: { sha: TIP }, held: 'present', reason });
+    const res = await ask(['bug/x', TIP], ports);
+    expect(res.code).toBe(1);
+    expect(res.stdout).toBe('');
+    expect(res.stderr).toBe(`could not delete origin/bug/x: ${reason}\n`);
+  });
+
+  it('a failed delete with the remote read unknown exits 1 and prints no ref', async () => {
+    const { ports } = portsWith({ pin: true, delete: false, held: 'unknown', reason: 'timeout' });
+    const res = await ask(['bug/x', TIP], ports);
+    expect(res.code).toBe(1);
+    expect(res.stdout).toBe('');
+    expect(res.stderr).toBe('could not delete origin/bug/x: timeout; the remote could not be read\n');
   });
 
   it('a landed delete prints the pinned ref and exits 0', async () => {

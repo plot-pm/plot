@@ -471,7 +471,8 @@ export interface Trees {
    *
    * @param branch - the branch name, without a remote prefix.
    * @param expectedTip - the branch's tip as the caller last read it.
-   * @returns nothing; a failure means the lease was stale or git refused.
+   * @returns nothing; a failure means the lease was stale or git refused, and
+   *   carries the push's stderr as `reason` where git wrote any.
    */
   deleteRemoteBranch(branch: string, expectedTip: string): Promise<PortResult<void>>;
 

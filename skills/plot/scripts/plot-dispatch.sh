@@ -1837,20 +1837,25 @@ if [ "$mode" = "release" ]; then
     echo "  cleared the assignment in $m"
   done
 
-  # Exit 3: the pin did not land; 4: the lease refused a moved tip. Each
-  # deleted nothing. Any other failure is verified, not trusted: the host has
-  # returned 503 on a push that landed.
+  # The bundle decides and this block only prints. Exit 0: origin no longer
+  # holds the branch and the pin reads back. 1: origin still holds it or could
+  # not be read, with git's text. 3: the pin did not land or read back; 4: the
+  # lease refused a moved tip; each deleted nothing. Any other exit is a crash
+  # or bad call, and nothing is known to be deleted. Only exit 0 names the pin.
   if [ "$ref_present" = 1 ]; then
     pin_said=$(node "$pin_bundle" "$br" "$release_tip" </dev/null 2>&1)
-    case $? in
+    pin_code=$?
+    case $pin_code in
+      0) ;;
+      1)
+        printf '%s\n' "plot-dispatch: $pin_said" "  The manifests are already free, so nothing hands it out twice. Retry:" "    plot-dispatch.sh --release $br" >&2
+        exit 1
+        ;;
       3) echo "plot-dispatch: $pin_said" >&2; exit 1 ;;
       4) echo "plot-dispatch: $pin_said, and the manifests are already free" >&2; exit 1 ;;
-      [1-9]*)
-        git fetch -q --prune origin </dev/null 2>/dev/null
-        if git rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null 2>&1; then
-          printf '%s\n' "plot-dispatch: could not delete origin/$br — the claim still locks the slice." "  The manifests are already free, so nothing hands it out twice. Retry:" "    plot-dispatch.sh --release $br" >&2
-          exit 1
-        fi
+      *)
+        echo "plot-dispatch: the pinned delete exited $pin_code: $pin_said; nothing is known to be deleted, and the manifests are already free" >&2
+        exit 1
         ;;
     esac
     pin_ref="refs/plot/reaped/$br/$release_tip"

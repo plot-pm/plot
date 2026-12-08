@@ -153,3 +153,43 @@ test('--release refuses to delete without the pin bundle, and keeps origin/<bran
   assert.match(out.stderr, /board\/plot-pinned-delete\.mjs is missing — refusing to delete origin\/bug\/claim-only without a pin; run pnpm build:board\./);
   assert.equal(originTip(repo), tip);
 });
+
+// A copy of the scripts dir whose pin bundle is `body`, a stand-in for a
+// crash or a failure the real bundle would report.
+const scriptsWithPinStub = (label, body) => {
+  const dir = path.join(tmp, `scripts-${label}`);
+  fs.cpSync(scripts, dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'board', 'plot-pinned-delete.mjs'), body);
+  return dir;
+};
+
+test('--release prints no pin when the pinned delete exits 127, even with origin/<branch> gone', () => {
+  const repo = claimedRepo('exit-127');
+  const dir = scriptsWithPinStub('exit-127', [
+    "import { execFileSync } from 'node:child_process';",
+    "execFileSync('git', ['push', '-q', 'origin', '--delete', process.argv[2]]);",
+    'process.exit(127);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.equal(originTip(repo), '');
+  assert.doesNotMatch(out.stdout + out.stderr, /pinned at/);
+  assert.match(out.stderr, /the pinned delete exited 127: .*nothing is known to be deleted/);
+});
+
+test("--release carries git's text when the pinned delete exits 1 with origin/<branch> present", () => {
+  const repo = claimedRepo('exit-1');
+  const tip = originTip(repo);
+  const dir = scriptsWithPinStub('exit-1', [
+    "process.stderr.write('could not delete origin/bug/claim-only: error: failed to push some refs\\n');",
+    'process.exit(1);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.equal(originTip(repo), tip);
+  assert.match(out.stderr, /error: failed to push/);
+  assert.match(out.stderr, /plot-dispatch\.sh --release bug\/claim-only/);
+  assert.doesNotMatch(out.stdout + out.stderr, /pinned at/);
+});

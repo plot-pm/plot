@@ -19,10 +19,21 @@ import type { Trees } from '@plot-pm/domain/ports/trees';
  * node plot-pinned-delete.mjs <branch> <sha>
  * ```
  *
- * Prints the pinned ref on stdout on success, and one line on stderr for each
- * failure. Exit codes: 0 deleted; 1 the delete failed for another reason; 2 bad
- * arguments or no repository; 3 the pin did not land and nothing was deleted;
- * 4 the lease refused because `origin/<branch>` moved, and nothing was deleted.
+ * Prints the pinned ref on stdout on exit 0 only, and one line on stderr for
+ * each failure. The pin is read back before the delete, and a failed delete is
+ * verified against the remote, because the host has answered 503 on a push
+ * that landed. Exit codes:
+ *
+ * - 0: origin no longer holds the branch, and the pin reads back as `<sha>`.
+ *   Either the delete succeeded, or it failed and `ls-remote` reports the
+ *   branch absent.
+ * - 1: the delete failed and origin still holds the branch at `<sha>`, or the
+ *   remote could not be read. The line is `could not delete origin/<branch>:`
+ *   followed by git's stderr.
+ * - 2: bad arguments or no repository.
+ * - 3: the pin did not land or does not read back as `<sha>`; nothing was
+ *   deleted.
+ * - 4: the lease refused because `origin/<branch>` moved; nothing was deleted.
  */
 
 const USAGE = 'usage: plot-pinned-delete.mjs <branch> <sha>';
@@ -33,7 +44,7 @@ type Printer = (s: string) => void;
 export interface PinnedDeletePorts {
   readonly pinnedTips: Pick<PinnedTips, 'pin'>;
   readonly trees: Pick<Trees, 'deleteRemoteBranch'>;
-  readonly refs: Pick<Refs, 'remoteSha'>;
+  readonly refs: Pick<Refs, 'remoteSha' | 'remoteRef' | 'resolve'>;
 }
 
 /** The adapters over one repository. */
@@ -42,7 +53,11 @@ export const pinnedDeletePorts = (repoRoot: string, scriptDir: string): PinnedDe
   return {
     pinnedTips: pinnedTipsFile({ cwd: repoRoot }),
     trees: treesGit(context),
-    refs: { remoteSha: refsRemoteGit(context).remoteSha },
+    refs: {
+      remoteSha: refsRemoteGit(context).remoteSha,
+      remoteRef: refsRemoteGit(context).remoteRef,
+      resolve: refsGit(context).resolve,
+    },
   };
 };
 
@@ -82,6 +97,11 @@ export const run = async (
     warn(`could not pin ${sha} — nothing was deleted\n`);
     return 3;
   }
+  const read = await use.refs.resolve(pinned.value);
+  if (!read.ok || !read.value.startsWith(sha)) {
+    warn(`${pinned.value} does not read back as ${sha} — nothing was deleted\n`);
+    return 3;
+  }
   const deleted = await use.trees.deleteRemoteBranch(branch, sha);
   if (deleted.ok) {
     write(`${pinned.value}\n`);
@@ -92,7 +112,14 @@ export const run = async (
     warn(`origin/${branch} moved since the read (${sha} → ${now.value.sha}); nothing was deleted\n`);
     return 4;
   }
-  warn(`could not delete origin/${branch}\n`);
+  const held = await use.refs.remoteRef(branch);
+  if (held.ok && held.value === 'absent') {
+    write(`${pinned.value}\n`);
+    return 0;
+  }
+  const why = deleted.reason ?? 'git gave no reason';
+  const remote = held.ok && held.value === 'present' ? '' : '; the remote could not be read';
+  warn(`could not delete origin/${branch}: ${why}${remote}\n`);
   return 1;
 };
 
