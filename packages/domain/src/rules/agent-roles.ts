@@ -28,6 +28,8 @@ export interface RoleRun {
   attempt?: number;
   /** Present on a fixer run: the kind of finding its in-flight attempt answers. Absent on every other run. */
   finding?: FixerFinding['kind'];
+  /** Present on a reviewer run: the head commit it reviews, possibly abbreviated. Absent on every other run; a run with no head matches no PR. */
+  head?: string;
 }
 
 /** What a pass recorded about a run that stopped or failed. */
@@ -87,7 +89,7 @@ const parseTime = (iso: string): number | null => {
  * only where an attempt carries an `inFlight` mark; the attempt record alone is
  * not a run, and an unreadable record shows no agent. A design or verify run
  * carries no start time. A design or verify run that a pass recorded as stopped
- * or failed, and that is not running again, is a run with a `stopped` fact. A design or verify run carries `branch` where the reading's `branches` names one for its plan. A fixer run carries `attempt`, counted by `fixerAttemptsSpent` on the kind of finding the in-flight attempt answers. A fixer run carries `finding`, the kind of finding the in-flight attempt answers. The approver has no source and never appears.
+ * or failed, and that is not running again, is a run with a `stopped` fact. A design or verify run carries `branch` where the reading's `branches` names one for its plan. A fixer run carries `attempt`, counted by `fixerAttemptsSpent` on the kind of finding the in-flight attempt answers. A fixer run carries `finding`, the kind of finding the in-flight attempt answers. A reviewer run carries `head`, the entry's head commit. The approver has no source and never appears.
  *
  * @param readings - what each state file said.
  * @returns one run per live source entry, in the order reviewer, fixer, design, verify.
@@ -96,7 +98,7 @@ export const roleRuns = (readings: RoleReadings): RoleRun[] => {
   const runs: RoleRun[] = [];
   for (const { entry, pidAlive } of readings.reviews ?? []) {
     if (!reviewRunLive(entry, pidAlive, readings.now, readings.reviewBoundMs)) continue;
-    runs.push({ id: `agent:reviewer:${entry.pr}:${entry.head.slice(0, 7)}`, role: 'reviewer', pr: entry.pr, startedAt: entry.startedAt });
+    runs.push({ id: `agent:reviewer:${entry.pr}:${entry.head.slice(0, 7)}`, role: 'reviewer', pr: entry.pr, head: entry.head, startedAt: entry.startedAt });
   }
   for (const { pr, record } of readings.fixers ?? []) {
     if (record === 'none' || record === 'unreadable') continue;
