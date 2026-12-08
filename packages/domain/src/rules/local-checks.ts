@@ -363,13 +363,32 @@ export interface Selection {
 /** The directories a plan-only change may touch besides the plan and sprint directories. */
 export const PLAN_ONLY_DIRS: readonly string[] = ['docs/stories/', '.plot/panels/'];
 
-const planOnlyDirs = (keys: SyncPathKeys): string[] => [
-  ...[keys.planDir, keys.sprintDir]
-    .map((dir) => dir.trim().replace(/^\.\//, '').replace(/\/+$/, ''))
-    .filter((dir) => dir !== '')
-    .map((dir) => `${dir}/`),
-  ...PLAN_ONLY_DIRS,
-];
+/**
+ * Whether a change is plan-only: at least one changed path is not generated,
+ * and every such path lies under the plan directory, the sprint directory or
+ * one of {@link PLAN_ONLY_DIRS}. A path with a `..` segment lies under none.
+ *
+ * @param changed - every path the change touches.
+ * @param generated - the changed paths the repository marks as generated.
+ * @param dirs - the `Plan directory` and `Sprint directory` values.
+ * @returns true for a plan-only change; false for an empty change or one of generated paths only.
+ */
+export const planOnlyChange = (
+  changed: readonly string[],
+  generated: readonly string[],
+  dirs: Pick<SyncPathKeys, 'planDir' | 'sprintDir'>,
+): boolean => {
+  const skip = new Set(generated);
+  const paths = [...new Set(changed)].filter((path) => !skip.has(path));
+  const set = [
+    ...[dirs.planDir, dirs.sprintDir]
+      .map((dir) => dir.trim().replace(/^\.\//, '').replace(/\/+$/, ''))
+      .filter((dir) => dir !== '')
+      .map((dir) => `${dir}/`),
+    ...PLAN_ONLY_DIRS,
+  ];
+  return paths.length > 0 && syncPathVerdict(paths, set).ok;
+};
 
 /** The suite name {@link ciSelection} gives the corpus tier. */
 export const CORPUS_SUITE = 'corpus';
@@ -728,7 +747,7 @@ export const ciSelection = (readings: SelectionReadings): Selection => {
     untested: decided.untested.filter((path) => !reached.has(path)),
     estateTests: allOf(estateReaders(changed, readings.corpus, readings.tests)),
     planDataOnly: changed.length > 0 && syncPathVerdict(changed, syncPathSet(readings.sync)).ok,
-    planOnly: changed.length > 0 && syncPathVerdict(changed, planOnlyDirs(readings.sync)).ok,
+    planOnly: planOnlyChange(readings.changed, readings.generated, readings.sync),
   };
 };
 

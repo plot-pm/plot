@@ -328,6 +328,28 @@ test('--ci answers corpus for a changed plan, sprint or .plot/ file read from --
   }
 });
 
+test('a plan-only change prints the plan-only line and no test command, and --ci answers planOnly', () => {
+  const repo = sandbox();
+  const list = path.join(repo, '.git', 'changed.txt');
+  try {
+    fs.writeFileSync(path.join(repo, 'test', 'parser.test.mjs'), '// plot-reads: docs/plans\n// runs panel.md\n');
+    fs.writeFileSync(list, 'docs/plans/x.md\n.plot/panels/y/panel.md\ndocs/stories/s/DESIGN.md\n');
+    const res = runIn(repo, '--files', list);
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /^# plan-only change: CI runs gates only$/m, res.stdout);
+    assert.doesNotMatch(res.stdout, /^node --test/m, res.stdout);
+    assert.match(res.stdout, /^summary: commands=0 tests=0 /m, res.stdout);
+    const ci = runCi(repo, '--files', list);
+    assert.equal(ci.status, 0, ci.stderr);
+    assert.equal(JSON.parse(ci.stdout).planOnly, true);
+    fs.writeFileSync(list, 'docs/plans/x.md\nsrc/tool.sh\n');
+    assert.equal(JSON.parse(runCi(repo, '--files', list).stdout).planOnly, false);
+    assert.doesNotMatch(runIn(repo, '--files', list).stdout, /plan-only change/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('--ci with an unknown argument exits 2', () => {
   const repo = sandbox();
   try {
