@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
+- **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2647
 - **Review:** pr
 - **Impl:** own branches
