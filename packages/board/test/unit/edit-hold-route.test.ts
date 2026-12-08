@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { rmTree } from '../helpers.mjs';
 import { editHoldAt as editHoldFiles } from '@plot-pm/domain/adapters/edit-hold/edit-hold-file';
 import type { EditHoldPorts } from '@plot-pm/domain/workflows/edit-hold';
 import { handleEditHold, handleEditHoldLift } from '../../src/server/edit-hold-route.js';
@@ -15,7 +16,7 @@ const branch = 'feature/in-review';
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0)) rmTree(d);
 });
 
 const filePorts = (): EditHoldPorts => {

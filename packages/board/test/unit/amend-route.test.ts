@@ -8,6 +8,7 @@ import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { rmTree } from '../helpers.mjs';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import { ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
 import { editHoldAt } from '@plot-pm/domain/adapters/edit-hold/edit-hold-file';
@@ -52,7 +53,7 @@ const pulseOf = (worktree: string): FleetReading =>
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0)) rmTree(d);
 });
 
 /** A repository and a desk on `branch` with a `finished` ending, whose `Worker command` is `true`. */
