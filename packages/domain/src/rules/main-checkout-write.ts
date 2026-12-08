@@ -519,9 +519,33 @@ const SUBSTITUTION = '$';
  * hold no path list and name one commit. A path list is a word after `--`, a
  * `--pathspec-from-file` option, or a second non-option word before `--`; git
  * reads a reset with one as an index-only reset from the commit it names. A
- * reset with no operand moves no `HEAD`.
+ * reset with no operand moves no `HEAD`. Redirections such as `2>&1` and
+ * `> /dev/null` are no operands ({@link withoutRedirections}).
  */
-const movesHeadAsWritten = (args: readonly string[]): boolean => {
+/** A redirection word: an optional fd number or `&`, then `>`, `>>`, `>|`, `<` or `<<<`, with or without its target. */
+const REDIRECTION = /^(\d*|&)(>>?|>\||<<<|<>?)/;
+
+/** A redirection operator that stands alone, so the next word is its target. */
+const BARE_REDIRECTION = /^(\d*|&)(>>?|>\||<<<|<>?)$/;
+
+/**
+ * `git reset` arguments without their redirections, which the shell takes off
+ * before git sees the arguments. A bare operator takes the word after it as its
+ * target. The command splitter cuts `2>&1` at `&`, which leaves `2>` as the
+ * last word of the reset, with no target after it.
+ */
+const withoutRedirections = (args: readonly string[]): readonly string[] => {
+  const kept: string[] = [];
+  for (let index = 0; index < args.length; index++) {
+    const word = args[index];
+    if (!REDIRECTION.test(word)) kept.push(word);
+    else if (BARE_REDIRECTION.test(word)) index++;
+  }
+  return kept;
+};
+
+const movesHeadAsWritten = (rawArgs: readonly string[]): boolean => {
+  const args = withoutRedirections(rawArgs);
   if (args.some((word) => word === '--pathspec-from-file' || word.startsWith('--pathspec-from-file='))) return false;
   const end = args.indexOf('--');
   if (end !== -1 && end < args.length - 1) return false;

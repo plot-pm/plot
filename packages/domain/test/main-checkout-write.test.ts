@@ -549,6 +549,11 @@ describe('treeStrandingResetDirs', () => {
     'git reset `git rev-parse HEAD~1`',
     'git reset --soft $(git merge-base HEAD origin/main)',
     'git reset HEAD~1 -- $(git ls-files -m)',
+    'git reset --soft HEAD~1 2>&1',
+    'git reset HEAD~1 2>/dev/null',
+    'git reset --mixed HEAD~1 > /dev/null',
+    'git reset HEAD~1 >> log.txt 2>&1',
+    'git reset HEAD~1 &> /dev/null',
   ])('reads %s as stranding', (command) => expect(strandsTree(command)).toBe(true));
 
   it.each([
@@ -560,6 +565,9 @@ describe('treeStrandingResetDirs', () => {
     'git reset HEAD file.txt',
     'git reset --pathspec-from-file=paths.txt',
     'git reset -- $(git ls-files -m)',
+    'git reset 2>&1',
+    'git reset -- file.txt > /dev/null',
+    'git reset HEAD file.txt 2>/dev/null',
   ])(
     'reads %s as moving no HEAD',
     (command) => expect(strandsTree(command)).toBe(false),
