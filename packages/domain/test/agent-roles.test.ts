@@ -40,6 +40,12 @@ describe('roleRuns', () => {
     ]);
   });
 
+  it('takes the reviewer head from the entry and gives no other role a head', () => {
+    const runs = roleRuns(live());
+    expect(runs.find((r) => r.role === 'reviewer')!.head).toBe('abcdef123');
+    for (const run of runs.filter((r) => r.role !== 'reviewer')) expect(run).not.toHaveProperty('head');
+  });
+
   it('takes the reviewer start from the entry and the fixer start from the mark', () => {
     const [reviewer, fixer] = roleRuns(live());
     expect(reviewer!.startedAt).toBe(NOW - 1000);

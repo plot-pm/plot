@@ -4624,6 +4624,8 @@ export const RoleRunSchema = z.object({
   attempt: z.number().int().positive().optional(),
   /** A fixer run's kind of finding, read from its in-flight attempt; absent from an older server and from every other role. */
   finding: z.enum(['high', 'ci', 'conflict']).optional(),
+  /** A reviewer run's head commit, possibly abbreviated; absent from an older server and from every other role. A run with no head matches no PR. */
+  head: z.string().optional(),
 });
 export type RoleRunPayload = z.infer<typeof RoleRunSchema>;
 
