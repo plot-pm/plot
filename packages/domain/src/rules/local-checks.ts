@@ -350,7 +350,26 @@ export interface Selection {
    * `corpus` and is not in the set, so it answers false here.
    */
   readonly planDataOnly: boolean;
+  /**
+   * True when at least one changed path is not generated and every such path
+   * lies under the plan directory, the sprint directory, `docs/stories/` or
+   * `.plot/panels/` (see {@link PLAN_ONLY_DIRS}). A path with a `..` segment
+   * lies under none. CI runs `gates` alone for a pull request where this is
+   * true.
+   */
+  readonly planOnly: boolean;
 }
+
+/** The directories a plan-only change may touch besides the plan and sprint directories. */
+export const PLAN_ONLY_DIRS: readonly string[] = ['docs/stories/', '.plot/panels/'];
+
+const planOnlyDirs = (keys: SyncPathKeys): string[] => [
+  ...[keys.planDir, keys.sprintDir]
+    .map((dir) => dir.trim().replace(/^\.\//, '').replace(/\/+$/, ''))
+    .filter((dir) => dir !== '')
+    .map((dir) => `${dir}/`),
+  ...PLAN_ONLY_DIRS,
+];
 
 /** The suite name {@link ciSelection} gives the corpus tier. */
 export const CORPUS_SUITE = 'corpus';
@@ -647,7 +666,7 @@ export const localChecks = (readings: LocalChecksReadings): LocalChecksAnswer =>
 
 /**
  * Decides the checks for one pull request in CI, by the rules of
- * {@link localChecks} with three differences:
+ * {@link localChecks} with these differences:
  *
  * - No limit: every test file naming a changed path is selected.
  * - A check with no placeholder, such as a typecheck or the gate scripts, runs
@@ -664,6 +683,11 @@ export const localChecks = (readings: LocalChecksReadings): LocalChecksAnswer =>
  *   lies in {@link syncPathSet} over `readings.sync`. An empty change, or one
  *   of generated paths only, answers false. A `main` push run maps as a pull
  *   request only where this is true.
+ * - `planOnly` answers whether every changed path that is not generated lies
+ *   under the `Plan directory`, the `Sprint directory`, `docs/stories/` or
+ *   `.plot/panels/`. An empty change, one of generated paths only, and a path
+ *   with a `..` segment answer false. The fields above it are answered as for
+ *   any change; the job map reads `planOnly` first.
  *
  * The references are derived here from the test files' text by
  * {@link testsNaming}, with the `bundles` and `launchers` maps, so CI and the
@@ -704,6 +728,7 @@ export const ciSelection = (readings: SelectionReadings): Selection => {
     untested: decided.untested.filter((path) => !reached.has(path)),
     estateTests: allOf(estateReaders(changed, readings.corpus, readings.tests)),
     planDataOnly: changed.length > 0 && syncPathVerdict(changed, syncPathSet(readings.sync)).ok,
+    planOnly: changed.length > 0 && syncPathVerdict(changed, planOnlyDirs(readings.sync)).ok,
   };
 };
 

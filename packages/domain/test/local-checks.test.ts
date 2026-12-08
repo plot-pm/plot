@@ -524,3 +524,57 @@ describe('launcher selection', () => {
     expect(selection.tests).toEqual([]);
   });
 });
+
+describe('ciSelection.planOnly', () => {
+  const BUNDLE = 'skills/plot/scripts/board/board-server.mjs';
+  const sync = (planDir: string) => ({
+    planDir,
+    activeIndex: `${planDir}active/`,
+    deliveredIndex: `${planDir}delivered/`,
+    sprintDir: 'docs/sprints/',
+    releaseDir: 'docs/releases/',
+  });
+  const planOnly = (changed: readonly string[], generated: readonly string[] = [], planDir = 'docs/plans/'): boolean =>
+    ciSelection({
+      changed,
+      generated,
+      checks: CHECKS,
+      tests: [],
+      corpus: corpusGlobs(planDir, 'docs/sprints/'),
+      corpusFiles: [],
+      sync: sync(planDir),
+    } satisfies SelectionReadings).planOnly;
+
+  it('answers true for a change under the plan, sprint, story and panel directories', () => {
+    for (const changed of [
+      ['docs/plans/x.md', '.plot/panels/y.md'],
+      ['docs/plans/active/x.md'],
+      ['docs/stories/s/DESIGN.md'],
+      ['docs/sprints/s.md'],
+    ]) {
+      expect(planOnly(changed), changed.join(' ')).toBe(true);
+    }
+  });
+
+  it('answers true for a plan file beside a generated path', () => {
+    expect(planOnly(['docs/plans/x.md', BUNDLE], [BUNDLE])).toBe(true);
+  });
+
+  it('answers false for a plan file beside a script', () => {
+    expect(planOnly(['docs/plans/x.md', 'skills/plot/scripts/a.sh'])).toBe(false);
+  });
+
+  it('answers false for generated paths only, and for no path', () => {
+    expect(planOnly([BUNDLE], [BUNDLE])).toBe(false);
+    expect(planOnly([])).toBe(false);
+  });
+
+  it('answers false for a path with a `..` segment', () => {
+    expect(planOnly(['docs/plans/../x'])).toBe(false);
+  });
+
+  it('reads the plan directory from `Plan directory`', () => {
+    expect(planOnly(['docs/plans/x.md'], [], 'plans/')).toBe(false);
+    expect(planOnly(['plans/x.md'], [], 'plans/')).toBe(true);
+  });
+});
