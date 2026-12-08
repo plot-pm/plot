@@ -648,6 +648,8 @@ export type * from './ports/pr-hold-person.js';
 export type * from './ports/edit-hold.js';
 export type * from './ports/fresh-agent-record.js';
 export * from './ports/run-log.js';
+export * from './rules/route-outcome.js';
+export * from './rules/person-outcome.js';
 export type * from './ports/ending-ask-record.js';
 export type * from './ports/refused-slices.js';
 export type * from './ports/pinned-tips.js';
