@@ -43,7 +43,7 @@ Verified on `origin/main` at `9e5041973` on 2026-12-08. IGuthmann reported the d
 
 ### Budget scratch names
 
-- `bug/budget-rotates-on-bash-32` — the two scratch names take `${BASHPID:-$RANDOM}`, and the bash 3.2 gate refuses a bare `$BASHPID` <!-- builds: the guarded scratch names in plot-budget.sh, the bash 3.2 gate's BASHPID rule --> <!-- tests: tests that fail before the fix. test/reconcile/budget-rotation.test.mjs: a due rotation under set -u with BASHPID unset completes, the old generation becomes .1 and budget.gen is even (fails before the fix: the shell exits 1). test/reconcile/bash32-gate.test.mjs: a fixture with a bare $BASHPID fails the gate naming its line, a fixture with ${BASHPID:-$RANDOM} passes -->
+- `bug/budget-rotates-on-bash-32` — the two scratch names take `${BASHPID:-$RANDOM}`, and the bash 3.2 gate refuses a bare `$BASHPID` <!-- builds: the guarded scratch names in plot-budget.sh, the bash 3.2 gate's BASHPID rule --> <!-- tests: tests that fail before the fix. test/reconcile/budget-rotation.test.mjs: a due rotation under set -u with BASHPID unset completes, the old generation becomes .1 and budget.gen is even (fails before the fix: the shell exits 1). test/reconcile/bash32-gate.test.mjs: a fixture with a bare $BASHPID fails the gate naming its line, a fixture with ${BASHPID:-$RANDOM} passes --> → #4036
 
 ## Notes
 
