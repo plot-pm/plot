@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { MergePorts } from '@plot-pm/domain/workflows/merge';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { removeTree } from '../rm-tree.mjs';
 import { type ConversationHolds, mergeTick, type MergeRefusals } from '../../src/shared/auto-merge.js';
 
 const TIP = 'c'.repeat(40);
@@ -319,6 +323,37 @@ describe('mergeTick action-log records', () => {
     expect(o.runLog.lines).toEqual([
       { plan: '', branch: 'feature/p3', pr: '3', head: 'feature/p3', step: 'merge-hold', outcome: 'merger-app-missing', at: new Date(NOW).toISOString() },
     ]);
+  });
+
+  it('names the plan that names the branch on merge and merge-hold, read back through the file adapter', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-merge-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const planOf = async (branch: string) => (branch === 'feature/p3' ? '2026-12-05-plan-a' : '');
+      const o = { repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog, planOf };
+      await mergeTick([row(3)], readings({ backend: 'github', mergerApp: { read: 'absent' } }), portsFor('answered').ports, new Map(), '/nowhere', () => false, o, new Set());
+      await mergeTick([row(3)], readings({}), portsFor('answered').ports, new Map(), '/nowhere', () => false, o);
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([
+        ['2026-12-05-plan-a', 'feature/p3', 'merge-hold'],
+        ['2026-12-05-plan-a', 'feature/p3', 'merge'],
+      ]);
+    } finally {
+      removeTree(home);
+    }
+  });
+
+  it('writes an empty plan on a merge line where no plan names the branch, and the line reads back', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-merge-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const o = { repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog, planOf: async () => '' };
+      await mergeTick([row(3)], readings({}), portsFor('answered').ports, new Map(), '/nowhere', () => false, o);
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/p3', 'merge']]);
+    } finally {
+      removeTree(home);
+    }
   });
 
   it('logs nothing for a non-merger hold', async () => {
