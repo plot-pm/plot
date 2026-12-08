@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:**
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4024 merged
 - **Started:** 2026-12-08, Jan Wloka, `feature/the-sprint-filter-groups-by-tier`
 - **Started:** 2026-12-08, Jan Wloka, `feature/the-delivery-tab-shows-tiers`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
