@@ -3,6 +3,7 @@ import type { Caller, Host, PlanStore, Refs, RunLog, RunLogLine, Scripts, StateH
 import { agentLogPath } from './agent-log.js';
 import type { ConfigReadOptions } from './config-reader.js';
 import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
+import type { Notifier } from '@plot-pm/domain/ports/notifier';
 
 /** Where the fleet acts: the repository, its scripts, and optionally the ports that read/run them. */
 export interface ActOptions extends ConfigReadOptions {
@@ -22,6 +23,8 @@ export interface ActOptions extends ConfigReadOptions {
   planningClone?: Pick<PlanningCloneReader, 'read'>;
   /** Names the plan that names a branch, `''` where none does or the plans are unread. Absent names none. */
   planOf?: (branch: string) => Promise<string>;
+  /** Answers the `Notifier` the fixer pass sends a `nobody` notification through. Absent sends none and records `unaskable`. */
+  notifier?: () => Promise<Notifier>;
 }
 
 /**

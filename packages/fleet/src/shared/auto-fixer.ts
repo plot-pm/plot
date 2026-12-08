@@ -54,6 +54,9 @@ import {
 import { agentRunCommand } from '@plot-pm/domain/adapters/agent-run/agent-run-command';
 import { HARNESS_LIMIT_LINES, HARNESS_START_REFUSALS } from '@plot-pm/domain/adapters/harness/limit-lines';
 import { failedStart } from '@plot-pm/domain/rules/failed-start';
+import { nobodyEpisodeKey, nobodyEpisodesOf, whoseTurn } from '@plot-pm/domain/rules/whose-turn';
+import { encodeNotifyOutcome } from '@plot-pm/domain/rules/release-prepare';
+import type { Notifier, NotifySendResult } from '@plot-pm/domain/ports/notifier';
 import { sameCommit } from '@plot-pm/domain/rules/same-commit';
 import type { WorkerState } from '@plot-pm/domain/entities/fleet';
 import { readEnding, ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
@@ -572,7 +575,76 @@ export const fixerTick = async (
     await logStart(opts, row, step.head, started, logged, readings.now);
     results.push({ pr: row.number, step, started });
   }
+  await recordNobody(opts, rows, results, readings.now);
   return results;
+};
+
+/** The text of one `nobody` notification. */
+const nobodyMessage = (row: PrIndexRow, head: string, cause: string): string =>
+  `PR #${row.number} (${row.head}) at ${head.slice(0, 12)}: no fleet actor will move it (${cause}).`;
+
+/**
+ * Records each `nobody` turn of one tick: sends one notification and appends
+ * one `nobody` run-log line per episode of branch, head and cause.
+ *
+ * Reads the run log's `nobody` lines as the episodes already recorded, so a
+ * second tick on the same head and cause, and a tick after a fleetd restart,
+ * send nothing. The line's outcome is `<status>: <cause>`, where the status is
+ * `sent`, `unaskable` or `failed <code>`; a failed or `unaskable` send still
+ * appends the line. Where `opts.notifier` is absent, sends nothing and records
+ * `unaskable`. A run log that cannot be read sends and appends nothing. A
+ * failed append, and a notifier or append that throws, leave the tick's
+ * results unchanged and are reported on the console.
+ *
+ * @param opts - where the fleet acts, its run log, plan lookup and notifier.
+ * @param rows - the tick's rows, one per result and in the same order.
+ * @param results - the tick's results.
+ * @param now - epoch milliseconds of the tick; each line's `at`.
+ */
+const recordNobody = async (
+  opts: ActOptions,
+  rows: readonly PrIndexRow[],
+  results: readonly FixerTickResult[],
+  now: number,
+): Promise<void> => {
+  try {
+    const due = rows.flatMap((row, i) => {
+      const result = results[i];
+      const turn = result === undefined ? null : whoseTurn(result);
+      if (turn?.turn !== 'nobody') return [];
+      const head = result?.step.step === 'fixer' ? result.step.head : (row.headSha ?? '');
+      return [{ row, head, cause: turn.cause }];
+    });
+    if (due.length === 0) return;
+    const log = runLogOf(opts);
+    const read = await log.read();
+    if (!read.ok) {
+      console.log('plot-fleetd: the run log could not be read; no nobody notification sent');
+      return;
+    }
+    const recorded = new Set(nobodyEpisodesOf(read.value));
+    let sender: Notifier | null | undefined;
+    for (const { row, head, cause } of due) {
+      const key = nobodyEpisodeKey(row.head, head, cause);
+      if (recorded.has(key)) continue;
+      recorded.add(key);
+      sender ??= opts.notifier === undefined ? null : await opts.notifier();
+      const sent: NotifySendResult = sender === null ? { ok: false, why: 'unaskable' } : await sender.notify(nobodyMessage(row, head, cause));
+      const status = sent.ok ? 'sent' : sent.why === 'unaskable' ? 'unaskable' : `failed ${sent.code}`;
+      const appended = await log.append({
+        plan: await planNameOf(opts, row.head),
+        branch: row.head,
+        pr: String(row.number),
+        head,
+        step: 'nobody',
+        outcome: encodeNotifyOutcome(status, [cause]),
+        at: new Date(now).toISOString(),
+      });
+      if (!appended.ok) console.log(`plot-fleetd: could not append the nobody line for PR #${row.number}`);
+    }
+  } catch (e) {
+    console.log(`plot-fleetd: nobody notification failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
 };
 
 /**
