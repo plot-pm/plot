@@ -637,6 +637,25 @@ describe('the lift names the head it ends (#4020)', () => {
     expect(await releaseHoldLiftAt(portsOver(m.store, [row4019(A)], { auto: async () => failed() }), A)).toMatchObject({ ok: true, head: A });
   });
 
+  it('refuses unaskable and reads no tip where the index or the default branch\'s name cannot be read', async () => {
+    const m = memory(null);
+    let asked = 0;
+    const remoteSha = async () => { asked += 1; return answered({ sha: A }); };
+    const noRows = await releaseHoldLiftAt(portsOver(m.store, [], { rows: async () => failed(), remoteSha }), A);
+    expect(noRows).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(noRows.ok ? '' : noRows.detail).toContain('no source names a head');
+    const noName = await releaseHoldLiftAt(portsOver(m.store, [row4019(A)], { defaultBranchName: async () => failed(), remoteSha }), A);
+    expect(noName).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(asked).toBe(0);
+    expect(m.writes).toEqual([]);
+  });
+
+  it('refuses nothing-held where the PR index holds no store yet', async () => {
+    const m = memory(null);
+    expect(await releaseHoldLiftAt(portsOver(m.store, [], { rows: async () => answered(null) }), A)).toMatchObject({ ok: false, reason: 'nothing-held' });
+    expect(m.writes).toEqual([]);
+  });
+
   it('refuses unaskable where the index cannot be read and the record names a hold', () => {
     expect(releaseLiftTarget({ sha: A, rows: 'unread', defaultBranchName: 'main', person: hold({ head: A }), auto: null, now: T, boundMs: WAIT }))
       .toMatchObject({ kind: 'unaskable' });
