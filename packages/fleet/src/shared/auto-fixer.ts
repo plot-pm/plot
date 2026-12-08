@@ -62,7 +62,7 @@ import { apiForReads } from '@plot-pm/domain/adapters/host/process-host-reads';
 import { mainCheckout } from './main-checkout.js';
 import { roleFilesAt } from './role-files.js';
 import { commonGitDir } from './agent-log.js';
-import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readConfigAsync } from './config-reader.js';
 import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
@@ -277,9 +277,16 @@ const failedStartHolds = (
       (step.evidence !== 'conflict' || (attempt.finding.kind === 'conflict' && attempt.finding.baseTip === baseTip)),
   );
 
-/** One run-log line for a PR's fixer step. */
-const fixerLine = (row: PrIndexRow, head: string, step: 'fixer-start' | 'ci-rerun' | 'fixer-end', outcome: string, now: number): RunLogLine => ({
-  plan: '',
+/** One run-log line for a PR's fixer step, naming the plan that names the PR's branch. */
+const fixerLine = async (
+  opts: ActOptions,
+  row: PrIndexRow,
+  head: string,
+  step: 'fixer-start' | 'ci-rerun' | 'fixer-end',
+  outcome: string,
+  now: number,
+): Promise<RunLogLine> => ({
+  plan: await planNameOf(opts, row.head),
   branch: row.head,
   pr: String(row.number),
   head,
@@ -358,7 +365,7 @@ const settleEnded = async (
   const refusal = await failedStartOf(world, opts, row, ended, record);
   const outcome =
     refusal !== null ? `failed-start: ${refusal}` : problems.length === 0 ? 'moved' : `failed: ${[...new Set(problems)].join(', ')}`;
-  await runLogOf(opts).append(fixerLine(row, head, 'fixer-end', outcome, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'fixer-end', outcome, now));
 };
 
 /**
@@ -379,7 +386,7 @@ const logStart = async (
     logged.add(key);
   }
   const outcome = started.started ? 'moved' : `failed: ${started.why}`;
-  await runLogOf(opts).append(fixerLine(row, head, 'fixer-start', outcome, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'fixer-start', outcome, now));
 };
 
 /** How many fixers run on pull requests other than `pr`; an unreadable record counts as one. */
@@ -611,7 +618,7 @@ const logRunnerHold = async (
   const key = `${row.number}:${head}:${reason}`;
   if (logged.has(key)) return;
   logged.add(key);
-  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', `held: ${reason}`, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', `held: ${reason}`, now));
 };
 
 /**
@@ -645,7 +652,7 @@ const rerunFailedJobs = async (
   const build = world.build(opts);
   const tag = cause === 'runner' ? { cause: 'runner' as const } : {};
   if (runs.ok && runs.value.some((run) => run.conclusion === null)) {
-    await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', 'held: run-not-concluded', now));
+    await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', 'held: run-not-concluded', now));
     return;
   }
   let unrerunnable: FixerRerunAnswer | null = null;
@@ -653,18 +660,18 @@ const rerunFailedJobs = async (
   else if (!runs.value.some(rerunnable)) unrerunnable = 'no-failed-run';
   if (unrerunnable !== null) {
     const written = await store.markRerun(row.number, { headSha: head, at, answer: unrerunnable, ...tag });
-    await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', written.ok ? `failed: ${unrerunnable}` : 'failed: record-not-written', now));
+    await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', written.ok ? `failed: ${unrerunnable}` : 'failed: record-not-written', now));
     return;
   }
   if (!(await store.markRerun(row.number, { headSha: head, at, answer: 'asked', ...tag })).ok) {
-    await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', 'failed: record-not-written', now));
+    await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', 'failed: record-not-written', now));
     return;
   }
   const asked = await build.rerunFailed(row.head, head);
   const answer = asked.ok ? 'asked' : asked.why === 'unaskable' ? 'unaskable' : 'failed';
   if (answer !== 'asked') await store.markRerun(row.number, { headSha: head, at, answer, ...tag });
   const moved = cause === 'runner' ? 'moved: asked, cause runner' : 'moved: asked';
-  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', answer === 'asked' ? moved : `failed: ${answer}`, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', answer === 'asked' ? moved : `failed: ${answer}`, now));
 };
 
 /**
@@ -845,7 +852,7 @@ const recordFailedStart = async (
   const prior = before.ok && before.value !== 'none' && before.value !== 'unreadable' ? before.value.attempts[index] : undefined;
   if (!(await store.markStart(row.number, index)).ok) return;
   if (prior === undefined || prior.start === 'failed' || prior.inFlight !== undefined) return;
-  await runLogOf(opts).append(fixerLine(row, prior.headSha, 'fixer-end', `failed-start: ${line}`, Date.parse(startedAt)));
+  await runLogOf(opts).append(await fixerLine(opts, row, prior.headSha, 'fixer-end', `failed-start: ${line}`, Date.parse(startedAt)));
 };
 
 /**

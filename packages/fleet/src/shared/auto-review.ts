@@ -32,7 +32,7 @@ import { fixerReadingOf } from '@plot-pm/domain/rules/fixer-attempts';
 import { repairRoleOf, type RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
 import { readRepair } from '@plot-pm/domain/workflows/merge';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
-import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { commonGitDir } from './agent-log.js';
 import { baseUnreadLine, declaredOnce, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
 import type { ConfigReadOptions } from './config-reader.js';
@@ -361,7 +361,7 @@ const logReviewStart = async (
     logged.add(key);
   }
   const line: RunLogLine = {
-    plan: '',
+    plan: await planNameOf(opts, row.head),
     branch: row.head,
     pr: String(row.number),
     head: step.head,

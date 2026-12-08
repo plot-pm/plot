@@ -23,6 +23,7 @@ import {
   CALLER_ENV,
   deskFs,
   hostShell,
+  planStoreShell,
   prHoldPersonFile,
   processExec,
   processesShell,
@@ -79,7 +80,7 @@ import {
 } from '@plot-pm/domain/workflows/slice-spend';
 import { recordRunLimits } from '@plot-pm/domain/workflows/run-limits';
 import type { ResetRefusal } from '@plot-pm/domain/rules/reapable';
-import type { Agents, BoundedRun, Desk, PortResult, Processes, Refs, Trees, Write } from '@plot-pm/domain';
+import type { Agents, BoundedRun, Desk, PortResult, Processes, Refs, RunLogLine, Trees, Write } from '@plot-pm/domain';
 import type { AgentHandBack, AgentRun, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
@@ -100,6 +101,7 @@ import { performLoopWrites, type AppliedWrite, type LoopWritePorts, type LoopWri
 import { CONTINUATION_NAME } from '../../shared/continuation-name.js';
 import { roleSessions } from '../../shared/role-sessions.js';
 import { transcriptDir, transcriptHead } from '../../shared/transcript.js';
+import { heldPlanNames, readPlanLines } from '../../shared/plan-lines.js';
 import { resumeHandleUsable, type ResumeHandleReadings } from '@plot-pm/domain/rules/resume-handle';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
@@ -207,6 +209,12 @@ export interface WorkerLoopPorts extends LoopWritePorts {
   readonly host: Pick<Host, 'prState' | 'prReady'>;
   readonly transcriptQuietSeconds: (worktree: string) => Promise<number | 'unavailable'>;
   /**
+   * Names the plan that names a branch, for a run-log line written with no
+   * `PLOT_SLUG`. Answers `''` where no plan names it or the plans are unread.
+   * Absent names none.
+   */
+  readonly planOf?: (branch: string) => Promise<string>;
+  /**
    * Appends a sealed slice's spend to the checkout's slice-spend record — the
    * `slice-spend` write `performLoopWrites` leaves to its caller. Best effort:
    * a refusal leaves the seal as it is, as `record_slice_spend` does.
@@ -286,6 +294,24 @@ export const prHeldOf = async (store: Pick<PrHoldPersonStore, 'read'>, pr: numbe
 };
 
 /**
+ * The run-log line for a CI correction written to a desk.
+ *
+ * @param deps - the loop's slug and its plan lookup.
+ * @param branch - the corrected branch.
+ * @returns a `correction` line naming `PLOT_SLUG`, else the plan that names the branch, else `''`.
+ */
+export const correctionLine = async (
+  deps: { readonly slug?: string; readonly ports: Pick<WorkerLoopPorts, 'planOf'> },
+  branch: string,
+): Promise<RunLogLine> => {
+  let plan = deps.slug ?? '';
+  if (plan === '' && deps.ports.planOf !== undefined) {
+    plan = await deps.ports.planOf(branch).catch(() => '');
+  }
+  return { plan, branch, pr: '', head: '', step: 'correction', outcome: 'moved', at: new Date().toISOString() };
+};
+
+/**
  * Builds the real ports this loop runs against.
  *
  * @param context - the repository root and where its helper scripts live.
@@ -315,6 +341,7 @@ export const workerLoopPorts = async (
     boundedRun,
     refusedSlices: refusedSlicesFile({ cwd: context.repoRoot }),
     runLog: runLogFile({ cwd: context.repoRoot }),
+    planOf: heldPlanNames(() => readPlanLines(planStoreShell(context))),
     build,
     host,
     transcriptQuietSeconds: async (worktree: string) => quietReading(await transcript.quietSeconds(worktree)),
@@ -2196,16 +2223,8 @@ export const runWorkerLoop = async (deps: LoopDeps): Promise<number> => {
         readings.correctionBudget,
       );
       // FIRE-AND-FORGET, like the dispatch and deliver appends: a run-log
-      // write must never make the loop wait on it.
-      void deps.ports.runLog.append({
-        plan: deps.slug ?? '',
-        branch: resume.branch,
-        pr: '',
-        head: '',
-        step: 'correction',
-        outcome: 'moved',
-        at: new Date().toISOString(),
-      });
+      // write must never make the loop wait on it, nor on the plan lookup.
+      void correctionLine(deps, resume.branch).then((line) => deps.ports.runLog.append(line));
     }
 
     if (readings.exit?.answer === 'wait') {

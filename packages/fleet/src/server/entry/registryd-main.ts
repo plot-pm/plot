@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -166,6 +166,7 @@ import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
 import { fleetAutoWrites } from '../../shared/auto-writes.js';
+import { heldPlanNames, planLinesFor, readPlanLines } from '../../shared/plan-lines.js';
 import type { ConversationHolds } from '../../shared/auto-merge.js';
 import { verifyingCount } from '../../shared/auto-verify.js';
 import { specRunningCount } from '../../shared/auto-design.js';
@@ -1969,53 +1970,6 @@ export const pulsePlanStore = (context: { repoRoot: string; scriptDir: string },
     readPlans: async (files) => (await storeFor()).readPlans(files),
     readPlan: async (file) => (await storeFor()).readPlan(file),
   };
-};
-
-/**
- * Every plan line the estate holds, keyed by branch.
- *
- * **READ ONCE PER TICK, NOT ONCE PER AGENT, and the difference was measured.**
- * The first working daemon asked the plan store per agent and a tick over three
- * agents cost 10.0-11.5 s — against 976 ms for the same three agents without
- * it. `listPlans` + `readPlans` walks every plan file in the repository (172 on
- * this estate), so asking it per agent multiplies one full walk by the fleet.
- *
- * Read once, the walk is paid once however many agents the registry holds, and
- * the tick's cost stops growing with the estate on its most expensive term.
- *
- * @param plans - the plan store.
- * @returns branch to its plan line; empty where the plans cannot be read.
- */
-const planLinesFor = async (
-  plans: Pick<PlanStore, 'listPlans' | 'readPlans'>,
-): Promise<ReadonlyMap<string, PlanBranchLine & { plan: string }>> => {
-  const lines = new Map<string, PlanBranchLine & { plan: string }>();
-  const files = await plans.listPlans();
-  if (!files.ok) return lines;
-  const records = await plans.readPlans(files.value);
-  if (!records.ok) return lines;
-  for (const record of records.value) {
-    for (const slice of record.slices) {
-      for (const line of slice.branches) {
-        // FIRST PLAN WINS, and a branch two plans name is the estate's own
-        // `double_claims=` finding rather than this function's to resolve.
-        if (lines.has(line.branch)) continue;
-        lines.set(line.branch, {
-          // THE PLAN'S FILE NAME WITHOUT `.md`, which keys the fresh-agent record.
-          plan: basename(record.file, '.md'),
-          // NOT the plan's `prs`: that array is every PR the plan annotates
-          // anywhere, and attributing it to one line would report a branch as
-          // annotated because a sibling was. `PlanRecordBranch` carries no
-          // per-line PR numbers, so `gatesFor` drops the annotation gate — a
-          // gate run on a reading nobody took fails every correct branch.
-          prs: [],
-          deferred: line.deferred,
-          deferredReason: line.deferredReason,
-        });
-      }
-    }
-  }
-  return lines;
 };
 
 /**
@@ -4005,6 +3959,10 @@ export const run = async (
               ),
               // THE SCAN'S PLANNING CLONE, so the brief gate reads briefs where the plan lives.
               planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
+              // THE PLAN EACH RUN-LOG LINE NAMES, from the plan lines the idle notify reads.
+              planOf: heldPlanNames(() =>
+                readPlanLines(fleetPlanStore({ repoRoot, scriptDir: scriptsDir }, refsGit({ repoRoot, scriptDir: scriptsDir }))),
+              ),
             },
             warn,
             () => queueHolds.held,
