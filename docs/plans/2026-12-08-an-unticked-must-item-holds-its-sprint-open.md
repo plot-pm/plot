@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4005 merged
+- **Started:** 2026-12-08, Jan Wloka, `bug/an-unticked-must-item-holds-its-sprint-open`
 
 ## Changelog
 
