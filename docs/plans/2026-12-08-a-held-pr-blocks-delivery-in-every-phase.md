@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4022
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4024 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-held-pr-blocks-delivery-in-every-phase`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
