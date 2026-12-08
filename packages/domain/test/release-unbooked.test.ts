@@ -414,6 +414,13 @@ describe('the evidence read back', () => {
     expect(releaseUnbookedOfEvidence('release unbooked no longer holds')).toBeNull();
     expect(releaseUnbookedOfEvidence('v2.36.0: 3 plan(s) unbooked (alpha, beta)')).toBeNull();
   });
+
+  it('answers null for a held list that does not split into slugs and bracketed items', () => {
+    const held = (list: string) => `v2.36.0: 0 plan(s) unbooked; sprint 2026-w46 held open by unfinished Must: ${list}`;
+    expect(releaseUnbookedOfEvidence(held('m1, [run it'))).toBeNull();
+    expect(releaseUnbookedOfEvidence(held('m1 m2'))).toBeNull();
+    expect(releaseUnbookedOfEvidence(held('m1, '))).toBeNull();
+  });
 });
 
 describe('the answer the board shows', () => {
