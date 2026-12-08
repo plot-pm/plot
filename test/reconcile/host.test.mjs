@@ -5524,7 +5524,7 @@ test('host: issue-list jira asks for status and assignee, and NOT the whole fiel
   runJira(['issue-list'], stub);
   const argv = readFileSync(stub.argvFile, 'utf8').split('\n');
   const fields = argv.find((l) => l.startsWith('fields='));
-  assert.equal(fields, 'fields=summary,created,status,assignee,issuetype,fixVersions');
+  assert.equal(fields, 'fields=summary,created,status,assignee,issuetype,fixVersions,resolution');
   for (const refused of ['labels', 'priority', '*all', '*navigable']) {
     assert.ok(!fields.includes(refused), `issue-list must not request ${refused}`);
   }
@@ -10486,6 +10486,38 @@ test('host: issue-list jira --state changed sends since as relative minutes, so 
   // crosses a minute boundary reads one more.
   assert.ok(Number(match[1]) >= 95 && Number(match[1]) <= 97, jql);
 });
+
+// THE LIST READS CLOSED AS issue-view DOES: `statusCategory.key == "done"` or a
+// resolution, never the localised `name`. Each ticket is also asked through
+// `issue-view`, so the shared rule is proved to answer both arms alike.
+const LOCALISED = [
+  { key: 'PROJ-21', fields: { summary: 'a', created: 'c', updated: 'u1', resolutiondate: 'r1', status: { name: 'Fertig', statusCategory: { key: 'done', name: 'Fertig' } } } },
+  { key: 'PROJ-22', fields: { summary: 'b', created: 'c', updated: 'u2', status: { name: 'In Arbeit', statusCategory: { key: 'indeterminate', name: 'In Arbeit' } } } },
+  { key: 'PROJ-23', fields: { summary: 'c', created: 'c', updated: 'u3', resolutiondate: 'r3', resolution: { name: 'Erledigt' }, status: { name: 'Offen', statusCategory: { key: 'new', name: 'Offen' } } } },
+];
+
+test('host: issue-list jira --state changed reads a localised done, an in-progress and a resolved To Do by key and resolution', () => {
+  const stub = makeJiraCurlStub({ body: JSON.stringify({ issues: LOCALISED }) });
+  const res = runJira(['issue-list', '--state', 'changed', '--since', new Date(Date.now() - 60_000).toISOString()], stub, { PLOT_TICKET_PREFIXES: 'PROJ' });
+  assert.equal(res.status, 0, res.stderr);
+  const rows = res.stdout.trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.number);
+  assert.deepEqual(rows.map((r) => [r.number, r.statusCategory, r.closedAt]), [
+    ['PROJ-21', 'Done', 'r1'],
+    ['PROJ-22', 'In Progress', undefined],
+    ['PROJ-23', 'Done', 'r3'],
+  ]);
+  const fields = readFileSync(stub.argvFile, 'utf8').split('\n').find((l) => l.startsWith('fields='));
+  assert.ok(fields.split(/[=,]/).includes('resolution'), fields);
+});
+
+for (const [ticket, want] of [[LOCALISED[0], 'closed'], [LOCALISED[1], 'open'], [LOCALISED[2], 'closed']]) {
+  test(`host: issue-view jira answers ${want} for ${ticket.key}, as the list reads it`, () => {
+    const stub = makeJiraCurlStub({ body: JSON.stringify(ticket) });
+    const res = runJira(['issue-view', ticket.key], stub);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(JSON.parse(res.stdout).state, want);
+  });
+}
 
 test('host: issue-list jira --state changed without Ticket prefixes exits 4 and runs no curl', () => {
   const stub = makeJiraCurlStub({ body: JIRA_SEARCH_OK });
