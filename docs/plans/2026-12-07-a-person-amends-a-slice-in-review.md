@@ -15,6 +15,7 @@
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-desk-edited-after-its-ending-is-left`
 - **Started:** 2026-12-07, Jan Wloka, `bug/an-amendment-names-its-own-heading`
 - **Started:** 2026-12-07, Jan Wloka, `bug/amend-hands-a-slice-in-review-an-instruction`
+- **Started:** 2026-12-08, Jan Wloka, `bug/the-board-amends-a-slice-in-review`
 
 ## Changelog
 
