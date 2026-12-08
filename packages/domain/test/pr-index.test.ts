@@ -1180,6 +1180,15 @@ describe('a merge into a base owes its open rows a mergeability re-ask', () => {
     expect([...mergeabilityOwedOf(held, [merged11])]).toEqual([]);
   });
 
+  it('names the base of a new MERGED row where no store was read', () => {
+    expect([...mergeabilityOwedOf(null, [merged11])]).toEqual(['main']);
+  });
+
+  it('names no base for a MERGED row with no base or an empty one', () => {
+    const answered = [row(15, { state: 'MERGED' }), row(16, { base: '', state: 'MERGED' })];
+    expect([...mergeabilityOwedOf(store([]), answered)]).toEqual([]);
+  });
+
   it('owes only the rows into the base the merge went into', () => {
     const sprintRow = row(12, { base: 'sprint/x' });
     const held = store([open10, sprintRow, row(13, { base: 'sprint/x' })]);
@@ -1226,5 +1235,9 @@ describe('a merge into a base owes its open rows a mergeability re-ask', () => {
     expect(withOwedMergeable(row(10, { mergeable: 'mergeable' }), 'unknown').mergeable).toBe('mergeable');
     expect(withOwedMergeable(row(10, { mergeable: 'mergeable' }), 'conflicting').mergeable).toBe('conflicting');
     expect(withOwedMergeable(row(10, { mergeable: 'conflicting' }), 'mergeable').mergeable).toBe('mergeable');
+  });
+
+  it('stores an unknown answer where the row holds no word', () => {
+    expect(withOwedMergeable(row(10), 'unknown').mergeable).toBe('unknown');
   });
 });
