@@ -31,7 +31,7 @@ export interface SliceShape {
 export interface PlanShape {
   /** The plan's shape. */
   readonly shape: ShapeRead;
-  /** The value as written on the line that gave {@link shape}; `''` where no line exists. */
+  /** The value as written on the line that gave {@link shape}, code spans included; `''` where no line exists. */
   readonly shape_raw: string;
   /** Every branch line under `## Slices` or `## Branches`, in file order. */
   readonly slices: readonly SliceShape[];
@@ -141,14 +141,15 @@ const valueOf = (masked: string): string =>
 export const planShape = (text: string): PlanShape => {
   const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
   const regions = planLineRegions(text);
-  const first = (region: PlanLineRegion): string | undefined => {
+  // The key holds no backtick, so the first colon of the masked line and of the
+  // line as written is the same character: the raw value keeps its code spans.
+  const first = (region: PlanLineRegion): { raw: string; shape: ShapeRead } | undefined => {
     const at = lines.findIndex((line, i) => regions[i] === region && SHAPE_KEY_LINE.test(maskCode(line)));
-    return at < 0 ? undefined : valueOf(maskCode(lines[at]!));
+    return at < 0 ? undefined : { raw: valueOf(lines[at]!), shape: normalizeShape(valueOf(maskCode(lines[at]!))) };
   };
   const status = first('status');
   const front = first('front-matter');
-  const decided =
-    status !== undefined && normalizeShape(status) !== 'NONE' ? status : (front ?? status ?? '');
+  const decided = (status !== undefined && status.shape !== 'NONE' ? status : (front ?? status)) ?? { raw: '', shape: 'NONE' };
 
   const slices = lines.flatMap((line, i): SliceShape[] => {
     const claim = regions[i] === 'slices' ? BRANCH_LINE.exec(line) : null;
@@ -157,5 +158,5 @@ export const planShape = (text: string): PlanShape => {
     return [note ? { branch: claim[1]!, shape: normalizeShape(note[1]!) } : { branch: claim[1]! }];
   });
 
-  return { shape: normalizeShape(decided), shape_raw: decided, slices };
+  return { shape: decided.shape, shape_raw: decided.raw, slices };
 };

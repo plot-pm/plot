@@ -105,6 +105,13 @@ describe('planShape', () => {
     }
   });
 
+  it('keeps a code span in shape_raw and reads the letter outside it', () => {
+    const reading = planShape(plan({ status: ['- **Shape:** O — the `merge` arm; nobody special'] }));
+    expect(reading.shape).toBe('O');
+    expect(reading.shape_raw).toBe('O — the `merge` arm; nobody special');
+    expect(planShape(plan({ status: ['- **Shape:** `A`'] })).shape).toBe('NONE');
+  });
+
   it('ignores a Shape line in backticks', () => {
     expect(planShape(plan({ status: ['- `**Shape:** A`'] })).shape).toBe('NONE');
   });
