@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan } from '@plot-pm/domain';
-import { briefPath } from '../../src/shared/auto-dispatch.js';
+import { briefPath, runAutoDispatch } from '../../src/shared/auto-dispatch.js';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLogLine, Scripts } from '@plot-pm/domain';
+import { vi } from 'vitest';
 import {
   readInFlight,
   writeInFlight,
@@ -409,5 +412,48 @@ describe('two boards together start no more than parallelAgents', () => {
     ];
     const p = pulse([]);
     expect(liveAgentBranches(agents, p).length).toBe(liveAgentCount(agents, p));
+  });
+});
+
+describe('runAutoDispatch writes one dispatch line per branch it marks in flight', () => {
+  let repoRoot: string;
+  beforeEach(() => {
+    repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-auto-dispatch-log-'));
+  });
+  afterEach(() => {
+    rmTree(repoRoot);
+  });
+
+  /** Dispatches `plans` over a fake script port and reads the run log back through the file adapter. */
+  const dispatchAndRead = async (plans: AutoDispatchPlan[], reading: FleetReading): Promise<{ marked: string[]; lines: readonly RunLogLine[] }> => {
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    const scripts = { start: () => ({ pid: 1, started: true }) } as unknown as Scripts;
+    const marked = runAutoDispatch({ repoRoot, scriptsDir: repoRoot, scripts, runLog }, reading, plans, new Set());
+    let lines: readonly RunLogLine[] = [];
+    await vi.waitFor(async () => {
+      const read = await runLog.read();
+      lines = read.ok ? read.value : [];
+      expect(lines).toHaveLength(marked.length);
+    });
+    return { marked, lines };
+  };
+
+  const twoStartable = pulse([
+    ['docs/plans/2026-12-01-p.md', 'approved', [slice('One', 'eligible', [['feature/p-a', 'open'], ['feature/p-b', 'open']])]],
+  ]);
+
+  it('a dispatch of two startable branches appends two moved lines, each naming its branch', async () => {
+    const { marked, lines } = await dispatchAndRead([{ slug: 'p', max: 2 }], twoStartable);
+    expect(marked).toEqual(['feature/p-a', 'feature/p-b']);
+    expect(lines.map((l) => [l.plan, l.branch, l.step, l.outcome])).toEqual([
+      ['p', 'feature/p-a', 'dispatch', 'moved'],
+      ['p', 'feature/p-b', 'dispatch', 'moved'],
+    ]);
+    expect(lines.some((l) => l.branch === '')).toBe(false);
+  });
+
+  it('a dispatch capped by plan.max appends only the capped branches', async () => {
+    const { lines } = await dispatchAndRead([{ slug: 'p', max: 1 }], twoStartable);
+    expect(lines.map((l) => l.branch)).toEqual(['feature/p-a']);
   });
 });
