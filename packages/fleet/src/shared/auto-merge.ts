@@ -46,7 +46,7 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import type { RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
 import { readRepair, mergeAt } from '@plot-pm/domain/workflows/merge';
-import { refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readAutoReview, REVIEW_BOUND_MS } from './auto-review.js';
 import { readConfig } from './config-reader.js';
 import { pidAlive } from './fleet-run.js';
@@ -118,7 +118,7 @@ const logMergeAttempt = async (
 ): Promise<void> => {
   const outcome = result.merged ? `merged as ${identity}` : `failed: ${result.reason}`;
   const line: RunLogLine = {
-    plan: '',
+    plan: await planNameOf(opts, branch),
     branch,
     pr: String(pr),
     head,
@@ -151,7 +151,7 @@ const logMergeHold = async (
   if (logged.has(key)) return;
   logged.add(key);
   const line: RunLogLine = {
-    plan: '',
+    plan: await planNameOf(opts, row.head),
     branch: row.head,
     pr: String(row.number),
     head: row.head,

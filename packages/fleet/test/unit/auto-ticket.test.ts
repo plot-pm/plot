@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { removeTree } from '../rm-tree.mjs';
 import { ticketTick, type TicketTickReadings, type TicketTickWorld } from '../../src/shared/auto-ticket.js';
 
 const HEAD = 'a'.repeat(40);
@@ -109,6 +113,38 @@ describe('ticketTick', () => {
     expect(r.calls.status).toEqual([
       { sha: HEAD, state: 'success', context: 'plot/review', description: '2 HIGH findings; ticketed #12', targetUrl: 'https://host/pr/7' },
     ]);
+  });
+
+  it('names the plan that names the branch on ticket-open and ticket-status, read back through the file adapter', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ticket-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+      const opts = { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog, planOf };
+      const r = rig();
+      await ticketTick([rowAt(HEAD)], readings, opts, r.world, new Set());
+      await ticketTick([rowAt(HEAD)], readings, opts, r.world, new Set());
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step, l.outcome])).toEqual([
+        ['2026-12-05-plan-a', 'feature/x', 'ticket-open', 'moved'],
+        ['2026-12-05-plan-a', 'feature/x', 'ticket-status', 'moved'],
+      ]);
+    } finally {
+      removeTree(home);
+    }
+  });
+
+  it('writes an empty plan on ticket-open where no plan names the branch, and the line reads back', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ticket-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const r = rig();
+      await ticketTick([rowAt(HEAD)], readings, { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog, planOf: async () => '' }, r.world, new Set());
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/x', 'ticket-open']]);
+    } finally {
+      removeTree(home);
+    }
   });
 
   it('holds on a pending record: no second open, no success', async () => {

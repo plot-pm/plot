@@ -27,7 +27,7 @@ import {
 } from '@plot-pm/domain/adapters';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
 import { reviewVerdictPath, readFixerPass } from './auto-fixer.js';
-import { refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
 /** The readings one tick hands {@link ticketTick} besides the PR's own. */
@@ -281,7 +281,7 @@ export const ticketTick = async (
     if (!logged.has(key)) {
       logged.add(key);
       await runLogOf(opts).append({
-        plan: '',
+        plan: await planNameOf(opts, row.head),
         branch: row.head,
         pr: String(row.number),
         head,

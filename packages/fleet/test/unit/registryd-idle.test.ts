@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { decodeRunLogLine } from '@plot-pm/domain/adapters';
+import { decodeRunLogLine, runLogFile } from '@plot-pm/domain/adapters';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
 import { IDLE_MERGE_REASK_MS, idleEpisodeKey, sliceIdle } from '@plot-pm/domain/rules/slice-idle';
 
@@ -283,6 +283,49 @@ describe('idleWorldForRepo', () => {
     const second = await verdictAfter(5_000_000);
     expect(second.idle).toBe(true);
     expect(second.isNew).toBe(false);
+    delete process.env[RUN_LOG_HOME_ENV];
+  });
+});
+
+describe('a moved line with an empty plan starts an idle episode, read through the file adapter', () => {
+  it('a review-start line with an empty plan notifies once, and a second tick with no new moved line notifies nothing', async () => {
+    const root = repo();
+    process.env[RUN_LOG_HOME_ENV] = root;
+    const movedAt = '2026-12-07T10:00:00.000Z';
+    const appended = await runLogFile({ home: root }).append({
+      plan: '',
+      branch: 'feature/x',
+      pr: '41',
+      head: 'abc1234',
+      step: 'review-start',
+      outcome: 'moved',
+      at: movedAt,
+    });
+    expect(appended.ok).toBe(true);
+    const sent: string[] = [];
+    const notifier: Notifier = { notify: async (message) => { sent.push(message); return { ok: true }; } };
+    const desks = async () => [{ worktree: root, branch: 'feature/x' }];
+    const notMerged = async () => ({ ok: true as const, value: 'not-merged' as const });
+    const fleetdStartedAt = Date.parse('2026-12-07T09:00:00.000Z');
+    const tick = async (now: number) => {
+      const reader = idleWorldForRepo(root, '/nonexistent', fleetdStartedAt, desks, notMerged);
+      const [verdict] = sliceIdle({
+        slices: await reader.readings(),
+        fleetdStartedAt,
+        boundMs: 60_000,
+        recordedEpisodes: await reader.recordedEpisodes(),
+        now: () => now,
+      });
+      if (verdict.idle && verdict.isNew) {
+        await notifyIdleSlices(idleTick('feature/x', verdict.episodeStart), root, async () => notifier, async () => 'plan-a', () => {}, () => {});
+      }
+      return verdict;
+    };
+    const first = await tick(Date.parse(movedAt) + 120_000);
+    expect(first.episodeStart).toBe(movedAt);
+    expect(sent).toHaveLength(1);
+    await tick(Date.parse(movedAt) + 240_000);
+    expect(sent).toHaveLength(1);
     delete process.env[RUN_LOG_HOME_ENV];
   });
 });
