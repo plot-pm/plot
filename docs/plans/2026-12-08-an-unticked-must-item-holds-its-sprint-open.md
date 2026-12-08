@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-axsy-run-proves-unattended
 - **Issue:** #4004
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4005 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/an-unticked-must-item-holds-its-sprint-open`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
