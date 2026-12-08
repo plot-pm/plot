@@ -624,7 +624,15 @@ export const readReleaseHold = async (
 
 /** What `plot-ask.mjs merge` (and fleetd) print or hold, as one JSON line. */
 export type MergeResult =
-  | { merged: true; pr: number; sha: string; defaultBranchRead: boolean; unpinned: boolean }
+  | {
+      merged: true;
+      pr: number;
+      sha: string;
+      /** The PR's head branch as `prState` named it; `''` where the read named none. */
+      branch: string;
+      defaultBranchRead: boolean;
+      unpinned: boolean;
+    }
   | {
       merged: false;
       reason: MergeRefusal | 'host-refused';
@@ -805,5 +813,6 @@ export const mergeAt = async (
   if (landed.answer !== 'answered') {
     return { merged: false, reason: 'host-refused', detail: landed.said };
   }
-  return { merged: true, pr, sha, defaultBranchRead: outcome.detail.defaultBranchRead, unpinned: !pinned };
+  const branch = lookedPr === null ? '' : lookedPr.head;
+  return { merged: true, pr, sha, branch, defaultBranchRead: outcome.detail.defaultBranchRead, unpinned: !pinned };
 };

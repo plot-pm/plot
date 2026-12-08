@@ -10,7 +10,7 @@ import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { stateHomeReadOf } from '@plot-pm/domain';
 import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.js';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync } from '@plot-pm/domain/adapters';
+import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync, runLogFile } from '@plot-pm/domain/adapters';
 import { deliveryMetrics, deliveryMetricsLines, lastIsoWeeks, planTransitionsOf, type PlanTransitions } from '@plot-pm/domain/rules/delivery-metrics';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Refs } from '@plot-pm/domain/ports/refs';
@@ -19,7 +19,9 @@ import { trackerTransportStatusLine } from '@plot-pm/domain/rules/tracker-transp
 import { spawnerStatus, spawnerStatusText, spawnerStatusLines, bundleDriftDetected, bundleDriftText } from '@plot-pm/domain/rules/spawn-contract';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.js';
-import { mergeAt, nameRepairPrAt } from './merge.js';
+import { mergeAt, nameRepairPrAt, type MergeResult } from './merge.js';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { readPlanLines } from '@plot-pm/fleet/shared/plan-lines';
 import { releaseApproveAt } from './release-approve.js';
 import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.js';
@@ -322,6 +324,43 @@ export const questionFrom = (argv: string[]): Question | null => {
 };
 
 /**
+ * Appends the run-log line for a merge a person ran with `plot-ask.mjs merge`.
+ *
+ * The line is step `merge`, outcome `merged by hand`, with the PR, the pinned
+ * head, the head branch and the plan that names the branch. It names no person.
+ *
+ * @param result - the landed merge.
+ * @param log - the run log to append to.
+ * @param planOf - the plan file name (without `.md`) naming a branch; `''` where
+ *   none does. A rejection names no plan.
+ * @param now - the merge time, epoch milliseconds.
+ * @returns whether the append succeeded; never rejects.
+ */
+export const appendHandMergeLine = async (
+  result: Extract<MergeResult, { merged: true }>,
+  log: RunLog,
+  planOf: (branch: string) => Promise<string>,
+  now: () => number = Date.now,
+): Promise<boolean> => {
+  const at = new Date(now()).toISOString();
+  const plan = result.branch === '' ? '' : await planOf(result.branch).catch(() => '');
+  try {
+    const appended = await log.append({
+      plan,
+      branch: result.branch,
+      pr: String(result.pr),
+      head: result.sha,
+      step: 'merge',
+      outcome: 'merged by hand',
+      at,
+    });
+    return appended.ok;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Answer one question and print it.
  *
  * **`askOnce`, not `askOncePerEstate`, and the difference is the point.** One
@@ -371,7 +410,14 @@ export const run = async (
     const { opts } = contextFrom(here);
     const result = await mergeAt(await mergePortsFor(opts), Number(pr), sha);
     write(`${JSON.stringify(result)}\n`);
-    return result.merged ? 0 : 1;
+    if (!result.merged) return 1;
+    // THE MERGE HAS LANDED: a failed append is reported and never changes the exit code.
+    const planOf = async (branch: string): Promise<string> =>
+      (await readPlanLines(estateFromEnv(opts).planStore))?.get(branch)?.plan ?? '';
+    if (!(await appendHandMergeLine(result, runLogFile({ cwd: opts.repoRoot }), planOf))) {
+      process.stderr.write(`plot-ask: merge: PR #${pr} merged, but could not append its line to the run log\n`);
+    }
+    return 0;
   }
 
   if (argv[0] === 'release-approve') {
