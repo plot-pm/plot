@@ -21,11 +21,11 @@ import type { Trees } from '@plot-pm/domain/ports/trees';
  *
  * The pin is read back before the delete. A failed delete is verified with one
  * `fetchRemoteHead` reading, because the host has answered 503 on a push that
- * landed. Stdout carries one line, `<state> <pinned ref>`, on exit 0 and 1
- * only, and only after the pin read back as `<sha>`: `deleted` where the push
+ * landed. Stdout carries one line, `<state> <pinned ref>`, on exit 0, 1 and
+ * 5, and only after the pin read back as `<sha>`: `deleted` where the push
  * succeeded, `gone` where it failed and origin no longer holds the branch
  * (this run's push may have landed, or another process deleted it), and
- * `pinned` on exit 1. Stderr carries one line for each failure. Exit codes:
+ * `pinned` on exit 1 and 5. Stderr carries one line for each failure. Exit codes:
  *
  * - 0: origin no longer holds the branch, and this clone's
  *   `refs/remotes/origin/<branch>` is gone too.
@@ -37,6 +37,8 @@ import type { Trees } from '@plot-pm/domain/ports/trees';
  *   deleted.
  * - 4: the lease refused because `origin/<branch>` moved; nothing was deleted.
  * - 5: the entry threw. Whether origin still holds the branch is not known.
+ *   Stdout names the pin where the throw came after the read-back, and is
+ *   empty where it came before.
  */
 
 const USAGE = 'usage: plot-pinned-delete.mjs <branch> <sha>';
@@ -60,13 +62,17 @@ export const pinnedDeletePorts = (repoRoot: string, scriptDir: string): PinnedDe
   };
 };
 
-/** Pins, reads the pin back, deletes, and verifies a failed delete. */
+/**
+ * Pins, reads the pin back, deletes, and verifies a failed delete. `verified`
+ * receives the pin once it reads back as `sha`, so a later throw can name it.
+ */
 const pinAndDelete = async (
   branch: string,
   sha: string,
   use: PinnedDeletePorts,
   write: Printer,
   warn: Printer,
+  verified: { pin?: string },
 ): Promise<number> => {
   const pinned = await use.pinnedTips.pin(branch, sha);
   if (!pinned.ok) {
@@ -82,6 +88,7 @@ const pinAndDelete = async (
     warn(`${pinned.value} reads back as ${read.value}, not ${sha} — nothing was deleted\n`);
     return 3;
   }
+  verified.pin = pinned.value;
   const deleted = await use.trees.deleteRemoteBranch(branch, sha);
   if (deleted.ok) {
     write(`deleted ${pinned.value}\n`);
@@ -134,6 +141,7 @@ export const run = async (
     warn(`plot-pinned-delete: ${USAGE}\n`);
     return 2;
   }
+  const verified: { pin?: string } = {};
   try {
     let use = ports;
     if (use === undefined) {
@@ -144,10 +152,11 @@ export const run = async (
       }
       use = pinnedDeletePorts(probe.value, cwd);
     }
-    return await pinAndDelete(branch, sha, use, write, warn);
+    return await pinAndDelete(branch, sha, use, write, warn, verified);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     warn(`plot-pinned-delete: threw: ${message} — whether origin/${branch} still exists is not known\n`);
+    if (verified.pin !== undefined) write(`pinned ${verified.pin}\n`);
     return 5;
   }
 };

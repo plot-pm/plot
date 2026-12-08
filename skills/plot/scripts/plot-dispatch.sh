@@ -1842,8 +1842,9 @@ if [ "$mode" = "release" ]; then
   # read back. Exit 0: origin no longer holds the branch (`deleted`, or `gone`
   # where it failed and the branch was absent). 1: git refused the delete. 3:
   # the pin did not land or read back; 4: the lease refused a moved tip; each
-  # deleted nothing. Any other exit is a crash or a bad call. Every path with a
-  # pin names it and its restore command.
+  # deleted nothing. Any other exit is a crash or a bad call; exit 5 names the
+  # pin where the throw came after the read-back. Every path with a pin names
+  # it and its restore command.
   if [ "$ref_present" = 1 ]; then
     pin_said=$(node "$pin_bundle" "$br" "$release_tip" </dev/null)
     pin_code=$?
@@ -1852,7 +1853,7 @@ if [ "$mode" = "release" ]; then
       0) ;;
       1) printf '%s\n' "plot-dispatch: the claim on origin/$br may still lock the slice." ${pin_ref:+"  pinned at $pin_ref; restore: git push origin $pin_ref:refs/heads/$br"} "  The manifests are already free, so nothing hands it out twice. Retry:" "    plot-dispatch.sh --release $br" >&2 ;;
       3 | 4) echo "plot-dispatch: nothing was deleted, and the manifests are already free" >&2 ;;
-      *) printf '%s\n' "plot-dispatch: the pinned delete exited $pin_code; nothing is known to be deleted, and the manifests are already free." "  Check that node runs and run pnpm build:board, then: plot-dispatch.sh --release $br" >&2 ;;
+      *) printf '%s\n' "plot-dispatch: the pinned delete exited $pin_code; nothing is known to be deleted, and the manifests are already free." ${pin_ref:+"  pinned at $pin_ref; restore: git push origin $pin_ref:refs/heads/$br"} "  Check that node runs and run pnpm build:board, then: plot-dispatch.sh --release $br" >&2 ;;
     esac
     [ "$pin_code" = 0 ] || exit 1
     [ "$pin_state" = gone ] && echo "  origin/$br was already gone" || echo "  deleted the claim ref origin/$br"

@@ -561,7 +561,7 @@ on that judgment.
 | the pin does not land (bundle exit 3) | **stop** after the manifests are cleared — *"could not pin <sha> — nothing was deleted"*; the ref still locks the slice |
 | a push moved `origin/<branch>` after the read, so the lease refuses (bundle exit 4) | **stop** — *"origin/<branch> moved since the read (<old> → <new>); nothing was deleted, and the manifests are already free"*; the ref still locks the slice, and nothing rolls the manifests back |
 | the delete fails for another reason | the bundle fetches the branch once: a branch that is gone exits 0 as *already gone*, because the host has answered 503 on a push that landed. A branch still present, or a remote that cannot be read, exits 1 and **stops** with git's text after *"could not delete origin/<branch>:"*, *"the claim on origin/<branch> may still lock the slice"*, the pin with its restore command, and the retry command |
-| the bundle exits any other code (5 where it threw, 127 where `node` is missing) | **stop** — *"the pinned delete exited <code>; nothing is known to be deleted, and the manifests are already free."* and the next step; no pin |
+| the bundle exits any other code (5 where it threw, 127 where `node` is missing) | **stop** — *"the pinned delete exited <code>; nothing is known to be deleted, and the manifests are already free."* and the next step. Where the bundle threw after the pin read back, the output also prints *"pinned at <pin>; restore: git push origin <pin>:refs/heads/<branch>"*; a throw before the pin and any other code print no pin |
 
 A claim is an empty commit, so a claim-only ref changes no file and releases.
 No manifest naming the branch is not a failure: the ref is released and the

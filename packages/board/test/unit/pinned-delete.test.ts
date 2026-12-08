@@ -20,13 +20,16 @@ const portsWith = (opts: {
   held?: RemoteHeadAnswer;
   tracking?: string;
   reason?: string;
-  throws?: 'delete' | 'fetch';
+  throws?: 'pin' | 'delete' | 'fetch';
 }) => {
   const deletes: string[] = [];
   const dropped: string[] = [];
   const ports: PinnedDeletePorts = {
     pinnedTips: {
-      pin: async (branch, sha) => (opts.pin ? answered(`refs/plot/reaped/${branch}/${sha}`) : failed<string>()),
+      pin: async (branch, sha) => {
+        if (opts.throws === 'pin') throw new Error('spawn git ENOENT');
+        return opts.pin ? answered(`refs/plot/reaped/${branch}/${sha}`) : failed<string>();
+      },
     },
     trees: {
       deleteRemoteBranch: async (branch, tip) => {
@@ -119,14 +122,27 @@ describe('plot-pinned-delete pins before it deletes', () => {
     });
   });
 
-  it('a throw exits 5, never 1, and prints no ref', async () => {
+  it('a throw after the pin read back exits 5, never 1, and prints the pinned ref', async () => {
     for (const throws of ['delete', 'fetch'] as const) {
       const { ports } = portsWith({ pin: true, delete: false, throws });
       const res = await ask(['bug/x', TIP], ports);
-      expect(res.code).toBe(5);
-      expect(res.stdout).toBe('');
-      expect(res.stderr).toBe('plot-pinned-delete: threw: spawn git ENOENT — whether origin/bug/x still exists is not known\n');
+      expect(res).toEqual({
+        code: 5,
+        stdout: `pinned ${PIN}\n`,
+        stderr: 'plot-pinned-delete: threw: spawn git ENOENT — whether origin/bug/x still exists is not known\n',
+      });
     }
+  });
+
+  it('a throw before the pin exits 5 and prints no ref', async () => {
+    const { ports, deletes } = portsWith({ pin: true, delete: true, throws: 'pin' });
+    const res = await ask(['bug/x', TIP], ports);
+    expect(res).toEqual({
+      code: 5,
+      stdout: '',
+      stderr: 'plot-pinned-delete: threw: spawn git ENOENT — whether origin/bug/x still exists is not known\n',
+    });
+    expect(deletes).toEqual([]);
   });
 
   it('a landed delete says deleted, prints the pinned ref and exits 0', async () => {

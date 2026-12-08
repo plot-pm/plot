@@ -216,11 +216,27 @@ test('--release says origin/<branch> was already gone when the bundle answers go
   assert.match(out.stdout, new RegExp(`^summary: .* ref=gone .*pin=${pin} via=claim-only$`, 'm'));
 });
 
-test('--release prints no pin when the pinned delete exits 5 after deleting origin/<branch>', () => {
-  const repo = claimedRepo('exit-5');
-  const dir = scriptsWithPinStub('exit-5', [
+test('--release prints the verified pin and its restore command when the pinned delete throws after the read-back', () => {
+  const repo = claimedRepo('exit-5-pinned');
+  const tip = originTip(repo);
+  const pin = `refs/plot/reaped/bug/claim-only/${tip}`;
+  const dir = scriptsWithPinStub('exit-5-pinned', [
     "import { execFileSync } from 'node:child_process';",
     "execFileSync('git', ['push', '-q', 'origin', '--delete', process.argv[2]]);",
+    "process.stderr.write('plot-pinned-delete: threw: boom\\n');",
+    `process.stdout.write('pinned ${pin}\\n');`,
+    'process.exit(5);',
+    '',
+  ].join('\n'));
+  const out = releaseWith(dir, process.env, repo, '--claim-only');
+  assert.equal(out.status, 1, out.stdout);
+  assert.match(out.stderr, /the pinned delete exited 5; nothing is known to be deleted/);
+  assert.match(out.stderr, new RegExp(`pinned at ${pin}; restore: git push origin ${pin}:refs/heads/bug/claim-only`));
+});
+
+test('--release prints no pin when the pinned delete throws before the pin', () => {
+  const repo = claimedRepo('exit-5-unpinned');
+  const dir = scriptsWithPinStub('exit-5-unpinned', [
     "process.stderr.write('plot-pinned-delete: threw: boom\\n');",
     'process.exit(5);',
     '',
