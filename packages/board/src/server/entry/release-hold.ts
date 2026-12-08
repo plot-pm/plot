@@ -1,5 +1,6 @@
 import { userInfo } from 'node:os';
-import { prIndexFile } from '@plot-pm/domain/adapters';
+import { failed } from '@plot-pm/domain';
+import { prIndexFile, refsRemoteGit, releaseHoldFile } from '@plot-pm/domain/adapters';
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
@@ -35,10 +36,14 @@ export const holdWho = (who: string | undefined): string => {
  */
 export const releaseHoldPortsFor = async (opts: BuildBoardOptions, caller: Caller, who: string): Promise<ReleaseHoldPorts> => {
   const estate = realEstate(opts);
+  const home = stateHomeFor(opts);
   return {
     caller,
     who,
-    store: releaseHoldPersonIn(stateHomeFor(opts)),
+    store: releaseHoldPersonIn(home),
+    // fleetd's automatic hold, read only: a lift ends it by writing the person lift for its head.
+    // An unread home reads it as failed, so the lift never takes the missing file for no hold.
+    auto: 'home' in home ? releaseHoldFile(home.home).read : async () => failed('state home unread'),
     rows: async () => {
       const backend = await estate.host.backend();
       if (!backend.ok) return backend;
@@ -49,6 +54,9 @@ export const releaseHoldPortsFor = async (opts: BuildBoardOptions, caller: Calle
       const name = await estate.refs.defaultBranch();
       return name.ok ? { ok: true, value: name.value.trim() } : name;
     },
+    // `refsGit` answers `remoteSha` as `unaskable`; `refsRemoteGit` reads it over `git ls-remote`,
+    // which the hold and the lift ask only where the caller's sha matches no source.
+    remoteSha: refsRemoteGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }).remoteSha,
     headChanges: async (sha) => {
       const changes = await estate.refs.headChanges(sha);
       return changes.ok ? changes.value : 'unaskable';

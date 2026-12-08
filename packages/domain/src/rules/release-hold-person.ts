@@ -1,9 +1,11 @@
 import type { PrIndexRow } from '../entities/pr-index.js';
+import type { ReleaseHoldRecord } from '../entities/release-hold.js';
 import type { ReleaseHoldPersonRecord, ReleaseHoldView } from '../entities/release-hold-person.js';
 import type { BoardStatus } from './default-branch.js';
 import { RELEASE_BRANCH } from './release-branch.js';
 import type { ReleaseHeadReading } from './release-head.js';
 import { releaseHoldable, type ReleaseStage } from './release-prepare.js';
+import { sameCommit } from './same-commit.js';
 
 /** The release stages that end a person hold. */
 export const RELEASE_HOLD_ENDING_STAGES: readonly ReleaseStage[] = ['merged', 'publishing', 'released', 'failed', 'release-head-foreign'];
@@ -82,6 +84,74 @@ export const releasePersonHold = (
     return { holds: false, reason: 'stage-ended' };
   }
   return { holds: true, pr: record.pr, head: record.head, since, end };
+};
+
+/** A source a lift may name: the PR and the full head it holds. */
+export interface ReleaseLiftSource {
+  /** `person` for a person hold that holds, `auto` for fleetd's record, `row` for the OPEN release row. */
+  readonly source: 'person' | 'auto' | 'row';
+  readonly pr: number;
+  readonly head: string;
+}
+
+/** What a lift reads to find the head it ends. */
+export interface ReleaseLiftReading {
+  /** The head the caller named, full or a prefix. */
+  readonly sha: string;
+  /** The PR index rows, or `unread` where the read failed. */
+  readonly rows: readonly PrIndexRow[] | 'unread';
+  /** The default branch's name, or `unaskable` where the read failed. */
+  readonly defaultBranchName: string | 'unaskable';
+  /** The person hold file's record, or `null`. */
+  readonly person: ReleaseHoldPersonRecord | null;
+  /** fleetd's automatic hold record, `null` where there is none, or `unread` where the read failed. */
+  readonly auto: ReleaseHoldRecord | null | 'unread';
+  /** Epoch milliseconds. */
+  readonly now: number;
+  /** The person hold's length, `Checks wait`. */
+  readonly boundMs: number;
+}
+
+/** The head a lift ends, or why it names none. */
+export type ReleaseLiftTarget =
+  | { readonly kind: 'lift'; readonly target: ReleaseLiftSource }
+  | { readonly kind: 'nothing-held' }
+  | { readonly kind: 'head-not-held'; readonly sources: readonly ReleaseLiftSource[] }
+  | { readonly kind: 'unaskable'; readonly sources: readonly ReleaseLiftSource[]; readonly unread: readonly ReleaseLiftSource['source'][] };
+
+/**
+ * The source whose head a lift for `sha` ends.
+ *
+ * Reads three sources: the person record's head where {@link releasePersonHold}
+ * holds; fleetd's automatic record's head where its PR is the PR of the OPEN
+ * release row ({@link releaseRowOf}); and that row's `headSha`. The caller's
+ * sha matches a source by `sameCommit`, and the answer carries the source's
+ * full head and PR. A person record that does not hold is no source. Where no
+ * source matches and a source could not be read, the answer is `unaskable`,
+ * never `head-not-held` or `nothing-held`.
+ *
+ * @param reading - the caller's sha and the three sources' readings.
+ * @returns the matched source; `nothing-held` where no source exists; `head-not-held` with every
+ * source where none names `sha`; `unaskable` with the read sources and the unread ones.
+ */
+export const releaseLiftTarget = (reading: ReleaseLiftReading): ReleaseLiftTarget => {
+  const indexRead = reading.rows !== 'unread' && reading.defaultBranchName !== 'unaskable';
+  const rows = reading.rows === 'unread' ? [] : reading.rows;
+  const sources: ReleaseLiftSource[] = [];
+  const unread: ReleaseLiftSource['source'][] = [];
+  const { person, auto } = reading;
+  if (person !== null && person.act === 'hold' && !indexRead) unread.push('person');
+  const held = releasePersonHold(rows, person, reading.defaultBranchName, reading.now, reading.boundMs);
+  if (held.holds) sources.push({ source: 'person', pr: held.pr, head: held.head });
+  const row = releaseRowOf(rows, reading.defaultBranchName);
+  if (auto === 'unread' || (auto !== null && !indexRead)) unread.push('auto');
+  if (auto !== 'unread' && auto !== null && row !== null && auto.pr === row.number) sources.push({ source: 'auto', pr: auto.pr, head: auto.head });
+  if (!indexRead) unread.push('row');
+  if (row !== null && row.headSha !== undefined && row.headSha !== '') sources.push({ source: 'row', pr: row.number, head: row.headSha });
+  const match = sources.find((s) => sameCommit(s.head, reading.sha));
+  if (match !== undefined) return { kind: 'lift', target: match };
+  if (unread.length > 0) return { kind: 'unaskable', sources, unread };
+  return sources.length === 0 ? { kind: 'nothing-held' } : { kind: 'head-not-held', sources };
 };
 
 /**

@@ -8,6 +8,7 @@ import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { Pr } from '../src/entities/pr.js';
 import type { PrIndexRow } from '../src/entities/pr-index.js';
 import { decodeReleaseHoldPerson, type ReleaseHoldPersonRecord } from '../src/entities/release-hold-person.js';
+import type { ReleaseHoldRecord } from '../src/entities/release-hold.js';
 import { answered, failed } from '../src/port-result.js';
 import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.js';
 import {
@@ -17,12 +18,14 @@ import {
   releaseWaitingOf,
   releaseHoldRowLine,
   releaseHoldWaitingLine,
+  releaseLiftTarget,
   releasePersonHold,
   releaseRowOf,
   RELEASE_HOLD_ENDING_STAGES,
 } from '../src/rules/release-hold-person.js';
 import { releaseHoldable, releaseStage, type ReleaseStage } from '../src/rules/release-prepare.js';
 import type { RepairMergeReading } from '../src/rules/repair-pr.js';
+import { autoReleaseHold } from '../src/rules/release-hold.js';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 import { merge, mergeAt, type MergePorts, type MergeReadings } from '../src/workflows/merge.js';
 import { releaseHoldAt, releaseHoldLiftAt, releaseHoldMessage, type ReleaseHoldPorts } from '../src/workflows/release-hold.js';
@@ -493,16 +496,25 @@ describe('the hold and lift controllers', () => {
     expect(releasePersonHold([releaseRow()], m.current(), 'main', T + 60_001, WAIT).holds).toBe(false);
   });
 
-  it('refuses a lift for another head and the hold still holds', async () => {
+  it('refuses a lift for a head no source names, naming every source\'s head, and the hold still holds', async () => {
     const m = memory(hold());
-    expect(await releaseHoldLiftAt(ports(m.store), NEXT_HEAD)).toMatchObject({ ok: false, reason: 'head-not-held' });
+    const answer = await releaseHoldLiftAt(ports(m.store), NEXT_HEAD);
+    expect(answer).toMatchObject({ ok: false, reason: 'head-not-held' });
+    expect(answer.ok ? '' : answer.detail).toContain(`person #3719 at ${RELEASE_HEAD.slice(0, 12)}`);
+    expect(answer.ok ? '' : answer.detail).toContain(`row #3719 at ${RELEASE_HEAD.slice(0, 12)}`);
     expect(m.writes).toEqual([]);
     expect(releasePersonHold([releaseRow()], m.current(), 'main', T + 1, WAIT).holds).toBe(true);
   });
 
-  it('refuses a lift where the file names no hold', async () => {
-    expect(await releaseHoldLiftAt(ports(memory().store), RELEASE_HEAD)).toMatchObject({ ok: false, reason: 'nothing-held' });
-    expect(await releaseHoldLiftAt(ports(memory(hold({ act: 'lift' })).store), RELEASE_HEAD)).toMatchObject({ ok: false, reason: 'nothing-held' });
+  it('refuses nothing-held where no person hold holds, fleetd holds nothing and no release row is open', async () => {
+    const none = { rows: async () => answered([]) };
+    expect(await releaseHoldLiftAt(ports(memory().store, none), RELEASE_HEAD)).toMatchObject({ ok: false, reason: 'nothing-held' });
+    expect(await releaseHoldLiftAt(ports(memory(hold({ act: 'lift' })).store, none), RELEASE_HEAD)).toMatchObject({ ok: false, reason: 'nothing-held' });
+  });
+
+  it('writes the lift for the release row\'s head where nothing holds, so fleetd starts no hold on it', async () => {
+    const m = memory(hold({ act: 'lift', head: NEXT_HEAD }));
+    expect(await releaseHoldLiftAt(ports(m.store), RELEASE_HEAD)).toMatchObject({ ok: true, act: 'lift', pr: 3719, head: RELEASE_HEAD });
   });
 
   it('refuses an unattended caller before any read', async () => {
@@ -549,6 +561,116 @@ describe('the hold and lift controllers', () => {
     expect(await releaseHoldAt(foreign, RELEASE_HEAD)).toMatchObject({ ok: false, reason: 'release-head-foreign' });
     expect(asked).toEqual([RELEASE_HEAD]);
     expect(m.writes).toEqual([]);
+  });
+});
+
+describe('the lift names the head it ends (#4020)', () => {
+  const A = 'cab93ab9a'.padEnd(40, '1');
+  const B = '79f32c2e0'.padEnd(40, '2');
+  const C = 'ffecac1c0'.padEnd(40, '3');
+  const D = 'ceaa11ab0'.padEnd(40, '4');
+  const row4019 = (head: string) => releaseRow({ number: 4019, headSha: head, checksSha: head });
+  const autoAt = (head: string, over: Partial<ReleaseHoldRecord> = {}): ReleaseHoldRecord => ({
+    v: 1, pr: 4019, head, since: new Date(T - 30_000).toISOString(), spentMs: 30_000, at: new Date(T - 5_000).toISOString(), ...over,
+  });
+  const memory = (initial: ReleaseHoldPersonRecord | null) => {
+    let held = initial;
+    const writes: ReleaseHoldPersonRecord[] = [];
+    const store: ReleaseHoldPersonStore = {
+      read: async () => answered(held),
+      write: async (record) => { held = record; writes.push(record); return answered(undefined); },
+    };
+    return { store, writes, current: () => held };
+  };
+  const portsOver = (
+    store: ReleaseHoldPersonStore,
+    rows: readonly PrIndexRow[],
+    over: Partial<ReleaseHoldPorts> = {},
+  ): ReleaseHoldPorts => ({
+    caller: 'person', who: 'jwloka', store,
+    rows: async () => answered(rows), defaultBranchName: async () => answered('main'),
+    checksWaitMs: WAIT, now: () => T, ...over,
+  });
+
+  it('lifts fleetd\'s hold for a 9-character prefix past an expired hold on an older PR, writing the full head', async () => {
+    const rows = [row4019(A)];
+    const auto = autoAt(A);
+    const m = memory(hold({ pr: 3977, head: B, at: new Date(T - 2 * WAIT).toISOString() }));
+    expect(autoReleaseHold(rows, auto, m.current(), 'main', T, WAIT)).not.toBeNull();
+    const answer = await releaseHoldLiftAt(portsOver(m.store, rows, { auto: async () => answered(auto) }), A.slice(0, 9));
+    expect(answer).toMatchObject({ ok: true, act: 'lift', pr: 4019, head: A });
+    expect(m.writes).toEqual([{ v: 1, pr: 4019, act: 'lift', head: A, at: HOLD_AT, by: 'jwloka' }]);
+    expect(autoReleaseHold(rows, auto, m.current(), 'main', T, WAIT)).toBeNull();
+  });
+
+  it('lifts fleetd\'s hold on a new head where the person record holds an earlier lift', async () => {
+    const rows = [row4019(C)];
+    const m = memory(hold({ pr: 4019, act: 'lift', head: B }));
+    const answer = await releaseHoldLiftAt(portsOver(m.store, rows, { auto: async () => answered(autoAt(C)) }), C);
+    expect(answer).toMatchObject({ ok: true, act: 'lift', pr: 4019, head: C });
+    expect(autoReleaseHold(rows, autoAt(C), m.current(), 'main', T, WAIT)).toBeNull();
+  });
+
+  it('ends a live person hold taken on an earlier head when the lift names the row\'s head', async () => {
+    const rows = [row4019(D)];
+    const m = memory(hold({ pr: 4019, head: A, at: new Date(T - 60_000).toISOString() }));
+    expect(releasePersonHold(rows, m.current(), 'main', T, WAIT).holds).toBe(true);
+    expect(await releaseHoldLiftAt(portsOver(m.store, rows), D)).toMatchObject({ ok: true, act: 'lift', pr: 4019, head: D });
+    expect(releasePersonHold(rows, m.current(), 'main', T, WAIT).holds).toBe(false);
+  });
+
+  it('names every source\'s head where none names the caller\'s', async () => {
+    const rows = [row4019(D)];
+    const m = memory(hold({ pr: 4019, head: A, at: new Date(T - 60_000).toISOString() }));
+    const answer = await releaseHoldLiftAt(portsOver(m.store, rows, { auto: async () => answered(autoAt(C)) }), B);
+    expect(answer).toMatchObject({ ok: false, reason: 'head-not-held' });
+    const detail = answer.ok ? '' : answer.detail;
+    for (const head of [A, C, D]) expect(detail).toContain(head.slice(0, 12));
+    expect(m.writes).toEqual([]);
+  });
+
+  it('refuses unaskable where fleetd\'s record cannot be read and no read source names the head', async () => {
+    const m = memory(null);
+    const answer = await releaseHoldLiftAt(portsOver(m.store, [row4019(A)], { auto: async () => failed() }), C);
+    expect(answer).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(m.writes).toEqual([]);
+    expect(await releaseHoldLiftAt(portsOver(m.store, [row4019(A)], { auto: async () => failed() }), A)).toMatchObject({ ok: true, head: A });
+  });
+
+  it('refuses unaskable where the index cannot be read and the record names a hold', () => {
+    expect(releaseLiftTarget({ sha: A, rows: 'unread', defaultBranchName: 'main', person: hold({ head: A }), auto: null, now: T, boundMs: WAIT }))
+      .toMatchObject({ kind: 'unaskable' });
+    expect(releaseLiftTarget({ sha: A, rows: 'unread', defaultBranchName: 'main', person: null, auto: null, now: T, boundMs: WAIT }))
+      .toMatchObject({ kind: 'unaskable', unread: ['row'] });
+  });
+
+  it('refuses index-behind for the hold and the lift where origin\'s tip is the caller\'s head and the row names another, and writes nothing', async () => {
+    const m = memory(null);
+    const asked: string[] = [];
+    const ports = portsOver(m.store, [row4019(D)], {
+      remoteSha: async (branch) => { asked.push(branch); return answered({ sha: C }); },
+    });
+    const held = await releaseHoldAt(ports, C);
+    expect(held).toMatchObject({ ok: false, reason: 'index-behind' });
+    expect(held.ok ? '' : held.detail).toContain(D.slice(0, 12));
+    expect(held.ok ? '' : held.detail).toContain(C.slice(0, 12));
+    expect(await releaseHoldLiftAt(ports, C)).toMatchObject({ ok: false, reason: 'index-behind' });
+    expect(asked).toEqual(['changeset-release/main', 'changeset-release/main']);
+    expect(m.writes).toEqual([]);
+  });
+
+  it('keeps head-moved and head-not-held where origin\'s tip is unread or another head, and reads no tip on a match', async () => {
+    const m = memory(null);
+    for (const remoteSha of [async () => ({ ok: false, why: 'unaskable' }) as const, async () => answered('unknown' as const), async () => answered({ sha: B })]) {
+      const ports = portsOver(m.store, [row4019(D)], { remoteSha });
+      expect(await releaseHoldAt(ports, C)).toMatchObject({ ok: false, reason: 'head-moved' });
+      expect(await releaseHoldLiftAt(ports, C)).toMatchObject({ ok: false, reason: 'head-not-held' });
+    }
+    expect(m.writes).toEqual([]);
+    const asked: string[] = [];
+    const matching = portsOver(m.store, [row4019(D)], { remoteSha: async (b) => { asked.push(b); return answered({ sha: C }); } });
+    expect(await releaseHoldLiftAt(matching, D)).toMatchObject({ ok: true, head: D });
+    expect(asked).toEqual([]);
   });
 });
 

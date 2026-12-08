@@ -172,9 +172,14 @@ describe('the passkey routes', () => {
 
   describe('POST /api/release-approve lifts the hold the click took', () => {
     const holdFile = () => path.join(root, 'release-hold-person.json');
-    const holdPorts = (): ReleaseHoldPorts => ({
+    // The lift reads the person hold only while it holds, which needs PR 7's OPEN release row.
+    const holdPorts = (rowHead = SHA): ReleaseHoldPorts => ({
       caller: 'person', who: 'jwloka', store: releaseHoldPersonAt(holdFile()),
-      rows: async () => answered([]), defaultBranchName: async () => answered('main'), checksWaitMs: 3_600_000, now: () => now,
+      rows: async () => answered([{
+        number: 7, head: 'changeset-release/main', base: 'main', state: 'OPEN', draft: false,
+        checks: 'green', review: '', url: 'u', headSha: rowHead, checksSha: rowHead, ciChecks: 'green',
+      }]),
+      defaultBranchName: async () => answered('main'), checksWaitMs: 3_600_000, now: () => now,
     });
     const held = (head = SHA) => writeFileSync(holdFile(), JSON.stringify({ v: 1, pr: 7, act: 'hold', head, at: '2026-12-01T10:00:00.000Z', by: 'jwloka', boundMs: 120_000 }));
     const act = () => JSON.parse(readFileSync(holdFile(), 'utf8')).act as string;
@@ -227,7 +232,7 @@ describe('the passkey routes', () => {
       await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: false, assertion: signed(challenge) }), response().res, opts, { ...deps, approve, holdPorts: holdPorts() });
       expect(act()).toBe('hold');
       held(OTHER_SHA);
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), response().res, opts, { ...deps, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), response().res, opts, { ...deps, holdPorts: holdPorts('c'.repeat(40)) });
       expect(act()).toBe('hold');
     });
 

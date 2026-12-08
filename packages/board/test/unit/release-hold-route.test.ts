@@ -17,7 +17,7 @@ const releaseRow: PrIndexRow = {
   checks: 'green', review: '', url: 'u', headSha: HEAD, checksSha: HEAD, ciChecks: 'green',
 };
 
-const memoryPorts = () => {
+const memoryPorts = (rows: readonly PrIndexRow[] = [releaseRow]) => {
   const writes: ReleaseHoldPersonRecord[] = [];
   let held: ReleaseHoldPersonRecord | null = null;
   const ports: ReleaseHoldPorts = {
@@ -27,7 +27,7 @@ const memoryPorts = () => {
       read: async () => answered(held),
       write: async (record) => { held = record; writes.push(record); return answered(undefined); },
     },
-    rows: async () => answered([releaseRow]),
+    rows: async () => answered(rows),
     defaultBranchName: async () => answered('main'),
     checksWaitMs: 3_600_000,
     now: () => AT,
@@ -91,8 +91,8 @@ describe('POST /api/release-hold', () => {
 
 describe('POST /api/release-hold-lift', () => {
   it('lifts a hold on its head, and refuses 409 where nothing holds', async () => {
+    expect((await post(handleReleaseHoldLift, { sha: HEAD }, memoryPorts([]).ports)).body).toMatchObject({ ok: false, reason: 'nothing-held' });
     const { ports, writes } = memoryPorts();
-    expect((await post(handleReleaseHoldLift, { sha: HEAD }, ports)).body).toMatchObject({ ok: false, reason: 'nothing-held' });
     await post(handleReleaseHold, { sha: HEAD }, ports);
     const lifted = await post(handleReleaseHoldLift, { sha: HEAD }, ports);
     expect(lifted.status).toBe(200);
