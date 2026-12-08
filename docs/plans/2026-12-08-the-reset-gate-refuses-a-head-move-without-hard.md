@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2632
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
 - **Rounds:** 1
 - **Started:** 2026-12-08, Jan Wloka, `bug/the-reset-gate-refuses-a-head-move-without-hard`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
