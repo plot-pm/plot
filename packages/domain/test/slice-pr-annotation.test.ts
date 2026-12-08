@@ -119,6 +119,11 @@ describe('annotateSlicePr', () => {
       });
     });
 
+    it('refuses a heading whose (Branch: …) group is not closed, and writes nothing', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });
+    });
+
     it('refuses a heading that already carries a PR', () => {
       const content = ['## Slices', '', '### Stub (Branch: bug/x, PR: #9)'].join('\n');
       expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'already-annotated' });

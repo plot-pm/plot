@@ -48,10 +48,9 @@ const PR_ANNOTATION = /→\s*([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]+/;
 const HEADING_PR = /\bPR:/;
 const HEADING = /^#{3,}\s/;
 
-/** The index of the `)` that closes a heading line's `(Branch: …)` group, or `null` without one. */
+/** The index of the `)` that closes a heading claim's `(Branch: …)` group, or `null` where the group is not closed. */
 const groupClose = (line: string): number | null => {
-  const open = line.indexOf('(Branch:');
-  const close = open < 0 ? -1 : line.indexOf(')', open);
+  const close = line.indexOf(')', line.indexOf('(Branch:'));
   return close < 0 ? null : close;
 };
 
