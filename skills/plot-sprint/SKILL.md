@@ -269,7 +269,7 @@ Item format: `- [ ] [slug] description` (plan reference) or `- [ ] description` 
 | `- [ ] [#123](url) description` | an item naming **no plan** | its checkbox alone |
 | `- [ ] description` | an item naming **no plan** | its checkbox alone |
 
-An item that names no plan is still a commitment: an unticked one is `open`, which the release gate counts as unfinished. **Link a plan where there is one** — an issue link is read as text, so the sprint's progress cannot follow the work.
+An item that names no plan is still a commitment: an unticked one is `open`, which the release gate counts as unfinished. An unticked Must item that names no plan also holds the sprint open at the release finish: `plot-ask.mjs release-finish` books the Delivered plans and leaves the sprint open until the item is ticked or the sprint is closed with `/plot-sprint close`. **Link a plan where there is one** — an issue link is read as text, so the sprint's progress cannot follow the work.
 
 #### Item Annotations
 
