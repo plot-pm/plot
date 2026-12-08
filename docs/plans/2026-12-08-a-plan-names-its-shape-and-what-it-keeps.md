@@ -14,6 +14,7 @@
 - **Impl:** own branches
 - **Rounds:** 2
 - **Approved:** 2026-12-08, jwloka, plan-PR #4041 merged
+- **Started:** 2026-12-08, Jan Wloka, `feature/a-plan-names-its-shape-skill`
 
 ## Changelog
 
