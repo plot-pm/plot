@@ -31,6 +31,8 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 <!-- add items here -->
 
 ### Could Have
+- [ ] [jira-issue-list-reads-closed-as-issue-view-does] Jira issue-list reads closed as issue-view does (#2524) <!-- pr: #4009, branch: bug/jira-issue-list-reads-closed-as-issue-view-does -->
+- [ ] [an-absent-spawn-contract-blames-no-spawner] An absent spawn contract blames no spawner (#2746) <!-- pr: #4009, branch: bug/an-absent-spawn-contract-blames-no-spawner -->
 
 <!-- add items here -->
 
