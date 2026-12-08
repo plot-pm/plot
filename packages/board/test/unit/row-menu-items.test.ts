@@ -350,8 +350,8 @@ describe('a Fleet agent row', () => {
     expect(find(rowMenuOf({ ...broken, branch: '' }), 'restart')).toMatchObject({ enabled: false, reason: 'the agent holds no branch' });
   });
 
-  it('lists the six agent items on any other agent with a branch', () => {
-    expect(actions(rowMenuOf(working))).toEqual(['worker-log', 'open', 'continue', 'restart', 'open-plan', 'reveal-branch']);
+  it('lists the eight agent items on any other agent with a branch', () => {
+    expect(actions(rowMenuOf(working))).toEqual(['worker-log', 'open', 'continue', 'restart', 'amend', 'edit-hold', 'open-plan', 'reveal-branch']);
     expect(itemsOf(rowMenuOf(working)).every((i) => i.confirm === null)).toBe(true);
   });
 
@@ -368,6 +368,15 @@ describe('a Fleet agent row', () => {
     expect(find(rowMenuOf({ ...working, state: 'ended', mergedPr: 77 }), 'restart')).toMatchObject({ enabled: false, reason: 'the branch merged as PR #77' });
     expect(find(rowMenuOf({ ...working, state: 'ended', restartWith: undefined }), 'restart'))
       .toMatchObject({ enabled: false, reason: 'this board has not said whether it can restart a worker' });
+  });
+
+  it('lists Amend and Hold for edit with the reasons the domain gives, and disabled where no amend facts were read', () => {
+    expect(find(rowMenuOf(working), 'amend')).toMatchObject({ enabled: false, reason: 'this board has not read the amend facts' });
+    expect(find(rowMenuOf(working), 'edit-hold')).toMatchObject({ label: 'Hold for edit', enabled: false, reason: 'this board has not read the amend facts' });
+    const read = { ...working, amendReason: 'worker running', editHold: { label: 'Lift edit hold', reason: null } };
+    expect(find(rowMenuOf(read), 'amend')).toMatchObject({ enabled: false, reason: 'worker running' });
+    expect(find(rowMenuOf(read), 'edit-hold')).toMatchObject({ label: 'Lift edit hold', enabled: true, reason: null });
+    expect(find(rowMenuOf({ ...read, amendReason: null }), 'amend')).toMatchObject({ enabled: true, reason: null });
   });
 
   it('lists Open, Open plan and Reveal branch disabled with their reasons', () => {
