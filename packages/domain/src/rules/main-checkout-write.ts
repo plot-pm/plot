@@ -502,22 +502,35 @@ const writeDirsWhere = (
   return dirs;
 };
 
-/** The `git reset` modes that update the working tree with the index, or leave both as they were. */
-const TREE_CONSISTENT_RESET_FLAGS: ReadonlySet<string> = new Set(['--hard', '--soft', '--keep', '--merge']);
+/** The `git reset` modes that update the working tree with the index and `HEAD`. */
+const TREE_CONSISTENT_RESET_FLAGS: ReadonlySet<string> = new Set(['--hard', '--keep', '--merge']);
 
 /**
- * Whether `git reset` arguments leave the index out of step with the working
- * tree. Mixed is git's default, so the test is the absence of a tree-consistent
- * flag: `--hard`, `--soft`, `--keep` and `--merge` are consistent; `--mixed`,
- * `-q`, a commit alone and `-- <path>` are not.
+ * Whether `git reset` arguments move `HEAD`: they hold no `--` and a word that
+ * is not an option. A `--` makes every later word a path, and a reset with
+ * paths resets index entries from the commit before the `--` (`HEAD` where it
+ * names none) and moves no `HEAD`. An operand without `--` reads as a commit,
+ * as git reads it when a revision of that name exists, and a quoted word reads
+ * as an operand. A reset with no operand moves no `HEAD`.
+ */
+const movesHead = (args: readonly string[]): boolean =>
+  !args.includes('--') && args.some((word) => !word.startsWith('-'));
+
+/**
+ * Whether `git reset` arguments leave the working tree out of step with `HEAD`:
+ * the reset moves `HEAD` ({@link movesHead}) and names none of `--hard`,
+ * `--keep` and `--merge`. `--mixed`, `--soft` and git's default mode with a
+ * commit operand strand the tree; `git reset`, `git reset -q`,
+ * `git reset --soft` and `git reset [<commit>] -- <path>` do not.
  */
 const stranding = (sub: string, args: readonly string[]): boolean =>
-  sub === 'reset' && !args.some((word) => TREE_CONSISTENT_RESET_FLAGS.has(word));
+  sub === 'reset' && movesHead(args) && !args.some((word) => TREE_CONSISTENT_RESET_FLAGS.has(word));
 
 /**
- * The directory of each `git reset` in a command that moves the index without
- * the working tree (a mixed reset, including `git reset -- <path>`). Reads the
- * command the way {@link gitWriteDirs} does.
+ * The directory of each `git reset` in a command that moves `HEAD` without
+ * `--hard`, `--keep` or `--merge`, `--soft` included. A reset with no operand,
+ * or with paths after `--`, moves no `HEAD` and is left out. Reads the command the
+ * way {@link gitWriteDirs} does.
  *
  * @param command - the command line.
  * @returns one entry per such call: `null` for the working directory, else the
@@ -526,7 +539,8 @@ const stranding = (sub: string, args: readonly string[]): boolean =>
 export const treeStrandingResetDirs = (command: string): readonly (string | null)[] => writeDirsWhere(command, stranding);
 
 /**
- * Whether a command line runs a mixed `git reset`. See {@link treeStrandingResetDirs}.
+ * Whether a command line runs a `git reset` that moves `HEAD` without
+ * `--hard`, `--keep` or `--merge`. See {@link treeStrandingResetDirs}.
  *
  * @param command - the command line.
  * @returns whether any simple command is such a call.
@@ -540,7 +554,8 @@ export const strandsTree = (command: string): boolean => treeStrandingResetDirs(
  * there; it does not let it leave the working tree behind `HEAD`.
  *
  * @param env - the environment of the gate's process.
- * @returns whether a mixed reset in the main checkout is refused.
+ * @returns whether a `git reset` in the main checkout that moves `HEAD`
+ *   without `--hard`, `--keep` or `--merge` is refused.
  */
 export const gatesStrandingReset = (env: Readonly<Record<string, string | undefined>>): boolean => env.PLOT_UNATTENDED === '1';
 
@@ -576,7 +591,7 @@ export const gitPushCalls = (command: string): readonly (readonly string[])[] =>
 
 /**
  * The desk-worktree instruction every main-checkout refusal gives, and the
- * mixed-reset paragraph both arms of {@link mainCheckoutGateOf} can trigger.
+ * paragraph on a `git reset` that moves `HEAD` both arms of {@link mainCheckoutGateOf} can trigger.
  *
  * @param scriptDir - the absolute directory holding the plot scripts, so the
  *   refusal names the desk helper by path.
@@ -590,9 +605,10 @@ const commonRefusalLines = (scriptDir: string): readonly string[] => [
   `  Resolve the desk worktree first: . "${scriptDir}/plot-desk-root.sh"; plot_desk_root`,
   '  then run this command with that path as the working directory (or `git -C <desk> ...`).',
   '',
-  '  A mixed `git reset` (no --hard/--soft) moves HEAD and leaves the working tree behind it, so a later',
-  '  `git add -A` commits the reverse of the commits it skipped. Allowed: `git reset --hard <ref>` on files',
-  '  you own, or a re-cut in a disposable worktree.',
+  '  A `git reset` that moves HEAD without --hard, --keep or --merge, `--soft` included, leaves the working',
+  '  tree behind HEAD, so a later commit records the reverse of the commits it skipped. Allowed:',
+  '  `git reset -- <path>` to unstage a file, `git reset --hard <ref>` on files you own, or a re-cut in a',
+  '  disposable worktree.',
 ];
 
 /** A {@link SpawnContractReading} that proves a skew: see {@link provenSkew}. */
@@ -666,7 +682,7 @@ export const mainCheckoutWriteRefusal = (scriptDir: string, reading: SpawnContra
 };
 
 /**
- * The refusal text for a mixed `git reset` ({@link strandsTree}) an
+ * The refusal text for a `git reset` that moves `HEAD` ({@link strandsTree}) an
  * unattended agent ran against the main checkout — the arm {@link
  * gatesStrandingReset} fires regardless of {@link MAIN_CHECKOUT_WRITER_ENV},
  * so a marked writer must never read a sentence about a missing marker when

@@ -511,9 +511,10 @@ describe('mainCheckoutWriteRefusal', () => {
 describe('strandingResetRefusal', () => {
   const text = strandingResetRefusal('/repo/skills/plot/scripts');
 
-  it('names the desk-root helper and the mixed-reset paragraph', () => {
+  it('names the desk-root helper and the HEAD-moving reset paragraph', () => {
     expect(text).toContain('/repo/skills/plot/scripts/plot-desk-root.sh');
-    expect(text).toContain('mixed');
+    expect(text).toContain('moves HEAD without --hard, --keep or --merge, `--soft` included');
+    expect(text).toContain('git reset -- <path>');
   });
 
   it('carries no spawner-marker sentence', () => {
@@ -528,15 +529,21 @@ describe('strandingResetRefusal', () => {
 
 describe('treeStrandingResetDirs', () => {
   it.each([
-    'git reset',
     'git reset origin/main',
-    'git reset -q',
     'git reset --mixed HEAD~1',
-    'git reset -- file.txt',
-    'git reset origin/main -- file.txt',
+    'git reset file.txt',
+    'git reset --soft HEAD~1',
+    'git reset --soft origin/main',
+    'git reset -q --soft origin/main',
+    "git reset 'origin/main'",
   ])('reads %s as stranding', (command) => expect(strandsTree(command)).toBe(true));
 
-  it.each(['git reset --hard', 'git reset --hard origin/main', 'git reset --soft HEAD~1', 'git reset --keep HEAD~1', 'git reset --merge'])(
+  it.each(['git reset', 'git reset -q', 'git reset --soft', 'git reset -- file.txt', 'git reset origin/main -- file.txt'])(
+    'reads %s as moving no HEAD',
+    (command) => expect(strandsTree(command)).toBe(false),
+  );
+
+  it.each(['git reset --hard', 'git reset --hard origin/main', 'git reset --keep HEAD~1', 'git reset --merge', 'git reset --merge HEAD~1'])(
     'reads %s as tree-consistent',
     (command) => expect(strandsTree(command)).toBe(false),
   );
@@ -547,9 +554,9 @@ describe('treeStrandingResetDirs', () => {
   });
 
   it('places the call by -C and cd', () => {
-    expect(treeStrandingResetDirs('git -C /abs/main reset')).toEqual(['/abs/main']);
-    expect(treeStrandingResetDirs('cd /abs/main && git reset')).toEqual(['/abs/main']);
-    expect(treeStrandingResetDirs('cd "$desk" && git reset')).toEqual([]);
+    expect(treeStrandingResetDirs('git -C /abs/main reset HEAD~1')).toEqual(['/abs/main']);
+    expect(treeStrandingResetDirs('cd /abs/main && git reset HEAD~1')).toEqual(['/abs/main']);
+    expect(treeStrandingResetDirs('cd "$desk" && git reset HEAD~1')).toEqual([]);
   });
 });
 

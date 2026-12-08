@@ -307,11 +307,12 @@ write and commit the brief there, push, then remove the worktree and the
 throwaway branch) — the same shape `plot-dispatch.sh`'s
 `write_started_record` already uses to book a `Started:` record, and the
 same shape `plot-brief-book.mjs` above runs on every call rather than only
-on a retry. **Never** recover with a bare `git reset`: a mixed reset (the
-default, with neither `--hard` nor `--soft`) moves `HEAD` without moving
-the working tree, so a later `git add -A` in that checkout would commit
-the reversal of every commit the reset skipped past. The main-checkout
-gate refuses that reset outright; the point here is to never need the
+on a retry. **Never** recover with a `git reset` that moves `HEAD`
+without `--hard`, `--keep` or `--merge`, `--soft` included: it leaves the
+working tree behind `HEAD`, so a later commit in that checkout records the
+reversal of every commit the reset skipped past. The main-checkout gate
+refuses that reset outright, and allows `git reset -- <path>` to unstage
+a file; the point here is to never need the
 refusal, by recovering a way that was always going to work.
 
 **The brief is interpretation, not extraction.** A summary of the plan is
