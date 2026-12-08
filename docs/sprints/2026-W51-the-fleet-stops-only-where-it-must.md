@@ -34,7 +34,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-review-of-an-empty-change-writes-failure] A review of an empty change writes failure (#1833) <!-- pr: #4010, branch: bug/a-review-of-an-empty-change-writes-failure -->
 - [ ] [a-heading-slice-records-its-pr] A heading slice records its PR (#2624) <!-- pr: #4010, branch: bug/a-heading-slice-records-its-pr -->
 - [x] [handoffs] Handoffs: the board shows whose turn a slice is <!-- pr: #4021, branch: feature/handoffs-nobody -->
-- [ ] [a-release-hold-lift-names-the-head-it-ends] A release-hold lift names the head it ends (#4020) <!-- pr: #4039, branch: bug/a-release-hold-lift-names-the-head-it-ends -->
+- [x] [a-release-hold-lift-names-the-head-it-ends] A release-hold lift names the head it ends (#4020) <!-- pr: #4039, branch: bug/a-release-hold-lift-names-the-head-it-ends -->
 - [ ] [a-merge-into-the-base-re-asks-open-mergeability] A merge into the base re-asks open mergeability (#4033) <!-- pr: #4039, branch: bug/a-conflicting-merge-refuses-by-name -->
 
 <!-- add items here -->
