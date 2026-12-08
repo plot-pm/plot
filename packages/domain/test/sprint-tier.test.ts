@@ -47,6 +47,11 @@ describe('tierOfRow', () => {
     expect(tierOfRow('', ['s1'], new Map([['s1', { title: 'S', members: [{ slug: '', tier: 'must' }] }]]))).toBeNull();
   });
 
+  it('reads no tier from a selected slug the sprints do not hold', () => {
+    expect(tierOfRow('alpha', ['missing'], sprints)).toBeNull();
+    expect(tierOfRow('alpha', ['missing', 's1'], sprints)).toBe('Sprint One · Must');
+  });
+
   it('answers null for a member the board did not find', () => {
     const lost = new Map<string, TierSprint>([['s', { title: 'S', members: [{ slug: 'p', tier: 'must', known: false }] }]]);
     expect(tierOfRow('p', ['s'], lost)).toBeNull();
