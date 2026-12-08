@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:**
@@ -13,6 +13,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
+- **Approved:** 2026-12-08, jwloka, plan-PR #4046 merged
 
 ## Changelog
 
