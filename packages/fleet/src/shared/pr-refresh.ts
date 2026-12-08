@@ -11,7 +11,12 @@ import {
   heldSlots,
   judgedReviewState,
   loweredConcurrency,
+  keptMergeable,
+  mergeabilityAskNumbers,
+  mergeabilityOwedOf,
   needsReviewJudgment,
+  nextMergeabilityOwed,
+  withOwedMergeable,
   pendingOpenPrNumbers,
   pendingReaskNumbers,
   PR_PENDING_REASK_LIMIT,
@@ -26,6 +31,7 @@ import {
   waitExhausted,
   type LimitBasis,
   type LimitReading,
+  type MergeabilityAnswer,
   type PrAnswerKind,
   type PrIndex,
   type PrIndexRow,
@@ -80,6 +86,8 @@ export interface PrState {
   prPendingReaskStreak: Map<number, number>;
   /** Epoch ms of each PR's last re-ask by number. */
   prReaskAt: Map<number, number>;
+  /** Mergeability re-asks each open PR is still owed after a merge into its base, by number. */
+  prMergeabilityOwed: Map<number, number>;
   /** Whether the ceiling was observed or predicted. */
   prLimitBasis: LimitBasis;
   /** The account the cap is keyed by, or null. */
@@ -118,6 +126,7 @@ export const freshPrState = (): PrState => ({
   prFullReadFailedAt: null,
   prPendingReaskStreak: new Map(),
   prReaskAt: new Map(),
+  prMergeabilityOwed: new Map(),
   prLimitBasis: 'unknown',
   prAccount: null,
   prNextAt: 0,
@@ -1620,7 +1629,17 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       const askable = pendingReaskNumbers(
         pending, entry.prPendingReaskStreak, entry.prReaskAt, startedAt,
       );
-      if (askable.length > 0) {
+      // A MERGE INTO A BASE MOVES NO OPEN PR'S `updatedAt` and can change its
+      // mergeability (#4033), so the open rows into a base this pass saw merged
+      // into are owed `MERGEABILITY_REASK_PASSES` re-asks. They ride the same
+      // listing, outside `pendingReaskNumbers`' schedule: the pass count bounds them.
+      const known = new Map((stored?.rows ?? []).map((row) => [row.number, row] as const));
+      for (const row of rows) known.set(row.number, row);
+      const knownRows = Array.from(known.values());
+      const moved = mergeabilityOwedOf(stored, rows);
+      const owed = mergeabilityAskNumbers(entry.prMergeabilityOwed, moved, knownRows);
+      let owedAnswers: Map<number, MergeabilityAnswer> | null = null;
+      if (askable.length > 0 || owed.size > 0) {
         try {
           for (const n of askable) entry.prReaskAt.set(n, startedAt);
           // THE LOOKUPS GO TO THE ASKED ROWS: every other open row ranks as
@@ -1636,12 +1655,24 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
           // `pending` rows as they were; the delta-merge's "keep what it did
           // not see" rule carries them forward unchanged.
           if (reasked.answer === 'answered') {
+            owedAnswers = new Map();
             const stillPending = new Set(askable);
             for (const listed of reasked.rows) {
               const pr = { ...listed } as unknown as PrRecord;
+              if (typeof pr.mergeable !== 'string' || !pr.mergeable) pr.mergeable = 'unknown';
+              if (owed.has(pr.number)) {
+                owedAnswers.set(pr.number, { state: pr.state, mergeable: pr.mergeable });
+                // AN OWED ROW TAKES ONLY THE LISTING'S `mergeable`, and an
+                // `unknown` answer keeps the stored word.
+                const held = known.get(pr.number);
+                if (stillPending.has(pr.number)) {
+                  pr.mergeable = keptMergeable(held?.mergeable, pr.mergeable);
+                } else if (held !== undefined && held.state === 'OPEN') {
+                  rows.push(withOwedMergeable(held, pr.mergeable));
+                }
+              }
               if (!stillPending.has(pr.number)) continue;
               if (typeof pr.url !== 'string') pr.url = '';
-              if (typeof pr.mergeable !== 'string' || !pr.mergeable) pr.mergeable = 'unknown';
               if (!Array.isArray(pr.failing_checks)) pr.failing_checks = [];
               if (typeof pr.author !== 'string') pr.author = '';
               withCarriedChecks(pr, storedByNumber.get(pr.number));
@@ -1683,6 +1714,10 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
           // and stops here.
         }
       }
+      // EVERY OWED COUNT DROPS BY ONE PER PASS, a failed listing included.
+      entry.prMergeabilityOwed = nextMergeabilityOwed(
+        entry.prMergeabilityOwed, moved, knownRows, owedAnswers,
+      );
     }
     // CONTENT-BASED TRIGGER: an all-unknown PR map is the shape a quota failure
     // takes when gh returns successfully. The host answered, but every PR came
