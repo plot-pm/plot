@@ -786,6 +786,8 @@ export interface CacheEntry {
   prPendingReaskStreak: Map<number, number>;
   /** Epoch ms of each PR's last re-ask by number. */
   prReaskAt: Map<number, number>;
+  /** Mergeability re-asks each open PR is still owed after a merge into its base, by number. */
+  prMergeabilityOwed: Map<number, number>;
   /** How the limit reading was come by — `actual`, `predicted`, or `unknown`. */
   prLimitBasis: LimitBasis;
   /**
@@ -3931,7 +3933,7 @@ export function freshCacheEntry(): CacheEntry {
     // and a restart re-derives liveness from git rather than trusting a set.
     prs: null, prsByNumber: null, prsByHead: null, runs: new Map(), prReader: 'this board', prAt: null, prAnsweredAt: null, prError: null, appliedBridgeAt: null, prSpendPerHour: null,
     prResetAt: null, prConcurrency: PR_CONCURRENCY_START,
-    prLimit: null, prFullReadFailedAt: null, prPendingReaskStreak: new Map(), prReaskAt: new Map(),
+    prLimit: null, prFullReadFailedAt: null, prPendingReaskStreak: new Map(), prReaskAt: new Map(), prMergeabilityOwed: new Map(),
     prLimitBasis: 'unknown',
     prAccount: null, prSlotsHeld: null,
     // 0, so the first fetch happens immediately rather than a minute in.
