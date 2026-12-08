@@ -27,6 +27,8 @@ import {
   type DeliverySwitches,
   type ItemRowFacts,
 } from '../src/rules/delivery-row-form.js';
+import { releaseScopeSprintOf } from '../src/rules/release-scope.js';
+import { releaseUnbooked } from '../src/rules/release-unbooked.js';
 
 const work = (group: 'at-a-gate' | 'being-built' | 'queued', agents: string[] = [], kind: ItemPlacement['kind'] = 'slice'): ItemPlacement =>
   ({ id: 'slice:a', kind, section: 'work-items', group, reason: null, agents });
@@ -716,6 +718,26 @@ describe('the unbooked release row', () => {
       version: 'v2.36.0',
       enabled: false,
       reason: 'sprint 2026-w46 held open by unfinished Must: m1, m2; close it with /plot-sprint close',
+    });
+  });
+
+  it('disables the button with the held-sprint reason naming an unticked Must item where no plan is owed and only the item holds', () => {
+    const goal = 'A second person runs the Bitbucket run sheet';
+    const file = ['# Sprint: w50', '', '## Status', '- **State:** Active', '- **Release:** 2.36.0', '', '### Must Have', '- [x] [done] the plan', `- [ ] ${goal}`].join('\n');
+    const unbooked = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [releaseScopeSprintOf('docs/sprints/2026-W50-w50.md', file)],
+      plans: [{ slug: 'done', file: 'docs/plans/2026-11-01-done.md', phase: 'released', releasedRecord: '2026-11-23, v2.36.0' }],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    if (unbooked === 'none' || unbooked === 'unaskable') throw new Error(`expected an owed release, got ${unbooked}`);
+    expect(unbooked.plans).toEqual([]);
+    expect(bookReleasedAction(unbooked)).toEqual({
+      label: 'Book as Released',
+      version: 'v2.36.0',
+      enabled: false,
+      reason: `sprint w50 held open by unfinished Must: [${goal}]; close it with /plot-sprint close`,
     });
   });
 
