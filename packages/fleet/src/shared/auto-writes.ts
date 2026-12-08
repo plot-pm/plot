@@ -2,7 +2,7 @@ import { runAutoProgressPass } from './auto-progress.js';
 import { dispatchPhase, type FleetReading, type HeldSlice } from '@plot-pm/domain';
 import { mergerAppHeld } from '@plot-pm/domain/adapters';
 
-import { type ConversationHolds, runAutoMergePass } from './auto-merge.js';
+import { type ConversationHolds, type NotOpenHolds, runAutoMergePass } from './auto-merge.js';
 import { runAutoFixerPass } from './auto-fixer.js';
 import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.js';
 import { runAutoTicketPass } from './auto-ticket.js';
@@ -36,6 +36,8 @@ import { deskCleanliness, readAgentRegistryWithInfo } from './registry.js';
  * @param warn - receives a one-line reason when the pass throws.
  * @param queueHeld - the slices the queue's last tick held, or `null` before a tick has run.
  * @param stopped - true once the daemon has a stop request; dispatch, the fixer pass and the review pass then start no agent, while delivery, verification and design finish their bookkeeping.
+ * @param conversationHolds - the merge pass's conversation holds, kept by the caller for the daemon's life.
+ * @param notOpenHolds - the merge pass's `pr-not-open` holds, kept by the caller for the daemon's life.
  * @returns the function to hand to {@link fleetScan} as `after`.
  */
 export const fleetAutoWrites = (
@@ -44,6 +46,7 @@ export const fleetAutoWrites = (
   queueHeld: () => readonly HeldSlice[] | null = () => null,
   stopped: () => boolean = () => false,
   conversationHolds: ConversationHolds = new Map(),
+  notOpenHolds: NotOpenHolds = new Map(),
 ): ((pulse: FleetReading) => Promise<void>) => {
   // IN MEMORY, FOR THE DAEMON'S LIFE: a restart loses it, the brief either
   // landed or did not, and the next pass asks again.
@@ -126,7 +129,7 @@ export const fleetAutoWrites = (
       );
       // ONE MERGE PER PASS, after delivery has read the merges already landed.
       // Under `--once` the scan clock does not run, so this never does either.
-      await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds);
+      await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds, notOpenHolds);
       // VERIFICATION GOES LAST: it takes an agent slot only when the queue
       // held no slice on `no-free-agent`, and dispatch has just had its turn.
       await runAutoVerifyPass(opts, pulse, {

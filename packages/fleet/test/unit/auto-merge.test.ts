@@ -4,7 +4,7 @@ import type { MergePorts } from '@plot-pm/domain/workflows/merge';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { runLogFixture } from '@plot-pm/domain/adapters';
-import { type ConversationHolds, mergeTick, type MergeRefusals } from '../../src/shared/auto-merge.js';
+import { type ConversationHolds, mergeTick, type MergeRefusals, type NotOpenHolds } from '../../src/shared/auto-merge.js';
 
 const TIP = 'c'.repeat(40);
 const NOW = Date.parse('2026-10-30T12:00:00Z');
@@ -557,5 +557,82 @@ describe('mergeTick under a person hold of the release', () => {
     const { ports, calls } = portsFor('answered');
     await tick([row(3, { base: 'main' })], { ...held, release: { rows: [RELEASE], record: { ...HOLD, act: 'lift' } } }, ports);
     expect(calls).toEqual([['pr-merge', '3', '--match-head', head(3)]]);
+  });
+});
+
+describe('mergeTick — a PR the host reports not open', () => {
+  const T0 = '2026-10-30T10:30:00Z';
+  const stamp = (n: number, updatedAt: string, over: Partial<PrIndexRow> = {}) => row(n, { updatedAt, ...over });
+  const opts = () => ({ repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog: runLogFixture() });
+  /** Ports whose host answers `state` for the PRs in `closed`, and counts every `prState` call. */
+  const answering = (closed: readonly number[], over: Record<string, unknown> = {}) => {
+    const { ports, calls } = portsFor('answered');
+    const asked: number[] = [];
+    const host = ports.host as unknown as { prState: (n: number) => Promise<{ ok: true; value: Record<string, unknown> }> };
+    const inner = host.prState;
+    host.prState = async (n: number) => {
+      asked.push(n);
+      const answer = await inner(n);
+      return { ok: true, value: { ...answer.value, ...(closed.includes(n) ? { state: 'CLOSED' } : {}), ...over } };
+    };
+    return { ports, calls, asked };
+  };
+  const pass = (rows: PrIndexRow[], ports: MergePorts, notOpen: NotOpenHolds, o?: ReturnType<typeof opts>) =>
+    mergeTick(rows, readings({}), ports, new Map(), '/nowhere', () => false, o, undefined, undefined, undefined, notOpen);
+
+  it('asks the host once per head and logs one failed: pr-not-open line', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    const o = opts();
+    for (let i = 0; i < 3; i += 1) await pass([stamp(3, T0)], ports, notOpen, o);
+    expect(asked).toEqual([3]);
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: T0 });
+    expect(o.runLog.lines.map((l) => l.outcome)).toEqual(['failed: pr-not-open']);
+  });
+
+  it('asks again once the row’s updatedAt is newer', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([stamp(3, T0)], ports, notOpen);
+    await pass([stamp(3, '2026-10-30T11:00:00Z')], ports, notOpen);
+    expect(asked).toEqual([3, 3]);
+  });
+
+  it('asks again once the head moves', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([stamp(3, T0)], ports, notOpen);
+    const moved = stamp(3, T0, { headSha: head(9), checksSha: head(9), plotReviewSha: head(9), plotReviewCheckedSha: head(9) });
+    await pass([moved], ports, notOpen);
+    expect(asked).toEqual([3, 3]);
+  });
+
+  it('keeps the hold for a row with no updatedAt', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([row(3)], ports, notOpen);
+    await pass([row(3)], ports, notOpen);
+    expect(asked).toEqual([3]);
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: '' });
+  });
+
+  it('merges the next PR while the lower one is held', async () => {
+    const { ports, calls } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([stamp(3, T0), stamp(5, T0)], ports, notOpen);
+    expect(calls).toEqual([]);
+    const second = await pass([stamp(3, T0), stamp(5, T0)], ports, notOpen);
+    expect(calls).toEqual([['pr-merge', '5', '--match-head', head(5)]]);
+    expect(second.merged).toMatchObject({ pr: 5, result: { merged: true } });
+  });
+
+  it('sets no hold on a head-moved refusal', async () => {
+    const { ports, asked } = answering([], { headSha: head(9) });
+    const notOpen: NotOpenHolds = new Map();
+    const first = await pass([stamp(3, T0)], ports, notOpen);
+    expect(first.merged).toMatchObject({ result: { merged: false, reason: 'head-moved' } });
+    await pass([stamp(3, T0)], ports, notOpen);
+    expect(asked).toEqual([3, 3]);
+    expect(notOpen.size).toBe(0);
   });
 });

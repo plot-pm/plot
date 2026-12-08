@@ -38,6 +38,7 @@ import type { ReleaseHoldRecord } from '@plot-pm/domain/entities/release-hold';
 import type { ReleaseHoldPersonRecord } from '@plot-pm/domain/entities/release-hold-person';
 import type { ReleaseHoldStore } from '@plot-pm/domain/ports/release-hold';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
+import { type NotOpenHold, notOpenHolds } from '@plot-pm/domain/rules/merge-not-open';
 import { baseBranchRed } from '@plot-pm/domain/rules/default-branch';
 import { shippedPathsOf } from '@plot-pm/domain/rules/bundle-commit';
 import { DEFAULT_RELEASE_DIR, syncPathSet } from '@plot-pm/domain/rules/state-sync';
@@ -80,6 +81,13 @@ export interface ConversationHold {
  * A PR is skipped while its head and `updatedAt` are unchanged against the hold.
  */
 export type ConversationHolds = Map<number, ConversationHold>;
+
+/**
+ * The PRs refused `pr-not-open`, for the daemon's life. A PR is skipped while
+ * its head and `updatedAt` are unchanged against the hold, and while either
+ * time does not parse.
+ */
+export type NotOpenHolds = Map<number, NotOpenHold>;
 
 /** Whether a hold still covers a row: same head commit, and the row's `updatedAt` is not newer than the hold. */
 const holds = (hold: ConversationHold | undefined, head: string, row: PrIndexRow): boolean => {
@@ -230,7 +238,9 @@ const baseRepairReadings = async (
  * Calls `mergeAt` for that one PR only; the rest wait for the next pass. The
  * controller refuses what the tick cannot see (`head-moved`, red checks, a
  * moved tip), and a refusal is not retried here. A `host-refused` outcome is
- * recorded in `refused`, and that PR at that head is not tried again.
+ * recorded in `refused`, and that PR at that head is not tried again. A
+ * `pr-not-open` outcome is recorded in `notOpen` with the row's `updatedAt`,
+ * and that PR is not tried again until its head or its `updatedAt` moves.
  *
  * @param rows - the open rows.
  * @param readings - the readings that do not depend on the row.
@@ -240,6 +250,11 @@ const baseRepairReadings = async (
  *   `human-comment-unread`; the caller keeps it across passes. A held PR is
  *   skipped, and the next candidate asked in the same pass, until its head
  *   differs or its row's `updatedAt` is newer than the hold. Absent, nothing is skipped.
+ * @param notOpen - the PRs refused `pr-not-open`; the caller keeps it across
+ *   passes. A held PR is skipped, and the next candidate asked in the same
+ *   pass, until its head differs or its row's `updatedAt` is newer than the
+ *   hold. A row with no `updatedAt`, or an unparseable one, stays held.
+ *   Absent, nothing is skipped and nothing is recorded.
  * @param pidAlive - whether a review run's pid is alive.
  * @param opts - where the fleet acts; `undefined` logs nothing (unit tests that pass no `ActOptions`).
  * @param logged - the merge-hold keys already recorded, for the daemon's life.
@@ -264,6 +279,7 @@ export const mergeTick = async (
   logged: Set<string> = new Set(),
   recheck?: () => MergerAppReading,
   conversationHolds?: ConversationHolds,
+  notOpen?: NotOpenHolds,
 ): Promise<MergeTickResult> => {
   const repairMerge = readings.repairMerge ?? (await repairReading(rows, readings.defaultBranch, ports));
   const live = liveReviewRuns(repoRoot, pidAlive, readings.now, REVIEW_BOUND_MS);
@@ -303,6 +319,7 @@ export const mergeTick = async (
     if (step.step !== 'merge') return { pr, step };
     if (refused.get(pr) === step.head) return { pr, step: { step: 'none', why: 'host-refused' } as SlicePrStep };
     if (holds(conversationHolds?.get(pr), step.head, row)) return { pr, step: { step: 'none', why: 'human-comment' } as SlicePrStep };
+    if (notOpenHolds(notOpen?.get(pr), { headSha: step.head, updatedAt: row.updatedAt })) return { pr, step: { step: 'none', why: 'pr-not-open' } as SlicePrStep };
     return { pr, step };
   });
   const pick = nextMerge(candidates);
@@ -314,6 +331,10 @@ export const mergeTick = async (
   }
   const result = await mergeAt(ports, pick.pr, pick.head);
   if (!result.merged && result.reason === 'host-refused') refused.set(pick.pr, pick.head);
+  if (!result.merged && result.reason === 'pr-not-open') {
+    const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;
+    notOpen?.set(pick.pr, { head: pick.head, at: row?.updatedAt ?? '' });
+  }
   if (!result.merged && (result.reason === 'human-comment-open' || result.reason === 'human-comment-unread')) {
     const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;
     conversationHolds?.set(pick.pr, { head: pick.head, at: laterOf(result.conversationAt, row?.updatedAt), reason: result.reason });
@@ -423,6 +444,7 @@ export const releaseHoldPass = async (
  * @param opts - where the fleet acts.
  * @param refused - the host-refused pairs, kept by the caller for the daemon's life.
  * @param conversationHolds - the conversation holds, kept by the caller for the daemon's life.
+ * @param notOpen - the `pr-not-open` holds, kept by the caller for the daemon's life.
  * @param now - epoch milliseconds.
  * @param alive - whether a pid is alive.
  * @param logged - the merge-hold keys already recorded, for the daemon's life.
@@ -440,6 +462,7 @@ export const runAutoMergePass = async (
   logged: Set<string> = new Set(),
   mergerApp: MergerAppReader = mergerAppHeld(),
   conversationHolds?: ConversationHolds,
+  notOpen?: NotOpenHolds,
 ): Promise<MergeTickResult | null> => {
   const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
   // The conversation read is in-process only: the host this process composed
@@ -561,5 +584,6 @@ export const runAutoMergePass = async (
     logged,
     () => mergerApp.fresh(context),
     conversationHolds,
+    notOpen,
   );
 };

@@ -166,7 +166,7 @@ import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
 import { fleetAutoWrites } from '../../shared/auto-writes.js';
-import type { ConversationHolds } from '../../shared/auto-merge.js';
+import type { ConversationHolds, NotOpenHolds } from '../../shared/auto-merge.js';
 import { verifyingCount } from '../../shared/auto-verify.js';
 import { specRunningCount } from '../../shared/auto-design.js';
 import { boundSecondsOf, boundSecondsOfKey, pidAlive } from '../../shared/fleet-run.js';
@@ -3721,6 +3721,8 @@ export const run = async (
   });
   // SHARED BY THE MERGE PASS (WRITER) AND THE PR PASS (READER), for the daemon's life.
   const conversationHolds: ConversationHolds = new Map();
+  // THE MERGE PASS'S pr-not-open HOLDS, for the daemon's life.
+  const notOpenHolds: NotOpenHolds = new Map();
   const planReadPorts: NamedForeignPrsPorts = {
     // HELD CONFIG ANSWERS: the pass reads its keys from the cache, not from a `plot-config.sh` start.
     scripts: scriptsConfigCached(scripts, repoRoot),
@@ -4010,6 +4012,7 @@ export const run = async (
             () => queueHolds.held,
             stop,
             conversationHolds,
+            notOpenHolds,
           ),
         ))),
         prs: passed('pr-reader', prsBeat({ readPrs: raisingPrs(seams.readPrs ?? readPrs), readDefaultBranch }, slot, retryBind)),
