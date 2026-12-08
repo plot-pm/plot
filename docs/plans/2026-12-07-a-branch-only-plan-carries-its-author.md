@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3987
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-07, jwloka, plan-PR #3988 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-branch-only-plan-carries-its-author`
 - **Delivered:** 2026-12-07
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 

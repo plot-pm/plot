@@ -1,1 +1,0 @@
-../2026-W50-plot-proves-axsy-unattended.md

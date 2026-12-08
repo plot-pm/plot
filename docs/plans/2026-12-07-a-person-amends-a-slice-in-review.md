@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3978
@@ -17,6 +17,7 @@
 - **Started:** 2026-12-07, Jan Wloka, `bug/amend-hands-a-slice-in-review-an-instruction`
 - **Started:** 2026-12-08, Jan Wloka, `bug/the-board-amends-a-slice-in-review`
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 

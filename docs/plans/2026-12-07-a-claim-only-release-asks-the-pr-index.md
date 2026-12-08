@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3909
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-only-release-asks-the-pr-index-v2`
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-release-pins-what-it-deletes`
 - **Delivered:** 2026-12-07
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 

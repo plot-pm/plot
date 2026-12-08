@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #2741
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-killed-booking-frees-its-branch`
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-killed-booking-frees-its-branch-v2`
 - **Delivered:** 2026-12-07
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 
