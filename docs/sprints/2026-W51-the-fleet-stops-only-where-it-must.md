@@ -29,7 +29,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 
 ### Should Have
 - [ ] [a-claim-release-prints-only-a-pin-it-wrote] A claim release prints only a pin it wrote (#4008) <!-- pr: #4010, branch: bug/a-claim-release-prints-only-a-pin-it-wrote -->
-- [ ] [the-brief-push-gate-reads-each-push-where-it-runs] The brief-push gate reads each push where it runs (#2647) <!-- pr: #4010, branch: bug/the-brief-push-gate-reads-each-push-where-it-runs -->
+- [x] [the-brief-push-gate-reads-each-push-where-it-runs] The brief-push gate reads each push where it runs (#2647) <!-- pr: #4010, branch: bug/the-brief-push-gate-reads-each-push-where-it-runs -->
 - [ ] [the-reset-gate-refuses-a-head-move-without-hard] The reset gate refuses a HEAD move without --hard (#2632) <!-- pr: #4010, branch: bug/the-reset-gate-refuses-a-head-move-without-hard -->
 - [x] [a-review-of-an-empty-change-writes-failure] A review of an empty change writes failure (#1833) <!-- pr: #4010, branch: bug/a-review-of-an-empty-change-writes-failure -->
 - [ ] [a-heading-slice-records-its-pr] A heading slice records its PR (#2624) <!-- pr: #4010, branch: bug/a-heading-slice-records-its-pr -->
