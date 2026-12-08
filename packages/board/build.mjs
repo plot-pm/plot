@@ -596,6 +596,27 @@ await esbuild.build({
 fs.copyFileSync(panelArtifact, shippedPanel);
 fs.chmodSync(shippedPanel, 0o755);
 
+// Reads of one plan's text, for the shape tally and the panel's lens. The plan
+// arrives on stdin; the entry spawns nothing and opens nothing, so it imports
+// the narrow `@plot-pm/domain/rules/plan-shape` path and never the package root.
+const planChecksArtifact = path.join(here, 'dist/plot-plan-checks.mjs');
+const shippedPlanChecks = path.join(here, '../../skills/plot/scripts/board/plot-plan-checks.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/plan-checks.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: planChecksArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(planChecksArtifact, shippedPlanChecks);
+fs.chmodSync(shippedPlanChecks, 0o755);
+
 // A finished plan's issue status, for plot-deliver.sh and /plot-release.
 //
 // Its own artifact: plot-transition.mjs spawns nothing, and this spawns
