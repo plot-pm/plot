@@ -36,6 +36,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [handoffs] Handoffs: the board shows whose turn a slice is <!-- pr: #4021, branch: feature/handoffs-nobody -->
 - [x] [a-release-hold-lift-names-the-head-it-ends] A release-hold lift names the head it ends (#4020) <!-- pr: #4039, branch: bug/a-release-hold-lift-names-the-head-it-ends -->
 - [ ] [a-merge-into-the-base-re-asks-open-mergeability] A merge into the base re-asks open mergeability (#4033) <!-- pr: #4039, branch: bug/a-conflicting-merge-refuses-by-name -->
+- [ ] [a-plan-only-pr-skips-the-code-suites] A plan-only PR skips the code suites (#4048) <!-- pr: #4049, branch: bug/a-plan-only-pr-skips-the-code-suites -->
 
 <!-- add items here -->
 
@@ -80,5 +81,6 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - 2026-12-08: Added [a-sprint-ticket-joins-its-sprint] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
 - 2026-12-08: Added [the-shape-gates-hold-approval] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
 - 2026-12-08: Added [a-cycle-plan-is-questioned-before-it-joins] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
+- 2026-12-08: Added [a-plan-only-pr-skips-the-code-suites] to Should — plan PRs re-run the corpus on every push (#4048); approved by jwloka 2026-12-08
 
 <!-- Session log, decisions, links -->
