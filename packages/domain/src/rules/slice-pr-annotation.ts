@@ -12,6 +12,10 @@
  *   names the branch: ` → #<number>` or ` → owner/repo#<number>` goes at the
  *   end of the line.
  *
+ * A heading claim and one bullet directly under it that name the same branch
+ * are one slice claim, and the PR goes into the heading. Two heading claims,
+ * two bullets, or a bullet under another heading refuse `branch-claimed-twice`.
+ *
  * A plan's `Started:` line also carries the branch in backticks, so the match
  * reads these two shapes only and never the first line that contains the name.
  * A slice that already carries a PR — in its heading, or on its bullet — is
@@ -20,7 +24,7 @@
  * @concept slice-pr-annotation
  */
 
-import { HEADING_CLAIM, sectionLines } from './cross-repo-reference.js';
+import { HEADING_CLAIM, sectionLines, type SectionLine } from './cross-repo-reference.js';
 
 /** Why {@link annotateSlicePr} could not record the PR number. */
 export type SlicePrAnnotationRefusal =
@@ -53,7 +57,8 @@ const groupClose = (line: string): number | null => {
 
 /**
  * Records PR `pr` on the slice that claims `branch`, inside a slice section and
- * outside code fences. A heading claim gets `, PR: #{pr}` inside its
+ * outside code fences. A heading claim, alone or with one bullet directly under
+ * it that names the same branch, gets `, PR: #{pr}` inside its
  * `(Branch: …)` group; otherwise the bulleted line gets ` → #{pr}`, or
  * ` → {repo}#{pr}` where `repo` names another repository.
  *
@@ -72,9 +77,13 @@ export const annotateSlicePr = (content: string, branch: string, pr: string, rep
   const bullet = new RegExp(`^\\s*-\\s*\`${branch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``);
   const headings = section.filter(({ line }) => HEADING_CLAIM.exec(line)?.[1] === branch);
   const bullets = section.filter(({ line }) => bullet.test(line));
+  const headingOf = (at: number): SectionLine | undefined => section.filter(({ index, line }) => index < at && HEADING.test(line)).at(-1);
   const hits = [...headings, ...bullets].sort((a, b) => a.index - b.index);
   if (hits.length === 0) return { outcome: 'refused', reason: 'branch-unaddressed' };
-  if (hits.length > 1) return { outcome: 'refused', reason: 'branch-claimed-twice', lines: hits.map(({ index }) => index + 1) };
+  const underHeading = headings.length === 1 && bullets.length === 1 && headingOf(bullets[0]!.index)?.index === headings[0]!.index;
+  if (hits.length > 1 && !underHeading) {
+    return { outcome: 'refused', reason: 'branch-claimed-twice', lines: hits.map(({ index }) => index + 1) };
+  }
   const out = [...lines];
 
   if (headings.length === 1) {
@@ -82,6 +91,7 @@ export const annotateSlicePr = (content: string, branch: string, pr: string, rep
     const close = groupClose(line);
     if (close === null) return { outcome: 'refused', reason: 'branch-unaddressed' };
     if (HEADING_PR.test(line)) return { outcome: 'refused', reason: 'already-annotated' };
+    if (underHeading && PR_ANNOTATION.test(lines[bullets[0]!.index])) return { outcome: 'refused', reason: 'already-annotated' };
     if (repo !== '') return { outcome: 'refused', reason: 'heading-takes-no-repo' };
     out[index] = `${line.slice(0, close).replace(/\s*$/, '')}, PR: #${pr}${line.slice(close)}`;
     return { outcome: 'annotated', content: out.join('\n') };
@@ -89,7 +99,7 @@ export const annotateSlicePr = (content: string, branch: string, pr: string, rep
 
   const hit = bullets[0]!.index;
   if (PR_ANNOTATION.test(lines[hit])) return { outcome: 'refused', reason: 'already-annotated' };
-  const heading = section.filter(({ index, line }) => index < hit && HEADING.test(line)).at(-1);
+  const heading = headingOf(hit);
   if (heading !== undefined && HEADING_PR.test(heading.line)) return { outcome: 'refused', reason: 'already-annotated' };
   out[hit] = out[hit].replace(/\s*$/, '') + ` → ${repo}#${pr}`;
   return { outcome: 'annotated', content: out.join('\n') };
