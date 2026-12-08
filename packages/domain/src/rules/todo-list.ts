@@ -26,6 +26,7 @@ const REASON_ORDER: readonly YouReason[] = [
   'spike-approval',
   'merge-conflict',
   'fleet-stuck',
+  'no-actor',
   'agent-died',
   'blocked-marker',
   'person-comment',

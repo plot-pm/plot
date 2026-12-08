@@ -26,6 +26,7 @@ import {
   youStatusText,
   type DeliverySwitches,
   type ItemRowFacts,
+  noActorDo,
 } from '../src/rules/delivery-row-form.js';
 import { releaseScopeSprintOf } from '../src/rules/release-scope.js';
 import { releaseUnbooked } from '../src/rules/release-unbooked.js';
@@ -524,7 +525,7 @@ describe('the remaining branches', () => {
 describe('the You row', () => {
   const all: readonly YouReason[] = [
     'draft-plan', 'plan-approval', 'spike-approval', 'release-approval', 'test-delivered-plan', 'review-pr',
-    'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'pr-held', 'agent-died', 'loose',
+    'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'pr-held', 'agent-died', 'no-actor', 'loose',
   ];
   const kindOf = (r: YouReason): ItemPlacement['kind'] =>
     r === 'loose' ? 'branch' : ['draft-plan', 'plan-approval', 'spike-approval', 'test-delivered-plan'].includes(r) ? 'plan' : 'slice';
@@ -550,6 +551,7 @@ describe('the You row', () => {
       'person-comment': ['Answer', 'red', 'the merge waits'],
       'pr-held': ['Lift', 'red', 'the merge waits'],
       'agent-died': ['Restart', 'red', 'the slice stopped'],
+      'no-actor': ['Take over', 'red', 'no fleet actor moves the PR'],
       loose: ['Release or delete', 'grey', null],
       unbooked: ['Book as Released', 'red', 'the plans stay Delivered'],
     };
@@ -563,10 +565,30 @@ describe('the You row', () => {
   it('links the verb of every reason to the row menu, never to an action', () => {
     for (const r of all) {
       const cells = youRowCells(you(r, 'blocks-delivery', [], kindOf(r)), { ...facts, slices: 2 })!;
-      const verb = r === 'merge-conflict' ? 'fixer not read' : REASON_DO[r].verb;
+      const verb = r === 'merge-conflict' ? 'fixer not read' : r === 'no-actor' ? noActorDo(facts.nobody).verb : REASON_DO[r].verb;
       expect(cells.verb, r).toEqual({ value: verb, links: [{ to: 'menu', id: 'slice:a' }] });
       expect(cells.menu!.links, r).toEqual([{ to: 'menu', id: 'slice:a' }]);
     }
+  });
+
+  it.each([
+    ['ci-red-attempts-spent', 'Fix CI', 'the fixer spent its CI attempts'],
+    ['conflict-attempts-spent', 'Resolve', 'the fixer spent its conflict attempts'],
+    ['role-files-failed', 'Repair the fixer', 'fixer refused: role-files-failed'],
+    ['role-command-refused', 'Repair the fixer', 'fixer refused: role-command-refused'],
+  ])('words a no-actor row whose cause is %s as %s with its consequence', (cause, verb, consequence) => {
+    expect(noActorDo(cause)).toEqual({ verb, consequence });
+    const row = you('no-actor', 'blocks-delivery', [], 'slice');
+    const cells = youRowCells(row, { ...facts, nobody: cause, ageMinutes: 24 })!;
+    expect(cells.verb).toEqual({ value: verb, links: [{ to: 'menu', id: 'slice:a' }] });
+    expect(cells.consequence!.value).toBe(`${consequence} · 24m`);
+    expect(REASON_DO['no-actor'].consequence({ nobody: cause })).toBe(consequence);
+    expect(itemRowCells(row, { ...facts, nobody: cause })!.do).toEqual({ value: `${verb} ›`, links: [{ to: 'action', action: 'no-actor', id: 'slice:a' }] });
+    expect(itemRowCells(row, { ...facts, nobody: cause })!.status!.value).toContain('no actor');
+  });
+
+  it('words a no-actor row with no cause read as Take over', () => {
+    expect(noActorDo(undefined)).toEqual({ verb: 'Take over', consequence: 'no fleet actor moves the PR' });
   });
 
   it('words a merge conflict by what the fleet does, never as a Resolve link', () => {
