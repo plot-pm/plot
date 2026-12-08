@@ -813,6 +813,7 @@ export const mergeAt = async (
   if (landed.answer !== 'answered') {
     return { merged: false, reason: 'host-refused', detail: landed.said };
   }
+  /* v8 ignore next -- merge() writes pr-merge only for a PR prState read as OPEN, so lookedPr is never null here */
   const branch = lookedPr === null ? '' : lookedPr.head;
   return { merged: true, pr, sha, branch, defaultBranchRead: outcome.detail.defaultBranchRead, unpinned: !pinned };
 };
