@@ -40,6 +40,9 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 ### Could Have
 - [x] [jira-issue-list-reads-closed-as-issue-view-does] Jira issue-list reads closed as issue-view does (#2524) <!-- pr: #4009, branch: bug/jira-issue-list-reads-closed-as-issue-view-does -->
 - [ ] [an-absent-spawn-contract-blames-no-spawner] An absent spawn contract blames no spawner (#2746) <!-- pr: #4009, branch: bug/an-absent-spawn-contract-blames-no-spawner -->
+- [ ] [a-held-pr-blocks-delivery-in-every-phase] A held PR blocks delivery in every phase (#4022) <!-- pr: #4024, branch: bug/a-held-pr-blocks-delivery-in-every-phase -->
+- [ ] [the-board-shows-a-review-while-it-runs] The board shows a review while it runs (#4023) <!-- pr: #4024, branch: bug/review-locks-read-as-reviewer-runs -->
+- [ ] [the-sprint-filter-groups-by-tier] The sprint filter groups by tier <!-- pr: #4024, branch: feature/the-delivery-tab-shows-tiers -->
 
 <!-- add items here -->
 
@@ -60,5 +63,8 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 
 - 2026-12-08: Created from the triage of 2026-12-08; plans join as they are approved
 - 2026-12-08: Added [handoffs] to Should — Max's amended handoffs plan: run-log repairs and the nobody hold; approved by jwloka 2026-12-08
+- 2026-12-08: Added [a-held-pr-blocks-delivery-in-every-phase] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
+- 2026-12-08: Added [the-board-shows-a-review-while-it-runs] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
+- 2026-12-08: Added [the-sprint-filter-groups-by-tier] to Could — board Could item from the operator's request of 2026-12-08; approved by jwloka
 
 <!-- Session log, decisions, links -->
