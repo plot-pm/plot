@@ -84,8 +84,8 @@ export type ConversationHolds = Map<number, ConversationHold>;
 
 /**
  * The PRs refused `pr-not-open`, for the daemon's life. A PR is skipped while
- * its head and `updatedAt` are unchanged against the hold, and while either
- * time does not parse.
+ * its head and `updatedAt` are unchanged against the hold, or either time does
+ * not parse, and for at most `OPEN_SWEEP_MS` after the refusal.
  */
 export type NotOpenHolds = Map<number, NotOpenHold>;
 
@@ -239,8 +239,9 @@ const baseRepairReadings = async (
  * controller refuses what the tick cannot see (`head-moved`, red checks, a
  * moved tip), and a refusal is not retried here. A `host-refused` outcome is
  * recorded in `refused`, and that PR at that head is not tried again. A
- * `pr-not-open` outcome is recorded in `notOpen` with the row's `updatedAt`,
- * and that PR is not tried again until its head or its `updatedAt` moves.
+ * `pr-not-open` outcome is recorded in `notOpen` with the row's `updatedAt`
+ * and the pass's time, and that PR is not tried again until its head or its
+ * `updatedAt` moves, or `OPEN_SWEEP_MS` (1 h) has passed.
  *
  * @param rows - the open rows.
  * @param readings - the readings that do not depend on the row.
@@ -252,8 +253,9 @@ const baseRepairReadings = async (
  *   differs or its row's `updatedAt` is newer than the hold. Absent, nothing is skipped.
  * @param notOpen - the PRs refused `pr-not-open`; the caller keeps it across
  *   passes. A held PR is skipped, and the next candidate asked in the same
- *   pass, until its head differs or its row's `updatedAt` is newer than the
- *   hold. A row with no `updatedAt`, or an unparseable one, stays held.
+ *   pass, until its head differs, its row's `updatedAt` is newer than the
+ *   hold, or `OPEN_SWEEP_MS` has passed since the refusal. A row with no
+ *   `updatedAt`, or an unparseable one, stays held until that bound.
  *   Absent, nothing is skipped and nothing is recorded.
  * @param pidAlive - whether a review run's pid is alive.
  * @param opts - where the fleet acts; `undefined` logs nothing (unit tests that pass no `ActOptions`).
@@ -319,7 +321,7 @@ export const mergeTick = async (
     if (step.step !== 'merge') return { pr, step };
     if (refused.get(pr) === step.head) return { pr, step: { step: 'none', why: 'host-refused' } as SlicePrStep };
     if (holds(conversationHolds?.get(pr), step.head, row)) return { pr, step: { step: 'none', why: 'human-comment' } as SlicePrStep };
-    if (notOpenHolds(notOpen?.get(pr), { headSha: step.head, updatedAt: row.updatedAt })) return { pr, step: { step: 'none', why: 'pr-not-open' } as SlicePrStep };
+    if (notOpenHolds(notOpen?.get(pr), { headSha: step.head, updatedAt: row.updatedAt }, readings.now)) return { pr, step: { step: 'none', why: 'pr-not-open' } as SlicePrStep };
     return { pr, step };
   });
   const pick = nextMerge(candidates);
@@ -333,7 +335,7 @@ export const mergeTick = async (
   if (!result.merged && result.reason === 'host-refused') refused.set(pick.pr, pick.head);
   if (!result.merged && result.reason === 'pr-not-open') {
     const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;
-    notOpen?.set(pick.pr, { head: pick.head, at: row?.updatedAt ?? '' });
+    notOpen?.set(pick.pr, { head: pick.head, at: row?.updatedAt ?? '', since: readings.now });
   }
   if (!result.merged && (result.reason === 'human-comment-open' || result.reason === 'human-comment-unread')) {
     const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;

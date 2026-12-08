@@ -4,6 +4,7 @@ import type { MergePorts } from '@plot-pm/domain/workflows/merge';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { runLogFixture } from '@plot-pm/domain/adapters';
+import { OPEN_SWEEP_MS } from '@plot-pm/domain/rules/open-sweep';
 import { type ConversationHolds, mergeTick, type MergeRefusals, type NotOpenHolds } from '../../src/shared/auto-merge.js';
 
 const TIP = 'c'.repeat(40);
@@ -586,7 +587,7 @@ describe('mergeTick — a PR the host reports not open', () => {
     const o = opts();
     for (let i = 0; i < 3; i += 1) await pass([stamp(3, T0)], ports, notOpen, o);
     expect(asked).toEqual([3]);
-    expect(notOpen.get(3)).toEqual({ head: head(3), at: T0 });
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: T0, since: NOW });
     expect(o.runLog.lines.map((l) => l.outcome)).toEqual(['failed: pr-not-open']);
   });
 
@@ -607,13 +608,31 @@ describe('mergeTick — a PR the host reports not open', () => {
     expect(asked).toEqual([3, 3]);
   });
 
+  it('asks again once OPEN_SWEEP_MS has passed since the refusal, with the row unchanged', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map([[3, { head: head(3), at: T0, since: NOW - OPEN_SWEEP_MS + 1 }]]);
+    await pass([stamp(3, T0)], ports, notOpen);
+    expect(asked).toEqual([]);
+    notOpen.set(3, { head: head(3), at: T0, since: NOW - OPEN_SWEEP_MS });
+    await pass([stamp(3, T0)], ports, notOpen);
+    expect(asked).toEqual([3]);
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: T0, since: NOW });
+  });
+
+  it('asks again once OPEN_SWEEP_MS has passed for a row with no updatedAt', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map([[3, { head: head(3), at: '', since: NOW - OPEN_SWEEP_MS }]]);
+    await pass([row(3)], ports, notOpen);
+    expect(asked).toEqual([3]);
+  });
+
   it('keeps the hold for a row with no updatedAt', async () => {
     const { ports, asked } = answering([3]);
     const notOpen: NotOpenHolds = new Map();
     await pass([row(3)], ports, notOpen);
     await pass([row(3)], ports, notOpen);
     expect(asked).toEqual([3]);
-    expect(notOpen.get(3)).toEqual({ head: head(3), at: '' });
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: '', since: NOW });
   });
 
   it('merges the next PR while the lower one is held', async () => {
