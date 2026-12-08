@@ -6,8 +6,9 @@ import { deliveryMapping } from '../../src/app/lib/agent-rows/delivery-readings.
 import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.js';
 
 const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me; them = Them') };
-const sprint = (slug: string, owner: string, members: string[], release = '') => ({
-  slug, title: `Title ${slug}`, release, ownerHandle: owner, members: members.map((m) => ({ slug: m })),
+type Tier = 'must' | 'should' | 'could' | 'deferred';
+const sprint = (slug: string, owner: string, members: string[], release = '', tiers: Record<string, Tier> = {}) => ({
+  slug, title: `Title ${slug}`, release, ownerHandle: owner, members: members.map((m) => ({ slug: m, tier: tiers[m] ?? 'must' })),
 });
 const alpha = sprint('alpha', 'me', ['p1', 'p2']);
 const beta = sprint('beta', 'me', ['p2', 'p3']);
@@ -98,5 +99,71 @@ describe('the Release delivery section under the release scope', () => {
     const { v, label } = place(['theirs'], [theirs]);
     expect(label).toBe('Release delivery');
     expect(v.releaseBlocks[0]!.plans.map((p) => p.plan)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+  });
+});
+
+describe('the Work items tier groups and the row tier label under the sprint filter', () => {
+  const tiered = sprint('tiered', 'me', ['p1', 'p2', 'p3', 'p4'], '', { p1: 'must', p2: 'should', p3: 'could', p4: 'deferred' });
+  const other = sprint('other', 'me', ['p1'], '', { p1: 'should' });
+  const row = (over: Record<string, unknown>): AgentRow => ({
+    branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'not-started',
+    group: 'not-started', pr: null, question: null, blockedBy: null, assignee: '', author: '', approver: '', ...over,
+  }) as unknown as AgentRow;
+  const openSlice = (plan: string, name: string): Slice =>
+    ({ plan, name, branches: [`feature/${plan}-${name}`], verdict: 'eligible', section: 'building', complete: false, planSliceCount: 1 }) as unknown as Slice;
+  const tierSlices = [openSlice('p1', 'a'), mergedSlice('p1'), openSlice('p1', 'b'), openSlice('p2', 'a'), openSlice('p4', 'a')]
+    .map((s, i) => (i === 1 ? { ...s, name: 'm' } as Slice : s));
+  const tierRows = [
+    row({ branch: 'feature/p1-a', plan: 'p1', wave: 'a' }),
+    row({ branch: 'feature/p2-a', plan: 'p2', wave: 'a' }),
+    row({ branch: 'feature/p4-a', plan: 'p4', wave: 'a' }),
+    row({ branch: 'feature/p1-b', plan: 'p1', wave: 'b', question: 'Which one?', state: 'blocked', group: 'working' }),
+  ];
+  const tierPlace = (selected: string[]) => {
+    const active = [tiered, other];
+    const mapping = deliveryMapping({
+      rows: tierRows, slices: tierSlices, agents: [], drafts: [], reader, mode: 'all',
+      config: { autoReview: true, correctionBudget: 2 },
+    });
+    return placeMapping(mapping, tierSlices, active as never[], deliveryScope(selected, reader, active) as never);
+  };
+  const section = (v: ReturnType<typeof tierPlace>, key: string) => v.sections.find((s) => s.key === key)!;
+  const labels = (v: ReturnType<typeof tierPlace>) =>
+    v.sections.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => [i.label, i.tier?.text ?? null])));
+  const youGroups = (v: ReturnType<typeof tierPlace>) =>
+    section(v, 'you').groups.map((g) => [g.key, g.heading, g.items.map((i) => i.label)]);
+  // The You groups the stage view gave before tiers existed, which a selection must not change.
+  const YOU_BEFORE = [
+    ['blocks-delivery', 'Blocks delivery', ['p1 › b']],
+    ['input-to-the-fleet', 'Input to the fleet', []],
+    ['unblock', 'Unblock', []],
+  ];
+
+  it('groups Work items under Must, Should and No tier with one sprint selected, each heading its tierHeading text', () => {
+    const work = section(tierPlace(['tiered']), 'work-items');
+    expect(work.groups.map((g) => g.key)).toEqual(['must', 'should', 'no-tier']);
+    expect(work.groups.map((g) => g.heading)).toEqual(['Must · 1 of 3 merged', 'Should · 0 of 1 merged', 'No tier']);
+    expect(work.groups.map((g) => g.items.map((i) => i.label))).toEqual([['p1 › a'], ['p2 › a'], ['p4 › a']]);
+    expect(work.groups.map((g) => g.items.map((i) => i.tier?.text ?? null))).toEqual([['Must'], ['Should'], [null]]);
+  });
+
+  it('keeps the You groups by who acts, and their rows carry the label', () => {
+    const v = tierPlace(['tiered']);
+    expect(youGroups(v)).toEqual(YOU_BEFORE);
+    expect(youGroups(tierPlace([]))).toEqual(YOU_BEFORE);
+    expect(section(v, 'you').groups[0]!.items[0]!.tier).toEqual({ text: 'Must', emphasis: 'secondary' });
+  });
+
+  it('keeps the stage groups with two sprints selected, and a label names the sprint', () => {
+    const v = tierPlace(['tiered', 'other']);
+    expect(section(v, 'work-items').groups.map((g) => g.key)).toEqual(['at-a-gate', 'being-built', 'queued']);
+    expect(labels(v)).toContainEqual(['p1 › a', 'Title tiered · Must']);
+    expect(labels(v)).toContainEqual(['p2 › a', 'Title tiered · Should']);
+  });
+
+  it('gives no row a label and keeps the stage groups with no sprint selected', () => {
+    const v = tierPlace([]);
+    expect(section(v, 'work-items').groups.map((g) => g.key)).toEqual(['at-a-gate', 'being-built', 'queued']);
+    expect(labels(v).every(([, tier]) => tier === null)).toBe(true);
   });
 });
