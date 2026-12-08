@@ -46,6 +46,10 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [the-board-shows-a-review-while-it-runs] The board shows a review while it runs (#4023) <!-- pr: #4024, branch: bug/review-locks-read-as-reviewer-runs -->
 - [x] [the-sprint-filter-groups-by-tier] The sprint filter groups by tier <!-- pr: #4024, branch: feature/the-delivery-tab-shows-tiers -->
 - [ ] [a-plan-names-its-shape-and-what-it-keeps] A plan names its shape and what it keeps <!-- pr: #4041, branch: feature/a-plan-names-its-shape-blind -->
+- [ ] [a-finding-gets-a-route-inside-its-sprint] A finding gets a route inside its sprint <!-- pr: #4042, branch: feature/fixer-reroutes -->
+- [ ] [a-sprint-ticket-joins-its-sprint] A sprint ticket joins its sprint <!-- pr: #4046, branch: feature/admission-line-receipt -->
+- [ ] [the-shape-gates-hold-approval] The shape gates hold approval <!-- pr: #4043, branch: feature/a-shape-disagreement-takes-the-person-arm -->
+- [ ] [a-cycle-plan-is-questioned-before-it-joins] A cycle plan is questioned before it joins <!-- pr: #4047, branch: feature/a-ticket-plan-routes-to-a-person -->
 
 <!-- add items here -->
 
@@ -72,5 +76,9 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - 2026-12-08: Added [a-release-hold-lift-names-the-head-it-ends] to Should — stops that needed a person on 2026-12-08 (#4020, #4033); approved by jwloka
 - 2026-12-08: Added [a-merge-into-the-base-re-asks-open-mergeability] to Should — stops that needed a person on 2026-12-08 (#4020, #4033); approved by jwloka
 - 2026-12-08: Added [a-plan-names-its-shape-and-what-it-keeps] to Could — feature-shapes step 2 (story feature-shapes), panelled twice; approved by jwloka 2026-12-08
+- 2026-12-08: Added [a-finding-gets-a-route-inside-its-sprint] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
+- 2026-12-08: Added [a-sprint-ticket-joins-its-sprint] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
+- 2026-12-08: Added [the-shape-gates-hold-approval] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
+- 2026-12-08: Added [a-cycle-plan-is-questioned-before-it-joins] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
 
 <!-- Session log, decisions, links -->
