@@ -140,12 +140,23 @@ describe('the main-checkout gate, for an attended session', () => {
   });
 });
 
-describe('the main-checkout gate, for a mixed reset', () => {
+describe('the main-checkout gate, for a reset that moves HEAD', () => {
   beforeEach(() => {
     process.env.PLOT_UNATTENDED = '1';
   });
 
-  it.each(['git reset', 'git reset origin/main', 'git reset -- file.txt', 'git -C /nowhere/repo reset', 'cd /nowhere/repo && git reset'])(
+  it.each([
+    'git reset origin/main',
+    'git reset --soft HEAD~1',
+    'git reset HEAD~1 --',
+    'git reset --soft $(git merge-base HEAD origin/main)',
+    'git reset --soft HEAD~1 2>&1',
+    'git reset HEAD~1 2>/dev/null',
+    'git reset --mixed HEAD~1 > /dev/null',
+    'git reset file.txt',
+    'git -C /nowhere/repo reset HEAD~1',
+    'cd /nowhere/repo && git reset HEAD~1',
+  ])(
     'refuses %s in the main checkout even for a marked writer',
     async (command) => {
       process.env.PLOT_MAIN_CHECKOUT_WRITER = '1';
@@ -155,10 +166,17 @@ describe('the main-checkout gate, for a mixed reset', () => {
 
   it('allows a reset in a linked worktree', async () => {
     process.env.PLOT_MAIN_CHECKOUT_WRITER = '1';
-    expect((await ask(readings(DESK), 'git reset')).code).toBe(EXIT.allow);
+    expect((await ask(readings(DESK), 'git reset HEAD~1')).code).toBe(EXIT.allow);
   });
 
-  it.each(['git reset --hard origin/main', 'git reset --soft HEAD~1'])('allows %s for a marked writer', async (command) => {
+  it.each([
+    'git reset --hard origin/main',
+    'git reset',
+    'git reset -- file.txt',
+    'git reset HEAD file.txt',
+    'git -C /nowhere/repo reset',
+    'cd /nowhere/repo && git reset',
+  ])('allows %s for a marked writer', async (command) => {
     process.env.PLOT_MAIN_CHECKOUT_WRITER = '1';
     expect((await ask(readings(MAIN), command)).code).toBe(EXIT.allow);
   });
@@ -170,21 +188,22 @@ describe('the main-checkout gate, for a mixed reset', () => {
 
   it('leaves an attended session free', async () => {
     delete process.env.PLOT_UNATTENDED;
-    expect((await ask(readings(MAIN), 'git reset')).code).toBe(EXIT.allow);
+    expect((await ask(readings(MAIN), 'git reset HEAD~1')).code).toBe(EXIT.allow);
   });
 
   it('allows when the root cannot be read', async () => {
     process.env.PLOT_MAIN_CHECKOUT_WRITER = '1';
-    expect((await ask(readings(NO_ROOT), 'git reset')).code).toBe(EXIT.allow);
+    expect((await ask(readings(NO_ROOT), 'git reset HEAD~1')).code).toBe(EXIT.allow);
   });
 
-  it('refuses a marked writer with the mixed-reset text, carrying no marker or spawn-contract sentence', async () => {
+  it('refuses a marked writer with the HEAD-moving reset text, carrying no marker or spawn-contract sentence', async () => {
     process.env.PLOT_MAIN_CHECKOUT_WRITER = '1';
     delete process.env.PLOT_SPAWN_CONTRACT;
-    const answer = await ask(readings(MAIN), 'git reset');
+    const answer = await ask(readings(MAIN), 'git reset --soft HEAD~1');
     expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).toContain('mixed');
+    expect(answer.warned).toContain('moves HEAD without --hard, --keep or --merge');
     expect(answer.warned).not.toContain('PLOT_MAIN_CHECKOUT_WRITER');
     expect(answer.warned).not.toContain('stop and report');
+    expect(answer.warned).not.toContain('writes to its own');
   });
 });
