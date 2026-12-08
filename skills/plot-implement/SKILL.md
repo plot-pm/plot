@@ -459,7 +459,10 @@ Commit it where the plan lives (same branch in `same-branch` flow;
 default branch in direct flows — see `/plot-approve` step 4 for the
 exact push mechanics and the branch-protection fallback; the plan's
 branch otherwise). The `brief-push` gate refuses a `git push` of the
-branch the run briefs. The board derives **Ready** (approved, no
+branch the run briefs. Where the run names no brief branch, the gate
+refuses every push except one of the default branch, and refuses every
+push where the default branch does not read. Name the refspec: the gate
+refuses a bare `git push` in a directory the command does not name. The board derives **Ready** (approved, no
 `Started:`) vs **In progress** from exactly this record.
 
 **This commit follows step 4's fetch-first and rejected-push mechanics

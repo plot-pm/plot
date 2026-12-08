@@ -18,11 +18,12 @@ import {
   withoutQuotedHeredocs,
   type ControllerGateReadings,
 } from '@plot-pm/domain/rules/controller-gate';
-import { briefPushRefusal, gatesBriefPush, pushesBriefBranch } from '@plot-pm/domain/rules/brief-push';
+import { briefPushDirs, briefPushFinding, briefPushFindingRefusal, gatesBriefPush } from '@plot-pm/domain/rules/brief-push';
 import {
   commitDirs,
   gatesMainCheckout,
   gatesStrandingReset,
+  gitCallsAny,
   gitWriteDirs,
   mainCheckoutWriteRefusal,
   makesCommit,
@@ -931,9 +932,18 @@ export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
 
 const mainCheckoutGate = mainCheckoutGateOf({ where: gitWhere });
 
+/** The repository's default branch, `''` where git does not answer. */
+const gitDefaultBranch = async (cwd: string): Promise<string> => {
+  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
+  const { shellContext } = await import('@plot-pm/domain/adapters');
+  const read = await refsGit(shellContext(cwd)).defaultBranch();
+  return read.ok ? read.value : '';
+};
+
 /** What the brief-push gate reads from the world, so a test can replace it. */
 export interface BriefPushReadings {
   readonly currentBranch: (cwd: string, scriptDir: string) => Promise<string>;
+  readonly defaultBranch: (cwd: string) => Promise<string>;
 }
 
 /** The branch `cwd` is on, `''` where git does not answer or HEAD is detached. */
@@ -944,26 +954,39 @@ const gitCurrentBranch = async (cwd: string, scriptDir: string): Promise<string>
 };
 
 /**
- * `brief-push`: refuses a `git push` that writes the branch a `--brief-only`
- * implement run briefs (`PLOT_BRIEF_ONLY=1`, `PLOT_BRIEF_BRANCH`). A remote
- * branch is a claim, so the push holds the slice with no agent behind it.
+ * `brief-push`: refuses a `git push` a `--brief-only` implement run
+ * (`PLOT_BRIEF_ONLY=1`) must not make. A remote branch is a claim, so such a
+ * push holds the slice with no agent behind it.
  *
- * Outside a brief-only run, or with no brief branch named, it allows and reads
- * nothing. `ask` reads the current branch only where the push names no branch.
+ * With `PLOT_BRIEF_BRANCH` set, it refuses a push that writes that branch.
+ * With it unset, it reads the default branch and refuses a push that writes
+ * any other branch, and refuses every push where the default branch does not
+ * read. `ask` reads the checked-out branch of each directory a push call runs
+ * in (by `cd`, `pushd` or `-C`) where that call names no refspec or names
+ * `HEAD`, and refuses such a call whose directory the text does not give.
+ * Outside a brief-only run it allows and reads nothing. A thrown read allows
+ * where a brief branch is named.
  */
 export const briefPushGateOf = (readings: BriefPushReadings): Gate => ({
   name: 'brief-push',
-  wants: (command) => gatesBriefPush(process.env) && !!process.env.PLOT_BRIEF_BRANCH && /\bpush\b/.test(command),
+  wants: (command) => gatesBriefPush(process.env) && /\bpush\b/.test(command),
   ask: async (command) => {
-    const branch = process.env.PLOT_BRIEF_BRANCH ?? '';
+    const briefBranch = process.env.PLOT_BRIEF_BRANCH ?? '';
+    const calls = gitCallsAny(command, (sub) => sub === 'push');
+    if (calls.length === 0) return null;
+    const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const current = await readings.currentBranch(process.cwd(), scriptDir);
-    return pushesBriefBranch(command, branch, current) ? briefPushRefusal(branch) : null;
+    const defaultBranch = briefBranch === '' ? await readings.defaultBranch(cwd).catch(() => '') : '';
+    const dirs = briefPushDirs(calls);
+    const branches = await Promise.all(dirs.map((dir) => readings.currentBranch(dir === null ? cwd : resolve(cwd, dir), scriptDir)));
+    const byDir = new Map(dirs.map((dir, i) => [dir, branches[i]]));
+    const finding = briefPushFinding(calls, briefBranch, defaultBranch, (dir) => byDir.get(dir) ?? '');
+    return finding === null ? null : briefPushFindingRefusal(finding);
   },
   onError: 'allow',
 });
 
-const briefPushGate = briefPushGateOf({ currentBranch: gitCurrentBranch });
+const briefPushGate = briefPushGateOf({ currentBranch: gitCurrentBranch, defaultBranch: gitDefaultBranch });
 
 /** The backend `plot-host.sh` resolves, or `''` where it does not answer. */
 const hostBackend = async (cwd: string, scriptDir: string): Promise<string> => {
@@ -1202,14 +1225,6 @@ const nearestTreeRoot = (cwd: string): string => {
     if (parent === dir) return '';
     dir = parent;
   }
-};
-
-/** The repository's default branch, `''` where git does not answer. */
-const gitDefaultBranch = async (cwd: string): Promise<string> => {
-  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
-  const { shellContext } = await import('@plot-pm/domain/adapters');
-  const read = await refsGit(shellContext(cwd)).defaultBranch();
-  return read.ok ? read.value : '';
 };
 
 /**

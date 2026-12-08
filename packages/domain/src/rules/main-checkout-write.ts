@@ -378,6 +378,21 @@ export type GitCallEntry =
 export const gitCallsWhere = (
   command: string,
   accepts: (sub: string, args: readonly string[]) => boolean,
+): readonly GitCallEntry[] =>
+  gitCallsAny(command, (sub, args) => MUTATING_GIT_SUBCOMMANDS.has(sub) && !readsOnly(sub, args) && accepts(sub, args));
+
+/**
+ * One entry per git call `accepts` keeps, placed as {@link gitCallsWhere}
+ * places it, for any subcommand: a call need not mutate `HEAD`, the index or
+ * a local ref to be kept. `git push` writes only a remote ref, so the
+ * brief-push gate reads its calls here.
+ *
+ * @param command - the command line.
+ * @param accepts - the subcommand predicate.
+ */
+export const gitCallsAny = (
+  command: string,
+  accepts: (sub: string, args: readonly string[]) => boolean,
 ): readonly GitCallEntry[] => {
   const parts = withoutQuotes(withoutComments(withoutHeredocBodies(command))).split(SEPARATORS);
   const outer: (string | null | undefined)[] = [];
@@ -397,7 +412,7 @@ export const gitCallsWhere = (
     const runsOn = (next === '$(' || (next === '`' && !inBacktick)) && /\S$/.test(part);
     const words = `${part}${runsOn ? '$' : ''}`.trim().split(/\s+/).filter((word) => word !== '');
     const found = subAndArgsOf(words, here);
-    if (found !== undefined && MUTATING_GIT_SUBCOMMANDS.has(found.sub) && !readsOnly(found.sub, found.args) && accepts(found.sub, found.args)) {
+    if (found !== undefined && accepts(found.sub, found.args)) {
       entries.push(found.dir === undefined ? { placed: false, args: found.args } : { placed: true, dir: found.dir, args: found.args });
     }
     here = cdOf(words, here);

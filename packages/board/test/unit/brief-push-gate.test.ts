@@ -24,7 +24,7 @@ const git = (cwd: string, ...args: string[]): string => execFileSync('git', args
 
 /** Runs the command only where the gate allows it, as the hook does. */
 const gated = async (current: string, cwd: string, command: string): Promise<number> => {
-  const gate = briefPushGateOf({ currentBranch: async () => current });
+  const gate = briefPushGateOf({ currentBranch: async () => current, defaultBranch: async () => 'main' });
   const code = await runGates([gate], 'all', command, () => {});
   if (code === EXIT.allow) execFileSync('sh', ['-c', command], { cwd, stdio: 'ignore' });
   return code;
@@ -58,7 +58,49 @@ describe('the brief-push gate', () => {
   it('allows everything outside a brief-only run', async () => {
     delete process.env.PLOT_BRIEF_ONLY;
     process.env.PLOT_BRIEF_BRANCH = 'bug/the-slice';
-    const gate = briefPushGateOf({ currentBranch: async () => 'bug/the-slice' });
+    const gate = briefPushGateOf({ currentBranch: async () => 'bug/the-slice', defaultBranch: async () => 'main' });
     expect(await runGates([gate], 'all', 'git push -u origin bug/the-slice', () => {})).toBe(EXIT.allow);
+  });
+
+  /** The exit code for `command` with `currentBranch` answering per directory. */
+  const decide = async (command: string, branchOf: (cwd: string) => string, defaultBranch: () => Promise<string> = async () => 'main') => {
+    const gate = briefPushGateOf({ currentBranch: async (cwd) => branchOf(cwd), defaultBranch });
+    return runGates([gate], 'all', command, () => {});
+  };
+
+  it('refuses a push of another branch where no brief branch is named', async () => {
+    process.env.PLOT_BRIEF_ONLY = '1';
+    delete process.env.PLOT_BRIEF_BRANCH;
+    expect(await decide('git push -u origin bug/x', () => 'main')).toBe(EXIT.refuse);
+    expect(await decide('git push --all', () => 'main')).toBe(EXIT.refuse);
+    expect(await decide('git push --mirror origin', () => 'main')).toBe(EXIT.refuse);
+    expect(await decide('git push origin main', () => 'bug/x')).toBe(EXIT.allow);
+    expect(await decide('git push origin --delete bug/x', () => 'main')).toBe(EXIT.allow);
+  });
+
+  it('refuses every push where no brief branch is named and the default branch does not read', async () => {
+    process.env.PLOT_BRIEF_ONLY = '1';
+    delete process.env.PLOT_BRIEF_BRANCH;
+    expect(await decide('git push origin main', () => 'main', async () => '')).toBe(EXIT.refuse);
+    expect(
+      await decide('git push origin main', () => 'main', async () => {
+        throw new Error('no git');
+      }),
+    ).toBe(EXIT.refuse);
+  });
+
+  it('reads the branch of the directory a cd places the push in', async () => {
+    process.env.PLOT_BRIEF_ONLY = '1';
+    process.env.PLOT_BRIEF_BRANCH = 'bug/the-slice';
+    const branchOf = (cwd: string) => (cwd === '/wt' ? 'bug/the-slice' : 'main');
+    expect(await decide('cd /wt && git push', branchOf)).toBe(EXIT.refuse);
+    expect(await decide('git -C /wt push origin HEAD', branchOf)).toBe(EXIT.refuse);
+    expect(await decide('git push', branchOf)).toBe(EXIT.allow);
+  });
+
+  it('refuses a push of the checked-out branch in a directory the text does not give', async () => {
+    process.env.PLOT_BRIEF_ONLY = '1';
+    process.env.PLOT_BRIEF_BRANCH = 'bug/the-slice';
+    expect(await decide('cd "$wt" && git push', () => 'main')).toBe(EXIT.refuse);
   });
 });
