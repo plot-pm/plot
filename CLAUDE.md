@@ -214,6 +214,7 @@ Plot is a hub-and-spoke skill system:
 | Companion | `challenge-the-plan/` | Deep plan interrogation (design-phase: idea → challenge → approve) — usable standalone, not a plot spoke |
 | Companion | `story-tracking/` | Multi-session work tracking (stories = umbrella around plans) — usable standalone, not a plot spoke |
 | Companion | `tracer-bullets/` | Thin vertical slice strategy — usable standalone, not a plot spoke |
+| Companion | `feature-shapes/` | Slicing method — five feature shapes, the A-versus-O tests, six slicing anti-patterns as checks, behaviour slicing — usable standalone, not a plot spoke |
 
 Spoke commands reference helper scripts via relative path: `../plot/scripts/plot-pr-state.sh`.
 

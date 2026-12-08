@@ -203,6 +203,7 @@ Usable standalone — they are not lifecycle phases.
 - **[challenge-the-plan](skills/challenge-the-plan/)** — Deep plan interrogation via adaptive interviews. The design-phase companion: idea → **challenge** → optional tracer → approve. Works on any PLAN/SPEC/STORY file. An opt-in `consistency` mode checks the plan's claims against their sources at a commit.
 - **[story-tracking](skills/story-tracking/)** — Multi-session work tracking in markdown folders. Stories are the long-running umbrella (research, decisions, session narrative); plans are the approved, actionable units.
 - **[tracer-bullets](skills/tracer-bullets/)** — Thin vertical slice strategy, referenced by `/plot-approve` for work carrying technical uncertainty.
+- **[feature-shapes](skills/feature-shapes/)** — The slicing method: five feature shapes (V, A, H, I, O), the two tests that separate A from O, six slicing anti-patterns as checks, behaviour slicing, and a worked registration example.
 
 Both companions were adopted from [quatico-solutions/agent-skills](https://github.com/quatico-solutions/agent-skills).
 
