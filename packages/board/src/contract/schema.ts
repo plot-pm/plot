@@ -1589,6 +1589,24 @@ export const BoardSchema = z.object({
     z.object({ holds: z.literal(true), word: z.literal('pr-hold-unreadable'), pr: z.number(), since: z.null(), by: z.null(), reason: z.literal('pr-hold-unreadable') }),
   ])).optional(),
   /**
+   * The edit holds of this machine's desks, read per request from
+   * `.plot/state/edit-hold/` for each branch the pulse holds a desk for. One
+   * entry per branch that holds: a person's hold, an amendment record, or a
+   * hold file that does not read. `.optional()`: absent means the state home
+   * or the pulse was unread, never "no holds"; an absent entry is no reading.
+   */
+  editHolds: z.array(z.discriminatedUnion('word', [
+    z.object({ holds: z.literal(true), word: z.literal('person-hold'), branch: z.string(), since: z.string(), by: z.string(), reason: z.string() }),
+    z.object({ holds: z.literal(true), word: z.literal('amending'), branch: z.string(), since: z.string(), by: z.string(), pr: z.number() }),
+    z.object({ holds: z.literal(true), word: z.literal('edit-hold-unreadable'), branch: z.string() }),
+  ])).optional(),
+  /**
+   * Whether this board runs under `PLOT_UNATTENDED=1`, where every person
+   * control refuses. `.optional()` for an older server; absent reads as a
+   * person's board, and the route still refuses an unattended caller.
+   */
+  unattended: z.boolean().optional(),
+  /**
    * Whether the board's OWN checkout — the one every read above walked — is
    * clean (`git status --porcelain` empty). `null` where it could not be
    * read; `.optional()` for an older server that predates this field. Neither
