@@ -148,6 +148,8 @@ describe('the main-checkout gate, for a reset that moves HEAD', () => {
   it.each([
     'git reset origin/main',
     'git reset --soft HEAD~1',
+    'git reset HEAD~1 --',
+    'git reset --soft $(git merge-base HEAD origin/main)',
     'git reset file.txt',
     'git -C /nowhere/repo reset HEAD~1',
     'cd /nowhere/repo && git reset HEAD~1',
@@ -168,6 +170,7 @@ describe('the main-checkout gate, for a reset that moves HEAD', () => {
     'git reset --hard origin/main',
     'git reset',
     'git reset -- file.txt',
+    'git reset HEAD file.txt',
     'git -C /nowhere/repo reset',
     'cd /nowhere/repo && git reset',
   ])('allows %s for a marked writer', async (command) => {
@@ -198,5 +201,6 @@ describe('the main-checkout gate, for a reset that moves HEAD', () => {
     expect(answer.warned).toContain('moves HEAD without --hard, --keep or --merge');
     expect(answer.warned).not.toContain('PLOT_MAIN_CHECKOUT_WRITER');
     expect(answer.warned).not.toContain('stop and report');
+    expect(answer.warned).not.toContain('writes to its own');
   });
 });

@@ -511,6 +511,12 @@ describe('mainCheckoutWriteRefusal', () => {
 describe('strandingResetRefusal', () => {
   const text = strandingResetRefusal('/repo/skills/plot/scripts');
 
+  it('opens with the reset, not with the wrong checkout', () => {
+    expect(text.split('\n')[0]).toContain('this `git reset` moves HEAD in the MAIN checkout');
+    expect(text).toContain('A main-checkout writer may commit here');
+    expect(text).not.toContain('writes to its own');
+  });
+
   it('names the desk-root helper and the HEAD-moving reset paragraph', () => {
     expect(text).toContain('/repo/skills/plot/scripts/plot-desk-root.sh');
     expect(text).toContain('moves HEAD without --hard, --keep or --merge, `--soft` included');
@@ -536,9 +542,25 @@ describe('treeStrandingResetDirs', () => {
     'git reset --soft origin/main',
     'git reset -q --soft origin/main',
     "git reset 'origin/main'",
+    'git reset HEAD',
+    'git reset HEAD~1 --',
+    'git reset --soft HEAD~1 --',
+    'git reset $(git rev-parse HEAD~1)',
+    'git reset `git rev-parse HEAD~1`',
+    'git reset --soft $(git merge-base HEAD origin/main)',
+    'git reset HEAD~1 -- $(git ls-files -m)',
   ])('reads %s as stranding', (command) => expect(strandsTree(command)).toBe(true));
 
-  it.each(['git reset', 'git reset -q', 'git reset --soft', 'git reset -- file.txt', 'git reset origin/main -- file.txt'])(
+  it.each([
+    'git reset',
+    'git reset -q',
+    'git reset --soft',
+    'git reset -- file.txt',
+    'git reset origin/main -- file.txt',
+    'git reset HEAD file.txt',
+    'git reset --pathspec-from-file=paths.txt',
+    'git reset -- $(git ls-files -m)',
+  ])(
     'reads %s as moving no HEAD',
     (command) => expect(strandsTree(command)).toBe(false),
   );
