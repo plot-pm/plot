@@ -182,6 +182,16 @@ describe('deliveryMapping plan states', () => {
     expect(place(m).items[0]).toMatchObject({ section: 'you', group: 'input-to-the-fleet', reason: 'draft-plan' });
   });
 
+  it('reads a held plan PR row as a held draft and places it under Blocks delivery', () => {
+    const hold = { holds: true, word: 'person-hold', pr: 4021, since: '2026-12-08T00:00:00Z', by: 'me', reason: 'wait' } as const;
+    const m = deliveryMapping(input({
+      rows: [row({ branch: 'idea/x', plan: 'x', wave: '', kind: 'pr', phase: 'Ideas', planState: 'draft', pr: pr({ number: 4021, ciChecks: 'green', plotReview: 'success' }) })],
+      prHolds: [hold],
+    }));
+    expect(m.readings.items[0]).toMatchObject({ phase: 'draft', held: true });
+    expect(place(m).items[0]).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+  });
+
   it('counts a delivered plan\'s row as delivered where a custom map names its column', () => {
     const p = placed('delivered', 'Shipped');
     expect(p.items).toEqual([]);

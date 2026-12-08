@@ -180,6 +180,16 @@ describe('the six You cases', () => {
     expect(only(item({ id: 's', stage: 'pr', pr }))).toMatchObject({ section: 'work-items', group: 'at-a-gate' });
   });
 
+  it('a held plan PR places under Blocks delivery as pr-held in every phase and ahead of an owed approval', () => {
+    const pr = { ci: 'passed', review: 'passed' } as const;
+    const plan = (over: Partial<WorkItemReading>) => item({ id: 'p', kind: 'pr', stage: 'pr', pr, ...over });
+
+    expect(only(plan({ phase: 'draft', held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(plan({ phase: 'design', held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(plan({ approvalOwed: 'plan', held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(plan({ phase: 'draft' }))).toMatchObject({ section: 'you', group: 'input-to-the-fleet', reason: 'draft-plan' });
+  });
+
   it('a PR that meets fleet-stuck and person-comment reads fleet-stuck; merge-conflict leads person-comment', () => {
     const stuck = item({ id: 's', stage: 'pr', pr: failedCi, corrections: 2, personComment: true });
     const conflicted = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, mergeConflict: true, personComment: true });
