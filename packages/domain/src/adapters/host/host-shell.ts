@@ -122,7 +122,7 @@ export const prOf = (raw: RawPr): Pr => ({
   head: raw.head ?? '',
   base: raw.base ?? '',
   state: oneOf<PrState>(raw.state, PR_STATES, 'OPEN'),
-  mergedAt: raw.mergedAt ?? null,
+  mergedAt: raw.mergedAt === undefined || raw.mergedAt === '' ? null : raw.mergedAt,
   mergeCommit: raw.mergeCommit ?? '',
   draft: raw.draft ?? false,
   mergeable: oneOf<Mergeability>(raw.mergeable, MERGEABILITY, 'unknown'),
