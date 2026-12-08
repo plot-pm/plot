@@ -136,6 +136,15 @@ describe('briefPushRefusal', () => {
     expect(text).toContain('only main may be pushed');
   });
 
+  it('gives the brief-branch refusal for a push of the brief branch', () => {
+    expect(briefPushFindingRefusal({ kind: 'brief-branch', branch: B })).toBe(briefPushRefusal(B));
+  });
+
+  it('names every branch for --all and an unnamed branch for an unread checkout', () => {
+    expect(briefPushFindingRefusal({ kind: 'not-default', branch: '--all', defaultBranch: 'main' })).toContain('pushes every branch');
+    expect(briefPushFindingRefusal({ kind: 'not-default', branch: '', defaultBranch: 'main' })).toContain('pushes a branch git did not name');
+  });
+
   it('says the default branch did not read', () => {
     expect(briefPushFindingRefusal({ kind: 'default-unread' })).toContain('default branch could not be read');
   });
