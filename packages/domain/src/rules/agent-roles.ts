@@ -99,19 +99,19 @@ const parseTime = (iso: string): number | null => {
  * @returns one run per live source entry, in the order reviewer, fixer, design, verify.
  */
 export const roleRuns = (readings: RoleReadings): RoleRun[] => {
-  const runs: RoleRun[] = [];
+  const reviews: { pr: number; head: string; startedAt: number }[] = [];
   for (const { entry, pidAlive } of readings.reviews ?? []) {
     if (!reviewRunLive(entry, pidAlive, readings.now, readings.reviewBoundMs)) continue;
-    const index = runs.findIndex((run) => run.pr === entry.pr && run.head !== undefined && sameHead(run.head, entry.head));
-    const same = index < 0 ? undefined : runs[index];
+    const same = reviews.find((run) => run.pr === entry.pr && sameHead(run.head, entry.head));
     if (same === undefined) {
-      runs.push({ id: `agent:reviewer:${entry.pr}:${entry.head.slice(0, 7)}`, role: 'reviewer', pr: entry.pr, head: entry.head, startedAt: entry.startedAt });
+      reviews.push({ pr: entry.pr, head: entry.head, startedAt: entry.startedAt });
       continue;
     }
-    const head = entry.head.length > (same.head ?? '').length ? entry.head : same.head!;
-    const startedAt = same.startedAt === null ? entry.startedAt : Math.min(same.startedAt, entry.startedAt);
-    runs[index] = { ...same, head, startedAt };
+    if (entry.head.length > same.head.length) same.head = entry.head;
+    same.startedAt = Math.min(same.startedAt, entry.startedAt);
   }
+  const runs: RoleRun[] = reviews.map(({ pr, head, startedAt }) =>
+    ({ id: `agent:reviewer:${pr}:${head.slice(0, 7)}`, role: 'reviewer', pr, head, startedAt }));
   for (const { pr, record } of readings.fixers ?? []) {
     if (record === 'none' || record === 'unreadable') continue;
     const flying = record.attempts.filter((attempt) => attempt.inFlight !== undefined);
