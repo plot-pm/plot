@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
 - **Rounds:** 1
+- **Started:** 2026-12-08, Jan Wloka, `bug/the-reset-gate-refuses-a-head-move-without-hard`
 
 ## Changelog
 
@@ -44,7 +45,7 @@ None.
 
 ### Head-move rule
 
-- `bug/the-reset-gate-refuses-a-head-move-without-hard` — `stranding` refuses a `HEAD`-moving reset without `--hard`, `--keep` or `--merge` and allows a reset that moves no `HEAD`; the refusal text and the skill name the rule <!-- tests: tests that fail before the fix. packages/domain/test/main-checkout-write.test.ts: 'git reset --soft HEAD~1' and 'git reset --soft origin/main' read as stranding (fail before the fix); 'git reset', 'git reset -q', 'git reset -- file.txt' and 'git reset origin/main -- file.txt' read as not stranding (fail before the fix); 'git reset origin/main', 'git reset --mixed HEAD~1' and 'git reset file.txt' stay stranding; 'git reset --soft' with no operand reads as not stranding. packages/board/test/unit/main-checkout-gate.test.ts: with PLOT_UNATTENDED=1 and PLOT_MAIN_CHECKOUT_WRITER=1 in the main checkout, 'git reset --soft HEAD~1' is refused (the test at :160 asserts it allowed today), and 'git reset' and 'git reset -- file.txt' are allowed (the test at :148 asserts them refused today) -->
+- `bug/the-reset-gate-refuses-a-head-move-without-hard` — `stranding` refuses a `HEAD`-moving reset without `--hard`, `--keep` or `--merge` and allows a reset that moves no `HEAD`; the refusal text and the skill name the rule <!-- tests: tests that fail before the fix. packages/domain/test/main-checkout-write.test.ts: 'git reset --soft HEAD~1' and 'git reset --soft origin/main' read as stranding (fail before the fix); 'git reset', 'git reset -q', 'git reset -- file.txt' and 'git reset origin/main -- file.txt' read as not stranding (fail before the fix); 'git reset origin/main', 'git reset --mixed HEAD~1' and 'git reset file.txt' stay stranding; 'git reset --soft' with no operand reads as not stranding. packages/board/test/unit/main-checkout-gate.test.ts: with PLOT_UNATTENDED=1 and PLOT_MAIN_CHECKOUT_WRITER=1 in the main checkout, 'git reset --soft HEAD~1' is refused (the test at :160 asserts it allowed today), and 'git reset' and 'git reset -- file.txt' are allowed (the test at :148 asserts them refused today) --> → #4017
 
 ## Notes
 

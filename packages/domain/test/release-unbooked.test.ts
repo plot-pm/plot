@@ -70,6 +70,7 @@ const sprint = (over: Partial<ReleaseScopeSprint> = {}): ReleaseScopeSprint => (
   release: '2.36.0',
   slugs: ['a'],
   tiers: {},
+  openItems: [],
   ...over,
 });
 
@@ -154,6 +155,40 @@ describe('releaseUnbooked — the 2.36.0 release', () => {
       tagSlices: new Map(),
     });
     expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: { slug: 'w47', musts: ['m1', 'm2'] } });
+  });
+
+  it('names an unticked Must item with no plan as [<text>] in sprintHeld, where it alone holds the sprint', () => {
+    const out = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [
+        sprint({
+          state: 'Active',
+          slugs: ['done'],
+          tiers: { done: 'must' },
+          openItems: [{ tier: 'must', text: 'A second person runs the run sheet' }],
+        }),
+      ],
+      plans: [plan('done', { phase: 'released', releasedRecord: '2026-11-23, v2.36.0' })],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    expect(out).toEqual({
+      version: 'v2.36.0',
+      plans: [],
+      sprintOpen: 'w47',
+      sprintHeld: { slug: 'w47', musts: ['[A second person runs the run sheet]'] },
+    });
+  });
+
+  it('holds nothing where only an unticked Should item with no plan is open', () => {
+    const out = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [sprint({ state: 'Active', slugs: [], tiers: {}, openItems: [{ tier: 'should', text: 'tidy the docs' }] })],
+      plans: [],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    expect(out).toEqual({ version: 'v2.36.0', plans: [], sprintOpen: 'w47', sprintHeld: null });
   });
 
   it('holds nothing where only a Should or Could plan of the open sprint is unfinished', () => {
@@ -338,7 +373,7 @@ describe('releaseScope — the sprints and plans of a release', () => {
   });
 
   it('reads a sprint file with no Status section as empty fields, its slug from a bare file name', () => {
-    expect(releaseScopeSprintOf('2026-W47-w47.md', '# W47\n')).toEqual({ slug: 'w47', state: '', start: '', release: '', slugs: [], tiers: {} });
+    expect(releaseScopeSprintOf('2026-W47-w47.md', '# W47\n')).toEqual({ slug: 'w47', state: '', start: '', release: '', slugs: [], tiers: {}, openItems: [] });
   });
 
   it('answers the first field name the Status section holds, and empty where it holds none', () => {
@@ -367,6 +402,8 @@ describe('the evidence read back', () => {
     { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: null },
     { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1', 'm2'] } },
     { version: 'v2.36.0', plans: ['alpha'], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1'] } },
+    { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['[A second person runs it, then ticks]'] } },
+    { version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1', '[run it]', 'm2'] } },
   ];
 
   it.each(cases)('reads back what releaseUnbookedEvidence wrote: %o', (answer) => {
@@ -376,6 +413,13 @@ describe('the evidence read back', () => {
   it('answers null for a line of another form, or a count that does not match its slugs', () => {
     expect(releaseUnbookedOfEvidence('release unbooked no longer holds')).toBeNull();
     expect(releaseUnbookedOfEvidence('v2.36.0: 3 plan(s) unbooked (alpha, beta)')).toBeNull();
+  });
+
+  it('answers null for a held list that does not split into slugs and bracketed items', () => {
+    const held = (list: string) => `v2.36.0: 0 plan(s) unbooked; sprint 2026-w46 held open by unfinished Must: ${list}`;
+    expect(releaseUnbookedOfEvidence(held('m1, [run it'))).toBeNull();
+    expect(releaseUnbookedOfEvidence(held('m1 m2'))).toBeNull();
+    expect(releaseUnbookedOfEvidence(held('m1, '))).toBeNull();
   });
 });
 
