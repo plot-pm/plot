@@ -28,6 +28,7 @@
 - [ ] A second person runs the Bitbucket run sheet in `quatico/axsy-integrationlayer` and the fleet takes one slice from an approved plan to a merged pull request with no person writing the brief, reviewing or merging; the run answers the open questions `question-bitbucket-state-branch`, `question-bitbucket-status-account` and `question-bitbucket-merge-check` of plan `plot-runs-in-a-bitbucket-code-repository`
 
 ### Should Have
+- [ ] [an-unticked-must-item-holds-its-sprint-open] An unticked Must item holds its sprint open (#4004) <!-- pr: #4005, branch: bug/an-unticked-must-item-holds-its-sprint-open -->
 
 <!-- add items here -->
 
@@ -51,5 +52,6 @@
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 
 - 2026-12-08: Carried the second Bitbucket person run over from `plot-proves-axsy-unattended`, which closed with it unticked — an item with no plan, which does not hold a sprint open (issue to follow)
+- 2026-12-08: Added [an-unticked-must-item-holds-its-sprint-open] to Should — #4004, a plan-less Must did not hold its sprint open; approved 2026-12-08
 
 <!-- Session log, decisions, links -->
