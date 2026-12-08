@@ -33,7 +33,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [the-reset-gate-refuses-a-head-move-without-hard] The reset gate refuses a HEAD move without --hard (#2632) <!-- pr: #4010, branch: bug/the-reset-gate-refuses-a-head-move-without-hard -->
 - [x] [a-review-of-an-empty-change-writes-failure] A review of an empty change writes failure (#1833) <!-- pr: #4010, branch: bug/a-review-of-an-empty-change-writes-failure -->
 - [ ] [a-heading-slice-records-its-pr] A heading slice records its PR (#2624) <!-- pr: #4010, branch: bug/a-heading-slice-records-its-pr -->
-- [ ] [handoffs] Handoffs: the board shows whose turn a slice is <!-- pr: #4021, branch: feature/handoffs-nobody -->
+- [x] [handoffs] Handoffs: the board shows whose turn a slice is <!-- pr: #4021, branch: feature/handoffs-nobody -->
 
 <!-- add items here -->
 
