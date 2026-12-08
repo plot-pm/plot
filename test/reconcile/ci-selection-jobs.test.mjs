@@ -90,6 +90,8 @@ const mapRun = ({ event = 'pull_request', asked = 'success', changed = '', selec
 const map = (inputs) => mapRun(inputs).out;
 
 const JOBS = ['corpus', 'contracts', 'board', 'delivery', 'domain', 'fleet', 'e2e', 'macos', 'census'];
+/** The path-selected jobs and `checks`, which only a plan-only answer skips. */
+const ALL_JOBS = [...JOBS, 'checks'];
 
 const answer = (over) =>
   JSON.stringify({ suites: [], checks: [], tests: [], corpus: false, corpusTests: [], untested: [], ...over });
@@ -104,7 +106,7 @@ test('a dispatch and a failed ask select every job', () => {
     ['pull_request', 'skipped'],
   ]) {
     const out = map({ event, asked });
-    for (const job of JOBS) assert.equal(out[job], 'true', `${event}/${asked}: ${job}`);
+    for (const job of ALL_JOBS) assert.equal(out[job], 'true', `${event}/${asked}: ${job}`);
     assert.equal(out.contracts_tests, '', `${event}/${asked}: the whole contract suite runs`);
     assert.equal(out.corpus_tests, '', `${event}/${asked}: the whole corpus tier runs`);
   }
@@ -131,7 +133,7 @@ test('a push whose answer carries planDataOnly: false or no field selects every 
       changed: 'docs/plans/x.md\n',
       selection: answer({ suites: ['.', 'corpus'], checks: [always], corpus: true, ...over }),
     });
-    for (const job of JOBS) assert.equal(out[job], 'true', `${JSON.stringify(over)}: ${job}`);
+    for (const job of ALL_JOBS) assert.equal(out[job], 'true', `${JSON.stringify(over)}: ${job}`);
     assert.equal(out.corpus_tests, '');
     assert.match(summary, /more than plan data/);
   }
@@ -145,11 +147,11 @@ test('a push with an every= base answer selects every job and names the reason i
       pushEvery: reason,
       selection: answer({ corpus: true, planDataOnly: true }),
     });
-    for (const job of JOBS) assert.equal(out[job], 'true', `${reason}: ${job}`);
+    for (const job of ALL_JOBS) assert.equal(out[job], 'true', `${reason}: ${job}`);
     assert.match(summary, new RegExp(`Every job runs: .*${reason}`));
   }
   const { out } = mapRun({ event: 'push', asked: 'skipped' });
-  for (const job of JOBS) assert.equal(out[job], 'true', `no base answer: ${job}`);
+  for (const job of ALL_JOBS) assert.equal(out[job], 'true', `no base answer: ${job}`);
 });
 
 test('a push of .plot/hold with planDataOnly: true selects every job', () => {
@@ -159,7 +161,7 @@ test('a push of .plot/hold with planDataOnly: true selects every job', () => {
     changed: '.plot/hold\n',
     selection: answer({ checks: [always], untested: ['.plot/hold'], planDataOnly: true }),
   });
-  for (const job of JOBS) assert.equal(out[job], 'true', job);
+  for (const job of ALL_JOBS) assert.equal(out[job], 'true', job);
 });
 
 test('on push, select runs its install, build, base and ask steps', () => {
@@ -219,7 +221,7 @@ test('gates measures both push-mode steps from push_base where it is set', () =>
 
 test('an answer that is not JSON selects every job', () => {
   const out = map({ changed: 'x.sh\n', selection: 'not json\n' });
-  for (const job of JOBS) assert.equal(out[job], 'true', job);
+  for (const job of ALL_JOBS) assert.equal(out[job], 'true', job);
 });
 
 test('a plan-only change selects the corpus tier and no other job', () => {
@@ -264,12 +266,54 @@ test('a changeset or a document outside skills/ selects no job', () => {
     selection: answer({ checks: [always], untested: ['.changeset/x.md', 'docs/notes.md'] }),
   });
   for (const job of JOBS) assert.equal(out[job], 'false', job);
+  assert.equal(out.checks, 'true', 'checks runs for every change that is not plan-only');
+});
+
+test('a planOnly answer selects no job, not checks, with empty test lists', () => {
+  const out = map({
+    changed: 'docs/plans/x.md\n.plot/panels/y.md\n',
+    selection: answer({
+      suites: ['.', 'corpus'],
+      checks: [always],
+      corpus: true,
+      corpusTests: ['packages/domain/corpus/plan-walk-estate.corpus.test.ts'],
+      estateTests: ['test/reconcile/parser.test.mjs'],
+      untested: ['pnpm-lock.yaml'],
+      planOnly: true,
+    }),
+  });
+  for (const job of ALL_JOBS) assert.equal(out[job], 'false', job);
+  assert.equal(out.corpus_tests, '');
+  assert.equal(out.contracts_tests, '');
+});
+
+test('a planDataOnly answer with planOnly false maps as it does with no planOnly field', () => {
+  const selection = { suites: ['.', 'corpus'], checks: [always], corpus: true, estateTests: ['test/reconcile/parser.test.mjs'], planDataOnly: true };
+  const changed = 'docs/plans/x.md\n.plot/briefs/b.md\n';
+  const before = map({ changed, selection: answer(selection) });
+  const after = map({ changed, selection: answer({ ...selection, planOnly: false }) });
+  assert.deepEqual(after, before);
+  assert.equal(after.corpus, 'true');
+  assert.equal(after.contracts, 'true');
+  assert.equal(after.contracts_tests, 'test/reconcile/parser.test.mjs');
+  assert.equal(after.checks, 'true');
+});
+
+test('a push drops planOnly and maps as today', () => {
+  const out = map({
+    event: 'push',
+    pushBase: PUSH_BASE,
+    changed: 'docs/plans/x.md\n',
+    selection: answer({ suites: ['.', 'corpus'], checks: [always], corpus: true, planDataOnly: true, planOnly: true }),
+  });
+  assert.equal(out.corpus, 'true');
+  assert.equal(out.checks, 'true');
 });
 
 test('an untested path that is not markdown outside skills/ selects every job', () => {
   for (const untested of ['pnpm-lock.yaml', 'skills/plot/templates/plan.md']) {
     const out = map({ changed: `${untested}\n`, selection: answer({ checks: [always], untested: [untested] }) });
-    for (const job of JOBS) assert.equal(out[job], 'true', `${untested}: ${job}`);
+    for (const job of ALL_JOBS) assert.equal(out[job], 'true', `${untested}: ${job}`);
     assert.equal(out.contracts_tests, '', untested);
   }
 });
@@ -394,10 +438,11 @@ test('a Delivery-tab path selects delivery, and another board path does not', ()
   assert.equal(out.delivery, 'false');
 });
 
-test('checks starts beside the split jobs, after gates, and runs unless cancelled', () => {
+test('checks starts beside the split jobs, after gates, and runs unless cancelled or select named it false', () => {
   const head = jobBlock('checks').split('\n    steps:')[0];
   assert.match(head, /^ {4}needs: \[select, gates\]$/m);
-  assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) && needs\.gates\.result == 'success' \}\}$/m);
+  assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) && needs\.gates\.result == 'success' && needs\.select\.outputs\.checks != 'false' \}\}$/m);
+  assert.match(jobBlock('select'), /^ {6}checks: \$\{\{ steps\.map\.outputs\.checks \}\}$/m);
 });
 
 test('gates needs select and runs unless cancelled', () => {
@@ -425,6 +470,7 @@ const aggregate = (env) =>
 const green = {
   GATES: 'success',
   CHECKS: 'success',
+  CHECKS_SELECTED: 'true',
   HELPER_CONTRACTS_1: 'success',
   HELPER_CONTRACTS_2: 'success',
   HELPER_CONTRACTS_SELECTED: 'true',
@@ -914,7 +960,7 @@ test('one job map answers both diffs: the map step and the read step run scripts
   );
   assert.equal(res.status, 0, res.stderr);
   const map = JSON.parse(res.stdout);
-  for (const job of JOBS) assert.equal(map[job], true, job);
+  for (const job of ALL_JOBS) assert.equal(map[job], true, job);
   assert.equal(map.widened_by, 'pnpm-lock.yaml');
 });
 
