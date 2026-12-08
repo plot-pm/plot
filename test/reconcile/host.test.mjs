@@ -5492,11 +5492,11 @@ const JIRA_SEARCH_OK = JSON.stringify({
   issues: [
     { key: 'PROJ-123', fields: {
       summary: 'Tickets reach the inbox', created: '2026-08-20T09:00:00.000+0000',
-      status: { name: 'Internal Approving', statusCategory: { name: 'In Progress' } },
+      status: { name: 'Internal Approving', statusCategory: { key: 'indeterminate', name: 'In Progress' } },
     } },
     { key: 'PROJ-99', fields: {
       summary: 'An older ticket', created: '2026-08-10T09:00:00.000+0000',
-      status: { name: 'To Do', statusCategory: { name: 'To Do' } },
+      status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
     } },
   ],
 });
@@ -5537,7 +5537,7 @@ test('host: issue-list jira projects no tracker state beyond the status keys and
   const body = JSON.stringify({
     issues: [{ key: 'PROJ-1', fields: {
       summary: 's', created: '2026-09-01T00:00:00.000+0000',
-      status: { name: 'In Progress', statusCategory: { name: 'In Progress' } },
+      status: { name: 'In Progress', statusCategory: { key: 'indeterminate', name: 'In Progress' } },
       assignee: { emailAddress: 'alice@acme.test', accountId: 'acc-1' },
       // Present in the payload and deliberately NOT projected.
       labels: ['urgent'], priority: { name: 'High' },
@@ -10425,7 +10425,7 @@ test('host: issue-list jira --state closed scopes by prefix, reads resolutiondat
     issues: [{ key: 'PROJ-5', fields: {
       summary: 'Shipped', created: '2026-08-01T09:00:00.000+0000',
       resolutiondate: '2026-09-02T10:00:00.000+0000',
-      status: { name: 'Done', statusCategory: { name: 'Done' } },
+      status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } },
     } }],
     nextPageToken: 'tok-2',
   });
@@ -10450,7 +10450,7 @@ test('host: issue-list jira --state closed scopes by prefix, reads resolutiondat
   // project scope exists — the lanes show every ticket of the declared
   // projects, not just the reader's own.
   assert.ok(argv.includes('jql=resolved >= "2026-09-01 08:30" AND project IN (PROJ) ORDER BY resolved DESC'));
-  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolutiondate'));
+  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolution,resolutiondate'));
   assert.ok(argv.includes('maxResults=100'));
   assert.ok(argv.includes('nextPageToken=tok-1'));
 });
@@ -10458,7 +10458,7 @@ test('host: issue-list jira --state closed scopes by prefix, reads resolutiondat
 test('host: issue-list jira --state closed with a date-only --since sends the date alone, and a last page prints no token', () => {
   const body = JSON.stringify({ issues: [{ key: 'PROJ-6', fields: {
     summary: 'Shipped', created: 'c', resolutiondate: '2026-09-03T10:00:00.000+0000',
-    status: { name: 'Done', statusCategory: { name: 'Done' } },
+    status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } },
   } }] });
   const stub = makeJiraCurlStub({ body });
   const res = runJira(['issue-list', '--state', 'closed', '--since', '2026-09-01'], stub, { PLOT_TICKET_PREFIXES: 'PROJ' });
@@ -10471,7 +10471,7 @@ test('host: issue-list jira --state closed with a date-only --since sends the da
 test('host: issue-list jira --state changed sends since as relative minutes, so the reader\'s profile zone cannot shift it', () => {
   const body = JSON.stringify({ issues: [{ key: 'PROJ-7', fields: {
     summary: 'Edited', created: 'c', updated: '2026-09-03T10:00:00.000+0000',
-    status: { name: 'To Do', statusCategory: { name: 'To Do' } },
+    status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
   } }] });
   const stub = makeJiraCurlStub({ body });
   const since = new Date(Date.now() - 90 * 60_000).toISOString();
@@ -10568,7 +10568,7 @@ test('host: version-list exits 4 where the tracker is not Jira', () => {
 test('host: issue-list jira --fix-version scopes by project, escapes the name and prints the next token', () => {
   const name = 'kus "102" \\ x';
   const searchBody = JSON.stringify({
-    issues: [{ key: 'PROJ-8', fields: { summary: 'In the release', created: 'c', status: { name: 'Done', statusCategory: { name: 'Done' } } } }],
+    issues: [{ key: 'PROJ-8', fields: { summary: 'In the release', created: 'c', status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } } }],
     nextPageToken: 'tok-2',
   });
   const stub = makeVersionAwareCurlStub({ versions: { PROJ: [{ name }], OTHER: [{ name: 'unrelated' }] }, searchBody });
@@ -10588,7 +10588,7 @@ test('host: issue-list jira --fix-version scopes by project, escapes the name an
 // projects' issues, and a query scoped to PROJ matches PROJ's alone.
 test('host: issue-list jira --fix-version leaves out a same-named version of a project not in Ticket prefixes', () => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jira-')));
-  const issue = (key) => ({ key, fields: { summary: key, created: 'c', status: { name: 'Done', statusCategory: { name: 'Done' } } } });
+  const issue = (key) => ({ key, fields: { summary: key, created: 'c', status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } } });
   const both = Buffer.from(JSON.stringify({ issues: [issue('PROJ-1'), issue('OTHER-1')] })).toString('base64');
   const own = Buffer.from(JSON.stringify({ issues: [issue('PROJ-1')] })).toString('base64');
   const versions = Buffer.from(JSON.stringify([{ name: 'kus-portal-102' }])).toString('base64');
@@ -10791,7 +10791,7 @@ test('host: issue-list --state closed then --fix-version resolves the same way a
 function jiraIssuesBody(n, { nextPageToken } = {}) {
   const issues = Array.from({ length: n }, (_, i) => ({
     key: `PROJ-${i}`,
-    fields: { summary: `Issue ${i}`, created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } },
+    fields: { summary: `Issue ${i}`, created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } },
   }));
   return JSON.stringify(nextPageToken ? { issues, nextPageToken } : { issues });
 }
@@ -10861,7 +10861,7 @@ test('host: issue-list jira cut read prints byte-identical stdout to the uncut c
 
 test('host: issue-list jira open read is unchanged: no resolutiondate, no token line', () => {
   const body = JSON.stringify({
-    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } } }],
+    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }],
     nextPageToken: 'ignored',
   });
   const stub = makeJiraCurlStub({ body });
@@ -10873,13 +10873,13 @@ test('host: issue-list jira open read is unchanged: no resolutiondate, no token 
   assert.ok(!res.stdout.includes('nextPageToken'), res.stdout);
   assert.ok(!('closedAt' in lines[0]));
   const argv = readFileSync(stub.argvFile, 'utf8').split('\n');
-  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions'));
+  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolution'));
   assert.ok(argv.includes('maxResults=50'));
 });
 
 test('host: issue-list jira --paged open read asks 100 a page and prints the next token', () => {
   const body = JSON.stringify({
-    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } } }],
+    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }],
     nextPageToken: 'tok-2',
   });
   const stub = makeJiraCurlStub({ body });
@@ -10889,7 +10889,7 @@ test('host: issue-list jira --paged open read asks 100 a page and prints the nex
   assert.deepEqual(lines.map((l) => l.number ?? l.nextPageToken), ['PROJ-1', 'tok-2']);
   assert.ok(!('closedAt' in lines[0]));
   const argv = readFileSync(stub.argvFile, 'utf8').split('\n');
-  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions'));
+  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolution'));
   assert.ok(argv.includes('maxResults=100'));
   assert.ok(argv.includes('nextPageToken=tok-1'));
 });
@@ -10918,7 +10918,7 @@ test('host: issue-list jira --limit 200 --paged still answers with one page and 
   // The only way a direct caller reads more than one page is --paged; a guard
   // that refused --paged too would close that path entirely.
   const body = JSON.stringify({
-    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } } }],
+    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }],
     nextPageToken: 'tok-2',
   });
   const stub = makeJiraCurlStub({ body });
