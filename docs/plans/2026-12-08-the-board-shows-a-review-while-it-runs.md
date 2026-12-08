@@ -47,7 +47,7 @@ Verified on `origin/main` at `68fb855d8` on 2026-12-08.
 
 ### Live review word
 
-- `bug/the-board-shows-a-review-while-it-runs` — `liveReviewOf` decides the item's review outcome from the index and the live reviewer runs, and the mapper uses it for every open PR item <!-- builds: liveReviewOf, the item's review outcome from a live run --> <!-- tests: tests that fail before the fix. packages/domain/test/live-review.test.ts: index none with a live run on the current head answers pending; index none with a live run on another head answers none; index passed with a live run on the head answers passed; index high answers high. packages/board/test/unit/delivery-readings.test.ts: an open PR row with plotReview absent and a reviewer role run naming the same PR and head maps to pr.review pending, and workItemCells prints review running (fails before the fix: review not asked) --> → TBD
+- `bug/the-board-shows-a-review-while-it-runs` — `liveReviewOf` decides the item's review outcome from the index and the live reviewer runs, and the mapper uses it for every open PR item <!-- builds: liveReviewOf, the item's review outcome from a live run --> <!-- tests: tests that fail before the fix. packages/domain/test/live-review.test.ts: index none with a live run on the current head answers pending; index none with a live run on another head answers none; index passed with a live run on the head answers passed; index high answers high. packages/board/test/unit/delivery-readings.test.ts: an open PR row with plotReview absent and a reviewer role run naming the same PR and head maps to pr.review pending, and workItemCells prints review running (fails before the fix: review not asked) --> → TBD → #4028
 
 ### Review lock reading
 
