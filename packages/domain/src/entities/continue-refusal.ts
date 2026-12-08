@@ -72,7 +72,15 @@ export type ContinueRefusal =
   | 'worker-finished'
   /** `restart`: an unanswered `PLOT-BLOCKED` marker sits in the tree; `continue` answers it. */
   | 'blocked-marker'
-  /** The caller runs unattended; neither `continue` nor `restart` proceeds for one. */
+  /** `amend`: the host holds no pull request for the branch; `restart` and `continue` own a slice with none. */
+  | 'no-pr'
+  /** `amend`: the host reports the branch's pull request merged. */
+  | 'pr-merged'
+  /** `amend`: the host reports the branch's pull request closed and not merged. */
+  | 'pr-closed'
+  /** `amend`: `.plot/state/fixer-attempts/<pr>.json` carries an `inFlight` mark, or could not be read. */
+  | 'fixer-in-flight'
+  /** The caller runs unattended; neither `continue`, `restart` nor `amend` proceeds for one. */
   | 'unattended'
   /** `restart`: origin's ref for the branch could not be fetched or listed, or the plans could not be read. */
   | 'origin-unreadable'

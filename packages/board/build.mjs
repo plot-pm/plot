@@ -22,6 +22,7 @@ import {
   dispatchCommandArtifact,
   continueCommandArtifact,
   restartCommandArtifact,
+  amendCommandArtifact,
   looseDeleteCommandArtifact,
   restartStoppedCommandArtifact,
   deskLoopArtifact,
@@ -89,10 +90,11 @@ if (!fs.existsSync(clientHtml)) {
   process.exit(1);
 }
 
-// `@plot-pm/fleet` builds nine bundles: `plot-fleetd.mjs`,
+// `@plot-pm/fleet` builds these bundles among others: `plot-fleetd.mjs`,
 // `plot-worker-loop.mjs`, `plot-fleet-size.mjs`, `plot-prompt.mjs`,
 // `plot-dispatch-command.mjs`, `plot-continue-command.mjs`,
-// `plot-restart-command.mjs`, `plot-desk-loop.mjs` and `plot-pr-reader.mjs`. This
+// `plot-restart-command.mjs`, `plot-amend-command.mjs`, `plot-desk-loop.mjs`
+// and `plot-pr-reader.mjs`. This
 // file keeps their `shipped*` declarations, because the gates and
 // `bundles.generated.ts` derive the generated set from this file alone, and
 // copies each bundle from `packages/fleet/dist/` to its shipped path.
@@ -490,6 +492,7 @@ fs.chmodSync(shippedPrompt, 0o755);
 const shippedDispatchCommand = path.join(here, '../../skills/plot/scripts/board/plot-dispatch-command.mjs');
 const shippedContinueCommand = path.join(here, '../../skills/plot/scripts/board/plot-continue-command.mjs');
 const shippedRestartCommand = path.join(here, '../../skills/plot/scripts/board/plot-restart-command.mjs');
+const shippedAmendCommand = path.join(here, '../../skills/plot/scripts/board/plot-amend-command.mjs');
 const shippedLooseDeleteCommand = path.join(here, '../../skills/plot/scripts/board/plot-loose-delete-command.mjs');
 const shippedRestartStoppedCommand = path.join(
   here,
@@ -502,6 +505,8 @@ fs.copyFileSync(continueCommandArtifact, shippedContinueCommand);
 fs.chmodSync(shippedContinueCommand, 0o755);
 fs.copyFileSync(restartCommandArtifact, shippedRestartCommand);
 fs.chmodSync(shippedRestartCommand, 0o755);
+fs.copyFileSync(amendCommandArtifact, shippedAmendCommand);
+fs.chmodSync(shippedAmendCommand, 0o755);
 fs.copyFileSync(looseDeleteCommandArtifact, shippedLooseDeleteCommand);
 fs.chmodSync(shippedLooseDeleteCommand, 0o755);
 fs.copyFileSync(restartStoppedCommandArtifact, shippedRestartStoppedCommand);

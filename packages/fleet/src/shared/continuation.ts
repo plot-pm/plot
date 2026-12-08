@@ -157,6 +157,9 @@ export function landedCommits(worktree: string, main: string, max = COMMIT_MAX):
   return [];
 }
 
+/** The first line of an amendment's `.plot-worker.continue.md`; the worker loop reads it to know the run is an amendment. */
+export const AMENDMENT_FIRST_LINE = '<!-- plot:amendment -->';
+
 /**
  * The continuation prompt: the brief, the answer, and what already landed.
  *
@@ -178,6 +181,11 @@ export function landedCommits(worktree: string, main: string, max = COMMIT_MAX):
  * The brief is passed by PATH and by TEXT: the path so the worker can re-read
  * the whole of it, the text because a worker that has to fetch its own
  * specification before it can start is one round-trip from doing nothing.
+ *
+ * With `mode: 'amendment'`, line 1 is exactly {@link AMENDMENT_FIRST_LINE}, the
+ * answer goes under `## The amendment`, `question` is ignored, and the framing
+ * and the closing section name the open pull request rather than a question or
+ * a marker.
  */
 export function composeContinuation(input: {
   branch: string;
@@ -188,12 +196,25 @@ export function composeContinuation(input: {
   landed: string[];
   /** True when {@link landedCommits} hit its bound and the list is the tail. */
   truncated?: boolean;
+  /** `amendment` composes a person's instruction for a slice in review; absent composes a continuation. */
+  mode?: 'continuation' | 'amendment';
 }): string {
   const { branch, briefPath, briefText, answer, question, landed } = input;
-  const marker = question !== '';
+  const amendment = input.mode === 'amendment';
+  const marker = !amendment && question !== '';
   const parts: string[] = [];
 
-  if (marker) {
+  if (amendment) {
+    parts.push(
+      AMENDMENT_FIRST_LINE,
+      `You are amending the branch ${branch} in this worktree. Its pull request is open and in review.`,
+      '',
+      'A person has given an instruction for this slice. You are a NEW run, and there is no conversation to resume.',
+      'The instruction below is your task: carry it out on this branch.',
+      '',
+    );
+    parts.push('## The amendment', '', answer.trim(), '');
+  } else if (marker) {
     parts.push(
       `You are continuing work on the branch ${branch} in this worktree.`,
       '',
@@ -224,7 +245,7 @@ export function composeContinuation(input: {
     );
   }
 
-  parts.push('## The answer', '', answer.trim(), '');
+  if (!amendment) parts.push('## The answer', '', answer.trim(), '');
 
   parts.push(
     '## What already landed on this branch',
@@ -254,7 +275,16 @@ export function composeContinuation(input: {
     '',
   );
 
-  if (marker) {
+  if (amendment) {
+    parts.push(
+      '## Before you finish',
+      '',
+      `Commit your work and push it to ${branch}. The open pull request takes the new head; never open a second one.`,
+      '',
+      'If you hit something a person must answer, write a fresh PLOT-BLOCKED: line',
+      'with the question and stop.',
+    );
+  } else if (marker) {
     parts.push(
       '## Before you finish',
       '',
@@ -390,6 +420,24 @@ export interface DeskContinuationInput {
    * rather than as the previous run's ending.
    */
   restart?: () => Promise<RestartVerdict>;
+  /**
+   * Makes this start an amendment of a slice whose pull request is open.
+   * Called once, under the continue lock and after `onLocked`; its refusal ends
+   * the start before any change to the desk, and its `answer` is the text the
+   * new run reads.
+   *
+   * It replaces the marker precondition as `restart` does, and the manifest is
+   * resolved as a restart's is. A loop that waits free is stopped first; a live
+   * loop working a turn refuses `loop-alive`. The prompt is composed in
+   * `amendment` mode, and `.plot-worker.ending.json` is removed on a start.
+   */
+  amend?: () => Promise<RestartVerdict>;
+  /**
+   * Called with the prompt's path once the prompt is written, before the
+   * start. A caller that must clean up after a failed start reads the text
+   * back here.
+   */
+  onPromptWritten?: (promptPath: string) => void;
   /**
    * Runs after every refusal check has passed and before the first change to
    * the desk or the manifest. Returning false stops the start with a
@@ -774,6 +822,20 @@ const restartTarget = (manifest: ReturnType<typeof deskManifestFor>): ReturnType
 };
 
 /**
+ * Where an amendment's manifest goes: {@link restartTarget}'s answer, with a
+ * loop that waits free stopped first and a live loop working a turn refused.
+ */
+const amendDeskTarget = (
+  manifest: ReturnType<typeof deskManifestFor>,
+  loop: ReturnType<typeof readDeskLoop>['loop'],
+  loopWaitsFree: boolean,
+): ReturnType<typeof continueTarget> => {
+  if (loop.kind === 'alive' && !loopWaitsFree) return { kind: 'refused', reason: 'loop-alive' };
+  const target = restartTarget(manifest);
+  return target.kind === 'continue' && loop.kind === 'alive' ? { ...target, stop: { pid: loop.pid } } : target;
+};
+
+/**
  * Starts a new worker on a desk, with `answer` in its prompt — on a desk that
  * holds an unanswered `PLOT-BLOCKED` marker, or, with `fresh`, on one whose
  * ending alone earns a new session with no marker in the tree.
@@ -813,12 +875,13 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
   // A FRESH START TAKES ITS PRECONDITION FROM THE ENDING INSTEAD, because
   // `holding-work` and `turn-limit` write no marker. The non-fresh path still
   // requires the marker.
-  const reading = await markerReading(worktree);
+  const amending = input.amend !== undefined;
+  const reading = amending ? null : await markerReading(worktree);
   const question = reading?.firstLine ?? '';
   const askedAt = reading?.askedAt ?? '';
   const ending = deskEnding(worktree);
   const freshAsked = input.fresh === true && endingAsksFreshStart(ending, branch);
-  if (!question && !freshAsked && input.restart === undefined) {
+  if (!question && !freshAsked && input.restart === undefined && !amending) {
     return refused(
       409,
       'no-question',
@@ -878,6 +941,11 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
       if (!verdict.ok) return refused(verdict.status, verdict.reason, verdict.detail);
       if (verdict.answer !== undefined) answer = verdict.answer;
     }
+    if (input.amend !== undefined) {
+      const verdict = await input.amend();
+      if (!verdict.ok) return refused(verdict.status, verdict.reason, verdict.detail);
+      if (verdict.answer !== undefined) answer = verdict.answer;
+    }
 
     // ASKED BEFORE ANY WRITE, and that is the decision: a refused continuation
     // must leave no `.plot-continuation.md`, no appended log and no removed
@@ -888,7 +956,7 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
     const manifestAnswer = deskManifestFor(opts.repoRoot, worktree, opts);
     // `readDeskLoop` is the one live-loop reading; `plot-desk-loop.mjs` asks it too.
     const { loop, waitsFree: loopWaitsFree } = readDeskLoop(worktree, manifestAnswer);
-    const target = input.restart !== undefined ? restartTarget(manifestAnswer) : continueTarget({
+    const target = amending ? amendDeskTarget(manifestAnswer, loop, loopWaitsFree) : input.restart !== undefined ? restartTarget(manifestAnswer) : continueTarget({
       branch,
       manifest: manifestAnswer,
       ending,
@@ -1058,6 +1126,7 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
       question,
       landed,
       truncated: landed.length >= COMMIT_MAX,
+      ...(amending ? { mode: 'amendment' as const } : {}),
     });
 
     const promptPath = path.join(worktree, CONTINUATION_NAME);
@@ -1069,6 +1138,7 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
         error: `cannot write ${promptPath}: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
+    input.onPromptWritten?.(promptPath);
 
     // A FAILED RUN LEAVES NO PROMPT. A later loop on this worktree reads
     // `PLOT_CONTINUATION` and would resume with an answer this run never started;
@@ -1205,7 +1275,7 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
     // THE PREVIOUS ENDING IS SUPERSEDED BY A RESTART. Left in place, a restarted
     // worker killed before it writes its own ending would be read as the
     // previous run's `stopped`, and `endingAction` answers `leave` for that.
-    if (input.restart !== undefined) {
+    if (input.restart !== undefined || amending) {
       try {
         fs.rmSync(path.join(worktree, ENDING_FILENAME), { force: true });
       } catch {
