@@ -33,7 +33,7 @@
 - [x] [a-recovered-default-branch-warns-again] A recovered default branch warns again (#2677) <!-- pr: #3969, branch: bug/a-recovered-default-branch-warns-again -->
 - [x] [the-pending-re-ask-costs-one-call-per-interval] The pending re-ask costs one call per interval (#2605) <!-- pr: #3969, branch: bug/the-pending-re-ask-costs-one-call-per-interval -->
 - [x] [an-implement-run-restores-only-its-own-move] An implement run restores only its own move (#2539) <!-- pr: #3969, branch: bug/an-implement-run-restores-only-its-own-move -->
-- [ ] [a-person-amends-a-slice-in-review] A person amends a slice in review (#3978) <!-- pr: #3979, branch: bug/a-desk-edited-after-its-ending-is-left -->
+- [x] [a-person-amends-a-slice-in-review] A person amends a slice in review (#3978) <!-- pr: #3979, branch: bug/a-desk-edited-after-its-ending-is-left -->
 - [x] [the-caret-folds-a-plan-with-an-exception] The caret folds a plan with an exception (#3985) <!-- pr: #3986, branch: bug/the-caret-folds-a-plan-with-an-exception -->
 - [x] [a-branch-only-plan-carries-its-author] A branch-only plan carries its author (#3987) <!-- pr: #3988, branch: bug/a-branch-only-plan-carries-its-author -->
 - [x] [the-controller-gate-passes-a-print-only-read] The controller gate passes a print-only read of a controller's script (#3967) <!-- pr: #3995, branch: bug/the-controller-gate-passes-a-print-only-read -->
