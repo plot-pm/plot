@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Planning
+- **State:** Active
 - **Start:** 2026-12-14
 - **End:** 2026-12-18
 - **Owner:** jwloka
@@ -18,6 +18,7 @@
 The axsy sprints made the fleet run a Bitbucket repository unattended. This week's runs still showed stops nothing acts on: spent conflict and red-CI attempts with no escalation, a merge retry with no bound, a run log 69 % of which is never read back, and gates and refusals that mislead the person who has to act. This sprint closes those, so a person is asked only where a decision is theirs. Max's amended `handoffs` plan carries the run-log repairs and the `nobody` hold once he accepts PR #3984.
 
 ### Must Have
+- [ ] [a-closed-pr-is-tried-once-per-head] A closed PR is tried once per head (#4007) <!-- pr: #4010, branch: bug/a-closed-pr-is-tried-once-per-head -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
      it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
@@ -27,11 +28,10 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 
 
 ### Should Have
-- [ ] [a-closed-pr-is-tried-once-per-head] A closed PR is tried once per head (#4007) <!-- pr: #4010, branch: bug/a-closed-pr-is-tried-once-per-head -->
 - [ ] [a-claim-release-prints-only-a-pin-it-wrote] A claim release prints only a pin it wrote (#4008) <!-- pr: #4010, branch: bug/a-claim-release-prints-only-a-pin-it-wrote -->
 - [ ] [the-brief-push-gate-reads-each-push-where-it-runs] The brief-push gate reads each push where it runs (#2647) <!-- pr: #4010, branch: bug/the-brief-push-gate-reads-each-push-where-it-runs -->
 - [ ] [the-reset-gate-refuses-a-head-move-without-hard] The reset gate refuses a HEAD move without --hard (#2632) <!-- pr: #4010, branch: bug/the-reset-gate-refuses-a-head-move-without-hard -->
-- [ ] [a-review-of-an-empty-change-writes-failure] A review of an empty change writes failure (#1833) <!-- pr: #4010, branch: bug/a-review-of-an-empty-change-writes-failure -->
+- [x] [a-review-of-an-empty-change-writes-failure] A review of an empty change writes failure (#1833) <!-- pr: #4010, branch: bug/a-review-of-an-empty-change-writes-failure -->
 - [ ] [a-heading-slice-records-its-pr] A heading slice records its PR (#2624) <!-- pr: #4010, branch: bug/a-heading-slice-records-its-pr -->
 
 <!-- add items here -->

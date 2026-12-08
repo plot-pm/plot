@@ -4,13 +4,15 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #1833
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
+- **Started:** 2026-12-08, Jan Wloka, `bug/a-review-of-an-empty-change-writes-failure`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
@@ -42,7 +44,7 @@ Verified on `origin/main` at `ab2bf0ba6` on 2026-12-08. #1833 tracks nine member
 
 ### Empty-change refusal
 
-- `bug/a-review-of-an-empty-change-writes-failure` — `emptyChange` reads the change's file list, and `plot-review` writes `failure` naming `empty-change` with no reviewer run where it answers true <!-- builds: emptyChange, the review's empty-change rule --> <!-- tests: tests that fail before the fix. packages/domain/test/review-verdict.test.ts: emptyChange([]) and emptyChange(['PLOT-BLOCKED.md']) answer true; a list with one source file answers false. packages/board/test/unit/review.test.ts: a readChange stub answering files [] and an empty diff: the agent run is never started, the host receives one commitStatus with state failure and a description naming empty-change, and the outcome code is 3 (fails before the fix: the agent runs and success is written) -->
+- `bug/a-review-of-an-empty-change-writes-failure` — `emptyChange` reads the change's file list, and `plot-review` writes `failure` naming `empty-change` with no reviewer run where it answers true <!-- builds: emptyChange, the review's empty-change rule --> <!-- tests: tests that fail before the fix. packages/domain/test/review-verdict.test.ts: emptyChange([]) and emptyChange(['PLOT-BLOCKED.md']) answer true; a list with one source file answers false. packages/board/test/unit/review.test.ts: a readChange stub answering files [] and an empty diff: the agent run is never started, the host receives one commitStatus with state failure and a description naming empty-change, and the outcome code is 3 (fails before the fix: the agent runs and success is written) --> → #4014
 
 ## Notes
 

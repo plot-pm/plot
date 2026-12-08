@@ -44,7 +44,7 @@ Verified on `origin/main` at `ab2bf0ba6` on 2026-12-08.
 
 ### Not-open hold
 
-- `bug/a-closed-pr-is-tried-once-per-head` — `mergeTick` records a `pr-not-open` refusal per head and `updatedAt`, and skips the PR until either moves <!-- builds: notOpenHolds, the merge pass's not-open hold rule --> <!-- tests: tests that fail before the fix. packages/domain/test/merge-not-open.test.ts: same head and same updatedAt holds; a newer updatedAt or another head releases; an unparseable updatedAt holds. packages/fleet/test/unit/auto-merge.test.ts: a port whose mergeAt answers pr-not-open, three mergeTick passes over the same row: mergeAt is called once (fails before the fix with 3) and the run log holds one failed: pr-not-open line; a fourth pass with a newer updatedAt calls mergeAt again; a pass with a new head calls it again -->
+- `bug/a-closed-pr-is-tried-once-per-head` — `mergeTick` records a `pr-not-open` refusal per head and `updatedAt`, and skips the PR until either moves <!-- builds: notOpenHolds, the merge pass's not-open hold rule --> <!-- tests: tests that fail before the fix. packages/domain/test/merge-not-open.test.ts: same head and same updatedAt holds; a newer updatedAt or another head releases; an unparseable updatedAt holds. packages/fleet/test/unit/auto-merge.test.ts: a port whose mergeAt answers pr-not-open, three mergeTick passes over the same row: mergeAt is called once (fails before the fix with 3) and the run log holds one failed: pr-not-open line; a fourth pass with a newer updatedAt calls mergeAt again; a pass with a new head calls it again --> → #4015
 
 ## Notes
 

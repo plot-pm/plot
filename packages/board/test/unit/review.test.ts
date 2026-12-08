@@ -552,6 +552,47 @@ describe('reviewPr', () => {
     expect(r.files.has(DIFF_FILE)).toBe(false);
   });
 
+  describe('a change that holds no work', () => {
+    const PASSED = 'Findings: HIGH 0, MEDIUM 0, LOW 0\n';
+    const empty = (files: string[]): ReviewChange => ({ ok: true, mergeBase: MERGE_BASE, files, diff: '' });
+
+    for (const [name, files] of [['no file', []], ['a marker alone', ['PLOT-BLOCKED.md']]] as const) {
+      it(`writes failure naming empty-change and starts no reviewer for ${name}`, async () => {
+        const r = rig(PASSED, { change: empty([...files]) });
+        const out = await reviewPr(r.deps, '7');
+        expect(out.code).toBe(3);
+        expect(r.requests).toHaveLength(0);
+        expect(r.statuses).toEqual([{
+          sha: HEAD, state: 'failure', context: 'plot/review',
+          description: 'empty-change: PR #7 changes no file',
+          targetUrl: 'https://github.com/o/r/pull/7',
+        }]);
+        expect(r.allStatuses.filter((s) => s.state === 'success')).toHaveLength(0);
+        expect(r.prComments).toHaveLength(0);
+        expect(out.lines.filter((l) => l.includes('empty-change'))).toHaveLength(1);
+        expect(r.removed).toEqual([TREE]);
+      });
+    }
+
+    it('does not carry a passed review of an earlier empty diff', async () => {
+      const files = new Map([[`${REVIEWS}/7-${MOVED}.md`, PASSED], [`${REVIEWS}/7-${MOVED}.diff`, '']]);
+      const r = rig(PASSED, { change: empty([]), files });
+      const out = await reviewPr(r.deps, '7');
+      expect(out.code).toBe(EXIT.refused);
+      expect(r.requests).toHaveLength(0);
+      expect(r.statuses.map((s) => s.state)).toEqual(['failure']);
+      expect(r.files.has(`${REVIEWS}/7-${HEAD}.md`)).toBe(false);
+    });
+
+    it('still runs the reviewer for one source file', async () => {
+      const r = rig(PASSED, { change: { ok: true, mergeBase: MERGE_BASE, files: ['src/a.ts'], diff: DIFF } });
+      const out = await reviewPr(r.deps, '7');
+      expect(out.code).toBe(EXIT.ok);
+      expect(r.requests).toHaveLength(1);
+      expect(r.statuses.map((s) => s.state)).toEqual(['success']);
+    });
+  });
+
   it('refuses when the change cannot be read: no run, no status, no comment, tree removed', async () => {
     const r = rig(FINDINGS, { change: { ok: false, why: 'git diff failed' } });
     const out = await reviewPr(r.deps, '7');

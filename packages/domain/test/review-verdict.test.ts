@@ -8,6 +8,7 @@ import {
   OUTSIDE_THE_CHANGE_HEADING,
   REVIEW_ARGUMENT_LIMIT,
   REVIEW_INLINE_DIFF_LIMIT,
+  emptyChange,
   reviewRequestBlock,
   reviewVerdict,
 } from '../src/rules/review-verdict.js';
@@ -240,5 +241,23 @@ describe('reviewerRoleFloor', () => {
 
   it('refuses a file with no frontmatter', () => {
     expect(reviewerRoleFloor('no frontmatter')).toMatchObject({ read: 'refused' });
+  });
+});
+
+describe('emptyChange', () => {
+  it('answers true for no files', () => {
+    expect(emptyChange([])).toBe(true);
+  });
+
+  it('answers true for a marker alone', () => {
+    expect(emptyChange(['PLOT-BLOCKED.md'])).toBe(true);
+  });
+
+  it('answers false for one source file', () => {
+    expect(emptyChange(['src/a.ts'])).toBe(false);
+  });
+
+  it('answers false for a marker beside a source file', () => {
+    expect(emptyChange(['PLOT-BLOCKED.md', 'src/a.ts'])).toBe(false);
   });
 });

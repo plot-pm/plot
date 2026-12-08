@@ -18,6 +18,7 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { isSyncPr, mayBeSyncPr, syncPathVerdict, type UnreadSyncGate } from '@plot-pm/domain/rules/state-sync';
 import { stateSyncGateFor, type StateSyncGate } from './state-sync-gate.js';
 import {
+  emptyChange,
   reviewerCommand,
   reviewerRoleFloor,
   reviewRequestBlock,
@@ -71,7 +72,14 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * names the verdict file holding the findings, and the run exits
  * {@link EXIT.issueNotOpened}.
  *
- * Every refusal writes no status and exits non-zero with the reason.
+ * A change whose file list is empty, or holds only `PLOT-BLOCKED*` markers
+ * (`emptyChange`), starts no reviewer and posts no comment: the run writes
+ * `failure` with `empty-change: PR #<n> changes no file` and exits
+ * {@link EXIT.refused}. The check runs before the diff file is written and
+ * before an earlier review is carried, so a passed review of an empty diff
+ * never carries to a head that changes nothing.
+ *
+ * Every other refusal writes no status and exits non-zero with the reason.
  */
 
 /** The exit codes the caller reads. */
@@ -80,7 +88,7 @@ export const EXIT = {
   ok: 0,
   /** The arguments were unusable. */
   usage: 2,
-  /** The run refused; no status was written. */
+  /** The run refused; no status was written, except `failure` for an empty change. */
   refused: 3,
   /**
    * A status was written, and the findings were not posted: the host cannot
@@ -378,6 +386,34 @@ const markPending = async (deps: ReviewDeps, pr: Pr, sha: string, lock: RunLock)
 };
 
 /**
+ * Writes `plot/review: failure` on `sha` for a change that holds no work, under
+ * the same two write-time guards as {@link finishReview}: no write over a
+ * `failure` on the head, and none over another run's `pending`.
+ *
+ * @param deps - the ports.
+ * @param pr - the pull request under review.
+ * @param sha - the reviewed head.
+ * @param lock - this run's lock, whose run id the `pending` description carries.
+ * @returns {@link EXIT.refused} with one line naming `empty-change`, or the
+ *   refusal naming the guard or the refused write.
+ */
+const emptyChangeFailure = async (deps: ReviewDeps, pr: Pr, sha: string, lock: RunLock): Promise<ReviewOutcome> => {
+  const reading = await readTrusted(deps, pr.number);
+  if (reading !== null && reading.sha === sha) {
+    if (reading.state === 'failure') return refuse(`${sha} already carries a failure status; no run replaces it`);
+    if (reading.state === 'pending' && reading.description !== `run ${lock.runId}`) {
+      return refuse(`superseded by ${reading.description || 'another run'} before the status could be written`);
+    }
+  }
+  const description = `empty-change: PR #${pr.number} changes no file`;
+  const written = await deps.host.commitStatus({
+    sha, state: 'failure', context: REVIEW_CONTEXT, description, targetUrl: pr.url,
+  });
+  if (!written.ok) return refuse(`the host did not accept the status on ${sha}`);
+  return refuse(`PR #${pr.number} ${sha} failure, ${description}; no reviewer ran`);
+};
+
+/**
  * Runs one review.
  *
  * @param deps - the ports and file operations.
@@ -451,6 +487,7 @@ export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOut
     try {
       const change = await deps.readChange(tree, pr.base, sha);
       if (!change.ok) return refuse(`the change of PR #${pr.number} could not be read: ${change.why}`);
+      if (emptyChange(change.files)) return await emptyChangeFailure(deps, pr, sha, lock);
       const diffWrite = writeTextOutcome(deps, diffFile, change.diff);
       if (diffWrite !== null) return diffWrite;
       carried = carriedReview(sha, change.diff, priorReviews(deps, reviews, pr.number, sha));

@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
+- **Started:** 2026-12-08, Jan Wloka, `bug/the-brief-push-gate-reads-each-push-where-it-runs`
 
 ## Changelog
 
@@ -45,7 +46,7 @@ Verified on `origin/main` at `ab2bf0ba6` on 2026-12-08. The issue cites `gate.ts
 
 ### Push placement
 
-- `bug/the-brief-push-gate-reads-each-push-where-it-runs` — `pushesBriefBranch` reads each push call's own directory and skips option values, and the gate refuses a non-default push where no brief branch is named <!-- tests: tests that fail before the fix. packages/domain/test/brief-push.test.ts: 'git -C /tmp/x push origin HEAD' with /tmp/x on the brief branch and the cwd on main refuses, and with /tmp/x on main allows (fails before the fix); 'git push -o ci.skip origin' on the brief branch refuses (fails before the fix); with no brief branch, 'git push origin bug/x' refuses and 'git push origin main' allows; 'git push origin --delete bug/x' allows. packages/board/test/unit/brief-push-gate.test.ts: PLOT_BRIEF_ONLY=1 and PLOT_BRIEF_BRANCH unset, 'git push -u origin bug/x' is refused (fails before the fix: wants answers false); 'cd /wt && git push' with a currentBranch reading that answers the brief branch for /wt only is refused -->
+- `bug/the-brief-push-gate-reads-each-push-where-it-runs` — `pushesBriefBranch` reads each push call's own directory and skips option values, and the gate refuses a non-default push where no brief branch is named <!-- tests: tests that fail before the fix. packages/domain/test/brief-push.test.ts: 'git -C /tmp/x push origin HEAD' with /tmp/x on the brief branch and the cwd on main refuses, and with /tmp/x on main allows (fails before the fix); 'git push -o ci.skip origin' on the brief branch refuses (fails before the fix); with no brief branch, 'git push origin bug/x' refuses and 'git push origin main' allows; 'git push origin --delete bug/x' allows. packages/board/test/unit/brief-push-gate.test.ts: PLOT_BRIEF_ONLY=1 and PLOT_BRIEF_BRANCH unset, 'git push -u origin bug/x' is refused (fails before the fix: wants answers false); 'cd /wt && git push' with a currentBranch reading that answers the brief branch for /wt only is refused --> → #4012
 
 ## Notes
 
