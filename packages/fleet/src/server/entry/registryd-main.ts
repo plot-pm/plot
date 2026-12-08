@@ -105,6 +105,7 @@ import {
   sliceIdle,
 } from '@plot-pm/domain/rules/slice-idle';
 import type { IdleMergeHeld, SliceIdleReading } from '@plot-pm/domain/rules/slice-idle';
+import { encodeNotifiedOutcome } from '@plot-pm/domain/rules/notified-sent-at';
 import type { TempSweep } from '@plot-pm/domain/ports/temp-sweep';
 import { tempSweepDue } from '@plot-pm/domain/rules/temp-sweep';
 import { headroomFor } from '@plot-pm/domain/entities/machine';
@@ -2312,8 +2313,9 @@ export const notifyEscalations = async (
 /**
  * Applies the tick's `idle-notify` writes. Each message is sent through the
  * `Notifier`, all of them concurrently, so the slowest command bounds the
- * pass; each result then appends one `notified` run-log line, status `sent`,
- * `unaskable` or `failed <code>`.
+ * pass; each result then appends one `notified` run-log line whose outcome is
+ * the status `sent`, `unaskable` or `failed <code>`, then `: ` and the send
+ * time ({@link import('@plot-pm/domain/rules/notified-sent-at').encodeNotifiedOutcome}).
  *
  * **THE LINE'S `at` IS THE EPISODE'S START, NOT THE SEND TIME.** The
  * idle rule's episode key is `(branch, episodeStart)`
@@ -2332,6 +2334,7 @@ export const notifyEscalations = async (
  * @param planOf - the plan file name (without `.md`) naming a branch; `''` where none does.
  * @param write - where a sent notification is reported.
  * @param warn - where a failed append is reported.
+ * @param now - the clock the send time is read from, epoch milliseconds.
  */
 export const notifyIdleSlices = async (
   report: TickReport,
@@ -2340,11 +2343,13 @@ export const notifyIdleSlices = async (
   planOf: (branch: string) => Promise<string>,
   write: (s: string) => void,
   warn: (s: string) => void,
+  now: () => number = Date.now,
 ): Promise<void> => {
   const items = report.decision.writes.filter((item): item is IdleNotifyWrite => item.kind === 'idle-notify');
   if (items.length === 0) return;
   const sender = await notifier();
   const results = await Promise.all(items.map((item) => sender.notify(item.message)));
+  const sentAt = new Date(now()).toISOString();
   const log = runLogFile({ cwd: repoRoot });
   for (const [i, item] of items.entries()) {
     const result = results[i];
@@ -2359,7 +2364,7 @@ export const notifyIdleSlices = async (
       pr: '',
       head: '',
       step: 'notified',
-      outcome: status,
+      outcome: encodeNotifiedOutcome(status, sentAt),
       at: item.episodeStart,
     });
     if (!appended.ok) warn(`plot-fleetd: could not append to the run log for ${item.branch}\n`);

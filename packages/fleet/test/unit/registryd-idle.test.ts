@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { decodeRunLogLine, runLogFile } from '@plot-pm/domain/adapters';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
+import { notifiedSentAt } from '@plot-pm/domain/rules/notified-sent-at';
 import { IDLE_MERGE_REASK_MS, idleEpisodeKey, sliceIdle } from '@plot-pm/domain/rules/slice-idle';
 
 import { notifyIdleSlices, idleWorldForRepo } from '../../src/server/entry/registryd-main.js';
@@ -78,7 +79,8 @@ describe('notifyIdleSlices — applies the tick\'s idle-notify writes, once each
     expect(sent).toEqual(['idle']);
     const lines = readRunLog(root);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ branch: 'feature/x', step: 'notified', outcome: 'sent', at: clockStart });
+    expect(lines[0]).toMatchObject({ branch: 'feature/x', step: 'notified', at: clockStart });
+    expect(lines[0]!.outcome).toMatch(/^sent: \d{4}-/);
     delete process.env[RUN_LOG_HOME_ENV];
   });
 
@@ -87,7 +89,7 @@ describe('notifyIdleSlices — applies the tick\'s idle-notify writes, once each
     process.env[RUN_LOG_HOME_ENV] = root;
     const notifier: Notifier = { notify: async () => ({ ok: false, why: 'unaskable' }) };
     await notifyIdleSlices(idleTick('feature/x', '2026-10-01T00:00:00.000Z'), root, async () => notifier, async () => 'plan-a', () => {}, () => {});
-    expect(readRunLog(root)[0]).toMatchObject({ outcome: 'unaskable' });
+    expect(readRunLog(root)[0]!.outcome).toMatch(/^unaskable: \d{4}-/);
     delete process.env[RUN_LOG_HOME_ENV];
   });
 
@@ -96,7 +98,7 @@ describe('notifyIdleSlices — applies the tick\'s idle-notify writes, once each
     process.env[RUN_LOG_HOME_ENV] = root;
     const notifier: Notifier = { notify: async () => ({ ok: false, why: 'failed', code: 7 }) };
     await notifyIdleSlices(idleTick('feature/x', '2026-10-01T00:00:00.000Z'), root, async () => notifier, async () => 'plan-a', () => {}, () => {});
-    expect(readRunLog(root)[0]).toMatchObject({ outcome: 'failed 7' });
+    expect(readRunLog(root)[0]!.outcome).toMatch(/^failed 7: \d{4}-/);
     delete process.env[RUN_LOG_HOME_ENV];
   });
 
@@ -327,6 +329,59 @@ describe('a moved line with an empty plan starts an idle episode, read through t
     await tick(Date.parse(movedAt) + 240_000);
     expect(sent).toHaveLength(1);
     delete process.env[RUN_LOG_HOME_ENV];
+  });
+});
+
+describe('a notified line holds its send time in the outcome, read through the file adapter', () => {
+  it('reads `sent: <ISO>` with `at` the episode start, and a second tick on the same episode notifies nothing', async () => {
+    const root = repo();
+    process.env[RUN_LOG_HOME_ENV] = root;
+    const movedAt = '2026-12-07T10:00:00.000Z';
+    expect((await runLogFile({ home: root }).append({
+      plan: 'plan-a', branch: 'feature/x', pr: '41', head: 'abc1234', step: 'review-start', outcome: 'moved', at: movedAt,
+    })).ok).toBe(true);
+    const sent: string[] = [];
+    const notifier: Notifier = { notify: async (message) => { sent.push(message); return { ok: true }; } };
+    const desks = async () => [{ worktree: root, branch: 'feature/x' }];
+    const notMerged = async () => ({ ok: true as const, value: 'not-merged' as const });
+    const fleetdStartedAt = Date.parse('2026-12-07T09:00:00.000Z');
+    const tick = async (now: number) => {
+      const reader = idleWorldForRepo(root, '/nonexistent', fleetdStartedAt, desks, notMerged);
+      const [verdict] = sliceIdle({
+        slices: await reader.readings(),
+        fleetdStartedAt,
+        boundMs: 60_000,
+        recordedEpisodes: await reader.recordedEpisodes(),
+        now: () => now,
+      });
+      if (verdict.idle && verdict.isNew) {
+        await notifyIdleSlices(idleTick('feature/x', verdict.episodeStart), root, async () => notifier, async () => 'plan-a', () => {}, () => {}, () => now);
+      }
+      return verdict;
+    };
+    const sendAt = Date.parse(movedAt) + 120_000;
+    await tick(sendAt);
+    expect(sent).toHaveLength(1);
+    const read = await runLogFile({ home: root }).read();
+    if (!read.ok) throw new Error('run log unread');
+    const notified = read.value.filter((l) => l.step === 'notified');
+    expect(notified).toHaveLength(1);
+    expect(notified[0]).toMatchObject({ outcome: `sent: ${new Date(sendAt).toISOString()}`, at: movedAt });
+    expect(notifiedSentAt(notified[0]!)).toBe(new Date(sendAt).toISOString());
+    await tick(sendAt + 120_000);
+    expect(sent).toHaveLength(1);
+    delete process.env[RUN_LOG_HOME_ENV];
+  });
+
+  it('decodes an old `sent` line with no time as null', async () => {
+    const root = repo();
+    expect((await runLogFile({ home: root }).append({
+      plan: 'plan-a', branch: 'feature/x', pr: '', head: '', step: 'notified', outcome: 'sent', at: '2026-10-01T00:00:00.000Z',
+    })).ok).toBe(true);
+    const read = await runLogFile({ home: root }).read();
+    if (!read.ok) throw new Error('run log unread');
+    const [old] = read.value;
+    expect(notifiedSentAt(old!)).toBeNull();
   });
 });
 
