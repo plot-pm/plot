@@ -1,6 +1,6 @@
 # Bitbucket run sheet, second run
 
-The second person's run takes one slice in `quatico/axsy-integrationlayer` from an approved plan to a merged pull request with no person writing its brief, reviewing it or merging it. It is the proof of sprint `plot-proves-axsy-unattended` (2026-12-07 to 2026-12-11), which carried it over from `plot-runs-axsy-unattended`, and answers the three open questions of plan [`plot-runs-in-a-bitbucket-code-repository`](../plans/2026-12-02-plot-runs-in-a-bitbucket-code-repository.md). The first run's sheet is [2026-12-02-bitbucket-run-sheet.md](2026-12-02-bitbucket-run-sheet.md); its record is in that plan's Notes, "Bitbucket run 2026-12-03".
+The second person's run takes one slice in `quatico/axsy-integrationlayer` from an approved plan to a merged pull request with no person writing its brief, reviewing it or merging it. It is the Must of sprint `the-axsy-run-proves-unattended` (2026-12-08 to 2026-12-11), which carried it over from `plot-proves-axsy-unattended` and `plot-runs-axsy-unattended`, and answers the three open questions of plan [`plot-runs-in-a-bitbucket-code-repository`](../plans/2026-12-02-plot-runs-in-a-bitbucket-code-repository.md). The first run's sheet is [2026-12-02-bitbucket-run-sheet.md](2026-12-02-bitbucket-run-sheet.md); its record is in that plan's Notes, "Bitbucket run 2026-12-03".
 
 Follow the guide's section [A Bitbucket code repository](../adoption-guide.md#a-bitbucket-code-repository) as written. When a step fails, record it and go on where you can, and do not repair Plot by hand.
 
