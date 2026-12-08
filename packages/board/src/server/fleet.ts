@@ -105,7 +105,8 @@ import { readReleaseVersions } from '@plot-pm/domain/workflows/board-reads';
 // names. `slotsFile` is seamed by `PLOT_BUDGET_HOME`, which is how a test moves
 // it, exactly as `budgetFile` is.
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
-import { readReviewRuns } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { readReviewLocks, readReviewRuns, reviewLocksDir } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { commonGitDir } from '@plot-pm/fleet/shared/agent-log';
 import { listFixerAttempts } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
 import { roleRuns, type PlanRunsRead, type RoleRun } from '@plot-pm/domain/rules/agent-roles';
 import { fleetTokensFigure, lastRunTokens, tokensOnDay } from '@plot-pm/domain/rules/agent-run-tokens';
@@ -8880,6 +8881,8 @@ const machineReadingOf = (repoRoot: string, connector: string | null) => {
 
 /**
  * The reviewer, fixer, design and verify agents, each read once from its own state file.
+ * Reviewer runs come from `review-in-flight.json` and from `plot-review`'s run locks
+ * under `<common git dir>/plot/state/reviews/`; `roleRuns` merges the two.
  * A design run carries the branch its spec run claims (`designBranch`); a verify run
  * judges a delivery commit on the default branch and carries none.
  *
@@ -8890,8 +8893,10 @@ const machineReadingOf = (repoRoot: string, connector: string | null) => {
 export const readRoleRuns = async (repoRoot: string, now: number): Promise<RoleRun[]> => {
   const design = readDesignStatus(repoRoot);
   const verify = readVerifyStatus(repoRoot);
+  const inFlight = readReviewRuns(repoRoot, pidAnswers);
+  const locks = readReviewLocks(reviewLocksDir(commonGitDir(repoRoot) ?? path.join(repoRoot, '.git')), pidAnswers);
   return roleRuns({
-    reviews: readReviewRuns(repoRoot, pidAnswers),
+    reviews: inFlight === null && locks.length === 0 ? null : [...(inFlight ?? []), ...locks],
     fixers: await listFixerAttempts(repoRoot),
     design: design === null ? null : planRunsRead(design.running, design.rows.map((row) => ({ ...row, plan: row.plan })), designBranch),
     verify: verify === null ? null : planRunsRead(verify.running, verify.rows.map((row) => ({ ...row, plan: row.slug }))),

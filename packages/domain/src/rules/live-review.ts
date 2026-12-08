@@ -1,9 +1,6 @@
 import type { RoleRun } from './agent-roles.js';
 import type { PrReading } from './delivery-placement.js';
-
-/** Whether two commit names, either of which may be abbreviated, name the same commit. Empty names match nothing. */
-const sameHead = (a: string, b: string): boolean =>
-  a !== '' && b !== '' && (a.length <= b.length ? b.startsWith(a) : a.startsWith(b));
+import { sameHead } from './review-run.js';
 
 /**
  * The review word the board shows for one open PR, with live reviewer runs applied.

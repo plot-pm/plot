@@ -1,7 +1,7 @@
 import type { FixerAttemptsRecord, FixerFinding } from '../entities/fixer-attempts.js';
 import type { AgentRole } from './delivery-placement.js';
 import { fixerAttemptsSpent } from './fixer-attempts.js';
-import { reviewRunLive, type ReviewRunEntry } from './review-run.js';
+import { reviewRunLive, sameHead, type ReviewRunEntry } from './review-run.js';
 
 /** The roles whose agent the board reads from a state file rather than from the registry. */
 export type RunRole = 'reviewer' | 'fixer' | 'design' | 'verify';
@@ -41,7 +41,11 @@ export interface StoppedRun {
   log: string;
 }
 
-/** One live-or-dead review entry and whether its pid answered. */
+/**
+ * One live-or-dead review run and whether its pid answered. The entry comes from
+ * `.plot/state/review-in-flight.json` or from a `plot-review` run lock under
+ * `<common git dir>/plot/state/reviews/`, whose file time is the start.
+ */
 export interface ReviewRead {
   entry: ReviewRunEntry;
   pidAlive: boolean;
@@ -89,17 +93,25 @@ const parseTime = (iso: string): number | null => {
  * only where an attempt carries an `inFlight` mark; the attempt record alone is
  * not a run, and an unreadable record shows no agent. A design or verify run
  * carries no start time. A design or verify run that a pass recorded as stopped
- * or failed, and that is not running again, is a run with a `stopped` fact. A design or verify run carries `branch` where the reading's `branches` names one for its plan. A fixer run carries `attempt`, counted by `fixerAttemptsSpent` on the kind of finding the in-flight attempt answers. A fixer run carries `finding`, the kind of finding the in-flight attempt answers. A reviewer run carries `head`, the entry's head commit. The approver has no source and never appears.
+ * or failed, and that is not running again, is a run with a `stopped` fact. A design or verify run carries `branch` where the reading's `branches` names one for its plan. A fixer run carries `attempt`, counted by `fixerAttemptsSpent` on the kind of finding the in-flight attempt answers. A fixer run carries `finding`, the kind of finding the in-flight attempt answers. A reviewer run carries `head`, the entry's head commit. Review reads come from the in-flight file and from `plot-review`'s run locks; reads on the same PR whose heads name the same commit, either abbreviated, give one run with the earlier start and the longer head, and each read counts only while {@link reviewRunLive} says so. The approver has no source and never appears.
  *
  * @param readings - what each state file said.
  * @returns one run per live source entry, in the order reviewer, fixer, design, verify.
  */
 export const roleRuns = (readings: RoleReadings): RoleRun[] => {
-  const runs: RoleRun[] = [];
+  const reviews: { pr: number; head: string; startedAt: number }[] = [];
   for (const { entry, pidAlive } of readings.reviews ?? []) {
     if (!reviewRunLive(entry, pidAlive, readings.now, readings.reviewBoundMs)) continue;
-    runs.push({ id: `agent:reviewer:${entry.pr}:${entry.head.slice(0, 7)}`, role: 'reviewer', pr: entry.pr, head: entry.head, startedAt: entry.startedAt });
+    const same = reviews.find((run) => run.pr === entry.pr && sameHead(run.head, entry.head));
+    if (same === undefined) {
+      reviews.push({ pr: entry.pr, head: entry.head, startedAt: entry.startedAt });
+      continue;
+    }
+    if (entry.head.length > same.head.length) same.head = entry.head;
+    same.startedAt = Math.min(same.startedAt, entry.startedAt);
   }
+  const runs: RoleRun[] = reviews.map(({ pr, head, startedAt }) =>
+    ({ id: `agent:reviewer:${pr}:${head.slice(0, 7)}`, role: 'reviewer', pr, head, startedAt }));
   for (const { pr, record } of readings.fixers ?? []) {
     if (record === 'none' || record === 'unreadable') continue;
     const flying = record.attempts.filter((attempt) => attempt.inFlight !== undefined);
