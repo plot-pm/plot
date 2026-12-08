@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4024 merged
+- **Started:** 2026-12-08, Jan Wloka, `bug/a-held-pr-blocks-delivery-in-every-phase`
 
 ## Changelog
 
