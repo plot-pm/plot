@@ -243,6 +243,7 @@ Long-running work spanning several plans. Stories carry the intent and the decis
 | [the-shell-holds-no-behavior](docs/stories/archived/the-shell-holds-no-behavior/STORY-the-shell-holds-no-behavior.md) | done, archived 2026-11-09 | Every `.sh` under `skills/plot/scripts/` is a launcher, and the fleet runs apart from the board |
 | [an-agent-is-declared-and-corrected](docs/stories/archived/an-agent-is-declared-and-corrected/STORY-an-agent-is-declared-and-corrected.md) | done, archived 2026-09-14 | An agent is declared as a kind of worker, and a failed gate becomes a correction rather than a halt |
 | [plot-works-in-five-phases](docs/stories/archived/plot-works-in-five-phases/STORY-plot-works-in-five-phases.md) | done, archived 2026-10-29 | The board's phases are a declared workflow: Discovery holds stories and tickets, plans pass through Design, Development, Testing and Released, and the fleet writes specs and verifies deliveries |
+| [feature-shapes](docs/stories/feature-shapes/STORY-feature-shapes.md) | active | Feature shapes (V, A, H, I, O) and slicing anti-patterns for agents — route each finding of a sprint, and let a factory complete a sprint without a person |
 
 ---
 
