@@ -110,7 +110,7 @@ const findPlan = async (store: PlanStore, planDir: string, branch: string, where
   return found.file;
 };
 
-/** Appends ` → <repo>#<pr>` to the branch's bullet in `tmpwt` and stages it, or refuses. */
+/** Records `<pr>` on the branch's heading or bullet in `tmpwt` and stages it, or refuses. */
 const annotate = async (
   store: PlanStore,
   ctx: RecordPrContext,
@@ -126,11 +126,12 @@ const annotate = async (
     if (result.reason === 'branch-claimed-twice') {
       throw new Refused(`${rel} names ${args.branch} on lines ${result.lines.join(', ')} — refusing to pick one`);
     }
-    throw new Refused(
-      result.reason === 'already-annotated'
-        ? `${rel} already carries a PR annotation on the ${args.branch} line — refusing to add a second`
-        : `${rel} does not carry a bulleted line for ${args.branch}`,
-    );
+    const sentences = {
+      'already-annotated': `${rel} already carries a PR annotation on the ${args.branch} line — refusing to add a second`,
+      'heading-takes-no-repo': `${rel} names ${args.branch} in a heading, which reads PR: #N only — refusing to write ${repo}#${args.pr}`,
+      'branch-unaddressed': `${rel} carries no heading or bulleted line for ${args.branch} in a slice section`,
+    } as const;
+    throw new Refused(sentences[result.reason]);
   }
   const written = await store.writeText(rel, result.content);
   if (!written.ok) throw new Refused(`could not write ${rel} in ${tmpwt}`);

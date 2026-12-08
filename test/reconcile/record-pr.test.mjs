@@ -42,7 +42,7 @@ const PLAN_NAME = '2099-01-01-smoke-test.md';
 const PLAN_BODY = (branch) => `# Smoke Test\n\nStatus: Approved\n\n## Slices\n\n### Fix\n\n- \`${branch}\` — do the thing\n`;
 
 /** A bare origin plus a `main` checkout clone carrying one plan, and a desk worktree for the branch the plan names. */
-const makeEstate = (label, branch) => {
+const makeEstate = (label, branch, body = PLAN_BODY(branch)) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-recordpr-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -53,7 +53,7 @@ const makeEstate = (label, branch) => {
   git(main, 'config', 'user.name', 'Plot Test');
   git(main, 'config', 'commit.gpgsign', 'false');
   fs.mkdirSync(path.join(main, 'docs', 'plans'), { recursive: true });
-  fs.writeFileSync(path.join(main, 'docs', 'plans', PLAN_NAME), PLAN_BODY(branch));
+  fs.writeFileSync(path.join(main, 'docs', 'plans', PLAN_NAME), body);
   git(main, 'add', '-A');
   git(main, 'commit', '-qm', 'init');
   git(main, 'push', '-q', 'origin', 'main');
@@ -115,6 +115,19 @@ test('plot-record-pr.sh: appends the PR number and leaves the main checkout clea
 
   const text = fs.readFileSync(path.join(main, 'docs', 'plans', PLAN_NAME), 'utf8');
   assert.match(text, new RegExp('`' + branch + '` — do the thing → #4242'));
+});
+
+test('plot-record-pr.sh: writes PR: #N into a heading that names the branch', () => {
+  const branch = 'bug/record-pr-heading';
+  const body = `# Smoke Test\n\nStatus: Approved\n\n## Slices\n\n### Fix (Branch: ${branch})\n\nProse about the slice.\n`;
+  const { main, desk } = makeEstate('heading', branch, body);
+
+  execFileSync('bash', [recordPr, branch, '4243'], { cwd: desk, encoding: 'utf8', env: childEnv() });
+
+  git(main, 'fetch', '-q', 'origin', 'main');
+  git(main, 'merge', '-q', '--ff-only', 'origin/main');
+  const text = fs.readFileSync(path.join(main, 'docs', 'plans', PLAN_NAME), 'utf8');
+  assert.match(text, new RegExp(`### Fix \\(Branch: ${branch}, PR: #4243\\)`));
 });
 
 test('plot-record-pr.sh: the write and the commit are the same tree — no desk-local uncommitted change is left behind', () => {
