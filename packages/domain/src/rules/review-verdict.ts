@@ -1,3 +1,5 @@
+import { isBlockedMarker } from './claim-only-slice.js';
+
 /** The severity counts a reviewer's verdict file states. */
 export interface ReviewCounts {
   high: number;
@@ -71,6 +73,15 @@ export interface ReviewRequest {
   /** The full diff text. */
   diff: string;
 }
+
+/**
+ * Whether a change holds no work to review.
+ *
+ * @param files - the paths the change touches.
+ * @returns true where the list is empty or every path is a `PLOT-BLOCKED*`
+ *   marker ({@link isBlockedMarker}); false where any path is another file.
+ */
+export const emptyChange = (files: readonly string[]): boolean => files.every(isBlockedMarker);
 
 /**
  * The fixed review-request block appended to the reviewer charter's prompt.
