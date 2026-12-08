@@ -1,4 +1,5 @@
 import { normalizeVersion } from '../entities/release.js';
+import { itemsFrom } from '../entities/sprint.js';
 import { planSlug } from './auto-dispatch.js';
 import { groupChangesets, type ReleaseChangeset } from './release-prepare.js';
 import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from './release-tag.js';
@@ -76,7 +77,35 @@ export interface ReleaseScopeSprint {
   readonly slugs: readonly string[];
   /** The tier of each slug in `slugs`, as {@link scopeItems} reads it. */
   readonly tiers: Readonly<Record<string, ScopeTier>>;
+  /**
+   * The unticked items under Must, Should and Could that name no plan, in file
+   * order, as {@link scopeOpenItems} reads them; empty where the sprint has none.
+   */
+  readonly openItems: readonly ScopeOpenItem[];
 }
+
+/** An unticked sprint item that names no plan. */
+export interface ScopeOpenItem {
+  /** The tier the item sits under. */
+  readonly tier: ScopeTier;
+  /** The sprint's wording of the item, without a trailing `<!-- … -->` comment. */
+  readonly text: string;
+}
+
+/**
+ * The unticked items under the Must, Should and Could headings of a sprint file that name no plan.
+ *
+ * Reads the file through `itemsFrom`, so a line with no plan has one parser.
+ *
+ * @param content - the whole sprint file.
+ * @returns each item with its tier and its text, in file order; a ticked item and a Deferred item are left out.
+ */
+export const scopeOpenItems = (content: string): ScopeOpenItem[] =>
+  itemsFrom(content).flatMap((item) =>
+    item.plan !== '' || item.checked || item.tier === 'deferred'
+      ? []
+      : [{ tier: item.tier, text: item.text.replace(/\s*<!--.*-->\s*$/, '').trim() }],
+  );
 
 /** A plan file as the release scope reads it. */
 export interface ReleaseScopePlan {
@@ -417,22 +446,54 @@ export const sprintPlanUnfinished = (plan: ReleaseScopePlan | undefined): boolea
   plan.file === '' ||
   !['delivered', 'released', 'superseded', 'rejected'].includes(plan.phase);
 
+/** What keeps an open sprint from closing at a release finish. */
+export interface SprintCloseHold {
+  /** The slugs of the sprint's unfinished Must plans, in sprint order. */
+  readonly plans: readonly string[];
+  /** The text of each unticked Must item that names no plan, in file order. */
+  readonly items: readonly string[];
+}
+
 /**
- * The Must plans that keep an open sprint from closing at a release finish.
+ * The Must plans and Must items that keep an open sprint from closing at a release finish.
  *
- * Reads the sprint's own `slugs` and `tiers` only, never another sprint's.
+ * Reads the sprint's own `slugs`, `tiers` and `openItems` only, never another sprint's.
+ * An unticked Should or Could item holds nothing, and a ticked item is not in `openItems`.
  *
  * @param open - the open sprint the finish would close.
  * @param plans - every plan file read.
- * @returns the slugs of the sprint's unfinished Must plans, in sprint order; an empty list where nothing holds the sprint.
+ * @returns the slugs of the sprint's unfinished Must plans and the text of its unticked Must items with no plan;
+ *   the sprint is held where either list is non-empty.
  */
 export const sprintCloseHold = (
-  open: Pick<ReleaseScopeSprint, 'slugs' | 'tiers'>,
+  open: Pick<ReleaseScopeSprint, 'slugs' | 'tiers' | 'openItems'>,
   plans: readonly ReleaseScopePlan[],
-): string[] => {
+): SprintCloseHold => {
   const bySlug = new Map(plans.map((p) => [p.slug, p]));
-  return open.slugs.filter((slug) => open.tiers[slug] === 'must' && sprintPlanUnfinished(bySlug.get(slug)));
+  return {
+    plans: open.slugs.filter((slug) => open.tiers[slug] === 'must' && sprintPlanUnfinished(bySlug.get(slug))),
+    items: open.openItems.filter((item) => item.tier === 'must').map((item) => item.text),
+  };
 };
+
+/**
+ * Whether a {@link SprintCloseHold} holds the sprint open.
+ *
+ * @param hold - the hold.
+ * @returns true where it names a Must plan or a Must item.
+ */
+export const sprintHeld = (hold: SprintCloseHold): boolean => hold.plans.length > 0 || hold.items.length > 0;
+
+/**
+ * The labels of what holds a sprint open.
+ *
+ * @param hold - the hold.
+ * @returns each plan slug, then each item as `[<text>]`, the label the release gate gives an item with no plan.
+ */
+export const sprintHoldNames = (hold: SprintCloseHold): string[] => [
+  ...hold.plans,
+  ...hold.items.map((text) => `[${text}]`),
+];
 
 /**
  * A field of a sprint file's `## Status` section, as the file spells it.
@@ -455,7 +516,8 @@ export const sprintStatusField = (content: string, names: readonly string[]): st
  *
  * @param file - the sprint file's path; its slug is the file name without `.md` and without a leading `YYYY-Www-`.
  * @param content - the whole sprint file.
- * @returns the slug, the `State:` (or legacy `Phase:`), the `Start:`, the `Release:`, the scope slugs and their tiers.
+ * @returns the slug, the `State:` (or legacy `Phase:`), the `Start:`, the `Release:`, the scope slugs and their tiers,
+ *   and the unticked items with no plan through {@link scopeOpenItems}.
  */
 export const releaseScopeSprintOf = (file: string, content: string): ReleaseScopeSprint => ({
   slug: file.slice(file.lastIndexOf('/') + 1).replace(/\.md$/, '').replace(/^\d{4}-W\d{2}-/, ''),
@@ -463,4 +525,5 @@ export const releaseScopeSprintOf = (file: string, content: string): ReleaseScop
   start: sprintStatusField(content, ['Start']),
   release: sprintStatusField(content, ['Release']),
   ...scopeItems(content),
+  openItems: scopeOpenItems(content),
 });

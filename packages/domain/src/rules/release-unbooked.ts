@@ -6,6 +6,7 @@ import {
   releaseScope,
   sprintCloseHold,
   sprintClosed,
+  sprintHoldNames,
   type ReleaseScopePlan,
   type ReleaseScopeSprint,
   type ReleaseTagSlices,
@@ -40,17 +41,17 @@ export interface ReleaseUnbooked {
   /** The slug of a sprint of the release that is not closed, or `null`. */
   readonly sprintOpen: string | null;
   /**
-   * The open sprint and its unfinished Must plans, where at least one holds it open; `null` otherwise.
+   * The open sprint and what holds it open, where an unfinished Must plan or an unticked Must item with no plan does; `null` otherwise.
    * A finish books the owed plans and leaves this sprint open.
    */
   readonly sprintHeld: SprintHeld | null;
 }
 
-/** An open sprint that unfinished Must plans hold open. */
+/** An open sprint that unfinished Must plans or unticked Must items hold open. */
 export interface SprintHeld {
   /** The sprint's slug. */
   readonly slug: string;
-  /** The slugs of the sprint's unfinished Must plans, in sprint order. */
+  /** The labels {@link sprintHoldNames} gives: each unfinished Must plan's slug in sprint order, then each unticked Must item with no plan as `[<text>]`. */
   readonly musts: readonly string[];
 }
 
@@ -68,7 +69,8 @@ export type ReleaseUnbookedAnswer = ReleaseUnbooked | 'none' | 'unaskable';
  * outside it is not owed, and a sprint plan with no reading, or any sprint
  * plan where `tagSlices` is `'unaskable'`, is owed on membership. The open
  * sprint is held where {@link sprintCloseHold} names an unfinished Must plan
- * from that sprint's own scope.
+ * or an unticked Must item with no plan from that sprint's own scope, and
+ * `sprintHeld.musts` names them through {@link sprintHoldNames}.
  *
  * @param readings - the newest tag, the sprints, the plans and the removed changesets.
  * @returns the version, the owed plans, an open sprint of the release and the Must plans that hold it;
@@ -87,7 +89,7 @@ export const releaseUnbooked = (readings: ReleaseUnbookedReadings): ReleaseUnboo
   const owed = releaseOwed(scope, plans);
   const open = scope.sprints.find((s) => !sprintClosed(s));
   if (owed.length === 0 && open === undefined) return 'none';
-  const musts = open === undefined ? [] : sprintCloseHold(open, plans);
+  const musts = open === undefined ? [] : sprintHoldNames(sprintCloseHold(open, plans));
   return {
     version,
     plans: owed,
@@ -180,7 +182,29 @@ const sprintEvidence = (answer: ReleaseUnbooked): string => {
 };
 
 const EVIDENCE =
-  /^(v\d+\.\d+\.\d+): (\d+) plan\(s\) unbooked(?: \(([^)]*)\))?(?:; sprint (\S+) (?:open|held open by unfinished Must: (\S+(?:, \S+)*)))?$/;
+  /^(v\d+\.\d+\.\d+): (\d+) plan\(s\) unbooked(?: \(([^)]*)\))?(?:; sprint (\S+) (?:open|held open by unfinished Must: (.+)))?$/;
+
+/**
+ * Splits the held-Must list of an evidence line into its labels.
+ *
+ * @param list - the labels joined by `, `: plan slugs, and items as `[<text>]`, whose text may hold `, `.
+ * @returns the labels in order; `null` where a label is empty or a bracket does not close before `, ` or the end.
+ */
+const holdLabelsOf = (list: string): string[] | null => {
+  const labels: string[] = [];
+  let rest = list;
+  while (rest !== '') {
+    const m = rest.startsWith('[') ? /^\[.*?\](?=, |$)/.exec(rest) : /^[^\s,[\]]+(?=, |$)/.exec(rest);
+    if (m === null) return null;
+    labels.push(m[0]);
+    rest = rest.slice(m[0].length);
+    if (rest.startsWith(', ')) {
+      rest = rest.slice(2);
+      if (rest === '') return null;
+    }
+  }
+  return labels;
+};
 
 /**
  * Reads an owed release back from the evidence line of a `release unbooked` finding.
@@ -195,7 +219,9 @@ export const releaseUnbookedOfEvidence = (evidence: string): ReleaseUnbooked | n
   const plans = m[3] === undefined ? [] : m[3].split(', ');
   if (plans.length !== Number(m[2])) return null;
   const sprintOpen = m[4] ?? null;
-  const sprintHeld = sprintOpen === null || m[5] === undefined ? null : { slug: sprintOpen, musts: m[5].split(', ') };
+  const musts = m[5] === undefined ? null : holdLabelsOf(m[5]);
+  if (m[5] !== undefined && musts === null) return null;
+  const sprintHeld = sprintOpen === null || musts === null ? null : { slug: sprintOpen, musts };
   return { version: m[1], plans, sprintOpen, sprintHeld };
 };
 
