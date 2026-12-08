@@ -5,7 +5,7 @@
 // here runs `ubuntu-latest` with bash 5, and `bash -n` passes on the broken
 // head because a bad substitution is a run-time error, not a parse error —
 // CI stayed green while all three Bitbucket PR queries were broken. A
-// reviewer found it by reading (#2660). These tests pin: each of the eight
+// reviewer found it by reading (#2660). These tests pin: each of the nine
 // bash-4+ constructs is caught alone, their bash-3.2 equivalents are not
 // flagged, a comment naming a construct is not a hit, the one known false
 // positive (`plot-fleetctl.sh:1144`) stays clean, the real defect commit
@@ -154,6 +154,52 @@ test('bash32 gate: ${x@Q} alone fails', () => {
   const got = run(dir);
   assert.equal(got.status, 1, `must fail:\n${got.stdout}`);
   assert.match(got.stdout, /demo\.sh:3/, got.stdout);
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('bash32 gate: a bare $BASHPID fails, naming the line', () => {
+  // Bash 3.2 defines no BASHPID, so under `set -u` a bare expansion ends the
+  // shell (#4030, #4034).
+  const dir = treeWith([
+    '#!/usr/bin/env bash',
+    'set -u',
+    'tmp="/tmp/x.$BASHPID.tmp"',
+    '',
+  ].join('\n'));
+
+  const got = run(dir);
+  assert.equal(got.status, 1, `must fail:\n${got.stdout}`);
+  assert.match(got.stdout, /demo\.sh:3: \$BASHPID/, got.stdout);
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('bash32 gate: a braced ${BASHPID} with no default fails', () => {
+  const dir = treeWith([
+    '#!/usr/bin/env bash',
+    'echo "${BASHPID}"',
+    '',
+  ].join('\n'));
+
+  const got = run(dir);
+  assert.equal(got.status, 1, `must fail:\n${got.stdout}`);
+  assert.match(got.stdout, /demo\.sh:2/, got.stdout);
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('bash32 gate: ${BASHPID:-$RANDOM} passes, and so does a comment naming BASHPID', () => {
+  const dir = treeWith([
+    '#!/usr/bin/env bash',
+    'set -u',
+    '# bash 3.2 has no $BASHPID, so the scratch name falls back to $RANDOM',
+    'tmp="/tmp/x.${BASHPID:-$RANDOM}.tmp"',
+    '',
+  ].join('\n'));
+
+  const got = run(dir);
+  assert.equal(got.status, 0, `the guarded form must pass:\n${got.stdout}`);
 
   rmSync(dir, { recursive: true, force: true });
 });

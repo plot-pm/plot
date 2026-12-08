@@ -213,6 +213,21 @@ test('budget-rotation: a due rotation renames the current generation', () => {
   assert.equal(Number(readFileSync(path.join(home, 'budget.gen'), 'utf8').trim()) % 2, 0);
 });
 
+test('budget-rotation: a due rotation completes under set -u with BASHPID unset', () => {
+  // macOS ships /bin/bash 3.2, which defines no BASHPID, and plot-host.sh runs
+  // under `set -uo pipefail`. CI runs bash 5, where BASHPID exists, so this
+  // test unsets it to give the runner the shell a Mac has (#4030, #4034).
+  const home = makeHome();
+  const now = nowMs();
+  const old = now - GENERATION_MS - 1000;
+  writeGeneration(home, 'budget.tsv', [line(old), line(old + 1)]);
+  const res = inBudget(home, `unset BASHPID\nset -u\nbudget_maybe_rotate ${now}`);
+  assert.equal(res.code, 0, `the rotation exited ${res.code}: ${res.stderr}`);
+  assert.equal(count(home, 'budget.tsv.1'), 2, 'the old generation did not become .1');
+  assert.equal(count(home, 'budget.tsv'), 0);
+  assert.equal(Number(readFileSync(path.join(home, 'budget.gen'), 'utf8').trim()) % 2, 0);
+});
+
 test('budget-rotation: a young generation is not rotated', () => {
   const home = makeHome();
   const now = nowMs();
