@@ -1847,17 +1847,11 @@ if [ "$mode" = "release" ]; then
     pin_code=$?
     case $pin_code in
       0) ;;
-      1)
-        printf '%s\n' "plot-dispatch: $pin_said" "  The manifests are already free, so nothing hands it out twice. Retry:" "    plot-dispatch.sh --release $br" >&2
-        exit 1
-        ;;
-      3) echo "plot-dispatch: $pin_said" >&2; exit 1 ;;
-      4) echo "plot-dispatch: $pin_said, and the manifests are already free" >&2; exit 1 ;;
-      *)
-        echo "plot-dispatch: the pinned delete exited $pin_code: $pin_said; nothing is known to be deleted, and the manifests are already free" >&2
-        exit 1
-        ;;
+      1) printf '%s\n' "plot-dispatch: $pin_said" "  The manifests are already free, so nothing hands it out twice. Retry:" "    plot-dispatch.sh --release $br" >&2 ;;
+      3 | 4) echo "plot-dispatch: $pin_said, and the manifests are already free" >&2 ;;
+      *) echo "plot-dispatch: the pinned delete exited $pin_code: $pin_said; nothing is known to be deleted, and the manifests are already free" >&2 ;;
     esac
+    [ "$pin_code" = 0 ] || exit 1
     pin_ref="refs/plot/reaped/$br/$release_tip"
     printf '%s\n' "  deleted the claim ref origin/$br" "  pinned at $pin_ref; restore: git push origin $pin_ref:refs/heads/$br"
   else
