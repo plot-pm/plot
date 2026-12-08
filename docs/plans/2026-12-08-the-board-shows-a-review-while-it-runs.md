@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4023
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4024 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/the-board-shows-a-review-while-it-runs`
 - **Started:** 2026-12-08, Jan Wloka, `bug/review-locks-read-as-reviewer-runs`
+- **Delivered:** 2026-12-08
 
 ## Changelog
 
