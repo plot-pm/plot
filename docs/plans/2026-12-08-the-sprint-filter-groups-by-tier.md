@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4024 merged
 - **Started:** 2026-12-08, Jan Wloka, `feature/the-sprint-filter-groups-by-tier`
+- **Started:** 2026-12-08, Jan Wloka, `feature/the-delivery-tab-shows-tiers`
 
 ## Changelog
 
