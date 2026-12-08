@@ -981,20 +981,6 @@ export interface Refs {
   remoteSha(branch: string): Promise<PortResult<RemoteShaReading>>;
 
   /**
-   * Whether `origin` holds a branch, read live.
-   *
-   * `git ls-remote --exit-code origin refs/heads/<branch>`. Unlike
-   * {@link Refs.remoteSha}, a branch the remote does not hold is told apart
-   * from a read that failed: `ls-remote` exits 2 for no matching ref.
-   *
-   * @param branch - the branch to ask about, without a remote prefix.
-   * @returns `unaskable` from the board's instance; otherwise `present` where
-   *   the remote lists `refs/heads/<branch>`, `absent` where `ls-remote` exited
-   *   2, and `unknown` where the read failed or timed out.
-   */
-  remoteRef(branch: string): Promise<PortResult<RemoteHeadAnswer>>;
-
-  /**
    * One `git ls-remote origin refs/heads/<default> 'refs/heads/sprint/*'`: the
    * tip of the default branch and of every `sprint/*` branch. Each listed ref is
    * matched in full (`refs/heads/<default>` or `refs/heads/sprint/…`), so a

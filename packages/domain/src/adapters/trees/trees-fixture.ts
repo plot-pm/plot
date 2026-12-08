@@ -301,6 +301,8 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     deleteBranch: async (branch): Promise<PortResult<void>> =>
       (fixture.deleteRefusedFor ?? []).includes(branch) ? failed<void>() : answered(undefined),
 
+    dropRemoteTracking: async (): Promise<PortResult<void>> => answered(undefined),
+
     deleteRemoteBranch: async (branch, expectedTip): Promise<PortResult<void>> => {
       fixture.calls?.deletesRemote?.push({ branch, expectedTip });
       return (fixture.deleteRemoteRefusedFor ?? []).includes(branch) ? failed<void>() : answered(undefined);

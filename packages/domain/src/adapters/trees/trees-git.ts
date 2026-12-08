@@ -642,6 +642,11 @@ export const treesGit = (
       return run.code === 0 ? answered(undefined) : failed<void>(run.stderr.trim() || undefined);
     },
 
+    dropRemoteTracking: async (branch): Promise<PortResult<void>> => {
+      const run = await runProcess('git', ['update-ref', '-d', `refs/remotes/origin/${branch}`], inRepo);
+      return run.code === 0 ? answered(undefined) : failed<void>(run.stderr.trim() || undefined);
+    },
+
     unpushedCommits: async (path, exclude) =>
       runScript(
         'git',

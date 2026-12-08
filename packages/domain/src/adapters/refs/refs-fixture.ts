@@ -577,9 +577,6 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
       return answered<RemoteShaReading>(tip === undefined ? 'unknown' : { sha: tip });
     },
 
-    remoteRef: async (branch): Promise<PortResult<RemoteHeadAnswer>> =>
-      answered<RemoteHeadAnswer>(fixture.remoteTips?.[branch] === undefined ? 'absent' : 'present'),
-
     remoteTip: async (branch, pushedSha): Promise<PortResult<RemoteTipReading>> => {
       const tip = fixture.remoteTips?.[branch];
       if (tip === undefined) return answered<RemoteTipReading>('unknown');

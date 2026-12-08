@@ -37,8 +37,7 @@ const FETCH_TIMEOUT_MS = 30_000;
  *   the read failed, timed out, or found no such branch. `fetchRemoteHead`:
  *   `present` where the fetch succeeded, `absent` where `ls-remote` found no
  *   such branch, and `unknown` otherwise. `remoteSha`: the sha at the full ref
- *   `refs/heads/<branch>`, or `unknown`. `remoteRef`: `present`, `absent` where
- *   `ls-remote --exit-code` exited 2, or `unknown`. `remoteTips`: the tips of the default branch and every
+ *   `refs/heads/<branch>`, or `unknown`. `remoteTips`: the tips of the default branch and every
  *   `sprint/*` branch from one `ls-remote`, or `unknown`. `claimBranch`: `won` where the push of
  *   an empty `plot: claim <branch>` commit on top of `baseSha` created the
  *   branch, `lost` where origin already holds it, `failed` where neither
@@ -51,7 +50,6 @@ export const refsRemoteGit = (
   remoteTip: (branch: string, pushedSha: string) => Promise<PortResult<RemoteTipReading>>;
   fetchRemoteHead: (branch: string) => Promise<PortResult<RemoteHeadAnswer>>;
   remoteSha: (branch: string) => Promise<PortResult<RemoteShaReading>>;
-  remoteRef: (branch: string) => Promise<PortResult<RemoteHeadAnswer>>;
   remoteTips: (defaultBranch: string) => Promise<PortResult<RemoteTipsReading>>;
   claimBranch: (branch: string, baseSha: string) => Promise<PortResult<ClaimBranchOutcome>>;
 } => ({
@@ -99,20 +97,6 @@ export const refsRemoteGit = (
     const line = result.stdout.split('\n').find((l) => l.split('\t')[1]?.trim() === ref);
     const sha = line?.split('\t')[0]?.trim();
     return answered<RemoteShaReading>(sha ? { sha } : 'unknown');
-  },
-
-  remoteRef: async (branch) => {
-    // EXIT 2 IS ABSENCE, every other failure is `unknown`: an empty stdout
-    // after a failed call proves nothing about the remote.
-    const ref = `refs/heads/${branch}`;
-    const result = await run('git', ['ls-remote', '--exit-code', 'origin', ref], {
-      cwd: context.repoRoot,
-      timeoutMs: REMOTE_TIP_TIMEOUT_MS,
-    });
-    if (result.code === 2) return answered<RemoteHeadAnswer>('absent');
-    if (result.code !== 0) return answered<RemoteHeadAnswer>('unknown');
-    const listed = result.stdout.split('\n').some((l) => l.split('\t')[1]?.trim() === ref);
-    return answered<RemoteHeadAnswer>(listed ? 'present' : 'unknown');
   },
 
   remoteTips: async (defaultBranch) => {
