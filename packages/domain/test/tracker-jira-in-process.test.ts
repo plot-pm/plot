@@ -32,7 +32,7 @@ const fakeApi = (replies: Reply[], over: Partial<JiraApi> = {}): { api: JiraApi;
 
 const issue = (key: string, extra: Record<string, unknown> = {}) => ({
   key,
-  fields: { summary: `title ${key}`, created: '2026-11-01T00:00:00.000+0000', status: { name: 'To Do', statusCategory: { name: 'To Do' } }, ...extra },
+  fields: { summary: `title ${key}`, created: '2026-11-01T00:00:00.000+0000', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } }, ...extra },
 });
 
 const tracker = (api: JiraApi, ticketPrefixes: string, env: Record<string, string> = {}) =>
@@ -77,7 +77,7 @@ describe('jiraQuery', () => {
   it('sends the closed time to the minute, and the date alone for a date-only since', () => {
     expect(jiraQuery({ ...base, state: 'closed', since: '2026-11-01T08:30:45Z' })).toMatchObject({
       jql: 'resolved >= "2026-11-01 08:30" AND project IN (AB, CD) ORDER BY resolved DESC',
-      fields: 'summary,created,status,assignee,issuetype,fixVersions,resolutiondate',
+      fields: 'summary,created,status,assignee,issuetype,fixVersions,resolution,resolutiondate',
     });
   });
 
@@ -106,8 +106,8 @@ describe('jiraIssueRow', () => {
     expect(row(null)).toEqual([]);
   });
 
-  it('adds closedAt to a closed row, and to a changed row only when Done', () => {
-    const done = { key: 'AB-1', fields: { status: { name: 'Done', statusCategory: { name: 'Done' } }, resolutiondate: 'R' } };
+  it('adds closedAt to a closed row, and to a changed row only when closed', () => {
+    const done = { key: 'AB-1', fields: { status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } }, resolutiondate: 'R' } };
     expect(jiraIssueRow(done, 'https://j', 'closed').closedAt).toBe('R');
     expect(jiraIssueRow(done, 'https://j', 'changed').closedAt).toBe('R');
     expect(jiraIssueRow(issue('AB-2'), 'https://j', 'changed').closedAt).toBeUndefined();

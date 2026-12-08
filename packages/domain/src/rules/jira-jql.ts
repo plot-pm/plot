@@ -2,7 +2,7 @@
 export type JiraReadState = 'open' | 'closed' | 'inbox' | 'changed';
 
 /** The fields every Jira issue read asks. */
-const BASE_FIELDS = 'summary,created,status,assignee,issuetype,fixVersions';
+const BASE_FIELDS = 'summary,created,status,assignee,issuetype,fixVersions,resolution';
 
 /** The most rows one page of Jira's search carries; `ISSUE_PAGE_ROWS` in `plot-host.sh`. */
 export const JIRA_PAGE_ROWS = 100;
