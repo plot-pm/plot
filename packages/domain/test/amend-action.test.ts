@@ -104,6 +104,10 @@ describe('editHoldViewOf and editHoldLine', () => {
     expect(editHoldLine(unreadable)).toBe(`held: the edit-hold file of ${BRANCH} does not read · Lift edit hold ends the hold`);
     expect(editHoldLine(null)).toBeNull();
   });
+
+  it('leaves out the time it cannot read and the reason a person did not give', () => {
+    expect(editHoldLine({ ...personHeld, since: 'not a time', reason: '' })).toBe('held by jwloka');
+  });
 });
 
 describe('editHoldOnBranch', () => {

@@ -580,7 +580,10 @@ describe('a browser test that stubs its own state starts no board', () => {
 // field render. It renders static markup and starts no board.
 // 104 → 105 on 2026-12-06: `the-board-fits-a-phone.browser.test.ts`, for the app header's tab bar at 320 px with a 20 px root
 // font and the Planning tab's card edges at 375 px. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 105;
+// 105 → 106 on 2026-12-08: `amend-controls.browser.test.ts`, for the fleet agent row menu's Amend and Hold for edit items at 375 px
+// and the agent panel's Amend controls, hold line, Lift and armed instruction field inside the panel. It serves its state through the
+// catalogue and starts no board.
+const EXPECTED_FILES = 106;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -997,7 +1000,8 @@ const EXPECTED_FILES = 105;
 // 775 → 776 on 2026-12-06: one `it(` added to `a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts`: a Draft plan block of four slices says "still in review" and "slices wait" once, on the plan head, and every slice row keeps its `Interrogate` verb and its own note. Added, not moved.
 // 776 → 777 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Discovery tab at 375 px stacks its three story lanes at least 300 px wide, with no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
 // 777 → 778 on 2026-12-07: one `it(` added to `folded-plan-pr-fold.browser.test.ts`: a click on the caret folds a plan group with an `unsliced-wave` row, and its head still names the exception. Added, not moved.
-const EXPECTED_TESTS = 778;
+// 778 → 781 on 2026-12-08: the three `it(` in the new `amend-controls.browser.test.ts` (105 → 106 files): at 375 px the fleet agent row menu lists Amend and Hold for edit inside the menu, and the agent panel keeps its disabled reason, hold line, Lift and armed instruction field inside the panel. Added, not moved.
+const EXPECTED_TESTS = 781;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

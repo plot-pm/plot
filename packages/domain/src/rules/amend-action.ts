@@ -27,20 +27,20 @@ export interface AmendAction {
   readonly reason: string | null;
 }
 
-/** The word the Amend control shows for each refusal of {@link amendTarget}. */
-const AMEND_WORDS: Record<AmendRefusal, (pr: number | undefined) => string> = {
-  unattended: () => 'board runs unattended',
-  'no-pulse': () => 'no pulse read',
-  'pulse-partial': () => 'pulse read in part',
-  'unknown-branch': () => 'branch not in the pulse',
-  'no-worktree': () => 'no desk on this machine',
-  'no-pr': () => 'no PR',
-  'pr-merged': () => 'PR merged',
-  'pr-closed': () => 'PR closed',
-  'pr-unanswerable': () => 'PR not read',
-  'blocked-marker': () => 'question waiting — use Continue',
-  'fixer-in-flight': (pr) => (pr === undefined ? 'fixer running' : `fixer running on #${pr}`),
-  'loop-alive': () => 'worker running',
+/** The word the Amend control shows for each refusal of {@link amendTarget}; `fixer-in-flight` adds the PR number, which `amendTarget` always names for that refusal. */
+const AMEND_WORDS: Record<AmendRefusal, string> = {
+  unattended: 'board runs unattended',
+  'no-pulse': 'no pulse read',
+  'pulse-partial': 'pulse read in part',
+  'unknown-branch': 'branch not in the pulse',
+  'no-worktree': 'no desk on this machine',
+  'no-pr': 'no PR',
+  'pr-merged': 'PR merged',
+  'pr-closed': 'PR closed',
+  'pr-unanswerable': 'PR not read',
+  'blocked-marker': 'question waiting — use Continue',
+  'fixer-in-flight': 'fixer running',
+  'loop-alive': 'worker running',
 };
 
 /**
@@ -71,7 +71,10 @@ export const amendAction = (facts: AmendFacts): AmendAction => {
       loopWaitsFree: false,
     },
   });
-  if (answer.kind === 'refused') return { enabled: false, reason: AMEND_WORDS[answer.reason](answer.pr) };
+  if (answer.kind === 'refused') {
+    const word = AMEND_WORDS[answer.reason];
+    return { enabled: false, reason: answer.reason === 'fixer-in-flight' ? `${word} on #${String(answer.pr)}` : word };
+  }
   return { enabled: true, reason: null };
 };
 
