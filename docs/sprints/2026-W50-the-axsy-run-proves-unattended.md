@@ -26,7 +26,7 @@
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
 - [ ] A second person runs the Bitbucket run sheet in `quatico/axsy-integrationlayer` and the fleet takes one slice from an approved plan to a merged pull request with no person writing the brief, reviewing or merging; the run answers the open questions `question-bitbucket-state-branch`, `question-bitbucket-status-account` and `question-bitbucket-merge-check` of plan `plot-runs-in-a-bitbucket-code-repository`
-- [ ] [the-budget-rotates-on-bash-32] The budget rotates on bash 3.2 (#4034) <!-- pr: #4035, branch: bug/budget-rotates-on-bash-32 -->
+- [x] [the-budget-rotates-on-bash-32] The budget rotates on bash 3.2 (#4034) <!-- pr: #4035, branch: bug/budget-rotates-on-bash-32 -->
 
 ### Should Have
 - [x] [an-unticked-must-item-holds-its-sprint-open] An unticked Must item holds its sprint open (#4004) <!-- pr: #4005, branch: bug/an-unticked-must-item-holds-its-sprint-open -->
