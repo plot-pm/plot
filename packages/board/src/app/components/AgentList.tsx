@@ -65,7 +65,7 @@ import { detailLines } from '../lib/agent-rows/delivery-link-targets.js';
 import { headerOf, itemRowFactsOf, rowFormsOf, switchesOf } from '../lib/agent-rows/delivery-row-facts.js';
 import { StatusPanel, type BoardStatus } from './StatusPanel.js';
 import { ReleasePersonCards } from './ReleasePersonCards.js';
-import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, WorkGridContext, YouLeadContext, type YouLead } from './TupleRow.js';
+import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, TierLabelContext, WorkGridContext, YouLeadContext, type YouLead } from './TupleRow.js';
 import { LINE_TRACKS, LineLinks, LineSlice, LineState, PlanOwner, PhaseChip, PlanName, PlanStrip, PlanTableHead, PLAN_TRACKS, ReleaseHeaderCounts, ReleaseLine } from './ReleasePlanParts.js';
 import { CleanUpMenu } from './CleanUpMenu.js';
 import { UnbookedRelease } from './UnbookedRelease.js';
@@ -1768,7 +1768,18 @@ export function AgentList({
             </li>
           );
         };
+        // THE TIER LABEL — `tierLabelOf` decided it per item; every row of the block carries its plan's label.
+        const blockTier = (block: BlockView) => (
+          block.kind === 'item' ? block.item.tier
+            : block.kind === 'plan' ? (block.head ?? block.slices[0]?.item ?? block.loose[0])?.tier ?? null
+            : null
+        );
         const blockBody = (block: BlockView) => {
+          const tier = blockTier(block);
+          const body = blockRows(block);
+          return tier === null ? body : [<TierLabelContext.Provider key={`tier-${block.key}`} value={tier}>{body}</TierLabelContext.Provider>];
+        };
+        const blockRows = (block: BlockView) => {
           if (block.kind === 'loose-group') return looseGroupBody(block);
           if (block.kind !== 'plan') return itemBody(block.item);
           if (block.headed) return [planBody(block)];
@@ -2060,7 +2071,7 @@ export function AgentList({
                             {YOU_GROUP_MARKERS[group.key as YouGroup].words}
                           </span>
                         )}
-                        {group.label}
+                        {group.heading}
                         <span className="ml-1 font-normal normal-case tracking-normal">
                           {group.count > 0 ? `(${group.tally})` : section.key === 'work-items' ? null : <><span data-group-none>— none</span> ({group.hint})</>}
                         </span>
