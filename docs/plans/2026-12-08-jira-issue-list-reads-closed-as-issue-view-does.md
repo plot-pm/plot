@@ -11,6 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4009 merged
+- **Started:** 2026-12-08, Jan Wloka, `bug/jira-issue-list-reads-closed-as-issue-view-does`
 
 ## Changelog
 
