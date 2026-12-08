@@ -61,6 +61,12 @@ describe('tierGroupHeading', () => {
     expect(tierGroupHeading('should', ['s1'], sprints, readingOf)).toBe('Should · 0 of 1 merged');
   });
 
+  it('counts nothing unless exactly one known sprint is selected', () => {
+    expect(tierGroupHeading('must', [], sprints, readingOf)).toBe('Must · 0 of 0 merged');
+    expect(tierGroupHeading('must', ['s1', 's2'], sprints, readingOf)).toBe('Must · 0 of 0 merged');
+    expect(tierGroupHeading('must', ['closed'], sprints, readingOf)).toBe('Must · 0 of 0 merged');
+  });
+
   it('reads No tier for the no-tier group', () => {
     expect(tierGroupHeading('no-tier', ['s1'], sprints, readingOf)).toBe('No tier');
   });
