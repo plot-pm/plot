@@ -10,7 +10,7 @@
 #
 # A STATIC SCAN, NOT A BASH 3.2 BINARY. The Ubuntu jobs have none installed,
 # and installing one costs more than a grep. A macOS CI job catches what this
-# grep cannot (wave 2 of this plan); this gate catches the eight named
+# grep cannot (wave 2 of this plan); this gate catches the nine named
 # constructs in seconds, on the runner this repo already has.
 #
 # `bash -n` CANNOT BE THE GATE — see above. Do not substitute it.
@@ -89,7 +89,7 @@ if [ "$file_count" = 0 ]; then
   exit 2
 fi
 
-# The eight bash-4+ constructs, each a label plus an extended-regex fragment
+# The nine bash-4+ constructs, each a label plus an extended-regex fragment
 # for `grep -E`. `${x^^}`/`${x,,}`/`${x@Q}` anchor on a parameter shape so
 # they do not fire on an unrelated `${...}` that merely contains `^^`, `,,`
 # or `@Q` as data. A parameter is not only an identifier: PR #2659's own
@@ -105,6 +105,7 @@ LABELS=(
   '|&'
   '&>>'
   '${x@Q}'
+  '$BASHPID'
 )
 PATS=(
   '(declare|local|typeset)[[:space:]]+-[a-zA-Z]*A'
@@ -115,6 +116,7 @@ PATS=(
   '(^|[[:space:]])\|&'
   '&>>'
   "\\$\\{$NAME_CLASS@Q\\}"
+  '\$(BASHPID([^a-zA-Z0-9_]|$)|\{BASHPID\})'
 )
 
 MARKER='plot-bash32:[[:space:]]*deliberate[[:space:]]*—'
@@ -180,6 +182,7 @@ if [ -n "$violations" ]; then
   echo "  mapfile/readarray ->  a \`while read\` loop"
   echo "  |& / &>>          ->  2>&1 | ... / >>file 2>&1"
   echo "  \${x@Q}            ->  printf '%q' \"\$x\""
+  echo "  \$BASHPID          ->  \${BASHPID:-\$RANDOM} (bash 3.2 has none; set -u ends the shell)"
   echo
   echo "If this use is deliberate and guarded by a BASH_VERSINFO check, declare"
   echo "it within five lines above the line:"

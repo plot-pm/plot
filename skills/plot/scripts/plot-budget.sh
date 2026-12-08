@@ -181,7 +181,9 @@ budget_gen_write() {
   local value="${1:-0}" path scratch
   path="$(budget_gen_path)" || return 1
   mkdir -p "${path%/*}" 2>/dev/null || return 1
-  scratch="$path.$$.$BASHPID.tmp"
+  # bash 3.2 has no `BASHPID`, and under `set -u` the bare name ends the shell:
+  # `$RANDOM` stands in, and it differs between subshells.
+  scratch="$path.$$.${BASHPID:-$RANDOM}.tmp"
   printf '%s\n' "$value" >"$scratch" 2>/dev/null || return 1
   mv -f "$scratch" "$path" 2>/dev/null || { rm -f "$scratch" 2>/dev/null; return 1; }
   return 0
@@ -805,8 +807,9 @@ budget_rate() {
   # is an optimisation beside an answer that is already correct, so a cache that
   # cannot be written must not turn a good reading into a failed one.
   if [ -n "$dir" ] && mkdir -p "$dir" 2>/dev/null; then
-    if printf '%s\n' "$answer" >"$file.$BASHPID.tmp" 2>/dev/null; then
-      mv -f "$file.$BASHPID.tmp" "$file" 2>/dev/null || rm -f "$file.$BASHPID.tmp" 2>/dev/null || true
+    local scratch="$file.${BASHPID:-$RANDOM}.tmp"
+    if printf '%s\n' "$answer" >"$scratch" 2>/dev/null; then
+      mv -f "$scratch" "$file" 2>/dev/null || rm -f "$scratch" 2>/dev/null || true
     fi
   fi
   printf '%s\n' "$answer"

@@ -5,7 +5,7 @@
 // here runs `ubuntu-latest` with bash 5, and `bash -n` passes on the broken
 // head because a bad substitution is a run-time error, not a parse error —
 // CI stayed green while all three Bitbucket PR queries were broken. A
-// reviewer found it by reading (#2660). These tests pin: each of the eight
+// reviewer found it by reading (#2660). These tests pin: each of the nine
 // bash-4+ constructs is caught alone, their bash-3.2 equivalents are not
 // flagged, a comment naming a construct is not a hit, the one known false
 // positive (`plot-fleetctl.sh:1144`) stays clean, the real defect commit
@@ -154,6 +154,35 @@ test('bash32 gate: ${x@Q} alone fails', () => {
   const got = run(dir);
   assert.equal(got.status, 1, `must fail:\n${got.stdout}`);
   assert.match(got.stdout, /demo\.sh:3/, got.stdout);
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('bash32 gate: $BASHPID alone fails', () => {
+  const dir = treeWith([
+    '#!/usr/bin/env bash',
+    'set -u',
+    'f="out.$BASHPID.tmp"',
+    '',
+  ].join('\n'));
+
+  const got = run(dir);
+  assert.equal(got.status, 1, `must fail:\n${got.stdout}`);
+  assert.match(got.stdout, /demo\.sh:3: \$BASHPID/, got.stdout);
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('bash32 gate: ${BASHPID:-$RANDOM} passes', () => {
+  const dir = treeWith([
+    '#!/usr/bin/env bash',
+    'set -u',
+    'f="out.${BASHPID:-$RANDOM}.tmp"',
+    '',
+  ].join('\n'));
+
+  const got = run(dir);
+  assert.equal(got.status, 0, `a guarded BASHPID must pass:\n${got.stdout}`);
 
   rmSync(dir, { recursive: true, force: true });
 });
