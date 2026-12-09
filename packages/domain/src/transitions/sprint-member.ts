@@ -273,7 +273,7 @@ const otherOpenListing = (
 };
 
 /** Where a plan's member line sits in a sprint file. */
-interface MemberLine {
+export interface MemberLine {
   readonly index: number;
   readonly tier: SprintMemberTier | 'deferred';
   readonly struck: boolean;
@@ -283,7 +283,7 @@ interface MemberLine {
  * Finds a plan's member line under Must, Should, Could or Deferred, struck or
  * not — the shared `memberLineIndex` rule leaves Deferred out, so this scans for itself.
  */
-const findMemberLine = (sprintText: string, slug: string): MemberLine | null => {
+export const findMemberLine = (sprintText: string, slug: string): MemberLine | null => {
   const lines = sprintText.split('\n');
   let tier: SprintMemberTier | 'deferred' | null = null;
   for (let i = 0; i < lines.length; i += 1) {

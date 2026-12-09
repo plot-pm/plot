@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { admitByCycle, type AdmitReadings } from '../src/rules/admit-by-cycle.js';
+import type { TicketRecord } from '../src/entities/ticket-record.js';
+
+const plan = (state: string, issue = '#901', doneWhen = true): string =>
+  [
+    '# Fix the finding',
+    '',
+    '## Status',
+    '',
+    `- **State:** ${state}`,
+    `- **Issue:** ${issue}`,
+    '',
+    '## Design',
+    '',
+    'Text.',
+    '',
+    ...(doneWhen ? ['## Done when', '', '- the finding is gone', ''] : []),
+    '## Slices',
+    '',
+  ].join('\n');
+
+const sprint = (state: string, extra: { must?: string[]; should?: string[]; deferred?: string[] } = {}): string =>
+  [
+    '# Sprint W50',
+    '',
+    `- **State:** ${state}`,
+    '',
+    '### Must Have',
+    '',
+    '- [ ] [item-plan] The item',
+    ...(extra.must ?? []),
+    '',
+    '### Should Have',
+    '',
+    ...(extra.should ?? []),
+    '',
+    '### Could Have',
+    '',
+    '### Deferred',
+    '',
+    ...(extra.deferred ?? []),
+    '',
+    '## Notes',
+    '',
+    '### Scope Changes',
+    '',
+  ].join('\n');
+
+const record = (routes: Record<string, 'same-sprint' | 'next-sprint'> = { aaa: 'same-sprint', bbb: 'same-sprint' }): TicketRecord => ({
+  v: 1,
+  pr: 12,
+  ticket: 'opened',
+  id: '#901',
+  heads: ['aaa', 'bbb'],
+  routes,
+});
+
+const readings = (over: Partial<AdmitReadings> = {}): AdmitReadings => ({
+  slug: 'fix-finding',
+  planText: plan('Approved'),
+  pr: 12,
+  ticketRecord: record(),
+  item: { slug: 'item-plan', planText: plan('Approved', '#5') },
+  sprints: [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Active') }],
+  ...over,
+});
+
+const reasonOf = (r: AdmitReadings): string => {
+  const verdict = admitByCycle(r);
+  return verdict.outcome === 'refused' ? verdict.reason : 'admit';
+};
+
+describe('admitByCycle', () => {
+  it('admits an Approved plan naming PR 12s ticket, every head same-sprint, the item on a live Must line', () => {
+    expect(admitByCycle(readings())).toEqual({
+      outcome: 'admit',
+      sprintFile: 'docs/sprints/2026-W50-s.md',
+      item: 'item-plan',
+      ticket: '#901',
+      reason: 'admitted by the cycle: finding on #12 of [item-plan]',
+    });
+  });
+
+  it('a Draft plan refuses plan-not-approved', () => {
+    expect(reasonOf(readings({ planText: plan('Draft') }))).toBe('plan-not-approved');
+  });
+
+  it('a Delivered item refuses item-not-in-sprint', () => {
+    expect(reasonOf(readings({ item: { slug: 'item-plan', planText: plan('Delivered', '#5') } }))).toBe('item-not-in-sprint');
+  });
+
+  it('a Released item refuses item-not-in-sprint', () => {
+    expect(reasonOf(readings({ item: { slug: 'item-plan', planText: plan('Released', '#5') } }))).toBe('item-not-in-sprint');
+  });
+
+  it('an item on no active sprint refuses item-not-in-sprint', () => {
+    expect(reasonOf(readings({ sprints: [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Committed') }] }))).toBe('item-not-in-sprint');
+  });
+
+  it('an item on two active sprints refuses sprint-ambiguous', () => {
+    const sprints = [
+      { file: 'docs/sprints/2026-W50-a.md', content: sprint('Active') },
+      { file: 'docs/sprints/2026-W50-b.md', content: sprint('Active') },
+    ];
+    expect(reasonOf(readings({ sprints }))).toBe('sprint-ambiguous');
+  });
+
+  it('a plan already on a live line refuses already-member', () => {
+    const sprints = [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Active', { should: ['- [ ] [fix-finding] Fix'] }) }];
+    expect(reasonOf(readings({ sprints }))).toBe('already-member');
+  });
+
+  it('a plan on a struck line refuses removed-by-person', () => {
+    const sprints = [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Active', { must: ['- [ ] ~~[fix-finding]~~ Fix'] }) }];
+    expect(reasonOf(readings({ sprints }))).toBe('removed-by-person');
+  });
+
+  it('a plan on a deferred line refuses removed-by-person', () => {
+    const sprints = [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Active', { deferred: ['- [ ] [fix-finding] Fix'] }) }];
+    expect(reasonOf(readings({ sprints }))).toBe('removed-by-person');
+  });
+
+  it('a plan with no Done when refuses done-when-missing', () => {
+    expect(reasonOf(readings({ planText: plan('Approved', '#901', false) }))).toBe('done-when-missing');
+  });
+
+  it('a **Done when** paragraph counts as a Done when', () => {
+    const text = plan('Approved', '#901', false).replace('## Slices', '**Done when** the finding is gone.\n\n## Slices');
+    expect(reasonOf(readings({ planText: text }))).toBe('admit');
+  });
+
+  it('a missing ticket record refuses not-a-finding-ticket', () => {
+    expect(reasonOf(readings({ ticketRecord: 'none' }))).toBe('not-a-finding-ticket');
+  });
+
+  it('a pending ticket record refuses not-a-finding-ticket', () => {
+    expect(reasonOf(readings({ ticketRecord: { v: 1, pr: 12, ticket: 'pending', at: '2026-12-09T00:00:00Z' } }))).toBe('not-a-finding-ticket');
+  });
+
+  it('an unreadable ticket record refuses unaskable, never not-a-finding-ticket', () => {
+    expect(reasonOf(readings({ ticketRecord: 'unreadable' }))).toBe('unaskable');
+  });
+
+  it('a plan whose Issue names another ticket refuses not-a-finding-ticket', () => {
+    expect(reasonOf(readings({ planText: plan('Approved', '#902') }))).toBe('not-a-finding-ticket');
+  });
+
+  it('a Jira key matches the record verbatim', () => {
+    expect(reasonOf(readings({ planText: plan('Approved', 'PROJ-7'), ticketRecord: { v: 1, pr: 12, ticket: 'opened', id: 'PROJ-7', heads: ['aaa'], routes: { aaa: 'same-sprint' } } }))).toBe('admit');
+  });
+
+  it('no plan known behind the PR refuses not-a-finding-ticket', () => {
+    expect(reasonOf(readings({ item: null }))).toBe('not-a-finding-ticket');
+  });
+
+  it('one head routed next-sprint refuses not-same-sprint', () => {
+    expect(reasonOf(readings({ ticketRecord: record({ aaa: 'same-sprint', bbb: 'next-sprint' }) }))).toBe('not-same-sprint');
+  });
+
+  it('a head with no route refuses not-same-sprint', () => {
+    expect(reasonOf(readings({ ticketRecord: record({ aaa: 'same-sprint' }) }))).toBe('not-same-sprint');
+  });
+});
