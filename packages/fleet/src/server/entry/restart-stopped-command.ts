@@ -126,6 +126,8 @@ const restartRecorded = async (
       branch,
       ...(worktree ? { worktree } : {}),
       caller,
+      // A fleet start resumes what the stop stopped; it is not a person's restart of one slice.
+      runLog: null,
     });
     if (started.kind === 'refused') {
       warn(`${branch}: refused ${started.reason}: ${started.detail}\n`);

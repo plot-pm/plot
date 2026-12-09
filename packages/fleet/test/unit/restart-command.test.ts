@@ -12,6 +12,16 @@ import { run } from '../../src/server/entry/restart-command.js';
 import { adapterReaders, restartAnswer, RESTART_ANSWER, restartBranch, type RestartReaders } from '../../src/shared/restart-command.js';
 import { continueOnDesk } from '../../src/shared/continuation.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
+import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
+import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
+
+/** The `person` lines of a repository's run log, read back through the run-log decoder. */
+const personLines = async (repo: string): Promise<readonly RunLogLine[]> => {
+  const read = await runLogFile({ cwd: repo }).read();
+  if (!read.ok) throw new Error('run log unread');
+  return read.value.filter((line) => line.step === 'person');
+};
 
 // The restart controller with no board: its refusals come from the pulse alone,
 // and its start replaces a dead worker under the desk's continue lock.
@@ -215,6 +225,30 @@ describe('the restart on a desk', () => {
     const pid = /pid (\d+)/.exec(out.join(''))?.[1];
     expect(pid).toBeDefined();
     expect(fs.readFileSync(path.join(desk, '.plot-worker.pid'), 'utf8').trim()).toBe(pid);
+  });
+
+  it('a landed restart appends exactly one person line, restart: <branch>, that the reader decodes', async () => {
+    const { repo, desk } = fixture('true');
+    const code = await run([branch], repo, scriptDir, { pulse: () => pulseOf(branch, desk), readers: deadWorker, monitors, caller: 'person' }, () => {}, () => {});
+    expect(code).toBe(0);
+    const lines = await personLines(repo);
+    expect(lines).toEqual([{ plan: '', branch, pr: '', head: '', step: 'person', outcome: `restart: ${branch}`, at: expect.any(String) }]);
+    expect(personOutcome(lines[0]!.outcome)).toEqual({ kind: 'person', act: 'restart', detail: branch });
+  });
+
+  it('a loop-alive refusal appends no person line', async () => {
+    const { repo, desk } = fixture('true');
+    fs.writeFileSync(path.join(desk, '.plot-worker.pid'), String(process.pid));
+    const out = await restartBranch({ opts: { repoRoot: repo, scriptsDir: scriptDir }, pulse: pulseOf(branch, desk), branch, caller: 'person', readers: deadWorker, monitors });
+    expect(out).toMatchObject({ kind: 'refused', reason: 'loop-alive' });
+    expect(await personLines(repo)).toEqual([]);
+  });
+
+  it('runLog null, the fleet start, appends no person line for a landed restart', async () => {
+    const { repo, desk } = fixture('true');
+    const started = await restartBranch({ opts: { repoRoot: repo, scriptsDir: scriptDir }, pulse: pulseOf(branch, desk), branch, caller: 'person', readers: deadWorker, monitors, runLog: null });
+    expect(started.kind).toBe('started');
+    expect(await personLines(repo)).toEqual([]);
   });
 
   it('restarts a desk whose PR is an open draft, telling the worker reader no PR reached review', async () => {
