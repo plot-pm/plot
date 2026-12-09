@@ -97,7 +97,6 @@ repo_root="$(git rev-parse --show-toplevel)"
 # a text search first. A plan that does not contain the branch name cannot
 # name it, so the filter changes only how many files are read.
 plan_slug="" plan_file="" slice_name="" plan_title="" plan_base=""
-err_file=""
 plot_tmpfile err_file open-pr-err || { echo "plot-open-pr: no temp file could be made" >&2; exit 2; }
 found=$(node "$lookup" "$branch" 2>"$err_file")
 rc=$?
@@ -106,19 +105,18 @@ if [ "$rc" = 0 ]; then
   # field; the fields are split on \x1f instead.
   IFS=$'\x1f' read -r plan_file slice_name plan_base plan_title <<<"${found//$'\t'/$'\x1f'}"
   # The plan's base, the branch fleetd cut the slice from (`planBaseFor`).
-  [ -n "$base" ] || base=$plan_base
+  base=${base:-$plan_base}
   plan_slug=$(basename "$plan_file" .md | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
 elif [ "$rc" != 1 ]; then
   echo "plot-open-pr: the plan lookup exited $rc — opening nothing: $(cat "$err_file" 2>/dev/null)" >&2
   exit 1
 fi
-[ -n "$base" ] || base=$(bash "$script_dir/plot-host.sh" default-branch 2>/dev/null)
+base=${base:-$(bash "$script_dir/plot-host.sh" default-branch 2>/dev/null)}
 base=${base:-main}
 
 # The brief, where the slice has one. Named for the branch's last segment, the
 # spelling plot-dispatch.sh writes and the worker prompt reads.
-brief="${branch##*/}"
-brief_file=".plot/briefs/${brief}.md"
+brief_file=".plot/briefs/${branch##*/}.md"
 [ -f "$repo_root/$brief_file" ] || brief_file=""
 
 # WHICH PRs HAVE CARRIED THIS BRANCH? Asked of the host through the adapter, in
@@ -133,7 +131,6 @@ pr_rows=$(bash "$script_dir/plot-host.sh" pr-list --state all --limit 200 2>/dev
 if [ -n "$pr_rows" ]; then
   pr_list=$(printf '%s\n' "$pr_rows" | PLOT_BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const rows=[];for(const l of s.split("\n")){if(!l.trim().startsWith("{"))continue;try{const r=JSON.parse(l);if(r.head===process.env.PLOT_BRANCH)rows.push({number:r.number,state:r.state})}catch{}}process.stdout.write(JSON.stringify(rows))})' 2>/dev/null) || pr_list='[]'
 fi
-[ -n "$pr_list" ] || pr_list='[]'
 
 # HOW MANY COMMITS THE BRANCH HOLDS THAT ITS BASE DOES NOT, and whether they
 # changed anything but a marker. The base is read from the remote where there is
