@@ -55,3 +55,71 @@ describe('plot-plan-checks shape', () => {
     expect(none.stderr).toContain('shape');
   });
 });
+
+/** One `plot-plan-meta.sh` record with one slice per `[branch, builds]` pair. */
+const record = (file: string, slices: [string, string | undefined][]): string =>
+  JSON.stringify({
+    file,
+    format: 'canonical',
+    waves: [
+      {
+        name: 'One',
+        branches: slices.map(([branch, builds]) => ({ branch, deferred: false, ...(builds === undefined ? {} : { builds }) })),
+      },
+    ],
+  });
+
+describe('plot-plan-checks duplicate-builds', () => {
+  it('prints one line naming the plan, the name and both branches, and exits 0', () => {
+    const input = [
+      record('docs/plans/one.md', [
+        ['feature/one-a', 'youCaseOfItem, the held check'],
+        ['feature/one-b', 'youCaseOfItem, the TSDoc'],
+      ]),
+      record('docs/plans/two.md', [
+        ['feature/two-a', 'planShape'],
+        ['feature/two-b', 'blindPlanText'],
+      ]),
+    ].join('\n');
+    const { code, stdout } = call(['duplicate-builds'], `${input}\n`);
+    expect(code).toBe(EXIT.ok);
+    expect(stdout).toBe('docs/plans/one.md\tyouCaseOfItem\tfeature/one-a\tfeature/one-b\n');
+  });
+
+  it('prints nothing and exits 0 where no name is shared', () => {
+    const input = [
+      record('docs/plans/one.md', [
+        ['feature/one-a', 'RegistrationForm'],
+        ['feature/one-b', 'registrationForm'],
+        ['feature/one-c', undefined],
+        ['feature/one-d', undefined],
+      ]),
+      JSON.stringify({ file: 'docs/plans/none.md', format: 'none' }),
+    ].join('\n');
+    const { code, stdout, stderr } = call(['duplicate-builds'], input);
+    expect(code).toBe(EXIT.ok);
+    expect(stdout).toBe('');
+    expect(stderr).toBe('');
+  });
+
+  it('prints error and the file on stderr for an error record, and exits 0', () => {
+    const input = [
+      JSON.stringify({ file: '/nonexistent.md', format: 'none', error: 'file not found' }),
+      record('docs/plans/one.md', [
+        ['feature/one-a', 'the board'],
+        ['feature/one-b', 'the board'],
+      ]),
+    ].join('\n');
+    const { code, stdout, stderr } = call(['duplicate-builds'], input);
+    expect(code).toBe(EXIT.ok);
+    expect(stderr).toBe('error\t/nonexistent.md\n');
+    expect(stdout).toBe('docs/plans/one.md\tthe board\tfeature/one-a\tfeature/one-b\n');
+  });
+
+  it('exits 2 for a line that is not JSON, and prints nothing on stdout', () => {
+    const input = [record('docs/plans/one.md', [['feature/one-a', 'x'], ['feature/one-b', 'x']]), 'not json'].join('\n');
+    const { code, stdout } = call(['duplicate-builds'], input);
+    expect(code).toBe(EXIT.input);
+    expect(stdout).toBe('');
+  });
+});
