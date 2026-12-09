@@ -106,6 +106,37 @@ export const issuesOf = (text: string): readonly string[] => {
   return [];
 };
 
+/** The phrase an admission's scope-change line carries; `admissionReason` writes it and the state gate reads it. */
+export const ADMITTED_BY_CYCLE = 'admitted by the cycle';
+
+/** The prefix of the `field` an admission transition carries; the admitted slug follows. */
+export const ADMITTED_FIELD_PREFIX = 'admitted ';
+
+/**
+ * The key a receipt for one admission line gained in a sprint file is filed
+ * under: the sprint path, `#admitted `, and the admitted plan's slug. The bare
+ * sprint path is the key of a `State:` receipt, so a receipt there never
+ * clears an admission line.
+ *
+ * @param path - the sprint's repository-relative path.
+ * @param slug - the admitted plan's slug.
+ */
+export const admittedReceiptKey = (path: string, slug: string): string => `${path}#${ADMITTED_FIELD_PREFIX}${slug}`;
+
+/**
+ * The admission lines of a sprint file: every line that holds
+ * {@link ADMITTED_BY_CYCLE}, with the slug in its first `[...]`.
+ *
+ * @param text - the file's content.
+ * @returns each line with surrounding whitespace removed and its slug, in file
+ *   order; the slug is `''` when the line holds no `[...]`.
+ */
+export const admissionLinesOf = (text: string): readonly { line: string; slug: string }[] =>
+  text
+    .split('\n')
+    .filter((line) => line.includes(ADMITTED_BY_CYCLE))
+    .map((line) => ({ line: line.trim(), slug: /\[([^\]]*)\]/.exec(line)?.[1]?.trim() ?? '' }));
+
 /**
  * Whether a path is a plan or a sprint file, by directory membership only.
  *
@@ -209,6 +240,8 @@ export interface StateTransition {
    * `Spike approved:` record sets it, and its receipt is filed under
    * {@link spikeReceiptKey}. An issue gained on the `Issue:` line sets
    * `Issue <key>`, filed under {@link issueReceiptKey}; its `after` is the key.
+   * An admission line gained in a sprint sets `admitted <slug>`, filed under
+   * {@link admittedReceiptKey}; its `after` is the field.
    */
   field?: string;
 }
@@ -223,6 +256,9 @@ export const receiptOf = (transition: StateTransition): { key: string; value: st
   const { field, path } = transition;
   if (field?.startsWith(ISSUE_FIELD_PREFIX)) {
     return { key: issueReceiptKey(path, field.slice(ISSUE_FIELD_PREFIX.length)), value: transition.after };
+  }
+  if (field?.startsWith(ADMITTED_FIELD_PREFIX)) {
+    return { key: admittedReceiptKey(path, field.slice(ADMITTED_FIELD_PREFIX.length)), value: transition.after };
   }
   return { key: field === SPIKE_APPROVED_FIELD ? spikeReceiptKey(path) : path, value: transition.after };
 };
@@ -447,6 +483,56 @@ export const issueTransitionOf = (
     }));
 };
 
+/**
+ * The transitions of a sprint's admission lines a commit carries: one per
+ * line holding {@link ADMITTED_BY_CYCLE} that the committed text gains against
+ * `HEAD`, each with `after` = `admitted <slug>`.
+ *
+ * Lines compare by their whole text, as a multiset, so a second copy of a line
+ * `HEAD` already holds is a gain. A line that leaves the file owes nothing. A
+ * sprint with no `HEAD` version and no same-slug deletion is a creation, and
+ * every admission line it holds is a gain. A merge clears by
+ * {@link mergeCarries}, read over the file's admission lines.
+ *
+ * @param path - the repository-relative path.
+ * @param kind - the file's kind; only a sprint carries the line.
+ * @param head - the file's text in `HEAD`, or `null` when `HEAD` holds no such file.
+ * @param working - the file's text being committed, or `null` when unreadable.
+ * @param renamed - the same-slug file the commit deletes, or `null`.
+ * @param otherParents - each parent other than `HEAD`; empty for a non-merge
+ *   commit.
+ * @returns the transitions in file order.
+ */
+export const admissionTransitionOf = (
+  path: string,
+  kind: LifecycleKind,
+  head: string | null,
+  working: string | null,
+  renamed: DeletedFile | null = null,
+  otherParents: readonly MergeParentText[] = [],
+): readonly StateTransition[] => {
+  if (kind !== 'sprint' || working === null) return [];
+  const source = head ?? renamed?.head ?? '';
+  const lineList = (text: string): string => admissionLinesOf(text).map(({ line }) => line).join('\n');
+  if (mergeCarries(lineList, lineList(source), lineList(working), working, otherParents)) return [];
+  const had = new Map<string, number>();
+  for (const { line } of admissionLinesOf(source)) had.set(line, (had.get(line) ?? 0) + 1);
+  return admissionLinesOf(working)
+    .filter(({ line }) => {
+      const left = had.get(line) ?? 0;
+      if (left > 0) had.set(line, left - 1);
+      return left === 0;
+    })
+    .map(({ slug }) => ({
+      path,
+      kind,
+      before: '',
+      after: `${ADMITTED_FIELD_PREFIX}${slug}`,
+      field: `${ADMITTED_FIELD_PREFIX}${slug}`,
+      ...(head === null && renamed !== null ? { renamedFrom: renamed.path } : {}),
+    }));
+};
+
 /** The mode git gives a symbolic link. */
 export const SYMLINK_MODE = '120000';
 
@@ -548,6 +634,7 @@ export const stateTransitionsOf = (
     return [
       ...transitions.filter((transition): transition is StateTransition => transition !== null),
       ...issueTransitionOf(path, kind, head, committed, renamed, parents),
+      ...admissionTransitionOf(path, kind, head, committed, renamed, parents),
     ];
   });
 };
@@ -688,6 +775,12 @@ export const pickedTransitionOf = (
     const named = (text: string | null): string => (text !== null && issuesOf(text).includes(issue) ? issue : '');
     return { before: named(parentText), after: named(pickedText) };
   }
+  if (field?.startsWith(ADMITTED_FIELD_PREFIX)) {
+    const slug = field.slice(ADMITTED_FIELD_PREFIX.length);
+    const named = (text: string | null): string =>
+      text !== null && admissionLinesOf(text).some((line) => line.slug === slug) ? field : '';
+    return { before: named(parentText), after: named(pickedText) };
+  }
   const valueOf = field === SPIKE_APPROVED_FIELD ? spikeApprovalOf : statusStateOf;
   return {
     before: parentText === null ? '' : valueOf(parentText),
@@ -748,6 +841,16 @@ export const stateTransitionRefusal = (uncleared: readonly StateTransition[]): s
   for (const { path, kind, before, after, renamedFrom, field } of uncleared) {
     const spike = field === SPIKE_APPROVED_FIELD;
     const issue = field?.startsWith(ISSUE_FIELD_PREFIX) ? field.slice(ISSUE_FIELD_PREFIX.length) : null;
+    const admitted = field?.startsWith(ADMITTED_FIELD_PREFIX) ? field.slice(ADMITTED_FIELD_PREFIX.length) : null;
+    if (admitted !== null) {
+      lines.push(
+        '',
+        `  ${path}`,
+        `    a line '${ADMITTED_BY_CYCLE}' for [${admitted}] joined the sprint, written by hand${renamedFrom === undefined ? '' : ` (renamed from ${renamedFrom})`}.`,
+        `    The command that owns this write: admit  (node skills/plot/scripts/board/plot-sprint-member.mjs admit ${slugOf(kind, path)} ${admitted || '<slug>'} --pr <n>)`,
+      );
+      continue;
+    }
     if (issue !== null) {
       lines.push(
         '',

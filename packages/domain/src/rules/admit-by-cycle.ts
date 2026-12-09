@@ -1,6 +1,6 @@
 import type { TicketRecord } from '../entities/ticket-record.js';
 import { planPhaseOf } from './phase-gate.js';
-import { issuesOf } from './state-transition.js';
+import { ADMITTED_BY_CYCLE, issuesOf } from './state-transition.js';
 import { activeSprintOf, ticketRecordOf } from './sprint-ticket-record.js';
 import { unstruckSprintMembers, type SprintFile } from './sprint-membership.js';
 import { branchClaims } from './cross-repo-reference.js';
@@ -59,7 +59,7 @@ const bareKey = (key: string): string => key.trim().replace(/^#/, '');
  * @param item - the slug of the plan behind that PR.
  * @returns `admitted by the cycle: finding on #<pr> of [<item>]`.
  */
-export const admissionReason = (pr: number, item: string): string => `admitted by the cycle: finding on #${pr} of [${item}]`;
+export const admissionReason = (pr: number, item: string): string => `${ADMITTED_BY_CYCLE}: finding on #${pr} of [${item}]`;
 
 /**
  * Whether the fleet may add a plan to the running sprint with no person.
