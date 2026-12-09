@@ -1005,7 +1005,8 @@ const EXPECTED_FILES = 107;
 // 778 → 781 on 2026-12-08: the three `it(` in the new `amend-controls.browser.test.ts` (105 → 106 files): at 375 px the fleet agent row menu lists Amend and Hold for edit inside the menu, and the agent panel keeps its disabled reason, hold line, Lift and armed instruction field inside the panel. Added, not moved.
 // 781 → 782 on 2026-12-08: the one `it(` added to `the-board-fits-a-phone.browser.test.ts`: with one sprint selected, a Work items row shows its tier label at 1280 px, and at 375 px the Must heading shows and no row content passes its card. Added, not moved.
 // 782 → 783 on 2026-12-08: the one `it(` in the new `no-actor-under-blocks-delivery.browser.test.ts` (106 → 107 files): at 375 px a PR whose run log names `ci-red-attempts-spent` on its head sits under Blocks delivery with Fix CI and its consequence, and no content passes its card. Added, not moved.
-const EXPECTED_TESTS = 783;
+// 783 → 785 on 2026-12-09: the two `it(` added to `fleet-settings.browser.test.ts`: the auto-admit switch sits beside auto-design and a click writes it, and at 375 px and 1280 px no switch label passes the Fleet card. Added, not moved.
+const EXPECTED_TESTS = 785;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
