@@ -120,9 +120,8 @@ export const routeDecide = async (
   }
   const attempts = attemptsRead.value;
   const open = routeDecisionReading(file.value, head, attempts);
-  if (open.read === 'open') {
-    const by = file.value.kind === 'record' ? file.value.record.by : 'a person';
-    return no('already-decided', `${by} already decided ${open.decision} for PR #${pr} at ${head}. Nothing was written.`);
+  if (open.read === 'open' && file.value.kind === 'record') {
+    return no('already-decided', `${file.value.record.by} already decided ${open.decision} for PR #${pr} at ${head}. Nothing was written.`);
   }
 
   if (decision === 'fixer' && fixerAttemptsExhausted(attempts, 'high')) {

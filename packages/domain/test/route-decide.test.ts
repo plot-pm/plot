@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
 import type { Pr, PrState } from '../src/entities/pr.js';
 import type { PrIndex, PrIndexRow } from '../src/entities/pr-index.js';
-import { decodeRouteDecision, type RouteDecisionFileReading, type RouteDecisionRecord } from '../src/entities/route-decision.js';
+import { decodeRouteDecision, encodeRouteDecision, type RouteDecisionFileReading, type RouteDecisionRecord } from '../src/entities/route-decision.js';
 import type { TicketRecord } from '../src/entities/ticket-record.js';
 import { answered, failed } from '../src/port-result.js';
 import type { RouteDecisionStore } from '../src/ports/route-decision.js';
+import { highAttemptsOnHead, routeDecisionReading } from '../src/rules/route-decision.js';
 import { routeDecide, type RouteDecidePorts } from '../src/workflows/route-decide.js';
 
 const HEAD = 'a'.repeat(40);
@@ -184,6 +185,29 @@ describe('routeDecide', () => {
     expect(await routeDecide(portsOf(memory(undefined, { writeFails: true }).store).ports, 7, HEAD, 'accept')).toMatchObject({ reason: 'unaskable' });
   });
 
+  it.each([
+    ['the host lookup', { host: { prState: async () => failed<Pr | null>(), backend: async () => answered('github') } }],
+    ['the backend', { host: { prState: async () => answered<Pr | null>(pr('OPEN')), backend: async () => failed<string>() } }],
+    ['the PR index', { prIndex: { read: async () => failed<PrIndex | null>() } }],
+    ['the verdict', { verdicts: { read: async () => failed<string | null>() } }],
+    ['the ticket record', { tickets: { read: async () => failed<TicketRecord | 'none' | 'unreadable'>() } }],
+  ] as const)('refuses unaskable where %s read fails', async (_label, over) => {
+    const m = memory();
+    const { ports } = portsOf(m.store, {}, over as Partial<RouteDecidePorts>);
+    expect(await routeDecide(ports, 7, HEAD, 'accept')).toMatchObject({ ok: false, reason: 'unaskable' });
+    expect(m.written).toEqual([]);
+  });
+
+  it('refuses unaskable where the host names no head', async () => {
+    const { ports } = portsOf(memory().store, { lookup: pr('OPEN', '') });
+    expect(await routeDecide(ports, 7, HEAD, 'accept')).toMatchObject({ ok: false, reason: 'unaskable' });
+  });
+
+  it('refuses not-held where the PR index holds no store', async () => {
+    const { ports } = portsOf(memory().store, {}, { prIndex: { read: async () => answered<PrIndex | null>(null) } });
+    expect(await routeDecide(ports, 7, HEAD, 'accept')).toMatchObject({ ok: false, reason: 'not-held' });
+  });
+
   it('replaces an unreadable decision file', async () => {
     const m = memory({ kind: 'unreadable' });
     const { ports } = portsOf(m.store);
@@ -195,5 +219,29 @@ describe('decodeRouteDecision', () => {
   it('decodes a record with no attempts field', () => {
     const text = JSON.stringify({ v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T08:00:00.000Z', by: 'jwloka' });
     expect(decodeRouteDecision(text)).toEqual({ v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T08:00:00.000Z', by: 'jwloka' });
+  });
+
+  it('reads empty text, unparseable JSON and another shape as null', () => {
+    expect(decodeRouteDecision('')).toBeNull();
+    expect(decodeRouteDecision('{')).toBeNull();
+    expect(decodeRouteDecision(JSON.stringify({ v: 2 }))).toBeNull();
+  });
+
+  it('round-trips an encoded record', () => {
+    const r: RouteDecisionRecord = { v: 1, pr: 7, head: HEAD, decision: 'accept', at: '2026-12-09T08:00:00.000Z', by: 'jwloka', attempts: 0 };
+    expect(encodeRouteDecision(r).endsWith('\n')).toBe(true);
+    expect(decodeRouteDecision(encodeRouteDecision(r))).toEqual(r);
+  });
+});
+
+describe('routeDecisionReading', () => {
+  it('counts no attempts on an unreadable attempts record', () => {
+    expect(highAttemptsOnHead('unreadable', HEAD)).toBe(0);
+  });
+
+  it('reads a fixer decision with no attempts field as 0, so one started attempt closes it', () => {
+    const file = record('fixer');
+    expect(routeDecisionReading(file, HEAD, attemptsOf())).toEqual({ read: 'open', head: HEAD, decision: 'fixer' });
+    expect(routeDecisionReading(file, HEAD, attemptsOf(attempt()))).toEqual({ read: 'none' });
   });
 });

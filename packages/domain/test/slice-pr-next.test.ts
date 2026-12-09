@@ -376,6 +376,11 @@ describe('slicePrNext', () => {
           expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: { read: 'record', ticket: 'none' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'ticket', head: HEAD });
         });
 
+        it('an accept with an unread ticket holds unread', () => {
+          const routeDecision = routeDecisionReading(record('accept'), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: { read: 'unread' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'unread' });
+        });
+
         it('a fixer decision with no attempt since starts the fixer', () => {
           const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf());
           expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });

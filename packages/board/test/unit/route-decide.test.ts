@@ -16,10 +16,10 @@ import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
+import { AgentRowSchema } from '../../src/contract/schema.js';
 import { run } from '../../src/server/entry/main.js';
 import { handleRouteDecide, routeDecideStatus } from '../../src/server/route-decide-route.js';
 import { withRouteDecide } from '../../src/server/route-decide-facts.js';
-import { row as agentRow } from '../catalogue/build.js';
 import { removeTree } from '../rm-tree.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -184,8 +184,10 @@ describe('plot-ask route-decide', () => {
 });
 
 describe('withRouteDecide', () => {
-  const held = agentRow({
-    branch: 'feature/routed', plan: 'p', wave: 'W',
+  const held = AgentRowSchema.parse({
+    repo: 'garden', kind: 'branch', branch: 'feature/routed', plan: 'p', planFile: '2026-12-08-p.md', wave: 'W',
+    state: 'wip', phase: 'Development', planState: 'approved', group: 'working', ageMinutes: 30, note: '',
+    branchUrl: 'https://github.com/tiny/garden/tree/feature/routed',
     pr: { number: 7, url: 'u', draft: false, state: 'green', ciChecks: 'green', headSha: HEAD, updatedAt: '2026-12-08T10:00:00.000Z' },
     nobody: { cause: 'route-next-sprint', head: HEAD, at: '2026-12-08T10:30:00.000Z' },
   });
