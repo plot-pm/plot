@@ -115,6 +115,7 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
 - **Writer app:** 5656981
 - **Review required since:** 2026-10-15T02:17:59Z
 - **Plan PRs:** required
+- **Shape gates:** on
 
 <!-- `Review app` names the GitHub App `plot-host.sh commit-status` and
      `plot-commit-status.mjs` mint an installation token from to write the

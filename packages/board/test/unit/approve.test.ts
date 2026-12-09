@@ -853,13 +853,13 @@ describe('shapeReadingFrom', () => {
     const load = await shapeReadingFrom({ refs: refs() }, HEAD, PLAN);
     expect(load).toEqual({
       read: 'read',
-      reading: { author: 'V', juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' } },
+      reading: { author: 'V', juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' }, slices: [] },
     });
   });
 
   it('reads no juror letter from origin/main, where the juror file is absent', async () => {
     const load = await shapeReadingFrom({ refs: refs() }, MAIN, PLAN);
-    expect(load).toEqual({ read: 'read', reading: { author: 'V', juror: { juror: 'absent' } } });
+    expect(load).toEqual({ read: 'read', reading: { author: 'V', juror: { juror: 'absent' }, slices: [] } });
   });
 
   it('answers a failed panel listing as unaskable, never as no juror file', async () => {
@@ -993,6 +993,31 @@ describe('approve perform — the shape reading', () => {
       perform(ticketCtx('on', calls, records), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {}),
     ).rejects.toThrow(Refused);
     expect(calls.some((args) => args[0] === 'pr-merge')).toBe(true);
+  });
+
+  it('refuses a bad slice letter unattended with its detail and the closing sentence, and merges nothing', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    const calls: string[][] = [];
+    const ctx = shapeCtx('on', calls);
+    const lettered = `${planText}\n## Slices\n\n### One (Branch: feature/one)\n\n- \`feature/one\`\n- \`feature/two\` <!-- shape: A -->\n`;
+    ctx.planStore = planStoreFixture({
+      files: { [FILE]: 'placeholder' },
+      plans: [planRecord({ file: FILE, phase: 'draft', review: 'pr', impl: 'own-branches', branches: ['feature/one', 'feature/two'] })],
+    });
+    ctx.refs = refsFixture({
+      shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
+      changedFiles: { [HEAD]: [REAL_FILE] },
+      trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+      files: { [`${HEAD}:${REAL_FILE}`]: lettered, [`${HEAD}:${JUROR}`]: 'Shape: V\n' },
+    });
+    const err = await perform(ctx, { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    const message = String((err as Error).message);
+    expect(message).toContain(`plan '${SLUG}': the slice letter A sits on feature/two`);
+    expect(message).toContain('move the lettered slice first');
+    expect(message).toContain('\n  The plan was not approved, nothing was merged and its phase is unchanged.');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
   });
 
   it('refuses a failed panel listing under disagree, naming the path, and merges nothing', async () => {

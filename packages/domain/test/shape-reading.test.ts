@@ -76,7 +76,17 @@ describe('shapeReadingAt', () => {
   });
 
   it('reads the author letter from the plan, and a plan with no panel directory reads juror absent', () => {
-    expect(shapeReadingAt(plan('I'), [])).toEqual({ author: 'I', juror: { juror: 'absent' } });
+    expect(shapeReadingAt(plan('I'), [])).toEqual({ author: 'I', juror: { juror: 'absent' }, slices: [] });
+  });
+
+  it('carries every branch line with its slice letter, in file order, beside every juror reading', () => {
+    const text = `${plan('V')}- \`feature/one\` <!-- shape: A -->\n- \`feature/two\`\n`;
+    const slices = [{ branch: 'feature/one', shape: 'A' }, { branch: 'feature/two' }];
+    expect(shapeReadingAt(text, []).slices).toEqual(slices);
+    expect(shapeReadingAt(text, [file('shape-r1-panel.md', 'moderation')]).slices).toEqual(slices);
+    expect(shapeReadingAt(text, [file('shape-r1-a.md', juror('V')), file('shape-r1-b.md', juror('V'))]).slices).toEqual(slices);
+    expect(shapeReadingAt(text, [file('shape-r1-a.md', 'no letter')]).slices).toEqual(slices);
+    expect(shapeReadingAt(text, [file('shape-r1-a.md', juror('V'))]).slices).toEqual(slices);
   });
 
   it('reads a plan with no Shape line as author NONE', () => {

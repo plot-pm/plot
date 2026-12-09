@@ -7,6 +7,8 @@ import {
   type ApproveReadings,
   type Write,
 } from '../src/workflows/index.js';
+import { planShape } from '../src/rules/plan-shape.js';
+import type { ShapeReading } from '../src/rules/shape-reading.js';
 import {
   approve as transitionApprove,
   isRefusal as isTransitionRefusal,
@@ -632,6 +634,7 @@ describe('approve — the shape reading', () => {
   const letters = (author: string, juror: string) => ({
     author: author as 'V',
     juror: { juror: 'letter' as const, letter: juror as 'V', round: 2, file: JUROR },
+    slices: [],
   });
   const disputed = (gates: 'on' | 'disagree' | 'all' = 'disagree') =>
     ({ gates, reading: letters('V', 'O'), head: '1a2b3c4d5e6f' }) as const;
@@ -672,7 +675,7 @@ describe('approve — the shape reading', () => {
     const files = ['shape-r2-a.md', 'shape-r2-b.md'];
     const out = approve(
       ready({
-        shape: { gates: 'disagree', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files } } },
+        shape: { gates: 'disagree', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files }, slices: [] } },
         pr: { number: 42, state: 'CLOSED', draft: false, branch: 'idea/a-plan' },
       }),
       on(),
@@ -688,7 +691,7 @@ describe('approve — the shape reading', () => {
       ready({
         shape: {
           gates: 'on',
-          reading: { author: 'V', juror: { juror: 'unreadable', round: 2, file: JUROR, why: 'names no position' } },
+          reading: { author: 'V', juror: { juror: 'unreadable', round: 2, file: JUROR, why: 'names no position' }, slices: [] },
         },
       }),
       on(),
@@ -721,12 +724,12 @@ describe('approve — the shape reading', () => {
     const files = ['shape-r2-a.md', 'shape-r2-b.md'];
     expect(decided(approve(ready({ shape: { gates: 'off' } }), on()))).toBe(true);
     // An off level carries no reading at all; the ambiguous reading is for the other levels.
-    expect(refused(approve(ready({ shape: { gates: 'on', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files } } } }), on()))).toBe(true);
+    expect(refused(approve(ready({ shape: { gates: 'on', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files }, slices: [] } } }), on()))).toBe(true);
   });
 
   describe('an H plan is refused', () => {
     const only = (author: string, gates: 'on' | 'disagree' | 'all' = 'on') =>
-      ({ gates, reading: { author: author as 'H', juror: { juror: 'absent' as const } } }) as const;
+      ({ gates, reading: { author: author as 'H', juror: { juror: 'absent' as const }, slices: [] } }) as const;
     const pair = (author: string, juror: string, gates: 'on' | 'disagree' | 'all' = 'on') =>
       ({ gates, reading: letters(author, juror) }) as const;
 
@@ -789,7 +792,7 @@ describe('approve — the shape reading', () => {
     it('refuses author H with an ambiguous round as shape-juror-ambiguous', () => {
       const files = ['shape-r2-a.md', 'shape-r2-b.md'];
       const out = approve(
-        ready({ shape: { gates: 'on', reading: { author: 'H', juror: { juror: 'ambiguous', round: 2, files } } } }),
+        ready({ shape: { gates: 'on', reading: { author: 'H', juror: { juror: 'ambiguous', round: 2, files }, slices: [] } } }),
         on(),
       );
       expect(refused(out) && out.reason).toBe('shape-juror-ambiguous');
@@ -800,7 +803,7 @@ describe('approve — the shape reading', () => {
         ready({
           shape: {
             gates: 'on',
-            reading: { author: 'H', juror: { juror: 'unreadable', round: 2, file: JUROR, why: 'names no position' } },
+            reading: { author: 'H', juror: { juror: 'unreadable', round: 2, file: JUROR, why: 'names no position' }, slices: [] },
           },
         }),
         on(),
@@ -823,6 +826,140 @@ describe('approve — the shape reading', () => {
       );
       expect(refused(out) && out.reason).toBe('shape-h');
       expect(out).not.toHaveProperty('writes');
+    });
+  });
+
+  describe('a slice letter follows the plan shape', () => {
+    /** Branch lines `feature/s1`… under `## Slices`, each with the given annotation; `undefined` for none. */
+    const sliceLines = (...notes: (string | undefined)[]) =>
+      planShape(
+        ['## Slices', '', ...notes.map((n, i) => `- \`feature/s${i + 1}\`${n === undefined ? '' : ` <!-- shape: ${n} -->`}`)].join('\n'),
+      ).slices;
+    const lettered = (gates: 'on' | 'disagree' | 'all', letter: string, notes: (string | undefined)[]) =>
+      ({ gates, reading: { ...letters(letter, letter), slices: sliceLines(...notes) } }) as const;
+    /** The readings of a plan whose parser names exactly the branches of `shape`'s slices. */
+    const shaped = (shape: { gates: 'on' | 'disagree' | 'all'; reading: ShapeReading }, over: Partial<ApproveReadings> = {}) =>
+      ready({ branches: shape.reading.slices.map((s) => s.branch), shape, ...over });
+    const cases = [
+      ['shape-i-slices', 'I', [undefined, undefined, undefined]],
+      ['shape-slice-letter-on-i', 'I', ['A', undefined]],
+      ['shape-slice-letter-invalid', 'V', ['V', undefined]],
+      ['shape-slice-exception-not-first', 'V', [undefined, 'A']],
+    ] as const;
+
+    it('refuses an I plan with three slices under on, naming the merge to two', () => {
+      const out = approve(shaped(lettered('on', 'I', [undefined, undefined, undefined])), on());
+      expect(refused(out) && out.reason).toBe('shape-i-slices');
+      expect(refused(out) && out.detail).toContain("plan 'a-plan'");
+      expect(refused(out) && out.detail).toContain('merge the slices to two');
+    });
+
+    it.each(['on', 'disagree', 'all'] as const)('refuses each of the four under %s', (gates) => {
+      for (const [reason, letter, notes] of cases) {
+        const out = approve(shaped(lettered(gates, letter, [...notes])), on());
+        expect(refused(out) && out.reason).toBe(reason);
+      }
+    });
+
+    it('approves under off, which carries no shape reading', () => {
+      expect(decided(approve(ready({ branches: ['feature/s1', 'feature/s2', 'feature/s3'], shape: { gates: 'off' } }), on()))).toBe(true);
+    });
+
+    it('refuses an I plan with three heading-format slices and no branch bullets as shape-i-slices', () => {
+      const text = [
+        '## Slices',
+        '',
+        '### One (Branch: feature/s1)',
+        '',
+        'Prose.',
+        '',
+        '### Two (Branch: feature/s2)',
+        '',
+        '### Three (Branch: feature/s3)',
+      ].join('\n');
+      const shape = { gates: 'on', reading: { ...letters('I', 'I'), slices: planShape(text).slices } } as const;
+      expect(shape.reading.slices).toEqual([]);
+      const out = approve(ready({ branches: ['feature/s1', 'feature/s2', 'feature/s3'], shape }), on());
+      expect(refused(out) && out.reason).toBe('shape-i-slices');
+      expect(refused(out) && out.detail).toContain('feature/s1, feature/s2, feature/s3');
+    });
+
+    it('approves a V plan with an A letter on its first slice', () => {
+      expect(decided(approve(shaped(lettered('on', 'V', ['A', undefined])), on()))).toBe(true);
+    });
+
+    it('reads the juror letter where the author reads NONE', () => {
+      const shape = { gates: 'on', reading: { ...letters('NONE', 'I'), slices: sliceLines(undefined, undefined, undefined) } } as const;
+      const out = approve(shaped(shape), on());
+      expect(refused(out) && out.reason).toBe('shape-i-slices');
+    });
+
+    it('does not refuse an approved I plan with three slices', () => {
+      const out = approve(
+        shaped(lettered('on', 'I', [undefined, undefined, undefined]), {
+          phase: 'approved',
+          approvedRecord: '2026-08-29, jwloka, plan-PR #42 merged',
+        }),
+        on(),
+      );
+      expect(decided(out)).toBe(true);
+    });
+
+    it('refuses an H plan with a bad slice letter as shape-h', () => {
+      const out = approve(shaped(lettered('on', 'H', [undefined, 'V'])), on());
+      expect(refused(out) && out.reason).toBe('shape-h');
+    });
+
+    it('refuses an unreadable juror file with a bad slice letter as shape-juror-unreadable', () => {
+      const out = approve(
+        ready({
+          shape: {
+            gates: 'on',
+            reading: {
+              author: 'I',
+              juror: { juror: 'unreadable', round: 2, file: JUROR, why: 'names no position' },
+              slices: sliceLines(undefined, undefined, undefined),
+            },
+          },
+        }),
+        on(),
+      );
+      expect(refused(out) && out.reason).toBe('shape-juror-unreadable');
+    });
+
+    it('refuses a slice letter before any PR reading, writes nothing, and a declared who does not lift it', () => {
+      const out = approve(
+        shaped(lettered('disagree', 'V', [undefined, 'A']), {
+          pr: { number: 42, state: 'NONE', draft: false, branch: 'idea/a-plan' },
+        }),
+        on({ who: 'eins78' }),
+      );
+      expect(refused(out) && out.reason).toBe('shape-slice-exception-not-first');
+      expect(out).not.toHaveProperty('writes');
+    });
+
+    it('counts only the branches the plan parser names, not file-path bullets under a slice', () => {
+      const text = [
+        '## Slices',
+        '',
+        '### One (Branch: feature/s1)',
+        '',
+        '- `feature/s1`',
+        '  - `packages/domain/src/a.ts`',
+        '  - `packages/domain/src/b.ts`',
+        '  - `packages/board/src/c.ts` <!-- shape: A -->',
+      ].join('\n');
+      const shape = { gates: 'on', reading: { ...letters('I', 'I'), slices: planShape(text).slices } } as const;
+      expect(shape.reading.slices.length).toBeGreaterThan(2);
+      const out = approve(ready({ branches: ['feature/s1'], shape }), on());
+      expect(decided(out)).toBe(true);
+    });
+
+    it('moves the first slice past file-path bullets to the first named branch', () => {
+      const text = ['## Slices', '', '- `docs/plans/x.md`', '- `feature/s1` <!-- shape: A -->', '- `feature/s2`'].join('\n');
+      const shape = { gates: 'on', reading: { ...letters('V', 'V'), slices: planShape(text).slices } } as const;
+      const out = approve(ready({ branches: ['feature/s1', 'feature/s2'], shape }), on());
+      expect(decided(out)).toBe(true);
     });
   });
 

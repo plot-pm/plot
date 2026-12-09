@@ -182,3 +182,10 @@ test('config: story index', () => {
 test('config: story keys fall back when unset', () => {
   assert.equal(get('Nonexistent story key', 'docs/stories/'), 'docs/stories/');
 });
+
+test('config: this repository sets Shape gates to on', () => {
+  const repo = path.join(here, '..', '..');
+  // An absent key and an empty value both print nothing, so the exit code and the value are both read.
+  const out = execFileSync('bash', [accessor, 'get', 'Shape gates'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(out.trim(), 'on');
+});
