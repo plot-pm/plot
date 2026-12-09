@@ -22,11 +22,17 @@ import {
   reviewerCommand,
   reviewerRoleFloor,
   reviewRequestBlock,
+  reviewSliceOf,
+  keyedFindingLines,
   reviewVerdict,
   type ReviewCounts,
 } from '@plot-pm/domain/rules/review-verdict';
+import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
+import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
+import { planForBranch } from '@plot-pm/domain/rules/plan-for-branch';
+import { findPlanForBranch } from './plan-lookup.js';
 import { carriedReview, type CarriedReview, type PriorReview } from '@plot-pm/domain/rules/review-carry';
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -139,6 +145,13 @@ export interface ReviewDeps {
   readText: (file: string) => string | null;
   /** The file names in `dir`; an empty list where it does not exist or cannot be read. */
   listFiles: (dir: string) => string[];
+  /** A file's modification time in milliseconds; null where it does not exist or cannot be read. */
+  modifiedMs: (file: string) => number | null;
+  /**
+   * The text of the plan whose slices name `branch`, read through the plan
+   * lookup; null where no plan names it or the lookup did not read.
+   */
+  planText: (branch: string) => Promise<string | null>;
   writeText: (file: string, text: string) => void;
   removeFile: (file: string) => void;
   /** The current time, UTC to the second, as `2026-10-19T16:44:37Z`. */
@@ -435,6 +448,23 @@ const priorReviews = (deps: ReviewDeps, reviews: string, number: number, sha: st
   });
 };
 
+/**
+ * The keyed finding lines of PR `number`'s previous verdict: the newest
+ * `<number>-<head>.md` in `reviews` by modification time, other than the
+ * verdict of `sha`. An empty list where there is none.
+ */
+export const previousFindings = (deps: Pick<ReviewDeps, 'listFiles' | 'modifiedMs' | 'readText'>, reviews: string, number: number, sha: string): string[] => {
+  const name = new RegExp(`^${number}-([0-9a-f]{40})\\.md$`);
+  const newest = deps.listFiles(reviews)
+    .filter((file) => { const head = name.exec(file)?.[1]; return head !== undefined && head !== sha; })
+    .map((file) => ({ file, at: deps.modifiedMs(path.join(reviews, file)) }))
+    .filter((entry): entry is { file: string; at: number } => entry.at !== null)
+    .sort((a, b) => b.at - a.at || (a.file < b.file ? 1 : -1))[0];
+  if (newest === undefined) return [];
+  const text = deps.readText(path.join(reviews, newest.file));
+  return text === null ? [] : keyedFindingLines(text);
+};
+
 export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOutcome> => {
   const asked = ref === '' ? deps.currentBranch : ref;
   if (asked === '') return refuse('no PR number given and the current branch is unknown');
@@ -494,6 +524,7 @@ export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOut
       if (carried !== null) {
         lines.push(`plot-review: the change of PR #${pr.number} at ${sha} equals the change reviewed at ${carried.from}; no reviewer ran`);
       }
+      const planText = carried === null && pr.head !== '' ? await deps.planText(pr.head) : null;
       const request = reviewRequestBlock({
         pr: pr.number,
         headSha: sha,
@@ -502,6 +533,8 @@ export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOut
         files: change.files,
         diffPath: diffFile,
         diff: change.diff,
+        slice: planText === null ? null : reviewSliceOf(planText, pr.head),
+        previousFindings: previousFindings(deps, reviews, pr.number, sha),
       });
       if (carried === null) ran = await agentRun.run({
         worktree: tree,
@@ -742,6 +775,14 @@ const machineDeps = async (cwd: string, scriptDir: string): Promise<ReviewDeps |
         return [];
       }
     },
+    modifiedMs: (file) => {
+      try {
+        return statSync(file).mtimeMs;
+      } catch {
+        return null;
+      }
+    },
+    planText: (branch) => planTextFor(repoRoot, scriptDir, branch),
     writeText: (file, text) => {
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(`${file}.tmp`, text);
@@ -772,6 +813,42 @@ const machineDeps = async (cwd: string, scriptDir: string): Promise<ReviewDeps |
     },
     removeLock: (file) => rmSync(file, { force: true }),
   };
+};
+
+/**
+ * The text of the plan whose slices name `branch`: in the declared planning
+ * clone, whose plans are listed and parsed at `origin/<default>`, read offline,
+ * and whose text is read from the clone's checkout; or else in `Plan
+ * directory` of the checkout at `repoRoot`.
+ *
+ * @returns the text; null where no plan names the branch, or where the
+ *   clone, the plan directory, a parse or the file did not read.
+ */
+const planTextFor = async (repoRoot: string, scriptDir: string, branch: string): Promise<string | null> => {
+  const context = { repoRoot, scriptDir };
+  const source = await planningCloneGit(context).read({ offline: true });
+  if (source.kind === 'unknown') return null;
+  if (source.kind === 'source') {
+    const store = source.plans(`origin/${source.mainBranch}`);
+    const files = await store.listPlans();
+    if (!files.ok) return null;
+    const texts = new Map<string, string>();
+    for (const file of files.value) {
+      const read = await store.readText(file);
+      if (read.ok && read.value !== null && read.value.includes(branch)) texts.set(file, read.value);
+    }
+    const records = await store.readPlans([...texts.keys()]);
+    if (!records.ok) return null;
+    const found = planForBranch(records.value, branch);
+    return found === undefined ? null : (texts.get(found.file) ?? null);
+  }
+  const store = planStoreShell(context);
+  const dir = await store.config('Plan directory', 'docs/plans/');
+  const planDir = dir.ok && dir.value.trim() !== '' ? dir.value.trim() : 'docs/plans/';
+  const found = await findPlanForBranch(store, planDir, branch);
+  if (found.kind !== 'found') return null;
+  const text = await store.readText(found.plan.file);
+  return text.ok ? text.value : null;
 };
 
 /**

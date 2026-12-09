@@ -47,11 +47,17 @@ export const REVIEW_ARGUMENT_LIMIT = 131_072;
 
 /**
  * The bytes of the review prompt reserved for everything but the diff: the
- * charter's prompt, the fixed request block and the changed-file list. The
- * largest charter prompt file in this repository is 13,563 bytes, the fixed
- * block is under 2,000, and the remaining 17,000 bytes hold about 200 paths.
+ * charter's prompt, the fixed request block, the slice and previous-verdict
+ * lines, and the changed-file list. The largest charter prompt file in this
+ * repository is 13,563 bytes, the fixed block is under 2,400, the `Done when`
+ * text and the previous verdict's finding lines are each cut at
+ * {@link REVIEW_CONTEXT_LIMIT} bytes, and the remaining 12,600 bytes hold
+ * about 200 paths.
  */
-export const REVIEW_PROMPT_RESERVE = 32_768;
+export const REVIEW_PROMPT_RESERVE = 36_864;
+
+/** The most UTF-8 bytes of the plan's `Done when` text, and of the previous verdict's finding lines, that a review request carries. */
+export const REVIEW_CONTEXT_LIMIT = 4_096;
 
 /** The largest diff, in UTF-8 bytes, that a review request carries inline. */
 export const REVIEW_INLINE_DIFF_LIMIT = REVIEW_ARGUMENT_LIMIT - REVIEW_PROMPT_RESERVE;
@@ -72,7 +78,65 @@ export interface ReviewRequest {
   diffPath: string;
   /** The full diff text. */
   diff: string;
+  /** The slice that names the PR's head branch; absent or null where no plan names it. */
+  slice?: ReviewSlice | null;
+  /** The keyed finding lines of the PR's previous verdict ({@link keyedFindingLines}); absent or empty where there is none. */
+  previousFindings?: readonly string[];
 }
+
+/** The slice a review request names: its branch, its `builds:` value and its plan's `Done when` text. */
+export interface ReviewSlice {
+  branch: string;
+  /** The slice's `<!-- builds: ... -->` value; `''` where the slice names none. */
+  builds: string;
+  /** The plan's `Done when` text; `''` where the plan has none. */
+  doneWhen: string;
+}
+
+const BUILDS_MARK = /<!--\s*builds:\s*([\s\S]*?)\s*-->/;
+const DONE_WHEN_HEADING = /^(#{2,4})\s+Done when\s*:?\s*$/;
+const DONE_WHEN_BOLD = /^\s*(?:[-*]\s+)?\*\*Done when:?\*\*/;
+const HEADING = /^(#{1,6})\s/;
+
+/**
+ * The slice a review request names, read from the text of the plan that
+ * names `branch`.
+ *
+ * `builds` is the `<!-- builds: ... -->` value on the first line that names
+ * `branch` in backticks and carries one. `doneWhen` is the body of the plan's
+ * first `## Done when` heading (levels 2 to 4), up to the next heading of the
+ * same or a higher level; where the plan has no such heading, it is the first
+ * paragraph starting `**Done when**` between the line naming `branch` and the
+ * next heading.
+ *
+ * @param planText - the plan file's text.
+ * @param branch - the PR's head branch, which the plan's slices name.
+ * @returns the slice; `builds` and `doneWhen` are `''` where the plan holds none.
+ */
+export const reviewSliceOf = (planText: string, branch: string): ReviewSlice => {
+  const lines = planText.split(/\r?\n/);
+  const named = (line: string): boolean => line.includes(`\`${branch}\``);
+  const builds = lines.filter(named).map((line) => BUILDS_MARK.exec(line)?.[1]?.trim() ?? '').find((v) => v !== '') ?? '';
+
+  const at = lines.findIndex((line) => DONE_WHEN_HEADING.test(line));
+  if (at !== -1) {
+    const level = DONE_WHEN_HEADING.exec(lines[at]!)![1]!.length;
+    const end = lines.findIndex((line, i) => i > at && (HEADING.exec(line)?.[1]?.length ?? 7) <= level);
+    return { branch, builds, doneWhen: lines.slice(at + 1, end === -1 ? undefined : end).join('\n').trim() };
+  }
+  const from = lines.findIndex(named);
+  let doneWhen = '';
+  if (from !== -1) {
+    for (let i = from; i < lines.length; i += 1) {
+      if (i > from && HEADING.test(lines[i]!)) break;
+      if (!DONE_WHEN_BOLD.test(lines[i]!)) continue;
+      const stop = lines.findIndex((line, j) => j > i && (line.trim() === '' || HEADING.test(line)));
+      doneWhen = lines.slice(i, stop === -1 ? undefined : stop).join('\n').trim();
+      break;
+    }
+  }
+  return { branch, builds, doneWhen };
+};
 
 /**
  * Whether a change holds no work to review.
@@ -90,10 +154,19 @@ export const emptyChange = (files: readonly string[]): boolean => files.every(is
  * the path of the full diff. The diff itself is inline when it holds at most
  * {@link REVIEW_INLINE_DIFF_LIMIT} UTF-8 bytes, and is left out otherwise.
  *
- * @param request - the pull request, its head, its base branch and its change.
- * @returns the block: the PR facts, the change, the scope rule, the severity
- *   rubric, the read-only rule, and the instruction to end the final answer
- *   with the one `Findings:` line.
+ * Where `request.slice` is set, the block names the slice's branch, its
+ * `builds:` value and the plan's `Done when` text, each line left out where
+ * its value is empty. Where it is absent, the block instead tells the
+ * reviewer that no plan names the branch and that every HIGH is routed
+ * `ticket` or `next-sprint`. Where `request.previousFindings` holds lines,
+ * the block quotes them under the previous verdict's heading.
+ *
+ * @param request - the pull request, its head, its base branch, its change,
+ *   and optionally its slice and its previous verdict's keyed finding lines.
+ * @returns the block: the PR facts, the slice, the change, the scope rule, the
+ *   severity rubric, the read-only rule, the key and route instructions, and
+ *   the instruction to end the final answer with the one `Findings:` line and
+ *   the one `Routes:` line.
  */
 export const reviewRequestBlock = (request: ReviewRequest): string => {
   const range = `${request.mergeBase}..${request.headSha}`;
@@ -105,6 +178,7 @@ export const reviewRequestBlock = (request: ReviewRequest): string => {
     `Head commit: ${request.headSha}`,
     `Base branch: ${request.base}`,
     `Merge base: ${request.mergeBase}`,
+    ...sliceLines(request.slice ?? null),
     '',
     `The change is \`git diff ${range}\`. The working tree is checked out at the head commit.`,
     '',
@@ -126,9 +200,179 @@ export const reviewRequestBlock = (request: ReviewRequest): string => {
     '',
     'Read-only: your tools read and search files and do nothing else. Write no file.',
     '',
-    'Give your verdict as your final answer. List each finding with its severity, then end with exactly one line:',
+    ...keyInstruction(request.previousFindings ?? []),
+    '',
+    ...routeInstruction(request.slice ?? null),
+    '',
+    'Give your verdict as your final answer. List each finding on one line, then end with exactly these two lines:',
     'Findings: HIGH <n>, MEDIUM <n>, LOW <n>',
+    'Routes: HIGH fixer <n> ticket <n> next-sprint <n>; MEDIUM fixer <n> ticket <n> next-sprint <n> drop <n>; LOW fixer <n> ticket <n> next-sprint <n> drop <n>',
   ].join('\n');
+};
+
+/** The slice lines of a review request: none where no plan names the branch. */
+const sliceLines = (slice: ReviewSlice | null): string[] => {
+  if (slice === null) return [];
+  const builds = slice.builds.trim();
+  const doneWhen = slice.doneWhen.trim();
+  return [
+    '',
+    `Slice branch: ${slice.branch}`,
+    ...(builds === '' ? [] : [`Slice builds: ${builds}`]),
+    ...(doneWhen === '' ? [] : ['Plan "Done when":', ...cutText(doneWhen)]),
+  ];
+};
+
+/** `text` whole where it holds at most {@link REVIEW_CONTEXT_LIMIT} bytes, else its first whole lines under the limit and a line naming the cut. */
+const cutText = (text: string): string[] => cutLines(text.split('\n'), '');
+
+/** The leading `lines` whose bytes, each with its newline and `prefix`, stay within {@link REVIEW_CONTEXT_LIMIT}, and a line naming how many were cut. */
+const cutLines = (lines: readonly string[], prefix: string): string[] => {
+  const kept: string[] = [];
+  let bytes = 0;
+  for (const line of lines) {
+    bytes += Buffer.byteLength(`${prefix}${line}\n`, 'utf8');
+    if (bytes > REVIEW_CONTEXT_LIMIT) break;
+    kept.push(`${prefix}${line}`);
+  }
+  const cut = lines.length - kept.length;
+  return cut === 0 ? kept : [...kept, `(${cut} more lines cut at ${REVIEW_CONTEXT_LIMIT} bytes)`];
+};
+
+/** The key instruction, with the previous verdict's keyed finding lines where there are any. */
+const keyInstruction = (previous: readonly string[]): string[] => {
+  const highest = previous.reduce((max, line) => Math.max(max, Number(FINDING_LINE.exec(line)?.[1] ?? 0)), 0);
+  return [
+    'Keys: start each finding line with its key and its severity, as "F1 HIGH", "F2 MEDIUM" or "F3 LOW". A key appears once in your verdict.',
+    ...(previous.length === 0
+      ? ['This pull request has no previous verdict: number your findings from F1.']
+      : [
+        'The previous verdict of this pull request raised:',
+        ...cutLines(previous, '> '),
+        `Reuse the key of a finding above that you raise again. Number each new finding from F${highest + 1}.`,
+      ]),
+    `Content under "${OUTSIDE_THE_CHANGE_HEADING}" carries no key.`,
+  ];
+};
+
+/** The route instruction; where no plan names the branch, every HIGH is routed `ticket` or `next-sprint`. */
+const routeInstruction = (slice: ReviewSlice | null): string[] => [
+  'Routes: end each finding line with "Route: <route> — <reason>", where <route> is one of:',
+  '- fixer: the fix stays inside the slice\'s builds: elements and the behaviour its "Done when" names.',
+  '- ticket: an agent can plan the fix, but the fix reaches beyond the slice. The fixer still runs first on a HIGH routed ticket.',
+  '- next-sprint: the intended behaviour is open, or two behaviours conflict, so a person decides.',
+  '- drop: MEDIUM or LOW only, with a reason. Never route a HIGH drop.',
+  ...(slice === null ? ['No plan names this branch, so no slice bounds the fix: route every HIGH ticket or next-sprint.'] : []),
+  'The Routes: line counts each severity\'s findings per route, and its counts sum to the Findings: line.',
+];
+
+/** A finding's severity. */
+export type FindingSeverity = 'HIGH' | 'MEDIUM' | 'LOW';
+
+/** Where a finding goes: the fixer, a ticket, the next sprint, or nowhere (MEDIUM and LOW only). */
+export type FindingRoute = 'fixer' | 'ticket' | 'next-sprint' | 'drop';
+
+/** One keyed finding and its route, as a verdict's finding line states it. */
+export interface RoutedFinding {
+  /** `F<n>`. */
+  key: string;
+  severity: FindingSeverity;
+  route: FindingRoute;
+  /** The text after the route's dash, trimmed; never empty for `drop`. */
+  reason: string;
+}
+
+/** What `reviewRoutes` answers: the routed findings, a refusal naming its reason, or no `Routes:` line. */
+export type ReviewRoutes =
+  | { read: 'routed'; findings: RoutedFinding[] }
+  | { read: 'refused'; why: string }
+  | { read: 'unrouted' };
+
+/** A keyed finding line: an optional list marker, `F<n>`, its severity, and the rest. */
+const FINDING_LINE = /^\s*(?:[-*]\s+)?F(\d+)\s+(HIGH|MEDIUM|LOW)\b(.*)$/;
+/** A finding line's route, at its end. */
+const ROUTE_TAIL = /\bRoute:\s*([A-Za-z]+(?:-[A-Za-z]+)*)\s*(?:(?:—|–|-)\s*(.*))?$/;
+const ROUTES_LINE = /^Routes:/;
+const ROUTES_SHAPE =
+  /^Routes: HIGH fixer (\d+) ticket (\d+) next-sprint (\d+); MEDIUM fixer (\d+) ticket (\d+) next-sprint (\d+) drop (\d+); LOW fixer (\d+) ticket (\d+) next-sprint (\d+) drop (\d+)\s*$/;
+const ROUTES: readonly FindingRoute[] = ['fixer', 'ticket', 'next-sprint', 'drop'];
+
+/**
+ * The keyed finding lines of a verdict, trimmed, in file order: each line that
+ * starts, after an optional `-` or `*` list marker, with `F<n>` and a severity.
+ *
+ * @param text - the verdict file's contents.
+ * @returns the lines; an empty list where the verdict keys no finding.
+ */
+export const keyedFindingLines = (text: string): string[] =>
+  text.split(/\r?\n/).filter((line) => FINDING_LINE.test(line)).map((line) => line.trim());
+
+/**
+ * Reads the keys, the per-finding routes and the `Routes:` line of a verdict.
+ *
+ * A verdict with no line starting `Routes:` answers `unrouted`. Otherwise the
+ * verdict is refused where its `Routes:` line is repeated or not in the shape
+ * `Routes: HIGH fixer <n> ticket <n> next-sprint <n>; MEDIUM fixer <n> ticket
+ * <n> next-sprint <n> drop <n>; LOW fixer <n> ticket <n> next-sprint <n> drop
+ * <n>`, where {@link reviewVerdict} refuses its `Findings:` line, where a key
+ * repeats, where a finding line carries no `Route:` or an unknown route, where
+ * a HIGH is routed `drop`, where a `drop` has an empty reason, or where the
+ * per-finding routes do not sum to the `Routes:` line or to the `Findings:`
+ * counts.
+ *
+ * @param text - the verdict file's contents.
+ * @returns `routed` with every keyed finding, `refused` with the reason, or `unrouted`.
+ */
+export const reviewRoutes = (text: string): ReviewRoutes => {
+  const lines = text.split(/\r?\n/);
+  const routesLines = lines.filter((line) => ROUTES_LINE.test(line));
+  if (routesLines.length === 0) return { read: 'unrouted' };
+  const refused = (why: string): ReviewRoutes => ({ read: 'refused', why });
+  if (routesLines.length > 1) return refused(`${routesLines.length} "Routes:" lines, expected one`);
+  const shape = ROUTES_SHAPE.exec(routesLines[0]!);
+  if (shape === null) return refused(`"Routes:" line is not in the stated shape: ${routesLines[0]}`);
+  const n = shape.slice(1).map(Number);
+  const stated: Record<FindingSeverity, Record<FindingRoute, number>> = {
+    HIGH: { fixer: n[0]!, ticket: n[1]!, 'next-sprint': n[2]!, drop: 0 },
+    MEDIUM: { fixer: n[3]!, ticket: n[4]!, 'next-sprint': n[5]!, drop: n[6]! },
+    LOW: { fixer: n[7]!, ticket: n[8]!, 'next-sprint': n[9]!, drop: n[10]! },
+  };
+  const verdict = reviewVerdict(text);
+  if (verdict.read === 'refused') return refused(verdict.why);
+
+  const findings: RoutedFinding[] = [];
+  const keys = new Set<string>();
+  for (const line of lines) {
+    const finding = FINDING_LINE.exec(line);
+    if (finding === null) continue;
+    const key = `F${finding[1]!}`;
+    const severity = finding[2] as FindingSeverity;
+    if (keys.has(key)) return refused(`key ${key} repeats`);
+    keys.add(key);
+    const tail = ROUTE_TAIL.exec(finding[3]!);
+    if (tail === null) return refused(`${key} names no route`);
+    const route = tail[1] as FindingRoute;
+    if (!ROUTES.includes(route)) return refused(`${key} names an unknown route: ${tail[1]}`);
+    const reason = (tail[2] ?? '').trim();
+    if (route === 'drop' && severity === 'HIGH') return refused(`${key} is a HIGH routed drop`);
+    if (route === 'drop' && reason === '') return refused(`${key} is routed drop with no reason`);
+    findings.push({ key, severity, route, reason });
+  }
+
+  const counted: Record<FindingSeverity, number> = { HIGH: verdict.counts.high, MEDIUM: verdict.counts.medium, LOW: verdict.counts.low };
+  for (const severity of ['HIGH', 'MEDIUM', 'LOW'] as const) {
+    const mine = findings.filter((f) => f.severity === severity);
+    if (mine.length !== counted[severity]) {
+      return refused(`${mine.length} ${severity} finding lines, but the "Findings:" line counts ${counted[severity]}`);
+    }
+    for (const route of ROUTES) {
+      const routed = mine.filter((f) => f.route === route).length;
+      if (routed !== stated[severity][route]) {
+        return refused(`${routed} ${severity} findings routed ${route}, but the "Routes:" line counts ${stated[severity][route]}`);
+      }
+    }
+  }
+  return { read: 'routed', findings };
 };
 
 /** The only tools the reviewer's harness offers it: read and search. */
