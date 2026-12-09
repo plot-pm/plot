@@ -38,6 +38,7 @@ import { deskCleanliness, readAgentRegistryWithInfo } from './registry.js';
  * @param stopped - true once the daemon has a stop request; dispatch, the fixer pass and the review pass then start no agent, while delivery, verification and design finish their bookkeeping.
  * @param conversationHolds - the merge pass's conversation holds, kept by the caller for the daemon's life.
  * @param notOpenHolds - the merge pass's `pr-not-open` holds, kept by the caller for the daemon's life.
+ * @param mergeabilityOwed - answers the PR pass's current owed mergeability map, which the merge pass hands a conflicting or host-refused PR to; read on every pass because the PR pass replaces the map.
  * @returns the function to hand to {@link fleetScan} as `after`.
  */
 export const fleetAutoWrites = (
@@ -47,6 +48,7 @@ export const fleetAutoWrites = (
   stopped: () => boolean = () => false,
   conversationHolds: ConversationHolds = new Map(),
   notOpenHolds: NotOpenHolds = new Map(),
+  mergeabilityOwed: () => Map<number, number> = () => new Map(),
 ): ((pulse: FleetReading) => Promise<void>) => {
   // IN MEMORY, FOR THE DAEMON'S LIFE: a restart loses it, the brief either
   // landed or did not, and the next pass asks again.
@@ -129,7 +131,7 @@ export const fleetAutoWrites = (
       );
       // ONE MERGE PER PASS, after delivery has read the merges already landed.
       // Under `--once` the scan clock does not run, so this never does either.
-      await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds, notOpenHolds);
+      await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds, notOpenHolds, mergeabilityOwed());
       // VERIFICATION GOES LAST: it takes an agent slot only when the queue
       // held no slice on `no-free-agent`, and dispatch has just had its turn.
       await runAutoVerifyPass(opts, pulse, {

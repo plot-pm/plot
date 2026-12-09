@@ -797,6 +797,68 @@ describe('mergeAt — the workflow wired to its ports', () => {
     expect(calls).toEqual([['pr-merge', '7', '--match-head', HEAD2]]);
   });
 
+  describe('a PR the host reads as conflicting', () => {
+    it('refuses conflicting and makes no pr-merge call and no conversation read', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting' }));
+      let conversations = 0;
+      (p.host as { prConversation: unknown }).prConversation = async () => {
+        conversations += 1;
+        return { ok: true, value: { prAuthor: 'author', rows: [] } };
+      };
+      const out = await mergeAt(p, 7, HEAD2);
+      expect(out).toMatchObject({ merged: false, reason: 'conflicting' });
+      expect(out.merged === false && out.detail).toContain('#7');
+      expect(calls).toEqual([]);
+      expect(conversations).toBe(0);
+    });
+
+    it('refuses conflicting for a fleetd caller too', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting' }));
+      p.caller = 'fleetd';
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'conflicting' });
+      expect(calls).toEqual([]);
+    });
+
+    it('still merges a PR whose mergeability reads unknown', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'unknown' }));
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: true, pr: 7, sha: HEAD2 });
+      expect(calls).toEqual([['pr-merge', '7', '--match-head', HEAD2]]);
+    });
+
+    // draft comes first: marking the PR ready is the person's next step either
+    // way, and the existing draft refusal keeps its name.
+    it('refuses draft for a PR that is both draft and conflicting', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting', draft: true }));
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'draft' });
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses head-moved for a conflicting PR whose head moved', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting', headSha: 'b'.repeat(40), checksSha: 'b'.repeat(40) }));
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'head-moved' });
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses pr-not-open for a closed PR that reads conflicting', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting', state: 'CLOSED' }));
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'pr-not-open' });
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses conflicting before checks-not-green', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting', checks: 'failing' }));
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'conflicting' });
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses conflicting before review-not-passed', async () => {
+      const { p, calls } = ports(prFixture({ mergeable: 'conflicting' }));
+      p.host.prReview = async () => ({ ok: true, value: { sha: HEAD2, state: 'failure', description: '', time: '', bypass: false } });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'conflicting' });
+      expect(calls).toEqual([]);
+    });
+  });
+
   it('calls no script when the domain refuses', async () => {
     const { p, calls } = ports(prFixture({ headSha: 'b'.repeat(40) }));
     expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'head-moved' });

@@ -51,6 +51,7 @@ export type MergeRefusal =
   | 'pr-not-open'
   | 'head-moved'
   | 'draft'
+  | 'conflicting'
   | 'checks-not-green'
   | 'checks-unbound'
   | 'default-branch-red'
@@ -334,6 +335,13 @@ const short = (sha: string | undefined): string =>
  * hold nothing. Both sit after `draft` and before the checks, and no repair
  * admission lifts them.
  *
+ * `conflicting` guards the host's mergeability answer in `readings.pr`
+ * (`Pr.mergeable`), never the PR index row: a PR the host reads as
+ * conflicting refuses with no `pr-merge` write. It sits after the hold
+ * refusals and before the checks, so a closed, draft, moved-head or held PR
+ * keeps its own refusal. `unknown` and a missing word do not refuse; the
+ * host's own merge answer decides.
+ *
  * @param readings - the host's PR answer, the default-branch reading and tip, the review reading and the conversation.
  * @param input - the PR, the head commit the caller read, the clock and the `Checks wait` bound.
  * @returns a decision with one `pr-merge` write pinned to the host's head in
@@ -389,6 +397,9 @@ export const merge = (readings: MergeReadings, input: MergeInput): Outcome<Merge
   if (held.holds) {
     const why = held.reason === '' ? 'no reason given' : `reason: ${held.reason}`;
     return no('person-hold', `${held.by} holds PR #${input.pr} since ${held.since} (${why}). Only a person's lift ends the hold; nothing was merged.`);
+  }
+  if (pr.mergeable === 'conflicting') {
+    return no('conflicting', `the host reads PR #${input.pr} as conflicting with its base at ${short(pr.headSha)}. Resolve the conflict, then ask again; nothing was merged.`);
   }
   if (pr.checks !== 'green') {
     return no('checks-not-green', `the checks of PR #${input.pr} read '${pr.checks}' at ${short(pr.headSha)}. Merge when they read 'green'.`);
@@ -680,6 +691,9 @@ export type MergeResult =
  * @param pr - the PR number.
  * @param sha - the head commit the caller read the checks for.
  * @param viaReleaseApprove - true when `release-approve` hands a release PR over.
+ * A PR whose fresh `prState` answer reads `mergeable: 'conflicting'` refuses
+ * `conflicting` with no conversation read and no `plot-host.sh pr-merge` call.
+ *
  * @returns the merge, or the refusal naming its reason; `host-refused` carries
  *   the host's own words.
  */
@@ -740,7 +754,8 @@ export const mergeAt = async (
   // read is 'unaskable', so a check reached without a read still refuses.
   const reviewed = review.ok && review.value.state === 'success';
   const reachesConversation = lookup.ok && lookup.value !== null && lookup.value.state === 'OPEN'
-    && !lookup.value.draft && !heldByPerson && lookup.value.checks === 'green' && reviewed;
+    && !lookup.value.draft && !heldByPerson && lookup.value.mergeable !== 'conflicting'
+    && lookup.value.checks === 'green' && reviewed;
   const conversation: PortResult<PrConversationReading> = reachesConversation
     ? await ports.host.prConversation(pr)
     : { ok: false, why: 'unaskable' };
