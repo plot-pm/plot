@@ -103,6 +103,13 @@ test('the worked example holds the five slice defects and the corrected slicing'
   assert.equal(slices.length, 3, `expected three corrected slices, found ${slices.length}`);
 });
 
+test('SKILL.md names the shape-tally verb for the prospective test', () => {
+  assert.match(
+    read(skillMd),
+    /^For a prospective test of whether the shape predicts rework, `\.\.\/plot\/scripts\/board\/plot-plan-checks\.mjs shape-tally \[plan-dir\]` prints .*Cohen's kappa.*`plan-dir` takes the `Plan directory` config value/m,
+  );
+});
+
 test('skills/feature-shapes/README.md exists', () => {
   assert.ok(existsSync(path.join(skillDir, 'README.md')));
 });
