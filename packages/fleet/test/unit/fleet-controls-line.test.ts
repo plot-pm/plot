@@ -33,23 +33,24 @@ const SETTINGS: FleetSettings = {
   autoReview: false,
   autoVerify: true,
   autoDesign: false,
+  autoAdmit: true,
 };
 
 describe('controlsLine', () => {
   it('names each switch on or off, the cap and the file', () => {
     const line = controlsLine(
-      { settings: SETTINGS, fromFile: ['autoDispatch', 'autoReview', 'autoVerify', 'autoDesign'] },
+      { settings: SETTINGS, fromFile: ['autoDispatch', 'autoReview', 'autoVerify', 'autoDesign', 'autoAdmit'] },
       '/r/.plot/state/fleet-controls.json',
     );
     expect(line).toBe(
-      'controls: auto-dispatch on, auto-review off, auto-verify on, auto-design off, cap 4 — /r/.plot/state/fleet-controls.json',
+      'controls: auto-dispatch on, auto-review off, auto-verify on, auto-design off, auto-admit on, cap 4 — /r/.plot/state/fleet-controls.json',
     );
   });
 
   it('marks a switch the file does not hold with (config)', () => {
     const line = controlsLine({ settings: SETTINGS, fromFile: ['autoVerify'] }, '/f');
     expect(line).toBe(
-      'controls: auto-dispatch on (config), auto-review off (config), auto-verify on, auto-design off (config), cap 4 — /f',
+      'controls: auto-dispatch on (config), auto-review off (config), auto-verify on, auto-design off (config), auto-admit on (config), cap 4 — /f',
     );
   });
 });
@@ -77,8 +78,15 @@ describe('plot-fleet-controls.mjs', () => {
     const out: string[] = [];
     expect(await run([root], path.join(root, 'no-scripts'), (s) => out.push(s), () => {})).toBe(0);
     expect(out.join('')).toBe(
-      `controls: auto-dispatch off (config), auto-review off (config), auto-verify off (config), auto-design off (config), cap 3 — ${fleetSettingsPath(root)}\n`,
+      `controls: auto-dispatch off (config), auto-review off (config), auto-verify off (config), auto-design off (config), auto-admit off (config), cap 3 — ${fleetSettingsPath(root)}\n`,
     );
+  });
+
+  it('prints auto-admit on once the file holds it', async () => {
+    writeFile(JSON.stringify({ autoAdmit: true }));
+    const out: string[] = [];
+    expect(await run([root], path.join(root, 'no-scripts'), (s) => out.push(s), () => {})).toBe(0);
+    expect(out.join('')).toContain(', auto-admit on, cap 3 — ');
   });
 
   it('refuses missing arguments with exit 2', async () => {

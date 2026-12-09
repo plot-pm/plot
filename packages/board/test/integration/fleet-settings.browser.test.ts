@@ -94,10 +94,12 @@ describe('the two fleet controls (real browser renders the shipped artifact)', (
   async function open(
     payload: Fleet,
     extra: Record<string, (route: Route) => unknown> = {},
+    viewport?: { width: number; height: number },
   ): Promise<{ page: Page; posts: unknown[] }> {
     const posts: unknown[] = [];
     const page = await cat.open('an-empty-estate', {
       tab: 'agents',
+      ...(viewport ? { viewport } : {}),
       route: {
         '**/api/fleet': (route) =>
           route.fulfill({ contentType: 'application/json', body: JSON.stringify(payload) }),
@@ -167,8 +169,8 @@ describe('the two fleet controls (real browser renders the shipped artifact)', (
       expect(await page.locator('#fleet-controls').count()).toBe(1);
       expect(await page.locator('#fleet-controls[data-fleet-control-column]').count()).toBe(1);
       expect(await page.locator('[data-delivery-section="fleet"] #fleet-controls').count()).toBe(0);
-      expect(await page.locator(`[data-section="fleet"] :is(${switches})`).count()).toBe(5);
-      expect(await page.locator('#fleet-controls [data-fleet-auto-switch]').count()).toBe(3);
+      expect(await page.locator(`[data-section="fleet"] :is(${switches})`).count()).toBe(6);
+      expect(await page.locator('#fleet-controls [data-fleet-auto-switch]').count()).toBe(4);
     } finally {
       await page.close();
     }
@@ -238,6 +240,45 @@ describe('the two fleet controls (real browser renders the shipped artifact)', (
       await page.close();
     }
   });
+
+  it('shows the auto-admit switch beside auto-design, off by default, and a click writes it', async () => {
+    const { page, posts } = await open(fleet({ autoDispatch: false, parallelAgents: 3 }));
+    try {
+      const order = await page.locator('#fleet-controls [data-fleet-auto-switch]').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('data-fleet-auto-switch')));
+      expect(order).toEqual(['autoReview', 'autoVerify', 'autoDesign', 'autoAdmit']);
+      const box = page.locator('[data-fleet-auto-switch="autoAdmit"]');
+      expect((await box.locator('xpath=..').textContent())?.trim()).toBe('auto-admit');
+      expect(await box.isChecked()).toBe(false);
+      await box.click();
+      await expect.poll(() => box.isChecked()).toBe(true);
+      expect(posts).toContainEqual({ autoAdmit: true });
+    } finally {
+      await page.close();
+    }
+  });
+
+  for (const width of [375, 1280]) {
+    it(`keeps every switch label inside the Fleet card at ${width} px`, async () => {
+      const { page } = await open(fleet({ autoDispatch: false, parallelAgents: 3, autoAdmit: true }), {}, { width, height: 900 });
+      try {
+        expect(await page.locator('[data-fleet-auto-switch="autoAdmit"]').isChecked()).toBe(true);
+        const overflow = await page.evaluate(() => {
+          const card = document.querySelector('[data-section="fleet"]');
+          const row = document.querySelector('#fleet-controls');
+          if (!card || !row) return null;
+          const c = card.getBoundingClientRect();
+          return [...row.querySelectorAll('label, [data-fleet-parallel-agents]')]
+            .map((el) => ({ text: el.textContent?.trim() ?? '', r: el.getBoundingClientRect() }))
+            .filter(({ r }) => r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.width === 0)
+            .map(({ text }) => text);
+        });
+        expect(overflow).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    });
+  }
 
   it('the switch reflects the shared state and POSTs the flip', async () => {
     const { page, posts } = await open(fleet({ autoDispatch: false, parallelAgents: 3 }));
