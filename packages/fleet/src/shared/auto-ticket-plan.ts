@@ -398,7 +398,11 @@ export const runAutoTicketPlanPass = async (
       const written = await store.write(current);
       if (!written.ok) console.log(`plot-fleetd: ticket-plan: cannot update the start record of ticket ${candidate.ticket}`);
     };
+    // THE PID WRITE IS AWAITED before the pass returns or writes again, so no
+    // later write of the same record races it through the store's one temp file.
+    let started: Promise<void> = Promise.resolve();
     const refused = async (why: string): Promise<string[]> => {
+      await started;
       await patch({ start: 'failed' });
       once(`start-failed:${candidate.ticket}`, `the plan run for ticket ${candidate.ticket} did not start: ${why}`);
       return [];
@@ -433,10 +437,11 @@ export const runAutoTicketPlanPass = async (
         logFile: agentLogPath(opts.repoRoot, 'idea-issue', `ticket-${stem}`, 'log'),
         statePath: null,
         onStarted: (pid) => {
-          void patch({ pid, pidStartedAt: probe.startedAt(pid) ?? undefined });
+          started = patch({ pid, pidStartedAt: probe.startedAt(pid) ?? undefined });
         },
       })
       .catch(() => 'refused' as const);
+    await started;
     if (answer === 'refused') {
       await trees.removeOnly(tree);
       return refused('the Idea command was refused');

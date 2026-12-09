@@ -38,6 +38,8 @@ export const ticketPlanRecordPath = (repoRoot: string, ticket: string): string |
   return stem === null ? null : join(repoRoot, '.plot', 'state', SUBDIR, `${stem}.json`);
 };
 
+let writeSeq = 0;
+
 const isMissing = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { code?: string }).code === 'ENOENT';
 
@@ -64,7 +66,8 @@ export const ticketPlanRecordFile = (repoRoot: string): TicketPlanRecordStore =>
   write: async (record: TicketPlanRecord): Promise<PortResult<void>> => {
     const path = ticketPlanRecordPath(repoRoot, record.ticket);
     if (path === null) return failed<void>();
-    const temp = `${path}.${process.pid}.tmp`;
+    // ONE TEMP FILE PER WRITE: two writes in flight at once must not share one.
+    const temp = `${path}.${process.pid}.${++writeSeq}.tmp`;
     try {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(temp, encodeTicketPlanRecord(record), { encoding: 'utf8' });

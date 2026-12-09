@@ -81,6 +81,17 @@ describe('ticketPlanRecordFile', () => {
     expect(await store.read('PROJ-123')).toEqual({ ok: true, value: record });
   });
 
+  it('leaves one whole record when two writes run at once', async () => {
+    const store = ticketPlanRecordFile(root());
+    const other = { ...record, ended: undefined, pid: 43 };
+    for (let i = 0; i < 20; i += 1) {
+      const [a, b] = await Promise.all([store.write(record), store.write(other)]);
+      expect(a.ok && b.ok).toBe(true);
+      const read = await store.read('PROJ-123');
+      expect(read.ok && typeof read.value === 'object').toBe(true);
+    }
+  });
+
   it('fails a read or write for a key that is not safe as a file name', async () => {
     const store = ticketPlanRecordFile(root());
     expect((await store.read('../x')).ok).toBe(false);
