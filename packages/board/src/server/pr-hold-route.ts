@@ -1,8 +1,11 @@
 import http from 'node:http';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
 import type { BuildBoardOptions } from './board.js';
 import { isSameOrigin, readJsonBody } from './dispatch.js';
+import { appendPersonLine } from './entry/person-line.js';
 import { holdWho } from './entry/release-hold.js';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.js';
 
@@ -13,6 +16,8 @@ export interface PrHoldOptions extends BuildBoardOptions {
   ports?: PrHoldPorts;
   /** The environment the caller is read from; `process.env` where absent. */
   env?: NodeJS.ProcessEnv;
+  /** The run log a landed lift appends its `person` line to; the repository's own where absent. */
+  runLog?: RunLog;
 }
 
 /**
@@ -49,6 +54,9 @@ const routeFor = (act: (ports: PrHoldPorts, pr: number, reason: string) => Promi
       ? prHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
     const result = await act(ports, pr, (reason ?? '').trim());
+    if (result.ok && result.act === 'lift') {
+      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
+    }
     json(result.ok ? 200 : prHoldStatus(result.reason), result);
   };
 
@@ -66,6 +74,8 @@ export const handlePrHold = routeFor((ports, pr, reason) => prHoldAt(ports, pr, 
  * Handles `POST /api/pr-hold-lift {"pr":<n>}`.
  *
  * Runs `prHoldLiftAt` in this process; answers as {@link handlePrHold}.
+ * A landed lift appends one `person` line, `pr-hold-lift: #<pr>`, to the run
+ * log; a failed append leaves the answer unchanged.
  * `reason` is ignored.
  */
 export const handlePrHoldLift = routeFor((ports, pr) => prHoldLiftAt(ports, pr));

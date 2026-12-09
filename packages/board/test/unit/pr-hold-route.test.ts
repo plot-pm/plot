@@ -1,14 +1,38 @@
 // `POST /api/pr-hold` and `/api/pr-hold-lift` validate the request, read the
 // caller from the environment, and answer the hold or its refusal.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { removeTree } from '../rm-tree.mjs';
 import { Readable } from 'node:stream';
 import { answered } from '@plot-pm/domain';
 import type { PrHoldPersonRecord, PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import { handlePrHold, handlePrHoldLift, prHoldStatus } from '../../src/server/pr-hold-route.js';
 
 const AT = Date.parse('2026-12-05T21:53:00Z');
+
+const logHomes: string[] = [];
+afterEach(() => {
+  for (const dir of logHomes.splice(0)) removeTree(dir);
+});
+/** A run log in a fresh directory, and a reader of what it holds. */
+const tempRunLog = (): { runLog: RunLog; lines: () => Promise<readonly RunLogLine[]> } => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-person-line-'));
+  logHomes.push(home);
+  const runLog = runLogFile({ home });
+  const lines = async (): Promise<readonly RunLogLine[]> => {
+    const read = await runLog.read();
+    if (!read.ok) throw new Error('run log unread');
+    return read.value;
+  };
+  return { runLog, lines };
+};
 
 const memoryPorts = () => {
   const writes: PrHoldPersonRecord[] = [];
@@ -32,6 +56,7 @@ const post = async (
   ports: PrHoldPorts,
   env: NodeJS.ProcessEnv = {},
   headers: http.IncomingHttpHeaders = {},
+  runLog?: RunLog,
 ): Promise<{ status: number; body: Record<string, unknown> }> => {
   const req = Readable.from([JSON.stringify(payload)]) as unknown as http.IncomingMessage;
   req.headers = headers;
@@ -42,7 +67,7 @@ const post = async (
     writeHead(s: number) { status = s; return this; },
     end(chunk?: string) { text = chunk ?? ''; return this; },
   } as unknown as http.ServerResponse;
-  await handle(req, res, { repoRoot: '/nowhere', port: 7777, ports, env });
+  await handle(req, res, { repoRoot: '/nowhere', port: 7777, ports, env, runLog });
   return { status, body: JSON.parse(text) as Record<string, unknown> };
 };
 
@@ -99,6 +124,21 @@ describe('POST /api/pr-hold', () => {
 });
 
 describe('POST /api/pr-hold-lift', () => {
+  it('a landed lift appends one pr-hold-lift person line, and a refused lift none', async () => {
+    const { ports } = memoryPorts();
+    const { runLog, lines } = tempRunLog();
+    expect((await post(handlePrHoldLift, { pr: 3940 }, ports, {}, {}, runLog)).body).toMatchObject({ ok: false, reason: 'not-held' });
+    expect(await lines()).toEqual([]);
+    await post(handlePrHold, { pr: 3940 }, ports, {}, {}, runLog);
+    expect(await lines()).toEqual([]);
+    expect((await post(handlePrHoldLift, { pr: 3940 }, ports, {}, {}, runLog)).status).toBe(200);
+    const written = await lines();
+    expect(written).toEqual([
+      { plan: '', branch: '', pr: '3940', head: '', step: 'person', outcome: 'pr-hold-lift: #3940', at: expect.any(String) },
+    ]);
+    expect(personOutcome(written[0]!.outcome)).toEqual({ kind: 'person', act: 'pr-hold-lift', detail: '#3940' });
+  });
+
   it('refuses 409 not-held where nothing holds, and lifts a hold', async () => {
     const { ports, writes } = memoryPorts();
     const none = await post(handlePrHoldLift, { pr: 3940 }, ports);

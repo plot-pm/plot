@@ -1,6 +1,9 @@
 import http from 'node:http';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { BuildBoardOptions } from './board.js';
+import { appendPersonLine } from './entry/person-line.js';
 import { CHALLENGE_TTL_MS } from './passkey-challenges.js';
 import { isSameOrigin, readJsonBody } from './dispatch.js';
 import {
@@ -19,6 +22,8 @@ export interface ReleaseHoldOptions extends BuildBoardOptions {
   ports?: ReleaseHoldPorts;
   /** The environment the caller is read from; `process.env` where absent. */
   env?: NodeJS.ProcessEnv;
+  /** The run log a landed lift appends its `person` line to; the repository's own where absent. */
+  runLog?: RunLog;
 }
 
 /**
@@ -54,6 +59,10 @@ const routeFor = (act: (ports: ReleaseHoldPorts, sha: string, boundMs?: number) 
       ? await releaseHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
     const result = await act(ports, sha, ceremony === true ? CHALLENGE_TTL_MS : undefined);
+    if (result.ok && result.act === 'lift') {
+      const line = { act: 'release-hold-lift', detail: result.head, pr: String(result.pr), head: result.head } as const;
+      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), line);
+    }
     json(result.ok ? 200 : releaseHoldStatus(result.reason), result);
   };
 
@@ -72,6 +81,8 @@ export const handleReleaseHold = routeFor(releaseHoldAt);
  * Handles `POST /api/release-hold-lift {"sha":"<held head>"}`.
  *
  * Runs `releaseHoldLiftAt` in this process; answers as {@link handleReleaseHold}.
+ * A landed lift appends one `person` line, `release-hold-lift: <head>`, to the
+ * run log; a failed append leaves the answer unchanged.
  * `ceremony` is ignored.
  */
 export const handleReleaseHoldLift = routeFor(releaseHoldLiftAt);

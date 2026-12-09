@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answered } from '@plot-pm/domain';
-import { prHoldPersonFile } from '@plot-pm/domain/adapters';
+import { prHoldPersonFile, runLogFile } from '@plot-pm/domain/adapters';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { PrHoldPersonRecord } from '@plot-pm/domain/entities/pr-hold-person';
 
 import { run } from '../../src/server/entry/main.js';
@@ -99,6 +100,10 @@ describe('plot-ask pr-hold and pr-hold-lift', () => {
     expect(out).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(out.mock.calls[0]?.[0]))).toMatchObject({ ok: true, act: 'lift', pr: 3940, by: 'eins78' });
     expect(await store.read(3940)).toMatchObject(answered({ kind: 'record', record: { act: 'lift', by: 'eins78' } }));
+    const log = await runLogFile({ cwd: process.env.PLOT_REPO_ROOT }).read();
+    expect(log.ok && log.value.map((l) => [l.step, l.pr, personOutcome(l.outcome)])).toEqual([
+      ['person', '3940', { kind: 'person', act: 'pr-hold-lift', detail: '#3940' }],
+    ]);
   });
 
   it('refuses a lift of a PR with no hold as not-held and exits 1', async () => {
@@ -107,5 +112,6 @@ describe('plot-ask pr-hold and pr-hold-lift', () => {
     expect(await run(['pr-hold-lift', '3940'], HERE, out)).toBe(1);
     expect(JSON.parse(String(out.mock.calls[0]?.[0]))).toMatchObject({ ok: false, reason: 'not-held' });
     expect(await store.read(3940)).toEqual(answered({ kind: 'absent' }));
+    expect(await runLogFile({ cwd: process.env.PLOT_REPO_ROOT }).read()).toEqual(answered([]));
   });
 });
