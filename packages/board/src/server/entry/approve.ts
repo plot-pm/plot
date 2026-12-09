@@ -1067,9 +1067,10 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   const people = peopleHandles(await configured(ctx.scripts, 'People', ''));
   // An absent key and an unread config both read `off`, which reads no juror file.
   const gates = shapeGatesOf(await configured(ctx.scripts, 'Shape gates', ''));
-  // The revision the plan text was read from, where it was read from one; the
-  // shape reading is taken there, so the juror letter comes from the plan's tree.
-  let shapeRef: string | undefined;
+  // The revision and path the plan text was read from, where it was read from
+  // one; the shape reading is taken there, so the juror letter comes from the
+  // plan's tree.
+  let shapeAt: { ref: string; file: string } | undefined;
 
   // Two readings. `inSession` is the channel and decides the PR read, the merge
   // and `sameBranch`; `person` is the arm, which reads the phase too, and
@@ -1096,7 +1097,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
       sprint = plan.sprint ?? '';
       inSession = true;
       sameBranch = false;
-      shapeRef = `origin/${main}`;
+      shapeAt = { ref: `origin/${main}`, file: onMainFile };
       write(`step: plan ${onMainFile} is not in this checkout — read it from origin/${main}\n`);
     }
   }
@@ -1182,7 +1183,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
           prRoute = found.route;
           const readFile = found.read.at === 'head' ? found.read.file : additionFile;
           const readSha = found.read.at === 'head' ? found.read.sha : `origin/${main}`;
-          shapeRef = readSha;
+          shapeAt = { ref: readSha, file: readFile };
           prBlob = await blobAt(readSha, readFile);
           prRivals = await Promise.all(
             found.rivals.map(async (rival) => ({ number: rival.number, file: rival.file, blob: await blobAt(rival.sha, rival.file) })),
@@ -1225,7 +1226,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
           const readFile = (await plansOnMain()).find((f) => namesPlan(slug, f)) ?? '';
           plan = await readPlanAt(ctx, `origin/${main}`, readFile);
           planFile = readFile;
-          shapeRef = `origin/${main}`;
+          shapeAt = { ref: `origin/${main}`, file: readFile };
           phase = plan?.phase ?? '';
           review = plan?.review ?? '';
           impl = plan?.impl ?? '';
@@ -1258,8 +1259,8 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   const approveShape = args.spike ? { gates: 'off' as const } : await approveShapeOf(ctx, gates, {
     slug,
     phase,
-    planFile: inCheckout && shapeRef === undefined ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile,
-    ref: shapeRef ?? 'HEAD',
+    planFile: shapeAt?.file ?? (inCheckout ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile),
+    ref: shapeAt?.ref ?? 'HEAD',
     parsed: plan !== undefined,
   });
   const shape: ArmShape = approveShape.gates === 'unrecognised' ? { gates: 'off' } : approveShape;
