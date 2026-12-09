@@ -29,6 +29,8 @@ import {
   type FixerTickWorld,
   type FixerTickReadings,
 } from '../../src/shared/auto-fixer.js';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
+import { routeLinesTick } from '../../src/shared/route-lines.js';
 
 const made: string[] = [];
 afterEach(() => {
@@ -1690,5 +1692,90 @@ describe('fixerTick re-runs a runner failure and spends no fixer attempt', () =>
     const record = await recordOf(changed, opts);
     expect(record.attempts).toHaveLength(1);
     expect(fixerAttemptsSpent(record, 'ci')).toBe(1);
+  });
+});
+
+describe('fixerTick — routes', () => {
+  const ROUTES_TAIL = (h: string, m: string) =>
+    `Routes: HIGH ${h}; MEDIUM ${m}; LOW fixer 0 ticket 0 next-sprint 0 drop 0\n`;
+  const NEXT_SPRINT_HIGH =
+    'F1 HIGH leaks a token Route: next-sprint — outside the slice\n' +
+    'Findings: HIGH 1, MEDIUM 0, LOW 0\n' +
+    ROUTES_TAIL('fixer 0 ticket 0 next-sprint 1', 'fixer 0 ticket 0 next-sprint 0 drop 0');
+  const FIXER_BOTH =
+    'F1 HIGH nothing calls fixerTick Route: fixer — inside the slice\n' +
+    'F2 MEDIUM a stale comment Route: fixer — same file\n' +
+    'Findings: HIGH 1, MEDIUM 1, LOW 0\n' +
+    ROUTES_TAIL('fixer 1 ticket 0 next-sprint 0', 'fixer 1 ticket 0 next-sprint 0 drop 0');
+
+  const setup = () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const sent: string[] = [];
+    const opts = {
+      repoRoot,
+      scriptsDir,
+      runLog: runLogFile({ home: path.join(repoRoot, 'run-log') }),
+      planOf: async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : ''),
+      notifier: async () => notifierFixture({ sent }),
+    };
+    return { opts, sent };
+  };
+  const linesOf = async (runLog: ReturnType<typeof runLogFile>, step: string) => {
+    const read = await runLog.read();
+    expect(read.ok).toBe(true);
+    return read.ok ? read.value.filter((l) => l.step === step) : [];
+  };
+
+  it('starts no fixer and spends no attempt on a HIGH routed next-sprint, and leaves nobody to move it', async () => {
+    const { opts } = setup();
+    const starts: Started[] = [];
+    const appendCalls: { pr: number; headSha: string }[] = [];
+    const w = world({ verdictText: NEXT_SPRINT_HIGH, agentRunStarts: starts, appendCalls });
+    const [result] = await fixerTick([highRow], baseReadings, opts, w);
+    await fixerTick([highRow], baseReadings, opts, w);
+    expect(result!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(starts).toEqual([]);
+    expect(appendCalls).toEqual([]);
+    expect((await linesOf(opts.runLog, 'nobody')).map((l) => [l.head, l.outcome.endsWith('route-next-sprint')])).toEqual([[HEAD, true]]);
+  });
+
+  it('starts one fixer for a HIGH and a MEDIUM routed fixer, names both keys, and the writer adds two route lines', async () => {
+    const { opts } = setup();
+    const starts: Started[] = [];
+    const w = world({ verdictText: FIXER_BOTH, agentRunStarts: starts });
+    const [result] = await fixerTick([highRow], baseReadings, opts, w);
+    expect(result!.started).toEqual({ started: true, pid: 9001 });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!.prompt).toContain('- F1 HIGH, route fixer: inside the slice');
+    expect(starts[0]!.prompt).toContain('- F2 MEDIUM, route fixer: same file');
+    await routeLinesTick([highRow], opts, NOW, { readVerdictFile: () => FIXER_BOTH });
+    expect((await linesOf(opts.runLog, 'route')).map((l) => l.outcome)).toEqual(['fixer HIGH F1: inside the slice', 'fixer MEDIUM F2: same file']);
+  });
+
+  it('starts the fixer on a held head with a spent budget where a person decided fixer', async () => {
+    const { opts } = setup();
+    const starts: Started[] = [];
+    const spent: FixerAttemptsRecord = {
+      v: 1,
+      pr: 7,
+      attempts: [
+        { headSha: HEAD, finding: { kind: 'high', hash: 'h1' } },
+        { headSha: HEAD, finding: { kind: 'high', hash: 'h2' } },
+      ],
+    };
+    const decision: RouteDecisionFileReading = {
+      kind: 'record',
+      record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T08:00:00.000Z', by: 'jwloka', attempts: 2 },
+    };
+    const held = await fixerTick([highRow], baseReadings, opts, world({ verdictText: NEXT_SPRINT_HIGH, attempts: spent }));
+    expect(held[0]!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    const w: FixerTickWorld = {
+      ...world({ verdictText: NEXT_SPRINT_HIGH, agentRunStarts: starts, attempts: spent }),
+      routeDecisions: () => ({ read: async () => ({ ok: true as const, value: decision }) }),
+    };
+    const [result] = await fixerTick([highRow], baseReadings, opts, w);
+    expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+    expect(result!.started).toEqual({ started: true, pid: 9001 });
+    expect(starts).toHaveLength(1);
   });
 });

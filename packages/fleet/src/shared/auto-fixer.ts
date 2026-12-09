@@ -49,6 +49,7 @@ import {
   prIndexFile,
   processesFiles,
   processesShell,
+  routeDecisionFile,
   treesGit,
 } from '@plot-pm/domain/adapters';
 import { agentRunCommand } from '@plot-pm/domain/adapters/agent-run/agent-run-command';
@@ -68,6 +69,12 @@ import { commonGitDir } from './agent-log.js';
 import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readConfigAsync } from './config-reader.js';
 import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
+import { reviewRoutes, type ReviewRoutes } from '@plot-pm/domain/rules/review-verdict';
+import { headRoute, type HeadRoute } from '@plot-pm/domain/rules/head-route';
+import { trustedReview } from '@plot-pm/domain/rules/pr-index';
+import { routeDecisionReading } from '@plot-pm/domain/rules/route-decision';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
+import type { RouteDecisionStore } from '@plot-pm/domain/ports/route-decision';
 
 /** What the fixer tick reads and acts through; a test replaces each. */
 export interface FixerTickWorld {
@@ -100,6 +107,11 @@ export interface FixerTickWorld {
   readonly agentRun: (opts: ActOptions, fragment: string) => Pick<AgentRun, 'run'>;
   /** Reads a head branch's edit hold; the state home's files by default, no reading where absent. */
   readonly editHolds?: (opts: ActOptions) => EditHoldReader;
+  /**
+   * The route decision files; the state home's files by default, `null` where
+   * the state home does not resolve. Where absent, no decision is read.
+   */
+  readonly routeDecisions?: (opts: ActOptions) => Pick<RouteDecisionStore, 'read'> | null;
 }
 
 /** The readings one tick hands {@link fixerTick} besides the PR's own. */
@@ -162,6 +174,61 @@ export const fixerLockDir = (repoRoot: string, pr: number): string =>
 /** Where the review of one head leaves its verdict: `<common git dir>/plot/state/reviews/<pr>-<sha>.md`. */
 export const reviewVerdictPath = (repoRoot: string, pr: number, head: string): string =>
   path.join(commonGitDir(repoRoot) ?? path.join(repoRoot, '.git'), 'plot', 'state', 'reviews', `${pr}-${head}.md`);
+
+/** What one PR's current head verdict says of its routes. */
+export interface HeadRouteReading {
+  /** The verdict file's text; `null` where the head has no trusted HIGH, or the file is absent or unreadable. */
+  readonly text: string | null;
+  /** What `reviewRoutes` answered for `text`; `null` where `text` is `null`. */
+  readonly routes: ReviewRoutes | null;
+  /** What `headRoute` answered for `routes`. */
+  readonly route: HeadRoute;
+}
+
+/**
+ * Reads the route of a PR's current head from that head's own verdict file.
+ *
+ * Reads the file at {@link reviewVerdictPath} for `row.headSha` only, and only
+ * where the trusted `plot/review` on that head is `failure`; any other row
+ * reads no file, because the HIGH arm answers before it reads a route.
+ *
+ * @param readVerdictFile - reads a verdict file; `null` for a file that cannot be read.
+ * @param repoRoot - the repository the verdict files belong to.
+ * @param row - the PR's OPEN row.
+ * @returns the text, the routes and the head route; `unrouted` with no text
+ *   for a row with no trusted HIGH on its head, an absent or unreadable file,
+ *   and the route of a verdict that `reviewRoutes` answers `unrouted` or `refused`.
+ */
+export const readHeadRoute = (
+  readVerdictFile: (file: string) => string | null,
+  repoRoot: string,
+  row: PrIndexRow,
+): HeadRouteReading => {
+  const head = row.headSha ?? '';
+  if (head === '' || row.plotReviewSha !== head || trustedReview(row) !== 'failure') {
+    return { text: null, routes: null, route: 'unrouted' };
+  }
+  const text = readVerdictFile(reviewVerdictPath(repoRoot, row.number, head));
+  const routes = text === null ? null : reviewRoutes(text);
+  return { text, routes, route: headRoute(routes) };
+};
+
+/**
+ * Reads one PR's route decision file.
+ *
+ * @param store - the decision files; `undefined` reads no decision, `null` reads as `unaskable`.
+ * @param pr - the PR number.
+ * @returns the file's reading, `unaskable` where the read failed, or `undefined` where no store is given.
+ */
+export const readRouteDecision = async (
+  store: Pick<RouteDecisionStore, 'read'> | null | undefined,
+  pr: number,
+): Promise<RouteDecisionFileReading | 'unaskable' | undefined> => {
+  if (store === undefined) return undefined;
+  if (store === null) return 'unaskable';
+  const asked = await store.read(pr);
+  return asked.ok ? asked.value : 'unaskable';
+};
 
 /** The name every continue-lock file, guard and scratch file starts with. */
 const LOCK_REMNANT_PREFIX = path.basename(continueLockPath('/'));
@@ -489,6 +556,7 @@ export const fixerTick = async (
   const results: FixerTickResult[] = [];
   const agents = declaredOnce(world.agents(opts));
   const editHolds = world.editHolds?.(opts);
+  const decisions = world.routeDecisions?.(opts);
   for (const row of rows) {
     let attempts = await readAttempts(world, opts, row.number);
     const ended = endedFixerAttempts(attempts, world.pidCheck);
@@ -515,6 +583,8 @@ export const fixerTick = async (
     const clock = { now: readings.now, checksWaitMs: readings.config.checksWaitMs };
     if (await clearSeenRerun(world, opts, row, attempts, clock)) attempts = await readAttempts(world, opts, row.number);
     const fixer: FixerReading = fixerReadingOf(attempts, row.headSha ?? '', tip, clock);
+    const routed = readHeadRoute(world.readVerdictFile, opts.repoRoot, row);
+    const decision = await readRouteDecision(decisions, row.number);
 
     const step = fixerPrNext({
       ...readings,
@@ -525,6 +595,8 @@ export const fixerTick = async (
       owner,
       ...(baseTip === undefined ? {} : { baseTip }),
       ...(editHolds === undefined ? {} : { editHold: await editHolds(row.head) }),
+      headRoute: routed.route,
+      ...(decision === undefined ? {} : { routeDecision: routeDecisionReading(decision, row.headSha ?? '', attempts) }),
     });
     if (step.step === 'rerun' && attempts !== 'unreadable') {
       const runs = await world.build(opts).runsForSha(row.head, step.head);
@@ -570,7 +642,7 @@ export const fixerTick = async (
             (answer) => answer.admit,
           );
     const started: FixerStartOutcome = admission.admit
-      ? await startFixer(world, opts, row, step, tip, index, readings.now, logged, cause)
+      ? await startFixer(world, opts, row, step, tip, index, readings.now, logged, cause, routed.text)
       : { started: false, why: admission.why };
     await logStart(opts, row, step.head, started, logged, readings.now);
     results.push({ pr: row.number, step, started });
@@ -789,6 +861,8 @@ const findingFor = (evidence: FixerEvidence, head: string): FixerFinding =>
  * @param now - epoch milliseconds of the tick.
  * @param logged - the refusals already logged.
  * @param cause - the cause `runFailureCause` read for a CI-red start; the prompt names it.
+ * @param verdict - the head's verdict text the tick already read, `null` for an
+ *   unread file; where absent, a HIGH start reads the file itself.
  * @returns whether a process started, and its pid, or why not.
  */
 const startFixer = async (
@@ -801,6 +875,7 @@ const startFixer = async (
   now: number,
   logged: Set<string>,
   cause?: RunFailureCause,
+  verdict?: string | null,
 ): Promise<FixerStartOutcome> => {
   const main = mainCheckout(opts.repoRoot);
   const trees = world.trees(opts);
@@ -824,9 +899,10 @@ const startFixer = async (
   const command = { command: agentSettings === null ? role.command : `${role.command} --settings '${agentSettings.replace(/'/g, `'\\''`)}'` };
   let evidence: FixerEvidence;
   if (step.evidence === 'high') {
-    const findings = world.readVerdictFile(reviewVerdictPath(opts.repoRoot, row.number, step.head));
+    const findings = verdict !== undefined ? verdict : world.readVerdictFile(reviewVerdictPath(opts.repoRoot, row.number, step.head));
     if (findings === null) return { started: false, why: 'findings-unread' };
-    evidence = { kind: 'high', findings };
+    const routes = reviewRoutes(findings);
+    evidence = { kind: 'high', findings, ...(routes.read === 'routed' ? { routed: routes.findings } : {}) };
   } else if (step.evidence === 'conflict') {
     evidence = { kind: 'conflict', base: row.base ?? '', baseTip };
   } else {
@@ -1132,6 +1208,10 @@ const killZero = (pid: string): PidCheck => {
 /** The ports built from the real adapters. */
 const defaultFixerTickWorld: FixerTickWorld = {
   editHolds: (opts) => editHoldReader(stateHomeOfOpts(opts)),
+  routeDecisions: (opts) => {
+    const home = stateHomeOfOpts(opts);
+    return home === null ? null : routeDecisionFile(home);
+  },
   trees: (opts) => treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   host: (opts) => hostShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   worker: (opts) => processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),

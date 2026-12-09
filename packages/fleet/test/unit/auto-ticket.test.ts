@@ -8,12 +8,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { removeTree } from '../rm-tree.mjs';
+import { whoseTurn } from '@plot-pm/domain/rules/whose-turn';
 import { ticketTick, type TicketTickReadings, type TicketTickWorld } from '../../src/shared/auto-ticket.js';
 
 const HEAD = 'a'.repeat(40);
 const HEAD2 = 'b'.repeat(40);
 const NOW = 5_000_000_000;
 const FINDINGS = '- [HIGH] leaks a token\nFindings: HIGH 2, MEDIUM 1, LOW 0\n';
+
+const NEXT_SPRINT =
+  'F1 HIGH leaks a token Route: next-sprint — outside the slice\n' +
+  'Findings: HIGH 1, MEDIUM 0, LOW 0\n' +
+  'Routes: HIGH fixer 0 ticket 0 next-sprint 1; MEDIUM fixer 0 ticket 0 next-sprint 0 drop 0; LOW fixer 0 ticket 0 next-sprint 0 drop 0\n';
 
 const attempt = (n: number) => ({ headSha: HEAD, finding: { kind: 'high' as const, hash: `h${n}` } });
 const spent: FixerAttemptsRecord = { v: 1, pr: 7, attempts: [attempt(1), attempt(2)] };
@@ -261,5 +267,44 @@ describe('ticketTick', () => {
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
     expect(result!.acted).toEqual({ done: false, why: 'findings-unread' });
     expect(r.calls.writes).toEqual([]);
+  });
+  it('opens a next-sprint ticket for a head held route-next-sprint, and writes no accepted status', async () => {
+    const r = rig({ attempts: 'none', verdict: NEXT_SPRINT });
+    const [first] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(first!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(first!.acted).toEqual({ done: true });
+    expect(r.calls.open).toHaveLength(1);
+    expect(r.calls.open[0]!.body).toContain('\nRoute: next-sprint — outside the slice\n');
+    expect(r.record()).toMatchObject({ ticket: 'opened', heads: [HEAD], routes: { [HEAD]: 'next-sprint' } });
+
+    const [second] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(second!.acted).toBeUndefined();
+    expect(r.calls.open).toHaveLength(1);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('keeps the hold where the open fails, logs one failed ticket-open line, and leaves nobody to move it', async () => {
+    const runLog = runLogFixture();
+    const opts = { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog };
+    const logged = new Set<string>();
+    const r = rig({ attempts: 'none', verdict: NEXT_SPRINT, open: 'failed' });
+    await ticketTick([rowAt(HEAD)], readings, opts, r.world, logged);
+    const [second] = await ticketTick([rowAt(HEAD)], readings, opts, r.world, logged);
+    expect(second!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(second!.acted).toMatchObject({ done: false });
+    expect(whoseTurn({ step: second!.step })).toEqual({ turn: 'nobody', cause: 'route-next-sprint' });
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.step, l.outcome.startsWith('failed: ')])).toEqual([['ticket-open', true]]);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('opens the ticket with next-sprint on a person\'s accept of a held head with no ticket', async () => {
+    const accept: RouteDecisionFileReading = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'accept', at: '2026-12-09T08:00:00.000Z', by: 'jwloka' } };
+    const r = rig({ attempts: 'none', verdict: NEXT_SPRINT, decision: accept });
+    const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(result!.step.step).toBe('ticket');
+    expect(r.calls.open).toHaveLength(1);
+    expect(r.calls.open[0]!.body).toContain('Route: next-sprint — outside the slice');
+    expect(r.record()).toMatchObject({ routes: { [HEAD]: 'next-sprint' } });
   });
 });
