@@ -333,6 +333,14 @@ describe('presentCard: the footer\'s actions', () => {
     expect(reasonWords({ kind: 'awaits-spike', spike: slice })).toBe('waits on its spike feature/s');
     expect(reasonWords({ kind: 'linked-from-many-stories', stories: [story, story] })).toBe('linked from 2 stories');
     expect(reasonWords({ kind: 'lineage-unknown', relation: 'plans', reach: 'throttled' })).toBe('plans unread — host throttled');
+    expect(reasonWords({ kind: 'shape-refused', refusal: 'shape-gates-unrecognised', slug: 'x', value: 'yes' }))
+      .toBe("the 'Shape gates' config key reads 'yes', which is none of on, true, disagree, all, off, false — set it to one of the six");
+    expect(reasonWords({ kind: 'shape-refused', refusal: 'shape-h', slug: 'x', value: null }))
+      .toBe("plan 'x' reads H — replace it with separate plans, one shape each: run /plot-idea once per part");
+    expect(reasonWords({ kind: 'shape-person', cause: 'shape-disagree', author: 'V', juror: 'O', slug: 'x' }))
+      .toBe('the plan reads author V, juror O, which disagree — a person approves it: run /plot-approve x --who <handle>');
+    expect(reasonWords({ kind: 'shape-person', cause: 'shape-o', author: null, juror: 'O', slug: 'x' }))
+      .toBe('the plan reads no author letter, juror O, an O plan — a person approves it: run /plot-approve x --who <handle>');
   });
 
   it('an action the board will not run reads the board\'s own sentence where its entry gives one', () => {

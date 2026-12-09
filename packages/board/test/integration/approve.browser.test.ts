@@ -382,3 +382,58 @@ describe('approve: a board that cannot approve says so instead of offering', () 
     }
   });
 });
+
+describe('approve: a disputed shape disables Approve and names the dispute', () => {
+  const DISPUTED = 'Sow a wildflower strip';
+  const BASENAME = '2026-06-21-sow-a-wildflower-strip';
+  let server: { port: number; kill: () => void };
+  let browser: Browser;
+  let garden: string;
+
+  beforeAll(async () => {
+    // The garden declares `Shape gates: disagree`; the plan's author reads V and
+    // its one juror reads O, so `approve` sends the plan to a person.
+    garden = detachedGarden();
+    const claude = path.join(garden, 'CLAUDE.md');
+    fs.writeFileSync(claude, fs.readFileSync(claude, 'utf8').replace('## Plot Config\n', '## Plot Config\n\n- **Shape gates:** disagree\n'));
+    fs.writeFileSync(
+      path.join(garden, `docs/plans/${BASENAME}.md`),
+      `# ${DISPUTED}\n\n## Status\n\n- **Phase:** Draft\n- **Type:** feature\n- **Shape:** V\n- **Review:** pr\n\n## Slices\n\n- \`feature/wildflowers\`\n`,
+    );
+    const panel = path.join(garden, '.plot/panels', BASENAME);
+    fs.mkdirSync(panel, { recursive: true });
+    fs.writeFileSync(path.join(panel, 'shape-r1-shape-and-slices.md'), '# Shape\n\nShape: O\n\nThe strip is an object the garden keeps.\n');
+    server = await startServer(garden);
+    browser = await launchBrowser();
+  });
+  afterAll(async () => {
+    await browser?.close();
+    server?.kill();
+    if (garden) rmTree(garden);
+  });
+
+  it('shows Approve disabled with both letters and the person command, inside the card at 375 px', async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
+    try {
+      await page.goto(`http://localhost:${server.port}/`);
+      const card = page.locator('article', { hasText: DISPUTED });
+      const button = card.getByRole('button', { name: 'Approve' });
+      await button.waitFor({ timeout: 10_000 });
+      expect(await button.getAttribute('aria-disabled')).toBe('true');
+      await button.focus();
+      const reason = page.locator(`[id="${await button.getAttribute('aria-describedby')}"]`);
+      expect(await reason.isVisible()).toBe(true);
+      const words = await reason.textContent();
+      expect(words).toMatch(/author V, juror O/);
+      expect(words).toMatch(/\/plot-approve sow-a-wildflower-strip --who <handle>/);
+      const cardBox = await card.boundingBox();
+      const reasonBox = await reason.boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(reasonBox).not.toBeNull();
+      expect(reasonBox!.x).toBeGreaterThanOrEqual(cardBox!.x);
+      expect(reasonBox!.x + reasonBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+    } finally {
+      await page.close();
+    }
+  });
+});

@@ -6,6 +6,7 @@ import {
   StoryStatusSchema,
   type PersonDirectory,
   type PlanRecordsReading,
+  type PlanShapeGateReading,
   type PlanSliceBranch,
   type PlanSlicesReading,
   type PlanSprintReading,
@@ -51,6 +52,11 @@ export interface PlanFactsExtras {
    * board's read provenance, which `planSource` reports.
    */
   planningRepo?: string;
+  /**
+   * The plan's shape reading from the tree the plan was read from; absent or
+   * `null` where the build took none, which leaves Approve as the controls set it.
+   */
+  shapeGate?: PlanShapeGateReading | null;
 }
 
 const NO_RECORDS: PlanRecordsReading = {
@@ -130,6 +136,7 @@ export const planFactsOf = (card: CardFields, extras: PlanFactsExtras = {}): Car
     sprint: card.sprint ? sprintOf(card.sprint, extras.sprints === undefined ? [] : extras.sprints) : null,
     notPushed: card.notPushed === true,
     ...(extras.planningRepo === undefined ? {} : { planningRepo: extras.planningRepo }),
+    shapeGate: extras.shapeGate ?? null,
   }, extras.directory ?? {});
 };
 
