@@ -4,7 +4,8 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { PlanStore, Scripts, Trees } from '@plot-pm/domain';
 import { parseBranchPrefixes } from '@plot-pm/domain/rules/cross-repo-reference';
-import { slugOf } from '@plot-pm/domain/rules/state-transition';
+import { admittedReceiptKey, ADMITTED_FIELD_PREFIX, slugOf } from '@plot-pm/domain/rules/state-transition';
+import { stateReceiptsFile } from '@plot-pm/domain/adapters/state-receipts/state-receipts-file';
 import type { SprintFile } from '@plot-pm/domain/rules/sprint-membership';
 import {
   addSprintMember,
@@ -21,7 +22,7 @@ import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
 import type { Refs } from '@plot-pm/domain';
 import { readSwitch } from '@plot-pm/fleet/shared/fleet-settings-store';
 import { checkSprintMembers } from './sprint-member-check.js';
-import { commitAndPush, cutBooking, localDate, realLockFor, realPlanPath, Refused, type PushLock, type Printer } from './ladder.js';
+import { commitAndPush, cutBooking, gitBlobOid, localDate, realLockFor, realPlanPath, recordStateReceipt, Refused, type PushLock, type Printer } from './ladder.js';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -689,6 +690,10 @@ const performAdmit = async (ctx: AdmitContext, args: AdmitArgs, write: Printer, 
   if (!added.ok) {
     throw new NamedRefusal('failed', `could not prepare a booking worktree at ${tmpwt}. Check: git fetch origin ${main} && git worktree list. Nothing was written.`);
   }
+  // The receipt names the one process that may write the admission line; it
+  // clears a repair commit of that line in this run and is spent in `finally`,
+  // so no receipt outlives the run, landed, refused or thrown.
+  const receipt = { key: admittedReceiptKey(first.sprintFile, args.slug), value: `${ADMITTED_FIELD_PREFIX}${args.slug}` };
   try {
     const reapply = async (wt: string): Promise<void> => {
       const admission = await decideAdmission(worktreeReader(ctx.planStore, wt), inputs);
@@ -704,6 +709,7 @@ const performAdmit = async (ctx: AdmitContext, args: AdmitArgs, write: Printer, 
       for (const line of s.split('\n')) if (line.startsWith('step:')) steps.push(line);
       write(s);
     };
+    recordStateReceipt(ctx.repoRoot, receipt.key, receipt.value);
     const landed = await commitAndPush(
       { ...ctx, lock: refusingLock(ctx.lock ?? realLockFor(ctx.scripts, env)) },
       tmpwt,
@@ -723,6 +729,7 @@ const performAdmit = async (ctx: AdmitContext, args: AdmitArgs, write: Printer, 
     write(`${summary}\n`);
     return { outcome: 'admitted', summary };
   } finally {
+    await stateReceiptsFile(ctx.repoRoot, gitBlobOid).spend(receipt.key, receipt.value);
     await ctx.trees.removeWithBranch(tmpwt, bookbr);
   }
 };

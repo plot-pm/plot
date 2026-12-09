@@ -996,3 +996,63 @@ test('state gate: with no State branch key a matching tree is still a hand edit'
   const r = run(squashRepo({ key: '' }));
   assert.equal(r.status, 2, `stderr: ${r.stderr}`);
 });
+
+// --- an admission line has one writer, `admit`, and its own receipt key ------
+const ADMIT_SPRINT = 'docs/sprints/2026-W50-cycle.md';
+const admitSprint = (change = '') =>
+  `# Sprint: Cycle\n\n## Status\n\n- **State:** Active\n\n### Must Have\n\n- [ ] [item-plan] Item\n\n### Should Have\n\n${change ? '- [ ] [foo] Foo\n' : ''}\n### Scope changes\n\n${change ? `- ${change}\n` : ''}`;
+const ADMISSION = '2026-12-09: Added [foo] to Should — admitted by the cycle: finding on #12 of [item-plan]';
+
+test('state gate: a hand-written admission line citing a live member is refused and names admit', () => {
+  const dir = repo({
+    committed: { [ADMIT_SPRINT]: admitSprint(), 'docs/plans/2026-12-01-item-plan.md': plan('Approved') },
+    files: { [ADMIT_SPRINT]: admitSprint(ADMISSION) },
+  });
+  const r = run(dir);
+  assert.equal(r.status, 2, `must block (stderr: ${r.stderr})`);
+  assert.match(r.stderr, /plot-sprint-member\.mjs admit cycle foo/);
+});
+
+test('state gate: the admission receipt clears the line once; a bare-path receipt does not', () => {
+  const dir = repo({
+    committed: { [ADMIT_SPRINT]: admitSprint() },
+    files: { [ADMIT_SPRINT]: admitSprint(ADMISSION) },
+  });
+  recordKeyedReceipt(dir, ADMIT_SPRINT, 'admitted foo');
+  assert.equal(run(dir).status, 2, 'a receipt under the sprint path does not clear an admission');
+  recordKeyedReceipt(dir, `${ADMIT_SPRINT}#admitted foo`, 'admitted foo');
+  assert.equal(run(dir).status, 0, 'the owner must pass');
+  assert.equal(run(dir).status, 2, 'the receipt is spent');
+});
+
+test('state gate: a scope-change line approved by a person passes', () => {
+  const dir = repo({
+    committed: { [ADMIT_SPRINT]: admitSprint() },
+    files: { [ADMIT_SPRINT]: admitSprint('2026-12-09: Added [foo] to Should — approved by jwloka') },
+  });
+  const r = run(dir);
+  assert.equal(r.status, 0, `stderr: ${r.stderr}`);
+});
+
+const receiptsIn = (dir) => {
+  const receipts = path.join(dir, '.plot', 'state', 'state-receipts');
+  return existsSync(receipts) ? readdirSync(receipts) : [];
+};
+
+test('state gate: the escape refuses a field-key path and writes no receipt and no log line', () => {
+  const dir = repo({ committed: { [ADMIT_SPRINT]: admitSprint() } });
+  const e = unowned(dir, `${ADMIT_SPRINT}#admitted foo`, 'admitted', 'reason');
+  assert.notEqual(e.status, 0, `must refuse (stdout: ${e.stdout})`);
+  assert.match(e.stderr, /field key or an admission/);
+  assert.deepEqual(receiptsIn(dir), []);
+  assert.equal(existsSync(path.join(dir, '.plot', 'state', 'unowned-state-writes.tsv')), false);
+});
+
+test('state gate: the escape refuses an admission value on the sprint path and writes no receipt', () => {
+  const dir = repo({ committed: { [ADMIT_SPRINT]: admitSprint() } });
+  const e = unowned(dir, ADMIT_SPRINT, 'admitted foo', 'reason');
+  assert.notEqual(e.status, 0, `must refuse (stdout: ${e.stdout})`);
+  assert.match(e.stderr, /plot-sprint-member\.mjs admit/);
+  assert.deepEqual(receiptsIn(dir), []);
+  assert.equal(existsSync(path.join(dir, '.plot', 'state', 'unowned-state-writes.tsv')), false);
+});
