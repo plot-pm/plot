@@ -239,7 +239,8 @@ const SHAPE_READ: ReadonlySet<string> = new Set(['draft', 'design']);
  * answers `shape-disagree` or `shape-o`.
  *
  * @param readings - the plan's readings; `shapeGate` carries the shape.
- * @returns `shape-refused` with `approve`'s refusal and sentence;
+ * @returns `shape-refused` with `approve`'s refusal, the slug and the
+ *   unrecognised `Shape gates` word;
  *   `shape-person` with the cause, both letters and the slug; `null` for a
  *   plan outside Draft and Design, for no shape reading, and for a shape that
  *   stops nothing.
@@ -249,7 +250,10 @@ export const shapeApproveReason = (readings: PlanCardFactsReadings): Reason | nu
   const phase = readings.state.trim().toLowerCase();
   if (gate === undefined || gate === null || !SHAPE_READ.has(phase)) return null;
   const refused = shapeRefusal(readings.slug, gate.shape, gate.branches);
-  if (refused !== undefined) return { kind: 'shape-refused', refusal: refused.reason, detail: refused.detail };
+  if (refused !== undefined) {
+    const value = gate.shape.gates === 'unrecognised' ? gate.shape.word : null;
+    return { kind: 'shape-refused', refusal: refused.reason, slug: readings.slug, value };
+  }
   const shape = gate.shape;
   if (shape.gates === 'off' || shape.gates === 'unrecognised') return null;
   const plan = { phase, review: gate.review };

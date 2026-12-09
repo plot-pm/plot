@@ -523,17 +523,15 @@ describe('planCardFacts: the shape stops Approve', () => {
       .toEqual({ kind: 'shape-person', cause: 'shape-o', author: 'O', juror: 'O', slug: 'x' });
   });
 
-  it('an I plan with three branches gives shape-refused shape-i-slices with its next step', () => {
+  it('an I plan with three branches gives shape-refused shape-i-slices with the slug', () => {
     const slices = THREE.map((branch) => ({ branch }));
     const reason = approveAction(draft(at('on', letters('I', 'I', slices)), { branches: THREE }))?.reason;
-    expect(reason).toMatchObject({ kind: 'shape-refused', refusal: 'shape-i-slices' });
-    expect(reason?.kind === 'shape-refused' && reason.detail).toBe(shapeRefusal('x', at('on', letters('I', 'I', slices)), THREE)?.detail);
+    expect(reason).toEqual({ kind: 'shape-refused', refusal: 'shape-i-slices', slug: 'x', value: null });
   });
 
   it('an unrecognised Shape gates word gives shape-refused naming the word', () => {
     const reason = approveAction(draft({ gates: 'unrecognised', word: 'yes' }))?.reason;
-    expect(reason).toMatchObject({ kind: 'shape-refused', refusal: 'shape-gates-unrecognised' });
-    expect(reason?.kind === 'shape-refused' && reason.detail).toContain("'yes'");
+    expect(reason).toEqual({ kind: 'shape-refused', refusal: 'shape-gates-unrecognised', slug: 'x', value: 'yes' });
   });
 
   it('an approved plan with Shape H gives no shape reason', () => {
@@ -568,7 +566,7 @@ describe('planCardFacts: the shape stops Approve', () => {
           expect(reason?.kind).not.toBe('shape-refused');
           expect(refused(out) && out.reason.startsWith('shape-')).toBe(false);
         } else {
-          expect(reason).toEqual({ kind: 'shape-refused', refusal: shared.reason, detail: shared.detail });
+          expect(reason).toMatchObject({ kind: 'shape-refused', refusal: shared.reason, slug: 'x' });
           expect(refused(out) && [out.reason, out.detail]).toEqual([shared.reason, shared.detail]);
         }
       });
