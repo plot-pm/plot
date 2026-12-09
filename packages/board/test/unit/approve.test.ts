@@ -15,7 +15,7 @@ import type { PortResult } from '@plot-pm/domain';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { perform, Refused, type Context } from '../../src/server/entry/approve.js';
+import { perform, Refused, shapeReadingFrom, type Context } from '../../src/server/entry/approve.js';
 import type { PushLock } from '../../src/server/entry/ladder.js';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
@@ -831,5 +831,44 @@ describe('approve perform — a person line for the approval that landed', () =>
     vi.stubEnv('PLOT_UNATTENDED', '1');
     await perform(landedCtx(runLogFile({ home })), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {});
     expect(await readBack(home)).toEqual([]);
+  });
+});
+
+describe('shapeReadingFrom', () => {
+  const PLAN = `docs/plans/2026-12-08-${SLUG}.md`;
+  const PANEL = `.plot/panels/2026-12-08-${SLUG}`;
+  const JUROR = `${PANEL}/shape-r1-shape-and-slices.md`;
+  const MAIN = 'origin/main';
+  const planText = ['# A plan', '', '## Status', '', '- **State:** Draft', '- **Review:** pr', '- **Shape:** V', ''].join('\n');
+  const blob = (p: string, sha: string) => ({ mode: '100644', sha, path: p });
+  /** The plan at the PR head and at origin/main; the juror file only at the head. */
+  const refs = () =>
+    refsFixture({
+      trees: { [HEAD]: [blob(PLAN, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))], [MAIN]: [blob(PLAN, '1'.repeat(40))] },
+      files: { [`${HEAD}:${PLAN}`]: planText, [`${HEAD}:${JUROR}`]: 'Shape: O\n', [`${MAIN}:${PLAN}`]: planText },
+    });
+
+  it('reads the juror letter of a Review: pr Draft from the plan PR head', async () => {
+    const load = await shapeReadingFrom({ refs: refs() }, HEAD, PLAN);
+    expect(load).toEqual({
+      read: 'read',
+      reading: { author: 'V', juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' } },
+    });
+  });
+
+  it('reads no juror letter from origin/main, where the juror file is absent', async () => {
+    const load = await shapeReadingFrom({ refs: refs() }, MAIN, PLAN);
+    expect(load).toEqual({ read: 'read', reading: { author: 'V', juror: { juror: 'absent' } } });
+  });
+
+  it('answers a failed panel listing as unaskable, never as no juror file', async () => {
+    const failing = { ...refs(), listBlobs: async () => ({ ok: false as const, why: 'failed' as const, reason: 'ls-tree failed' }) };
+    const load = await shapeReadingFrom({ refs: failing }, HEAD, PLAN);
+    expect(load).toEqual({ read: 'unaskable', what: `${HEAD}:${PANEL}`, reason: 'ls-tree failed' });
+  });
+
+  it('answers an unreadable plan as unaskable', async () => {
+    const load = await shapeReadingFrom({ refs: refs() }, 'b'.repeat(40), PLAN);
+    expect(load).toMatchObject({ read: 'unaskable', what: `${'b'.repeat(40)}:${PLAN}` });
   });
 });
