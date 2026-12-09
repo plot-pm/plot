@@ -20,6 +20,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-blind`
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-tally`
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-idea`
+- **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-lens`
 
 ## Changelog
 
