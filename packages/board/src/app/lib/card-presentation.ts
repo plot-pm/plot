@@ -354,6 +354,12 @@ export const reasonWords = (reason: Reason, unavailable: PresentOptions['unavail
       return reason.state === null
         ? 'the plan\'s state is unreadable'
         : `a ${PLAN_STATE[reason.state][0]} plan cannot be superseded`;
+    case 'shape-refused': return reason.detail;
+    case 'shape-person': {
+      const letters = `${reason.author === null ? 'no author letter' : `author ${reason.author}`}, ${reason.juror === null ? 'no juror letter' : `juror ${reason.juror}`}`;
+      const why = reason.cause === 'shape-disagree' ? `the plan reads ${letters}, which disagree` : `the plan reads ${letters}, an O plan`;
+      return `${why} — a person approves it: run /plot-approve ${reason.slug} --who <handle>`;
+    }
     case 'linked-from-many-stories': return `linked from ${reason.stories.length} stories`;
     case 'lineage-unknown': return `${reason.relation} unread — ${REACH[reason.reach]}`;
   }

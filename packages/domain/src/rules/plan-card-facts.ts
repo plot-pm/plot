@@ -14,7 +14,10 @@ import type {
 import { resolvePerson, type PersonDirectory } from '../entities/person.js';
 import type { SprintState } from '../entities/sprint.js';
 import type { StoryStatus } from '../entities/story.js';
+import { approvalArm } from './approval-arm.js';
 import type { CardControls } from './card-controls.js';
+import { personCause } from './person-cause.js';
+import { shapeRefusal, type ApproveShape } from './shape-refusal.js';
 import { PlanTypeSchema, type PlanStatus } from './phase.js';
 import { successorName, successorReference } from './supersede-successor.js';
 import type { UnrecordedSlicePr } from './unrecorded-slice-prs.js';
@@ -68,6 +71,16 @@ export interface PlanRecordsReading {
   deliveredRaw: string;
   releasedRaw: string;
   supersededRaw: string;
+}
+
+/** What `planCardFacts` reads of a plan's shape, from the tree the plan was read from. */
+export interface PlanShapeGateReading {
+  /** The `Shape gates` level and, where the gates are on, the plan's shape reading. */
+  shape: ApproveShape;
+  /** The plan's declared review channel; `NONE` for a plan that recorded none. */
+  review: string;
+  /** Every branch the plan names, in the parser's order. */
+  branches: readonly string[];
 }
 
 /** What `planCardFacts` reads of one plan. */
@@ -124,6 +137,12 @@ export interface PlanCardFactsReadings {
    * It names where the plan lives, not the board's read provenance.
    */
   planningRepo?: string;
+  /**
+   * The plan's shape reading; absent or `null` where the board took none: a
+   * plan outside Draft and Design, or a failed read. Either leaves Approve as
+   * the controls set it.
+   */
+  shapeGate?: PlanShapeGateReading | null;
 }
 
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
@@ -209,6 +228,44 @@ const startWork = (readings: PlanCardFactsReadings): Action | null => {
   return enabled('start-work');
 };
 
+/** The plan states the shape gates read. */
+const SHAPE_READ: ReadonlySet<string> = new Set(['draft', 'design']);
+
+/**
+ * Why the plan's shape stops an approval, asked as `approve` asks it.
+ *
+ * `shapeRefusal` answers first, so a refusal wins over a person. Otherwise
+ * `shape-person` holds where `approvalArm` answers `person` and `personCause`
+ * answers `shape-disagree` or `shape-o`.
+ *
+ * @param readings - the plan's readings; `shapeGate` carries the shape.
+ * @returns `shape-refused` with `approve`'s refusal and sentence;
+ *   `shape-person` with the cause, both letters and the slug; `null` for a
+ *   plan outside Draft and Design, for no shape reading, and for a shape that
+ *   stops nothing.
+ */
+export const shapeApproveReason = (readings: PlanCardFactsReadings): Reason | null => {
+  const gate = readings.shapeGate;
+  const phase = readings.state.trim().toLowerCase();
+  if (gate === undefined || gate === null || !SHAPE_READ.has(phase)) return null;
+  const refused = shapeRefusal(readings.slug, gate.shape, gate.branches);
+  if (refused !== undefined) return { kind: 'shape-refused', refusal: refused.reason, detail: refused.detail };
+  const shape = gate.shape;
+  if (shape.gates === 'off' || shape.gates === 'unrecognised') return null;
+  const plan = { phase, review: gate.review };
+  if (approvalArm(plan, shape) !== 'person') return null;
+  const cause = personCause(plan, shape);
+  if (cause !== 'shape-disagree' && cause !== 'shape-o') return null;
+  const { author, juror } = shape.reading;
+  return {
+    kind: 'shape-person',
+    cause,
+    author: author === 'NONE' || author === 'UNKNOWN' ? null : author,
+    juror: juror.juror === 'letter' ? juror.letter : null,
+    slug: readings.slug,
+  };
+};
+
 /** The plan states a supersession can leave. */
 const SUPERSEDABLE: ReadonlySet<string> = new Set(['draft', 'design', 'approved']);
 
@@ -246,21 +303,25 @@ const keepsSecondary = (action: Action): boolean =>
  * `withActionAvailability` later marks one the board refuses.
  *
  * The primary is the first that holds of: Approve spike; Approve (or Confirm
- * slices) while the plan is under review; Approve disabled with `awaits-spike`
+ * slices) while the plan is under review, disabled with the reason from
+ * {@link shapeApproveReason} where the plan's shape stops the approval; Approve disabled with `awaits-spike`
  * while a Design plan waits on its spike; Start work while the plan is ready to
  * start; Deliver while the plan is deliverable.
  */
 const nextOf = (readings: PlanCardFactsReadings): CardFacts['next'] => {
   const { controls } = readings;
   const start = startWork(readings);
+  const shapeReason = controls.approve ? shapeApproveReason(readings) : null;
+  const approveAs = (action: ActionKind): Action =>
+    shapeReason === null ? enabled(action) : disabled(action, shapeReason);
   let primary: Action | null = null;
   const secondary: Action[] = [];
   if (controls.approveSpike) {
     primary = enabled('approve-spike');
     // A merged spike with no `Spike approved:` record offers both: approve the
     // spike alone, or confirm the slices and approve the plan.
-    if (controls.approve) secondary.push(enabled(controls.confirmSlices ? 'confirm-slices' : 'approve'));
-  } else if (controls.approve) primary = enabled(controls.confirmSlices ? 'confirm-slices' : 'approve');
+    if (controls.approve) secondary.push(approveAs(controls.confirmSlices ? 'confirm-slices' : 'approve'));
+  } else if (controls.approve) primary = approveAs(controls.confirmSlices ? 'confirm-slices' : 'approve');
   else if (controls.interrogate && controls.spikeState !== null && readings.spike !== null) {
     primary = disabled('approve', { kind: 'awaits-spike', spike: sliceRef(readings.slug, readings.spike) });
   } else if (start !== null && controls.readyToStart) primary = start;
