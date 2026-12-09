@@ -27,7 +27,7 @@
 import type { BoardStatus } from './default-branch.js';
 
 /** The number every unattended spawn's environment carries today. */
-export const SPAWN_CONTRACT = 5;
+export const SPAWN_CONTRACT = 6;
 
 /** The variable an unattended spawn's environment carries {@link SPAWN_CONTRACT} in. */
 export const SPAWN_CONTRACT_ENV = 'PLOT_SPAWN_CONTRACT';
@@ -311,6 +311,7 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
       'packages/board/src/server/story.ts',
       'packages/fleet/src/shared/auto-deliver.ts',
       'packages/fleet/src/shared/auto-design.ts',
+      'packages/fleet/src/shared/auto-ticket-plan.ts',
       'packages/fleet/src/shared/auto-verify.ts',
       'packages/fleet/src/shared/implement-run.ts',
       'skills/plot/scripts/plot-dispatch.sh',

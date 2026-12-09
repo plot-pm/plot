@@ -11,6 +11,7 @@ import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
 import { runAutoDeliverPass, type RestrictionMemo } from './auto-deliver.js';
 import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
 import { runAutoDesignPass } from './auto-design.js';
+import { runAutoTicketPlanPass } from './auto-ticket-plan.js';
 import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf } from './auto-dispatch.js';
 import { readAllBriefSpent } from './brief-spent.js';
 import type { ActOptions } from './action-log.js';
@@ -81,6 +82,7 @@ export const fleetAutoWrites = (
   const reviewLockSeen: ReviewLockSeen = new Map();
   // THE TICKET REFUSALS ALREADY LOGGED, for the daemon's life: one line per PR, head and reason.
   const ticketLogged = new Set<string>();
+  const ticketPlanLogged = new Set<string>();
   // THE plot/main STATUS LAST WRITTEN PER PR, kept in .plot/state/main-status.json
   // so a restart writes only what changed; the reads it needs are kept for the daemon's life.
   const mainStatus = mainStatusState(opts);
@@ -154,6 +156,13 @@ export const fleetAutoWrites = (
         held: queueHeld(),
         verifying: verifyingCount(opts.repoRoot) > 0 ? new Set(['_verify']) : new Set<string>(),
       });
+      // A TICKET'S PLAN RUN IS AN AGENT, so a stop skips the pass; its settle
+      // half starts nothing and runs again on the next pass.
+      if (!stopped()) {
+        await runAutoTicketPlanPass(opts, ticketPlanLogged).catch((e: unknown) =>
+          warn(`plot-fleetd: ticket-plan pass failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }
     } catch (e) {
       warn(`plot-fleetd: automatic writes failed: ${e instanceof Error ? e.message : String(e)}`);
     }
