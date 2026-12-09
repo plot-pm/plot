@@ -28,6 +28,8 @@ import {
   parseList,
   parseBundleInputs,
   parseLocalChecks,
+  planOnlyChange,
+  planOnlyChecks,
   testsNaming,
   type BundleInputs,
   type LauncherMap,
@@ -65,6 +67,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * for each changed path. One command goes out per line, then the report as
  * `#` lines, then a `summary:` line. Exit 0 always; 2 outside a git repository.
  *
+ * A plan-only change (`planOnlyChange`: every changed path under the plan,
+ * sprint, story or panel directories) selects no test file. It prints the line
+ * `# plan-only change: CI runs gates only` first, then the declared checks
+ * whose command holds no `{tests}` (`planOnlyChecks`), and the report.
+ *
  * The changes are read against the branch's base, which `localChecksBase`
  * chooses: the `--base` argument, as `<branch>` or `origin/<branch>` where
  * `origin` holds the branch, else as the commit it resolves to, and exit 2
@@ -91,7 +98,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *
  * `--ci` prints the `ciSelection` answer as one line of JSON instead, for a CI
  * job to write as its outputs: `suites`, `checks` (each `suite`, `command`,
- * `tests`, `always`), `tests`, `corpus`, `untested` and `estateTests`. It reads the
+ * `tests`, `always`), `tests`, `corpus`, `untested`, `estateTests`,
+ * `planDataOnly` and `planOnly`. It reads the
  * `Plan directory` and `Sprint directory` keys for the corpus globs, and
  * those two with `Active index` and `Delivered index` for `planDataOnly`. It
  * combines with `--files`.
@@ -197,6 +205,9 @@ export const render = (answer: LocalChecksAnswer, ciSuites: readonly string[]): 
   );
   return `${lines.join('\n')}\n`;
 };
+
+/** The first line of the report for a plan-only change. */
+export const PLAN_ONLY_LINE = '# plan-only change: CI runs gates only';
 
 /**
  * Reads the text of each file the rule may map a changed path to: the tracked
@@ -378,27 +389,30 @@ export const run = async (
     return EXIT.ok;
   }
 
+  const ciSuites = parseList(rawSuites.ok ? rawSuites.value.trim() : '');
+  const planOnly = planOnlyChange(changed, generated, {
+    planDir: rawPlans.ok ? rawPlans.value : 'docs/plans/',
+    sprintDir: rawSprints.ok ? rawSprints.value : 'docs/sprints/',
+  });
   const data = corpus.map(globToRegExp);
   const references = testsNaming(
     changed.filter((file) => !generatedSet.has(file) && !data.some((pattern) => pattern.test(file))),
     tests,
   );
 
-  const output = render(
-      localChecks({
-        changed,
-        generated,
-        references,
-        corpus,
-        tests,
-        bundles,
-        launchers,
-        checks,
-        limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
-        root: repoRoot,
-      }),
-      parseList(rawSuites.ok ? rawSuites.value.trim() : ''),
-    );
+  const answer = localChecks({
+    changed,
+    generated,
+    references: planOnly ? new Map() : references,
+    corpus,
+    tests: planOnly ? [] : tests,
+    bundles: planOnly ? [] : bundles,
+    launchers,
+    checks: planOnly ? planOnlyChecks(checks) : checks,
+    limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
+    root: repoRoot,
+  });
+  const output = `${planOnly ? `${PLAN_ONLY_LINE}\n` : ''}${render(answer, ciSuites)}`;
   const head = [...(fallback === null ? [] : [fallback]), ...(chosen === null ? [] : [baseLine(chosen.base, chosen.candidates)])];
   write(`${head.map((line) => `${line}\n`).join('')}${output}`);
   return runChecks ? runPrinted(context, printedCommands(output), write) : EXIT.ok;

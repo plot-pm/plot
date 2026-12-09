@@ -16,6 +16,7 @@
 // Part of docs/plans/2026-11-09-quality-gates-fail-fast.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -190,6 +191,12 @@ export const tierRefusals = (ci) => {
   if (validate && !needsOf(headerOf(validate)).includes('gates')) out.push('validate: needs: lacks gates');
   if (validate && !validate.some((l) => /^\s+require gates "\$GATES" true$/.test(l))) {
     out.push('validate: does not require gates');
+  }
+  if (validate && !validate.some((l) => /^\s+require checks "\$CHECKS" "\$CHECKS_SELECTED"$/.test(l))) {
+    out.push('validate: does not require checks against the select output');
+  }
+  if (validate && !validate.some((l) => /^\s+CHECKS_SELECTED: \$\{\{ needs\.select\.outputs\.checks \}\}$/.test(l))) {
+    out.push('validate: CHECKS_SELECTED does not read needs.select.outputs.checks');
   }
   for (const name of names) {
     const lines = jobLines(ci, name);
@@ -366,6 +373,46 @@ test('the census jobs stay outside validate needs', () => {
 test('validate: a copy that does not require gates is refused', () => {
   const copy = mutate('validate', 'require gates "$GATES" true', 'true');
   assert.ok(tierRefusals(copy).includes('validate: does not require gates'));
+});
+
+test('validate: a copy that requires checks unconditionally is refused', () => {
+  const copy = mutate('validate', 'require checks "$CHECKS" "$CHECKS_SELECTED"', 'require checks "$CHECKS" true');
+  assert.ok(tierRefusals(copy).includes('validate: does not require checks against the select output'));
+});
+
+test('validate: a copy whose CHECKS_SELECTED reads another output is refused', () => {
+  const copy = mutate('validate', 'needs.select.outputs.checks }}', 'needs.select.outputs.board }}');
+  assert.ok(tierRefusals(copy).includes('validate: CHECKS_SELECTED does not read needs.select.outputs.checks'));
+});
+
+/** Runs validate's require step with the given job results and answers its exit code. */
+const requireRun = (env) => {
+  const lines = jobLines(CI, 'validate');
+  const at = lines.findIndex((l) => l === '      - name: Require the selected jobs');
+  const run = lines.findIndex((l, i) => i > at && l === '        run: |');
+  const body = [];
+  for (const l of lines.slice(run + 1)) {
+    if (l !== '' && !l.startsWith('          ')) break;
+    body.push(l.slice(10));
+  }
+  return spawnSync('bash', ['-c', body.join('\n')], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' }).status;
+};
+
+test('validate passes a skipped checks job only where the selection named it false', () => {
+  const plan = {
+    GATES: 'success',
+    CHECKS: 'skipped',
+    CHECKS_SELECTED: 'false',
+    HELPER_CONTRACTS_1: 'skipped',
+    HELPER_CONTRACTS_2: 'skipped',
+    HELPER_CONTRACTS_SELECTED: 'false',
+    BOARD_INTEGRATION: 'skipped',
+    BOARD_INTEGRATION_SELECTED: 'false',
+  };
+  assert.equal(requireRun(plan), 0, 'a plan-only selection');
+  assert.equal(requireRun({ ...plan, CHECKS_SELECTED: 'true' }), 1, 'checks skipped while selected');
+  assert.equal(requireRun({ ...plan, CHECKS_SELECTED: '' }), 1, 'checks skipped with no selection');
+  assert.equal(requireRun({ ...plan, CHECKS: 'success', CHECKS_SELECTED: 'true' }), 0, 'checks ran');
 });
 
 test('validate: a copy whose needs: lacks gates is refused', () => {
