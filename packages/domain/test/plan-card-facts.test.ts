@@ -523,6 +523,16 @@ describe('planCardFacts: the shape stops Approve', () => {
       .toEqual({ kind: 'shape-person', cause: 'shape-o', author: 'O', juror: 'O', slug: 'x' });
   });
 
+  it('an O plan with no juror file gives shape-person with no juror letter', () => {
+    expect(approveAction(draft(at('all', letters('O', null))))?.reason)
+      .toEqual({ kind: 'shape-person', cause: 'shape-o', author: 'O', juror: null, slug: 'x' });
+  });
+
+  it('an O juror on a plan with no Shape line gives shape-person with no author letter', () => {
+    expect(approveAction(draft(at('all', letters('NONE', 'O'))))?.reason)
+      .toEqual({ kind: 'shape-person', cause: 'shape-o', author: null, juror: 'O', slug: 'x' });
+  });
+
   it('an I plan with three branches gives shape-refused shape-i-slices with the slug', () => {
     const slices = THREE.map((branch) => ({ branch }));
     const reason = approveAction(draft(at('on', letters('I', 'I', slices)), { branches: THREE }))?.reason;
