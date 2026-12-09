@@ -283,6 +283,30 @@ describe('ticketTick', () => {
     expect(r.calls.status).toHaveLength(0);
   });
 
+  it('opens a head a fixer rerouted to ticket with same-sprint and the reroute\'s reason, over a next-sprint reviewer route, and next tick writes success', async () => {
+    const rerouted: FixerAttemptsRecord = { v: 1, pr: 7, attempts: [{ ...attempt(1), rerouted: { route: 'ticket', reason: 'changes the merge arm' } }] };
+    const r = rig({ attempts: rerouted, verdict: NEXT_SPRINT });
+    const [first] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(first!.step).toMatchObject({ step: 'ticket', head: HEAD });
+    expect(first!.acted).toEqual({ done: true });
+    expect(r.calls.open[0]!.body).toContain('\nRoute: same-sprint — changes the merge arm\n');
+    expect(r.record()).toMatchObject({ ticket: 'opened', heads: [HEAD], routes: { [HEAD]: 'same-sprint' } });
+
+    const [second] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(second!.step).toMatchObject({ step: 'write-status', why: 'ticket-accepted' });
+    expect(r.calls.status.map((s) => [s.sha, s.state])).toEqual([[HEAD, 'success']]);
+  });
+
+  it('opens a head a fixer rerouted to next-sprint with next-sprint and the reroute\'s reason, and writes no accepted status', async () => {
+    const rerouted: FixerAttemptsRecord = { v: 1, pr: 7, attempts: [{ ...attempt(1), rerouted: { route: 'next-sprint', reason: 'needs a new port' } }] };
+    const r = rig({ attempts: rerouted });
+    const [first] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(first!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(r.calls.open[0]!.body).toContain('\nRoute: next-sprint — needs a new port\n');
+    await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
   it('keeps the hold where the open fails, logs one failed ticket-open line, and leaves nobody to move it', async () => {
     const runLog = runLogFixture();
     const opts = { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog };

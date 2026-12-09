@@ -1,4 +1,4 @@
-import type { FixerAttemptsRecord, FixerFinding, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.js';
+import type { FixerAttemptsRecord, FixerFinding, FixerReroute, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.js';
 import type { FixerReading } from './slice-pr-next.js';
 
 /** How many fixer attempts a PR may spend before the HIGH goes to a ticket instead. */
@@ -58,6 +58,22 @@ export const fixerAttemptsExhausted = (record: AttemptsReading, kind: FixerKind)
  */
 export const fixerPushedHead = (record: AttemptsReading, head: string): boolean =>
   record !== 'none' && record !== 'unreadable' && record.attempts.some((attempt) => attempt.pushedSha === head);
+
+/**
+ * The newest reroute a HIGH fixer attempt on `head` recorded.
+ *
+ * Only an attempt whose `headSha` is `head` and whose finding is `high`
+ * counts; a reroute on another head decides nothing for this one.
+ *
+ * @param record - the decoded record, or `'none'`/`'unreadable'`.
+ * @param head - the PR's current head SHA.
+ * @returns the reroute of the last such attempt that carries one; `undefined`
+ *   for none, an empty `head`, or a missing or unreadable record.
+ */
+export const fixerReroutedOn = (record: AttemptsReading, head: string): FixerReroute | undefined => {
+  if (record === 'none' || record === 'unreadable' || head === '') return undefined;
+  return record.attempts.filter((a) => a.headSha === head && a.finding.kind === 'high' && a.rerouted !== undefined).at(-1)?.rerouted;
+};
 
 /**
  * Whether the record holds a conflict attempt on this head and this base tip.
@@ -197,19 +213,22 @@ export const rerunOnHead = (record: AttemptsReading, head: string, clock: RerunC
  * @param clock - the clock {@link rerunOnHead} reads; absent, the reading carries no `rerun`.
  * @returns `unread` for an unreadable record, otherwise the in-flight answer,
  *   the three exhaustion answers, whether a conflict attempt exists on `head`
- *   and `baseTip`, whether the record proves the fixer pushed `head`, and,
- *   with a clock, where the re-run of `head` stands.
+ *   and `baseTip`, whether the record proves the fixer pushed `head`, the
+ *   route of the newest reroute on `head` where one exists, and, with a
+ *   clock, where the re-run of `head` stands.
  */
-export const fixerReadingOf = (record: AttemptsReading, head: string, baseTip = '', clock?: RerunClock): FixerReading =>
-  record === 'unreadable'
-    ? { read: 'unread' }
-    : {
-        read: 'record',
-        inFlight: fixerInFlight(record),
-        highExhausted: fixerAttemptsExhausted(record, 'high'),
-        ciExhausted: fixerAttemptsExhausted(record, 'ci'),
-        conflictExhausted: fixerAttemptsExhausted(record, 'conflict'),
-        conflictTried: fixerConflictTried(record, head, baseTip),
-        pushedHead: head !== '' && fixerPushedHead(record, head),
-        ...(clock === undefined ? {} : { rerun: rerunOnHead(record, head, clock) }),
-      };
+export const fixerReadingOf = (record: AttemptsReading, head: string, baseTip = '', clock?: RerunClock): FixerReading => {
+  if (record === 'unreadable') return { read: 'unread' };
+  const rerouted = fixerReroutedOn(record, head);
+  return {
+    read: 'record',
+    inFlight: fixerInFlight(record),
+    highExhausted: fixerAttemptsExhausted(record, 'high'),
+    ciExhausted: fixerAttemptsExhausted(record, 'ci'),
+    conflictExhausted: fixerAttemptsExhausted(record, 'conflict'),
+    conflictTried: fixerConflictTried(record, head, baseTip),
+    pushedHead: head !== '' && fixerPushedHead(record, head),
+    ...(rerouted === undefined ? {} : { rerouted: rerouted.route }),
+    ...(clock === undefined ? {} : { rerun: rerunOnHead(record, head, clock) }),
+  };
+};

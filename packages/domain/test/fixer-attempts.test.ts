@@ -216,6 +216,41 @@ describe('fixerReadingOf', () => {
     expect(fixerReadingOf(r, 'p')).toMatchObject({ highExhausted: false, ciExhausted: true, conflictExhausted: false, conflictTried: false, pushedHead: true });
     expect(fixerReadingOf(r, '')).toMatchObject({ pushedHead: false });
   });
+  describe('a rerouted attempt', () => {
+    const A = 'a'.repeat(40);
+    const B = 'b'.repeat(40);
+    const rerouted = record({
+      attempts: [{ headSha: A, finding: { kind: 'high', hash: 'h1' }, rerouted: { route: 'ticket', reason: 'changes the merge arm' } }],
+    });
+
+    it('decodes, and a record with no field still decodes', () => {
+      expect(decodeFixerAttempts(encodeFixerAttempts(rerouted))).toEqual(rerouted);
+      expect(decodeFixerAttempts(encodeFixerAttempts(record()))).toEqual(record());
+    });
+
+    it('refuses a route other than ticket or next-sprint, and an empty reason', () => {
+      const bad = (value: unknown) => JSON.stringify({ ...rerouted, attempts: [{ ...rerouted.attempts[0], rerouted: value }] });
+      expect(decodeFixerAttempts(bad({ route: 'fixer', reason: 'x' }))).toBe('unreadable');
+      expect(decodeFixerAttempts(bad({ route: 'ticket', reason: '' }))).toBe('unreadable');
+    });
+
+    it('reads the reroute on its own head and none on another', () => {
+      expect(fixerReadingOf(rerouted, A)).toMatchObject({ read: 'record', rerouted: 'ticket' });
+      expect(fixerReadingOf(rerouted, B)).not.toHaveProperty('rerouted');
+      expect(fixerReadingOf(record(), A)).not.toHaveProperty('rerouted');
+    });
+
+    it('reads the newest reroute on the head and still spends the attempt', () => {
+      const two = record({
+        attempts: [
+          ...rerouted.attempts,
+          { headSha: A, finding: { kind: 'high', hash: 'h1' }, rerouted: { route: 'next-sprint', reason: 'a later sprint' } },
+        ],
+      });
+      expect(fixerReadingOf(two, A)).toMatchObject({ rerouted: 'next-sprint', highExhausted: true });
+      expect(fixerAttemptsSpent(rerouted, 'high')).toBe(1);
+    });
+  });
 });
 
 describe('fixerAttemptsExhausted', () => {

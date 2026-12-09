@@ -50,14 +50,29 @@ export const FixerInFlightSchema = z
 export type FixerInFlight = z.infer<typeof FixerInFlightSchema>;
 
 /**
+ * Where a fixer sent the HIGH findings of a head it did not fix: `ticket` or
+ * `next-sprint`, with the reason the fixer gave in its `PLOT-REROUTE` file.
+ */
+export const FixerRerouteSchema = z
+  .object({
+    // plot-state: reading — what one fixer wrote when it ended; set once per attempt and never moved.
+    route: z.enum(['ticket', 'next-sprint']),
+    reason: z.string().min(1),
+  })
+  .strict();
+export type FixerReroute = z.infer<typeof FixerRerouteSchema>;
+
+/**
  * One fixer attempt on one PR.
  *
  * WRITTEN ONCE, BEFORE THE FIXER STARTS. A fixer that ends without a push
  * still spent this attempt, because an attempt is spent by starting, not by
- * succeeding. Two fields change after the write: `inFlight` is present while
- * the fixer runs and absent once it has ended, and `start` is set once, to
+ * succeeding. Four fields change after the write: `inFlight` is present while
+ * the fixer runs and absent once it has ended; `start` is set once, to
  * `'failed'`, by the tick that settles an attempt whose CLI refused its
- * arguments before any agent ran. A `start: 'failed'` attempt spends no budget.
+ * arguments before any agent ran; `pushedSha` and `rerouted` are each set once
+ * by the tick that settles the ended attempt. A `start: 'failed'` attempt
+ * spends no budget. A rerouted attempt spends its budget like any other.
  */
 export const FixerAttemptSchema = z
   .object({
@@ -75,6 +90,12 @@ export const FixerAttemptSchema = z
      * record written before the field existed still decodes at version 1.
      */
     pushedSha: z.string().min(1).optional(),
+    /**
+     * The route the fixer gave the head's HIGH findings in its `PLOT-REROUTE`
+     * file, written only where the attempt pushed no commit. Optional, so a
+     * record written before the field existed still decodes at version 1.
+     */
+    rerouted: FixerRerouteSchema.optional(),
   })
   .strict();
 export type FixerAttempt = z.infer<typeof FixerAttemptSchema>;

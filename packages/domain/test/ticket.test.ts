@@ -6,8 +6,8 @@ import type { RouteDecisionFileReading } from '../src/entities/route-decision.js
 const HEAD = 'a'.repeat(40);
 const opened: TicketRecord = { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] };
 const counts = { high: 2, medium: 1, low: 0 };
-const SPENT: AcceptedReading = { budgetSpent: true, personAccepted: false };
-const NOT: AcceptedReading = { budgetSpent: false, personAccepted: false };
+const SPENT: AcceptedReading = { budgetSpent: true, personAccepted: false, rerouted: false };
+const NOT: AcceptedReading = { budgetSpent: false, personAccepted: false, rerouted: false };
 
 describe('decodeTicketRecord', () => {
   it('keeps empty, unreadable and wrong-version text apart', () => {
@@ -61,6 +61,23 @@ describe('reviewStatus', () => {
     const high = (i: number) => ({ headSha: HEAD, finding: { kind: 'high' as const, hash: `${i}` } });
     const spent = { v: 1 as const, pr: 7, attempts: [high(1), high(2)] };
     expect(reviewStatus(counts, { read: 'record', ticket: 'none' }, acceptedReading(spent, HEAD, { kind: 'absent' })).state).toBe('failure');
+  });
+
+  it('accepts a HIGH a fixer rerouted to ticket on this head, and no other', () => {
+    const rerouted = (head: string, route: 'ticket' | 'next-sprint') => ({
+      v: 1 as const,
+      pr: 7,
+      attempts: [{ headSha: head, finding: { kind: 'high' as const, hash: 'h' }, rerouted: { route, reason: 'changes the merge arm' } }],
+    });
+    expect(reviewStatus(counts, confirmed, acceptedReading(rerouted(HEAD, 'ticket'), HEAD, { kind: 'absent' })).state).toBe('success');
+    expect(reviewStatus(counts, confirmed, acceptedReading(rerouted('b'.repeat(40), 'ticket'), HEAD, { kind: 'absent' })).state).toBe('failure');
+    expect(acceptedReading(rerouted(HEAD, 'next-sprint'), HEAD, { kind: 'absent' }).rerouted).toBe(false);
+    expect(acceptedReading('unreadable', HEAD, { kind: 'absent' }).rerouted).toBe(false);
+  });
+
+  it('does not accept a reviewer route ticket with no reroute, no decision and budget left', () => {
+    const one = { v: 1 as const, pr: 7, attempts: [{ headSha: HEAD, finding: { kind: 'high' as const, hash: 'h' } }] };
+    expect(reviewStatus(counts, confirmed, acceptedReading(one, HEAD, { kind: 'absent' })).state).toBe('failure');
   });
 
   it('reads a fixer decision, an unreadable record and a failed read as not accepted', () => {

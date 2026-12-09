@@ -250,6 +250,13 @@ const world = (opts: WorldOptions = {}): FixerTickWorld => {
         records.set(pr, { ...record, reruns: reruns.map((r, i) => (i === last && r.cleared === undefined ? { ...r, cleared: at } : r)) });
         return { ok: true, value: undefined };
       },
+      markRerouted: async (pr, index, reroute) => {
+        const record = recordOf(pr);
+        opts.order?.push('rerouted');
+        if (record === 'none' || record === 'unreadable' || record.attempts[index] === undefined) return { ok: false, why: 'failed' };
+        records.set(pr, { ...record, attempts: record.attempts.map((a, at): FixerAttempt => (at === index && a.rerouted === undefined ? { ...a, rerouted: reroute } : a)) });
+        return { ok: true, value: undefined };
+      },
       markStart: async (pr, index) => {
         const record = recordOf(pr);
         opts.order?.push('start-failed');
@@ -1777,5 +1784,87 @@ describe('fixerTick — routes', () => {
     expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
     expect(result!.started).toEqual({ started: true, pid: 9001 });
     expect(starts).toHaveLength(1);
+  });
+});
+
+describe('fixerTick — a PLOT-REROUTE marker', () => {
+  const TWO_HIGH =
+    'F1 HIGH nothing calls fixerTick Route: fixer — inside the slice\n' +
+    'F2 HIGH the merge arm skips a hold Route: fixer — inside the slice\n' +
+    'Findings: HIGH 2, MEDIUM 0, LOW 0\n' +
+    'Routes: HIGH fixer 2 ticket 0 next-sprint 0; MEDIUM fixer 0 ticket 0 next-sprint 0 drop 0; LOW fixer 0 ticket 0 next-sprint 0 drop 0\n';
+
+  const endWith = async (marker: string, row: PrIndexRow, extra: Partial<WorldOptions> = {}) => {
+    const opts = fixture();
+    let check: PidCheck = 'alive';
+    const starts: Started[] = [];
+    const w = world({ verdictText: TWO_HIGH, pidCheck: () => check, agentRunStarts: starts, ...extra });
+    await fixerTick([highRow], baseReadings, opts, w);
+    fs.writeFileSync(path.join(fixerRunDir(opts.repoRoot, 7), 'PLOT-REROUTE'), marker);
+    check = 'dead';
+    const [result] = await fixerTick([row], baseReadings, opts, w);
+    const read = await w.attempts(opts).read(7);
+    const record = read.ok && typeof read.value === 'object' ? read.value : null;
+    return { opts, starts, result, record };
+  };
+  const stepsOf = (opts: ReturnType<typeof fixture>) => opts.runLog.lines.map((l) => [l.step, l.outcome]);
+
+  it('records a reroute to ticket with no new commit, writes one same-sprint line per HIGH, and starts no second fixer', async () => {
+    const { opts, starts, result, record } = await endWith('ticket: changes the merge arm\n', highRow);
+    expect(record?.attempts[0]?.rerouted).toEqual({ route: 'ticket', reason: 'changes the merge arm' });
+    expect(stepsOf(opts)).toEqual([
+      ['fixer-start', 'moved'],
+      ['route', 'same-sprint HIGH F1 by fixer: changes the merge arm'],
+      ['route', 'same-sprint HIGH F2 by fixer: changes the merge arm'],
+      ['fixer-end', 'rerouted'],
+    ]);
+    expect(starts).toHaveLength(1);
+    expect(result!.step.step).not.toBe('fixer');
+  });
+
+  it('holds the head as route-next-sprint after a reroute to next-sprint', async () => {
+    const { opts, starts, result, record } = await endWith('next-sprint: needs a new port', highRow);
+    expect(record?.attempts[0]?.rerouted).toEqual({ route: 'next-sprint', reason: 'needs a new port' });
+    expect(stepsOf(opts).filter(([step]) => step === 'route').map(([, o]) => o)).toEqual([
+      'next-sprint HIGH F1 by fixer: needs a new port',
+      'next-sprint HIGH F2 by fixer: needs a new port',
+    ]);
+    expect(result!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(starts).toHaveLength(1);
+  });
+
+  it('refuses a marker beside a pushed commit and sets no field', async () => {
+    const pushed: PrIndexRow = { ...highRow, headSha: OTHER_HEAD, plotReviewSha: OTHER_HEAD, plotReviewCheckedSha: OTHER_HEAD };
+    const { opts, record } = await endWith('ticket: changes the merge arm', pushed);
+    expect(record?.attempts[0]?.rerouted).toBeUndefined();
+    expect(stepsOf(opts)).toContainEqual(['fixer-end', 'failed: reroute-after-commit']);
+    expect(stepsOf(opts).filter(([step]) => step === 'route')).toEqual([]);
+  });
+
+  it('refuses a marker with a bad route or an empty reason and sets no field', async () => {
+    for (const marker of ['later: no such route', 'ticket:   ', 'no colon at all']) {
+      const { opts, record } = await endWith(marker, highRow);
+      expect(record?.attempts[0]?.rerouted).toBeUndefined();
+      expect(stepsOf(opts)).toContainEqual(['fixer-end', 'failed: reroute-unreadable']);
+    }
+  });
+
+  it('settles a reroute on a verdict with no keys and writes no by-fixer line', async () => {
+    const { opts, record } = await endWith('ticket: changes the merge arm', highRow, { verdictText: FINDINGS });
+    expect(record?.attempts[0]?.rerouted).toEqual({ route: 'ticket', reason: 'changes the merge arm' });
+    expect(stepsOf(opts)).toEqual([
+      ['fixer-start', 'moved'],
+      ['fixer-end', 'rerouted'],
+    ]);
+  });
+
+  it('names the slice\'s builds: value in the HIGH prompt where a plan names the branch', async () => {
+    const opts = fixture();
+    const starts: Started[] = [];
+    const plan = '# A plan\n\n## Slices\n\n- `feature/x` — the fixer slice <!-- builds: the fixer arm, fixerTick -->\n';
+    const w: FixerTickWorld = { ...world({ agentRunStarts: starts }), planText: async () => plan };
+    await fixerTick([highRow], baseReadings, opts, w);
+    expect(starts[0]!.prompt).toContain('--- scope rule ---\nThe slice builds: the fixer arm, fixerTick\n');
+    expect(starts[0]!.prompt).toContain('PLOT-REROUTE');
   });
 });

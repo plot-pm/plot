@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import { slicePrNext, type SlicePrNextReadings, type SlicePrStep } from '@plot-pm/domain';
-import { fixerReadingOf } from '@plot-pm/domain/rules/fixer-attempts';
+import { fixerReadingOf, fixerReroutedOn } from '@plot-pm/domain/rules/fixer-attempts';
 import { reviewVerdict, type ReviewCounts } from '@plot-pm/domain/rules/review-verdict';
 import { REVIEW_ISSUE_LABEL, reviewIssueTitle } from '@plot-pm/domain/rules/review-issue';
 import {
@@ -14,7 +14,7 @@ import {
   type TicketHeadRoute,
 } from '@plot-pm/domain/rules/ticket';
 import { TICKET_RECORD_VERSION, type TicketRecord } from '@plot-pm/domain/entities/ticket-record';
-import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
+import type { FixerAttemptsRecord, FixerReroute } from '@plot-pm/domain/entities/fixer-attempts';
 import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
 import type { RouteDecisionStore } from '@plot-pm/domain/ports/route-decision';
 import { routeDecisionReading } from '@plot-pm/domain/rules/route-decision';
@@ -98,14 +98,18 @@ const refused = (why: string): TicketActOutcome => ({ done: false, why });
 const BUDGET_SPENT_ROUTE: TicketHeadRoute = { route: 'same-sprint', reason: 'the fixer budget is spent' };
 
 /**
- * The route a ticket records for a head: `next-sprint` with the reason of the
- * first HIGH the reviewer routed `next-sprint`, where the head's route is
- * `next-sprint`; the spent-budget route otherwise.
+ * The route a ticket records for a head. A fixer's reroute on the head comes
+ * first: `ticket` records `same-sprint` and `next-sprint` records
+ * `next-sprint`, each with the reroute's reason. Otherwise `next-sprint` with
+ * the reason of the first HIGH the reviewer routed `next-sprint`, where the
+ * head's route is `next-sprint`; the spent-budget route otherwise.
  *
  * @param routed - the head's route reading.
+ * @param reroute - the newest fixer reroute on the head; absent where none.
  * @returns the route and its reason.
  */
-const ticketRouteOf = (routed: HeadRouteReading): TicketHeadRoute => {
+const ticketRouteOf = (routed: HeadRouteReading, reroute?: FixerReroute): TicketHeadRoute => {
+  if (reroute !== undefined) return { route: reroute.route === 'ticket' ? 'same-sprint' : 'next-sprint', reason: reroute.reason };
   if (routed.route !== 'next-sprint') return BUDGET_SPENT_ROUTE;
   const finding = routed.routes?.read === 'routed'
     ? routed.routes.findings.find((f) => f.severity === 'HIGH' && f.route === 'next-sprint')
@@ -287,8 +291,10 @@ const opensForHold = (ticket: ReturnType<typeof ticketReading>): boolean =>
  * owns: `ticket` puts the head's findings on the PR's ticket, a
  * `route-next-sprint` hold whose head no ticket covers does the same, and
  * `write-status` with `ticket-accepted` writes the accepted `success`. A head
- * whose route is `next-sprint` goes on the ticket with the route `next-sprint`
- * and the reviewer's reason; any other with `same-sprint`. Every other step is
+ * a fixer rerouted goes on the ticket with the reroute's route, `ticket`
+ * written `same-sprint`, and its reason. Otherwise a head whose route is
+ * `next-sprint` goes on the ticket with the route `next-sprint` and the
+ * reviewer's reason, and any other with `same-sprint`. Every other step is
  * returned and not acted on. A ticket write or a refusal is logged once per
  * PR, head and outcome.
  *
@@ -317,6 +323,7 @@ export const ticketTick = async (
     const ticket = ticketReading(record, head);
     const decision = await readRouteDecision(decisions, row.number);
     const routed = readHeadRoute(world.readVerdictFile, opts.repoRoot, row);
+    const reroute = fixerReroutedOn(attempts, head);
     const step = slicePrNext({
       ...readings,
       row,
@@ -329,9 +336,9 @@ export const ticketTick = async (
     });
     let acted: TicketActOutcome | undefined;
     if (step.step === 'ticket') {
-      acted = await putOnTicket(world, opts, row, step.head, readings.now, ticketRouteOf(routed));
+      acted = await putOnTicket(world, opts, row, step.head, readings.now, ticketRouteOf(routed, reroute));
     } else if (step.step === 'hold' && step.reason === 'route-next-sprint' && opensForHold(ticket)) {
-      acted = await putOnTicket(world, opts, row, head, readings.now, ticketRouteOf(routed));
+      acted = await putOnTicket(world, opts, row, head, readings.now, ticketRouteOf(routed, reroute));
     } else if (step.step === 'write-status' && step.why === 'ticket-accepted') {
       acted = await writeAccepted(world, opts, row, step.head, attempts, decision ?? { kind: 'absent' }, ticket);
     }
