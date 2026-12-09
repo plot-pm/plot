@@ -420,6 +420,7 @@ printf '%s\n' "$META" | node ../plot/scripts/board/plot-plan-checks.mjs duplicat
 It is a report, like the deliverable search of step 3, and refuses nothing: the check exits 0 whether or not two slices share a name. Each output line names the plan file, the shared name and every branch that shares it. Show each line to the author and ask whether the slices build one element twice; the author decides. Read the exit codes, not the emptiness of the output: no output with both codes 0 means no shared name, and a non-zero `META_EXIT` or `CHECK_EXIT` means the report did not run. Say so in one line and continue. A plan with no `builds:` annotation, or one slice, prints nothing.
 
 > **Unattended (`PLOT_UNATTENDED=1`):** run the report and proceed. Put each output line, or the line saying the report did not run, in the output.
+> `PLOT-UNASKED: Do these slices build one element twice? — default — proceeded; the shared names are listed`
 
 ### 7. Commit the Plan (and link it, best effort)
 
