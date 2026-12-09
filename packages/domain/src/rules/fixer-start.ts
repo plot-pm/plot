@@ -1,5 +1,6 @@
 import { CI_WORKFLOW_DIR } from '../adapters/ci-workflow-path.js';
 import type { FixerAttemptsRecord, FixerRerunAnswer } from '../entities/fixer-attempts.js';
+import type { RoutedFinding } from './review-verdict.js';
 import { roleRunAlive, type PidCheck } from './role-run-alive.js';
 import type { RunFailureCause } from './run-failure-cause.js';
 
@@ -14,9 +15,13 @@ export const FIXER_FINDINGS_MAX = 60_000;
  * absent or `'none'` where no re-run was recorded. It carries the cause
  * `runFailureCause` read from the head's failed runs in `cause`; absent where
  * the tick read none.
+ *
+ * A HIGH start carries the head's routed findings in `routed`, as
+ * `reviewRoutes` read them from that head's verdict; absent where the tick
+ * read none.
  */
 export type FixerEvidence =
-  | { readonly kind: 'high'; readonly findings: string }
+  | { readonly kind: 'high'; readonly findings: string; readonly routed?: readonly RoutedFinding[] }
   | {
       readonly kind: 'ci-red';
       readonly failingChecks: readonly string[];
@@ -50,7 +55,9 @@ export type FixerPrompt =
  * detached checkout of that head, and says to push with
  * `git push origin HEAD:<branch>` and never with force. A HIGH run carries the
  * review findings verbatim, cut at {@link FIXER_FINDINGS_MAX} characters with
- * a note; a CI-red run names the failing checks, or says the index named none,
+ * a note. Where the HIGH run carries routed findings, the prompt lists each
+ * HIGH and each MEDIUM routed `fixer` with its key, route and reason, and no
+ * LOW; with no routed findings, or none of those, it adds no list. A CI-red run names the failing checks, or says the index named none,
  * and says the failed jobs were re-run once and failed again where the head's
  * re-run answered `asked`, or that no re-run ran where it answered `failed`,
  * `unaskable` or `no-failed-run`. It names the cause the tick read: a step of
@@ -90,6 +97,14 @@ export const fixerPrompt = (input: FixerPromptInput): FixerPrompt => {
       text,
       '--- end of review findings ---',
     );
+    const listed = (evidence.routed ?? []).filter((f) => f.severity === 'HIGH' || (f.severity === 'MEDIUM' && f.route === 'fixer'));
+    if (listed.length > 0) {
+      lines.push(
+        '',
+        'The reviewer routed these findings. Fix each one listed here, a MEDIUM routed fixer included:',
+        ...listed.map((f) => `- ${f.key} ${f.severity}, route ${f.route}: ${f.reason}`),
+      );
+    }
   } else if (evidence.kind === 'conflict') {
     const base = evidence.base.trim();
     if (base === '' || evidence.baseTip.trim() === '') return { read: 'refused', why: 'no-base' };

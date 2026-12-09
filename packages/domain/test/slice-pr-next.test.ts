@@ -320,6 +320,42 @@ describe('slicePrNext', () => {
       expect(highArm(readings({ row: null, fixer: fixerFresh }))).toEqual({ step: 'none', why: 'not-asked' });
       expect(highArm(readings({ row: noHead, fixer: fixerFresh }))).toEqual({ step: 'none', why: 'not-asked' });
     });
+
+    describe('reading the head route', () => {
+      const r = row({ plotReview: 'failure', plotReviewSha: HEAD });
+      const spent = { ...fixerFresh, highExhausted: true } as const;
+      const covering = { read: 'record', ticket: 'opened', id: '#9', coversHead: true } as const;
+
+      it('holds route-next-sprint on an unspent budget with no ticket record', () => {
+        expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+      });
+
+      it('the same with a spent budget and a ticket covering the head answers hold route-next-sprint, not write-status', () => {
+        expect(highArm(readings({ row: r, fixer: spent, ticket: covering, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+      });
+
+      it.each(['ticket', 'fixer', 'unrouted'] as const)('starts the fixer for route %s on an unspent budget', (route) => {
+        expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: route }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      });
+
+      it('starts the fixer where no route is read', () => {
+        expect(highArm(readings({ row: r, fixer: fixerFresh }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      });
+
+      it('a next-sprint route read from another head\'s verdict answers fixer', () => {
+        // The caller passes only the current head's route; another head's route reaches the arm as absent.
+        expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: undefined }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      });
+
+      it('answers none no-high for a failure on another head whatever the route says', () => {
+        const stale = row({ plotReview: 'failure', plotReviewSha: OLD });
+        expect(highArm(readings({ row: stale, fixer: fixerFresh, headRoute: 'next-sprint' }))).toEqual({ step: 'none', why: 'no-high' });
+      });
+
+      it('keeps an unread hold over a route', () => {
+        expect(highArm(readings({ row: r, fixer: { read: 'unread' }, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'unread' });
+      });
+    });
   });
 
   describe('the CI-red arm (#2903)', () => {
@@ -679,6 +715,7 @@ describe('the merge arm', () => {
       expect(highArm(readings({ row: high, fixer }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
       expect(mergeArm(readings({ row: passed, defaultBranch: reading(), editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
       expect(highArm(readings({ row: high, fixer, editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(highArm(readings({ row: high, fixer, headRoute: 'next-sprint', editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
     });
 
     it('still holds with the pid dead while the row names the recorded head', () => {

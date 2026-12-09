@@ -18,6 +18,7 @@ import { reviewStartAllowed, type ReviewStart } from './review-run.js';
 import { settledPast, type UnsettledReading } from './settled-past.js';
 import type { SprintScope } from './sprint-scope.js';
 import type { TicketReading } from './ticket.js';
+import type { HeadRoute } from './head-route.js';
 
 /** A sibling plan's record, which that plan types when it builds its arm. */
 export type SiblingReading = { read: 'unread' } | { read: 'record' };
@@ -138,6 +139,12 @@ export interface SlicePrNextReadings {
   /** The tip of the row's base branch, for `conflictArm`; absent reads as unread. */
   readonly baseTip?: BaseTipReading;
   readonly ticket?: TicketReading;
+  /**
+   * The route of the PR's current head, as `headRoute` answers it for that
+   * head's own verdict. The caller passes the current head's route only, never
+   * a route read from another head's verdict. Absent reads as `unrouted`.
+   */
+  readonly headRoute?: HeadRoute;
   readonly repair?: SiblingReading;
   /**
    * The repair record, its episode and the red commit's re-asked runs, read once
@@ -219,6 +226,7 @@ export type HoldReason =
   | 'merger-app-unread'
   | 'default-branch-unsettled'
   | 'ticket-pending'
+  | 'route-next-sprint'
   | 'unread'
   | (string & {});
 
@@ -336,20 +344,33 @@ const fixerInFlightStep = (readings: ArmReadings): SlicePrStep => {
 export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, fixerInFlightStep(readings));
 
 /**
- * Arm 4 (#2903). A HIGH on the current head starts the fixer, and once the
- * attempts are spent goes to a ticket.
+ * Arm 4 (#2903). A HIGH on the current head holds where its route is
+ * `next-sprint`, else starts the fixer, and once the attempts are spent goes
+ * to a ticket.
  *
  * A HIGH is `row.plotReview === 'failure'` bound to the row's `headSha` — a
  * failure recorded against an older push does not count. `fixerInFlightArm`
- * already holds a running fixer before this arm runs. With attempts spent the
- * ticket record decides: no ticket, or a ticket not yet carrying this head's
- * findings, answers `ticket`; a `pending` record holds; a ticket carrying this
- * head answers `write-status` with `success`. A head whose `plotReview` is
- * already `success` is no HIGH and answers `none` here.
+ * already holds a running fixer before this arm runs. A head whose
+ * `plotReview` is already `success` is no HIGH and answers `none` here.
+ *
+ * On a HIGH the arm reads its inputs in this order:
+ *
+ * 1. an open person decision on the head — not yet read;
+ * 2. a fixer reroute on the head — not yet read;
+ * 3. the head's route: `next-sprint` answers `hold('route-next-sprint')`;
+ *    `ticket`, `fixer`, `unrouted` and an absent route go on;
+ * 4. the spent budget: with attempts spent the ticket record decides — no
+ *    ticket, or a ticket not yet carrying this head's findings, answers
+ *    `ticket`; a `pending` record holds; a ticket carrying this head answers
+ *    `write-status` with `success`;
+ * 5. the fixer, while attempts remain.
+ *
+ * An `unread` fixer or ticket record holds before any of these.
  *
  * @param readings - the PR's readings.
  * @returns an `unread` hold while the fixer or ticket record is unread, a
- *   `ticket-pending` hold, a `fixer`, `ticket` or `write-status` step, or `none`.
+ *   `route-next-sprint` or `ticket-pending` hold, a `fixer`, `ticket` or
+ *   `write-status` step, or `none`.
  */
 const highStep = (readings: ArmReadings): SlicePrStep => {
   const { row, fixer, ticket } = readings;
@@ -360,6 +381,7 @@ const highStep = (readings: ArmReadings): SlicePrStep => {
   const trusted = trustedReview(row);
   if (trusted === 'unchecked') return hold('review-writer-unchecked');
   if (trusted !== 'failure' || row.plotReviewSha !== row.headSha) return none('no-high');
+  if (readings.headRoute === 'next-sprint') return hold('route-next-sprint');
   if (!fixer.highExhausted) return { step: 'fixer', head: row.headSha, evidence: 'high' };
   if (ticket === undefined) return none('ticket-not-built');
   if (ticket.ticket === 'pending') return hold('ticket-pending');

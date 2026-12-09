@@ -23,6 +23,9 @@ export type WhoseTurn = { readonly turn: 'fleet' } | { readonly turn: 'unread' }
 /** The hold reasons whose budget is spent, so no later tick starts a fixer on the head. */
 const SPENT_HOLDS: ReadonlySet<string> = new Set(['conflict-attempts-spent', 'ci-red-attempts-spent']);
 
+/** The hold reasons where the reviewer routed the head away from the fleet, so no later tick starts a fixer on the head. */
+const ROUTED_HOLDS: ReadonlySet<string> = new Set(['route-next-sprint']);
+
 /**
  * The fixer start refusals that hold before an agent ran and that no later
  * tick on the same head clears.
@@ -42,8 +45,8 @@ const FLEET: WhoseTurn = { turn: 'fleet' };
 /**
  * Whose turn it is to move a slice PR, from one fixer tick's result.
  *
- * Answers `nobody` for a `conflict-attempts-spent` or `ci-red-attempts-spent`
- * hold, and for a `fixer` step whose start was refused as `fixer-start-failed`,
+ * Answers `nobody` for a `conflict-attempts-spent`, `ci-red-attempts-spent`
+ * or `route-next-sprint` hold, and for a `fixer` step whose start was refused as `fixer-start-failed`,
  * `role-files-failed`, `role-command-refused`, `findings-unread`,
  * `findings-empty`, `worktree-leftover` or `worktree-failed`. Answers `unread`
  * for an `unread` hold. Every other result answers `fleet`, including the
@@ -60,7 +63,7 @@ export const whoseTurn = (tick: TurnTick): WhoseTurn => {
   const { step, started } = tick;
   if (step.step === 'hold') {
     if (step.reason === 'unread') return { turn: 'unread' };
-    return SPENT_HOLDS.has(step.reason) ? { turn: 'nobody', cause: step.reason } : FLEET;
+    return SPENT_HOLDS.has(step.reason) || ROUTED_HOLDS.has(step.reason) ? { turn: 'nobody', cause: step.reason } : FLEET;
   }
   if (step.step === 'fixer' && started !== undefined && !started.started && STUCK_REFUSALS.has(started.why)) {
     return { turn: 'nobody', cause: started.why };

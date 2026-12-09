@@ -35,6 +35,45 @@ describe('fixerPrompt', () => {
     expect(text).not.toContain('x'.repeat(FIXER_FINDINGS_MAX + 1));
   });
 
+  describe('with routed findings', () => {
+    const findings = 'F1 HIGH x. Route: ticket — reaches the board\nF2 MEDIUM y. Route: fixer — inside the slice\nF3 LOW z. Route: drop — cosmetic';
+    const routed = [
+      { key: 'F1', severity: 'HIGH', route: 'ticket', reason: 'reaches the board' },
+      { key: 'F2', severity: 'MEDIUM', route: 'fixer', reason: 'inside the slice' },
+      { key: 'F3', severity: 'LOW', route: 'drop', reason: 'cosmetic' },
+      { key: 'F4', severity: 'MEDIUM', route: 'drop', reason: 'not worth it' },
+    ] as const;
+    const routedText = textOf(fixerPrompt({ ...base, evidence: { kind: 'high', findings, routed } }));
+
+    it('names a HIGH routed ticket with its key, route and reason', () => {
+      expect(routedText).toContain('- F1 HIGH, route ticket: reaches the board');
+    });
+
+    it('lists a MEDIUM routed fixer and no LOW', () => {
+      expect(routedText).toContain('- F2 MEDIUM, route fixer: inside the slice');
+      expect(routedText).not.toContain('- F3');
+      expect(routedText).not.toContain('- F4');
+    });
+
+    it('builds the prompt of today byte for byte with no routed list', () => {
+      const expected = [
+        'You fix pull request #7 (https://host/pr/7) on branch `feature/x`.',
+        '',
+        `fleetd started you for head ${HEAD}. Your worktree is a detached checkout of that commit.`,
+        'Commit your fix there, then push it with `git push origin HEAD:feature/x`.',
+        `Never force-push. If the branch has moved past ${HEAD}, the push fails: stop and report that.`,
+        '',
+        `The review of ${HEAD} holds at least one HIGH finding. Fix every HIGH finding below; MEDIUM and LOW findings are not yours.`,
+        '',
+        '--- review findings ---',
+        findings,
+        '--- end of review findings ---',
+        '',
+      ].join('\n');
+      expect(textOf(fixerPrompt({ ...base, evidence: { kind: 'high', findings } }))).toBe(expected);
+    });
+  });
+
   it('names the failing checks for a CI-red run', () => {
     const text = textOf(fixerPrompt({ ...base, evidence: { kind: 'ci-red', failingChecks: ['test', ' ', 'lint'] } }));
     expect(text).toContain('The failing checks: test, lint.');
