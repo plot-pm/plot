@@ -1,40 +1,54 @@
-import { jurorAbsentOwed, shapeDisputed, type ArmShape } from './approval-arm.js';
+import { jurorAbsentOwed, shapeDisputed, shapeOwed, type ArmShape } from './approval-arm.js';
 
 /** Why an approval owes a person. */
-export type PersonCause = 'shape-disagree' | 'shape-juror-absent' | 'design' | 'in-session';
+export type PersonCause = 'shape-disagree' | 'shape-o' | 'shape-juror-absent' | 'design' | 'in-session';
 
 /**
  * Answers why a plan on the `person` arm of `approvalArm` owes a person.
  *
- * Where several causes hold, the first of `shape-disagree`,
+ * Where several causes hold, the first of `shape-disagree`, `shape-o`,
  * `shape-juror-absent`, `design`, `in-session` answers.
  *
  * @param plan - the plan's normalized phase and declared review channel.
  * @param shape - the shape reading the arm was decided on.
  * @returns `shape-disagree` where the author letter and the juror letter
- *   disagree under `Shape gates: disagree` or `all`; `shape-juror-absent`
- *   where fleetd wrote the plan and no juror letter reads under the same
- *   levels ({@link jurorAbsentOwed}); `design` for a plan in
+ *   disagree under `Shape gates: disagree` or `all`; `shape-o` where the
+ *   author letter, the juror letter or a slice letter is O under
+ *   `Shape gates: all`; `shape-juror-absent` where fleetd wrote the plan and
+ *   no juror letter reads under `disagree` or `all` ({@link jurorAbsentOwed});
+ *   `design` for a plan in
  *   the Design phase; `in-session` otherwise. Never throws.
  */
 export const personCause = (plan: { phase: string; review: string }, shape: ArmShape): PersonCause => {
   if (shapeDisputed(shape)) return 'shape-disagree';
+  if (shapeOwed(shape)) return 'shape-o';
   if (jurorAbsentOwed(shape)) return 'shape-juror-absent';
   return plan.phase.trim().toLowerCase() === 'design' ? 'design' : 'in-session';
 };
 
 /**
- * The words naming a disputed plan's two letters and where they were read:
- * `author V, juror O on 1a2b3c4`, or `in the checkout` where no commit was named.
+ * The words naming a plan's letters and where they were read:
+ * `author V, juror O on 1a2b3c4`, or `in the checkout` where no commit was
+ * named. A missing letter reads `no author letter` or `no juror letter`, and
+ * each O slice line adds `slice <branch> O`.
  *
  * @param shape - the shape reading of a plan that {@link personCause} answers
- *   `shape-disagree` for.
- * @returns the phrase; `''` for a reading with no disagreement.
+ *   `shape-disagree` or `shape-o` for.
+ * @returns the phrase; `''` for the gates off, and for a reading with neither
+ *   a disagreement of two letters nor an O under `all`.
  */
 export const shapeLetters = (shape: ArmShape): string => {
-  if (shape.gates === 'off' || shape.reading.juror.juror !== 'letter' || !shapeDisputed(shape)) return '';
+  if (shape.gates === 'off') return '';
+  const { author, juror, slices } = shape.reading;
+  const disputed = juror.juror === 'letter' && shapeDisputed(shape);
+  if (!disputed && !shapeOwed(shape)) return '';
   const where = shape.head === undefined || shape.head === '' ? 'in the checkout' : `on ${shape.head.slice(0, 7)}`;
-  return `author ${shape.reading.author}, juror ${shape.reading.juror.letter} ${where}`;
+  const parts = [
+    author === 'NONE' || author === 'UNKNOWN' ? 'no author letter' : `author ${author}`,
+    juror.juror === 'letter' ? `juror ${juror.letter}` : 'no juror letter',
+    ...(shape.gates === 'all' ? slices.filter((s) => s.shape === 'O').map((s) => `slice ${s.branch} O`) : []),
+  ];
+  return `${parts.join(', ')} ${where}`;
 };
 
 /**
@@ -63,13 +77,16 @@ export const jurorAbsentWords = (shape: ArmShape): string => {
  * @param slug - the plan's slug.
  * @param cause - the cause from {@link personCause}.
  * @param shape - the shape reading, which names the letters for
- *   `shape-disagree` and the ticket and head for `shape-juror-absent`.
+ *   `shape-disagree` and `shape-o`, and the ticket and head for
+ *   `shape-juror-absent`.
  * @returns the sentence.
  */
 export const personCauseDetail = (slug: string, cause: PersonCause, shape: ArmShape): string => {
   switch (cause) {
     case 'shape-disagree':
       return `plan '${slug}' reads ${shapeLetters(shape)} — a person approves it. Name the reviewer with --who.`;
+    case 'shape-o':
+      return `plan '${slug}' reads ${shapeLetters(shape)} — a person approves it, and the plan names a domain expert and domain examples. Name the reviewer with --who.`;
     case 'shape-juror-absent':
       return `plan '${slug}' ${jurorAbsentWords(shape)} — a person approves it, or the shape round runs first. Name the reviewer with --who.`;
     case 'design':

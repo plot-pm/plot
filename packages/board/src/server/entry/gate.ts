@@ -1122,7 +1122,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
         httpAction === 'release' || httpAction === 'restart' || httpAction === 'loose-delete'
         || httpAction === 'needs-design' || httpAction === 'supersede' || httpAction === 'story-status'
         || httpAction === 'release-finish' || httpAction === 'release-hold' || httpAction === 'release-hold-lift'
-        || httpAction === 'pr-hold' || httpAction === 'pr-hold-lift' || httpAction === 'route-decide'
+        || httpAction === 'pr-hold' || httpAction === 'pr-hold-lift' || httpAction === 'route-decide' || httpAction === 'ticket-plan-retry'
         || httpAction === 'amend' || httpAction === 'edit-hold' || httpAction === 'edit-hold-lift'
       ) return finalControllerRefusal(httpAction, scriptDir);
     }
@@ -1184,7 +1184,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     const action = controllerInvocation(stripped);
     const refusals = unpinnedMerges(stripped).map((program) => unpinnedMergeRefusal(scriptDir, program));
     if (action === 'loose-delete' || action === 'needs-design' || action === 'supersede' || action === 'story-status' || action === 'release-finish'
-      || action === 'release-hold' || action === 'release-hold-lift' || action === 'pr-hold' || action === 'pr-hold-lift' || action === 'route-decide'
+      || action === 'release-hold' || action === 'release-hold-lift' || action === 'pr-hold' || action === 'pr-hold-lift' || action === 'route-decide' || action === 'ticket-plan-retry'
       || action === 'amend' || action === 'edit-hold' || action === 'edit-hold-lift') {
       refusals.unshift(finalControllerRefusal(action, scriptDir));
     } else if (action !== null) {

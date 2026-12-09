@@ -8,6 +8,7 @@ import {
   type Write,
 } from '../src/workflows/index.js';
 import { planShape } from '../src/rules/plan-shape.js';
+import { planDomain } from '../src/rules/plan-domain.js';
 import type { ShapeReading } from '../src/rules/shape-reading.js';
 import {
   approve as transitionApprove,
@@ -971,3 +972,110 @@ describe('approve — the shape reading', () => {
     expect(decided(out)).toBe(true);
   });
 });
+
+describe('approve — an O plan names its domain expert and examples', () => {
+  const JUROR = 'shape-r2-shape-and-slices.md';
+  const EXPERT = { expert: 'eins78', examples: true };
+  /** A reading with the given letters, slice lines and domain record. */
+  const reading = (
+    author: string,
+    juror: string,
+    domain: { expert: string; examples: boolean } | undefined,
+    slices: ShapeReading['slices'] = [],
+  ): ShapeReading => ({
+    author: author as 'V',
+    juror: { juror: 'letter', letter: juror as 'V', round: 2, file: JUROR },
+    slices,
+    ...(domain === undefined ? {} : { domain }),
+  });
+  const shaped = (gates: 'on' | 'disagree' | 'all', r: ShapeReading, over: Partial<ApproveReadings> = {}) =>
+    ready({ branches: r.slices.length > 0 ? r.slices.map((s) => s.branch) : ['feature/one', 'feature/two'], shape: { gates, reading: r, head: '1a2b3c4d5e' }, ...over });
+  /** A PR reading that refuses on read, so a refusal before the PR proves no PR was read. */
+  const unread = { pr: { number: 42, state: 'NONE' as const, draft: false, branch: 'idea/a-plan' } };
+
+  it('refuses shape-o-expert-unnamed for an O plan under all with a declared who and no expert', () => {
+    const out = approve(shaped('all', reading('O', 'O', { expert: '', examples: true })), on());
+    expect(refused(out) && out.reason).toBe('shape-o-expert-unnamed');
+    expect(refused(out) && out.detail).toContain('author O, juror O on 1a2b3c4');
+    expect(refused(out) && out.detail).toContain('Domain expert:');
+  });
+
+  it('refuses shape-o-expert-unnamed for a reading with no domain record', () => {
+    const out = approve(shaped('all', reading('O', 'O', undefined)), on());
+    expect(refused(out) && out.reason).toBe('shape-o-expert-unnamed');
+  });
+
+  it('refuses shape-o-examples-absent for an O plan with an expert and no examples', () => {
+    const out = approve(shaped('all', reading('O', 'O', { expert: 'eins78', examples: false })), on());
+    expect(refused(out) && out.reason).toBe('shape-o-examples-absent');
+    expect(refused(out) && out.detail).toContain('### Domain examples');
+  });
+
+  it('approves an O plan whose section holds one Scenario: line', () => {
+    const text = '## Design\n\n### Domain examples\n\nScenario: a refund past 30 days\n';
+    const domain = { expert: 'eins78', examples: planDomain(text).examples };
+    expect(decided(approve(shaped('all', reading('O', 'O', domain)), on()))).toBe(true);
+  });
+
+  it('approves an O plan whose section holds one table row', () => {
+    const text = '## Design\n\n### Domain examples\n\n| order | refund |\n';
+    const domain = { expert: 'eins78', examples: planDomain(text).examples };
+    expect(decided(approve(shaped('all', reading('O', 'O', domain)), on()))).toBe(true);
+  });
+
+  it('refuses review-human with the shape-o sentence for an empty who', () => {
+    const out = approve(shaped('all', reading('O', 'O', EXPERT)), on({ who: '' }));
+    expect(refused(out) && out.reason).toBe('review-human');
+    expect(refused(out) && out.detail).toContain('author O, juror O on 1a2b3c4');
+  });
+
+  it.each(['on', 'disagree'] as const)('approves an agreed O plan with no expert under %s on the pr arm', (gates) => {
+    const out = approve(shaped(gates, reading('O', 'O', undefined)), on({ who: '' }));
+    expect(decided(out)).toBe(true);
+  });
+
+  it('takes the shape-disagree arm without the examples check under disagree', () => {
+    const out = approve(shaped('disagree', reading('V', 'O', undefined)), on());
+    expect(decided(out)).toBe(true);
+  });
+
+  it('refuses a V plan with an O slice letter under all and no expert', () => {
+    const slices = [{ branch: 'feature/s1', shape: 'O' as const }, { branch: 'feature/s2' }];
+    const out = approve(shaped('all', reading('V', 'V', undefined, slices)), on());
+    expect(refused(out) && out.reason).toBe('shape-o-expert-unnamed');
+    expect(refused(out) && out.detail).toContain('slice feature/s1 O');
+  });
+
+  it('refuses an H plan with an O slice letter as shape-h', () => {
+    const slices = [{ branch: 'feature/s1', shape: 'O' as const }, { branch: 'feature/s2' }];
+    const out = approve(shaped('all', reading('H', 'H', undefined, slices)), on());
+    expect(refused(out) && out.reason).toBe('shape-h');
+  });
+
+  it('refuses a refused O plan before any PR reading and writes nothing', () => {
+    const out = approve(shaped('all', reading('O', 'O', { expert: '', examples: false }), unread), on());
+    expect(refused(out) && out.reason).toBe('shape-o-expert-unnamed');
+    expect(out).not.toHaveProperty('writes');
+    const out2 = approve(shaped('all', reading('O', 'O', { expert: 'eins78', examples: false }), unread), on());
+    expect(refused(out2) && out2.reason).toBe('shape-o-examples-absent');
+    expect(out2).not.toHaveProperty('writes');
+  });
+
+  it('does not refuse an approved O plan, which keeps its shape', () => {
+    const out = approve(
+      shaped('all', reading('O', 'O', undefined), { phase: 'approved', approvedRecord: '2026-08-29, jwloka, plan-PR #42 merged' }),
+      on(),
+    );
+    expect(decided(out)).toBe(true);
+  });
+
+  it('answers the shape-o sentence from the transition for an empty who', () => {
+    const out = transitionApprove(
+      { slug: 'a-plan', phase: 'draft', review: 'pr', approvedRecord: '', deliveredRecord: '', releasedRecord: '' },
+      { on: '2026-08-30', who: '', channel: '', people: ['jwloka'], shape: { gates: 'all', reading: reading('O', 'O', EXPERT), head: '1a2b3c4d' } },
+    );
+    expect(isTransitionRefusal(out) && out.reason).toBe('review-human');
+    expect(isTransitionRefusal(out) && out.detail).toContain('author O, juror O on 1a2b3c4');
+  });
+});
+

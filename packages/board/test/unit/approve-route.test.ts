@@ -136,6 +136,17 @@ describe('approve on the agent arm — the shape reading', () => {
     assert.equal(fs.readFileSync(path.join(dir, 'docs/plans', PLAN), 'utf8'), before);
   });
 
+  it('answers 409 with both letters for an agreed O plan under all', async () => {
+    const dir = disputedRepo('all');
+    const planPath = path.join(dir, 'docs/plans', PLAN);
+    fs.writeFileSync(planPath, fs.readFileSync(planPath, 'utf8').replace('- **Shape:** V\n', '- **Shape:** O\n'), 'utf8');
+    const before = fs.readFileSync(planPath, 'utf8');
+    const { status, body } = await postBody(dir);
+    assert.equal(status, 409);
+    assert.match(String(body.error), /reads author O, juror O in the checkout — a person approves it/);
+    assert.equal(fs.readFileSync(planPath, 'utf8'), before);
+  });
+
   it('starts the run for the same plan under on, where a disagreement is reported and not held', async () => {
     const dir = disputedRepo('on');
     useFakeClaude(path.dirname(dir), { outcome: 'done', summary: 'approved' });

@@ -585,7 +585,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // catalogue and starts no board.
 // 106 → 107 on 2026-12-08: `no-actor-under-blocks-delivery.browser.test.ts`, for a PR no fleet actor moves under You › Blocks delivery
 // with its verb and consequence at 375 px and no content past its card. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 107;
+// 107 → 108 on 2026-12-09: `delivery-ticket-plan-retry.browser.test.ts`, for a `ticket-plan-missing` row's Retry control under You ›
+// Blocks delivery at 375 px with no content past its card. It serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 108;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1007,7 +1009,8 @@ const EXPECTED_FILES = 107;
 // 782 → 783 on 2026-12-08: the one `it(` in the new `no-actor-under-blocks-delivery.browser.test.ts` (106 → 107 files): at 375 px a PR whose run log names `ci-red-attempts-spent` on its head sits under Blocks delivery with Fix CI and its consequence, and no content passes its card. Added, not moved.
 // 783 → 785 on 2026-12-09: the two `it(` added to `fleet-settings.browser.test.ts`: the auto-admit switch sits beside auto-design and a click writes it, and at 375 px and 1280 px no switch label passes the Fleet card. Added, not moved.
 // 785 → 786 on 2026-12-09: one `it(` added to `no-actor-under-blocks-delivery.browser.test.ts`: at 375 px a `route-next-sprint` row shows Accept disabled with `ticket-not-covering` and Send to fixer enabled, and no content passes its card. Added, not moved.
-const EXPECTED_TESTS = 786;
+// 786 → 788 on 2026-12-09: the two `it(` in the new `delivery-ticket-plan-retry.browser.test.ts` (107 → 108 files): a `ticket-plan-missing` row shows its consequence and Retry disabled with `run-in-flight` at 375 px with no content past its card, and Retry enabled where the controller would retry. Added, not moved.
+const EXPECTED_TESTS = 788;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

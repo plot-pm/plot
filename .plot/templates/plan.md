@@ -19,6 +19,7 @@
 - **Impl:** <!-- own branches | same branch | other repo | none — where does implementation happen? -->
 - **Rounds:** <!-- optional, how many rounds of interrogation this plan has had. Written by /challenge-the-plan, and by hand for an interrogation run without it — the board shows a rounds badge from this field. Absent means nobody has questioned the plan; `0` says it was questioned and nothing came of it, so leave the line out rather than writing zero -->
 - **Shape:** <!-- optional, the feature shape in three parts: the letter (V, A, H, I or O; see the feature-shapes skill), the layer that holds the complexity, and who resolves it (a technology expert, a domain expert or user, or nobody special) — for example `A — data model and its technology; a technology expert`. Only the first word is read as the letter. Absent or left as this comment reads as no shape -->
+- **Domain expert:** <!-- optional, required for an O plan under `Shape gates: all`: the person who knows the domain's rules and confirms the examples under `### Domain examples`. Absent, empty or left as this comment reads as unnamed -->
 <!-- Transition records — written by the workflow commands, not by hand:
 - **Approved:** <date>, <who>, <channel>
 - **Started:** <date>, <who>, <branch>   (one line per started branch)
@@ -57,6 +58,10 @@
 ### Kept behaviour
 
 <!-- The existing behaviour this plan touches and must keep: one list item per behaviour, naming the behaviour and where it lives (file and symbol, or command). Write `None: <reason>` only where the plan touches no existing behaviour, and `Not derived: <reason>` where the author could not derive the list. No parser reads this list and no gate refuses a plan without it; the panel's juror reads it. -->
+
+### Domain examples
+
+<!-- Required for an O plan, or a plan with an O slice letter, under `Shape gates: all`; remove the section otherwise. At least one Gherkin `Scenario:` line or one example table row, each from the domain expert. Only lines in this section count. -->
 
 ### Open Questions
 

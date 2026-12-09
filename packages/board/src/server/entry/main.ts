@@ -10,7 +10,7 @@ import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { stateHomeReadOf } from '@plot-pm/domain';
 import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.js';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync, runLogFile } from '@plot-pm/domain/adapters';
+import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync, runLogFile, ticketPlanRecordStem } from '@plot-pm/domain/adapters';
 import { deliveryMetrics, deliveryMetricsLines, lastIsoWeeks, planTransitionsOf, type PlanTransitions } from '@plot-pm/domain/rules/delivery-metrics';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Refs } from '@plot-pm/domain/ports/refs';
@@ -27,6 +27,7 @@ import { releaseApproveAt } from './release-approve.js';
 import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.js';
 import { routeDecide, routeDecidePortsFor } from './route-decide.js';
+import { ticketPlanRetryAt, ticketPlanRetryPortsFor } from './ticket-plan-retry.js';
 import { editHoldAt, editHoldLiftAt, editHoldPortsFor } from './edit-hold.js';
 import { finishContextFor, mergePortsFor, versionFinishContextFor } from './merge-ports.js';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.js';
@@ -58,6 +59,7 @@ import type { PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs route-decide <pr> <sha> accept|fixer [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs ticket-plan-retry <key> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs edit-hold <branch> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs edit-hold-lift <branch> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
@@ -114,6 +116,12 @@ import type { PortResult } from '@plot-pm/domain';
  * `fixer` starts the fixer on the head. It prints one JSON line and exits 0 on
  * a write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
  * before any read.
+ *
+ * **`ticket-plan-retry` marks one ticket's plan-run start record** under
+ * `.plot/state/ticket-plans/` with a person's `retry`, through
+ * {@link ticketPlanRetryAt}, so fleetd's next ticket-plan pass starts the run
+ * once more. It prints one JSON line and exits 0 on a write, 1 on a refusal and
+ * 2 on a usage error. `PLOT_UNATTENDED=1` refuses before any read.
  *
  * **`edit-hold` and `edit-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write
  * a person's hold of one branch for a hand edit under `.plot/state/edit-hold/`,
@@ -564,6 +572,20 @@ export const run = async (
     if (result.ok) {
       await appendHoldLine(opts.repoRoot, 'route-decide', { act: 'route-decide', detail: `#${result.pr} ${result.decision}`, pr: String(result.pr), head: result.head });
     }
+    return result.ok ? 0 : 1;
+  }
+
+  if (argv[0] === 'ticket-plan-retry') {
+    const [, key] = argv;
+    const flags = prHoldFlags(argv.slice(2), ['--who']);
+    if (!key || ticketPlanRecordStem(key) === null || flags === null) {
+      process.stderr.write('usage: plot-ask.mjs ticket-plan-retry <key> [--who <name>]\n');
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const ports = ticketPlanRetryPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
+    const result = await ticketPlanRetryAt(ports, key);
+    write(`${JSON.stringify(result)}\n`);
     return result.ok ? 0 : 1;
   }
 

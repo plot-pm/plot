@@ -853,13 +853,13 @@ describe('shapeReadingFrom', () => {
     const load = await shapeReadingFrom({ refs: refs() }, HEAD, PLAN);
     expect(load).toEqual({
       read: 'read',
-      reading: { author: 'V', juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' }, slices: [] },
+      reading: { author: 'V', juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' }, slices: [], domain: { expert: '', examples: false } },
     });
   });
 
   it('reads no juror letter from origin/main, where the juror file is absent', async () => {
     const load = await shapeReadingFrom({ refs: refs() }, MAIN, PLAN);
-    expect(load).toEqual({ read: 'read', reading: { author: 'V', juror: { juror: 'absent' }, slices: [] } });
+    expect(load).toEqual({ read: 'read', reading: { author: 'V', juror: { juror: 'absent' }, slices: [], domain: { expert: '', examples: false } } });
   });
 
   it('answers a failed panel listing as unaskable, never as no juror file', async () => {
@@ -911,6 +911,58 @@ describe('approve perform — the shape reading', () => {
     expect(String((err as Error).message)).toContain(`author V, juror O on ${HEAD.slice(0, 7)}`);
     expect(String((err as Error).message)).not.toContain('Design phase');
     expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  /** `shapeCtx`, with the plan and the juror file both reading `Shape: O`. */
+  const agreedO = (gates: string, calls: string[][], text = planText.replace('- **Shape:** V', '- **Shape:** O')): Context => {
+    const ctx = shapeCtx(gates, calls);
+    ctx.refs = refsFixture({
+      shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
+      changedFiles: { [HEAD]: [REAL_FILE] },
+      trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+      files: { [`${HEAD}:${REAL_FILE}`]: text, [`${HEAD}:${JUROR}`]: 'Shape: O\n' },
+    });
+    return ctx;
+  };
+
+  it('refuses an agreed O plan under all unattended, naming both letters, and merges nothing', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    const calls: string[][] = [];
+    const err = await perform(agreedO('all', calls), { dryRun: false, spike: false, who: '', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String((err as Error).message)).toContain(`author O, juror O on ${HEAD.slice(0, 7)}`);
+    expect(String((err as Error).message)).not.toContain('Design phase');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  it('refuses an agreed O plan under all with no domain expert, with the closing sentence, and merges nothing', async () => {
+    const calls: string[][] = [];
+    const err = await perform(agreedO('all', calls), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    const message = String((err as Error).message);
+    expect(message).toContain('Domain expert:');
+    expect(message).toContain('\n  The plan was not approved, nothing was merged and its phase is unchanged.');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  it('refuses an O plan naming its expert and no examples as shape-o-examples-absent, and merges nothing', async () => {
+    const calls: string[][] = [];
+    const text = planText.replace('- **Shape:** V', '- **Shape:** O\n- **Domain expert:** eins78');
+    const err = await perform(agreedO('all', calls, text), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String((err as Error).message)).toContain('### Domain examples');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  it('takes the PR arm for an agreed O plan under disagree, and reaches the merge', async () => {
+    const calls: string[][] = [];
+    await expect(
+      perform(agreedO('disagree', calls), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {}),
+    ).rejects.toThrow(Refused);
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(true);
   });
 
   it('takes the PR arm for the same plan with the gates off, and reaches the merge', async () => {

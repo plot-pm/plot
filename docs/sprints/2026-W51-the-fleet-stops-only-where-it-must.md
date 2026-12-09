@@ -37,6 +37,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-release-hold-lift-names-the-head-it-ends] A release-hold lift names the head it ends (#4020) <!-- pr: #4039, branch: bug/a-release-hold-lift-names-the-head-it-ends -->
 - [x] [a-merge-into-the-base-re-asks-open-mergeability] A merge into the base re-asks open mergeability (#4033) <!-- pr: #4039, branch: bug/a-conflicting-merge-refuses-by-name -->
 - [ ] [a-plan-only-pr-skips-the-code-suites] A plan-only PR skips the code suites (#4048) <!-- pr: #4049, branch: bug/a-plan-only-pr-skips-the-code-suites -->
+- [ ] [the-slices-bar-stays-in-its-column] The slices bar stays in its column (#4081) <!-- pr: #4082, branch: bug/the-slices-bar-stays-in-its-column -->
 
 <!-- add items here -->
 
@@ -82,5 +83,6 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - 2026-12-08: Added [the-shape-gates-hold-approval] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
 - 2026-12-08: Added [a-cycle-plan-is-questioned-before-it-joins] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
 - 2026-12-08: Added [a-plan-only-pr-skips-the-code-suites] to Should — plan PRs re-run the corpus on every push (#4048); approved by jwloka 2026-12-08
+- 2026-12-09: Added [the-slices-bar-stays-in-its-column] to Should — Ralph's run: the slices bar overflows its column at desktop width (#4081); approved by jwloka 2026-12-09
 
 <!-- Session log, decisions, links -->

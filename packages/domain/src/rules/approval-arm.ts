@@ -33,6 +33,7 @@ export const shapeDisputed = (shape: ArmShape): boolean =>
   (shape.gates === 'disagree' || shape.gates === 'all') && shapeAgreement(shape.reading) === 'disagree';
 
 /**
+/**
  * Whether the shape reading owes the plan a person because fleetd wrote it and
  * no juror has read it: under `Shape gates: disagree` or `all`, a start record
  * names the plan's ticket (`yes`) or cannot be read (`unread`), and the newest
@@ -56,6 +57,22 @@ export const jurorAbsentOwed = (shape: ArmShape): boolean => {
 };
 
 /**
+ * Whether the shape reading owes the plan a person for an O: under
+ * `Shape gates: all`, the author letter is O, the juror letter is O, or a slice
+ * line carries the letter O.
+ *
+ * @param shape - the shape reading.
+ * @returns true for an O letter or an O slice letter under `all`, also where
+ *   the two letters agree; false for every other level and every reading with
+ *   no O.
+ */
+export const shapeOwed = (shape: ArmShape): boolean =>
+  shape.gates === 'all' &&
+  (shape.reading.author === 'O' ||
+    (shape.reading.juror.juror === 'letter' && shape.reading.juror.letter === 'O') ||
+    shape.reading.slices.some((s) => s.shape === 'O'));
+
+/**
  * The arm an approval takes.
  *
  * Keyed on the phase, the review channel and the shape reading, never on a
@@ -65,10 +82,12 @@ export const jurorAbsentOwed = (shape: ArmShape): boolean => {
  * - `ballot`: `Review: ballot`, in every phase and every shape. The tally is
  *   the act of named people, and `approve` refuses it.
  * - `person`: a `design` plan on any other channel (`pr`, `in-session`, `NONE`
- *   or an empty field), an `in-session` plan in any phase, and a plan whose
+ *   or an empty field), an `in-session` plan in any phase, a plan whose
  *   author letter and juror letter disagree under `Shape gates: disagree` or
- *   `all`, or that fleetd wrote and no juror letter reads under the same
- *   levels ({@link jurorAbsentOwed}). `--who` must name a handle in `People`.
+ *   `all`, under `all` a plan whose author letter, juror letter or any
+ *   slice letter is O ({@link shapeOwed}), and a plan that fleetd wrote and
+ *   no juror letter reads under `disagree` or `all` ({@link jurorAbsentOwed}).
+ *   `--who` must name a handle in `People`.
  * - `pr`: every other plan. The plan PR's merge is the approval.
  *
  * @param plan - the plan's normalized phase and declared review channel.
@@ -79,7 +98,7 @@ export const approvalArm = (plan: { phase: string; review: string }, shape: ArmS
   const review = plan.review.trim().toLowerCase();
   if (review === 'ballot') return 'ballot';
   if (review === 'in-session') return 'person';
-  if (shapeDisputed(shape) || jurorAbsentOwed(shape)) return 'person';
+  if (shapeDisputed(shape) || shapeOwed(shape) || jurorAbsentOwed(shape)) return 'person';
   if (plan.phase.trim().toLowerCase() !== 'design') return 'pr';
   return review === 'pr' || review === 'none' || review === '' ? 'person' : 'pr';
 };

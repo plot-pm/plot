@@ -633,6 +633,8 @@ const refusalText = (reason: ApproveRefusal, detail: string, c: RefusalContext):
     case 'shape-slice-letter-on-i':
     case 'shape-slice-letter-invalid':
     case 'shape-slice-exception-not-first':
+    case 'shape-o-expert-unnamed':
+    case 'shape-o-examples-absent':
       return `${detail}\n  The plan was not approved, nothing was merged and its phase is unchanged.`;
     case 'review-human':
       return review === 'ballot'
@@ -1349,7 +1351,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     throw new Refused(
       args.spike
         ? `a person approves the spike of '${slug}' on every review channel.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug} --spike --who <handle>`
-        : cause === 'shape-disagree'
+        : cause === 'shape-disagree' || cause === 'shape-o'
         ? `plan '${slug}' reads ${shapeLetters(shape)} — a person approves it.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug} --who <handle>`
         : cause === 'shape-juror-absent'
         ? `plan '${slug}' ${jurorAbsentWords(shape)} — a person approves it, or the shape round runs first.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug} --who <handle>`
