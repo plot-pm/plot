@@ -76,7 +76,7 @@ describe('shapeReadingAt', () => {
   });
 
   it('reads the author letter from the plan, and a plan with no panel directory reads juror absent', () => {
-    expect(shapeReadingAt(plan('I'), [])).toEqual({ author: 'I', juror: { juror: 'absent' }, slices: [] });
+    expect(shapeReadingAt(plan('I'), [])).toEqual({ author: 'I', domain: { expert: '', examples: false }, juror: { juror: 'absent' }, slices: [] });
   });
 
   it('carries every branch line with its slice letter, in file order, beside every juror reading', () => {

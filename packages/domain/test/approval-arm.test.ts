@@ -79,3 +79,44 @@ describe('approvalArm — the shape reading', () => {
     expect(approvalArm({ phase: 'draft', review: 'ballot' }, at('disagree', 'V', 'O'))).toBe('ballot');
   });
 });
+
+describe('approvalArm — an O plan', () => {
+  const draft = { phase: 'draft', review: 'pr' };
+  /** A V plan, both letters agreeing, whose first slice line carries O. */
+  const oSlice = (gates: 'on' | 'disagree' | 'all'): ArmShape => ({
+    gates,
+    reading: { ...reading('V', 'V'), slices: [{ branch: 'feature/s1', shape: 'O' }, { branch: 'feature/s2' }] },
+  });
+
+  it('answers person for a draft pr plan agreeing on O under all', () => {
+    expect(approvalArm(draft, at('all', 'O', 'O'))).toBe('person');
+  });
+
+  it.each(['on', 'disagree'] as const)('answers pr for the same agreed O plan under %s', (gates) => {
+    expect(approvalArm(draft, at(gates, 'O', 'O'))).toBe('pr');
+  });
+
+  it('answers person for a V plan with an O slice letter under all', () => {
+    expect(approvalArm(draft, oSlice('all'))).toBe('person');
+  });
+
+  it('answers pr for the same O slice letter under disagree', () => {
+    expect(approvalArm(draft, oSlice('disagree'))).toBe('pr');
+  });
+
+  it.each([
+    ['author-only', 'O', undefined],
+    ['juror-only', undefined, 'O'],
+    ['juror-only on an unknown author', 'UNKNOWN', 'O'],
+  ])('answers person for an %s O reading under all', (_, author, juror) => {
+    expect(approvalArm(draft, at('all', author, juror))).toBe('person');
+  });
+
+  it('answers pr for an unread plan under all', () => {
+    expect(approvalArm(draft, at('all', undefined, undefined))).toBe('pr');
+  });
+
+  it('answers pr for an agreed V plan under all', () => {
+    expect(approvalArm(draft, at('all', 'V', 'V'))).toBe('pr');
+  });
+});

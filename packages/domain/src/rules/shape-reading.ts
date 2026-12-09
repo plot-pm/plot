@@ -6,6 +6,7 @@
  */
 import { planShape, type ShapeLetter, type ShapeRead, type SliceShape } from './plan-shape.js';
 import { readJuror } from './panel.js';
+import { planDomain, type PlanDomain } from './plan-domain.js';
 import { newestShapeRound, SHAPE_COMMITMENT, type PanelFile } from './shape-tally.js';
 
 /** The juror letter of a plan's newest shape round. */
@@ -23,6 +24,11 @@ export interface ShapeReading {
   readonly juror: JurorReading;
   /** Every branch line under `## Slices` or `## Branches`, in file order, from {@link planShape}. */
   readonly slices: readonly SliceShape[];
+  /**
+   * The plan's domain expert and domain examples from {@link planDomain}.
+   * Absent reads as no expert and no examples.
+   */
+  readonly domain?: PlanDomain;
 }
 
 /** Whether the two letters agree, or which of them exists. */
@@ -44,7 +50,7 @@ const lensOf = (name: string): string => name.replace(/^shape-r\d+-/, '').replac
  * @param panelFiles - the names and texts of the files directly in the plan's
  *   panel directory; `[]` where the directory is absent or empty.
  * @returns the author letter, the plan's branch lines with their slice
- *   letters, and the juror letter: `letter`; `absent` where
+ *   letters, the domain record, and the juror letter: `letter`; `absent` where
  *   the newest round holds no juror file or no round exists; `ambiguous` with
  *   every file name where the newest round holds two or more juror files;
  *   `unreadable` with the file name and the gate's reason where the file
@@ -52,17 +58,18 @@ const lensOf = (name: string): string => name.replace(/^shape-r\d+-/, '').replac
  */
 export const shapeReadingAt = (planText: string, panelFiles: readonly PanelFile[]): ShapeReading => {
   const { shape: author, slices } = planShape(planText);
+  const domain = planDomain(planText);
   const round = newestShapeRound(panelFiles);
-  if (round === undefined) return { author, juror: { juror: 'absent' }, slices };
+  if (round === undefined) return { author, juror: { juror: 'absent' }, slices, domain };
   const [only, ...rest] = round.jurors;
-  if (only === undefined) return { author, juror: { juror: 'absent', round: round.round }, slices };
+  if (only === undefined) return { author, juror: { juror: 'absent', round: round.round }, slices, domain };
   if (rest.length > 0) {
-    return { author, juror: { juror: 'ambiguous', round: round.round, files: round.jurors.map((f) => f.name) }, slices };
+    return { author, juror: { juror: 'ambiguous', round: round.round, files: round.jurors.map((f) => f.name) }, slices, domain };
   }
   const read = readJuror(lensOf(only.name), only.text, SHAPE_COMMITMENT);
   return read.read === 'committed'
-    ? { author, juror: { juror: 'letter', letter: read.position as ShapeLetter, round: round.round, file: only.name }, slices }
-    : { author, juror: { juror: 'unreadable', round: round.round, file: only.name, why: read.why }, slices };
+    ? { author, juror: { juror: 'letter', letter: read.position as ShapeLetter, round: round.round, file: only.name }, slices, domain }
+    : { author, juror: { juror: 'unreadable', round: round.round, file: only.name, why: read.why }, slices, domain };
 };
 
 /**

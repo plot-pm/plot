@@ -343,8 +343,8 @@ export async function handleApprove(
   // `claude -p /plot-approve` UNATTENDED, and `/plot-approve` refuses the
   // `person` arm of `approvalArm` under `PLOT_UNATTENDED=1` by its own rule
   // (nobody is in the room): an `in-session` plan in any phase, a Design
-  // plan on any channel but a ballot, and a plan whose shape letters disagree
-  // under `Shape gates: disagree` or `all`. A plan whose phase reads `NONE` or empty
+  // plan on any channel but a ballot, a plan whose shape letters disagree
+  // under `Shape gates: disagree` or `all`, and under `all` a plan reading O. A plan whose phase reads `NONE` or empty
   // is refused for `state-unreadable` by the workflow before anything else.
   // Spawning that agent would start a process that can only refuse, so this is
   // read and refused here instead — spawning nothing, recording no receipt.
@@ -362,7 +362,7 @@ export async function handleApprove(
     if (facts !== null && approvalArm(facts, facts.shape) === 'person') {
       const cause = personCause(facts, facts.shape);
       json(409, {
-        error: cause === 'shape-disagree'
+        error: cause === 'shape-disagree' || cause === 'shape-o'
           ? `plan '${slug}' reads ${shapeLetters(facts.shape)} — a person approves it. The configured Approve command would run /plot-approve unattended, which refuses it (nobody is in the room to approve it). Approve it from a session with /plot-approve ${slug} --who <handle>, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`
           : cause === 'in-session'
           ? `plan '${slug}' declares 'Review: in-session' — the configured Approve command would run /plot-approve unattended, which refuses this channel by its own rule (nobody is in the room to approve it). Approve it from a session, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`

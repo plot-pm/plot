@@ -15,6 +15,12 @@ const letters = (author: string, juror: string): ArmShape => ({
   head: '1a2b3c4d5e6f7a8b',
 });
 
+/** The same reading under `all`. */
+const all = (author: string, juror: string): ArmShape => {
+  const shape = letters(author, juror);
+  return shape.gates === 'off' ? shape : { ...shape, gates: 'all' };
+};
+
 describe('personCause', () => {
   it('answers shape-disagree for a disputed Design plan', () => {
     expect(personCause({ phase: 'design', review: 'pr' }, letters('V', 'O'))).toBe('shape-disagree');
@@ -33,7 +39,36 @@ describe('personCause', () => {
   });
 });
 
+describe('personCause — an O plan', () => {
+
+  it('answers shape-o for an agreed O draft plan under all', () => {
+    expect(personCause({ phase: 'draft', review: 'pr' }, all('O', 'O'))).toBe('shape-o');
+  });
+
+  it('answers shape-o before design for an agreed O Design plan', () => {
+    expect(personCause({ phase: 'design', review: 'pr' }, all('O', 'O'))).toBe('shape-o');
+  });
+
+  it('answers shape-o before in-session', () => {
+    expect(personCause({ phase: 'draft', review: 'in-session' }, all('O', 'O'))).toBe('shape-o');
+  });
+
+  it('answers shape-disagree for a disputed plan that also reads O', () => {
+    expect(personCause({ phase: 'draft', review: 'pr' }, all('V', 'O'))).toBe('shape-disagree');
+  });
+
+  it('answers in-session for an agreed O in-session plan under disagree', () => {
+    expect(personCause({ phase: 'draft', review: 'in-session' }, letters('O', 'O'))).toBe('in-session');
+  });
+});
+
 describe('personCauseDetail', () => {
+  it('names both letters and the head for shape-o', () => {
+    expect(personCauseDetail('x', 'shape-o', all('O', 'O'))).toBe(
+      "plan 'x' reads author O, juror O on 1a2b3c4 — a person approves it, and the plan names a domain expert and domain examples. Name the reviewer with --who.",
+    );
+  });
+
   it('names both letters and the short head for shape-disagree', () => {
     expect(personCauseDetail('x', 'shape-disagree', letters('V', 'O'))).toBe(
       "plan 'x' reads author V, juror O on 1a2b3c4 — a person approves it. Name the reviewer with --who.",
@@ -78,5 +113,33 @@ describe('shapeLetters', () => {
 
   it.each([undefined, ''])('says in the checkout for a reading with head %j', (head) => {
     expect(shapeLetters({ gates: 'all', reading, ...(head === undefined ? {} : { head }) })).toBe('author V, juror O in the checkout');
+  });
+
+  it('names an agreed O reading under all', () => {
+    expect(shapeLetters(all('O', 'O'))).toBe('author O, juror O on 1a2b3c4');
+  });
+
+  it('names an O slice letter on an agreed V plan under all', () => {
+    expect(
+      shapeLetters({
+        gates: 'all',
+        reading: { ...reading, juror: { ...reading.juror, letter: 'V' } as ShapeReading['juror'], slices: [{ branch: 'feature/s1', shape: 'O' }, { branch: 'feature/s2' }] },
+        head: '1a2b3c4d',
+      }),
+    ).toBe('author V, juror V, slice feature/s1 O on 1a2b3c4');
+  });
+
+  it('names a juror-absent O plan under all', () => {
+    expect(shapeLetters({ gates: 'all', reading: { author: 'O', juror: { juror: 'absent' }, slices: [] } })).toBe(
+      'author O, no juror letter in the checkout',
+    );
+  });
+
+  it('names a juror-only O plan under all', () => {
+    expect(shapeLetters(all('NONE', 'O'))).toBe('no author letter, juror O on 1a2b3c4');
+  });
+
+  it('answers nothing for an agreed O plan under disagree', () => {
+    expect(shapeLetters(letters('O', 'O'))).toBe('');
   });
 });
