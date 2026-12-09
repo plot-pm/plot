@@ -16,6 +16,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4041 merged
 - **Started:** 2026-12-08, Jan Wloka, `feature/a-plan-names-its-shape-skill`
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-field`
+- **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-builds`
 
 ## Changelog
 
