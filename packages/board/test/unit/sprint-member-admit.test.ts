@@ -3,7 +3,7 @@
 // worktree, pushed to the default branch, and leaves the checkout untouched.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-s
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { admitAt, run, type AdmitContext } from '../../src/server/entry/sprint-member.js';
-import type { PushLock } from '../../src/server/entry/ladder.js';
+import { gitBlobOid, type PushLock } from '../../src/server/entry/ladder.js';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const SPRINT = 'docs/sprints/2026-W50-cycle.md';
@@ -224,6 +224,45 @@ describe('plot-sprint-member admit', () => {
     expect(checkoutOf(repo)).toBe(checkout);
   }, 60_000);
 
+  const receiptFile = (repo: string): string =>
+    path.join(repo, '.plot/state/state-receipts', gitBlobOid(`${SPRINT}#admitted fix-finding`));
+  const receiptsLeft = (repo: string): string[] => {
+    const dir = path.join(repo, '.plot/state/state-receipts');
+    return existsSync(dir) ? readdirSync(dir) : [];
+  };
+
+  it('a landed admit holds its receipt during the commit and leaves none behind', async () => {
+    const { repo } = setup();
+    let during = '';
+    const lock: PushLock = {
+      take: async () => {
+        during = existsSync(receiptFile(repo)) ? readFileSync(receiptFile(repo), 'utf8') : '';
+        return 'held';
+      },
+      release: async () => {},
+    };
+    const answer = await admitAt(contextOf(repo, lock), { verb: 'admit', sprint: 'cycle', slug: 'fix-finding', pr: 12 }, () => {}, { PLOT_UNATTENDED: '1' });
+    expect(answer.outcome).toBe('admitted');
+    expect(during).toBe(`${SPRINT}#admitted fix-finding\tadmitted fix-finding\n`);
+    expect(receiptsLeft(repo)).toEqual([]);
+  }, 60_000);
+
+  it('an admit refused after it wrote its receipt leaves none behind', async () => {
+    const { repo } = setup();
+    let during = false;
+    const lock: PushLock = {
+      take: async () => {
+        during = existsSync(receiptFile(repo));
+        return 'locked';
+      },
+      release: async () => {},
+    };
+    const answer = await admitAt(contextOf(repo, lock), { verb: 'admit', sprint: 'cycle', slug: 'fix-finding', pr: 12 }, () => {}, { PLOT_UNATTENDED: '1' });
+    expect(answer).toMatchObject({ outcome: 'refused', reason: 'push-locked' });
+    expect(during).toBe(true);
+    expect(receiptsLeft(repo)).toEqual([]);
+  }, 60_000);
+
   it('a competing Should line pushed during the first push refuses already-member and leaves one line', async () => {
     const { repo, origin } = setup();
     let first = true;
@@ -247,6 +286,7 @@ describe('plot-sprint-member admit', () => {
     const sprint = git(origin, 'show', `main:${SPRINT}`);
     expect(sprint.match(/\[fix-finding\]/g)).toHaveLength(1);
     expect(sprint).toMatch(/### Should Have\n\n- \[ \] \[fix-finding\] Fix the finding\n/);
+    expect(receiptsLeft(repo)).toEqual([]);
   }, 60_000);
 
   it('a lock that stays locked refuses push-locked, pushes nothing, and holds nothing', async () => {
