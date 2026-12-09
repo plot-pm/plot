@@ -1,5 +1,5 @@
-// `plot-ask.mjs merge` appends one `merge` run-log line after a merge that
-// landed, read back through the file adapter so a line the decoder drops fails.
+// `plot-ask.mjs merge` appends one `merge` run-log line and one `person` line
+// after a merge that landed, read back through the file adapter so a line the decoder drops fails.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 
 import type { MergeResult } from '../../src/server/entry/merge.js';
 import { removeTree } from '../rm-tree.mjs';
@@ -56,15 +57,17 @@ afterEach(() => {
 });
 
 describe('plot-ask merge writes a run-log line for a merge by hand', () => {
-  it('a landed merge appends one merge line that reads back through runLogFile', async () => {
+  it('a landed merge appends its merge line and a person line beside it, both read back through runLogFile', async () => {
     answer = LANDED;
     const out = vi.fn();
     expect(await run(['merge', '41', SHA], '/nonexistent', out)).toBe(0);
     expect(out).toHaveBeenCalledWith(`${JSON.stringify(LANDED)}\n`);
     const lines = await readBack(home);
-    expect(lines).toHaveLength(1);
+    expect(lines).toHaveLength(2);
     expect(lines[0]).toMatchObject({ plan: '', branch: 'feature/x', pr: '41', head: SHA, step: 'merge', outcome: 'merged by hand' });
     expect(Number.isNaN(Date.parse(lines[0]!.at))).toBe(false);
+    expect(lines[1]).toMatchObject({ plan: '', branch: 'feature/x', pr: '41', head: SHA, step: 'person', outcome: 'merge: #41' });
+    expect(personOutcome(lines[1]!.outcome)).toEqual({ kind: 'person', act: 'merge', detail: '#41' });
   });
 
   it('a refused merge appends nothing', async () => {

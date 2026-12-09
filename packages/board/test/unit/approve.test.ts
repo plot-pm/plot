@@ -1,4 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import { planStoreFixture, planRecord } from '@plot-pm/domain/adapters/plan-store/plan-store-fixture';
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
@@ -751,5 +757,78 @@ describe('approve perform — a plan the default branch holds, found by its addi
     expect(error).toBe('');
     expect(asked.commit).toEqual([SECOND]);
     expect(asked.merged).toBe(0);
+  });
+});
+
+describe('approve perform — a person line for the approval that landed', () => {
+  const ABS_PLAN = '/repo/docs/plans/active/a-plan.md';
+  const PLAN_TEXT = '# P\n\n## Status\n\n- **State:** Approved\n- **Approved:** 2026-10-01 by jw\n';
+  const homes: string[] = [];
+  // The suite may run under an unattended agent; a person approves here.
+  beforeEach(() => {
+    vi.stubEnv('PLOT_UNATTENDED', '');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    for (const dir of homes.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const logHome = (): string => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-approve-person-'));
+    homes.push(dir);
+    return dir;
+  };
+  const readBack = async (home: string): Promise<readonly RunLogLine[]> => {
+    const read = await runLogFile({ home }).read();
+    if (!read.ok) throw new Error('run log unread');
+    return read.value;
+  };
+
+  /** The `Impl: same branch` path: the approval records in `/repo` and lands with `push=local`. */
+  const landedCtx = (runLog: RunLog): Context => ({
+    repoRoot: '/repo',
+    scriptDir: '/repo/skills/plot/scripts',
+    host: hostFixture({
+      prs: [{
+        number: 42, repo: '', head: `feature/${SLUG}`, state: 'OPEN', mergedAt: null, mergeCommit: '',
+        draft: false, mergeable: 'mergeable', review: 'none', checks: 'passing', failingChecks: [],
+        url: '', author: '', headSha: HEAD,
+      }],
+      commitStatuses: [],
+    }),
+    planStore: planStoreFixture({
+      files: { [FILE]: PLAN_TEXT, [ABS_PLAN]: PLAN_TEXT },
+      plans: [FILE, ABS_PLAN].map((file) => planRecord({
+        file, phase: 'approved', review: 'pr', impl: 'same-branch', branches: [`feature/${SLUG}`], sprint: '',
+        approvedRaw: '2026-10-01 by jw',
+      })),
+    }),
+    refs: refsFixture({ shas: { [`${HEAD}^{commit}`]: HEAD }, changedFiles: { [HEAD]: [FILE] } }),
+    scripts: scriptsStub([]),
+    trees: sameBranchTreesStub([]),
+    runLog,
+  });
+
+  it('a landed approve appends one person line naming the plan', async () => {
+    const home = logHome();
+    const code = await perform(landedCtx(runLogFile({ home })), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {});
+    expect(code).toBe(0);
+    const lines = await readBack(home);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ plan: SLUG, branch: '', pr: '42', head: HEAD, step: 'person', outcome: `approve: ${SLUG}` });
+    expect(personOutcome(lines[0]!.outcome)).toEqual({ kind: 'person', act: 'approve', detail: SLUG });
+  });
+
+  it('a refused approve appends none', async () => {
+    const home = logHome();
+    const ctx = { ...ctxFor([], []), runLog: runLogFile({ home }) };
+    await expect(perform(ctx, { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {})).rejects.toThrow(Refused);
+    expect(await readBack(home)).toEqual([]);
+  });
+
+  it('an unattended caller appends none', async () => {
+    const home = logHome();
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    await perform(landedCtx(runLogFile({ home })), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {});
+    expect(await readBack(home)).toEqual([]);
   });
 });
