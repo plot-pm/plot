@@ -54,6 +54,10 @@
      implications — call them out here. Design decisions must pass the
      MANIFESTO.md 9-question checklist. -->
 
+### Kept behaviour
+
+<!-- The existing behaviour this plan touches and must keep: one list item per behaviour, naming the behaviour and where it lives (file and symbol, or command). Write `None: <reason>` only where the plan touches no existing behaviour, and `Not derived: <reason>` where the author could not derive the list. No parser reads this list and no gate refuses a plan without it; the panel's juror reads it. -->
+
 ### Open Questions
 
 <!-- A point that another place refers to gets a name with a short prefix for its kind (decision-, question-, risk-, bug-, task-), not a number. The name follows the marker, is unique within this plan, and stays fixed once another place cites it. -->

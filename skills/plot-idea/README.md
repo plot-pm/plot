@@ -47,6 +47,14 @@ grep.
 
 Contract tests: `test/reconcile/deliverable-search.test.mjs`.
 
+## Shape and kept behaviour
+
+Step 4 asks two questions beside the ceremony questions: the plan's shape (the letter `V`, `A`, `H`, `I` or `O`, the layer that holds the complexity, and who resolves it) and the existing behaviour the plan touches and must keep. Step 6 writes the answers on the `- **Shape:**` Status line and in a `### Kept behaviour` list under `## Design`, and then runs `plot-plan-checks.mjs duplicate-builds` over the new plan as a report. A light plan (Type `docs`, or one slice with `Impl: same branch`) gets no shape question and still writes its kept list.
+
+The `Idea command` writes the factory's plans under `PLOT_UNATTENDED=1`, so the unattended agent answers both questions itself. Where no letter fits it writes no `Shape:` line; where it cannot locate the code it writes `Not derived: <reason>`, and it never writes `None:` for a list it did not derive. Of 296 factory PRs, 25 needed fix commits after the first review, and 11 of those 25 broke behaviour that existed before; no plan named that behaviour. Nothing reads the letter or the list mechanically: the panel's juror reads them.
+
+Plan: [`a-plan-names-its-shape-and-what-it-keeps`](../../docs/plans/2026-12-08-a-plan-names-its-shape-and-what-it-keeps.md). Contract tests: `test/reconcile/plot-idea-shape.test.mjs`.
+
 ## Known Gaps
 
 - Input parsing is heuristic-based (slug extraction, title splitting) — unusual formats may need manual correction.
