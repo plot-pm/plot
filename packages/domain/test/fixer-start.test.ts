@@ -230,6 +230,7 @@ describe('parseFixerReroute', () => {
   it('reads a route and a trimmed reason, and keeps further colons in the reason', () => {
     expect(parseFixerReroute('ticket: changes the merge arm\n')).toEqual({ route: 'ticket', reason: 'changes the merge arm' });
     expect(parseFixerReroute(' next-sprint :a: b')).toEqual({ route: 'next-sprint', reason: 'a: b' });
+    expect(parseFixerReroute('ticket: two\n  lines\n')).toEqual({ route: 'ticket', reason: 'two lines' });
   });
 
   it('reads an unknown route, an empty reason and a text with no colon as unreadable', () => {

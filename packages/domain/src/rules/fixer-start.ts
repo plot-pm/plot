@@ -200,8 +200,9 @@ export const endedFixerAttempts = (
 /**
  * Reads the text of a {@link FIXER_REROUTE_FILENAME} file.
  *
- * The text is a route, a colon and a reason. The route and the reason are
- * trimmed; the reason may hold further colons and line breaks.
+ * The text is a route, a colon and a reason. The route is trimmed. The reason
+ * may hold further colons; each run of whitespace in it, a line break
+ * included, reads as one space, so the reason fits one run-log line.
  *
  * @param text - the file's content.
  * @returns the reroute; `unreadable` where the text holds no colon, the route
@@ -210,6 +211,6 @@ export const endedFixerAttempts = (
 export const parseFixerReroute = (text: string): FixerReroute | 'unreadable' => {
   const colon = text.indexOf(':');
   if (colon < 0) return 'unreadable';
-  const parsed = FixerRerouteSchema.safeParse({ route: text.slice(0, colon).trim(), reason: text.slice(colon + 1).trim() });
+  const parsed = FixerRerouteSchema.safeParse({ route: text.slice(0, colon).trim(), reason: text.slice(colon + 1).replace(/\s+/g, ' ').trim() });
   return parsed.success ? parsed.data : 'unreadable';
 };
