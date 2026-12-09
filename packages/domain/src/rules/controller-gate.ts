@@ -10,7 +10,7 @@ import { blankSpans, readShell, type ShellCommand, type ShellWord } from './shel
 import type { PrPersonHold } from './pr-hold-person.js';
 
 /** The actions a controller owns. */
-export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'amend' | 'edit-hold' | 'edit-hold-lift';
+export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /**
  * Blanks the body of every single-quoted heredoc (`<<'EOF'` or `<<-'EOF'`),
@@ -205,7 +205,7 @@ export const withoutMessageSinks = (command: string): string => {
 };
 
 /** The board routes `mayRunController` watches for, so a bare `curl .../api/restart` is not filtered out before `controllerInvocation` can read its method. */
-const API_ROUTES = ['/api/release', '/api/release-approve', '/api/release-finish', '/api/restart', '/api/loose-delete', '/api/needs-design', '/api/supersede', '/api/story-status', '/api/release-hold', '/api/release-hold-lift', '/api/pr-hold', '/api/pr-hold-lift', '/api/amend', '/api/edit-hold', '/api/edit-hold-lift'];
+const API_ROUTES = ['/api/release', '/api/release-approve', '/api/release-finish', '/api/restart', '/api/loose-delete', '/api/needs-design', '/api/supersede', '/api/story-status', '/api/release-hold', '/api/release-hold-lift', '/api/pr-hold', '/api/pr-hold-lift', '/api/route-decide', '/api/amend', '/api/edit-hold', '/api/edit-hold-lift'];
 
 /**
  * Whether a command could name a controller-owned script, call `plot-ask`, hit
@@ -375,6 +375,7 @@ const ENDPOINT: Record<ControllerAction, string> = {
   'release-hold-lift': 'POST /api/release-hold-lift {"sha":"<held head>"}',
   'pr-hold': 'POST /api/pr-hold {"pr":<pr>,"reason":"<reason>"}',
   'pr-hold-lift': 'POST /api/pr-hold-lift {"pr":<pr>}',
+  'route-decide': 'POST /api/route-decide {"pr":<pr>,"sha":"<sha>","decision":"accept|fixer"}',
   amend: 'POST /api/amend {"branch":"<branch>","instruction":"<instruction>"}',
   'edit-hold': 'POST /api/edit-hold {"branch":"<branch>","reason":"<reason>"}',
   'edit-hold-lift': 'POST /api/edit-hold-lift {"branch":"<branch>"}',
@@ -404,13 +405,13 @@ export const carriesSpikeFlag = (command: string): boolean =>
  * the shell route, and the text names both.
  *
  * @param action - the action the command runs; `loose-delete`, `needs-design`,
- *   `supersede`, `story-status`, `release-finish`, `release-hold`, `release-hold-lift`, `pr-hold`, `pr-hold-lift`, `amend`, `edit-hold` and `edit-hold-lift` have no receipt escape and take {@link finalControllerRefusal} instead.
+ *   `supersede`, `story-status`, `release-finish`, `release-hold`, `release-hold-lift`, `pr-hold`, `pr-hold-lift`, `route-decide`, `amend`, `edit-hold` and `edit-hold-lift` have no receipt escape and take {@link finalControllerRefusal} instead.
  * @param scriptDir - the absolute directory holding the plot scripts.
  * @param spike - whether the command line carries `--spike`; an `approve`
  *   refusal then names the request body that carries `"spike":true`.
  * @returns the text for stderr.
  */
-export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'amend' | 'edit-hold' | 'edit-hold-lift'>, scriptDir: string, spike = false): string => {
+export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'amend' | 'edit-hold' | 'edit-hold-lift'>, scriptDir: string, spike = false): string => {
   const owner = action === 'release' ? 'deliver' : action === 'restart' ? 'dispatch' : action;
   const named = action === 'release-approve' ? 'plot-ask.mjs release-approve' : `plot-${owner}.sh`;
   const lines = [`plot-controller-gate: ${named} is a controller-owned action.`, '', action === 'release' ? "  The board's Release button sends:" : '  Call the controller instead:'];
@@ -452,14 +453,14 @@ export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delet
 };
 
 /** Actions refused with no receipt escape: a release approval, and the HTTP routes whose board-free bundle is the master agent's route. */
-export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'amend' | 'edit-hold' | 'edit-hold-lift';
+export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /**
  * The refusal for `plot-ask.mjs release-approve`, or an HTTP POST to
  * `/api/release`, `/api/release-approve`, `/api/restart`, `/api/loose-delete`,
  * `/api/needs-design`, `/api/supersede`, `/api/story-status`,
  * `/api/release-finish`, `/api/release-hold`, `/api/release-hold-lift`,
- * `/api/pr-hold`, `/api/pr-hold-lift`, `/api/amend`, `/api/edit-hold` or
+ * `/api/pr-hold`, `/api/pr-hold-lift`, `/api/route-decide`, `/api/amend`, `/api/edit-hold` or
  * `/api/edit-hold-lift`. Unlike
  * {@link controllerRefusal}, this names only the person's route — the
  * board's button for `release`/`restart`, `plot-ask.mjs release-approve`'s
@@ -499,6 +500,8 @@ export const finalControllerRefusal = (action: FinalAction, scriptDir: string): 
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <sha>`
               : action === 'pr-hold' || action === 'pr-hold-lift'
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <pr>`
+              : action === 'route-decide'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} route-decide <pr> <sha> accept|fixer`
               : action === 'edit-hold' || action === 'edit-hold-lift'
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <branch>`
               : action === 'amend'
