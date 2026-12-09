@@ -14,6 +14,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-08, jwloka, plan-PR #4046 merged
+- **Started:** 2026-12-09, Jan Wloka, `feature/auto-admit-switch`
 
 ## Changelog
 
