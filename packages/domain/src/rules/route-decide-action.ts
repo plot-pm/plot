@@ -1,3 +1,8 @@
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
+import type { TicketRecord } from '../entities/ticket-record.js';
+import { fixerAttemptsExhausted } from './fixer-attempts.js';
+import { ticketReading } from './ticket.js';
+
 /** What the board knows of one Delivery row when it draws Accept and Send to fixer. */
 export interface RouteDecideFacts {
   /** Whether the board runs under `PLOT_UNATTENDED=1`. */
@@ -49,4 +54,30 @@ export const routeDecideAction = (facts: RouteDecideFacts): RouteDecideActions =
     facts.ticketCovers === undefined ? off('unread') : facts.ticketCovers ? on : off('ticket-not-covering');
   const fixer = facts.budgetSpent === undefined ? off('unread') : facts.budgetSpent ? off('budget-spent') : on;
   return { accept, fixer };
+};
+
+/** The two row facts {@link routeDecideRowFacts} derives. */
+export type RouteDecideRowFacts = Pick<RouteDecideFacts, 'ticketCovers' | 'budgetSpent'>;
+
+/**
+ * The ticket and budget facts of one held row, from the PR's two records.
+ *
+ * @param ticket - the decoded ticket record, `'none'`, `'unreadable'`, or `null` where the read failed.
+ * @param attempts - the decoded fixer attempts record, `'none'`, `'unreadable'`, or `null` where the read failed.
+ * @param head - the PR's head SHA.
+ * @returns `ticketCovers`, true where an opened ticket covers the head; `budgetSpent`, true where the HIGH
+ *   fixer attempts are spent. A fact whose record failed or does not read is absent.
+ */
+export const routeDecideRowFacts = (
+  ticket: TicketRecord | 'none' | 'unreadable' | null,
+  attempts: FixerAttemptsRecord | 'none' | 'unreadable' | null,
+  head: string,
+): RouteDecideRowFacts => {
+  const facts: { ticketCovers?: boolean; budgetSpent?: boolean } = {};
+  if (ticket !== null) {
+    const read = ticketReading(ticket, head);
+    if (read.read === 'record') facts.ticketCovers = read.ticket === 'opened' && read.coversHead;
+  }
+  if (attempts !== null && attempts !== 'unreadable') facts.budgetSpent = fixerAttemptsExhausted(attempts, 'high');
+  return facts;
 };

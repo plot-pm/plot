@@ -185,6 +185,7 @@ import { specRows } from '../lib/agent-rows/spec-row.js';
 import { prHoldFactsOf } from '../lib/agent-rows/pr-hold-facts.js';
 import { prHoldViewOf } from '@plot-pm/domain/rules/pr-hold-person';
 import { PrHoldControl } from './PrHoldControl.js';
+import { RouteDecideControl } from './RouteDecideControl.js';
 // RE-EXPORTED, not redefined — the same allowance `splitBranch` above is given.
 // These moved out of this file when the row estate was split into three
 // modules; the unit suite and `App.tsx` import them from here, and a second
@@ -1556,6 +1557,17 @@ export function AgentList({
         );
         // The links to the agents acting on the item. A loose item's actions sit in its row's `⋯` menu.
         const itemTail = (item: PlacedItemView) => [
+          ...item.rows.flatMap((r) =>
+            r.nobody?.cause !== 'route-next-sprint' || r.pr === null
+              ? []
+              : [
+                  <li key={`route-decide-${item.anchor}-${r.pr.number}`} role="row" data-delivery-route-decide={r.pr.number} className="min-w-0 px-3 pb-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span role="gridcell" className="block min-w-0">
+                      <RouteDecideControl row={r} />
+                    </span>
+                  </li>,
+                ],
+          ),
           ...item.rows.flatMap((r) => {
             const facts = prHoldFactsOf(r);
             if (facts === null || r.pr === null) return [];

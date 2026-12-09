@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { answered } from '@plot-pm/domain';
+import { answered, failed } from '@plot-pm/domain';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
 import type { PrIndex, PrIndexRow } from '@plot-pm/domain/entities/pr-index';
@@ -18,6 +18,8 @@ import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
 import { run } from '../../src/server/entry/main.js';
 import { handleRouteDecide, routeDecideStatus } from '../../src/server/route-decide-route.js';
+import { withRouteDecide } from '../../src/server/route-decide-facts.js';
+import { row as agentRow } from '../catalogue/build.js';
 import { removeTree } from '../rm-tree.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -178,5 +180,36 @@ describe('plot-ask route-decide', () => {
     expect(await run(['route-decide', '7', HEAD, 'fixer'], '/nonexistent', out)).toBe(1);
     expect(out).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(out.mock.calls[0]?.[0]))).toMatchObject({ ok: false, reason: 'unattended' });
+  });
+});
+
+describe('withRouteDecide', () => {
+  const held = agentRow({
+    branch: 'feature/routed', plan: 'p', wave: 'W',
+    pr: { number: 7, url: 'u', draft: false, state: 'green', ciChecks: 'green', headSha: HEAD, updatedAt: '2026-12-08T10:00:00.000Z' },
+    nobody: { cause: 'route-next-sprint', head: HEAD, at: '2026-12-08T10:30:00.000Z' },
+  });
+  const other = { ...held, branch: 'feature/other', nobody: { cause: 'ci-red-attempts-spent', head: HEAD, at: '2026-12-08T10:30:00.000Z' } };
+  const ticket: TicketRecord = { v: 1, pr: 7, ticket: 'opened', id: '#1', heads: [HEAD] };
+
+  it('sets the ticket and budget facts on a route-next-sprint row only', async () => {
+    const reads: number[] = [];
+    const stores = {
+      tickets: { read: async (pr: number) => { reads.push(pr); return answered<TicketRecord | 'none' | 'unreadable'>(ticket); } },
+      attempts: { read: async () => answered<FixerAttemptsRecord | 'none' | 'unreadable'>('none') },
+    };
+    const [a, b] = await withRouteDecide([held, other], '/nonexistent', stores);
+    expect(a?.routeDecide).toEqual({ ticketCovers: true, budgetSpent: false });
+    expect(b?.routeDecide).toBeUndefined();
+    expect(reads).toEqual([7]);
+  });
+
+  it('leaves out a fact whose read failed', async () => {
+    const stores = {
+      tickets: { read: async () => failed<TicketRecord | 'none' | 'unreadable'>() },
+      attempts: { read: async () => answered<FixerAttemptsRecord | 'none' | 'unreadable'>('none') },
+    };
+    const [a] = await withRouteDecide([held], '/nonexistent', stores);
+    expect(a?.routeDecide).toEqual({ budgetSpent: false });
   });
 });
