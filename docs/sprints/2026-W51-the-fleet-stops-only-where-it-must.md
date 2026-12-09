@@ -38,7 +38,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-merge-into-the-base-re-asks-open-mergeability] A merge into the base re-asks open mergeability (#4033) <!-- pr: #4039, branch: bug/a-conflicting-merge-refuses-by-name -->
 - [x] [a-plan-only-pr-skips-the-code-suites] A plan-only PR skips the code suites (#4048) <!-- pr: #4049, branch: bug/a-plan-only-pr-skips-the-code-suites -->
 - [x] [the-slices-bar-stays-in-its-column] The slices bar stays in its column (#4081) <!-- pr: #4082, branch: bug/the-slices-bar-stays-in-its-column -->
-- [ ] [a-plan-only-pr-keeps-the-estate-readers] A plan-only PR keeps the estate readers (#4089) <!-- pr: #4090, branch: bug/a-plan-only-pr-keeps-the-estate-readers -->
+- [x] [a-plan-only-pr-keeps-the-estate-readers] A plan-only PR keeps the estate readers (#4089) <!-- pr: #4090, branch: bug/a-plan-only-pr-keeps-the-estate-readers -->
 
 <!-- add items here -->
 

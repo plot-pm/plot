@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4089
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-09, jwloka, plan-PR #4090 merged
 - **Started:** 2026-12-09, Jan Wloka, `bug/a-plan-only-pr-keeps-the-estate-readers`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
