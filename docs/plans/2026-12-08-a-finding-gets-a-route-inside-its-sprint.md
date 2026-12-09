@@ -21,6 +21,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/ticket-route-per-head`
 - **Started:** 2026-12-09, Jan Wloka, `feature/high-arm-reads-routes`
 - **Started:** 2026-12-09, Jan Wloka, `feature/route-decide`
+- **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-acts-on-routes`
 
 ## Changelog
 
