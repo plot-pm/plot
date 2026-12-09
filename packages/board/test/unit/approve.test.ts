@@ -15,6 +15,7 @@ import type { PortResult } from '@plot-pm/domain';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
+import type { TicketPlanRecordStore } from '@plot-pm/domain/ports/ticket-plan-record';
 import { perform, Refused, shapeReadingFrom, type Context } from '../../src/server/entry/approve.js';
 import type { PushLock } from '../../src/server/entry/ladder.js';
 
@@ -938,6 +939,60 @@ describe('approve perform — the shape reading', () => {
     expect(message).toContain('separate plans');
     expect(message).toContain('\n  The plan was not approved, nothing was merged and its phase is unchanged.');
     expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  /** A start record store holding one record, for ticket `12`. */
+  const records: TicketPlanRecordStore = {
+    read: async (ticket) => answered(ticket === '12' ? { v: 1, ticket: '#12', pr: 7, head: HEAD, at: '2026-12-09T10:00:00Z' } : 'none'),
+    write: async () => answered(undefined),
+  };
+
+  /** `shapeCtx` with no juror file, the plan naming `Issue: 12`, and the start record store `store`. */
+  const ticketCtx = (gates: string, calls: string[][], store: TicketPlanRecordStore | null): Context => {
+    const ctx = shapeCtx(gates, calls);
+    return {
+      ...ctx,
+      ticketPlans: store,
+      planStore: planStoreFixture({
+        files: { [FILE]: 'placeholder' },
+        plans: [planRecord({ file: FILE, phase: 'draft', review: 'pr', impl: 'own-branches', branches: ['feature/one'], issues: ['12'] })],
+      }),
+      refs: refsFixture({
+        shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
+        changedFiles: { [HEAD]: [REAL_FILE] },
+        trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40))] },
+        files: { [`${HEAD}:${REAL_FILE}`]: planText },
+      }),
+    };
+  };
+
+  it('refuses a fleetd-written plan with no juror letter under disagree unattended, and not for the Design phase', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    const calls: string[][] = [];
+    const err = await perform(ticketCtx('disagree', calls, records), { dryRun: false, spike: false, who: '', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    const message = String((err as Error).message);
+    expect(message).toContain(`was written by fleetd for #12 and has no juror letter on ${HEAD.slice(0, 7)}`);
+    expect(message).not.toContain('Design phase');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  it('reaches the merge for the same plan where no start record names its ticket', async () => {
+    const calls: string[][] = [];
+    const none: TicketPlanRecordStore = { ...records, read: async () => answered('none') };
+    await expect(
+      perform(ticketCtx('disagree', calls, none), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {}),
+    ).rejects.toThrow(Refused);
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(true);
+  });
+
+  it('reaches the merge for the same plan under on, which reads no start record', async () => {
+    const calls: string[][] = [];
+    await expect(
+      perform(ticketCtx('on', calls, records), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {}),
+    ).rejects.toThrow(Refused);
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(true);
   });
 
   it('refuses a failed panel listing under disagree, naming the path, and merges nothing', async () => {

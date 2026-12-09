@@ -14,7 +14,9 @@ import {
 import { scriptsFor } from './board.js';
 import { recordActionReceipt } from './action-receipt.js';
 import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
-import { personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
+import { jurorAbsentWords, personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
+import { fleetdWroteFor, ticketPlanRecordsIn } from './fleetd-wrote-read.js';
+import { stateHomeFor } from './state-home.js';
 import { panelDir } from '@plot-pm/domain/rules/panel';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
@@ -150,22 +152,27 @@ function resolvePlanBySlug(opts: BuildBoardOptions, slug: string): string | null
  * moment later, and inventing a 409 for it here would report a cause this
  * route never measured.
  */
-const readPlanFacts = (
+const readPlanFacts = async (
   opts: BuildBoardOptions,
   slug: string,
-): { phase: string; review: string; shape: ArmShape } | null => {
+): Promise<{ phase: string; review: string; shape: ArmShape } | null> => {
   const file = resolvePlanBySlug(opts, slug);
   if (!file) return null;
+  let meta: ReturnType<typeof PlanMetaSchema.parse>;
   try {
     const answer = scriptsFor(opts).planMetaSync([file], { maxBuffer: 8 * 1024 * 1024 });
     if (!answer.ok) return null;
     const line = answer.value.split('\n').map((l) => l.trim()).find(Boolean);
     if (!line) return null;
-    const meta = PlanMetaSchema.parse(JSON.parse(line));
-    return { phase: meta.phase, review: meta.review, shape: shapeInCheckout(opts, file, meta.phase) };
+    meta = PlanMetaSchema.parse(JSON.parse(line));
   } catch {
     return null;
   }
+  const shape = shapeInCheckout(opts, file, meta.phase);
+  // Only `disagree` and `all` pair a juror against the author, so only they read the start record.
+  if (shape.gates !== 'disagree' && shape.gates !== 'all') return { phase: meta.phase, review: meta.review, shape };
+  const wrote = await fleetdWroteFor(ticketPlanRecordsIn(stateHomeFor(opts)), meta.issues);
+  return { phase: meta.phase, review: meta.review, shape: { ...shape, ...wrote } };
 };
 
 /**
@@ -344,7 +351,8 @@ export async function handleApprove(
   // `person` arm of `approvalArm` under `PLOT_UNATTENDED=1` by its own rule
   // (nobody is in the room): an `in-session` plan in any phase, a Design
   // plan on any channel but a ballot, and a plan whose shape letters disagree
-  // under `Shape gates: disagree` or `all`. A plan whose phase reads `NONE` or empty
+  // under `Shape gates: disagree` or `all`, or that fleetd wrote with no juror
+  // letter under the same levels. A plan whose phase reads `NONE` or empty
   // is refused for `state-unreadable` by the workflow before anything else.
   // Spawning that agent would start a process that can only refuse, so this is
   // read and refused here instead — spawning nothing, recording no receipt.
@@ -352,7 +360,7 @@ export async function handleApprove(
   // `plot-approve.sh --who` performs the write itself and refuses on its own
   // terms if `who` is empty or undeclared.
   if (agentArm) {
-    const facts = readPlanFacts(opts, slug);
+    const facts = await readPlanFacts(opts, slug);
     if (facts !== null && ['', 'none', 'unknown'].includes(facts.phase.trim().toLowerCase())) {
       json(409, {
         error: `plan '${slug}' has no readable State: state-unreadable — the configured Approve command would run /plot-approve and be refused. Fix the 'State:' line in the plan.`,
@@ -364,6 +372,8 @@ export async function handleApprove(
       json(409, {
         error: cause === 'shape-disagree'
           ? `plan '${slug}' reads ${shapeLetters(facts.shape)} — a person approves it. The configured Approve command would run /plot-approve unattended, which refuses it (nobody is in the room to approve it). Approve it from a session with /plot-approve ${slug} --who <handle>, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`
+          : cause === 'shape-juror-absent'
+          ? `plan '${slug}' ${jurorAbsentWords(facts.shape)} — a person approves it, or the shape round runs first. The configured Approve command would run /plot-approve unattended, which refuses it (nobody is in the room to approve it). Approve it from a session with /plot-approve ${slug} --who <handle>, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`
           : cause === 'in-session'
           ? `plan '${slug}' declares 'Review: in-session' — the configured Approve command would run /plot-approve unattended, which refuses this channel by its own rule (nobody is in the room to approve it). Approve it from a session, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`
           : `plan '${slug}' is in the Design phase — a person approves it [decision-fleet-writes-design-specs], whatever its 'Review:' channel declares. The configured Approve command would run /plot-approve unattended, which refuses it (nobody is in the room to approve it). Approve it from a session, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`,

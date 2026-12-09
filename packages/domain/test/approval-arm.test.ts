@@ -112,7 +112,7 @@ describe('approvalArm — a fleetd-written plan with no juror letter', () => {
   });
 
   it('answers pr where the juror letter agrees', () => {
-    expect(approvalArm(DRAFT, { ...at('disagree', 'V', 'V'), fleetdWrote: 'yes' })).toBe('pr');
+    expect(approvalArm(DRAFT, { gates: 'disagree', reading: reading('V', 'V'), fleetdWrote: 'yes' })).toBe('pr');
   });
 
   it('does not take the cause for an ambiguous juror reading', () => {
