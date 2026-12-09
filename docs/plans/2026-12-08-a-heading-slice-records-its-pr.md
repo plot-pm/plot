@@ -51,7 +51,7 @@ None.
 
 ### Lookup failure
 
-- `bug/plot-open-pr-names-a-failed-plan-lookup` — `findPlanForBranch` answers unread, `plot-plan-for-branch.mjs` exits 2 for it, and `plot-open-pr.sh` refuses a missing bundle or a non-1 failure with the bundle's text <!-- tests: tests that fail before the fix. packages/board/test/unit/plan-lookup.test.ts: a store whose listDir fails answers unread, and the plan-for-branch entry exits 2 with a stderr line for it; a store that lists plans and none names the branch exits 1 with no stderr. test/reconcile: plot-open-pr.sh --dry-run with board/plot-plan-for-branch.mjs removed from a copied scripts dir exits 1 naming the missing bundle (fails before the fix: the dry run proceeds); with a stub bundle that prints "boom" on stderr and exits 2, the output carries "boom" and the exit code -->
+- `bug/plot-open-pr-names-a-failed-plan-lookup` — `findPlanForBranch` answers unread, `plot-plan-for-branch.mjs` exits 2 for it, and `plot-open-pr.sh` refuses a missing bundle or a non-1 failure with the bundle's text <!-- tests: tests that fail before the fix. packages/board/test/unit/plan-lookup.test.ts: a store whose listDir fails answers unread, and the plan-for-branch entry exits 2 with a stderr line for it; a store that lists plans and none names the branch exits 1 with no stderr. test/reconcile: plot-open-pr.sh --dry-run with board/plot-plan-for-branch.mjs removed from a copied scripts dir exits 1 naming the missing bundle (fails before the fix: the dry run proceeds); with a stub bundle that prints "boom" on stderr and exits 2, the output carries "boom" and the exit code --> → #4060
 
 ## Notes
 
