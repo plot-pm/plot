@@ -180,6 +180,16 @@
 #                       not a positive whole number refuses the worker's start.
 # Plot 2 posture keys (repo-declared ceremony bounds; all optional):
 #   Plan PRs            required | never | optional   (never = hard gate)
+#   Shape gates         off | on | disagree | all     (case-insensitive;
+#                       `false` = off, `true` = on). Read by the approval
+#                       (`shapeGatesOf`, packages/domain/src/rules/
+#                       shape-gates.ts). Under `disagree` and `all`, a plan
+#                       whose author shape letter and blind juror letter
+#                       disagree takes the person arm: `--who` must name a
+#                       handle in `People`. Any other word refuses the
+#                       approval by name. Absent, empty or unread = off, and
+#                       the approval behaves as before. See
+#                       docs/automation-spectrum.md row 1.
 #   Implementation home this repo | <repo/path list> | none
 #   Hosts plans         yes | no                      (no = refuse plan files)
 #   Tracker             plot | jira | github-issues | linear  (+ URL)
