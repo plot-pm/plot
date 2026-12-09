@@ -1,8 +1,9 @@
 import type { TicketRecord } from '../entities/ticket-record.js';
 import { planPhaseOf } from './phase-gate.js';
 import { issuesOf } from './state-transition.js';
-import { activeSprintOf } from './sprint-ticket-record.js';
-import type { SprintFile } from './sprint-membership.js';
+import { activeSprintOf, ticketRecordOf } from './sprint-ticket-record.js';
+import { unstruckSprintMembers, type SprintFile } from './sprint-membership.js';
+import { branchClaims } from './cross-repo-reference.js';
 import { findMemberLine } from '../transitions/sprint-member.js';
 
 /** Why {@link admitByCycle} refused, named for a caller to branch on. */
@@ -47,6 +48,7 @@ export type AdmitVerdict =
   | { readonly outcome: 'refused'; readonly reason: AdmitRefusalReason; readonly detail: string };
 
 const DONE_WHEN = /^(#{2,3}[ \t]+Done when\b|\*\*Done when:?\*\*)/m;
+const ACTIVE_STATE = /^- \*\*State:\*\* Active\s*$/m;
 
 const bareKey = (key: string): string => key.trim().replace(/^#/, '');
 
@@ -133,3 +135,47 @@ export const admitByCycle = (r: AdmitReadings): AdmitVerdict => {
 
   return { outcome: 'admit', sprintFile: found.file, item: r.item.slug, ticket: record.id, reason: admissionReason(r.pr, r.item.slug) };
 };
+
+/**
+ * The slice branch an Active sprint records as having opened a ticket.
+ *
+ * Reads the `### Opened tickets` lines (`ticketRecordOf`) of every sprint
+ * whose `State:` is `Active`, in the order `sprints` names them.
+ *
+ * @param ticket - the ticket's tracker identifier.
+ * @param sprints - every dated sprint file.
+ * @returns the branch of the first record, or `null` where no Active sprint records the ticket.
+ */
+export const ticketSliceOf = (ticket: string, sprints: readonly SprintFile[]): string | null => {
+  for (const sprint of sprints) {
+    if (sprint.content.match(ACTIVE_STATE) === null) continue;
+    const record = ticketRecordOf(sprint.content, ticket);
+    if (record.kind === 'opened-by-sprint') return record.slice;
+  }
+  return null;
+};
+
+/**
+ * The live members of the Active sprints, the plans a ticket's slice can belong to.
+ *
+ * @param sprints - every dated sprint file.
+ * @returns each unstruck Must, Should or Could slug of an Active sprint, deduplicated.
+ */
+export const activeSprintMembers = (sprints: readonly SprintFile[]): readonly string[] => [
+  ...new Set(sprints.filter((s) => s.content.match(ACTIVE_STATE) !== null).flatMap((s) => unstruckSprintMembers(s.content))),
+];
+
+/**
+ * The plan whose slices name a branch.
+ *
+ * @param branch - the slice branch.
+ * @param plans - the candidate plans, slug and text.
+ * @param prefixes - the `Branch prefixes` entries without the trailing slash; the default list where absent.
+ * @returns the first plan naming the branch, or `null`.
+ */
+export const planNamingBranch = (
+  branch: string,
+  plans: readonly AdmitItem[],
+  prefixes?: readonly string[],
+): AdmitItem | null =>
+  plans.find((p) => branchClaims(p.planText, ...(prefixes !== undefined && prefixes.length > 0 ? [prefixes] : [])).some((c) => c.branch === branch)) ?? null;

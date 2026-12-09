@@ -15,8 +15,13 @@ import {
   type SprintMemberTier,
 } from '@plot-pm/domain/transitions/sprint-member';
 import { sprintMemberRefusalText } from '@plot-pm/domain/rules/sprint-member-gate';
+import { activeSprintMembers, admitByCycle, planNamingBranch, ticketSliceOf, type AdmitItem } from '@plot-pm/domain/rules/admit-by-cycle';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
+import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
+import type { Refs } from '@plot-pm/domain';
+import { readSwitch } from '@plot-pm/fleet/shared/fleet-settings-store';
 import { checkSprintMembers } from './sprint-member-check.js';
-import { localDate, realPlanPath, Refused, type Printer } from './ladder.js';
+import { commitAndPush, cutBooking, localDate, realLockFor, realPlanPath, Refused, type PushLock, type Printer } from './ladder.js';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,8 +41,18 @@ class NamedRefusal extends Error {
  * plot-sprint-member.mjs add <sprint> <slug> --tier must|should|could [--reason "<text>"] [--no-commit]
  * plot-sprint-member.mjs defer <sprint> <slug> [--reason "<text>"] [--no-commit]
  * plot-sprint-member.mjs remove <sprint> <slug> [--reason "<text>"] [--no-commit]
+ * plot-sprint-member.mjs admit <sprint> <slug> --pr <n>
  * plot-sprint-member.mjs check --base <sha>
  * ```
+ *
+ * `admit` adds an Approved plan to the running sprint's Should tier where
+ * `admitByCycle` admits it: the plan's ticket comes from a `same-sprint`
+ * finding on PR `<n>` of a current sprint item. It decides on
+ * `origin/<default>`, books the write in a disposable worktree, and pushes
+ * through `commitAndPush` under the default-branch push lock; a rejected push
+ * re-cuts and asks the rule again. It is the one verb that runs under
+ * `PLOT_UNATTENDED=1`, and there it refuses `auto-admit-off` unless the
+ * `Auto-admit` switch is on. It leaves the caller's checkout untouched.
  *
  * `check` is read-only and structurally apart from the writers: it takes a
  * base commit instead of a sprint and a plan, diffs `HEAD` against it and
@@ -63,6 +78,7 @@ class NamedRefusal extends Error {
  * A person makes this move. The entry refuses under `PLOT_UNATTENDED=1`
  * before it reads anything, and no flag lifts that refusal — sprint scope is
  * a person's decision, the same refusal `entry/needs-design.ts:329` carries.
+ * `admit` is exempt; it reads the `Auto-admit` switch instead.
  *
  * Exit 0 on a write or a no-op. Exit 1 on a refusal or a failure, with the
  * reason on stderr, `<reason>\t<message>` naming the slug and the sprint.
@@ -74,11 +90,13 @@ const USAGE = [
   '# Usage: plot-sprint-member.mjs add <sprint> <slug> --tier must|should|could [--reason "<text>"] [--no-commit]',
   '#        plot-sprint-member.mjs defer <sprint> <slug> [--reason "<text>"] [--no-commit]',
   '#        plot-sprint-member.mjs remove <sprint> <slug> [--reason "<text>"] [--no-commit]',
+  '#        plot-sprint-member.mjs admit <sprint> <slug> --pr <n>',
   '#        plot-sprint-member.mjs check --base <sha>',
   '#   --tier        where add places the member line (required for add)',
   '#   --reason      freeform note appended to the dated Scope Changes line',
   '#   --no-commit   stage the plan and sprint files without committing',
   '#   --base        check: the commit to diff HEAD against (the merge base)',
+  '#   --pr          admit: the PR whose same-sprint finding opened the plan\'s ticket',
   '# Output: a `wrote:` or `noop:` line, then a machine-countable summary:',
   '#             summary: outcome=write commit=done',
   '#         Exit 0 on a write or a no-op; 1 on a refusal or a failure, with the',
@@ -117,13 +135,45 @@ const parseCheckArgs = (argv: readonly string[]): CheckArgs | string => {
   return { verb: 'check', base };
 };
 
+/** What `admit` asked for. */
+export interface AdmitArgs {
+  verb: 'admit';
+  sprint: string;
+  slug: string;
+  pr: number;
+}
+
+/** Parses `admit`'s argv: a sprint, a plan and `--pr <n>`. */
+const parseAdmitArgs = (argv: readonly string[]): AdmitArgs | string => {
+  const sprint = argv[1] ?? '';
+  const slug = argv[2] ?? '';
+  if (sprint === '' || sprint.startsWith('-')) return 'need a sprint slug';
+  if (slug === '' || slug.startsWith('-')) return 'need a plan slug';
+  let pr = 0;
+  for (let i = 3; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--pr') {
+      const named = argv[++i] ?? '';
+      if (!/^[1-9][0-9]*$/.test(named)) return `--pr takes a PR number, not '${named}'`;
+      pr = Number(named);
+    } else if (arg === '-h' || arg === '--help') {
+      return '__help__';
+    } else {
+      return `unknown flag '${arg}'`;
+    }
+  }
+  if (pr === 0) return 'admit needs --pr <n>';
+  return { verb: 'admit', sprint, slug, pr };
+};
+
 /** Parses argv; returns the message to refuse with, or `__help__`. */
-const parseArgs = (argv: readonly string[]): Args | CheckArgs | string => {
+const parseArgs = (argv: readonly string[]): Args | CheckArgs | AdmitArgs | string => {
   if (argv[0] === '-h' || argv[0] === '--help') return '__help__';
   if (argv[0] === 'check') return parseCheckArgs(argv);
+  if (argv[0] === 'admit') return parseAdmitArgs(argv);
   const verb = argv[0];
   if (verb !== 'add' && verb !== 'defer' && verb !== 'remove') {
-    return `expected a verb 'add', 'defer', 'remove' or 'check', got '${verb ?? ''}'`;
+    return `expected a verb 'add', 'defer', 'remove', 'admit' or 'check', got '${verb ?? ''}'`;
   }
   const sprint = argv[1] ?? '';
   const slug = argv[2] ?? '';
@@ -231,6 +281,9 @@ export const run = async (
 
   // `check` reads and writes nothing, so it runs where a writer would refuse.
   if (parsed.verb === 'check') return runCheck(parsed, cwd, scriptDir, warn);
+
+  // `admit` is the one write that runs unattended, behind the Auto-admit switch.
+  if (parsed.verb === 'admit') return runAdmit(parsed, cwd, scriptDir, write, warn);
 
   // Sprint scope is a person's decision — the same refusal `needs-design.ts:329`
   // carries, and no flag lifts it.
@@ -416,6 +469,280 @@ const perform = async (ctx: Context, args: Args, write: Printer, _warn: Printer)
   }
   write('summary: outcome=write commit=done\n');
   return 0;
+};
+
+/** The ports and paths `admit` needs. */
+export interface AdmitContext {
+  repoRoot: string;
+  scriptDir: string;
+  planStore: PlanStore;
+  refs: Refs;
+  scripts: Scripts;
+  trees: Trees;
+  /** Sleeps between push attempts; the ladder's jittered wait where absent. */
+  retryWait?: () => Promise<void>;
+  /** The default-branch push lock; the ladder's real lock where absent. */
+  lock?: PushLock;
+}
+
+/** What `admit` did: the summary line, or the refusal's reason and detail. */
+export type AdmitOutcome =
+  | { outcome: 'admitted'; summary: string }
+  | { outcome: 'refused'; reason: string; detail: string };
+
+/** Reads a tree's files by repository-relative path: `origin/<default>` or a booking worktree. */
+interface TreeReader {
+  /** The `.md` files directly under `dir`, by name; `null` where the listing failed. */
+  list(dir: string): Promise<string[] | null>;
+  /** A file's text; `null` where it is absent or unreadable. */
+  read(rel: string): Promise<string | null>;
+}
+
+const originReader = (refs: Refs, ref: string): TreeReader => ({
+  list: async (dir) => {
+    const base = dir.replace(/\/+$/, '');
+    const listed = await refs.listBlobs(ref, base);
+    if (!listed.ok) return null;
+    return listed.value
+      .filter((b) => b.mode !== '120000' && b.path.endsWith('.md') && b.path.startsWith(`${base}/`) && !b.path.slice(base.length + 1).includes('/'))
+      .map((b) => b.path.slice(base.length + 1));
+  },
+  read: async (rel) => {
+    const shown = await refs.showFile(ref, rel);
+    return shown.ok ? shown.value : null;
+  },
+});
+
+const worktreeReader = (planStore: PlanStore, wt: string): TreeReader => ({
+  list: async (dir) => {
+    const listed = await planStore.listDir(path.join(wt, dir));
+    return listed.ok ? listed.value.filter((name) => name.endsWith('.md')) : null;
+  },
+  read: async (rel) => {
+    const read = await planStore.readText(path.join(wt, rel));
+    return read.ok ? read.value : null;
+  },
+});
+
+/** A plan file's name for a slug among a directory's names: `<slug>.md` or `YYYY-MM-DD-<slug>.md`. */
+const planNameFor = (names: readonly string[], slug: string): string | undefined =>
+  names.filter((name) => name === `${slug}.md` || (/^\d{4}-\d{2}-\d{2}-/.test(name) && name.slice(11) === `${slug}.md`)).sort()[0];
+
+/** What one decision on a tree produced: the two files to write. */
+interface Admission {
+  planFile: string;
+  planText: string;
+  sprintFile: string;
+  sprintText: string;
+  item: string;
+}
+
+/** The fixed inputs of one `admit` run. */
+interface AdmitInputs {
+  args: AdmitArgs;
+  planDir: string;
+  sprintDir: string;
+  prefixes: readonly string[];
+  record: Awaited<ReturnType<ReturnType<typeof ticketRecordFile>['read']>>;
+  date: string;
+}
+
+/**
+ * Asks `admitByCycle` and `addSprintMember` on one tree's files.
+ *
+ * @throws NamedRefusal naming the rule's or the transition's reason.
+ */
+const decideAdmission = async (tree: TreeReader, inputs: AdmitInputs): Promise<Admission> => {
+  const { args, planDir, sprintDir } = inputs;
+  const nothing = 'Nothing was written.';
+  const planNames = await tree.list(planDir);
+  const sprintNames = await tree.list(sprintDir);
+  if (planNames === null || sprintNames === null) {
+    throw new NamedRefusal('unaskable', `could not list ${planDir} or ${sprintDir}. ${nothing}`);
+  }
+  const planName = planNameFor(planNames, args.slug);
+  if (planName === undefined) throw new NamedRefusal('plan-not-found', `no plan file for '${args.slug}' under ${planDir}. ${nothing}`);
+  const planFile = `${planDir}${planName}`;
+  const planText = await tree.read(planFile);
+  if (planText === null) throw new NamedRefusal('unaskable', `${planFile} could not be read. ${nothing}`);
+
+  const sprints: SprintFile[] = [];
+  for (const name of sprintNames) {
+    const file = `${sprintDir}${name}`;
+    const content = await tree.read(file);
+    if (content === null) throw new NamedRefusal('unaskable', `${file} could not be read. ${nothing}`);
+    sprints.push({ file, content });
+  }
+  const target = sprintFileFor(args.sprint, sprints);
+  if (target === undefined) throw new NamedRefusal('sprint-not-found', `no sprint file for '${args.sprint}' under ${sprintDir}. ${nothing}`);
+
+  if (!inputs.record.ok) throw new NamedRefusal('unaskable', `the ticket record of PR #${args.pr} could not be read. ${nothing}`);
+  const record = inputs.record.value;
+  let item: AdmitItem | null = null;
+  const branch = typeof record === 'object' && record.ticket === 'opened' ? ticketSliceOf(record.id, sprints) : null;
+  if (branch !== null) {
+    const candidates: AdmitItem[] = [];
+    for (const slug of activeSprintMembers(sprints)) {
+      const name = planNameFor(planNames, slug);
+      const text = name === undefined ? null : await tree.read(`${planDir}${name}`);
+      if (text !== null) candidates.push({ slug, planText: text });
+    }
+    item = planNamingBranch(branch, candidates, inputs.prefixes);
+  }
+
+  const verdict = admitByCycle({ slug: args.slug, planText, pr: args.pr, ticketRecord: record, item, sprints });
+  if (verdict.outcome === 'refused') throw new NamedRefusal(verdict.reason, `${verdict.detail} ${nothing}`);
+  if (verdict.sprintFile !== target.file) {
+    throw new NamedRefusal('item-not-in-sprint', `plan '${verdict.item}' is on a live line of ${verdict.sprintFile}, not of '${args.sprint}'. ${nothing}`);
+  }
+
+  const result = addSprintMember(target.content, planText, 'should', {
+    sprint: args.sprint,
+    slug: args.slug,
+    otherSprints: sprints.filter((f) => f.file !== target.file),
+    date: inputs.date,
+    reason: verdict.reason,
+    ...(inputs.prefixes.length > 0 ? { branchPrefixes: inputs.prefixes } : {}),
+  });
+  if (result.outcome === 'refused') throw new NamedRefusal(result.reason, `${result.detail} ${nothing}`);
+  if (result.outcome === 'noop') throw new NamedRefusal('already-member', `'${args.slug}' already matches this admission in '${args.sprint}'. ${nothing}`);
+  return { planFile, planText: result.planText, sprintFile: target.file, sprintText: result.sprintText, item: verdict.item };
+};
+
+/** The lock `admit` pushes under: the first `locked` answer refuses `push-locked` instead of waiting again. */
+const refusingLock = (lock: PushLock): PushLock => ({
+  take: async (holder, action, write) => {
+    const answer = await lock.take(holder, action, write);
+    if (answer === 'locked') {
+      throw new NamedRefusal('push-locked', 'another writer held the default-branch push lock for the whole wait. Nothing was pushed; re-run this once the lock is free.');
+    }
+    return answer;
+  },
+  release: (holder) => lock.release(holder),
+});
+
+/**
+ * Admits a plan into the running sprint and pushes the write to the default branch.
+ *
+ * Under `PLOT_UNATTENDED=1` it refuses `auto-admit-off` before it reads a plan
+ * while the `Auto-admit` switch is off, read from `fleet-controls.json` first
+ * and the `## Plot Config` key second. It decides on `origin/<default>`, so a
+ * refusal cuts no worktree, then books in a disposable worktree, decides again
+ * there, and pushes under the push lock. A rejected push re-cuts from the new
+ * `origin/<default>` and decides again. The caller's checkout is untouched.
+ *
+ * @param ctx - the ports and paths.
+ * @param args - the sprint, the plan and the PR.
+ * @param write - where `step:` and `summary:` lines go.
+ * @param env - the process environment; only `PLOT_UNATTENDED` is read.
+ * @returns `admitted` with the summary line, or `refused` with its reason and detail.
+ */
+export const admitAt = async (
+  ctx: AdmitContext,
+  args: AdmitArgs,
+  write: Printer,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<AdmitOutcome> => {
+  try {
+    return await performAdmit(ctx, args, write, env);
+  } catch (err) {
+    if (err instanceof NamedRefusal) return { outcome: 'refused', reason: err.reason, detail: err.message };
+    if (err instanceof Refused) return { outcome: 'refused', reason: 'failed', detail: err.message };
+    throw err;
+  }
+};
+
+const performAdmit = async (ctx: AdmitContext, args: AdmitArgs, write: Printer, env: NodeJS.ProcessEnv): Promise<AdmitOutcome> => {
+  const mainRootRead = await ctx.trees.mainRoot(ctx.repoRoot);
+  const mainRoot = mainRootRead.ok ? mainRootRead.value : ctx.repoRoot;
+  if (env.PLOT_UNATTENDED === '1' && !readSwitch({ repoRoot: mainRoot, scriptsDir: ctx.scriptDir }, 'autoAdmit')) {
+    throw new NamedRefusal('auto-admit-off', `the Auto-admit switch is off, and this process runs under PLOT_UNATTENDED=1. Nothing was read or written.`);
+  }
+
+  const inputs: AdmitInputs = {
+    args,
+    planDir: `${(await configured(ctx.scripts, 'Plan directory', 'docs/plans/')).replace(/\/+$/, '')}/`,
+    sprintDir: `${(await configured(ctx.scripts, 'Sprint directory', 'docs/sprints/')).replace(/\/+$/, '')}/`,
+    prefixes: parseBranchPrefixes(await configured(ctx.scripts, 'Branch prefixes', '')),
+    record: await ticketRecordFile(mainRoot).read(args.pr),
+    date: localDate(),
+  };
+
+  const local = await ctx.trees.originHead(ctx.repoRoot);
+  const hosted = local.ok && local.value.trim() !== '' ? null : await ctx.scripts.host(['default-branch']);
+  const main = local.ok && local.value.trim() !== '' ? local.value.trim() : (hosted?.ok && hosted.value.trim() !== '' ? hosted.value.trim() : 'main');
+  const fetched = await ctx.trees.fetch(ctx.repoRoot, main);
+  if (!fetched.ok) throw new NamedRefusal('unaskable', `git fetch origin ${main} failed. Nothing was written.`);
+
+  const first = await decideAdmission(originReader(ctx.refs, `origin/${main}`), inputs);
+  write(`step: admit ${args.slug} to Should of ${args.sprint} — finding on #${args.pr} of [${first.item}]\n`);
+
+  const userName = await ctx.trees.userName(ctx.repoRoot);
+  const who = (userName.ok ? userName.value.trim() : '') || 'plot';
+  const deskReading = { configured: await configured(ctx.scripts, 'Worktree root', ''), repoRoot: mainRoot };
+  const placement = deskRootPlacement(deskReading);
+  if (placement.excludeLine) await ctx.trees.excludePath(mainRoot, placement.excludeLine);
+  const tmpwt = path.join(deskRoot(deskReading), `.plot-admit-${args.slug}.${process.pid}`);
+  const bookbr = `plot/admit-${args.slug}`;
+
+  const added = await cutBooking(ctx, tmpwt, bookbr, main, 'add');
+  if (!added.ok) {
+    throw new NamedRefusal('failed', `could not prepare a booking worktree at ${tmpwt}. Check: git fetch origin ${main} && git worktree list. Nothing was written.`);
+  }
+  try {
+    const reapply = async (wt: string): Promise<void> => {
+      const admission = await decideAdmission(worktreeReader(ctx.planStore, wt), inputs);
+      const planWritten = await ctx.planStore.writeText(path.join(wt, admission.planFile), admission.planText);
+      const sprintWritten = await ctx.planStore.writeText(path.join(wt, admission.sprintFile), admission.sprintText);
+      if (!planWritten.ok || !sprintWritten.ok) throw new NamedRefusal('failed', `could not write the admission in ${wt}. Nothing was pushed.`);
+      const staged = await ctx.trees.stage(wt, [admission.planFile, admission.sprintFile]);
+      if (!staged.ok) throw new NamedRefusal('failed', `could not stage the admission in ${wt}. Nothing was pushed.`);
+    };
+    await reapply(tmpwt);
+    const steps: string[] = [];
+    const recording: Printer = (s) => {
+      for (const line of s.split('\n')) if (line.startsWith('step:')) steps.push(line);
+      write(s);
+    };
+    const landed = await commitAndPush(
+      { ...ctx, lock: refusingLock(ctx.lock ?? realLockFor(ctx.scripts, env)) },
+      tmpwt,
+      bookbr,
+      main,
+      who,
+      `plot: admit ${args.slug} to ${args.sprint}`,
+      'admission',
+      `nothing to commit — ${args.slug} is already admitted to ${args.sprint} on ${main}`,
+      reapply,
+      recording,
+    );
+    if ('rejected' in landed) {
+      throw new NamedRefusal('push-refused', `the admission did not reach ${main}. Nothing was pushed.\n  ${steps.join('\n  ')}`);
+    }
+    const summary = `summary: outcome=admit tier=should push=${landed.pushed}`;
+    write(`${summary}\n`);
+    return { outcome: 'admitted', summary };
+  } finally {
+    await ctx.trees.removeWithBranch(tmpwt, bookbr);
+  }
+};
+
+/** The `admit` verb: real adapters, then {@link admitAt}. */
+const runAdmit = async (args: AdmitArgs, cwd: string, scriptDir: string, write: Printer, warn: Printer): Promise<number> => {
+  const probe = await refsGit({ repoRoot: cwd, scriptDir }).repoRoot();
+  if (!probe.ok) {
+    warn("plot-sprint-member: not a git repository — run this from inside the checkout\n");
+    return 1;
+  }
+  const context = { repoRoot: probe.value, scriptDir };
+  const answer = await admitAt(
+    { ...context, planStore: planStoreShell(context), refs: refsGit(context), scripts: scriptsShell(context), trees: treesGit(context) },
+    args,
+    write,
+  );
+  if (answer.outcome === 'admitted') return 0;
+  warn(`${answer.reason}\t${answer.detail}\n`);
+  return 1;
 };
 
 // Runs only when launched as a program; a test imports `run` without starting it.
