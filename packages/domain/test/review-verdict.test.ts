@@ -190,6 +190,12 @@ describe('reviewRequestBlock', () => {
     expect(block).not.toContain('number your findings from F1');
   });
 
+  it('counts a previous line with no key as no key when it numbers new findings', () => {
+    const block = reviewRequestBlock({ ...request, slice, previousFindings: ['a note with no key', 'F2 LOW a typo. Route: drop — cosmetic'] });
+    expect(block).toContain('> a note with no key');
+    expect(block).toContain('Number each new finding from F3.');
+  });
+
   it('with no slice, equals the old block except for the key and route instructions', () => {
     const block = reviewRequestBlock(request);
     expect(block).not.toContain('Slice branch:');
@@ -465,5 +471,17 @@ describe('reviewSliceOf', () => {
     ].join('\n');
     expect(reviewSliceOf(text, 'feature/one').doneWhen).toBe('**Done when** the gate is red\nand names the script.');
     expect(reviewSliceOf(text, 'feature/two').doneWhen).toBe('**Done when** other');
+  });
+
+  it('reads a Done when section that ends the plan up to the last line', () => {
+    expect(reviewSliceOf('# P\n\n- `feature/one`\n\n## Done when\n\n- the last line.\n', 'feature/one').doneWhen).toBe('- the last line.');
+  });
+
+  it('answers empty values for a branch the plan does not name', () => {
+    expect(reviewSliceOf('# P\n\n- `feature/one` <!-- builds: x -->\n**Done when** done\n', 'feature/three')).toEqual({ branch: 'feature/three', builds: '', doneWhen: '' });
+  });
+
+  it('reads no bold Done when paragraph past the next heading after the branch line', () => {
+    expect(reviewSliceOf('### `feature/one`\n\nBody.\n### Other\n**Done when** not this one\n', 'feature/one').doneWhen).toBe('');
   });
 });
