@@ -12,7 +12,7 @@ const refused = (why: string): TurnTick => ({
 });
 
 describe('whoseTurn', () => {
-  it.each(['conflict-attempts-spent', 'ci-red-attempts-spent'])('answers nobody for a %s hold', (reason) => {
+  it.each(['conflict-attempts-spent', 'ci-red-attempts-spent', 'route-next-sprint'])('answers nobody for a %s hold', (reason) => {
     expect(whoseTurn(held(reason))).toEqual({ turn: 'nobody', cause: reason });
   });
 
