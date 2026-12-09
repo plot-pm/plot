@@ -452,7 +452,7 @@ export const commitAndPush = async (
   main: string,
   who: string,
   message: string,
-  noun: 'approval' | 'delivery' | 'release' | 'verification' | 'design move' | 'PR record' | 'brief booking' | 'supersession' | 'story status',
+  noun: 'approval' | 'delivery' | 'release' | 'verification' | 'design move' | 'PR record' | 'brief booking' | 'supersession' | 'story status' | 'admission',
   nothingMessage: string,
   reapply: (tmpwt: string) => Promise<void>,
   write: Printer,
