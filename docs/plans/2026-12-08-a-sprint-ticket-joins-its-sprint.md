@@ -19,6 +19,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/ticket-plan-retry`
 - **Started:** 2026-12-09, Jan Wloka, `feature/cycle-admits-sprint-tickets`
 - **Started:** 2026-12-09, Jan Wloka, `feature/admission-line-receipt`
+- **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-runs-admission`
 
 ## Changelog
 
