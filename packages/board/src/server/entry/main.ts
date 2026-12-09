@@ -35,7 +35,7 @@ import { recordActionReceipt } from '../action-receipt.js';
 import { planGateAnswer, planGateAskFrom } from './plangate.js';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import { shapeDrift, type ShapeChange } from '@plot-pm/domain/rules/shape-drift';
-import { shapeReadingFrom } from './approve.js';
+import { shapeReadingFrom } from './shape-reading-from.js';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
