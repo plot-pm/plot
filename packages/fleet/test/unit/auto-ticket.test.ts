@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +50,7 @@ interface Opts {
   verdict?: string | null;
   open?: 'opened' | 'unaskable' | 'failed' | 'may-exist';
   status?: 'ok' | 'unaskable';
+  decision?: RouteDecisionFileReading;
 }
 
 const rig = (opts: Opts = {}) => {
@@ -92,6 +94,7 @@ const rig = (opts: Opts = {}) => {
     }),
     readVerdictFile: () => (opts.verdict === undefined ? FINDINGS : opts.verdict),
     notify: (m) => calls.notes.push(m),
+    ...(opts.decision === undefined ? {} : { routeDecisions: () => ({ read: async () => ({ ok: true as const, value: opts.decision! }) }) }),
   };
   return { world, calls, record: () => record };
 };
@@ -207,6 +210,26 @@ describe('ticketTick', () => {
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
     expect(result!.step.step).toBe('fixer');
     expect(r.calls.open).toHaveLength(0);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('writes the accepted success on a person\'s accept with budget left and a covering ticket', async () => {
+    const covering: TicketRecord = { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] };
+    const accept: RouteDecisionFileReading = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'accept', at: '2026-12-09T08:00:00.000Z', by: 'jwloka' } };
+    const r = rig({ attempts: 'none', record: covering, decision: accept });
+    const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(result!.step).toMatchObject({ step: 'write-status', why: 'ticket-accepted' });
+    expect(result!.acted).toEqual({ done: true });
+    expect(r.calls.status).toEqual([
+      { sha: HEAD, state: 'success', context: 'plot/review', description: '2 HIGH findings; ticketed #12', targetUrl: 'https://host/pr/7' },
+    ]);
+  });
+
+  it('starts the fixer on a person\'s fixer decision whatever the ticket says', async () => {
+    const fixer: RouteDecisionFileReading = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T08:00:00.000Z', by: 'jwloka', attempts: 0 } };
+    const r = rig({ attempts: 'none', decision: fixer });
+    const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
     expect(r.calls.status).toHaveLength(0);
   });
 
