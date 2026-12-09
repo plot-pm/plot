@@ -6,7 +6,11 @@ import {
   supersedeAction,
   withActionAvailability,
   type PlanCardFactsReadings,
+  type PlanShapeGateReading,
 } from '../src/rules/plan-card-facts.js';
+import { shapeRefusal, type ApproveShape } from '../src/rules/shape-refusal.js';
+import type { ShapeReading } from '../src/rules/shape-reading.js';
+import { approve, refused, type ApproveReadings } from '../src/workflows/index.js';
 
 const controls = (over: Partial<CardControlsReadings> = {}) =>
   cardControls({ state: 'approved', status: 'approved', started: false, ...over });
@@ -448,5 +452,126 @@ describe('planCardFacts: planning repository', () => {
 
   it('carries no field for an empty repository name', () => {
     expect('planningRepo' in facts({ planningRepo: '' }).ownership).toBe(false);
+  });
+});
+
+describe('planCardFacts: the shape stops Approve', () => {
+  const JUROR = 'shape-r1-shape-and-slices.md';
+  const letters = (author: string, juror: string | null, slices: ShapeReading['slices'] = []): ShapeReading => ({
+    author: author as 'V',
+    juror: juror === null ? { juror: 'absent' } : { juror: 'letter', letter: juror as 'V', round: 1, file: JUROR },
+    slices,
+  });
+  const at = (gates: 'on' | 'disagree' | 'all', reading: ShapeReading): ApproveShape => ({ gates, reading });
+  const TWO = ['feature/one', 'feature/two'];
+  const THREE = ['feature/s1', 'feature/s2', 'feature/s3'];
+  const draft = (shape: ApproveShape, over: Partial<PlanShapeGateReading> = {}, state = 'draft') => facts({
+    state,
+    status: state === 'approved' ? 'approved' : 'draft',
+    controls: controls({ state, status: state === 'approved' ? 'approved' : 'draft' }),
+    slices: null,
+    shapeGate: { shape, review: 'pr', branches: TWO, ...over },
+  });
+  const approveAction = (f: ReturnType<typeof facts>) => f.next.primary;
+
+  it('a Draft plan with Shape H under on disables Approve with shape-refused shape-h', () => {
+    const primary = approveAction(draft(at('on', letters('H', null))));
+    expect(primary?.action).toBe('approve');
+    expect(primary?.enabled).toBe(false);
+    expect(primary?.reason).toMatchObject({ kind: 'shape-refused', refusal: 'shape-h' });
+  });
+
+  it('a disputed plan under disagree gives shape-person naming both letters and the slug', () => {
+    expect(approveAction(draft(at('disagree', letters('V', 'O'))))).toEqual({
+      action: 'approve',
+      enabled: false,
+      reason: { kind: 'shape-person', cause: 'shape-disagree', author: 'V', juror: 'O', slug: 'x' },
+    });
+  });
+
+  it('the same disputed plan under on keeps Approve enabled', () => {
+    expect(approveAction(draft(at('on', letters('V', 'O'))))).toEqual({ action: 'approve', enabled: true, reason: null });
+  });
+
+  it('a plan with the gates off keeps Approve enabled', () => {
+    expect(approveAction(draft({ gates: 'off' }))).toEqual({ action: 'approve', enabled: true, reason: null });
+  });
+
+  it('a plan with no shape reading keeps Approve enabled', () => {
+    expect(approveAction(facts({
+      state: 'draft', status: 'draft', controls: controls({ state: 'draft', status: 'draft' }), slices: null, shapeGate: null,
+    }))).toEqual({ action: 'approve', enabled: true, reason: null });
+  });
+
+  it('a plan that reads H and is disputed gives shape-refused, not shape-person', () => {
+    expect(approveAction(draft(at('disagree', letters('V', 'H'))))?.reason).toMatchObject({ kind: 'shape-refused', refusal: 'shape-h' });
+  });
+
+  it('a disputed in-session plan gives shape-person; an agreeing one stays enabled', () => {
+    expect(approveAction(draft(at('disagree', letters('V', 'O')), { review: 'in-session' }))?.reason)
+      .toMatchObject({ kind: 'shape-person', cause: 'shape-disagree' });
+    expect(approveAction(draft(at('disagree', letters('V', 'V')), { review: 'in-session' })))
+      .toEqual({ action: 'approve', enabled: true, reason: null });
+  });
+
+  it('an agreeing Design plan stays enabled', () => {
+    expect(approveAction(draft(at('all', letters('V', 'V')), {}, 'design'))).toEqual({ action: 'approve', enabled: true, reason: null });
+  });
+
+  it('an O plan under all gives shape-person with cause shape-o', () => {
+    expect(approveAction(draft(at('all', letters('O', 'O'))))?.reason)
+      .toEqual({ kind: 'shape-person', cause: 'shape-o', author: 'O', juror: 'O', slug: 'x' });
+  });
+
+  it('an I plan with three branches gives shape-refused shape-i-slices with its next step', () => {
+    const slices = THREE.map((branch) => ({ branch }));
+    const reason = approveAction(draft(at('on', letters('I', 'I', slices)), { branches: THREE }))?.reason;
+    expect(reason).toMatchObject({ kind: 'shape-refused', refusal: 'shape-i-slices' });
+    expect(reason?.kind === 'shape-refused' && reason.detail).toBe(shapeRefusal('x', at('on', letters('I', 'I', slices)), THREE)?.detail);
+  });
+
+  it('an unrecognised Shape gates word gives shape-refused naming the word', () => {
+    const reason = approveAction(draft({ gates: 'unrecognised', word: 'yes' }))?.reason;
+    expect(reason).toMatchObject({ kind: 'shape-refused', refusal: 'shape-gates-unrecognised' });
+    expect(reason?.kind === 'shape-refused' && reason.detail).toContain("'yes'");
+  });
+
+  it('an approved plan with Shape H gives no shape reason', () => {
+    const f = draft(at('on', letters('H', 'H')), {}, 'approved');
+    expect([f.next.primary, ...f.next.secondary].some((a) => a?.reason?.kind === 'shape-refused')).toBe(false);
+  });
+
+  describe('the card answers what approve answers', () => {
+    const table: readonly [string, ApproveShape, readonly string[]][] = [
+      ['unrecognised', { gates: 'unrecognised', word: 'maybe' }, TWO],
+      ['ambiguous', { gates: 'on', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files: ['shape-r2-a.md', 'shape-r2-b.md'] }, slices: [] } }, TWO],
+      ['unreadable', { gates: 'on', reading: { author: 'V', juror: { juror: 'unreadable', round: 2, file: 'shape-r2-a.md', why: 'no Shape line' }, slices: [] } }, TWO],
+      ['author H', at('on', letters('H', null)), TWO],
+      ['juror H', at('disagree', letters('V', 'H')), TWO],
+      ['I with three', at('on', letters('I', 'I', THREE.map((branch) => ({ branch })))), THREE],
+      ['slice letter on I', at('on', letters('I', 'I', [{ branch: 'feature/one', shape: 'A' }, { branch: 'feature/two' }])), TWO],
+      ['slice letter invalid', at('on', letters('V', 'V', [{ branch: 'feature/one', shape: 'V' }, { branch: 'feature/two' }])), TWO],
+      ['exception not first', at('on', letters('V', 'V', [{ branch: 'feature/one' }, { branch: 'feature/two', shape: 'A' }])), TWO],
+      ['agreeing V', at('on', letters('V', 'V')), TWO],
+    ];
+    const readings = (shape: ApproveShape, branches: readonly string[]): ApproveReadings => ({
+      slug: 'x', file: 'docs/plans/2026-11-01-x.md', parsed: true, phase: 'draft', review: 'pr', impl: 'own-branches',
+      branches, sprint: '', sprintFile: '', approvedRecord: '',
+      pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/x' }, shape,
+    });
+    for (const [name, shape, branches] of table) {
+      it(name, () => {
+        const out = approve(readings(shape, branches), { on: '2026-12-09', who: 'jwloka', channel: 'in-session', people: ['jwloka'] });
+        const reason = approveAction(draft(shape, { branches }))?.reason ?? null;
+        const shared = shapeRefusal('x', shape, branches);
+        if (shared === undefined) {
+          expect(reason?.kind).not.toBe('shape-refused');
+          expect(refused(out) && out.reason.startsWith('shape-')).toBe(false);
+        } else {
+          expect(reason).toEqual({ kind: 'shape-refused', refusal: shared.reason, detail: shared.detail });
+          expect(refused(out) && [out.reason, out.detail]).toEqual([shared.reason, shared.detail]);
+        }
+      });
+    }
   });
 });
