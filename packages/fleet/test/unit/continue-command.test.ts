@@ -12,6 +12,16 @@ import { run } from '../../src/server/entry/continue-command.js';
 import { branchFromPulse, lookupBranch } from '@plot-pm/domain';
 import { continueBranch } from '../../src/shared/continue-command.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
+import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
+import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
+
+/** The `person` lines of a repository's run log, read back through the run-log decoder. */
+const personLines = async (repo: string): Promise<readonly RunLogLine[]> => {
+  const read = await runLogFile({ cwd: repo }).read();
+  if (!read.ok) throw new Error('run log unread');
+  return read.value.filter((line) => line.step === 'person');
+};
 
 // The refusals the continue controller keeps, with no board: they are answered
 // from the pulse value alone, before any agent starts.
@@ -138,6 +148,7 @@ describe('the continue entry maps PLOT_UNATTENDED to the caller', () => {
     }
     expect(code).toBe(1);
     expect(warned.join('')).toContain('unattended');
+    expect(await personLines(repo)).toEqual([]);
   });
 });
 
@@ -225,25 +236,34 @@ describe('the continue entry on a desk holding PLOT-BLOCKED', () => {
     const pid = /pid (\d+)/.exec(out.join(''))?.[1];
     expect(pid).toBeDefined();
     expect(pid).not.toBe('424242');
-    return out.join('');
+    return { out: out.join(''), repo };
   };
 
   it('starts a new pid through the default bridged pulse, in a fresh session where the manifest names none', async () => {
-    expect(await startBlocked('')).toMatch(/^fresh session [0-9a-f-]{36}$/m);
+    expect((await startBlocked('')).out).toMatch(/^fresh session [0-9a-f-]{36}$/m);
   });
 
   it('names the session it resumes', async () => {
-    const out = await startBlocked('sess-i', (dir) => fs.writeFileSync(path.join(dir, 'sess-i.jsonl'), `${JSON.stringify({ type: 'user', gitBranch: 'feature/blocked-desk' })}\n`));
+    const { out } = await startBlocked('sess-i', (dir) => fs.writeFileSync(path.join(dir, 'sess-i.jsonl'), `${JSON.stringify({ type: 'user', gitBranch: 'feature/blocked-desk' })}\n`));
     expect(out).toMatch(/^resumes sess-i$/m);
   });
 
   it('names a fresh session and each rejected handle with its reason', async () => {
-    const out = await startBlocked('sess-r', (dir) =>
+    const { out } = await startBlocked('sess-r', (dir) =>
       fs.writeFileSync(path.join(dir, 'sess-r.jsonl'), `${JSON.stringify({ type: 'agent-setting', agentSetting: 'unblocker', sessionId: 'sess-r' })}\n`),
     );
     expect(out).toMatch(/^fresh session [0-9a-f-]{36} \(sess-r: role-transcript\)$/m);
   });
 
+
+  it('a landed continue appends exactly one person line, continue: <branch>, that the reader decodes', async () => {
+    const { repo } = await startBlocked('');
+    const lines = await personLines(repo);
+    expect(lines).toEqual([
+      { plan: '', branch: 'feature/blocked-desk', pr: '', head: '', step: 'person', outcome: 'continue: feature/blocked-desk', at: expect.any(String) },
+    ]);
+    expect(personOutcome(lines[0]!.outcome)).toEqual({ kind: 'person', act: 'continue', detail: 'feature/blocked-desk' });
+  });
 
   it('--who jwloka writes author=jwloka on the answered row', async () => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-continue-who-')));

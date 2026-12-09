@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { branchFromPulse, pulseBranchReading, type Caller, type DeskMonitors, type FleetReading } from '@plot-pm/domain';
-import { editHoldFile, fixerAttemptsFile, hostShell, treesGit, workerRecordsFile } from '@plot-pm/domain/adapters';
+import { editHoldFile, fixerAttemptsFile, hostShell, runLogFile, treesGit, workerRecordsFile } from '@plot-pm/domain/adapters';
 import { EDIT_HOLD_VERSION, type EditHoldAmendRecord } from '@plot-pm/domain/entities/edit-hold';
 import type { EditHoldStore } from '@plot-pm/domain/ports/edit-hold';
 import { amendInstruction, amendTarget, type AmendPr } from '@plot-pm/domain/rules/amend-target';
@@ -13,6 +13,8 @@ import { readDeskLoop } from './desk-loop.js';
 import { refusal } from './continue-command.js';
 import { continueOnDesk, type ContinuationOptions, type DeskContinuation, type RestartVerdict } from './continuation.js';
 import { stateHomeOfOpts } from './action-log.js';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { appendDeskActLine } from './person-line.js';
 
 /** What an amendment asks of the world, as values; a test replaces each. */
 export interface AmendReaders {
@@ -56,6 +58,8 @@ export interface AmendSliceInput {
   stopLoop?: Parameters<typeof continueOnDesk>[0]['stopLoop'];
   /** Spawns the worker start; {@link continueOnDesk}'s default where absent. */
   spawn?: Parameters<typeof continueOnDesk>[0]['spawn'];
+  /** The run log a started run appends its `person` line to; the repository's own where absent. */
+  runLog?: RunLog;
 }
 
 /** The `PLOT-BLOCKED*` file at a worktree's root, or `''`. */
@@ -150,10 +154,18 @@ export const adapterAmendReaders = (opts: ContinuationOptions): AmendReaders => 
  * still hashes to the text this call wrote. The person's hold record is never
  * read or written.
  *
+ * A started run appends one `person` line, `amend: <branch>`, to the run log,
+ * also where the answer carries a `warning`; a failed append is reported on
+ * stderr and leaves the answer unchanged.
+ *
  * @param input - the repository, the reading, the branch and the instruction.
  * @returns what {@link continueOnDesk} answers, or the refusal that stopped the amendment.
  */
-export const amendSlice = async (input: AmendSliceInput): Promise<DeskContinuation> => {
+export const amendSlice = async (input: AmendSliceInput): Promise<DeskContinuation> =>
+  appendDeskActLine(input.runLog ?? runLogFile({ cwd: input.opts.repoRoot }), 'amend', input.branch, await amendOnDesk(input));
+
+/** {@link amendSlice} without its `person` line. */
+const amendOnDesk = async (input: AmendSliceInput): Promise<DeskContinuation> => {
   const { opts, branch } = input;
   const reading = pulseBranchReading(input.pulse, input.pulseComplete ?? true, input.lastCompletePulse ?? null, branch);
   const found = reading.kind === 'listed' ? branchFromPulse(reading.pulse, branch) : null;

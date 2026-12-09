@@ -91,6 +91,7 @@ describe('plot-ask pr-hold and pr-hold-lift', () => {
     expect(out).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(out.mock.calls[0]?.[0]))).toMatchObject({ ok: false, reason: 'already-held' });
     expect(await store.read(3940)).toEqual(answered({ kind: 'record', record: HOLD }));
+    expect(await runLogFile({ cwd: process.env.PLOT_REPO_ROOT }).read()).toEqual(answered([]));
   });
 
   it('lifts the hold in the repository\'s state home and exits 0', async () => {

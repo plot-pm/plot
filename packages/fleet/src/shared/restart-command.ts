@@ -19,6 +19,9 @@ import { deskFromOrigin, type OriginDesk, type OriginDeskInput } from './origin-
 import { prIndexRowsOf } from './walk-index.js';
 import { stateHomeOfOpts } from './action-log.js';
 import { editHoldReader } from './edit-hold-read.js';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { appendDeskActLine } from './person-line.js';
 
 /** The prompt the restarted worker reads in place of a person's answer. */
 export const RESTART_ANSWER =
@@ -71,6 +74,8 @@ export interface RestartBranchInput {
   readers?: RestartReaders;
   /** Cuts a desk at `origin/<branch>` where this machine holds none; {@link deskFromOrigin} where absent. */
   originDesk?: (input: OriginDeskInput) => Promise<OriginDesk>;
+  /** The run log a started run appends its `person` line to; the repository's own where absent; `null` appends none. */
+  runLog?: RunLog | null;
 }
 
 /**
@@ -148,7 +153,9 @@ const markerFile = (worktree: string): string => {
  * with the reason `originResume` names, and the new manifest records the
  * slice's base. Then {@link continueOnDesk} holds the desk's continue lock, and under it this
  * reads the PR index's merged reading, the edit hold, the pull request, the worker and the live loop, asks `restartWorker`,
- * and starts a new worker only on its decision.
+ * and starts a new worker only on its decision. A started worker appends one
+ * `person` line, `restart: <branch>`, to the run log, unless `runLog` is
+ * `null`; a failed append is reported on stderr and leaves the answer unchanged.
  *
  * @param input - the repository, the reading and the branch.
  * @returns what {@link continueOnDesk} answers, or a refusal naming the rule that stopped the restart.
@@ -203,7 +210,7 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
     if (outcome.outcome === 'decided') return { ok: true, answer: restartAnswer(pr) };
     return { ok: false, status: 409, reason: continueReason(outcome.reason), detail: outcome.detail };
   };
-  return continueOnDesk({
+  const outcome = await continueOnDesk({
     opts,
     readCfg: input.readCfg,
     caller: input.caller,
@@ -216,4 +223,6 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
     monitors: input.monitors,
     restart,
   });
+  if (input.runLog === null) return outcome;
+  return appendDeskActLine(input.runLog ?? runLogFile({ cwd: opts.repoRoot }), 'restart', branch, outcome);
 };

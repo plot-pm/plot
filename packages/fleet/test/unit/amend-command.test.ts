@@ -12,6 +12,17 @@ import type { FleetReading } from '@plot-pm/domain';
 import { run } from '../../src/server/entry/amend-command.js';
 import { adapterAmendReaders, amendSlice, type AmendReaders } from '../../src/shared/amend-command.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
+import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
+import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
+import { failed } from '@plot-pm/domain';
+
+/** The `person` lines of a repository's run log, read back through the run-log decoder. */
+const personLines = async (repo: string): Promise<readonly RunLogLine[]> => {
+  const read = await runLogFile({ cwd: repo }).read();
+  if (!read.ok) throw new Error('run log unread');
+  return read.value.filter((line) => line.step === 'person');
+};
 
 // The amend controller: one run on a slice whose PR is open, with a person's
 // instruction in a continuation file the worker loop reads as an amendment.
@@ -225,6 +236,43 @@ describe('amendSlice on a desk', () => {
     });
   });
 
+  it('a started amendment appends exactly one person line, amend: <branch>, that the reader decodes', async () => {
+    const f = fixture();
+    expect((await amend(f)).kind).toBe('started');
+    const lines = await personLines(f.repo);
+    expect(lines).toEqual([{ plan: '', branch, pr: '', head: '', step: 'person', outcome: `amend: ${branch}`, at: expect.any(String) }]);
+    expect(personOutcome(lines[0]!.outcome)).toEqual({ kind: 'person', act: 'amend', detail: branch });
+  });
+
+  it('a started amendment whose record stamp warns still appends one person line', async () => {
+    const f = fixture();
+    let writes = 0;
+    const store = {
+      ...f.store,
+      writeAmend: async (record: Parameters<typeof f.store.writeAmend>[0]) => {
+        writes += 1;
+        return writes === 1 ? f.store.writeAmend(record) : failed<void>('disk full');
+      },
+    };
+    const started = await amend(f, { readers: readersFor(f, { store }) });
+    expect(started).toMatchObject({ kind: 'started', warning: expect.stringContaining('could not be written') });
+    expect((await personLines(f.repo)).map((line) => line.outcome)).toEqual([`amend: ${branch}`]);
+  });
+
+  it('a run log that cannot be written leaves the started answer and its pid unchanged', async () => {
+    const f = fixture();
+    const broken: RunLog = {
+      read: async () => { throw new Error('unreadable'); },
+      append: async () => { throw new Error('unwritable'); },
+    };
+    const started = await amend(f, { runLog: broken });
+    expect(started.kind).toBe('started');
+    if (started.kind !== 'started') return;
+    expect(started.warning).toBeUndefined();
+    expect(JSON.parse(fs.readFileSync(amendPath(f), 'utf8')).pid).toBe(Number(started.pid));
+    expect(await personLines(f.repo)).toEqual([]);
+  });
+
   it("leaves a person's hold record byte-identical", async () => {
     const f = fixture();
     fs.mkdirSync(f.holds, { recursive: true });
@@ -305,6 +353,7 @@ describe('amendSlice on a desk', () => {
       const before = listing(f.desk);
       const out = await amend(f);
       expect(out).toMatchObject({ kind: 'refused', reason: 'blocked-marker' });
+      expect(await personLines(f.repo)).toEqual([]);
       expect(listing(f.desk)).toEqual(before);
       expect(fs.existsSync(amendPath(f))).toBe(false);
     });

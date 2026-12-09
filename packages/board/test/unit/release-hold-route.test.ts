@@ -91,6 +91,18 @@ describe('POST /api/release-hold', () => {
     expect(writes).toHaveLength(1);
   });
 
+  it('a landed hold appends one release-hold person line with the full head, and an already-held refusal none', async () => {
+    const { ports } = memoryPorts();
+    const { runLog, lines } = tempRunLog();
+    expect((await post(handleReleaseHold, { sha: HEAD.slice(0, 9) }, ports, {}, {}, runLog)).status).toBe(200);
+    expect((await post(handleReleaseHold, { sha: HEAD }, ports, {}, {}, runLog)).body).toMatchObject({ ok: false, reason: 'already-held' });
+    const written = await lines();
+    expect(written).toEqual([
+      { plan: '', branch: '', pr: '3719', head: HEAD, step: 'person', outcome: `release-hold: ${HEAD}`, at: expect.any(String) },
+    ]);
+    expect(personOutcome(written[0]!.outcome)).toEqual({ kind: 'person', act: 'release-hold', detail: HEAD });
+  });
+
   it('records the passkey challenge life as the bound of a hold the Approve button takes', async () => {
     const { ports, writes } = memoryPorts();
     const answer = await post(handleReleaseHold, { sha: HEAD, ceremony: true }, ports);
@@ -121,9 +133,9 @@ describe('POST /api/release-hold-lift', () => {
     await post(handleReleaseHold, { sha: HEAD }, ports, {}, {}, runLog);
     const other = 'a'.repeat(40);
     expect((await post(handleReleaseHoldLift, { sha: other }, ports, {}, {}, runLog)).body).toMatchObject({ ok: false, reason: 'head-not-held' });
-    expect(await lines()).toEqual([]);
+    expect((await lines()).map((line) => line.outcome)).toEqual([`release-hold: ${HEAD}`]);
     expect((await post(handleReleaseHoldLift, { sha: HEAD.slice(0, 9) }, ports, {}, {}, runLog)).status).toBe(200);
-    const written = await lines();
+    const written = (await lines()).slice(1);
     expect(written).toEqual([
       { plan: '', branch: '', pr: '3719', head: HEAD, step: 'person', outcome: `release-hold-lift: ${HEAD}`, at: expect.any(String) },
     ]);

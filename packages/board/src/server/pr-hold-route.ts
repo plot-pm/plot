@@ -16,7 +16,7 @@ export interface PrHoldOptions extends BuildBoardOptions {
   ports?: PrHoldPorts;
   /** The environment the caller is read from; `process.env` where absent. */
   env?: NodeJS.ProcessEnv;
-  /** The run log a landed lift appends its `person` line to; the repository's own where absent. */
+  /** The run log a landed hold or lift appends its `person` line to; the repository's own where absent. */
   runLog?: RunLog;
 }
 
@@ -54,6 +54,9 @@ const routeFor = (act: (ports: PrHoldPorts, pr: number, reason: string) => Promi
       ? prHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
     const result = await act(ports, pr, (reason ?? '').trim());
+    if (result.ok && result.act === 'hold') {
+      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'pr-hold', detail: `#${result.pr}`, pr: String(result.pr) });
+    }
     if (result.ok && result.act === 'lift') {
       await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
     }
@@ -66,7 +69,8 @@ const routeFor = (act: (ports: PrHoldPorts, pr: number, reason: string) => Promi
  * Runs `prHoldAt` in this process and answers 200 with the record's fields, or
  * the refusal with the status from {@link prHoldStatus}. Answers 403 for a
  * cross-origin request, and 400 for a `pr` that is not a positive integer or a
- * `reason` that is not a string.
+ * `reason` that is not a string. A landed hold appends one `person` line,
+ * `pr-hold: #<pr>`, to the run log; a failed append leaves the answer unchanged.
  */
 export const handlePrHold = routeFor((ports, pr, reason) => prHoldAt(ports, pr, reason));
 

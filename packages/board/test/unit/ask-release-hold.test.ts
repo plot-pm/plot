@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answered } from '@plot-pm/domain';
-import { prIndexFile, releaseHoldPersonFile } from '@plot-pm/domain/adapters';
+import { prIndexFile, releaseHoldPersonFile, runLogFile } from '@plot-pm/domain/adapters';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
 import type { ReleaseHoldPersonRecord } from '@plot-pm/domain/entities/release-hold-person';
 
@@ -92,6 +93,25 @@ describe('plot-ask release-hold and release-hold-lift', () => {
     expect(await run(['release-hold-lift', HEAD.slice(0, 9), '--who', 'eins78'], HERE, out)).toBe(0);
     expect(JSON.parse(String(out.mock.calls[0]?.[0]))).toMatchObject({ ok: true, act: 'lift', pr: 3719, head: HEAD });
     expect(await store.read()).toMatchObject(answered({ act: 'lift', head: HEAD, by: 'eins78' }));
+  });
+
+  it('holds the release head, exits 0 and appends one release-hold person line', async () => {
+    await repoWithHold(null);
+    const repoRoot = process.env.PLOT_REPO_ROOT!;
+    execFileSync('git', ['-C', repoRoot, 'remote', 'add', 'origin', 'https://github.com/example/repo.git'], { stdio: 'ignore' });
+    execFileSync('git', ['-C', repoRoot, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main'], { stdio: 'ignore' });
+    const row = {
+      number: 3719, head: 'changeset-release/main', base: 'main', state: 'OPEN' as const, draft: false,
+      checks: 'green', review: '', url: 'u', headSha: HEAD, checksSha: HEAD, ciChecks: 'green' as const,
+    };
+    await prIndexFile({ cwd: repoRoot }).write('github', { v: PR_INDEX_VERSION, connector: 'github', watermark: null, complete: true, at: '2026-11-26T20:00:00Z', rows: [row] });
+    const out = vi.fn();
+    expect(await run(['release-hold', HEAD.slice(0, 9), '--who', 'jwloka'], HERE, out)).toBe(0);
+    expect(JSON.parse(String(out.mock.calls[0]?.[0]))).toMatchObject({ ok: true, act: 'hold', pr: 3719, head: HEAD });
+    const log = await runLogFile({ cwd: repoRoot }).read();
+    expect(log.ok && log.value.map((l) => [l.step, l.pr, l.head, personOutcome(l.outcome)])).toEqual([
+      ['person', '3719', HEAD, { kind: 'person', act: 'release-hold', detail: HEAD }],
+    ]);
   });
 
   it('refuses a lift for a head the file does not name and exits 1', async () => {

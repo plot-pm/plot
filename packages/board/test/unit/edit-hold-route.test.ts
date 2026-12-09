@@ -83,13 +83,25 @@ describe('POST /api/edit-hold and /api/edit-hold-lift', () => {
     const { runLog, lines } = tempRunLog();
     expect(await post(handleEditHoldLift, { branch }, ports, {}, runLog)).toMatchObject({ status: 409, body: { reason: 'not-held' } });
     await post(handleEditHold, { branch }, ports, {}, runLog);
-    expect(await lines()).toEqual([]);
+    expect((await lines()).map((line) => line.outcome)).toEqual([`edit-hold: ${branch}`]);
     expect((await post(handleEditHoldLift, { branch }, ports, {}, runLog)).status).toBe(200);
-    const written = await lines();
+    const written = (await lines()).slice(1);
     expect(written).toEqual([
       { plan: '', branch, pr: '', head: '', step: 'person', outcome: `edit-hold-lift: ${branch}`, at: expect.any(String) },
     ]);
     expect(personOutcome(written[0]!.outcome)).toEqual({ kind: 'person', act: 'edit-hold-lift', detail: branch });
+  });
+
+  it('a landed hold appends one edit-hold person line, and an already-held refusal none', async () => {
+    const ports = filePorts();
+    const { runLog, lines } = tempRunLog();
+    expect((await post(handleEditHold, { branch, reason: 'hand edit' }, ports, {}, runLog)).status).toBe(200);
+    expect(await post(handleEditHold, { branch }, ports, {}, runLog)).toMatchObject({ status: 409, body: { reason: 'already-held' } });
+    const written = await lines();
+    expect(written).toEqual([
+      { plan: '', branch, pr: '', head: '', step: 'person', outcome: `edit-hold: ${branch}`, at: expect.any(String) },
+    ]);
+    expect(personOutcome(written[0]!.outcome)).toEqual({ kind: 'person', act: 'edit-hold', detail: branch });
   });
 
   it.each([handleEditHold, handleEditHoldLift])('refuses an unattended board with 403', async (handle) => {
