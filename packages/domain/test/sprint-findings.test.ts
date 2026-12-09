@@ -328,4 +328,78 @@ describe('sprintFindings', () => {
     expect(out.markdown).toContain('| pr-hold | #7 reason \\| with a pipe | #7 |');
     expect(out.markdown).toContain('Read on zio: 2 run-log lines, 2 from 2026-12-01 to 2026-12-07.');
   });
+
+  it('a key-free unrouted line with no verdict counts one finding at its severity, the first line per head', () => {
+    const H3 = 'c'.repeat(40);
+    const out = sprintFindings(input({
+      runLog: [
+        route('unrouted HIGH: no verdict'),
+        route('unrouted MEDIUM: a second line on the head', { at: LATER }),
+        route('unrouted MEDIUM: no verdict', { head: H2, at: LATER }),
+        route('unrouted LOW: no verdict', { head: H3, at: '2026-12-05T10:00:00.000Z' }),
+      ],
+    }));
+    expect(out.unrouted).toEqual([
+      { pr: 7, head: H1, high: 1, medium: 0, low: 0, reason: 'no verdict' },
+      { pr: 7, head: H2, high: 0, medium: 1, low: 0, reason: 'no verdict' },
+      { pr: 7, head: H3, high: 0, medium: 0, low: 1, reason: 'no verdict' },
+    ]);
+    expect(out.shares.map((s) => s.withoutRoute)).toEqual([1, 1, 1]);
+  });
+
+  it('a verdict that counts no findings clears the unrouted row of its head', () => {
+    const out = sprintFindings(input({
+      runLog: [route('unrouted HIGH: no verdict')],
+      verdicts: [verdict(verdictText([], { high: 0, medium: 0, low: 0 }, null))],
+    }));
+    expect(out.unrouted).toEqual([]);
+    expect(out.cutOver).toEqual({ without: 1, of: 1 });
+  });
+
+  it('a verdict with a refused Routes: line gives an unrouted row with the reason routes-refused', () => {
+    const out = sprintFindings(input({ verdicts: [verdict(verdictText([], { high: 1, medium: 0, low: 0 }, 'Routes: not a routes line'))] }));
+    expect(out.unrouted).toEqual([{ pr: 7, head: H1, high: 1, medium: 0, low: 0, reason: 'routes-refused' }]);
+    expect(out.cutOver).toBeNull();
+  });
+
+  it('a verdict with no Findings: line gives no unrouted row', () => {
+    const out = sprintFindings(input({ verdicts: [verdict('no counts here\n')] }));
+    expect(out.unrouted).toEqual([]);
+    expect(out.cutOver).toEqual({ without: 1, of: 1 });
+  });
+
+  it('an incomplete closed listing is named, and an issue with no closing date closes no ticket', () => {
+    const out = sprintFindings(input({
+      runLog: [route('same-sprint HIGH F1: outside')],
+      tickets: [ticket({ [H1]: 'same-sprint' })],
+      closed: answered({ issues: [issue('PLOT-1', null)], complete: false, pages: 1 }),
+    }));
+    expect(out.closedAnswer).toBe('answered, 1 closed, incomplete');
+    expect(out.keys[0]?.result).toBe('open');
+  });
+
+  it('skips a refused person line, a fixer-start that did not move, a refused route line and a key-free routed line', () => {
+    const out = sprintFindings(input({
+      runLog: [
+        line({ step: 'person', outcome: 'not a person act' }),
+        route('fixer HIGH F1: inside'),
+        line({ step: 'fixer-start', outcome: 'stayed' }),
+        route('drop HIGH F2: a HIGH drop is refused'),
+        route('fixer HIGH: no key'),
+      ],
+      attempts: [pushedAttempt(H1)],
+    }));
+    expect(out.touches).toEqual([]);
+    expect(out.keys).toEqual([{ pr: 7, key: 'F1', head: H1, severity: 'HIGH', route: 'fixer', reason: 'inside', result: 'open' }]);
+  });
+
+  it('keeps the first reviewer line for a head and key', () => {
+    const out = sprintFindings(input({ runLog: [route('fixer MEDIUM F1: first'), route('drop MEDIUM F1: second', { at: LATER })] }));
+    expect(out.keys).toEqual([{ pr: 7, key: 'F1', head: H1, severity: 'MEDIUM', route: 'fixer', reason: 'first', result: 'recorded' }]);
+  });
+
+  it('writes an empty PR cell for a person line that names no PR', () => {
+    const out = sprintFindings(input({ runLog: [line({ step: 'person', outcome: 'pr-hold: all', pr: '' })] }));
+    expect(out.markdown).toContain(`| ${AT} | pr-hold | all |  |`);
+  });
 });
