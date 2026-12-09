@@ -82,6 +82,18 @@ describe('POST /api/pr-hold', () => {
     expect(writes).toHaveLength(1);
   });
 
+  it('a landed hold appends one pr-hold person line, and an already-held refusal none', async () => {
+    const { ports } = memoryPorts();
+    const { runLog, lines } = tempRunLog();
+    expect((await post(handlePrHold, { pr: 3940, reason: 'waits for the vendor' }, ports, {}, {}, runLog)).status).toBe(200);
+    expect((await post(handlePrHold, { pr: 3940 }, ports, {}, {}, runLog)).body).toMatchObject({ ok: false, reason: 'already-held' });
+    const written = await lines();
+    expect(written).toEqual([
+      { plan: '', branch: '', pr: '3940', head: '', step: 'person', outcome: 'pr-hold: #3940', at: expect.any(String) },
+    ]);
+    expect(personOutcome(written[0]!.outcome)).toEqual({ kind: 'person', act: 'pr-hold', detail: '#3940' });
+  });
+
   it('refuses a second hold 409 already-held', async () => {
     const { ports, writes } = memoryPorts();
     await post(handlePrHold, { pr: 3940 }, ports);
@@ -130,9 +142,9 @@ describe('POST /api/pr-hold-lift', () => {
     expect((await post(handlePrHoldLift, { pr: 3940 }, ports, {}, {}, runLog)).body).toMatchObject({ ok: false, reason: 'not-held' });
     expect(await lines()).toEqual([]);
     await post(handlePrHold, { pr: 3940 }, ports, {}, {}, runLog);
-    expect(await lines()).toEqual([]);
+    expect((await lines()).map((line) => line.outcome)).toEqual(['pr-hold: #3940']);
     expect((await post(handlePrHoldLift, { pr: 3940 }, ports, {}, {}, runLog)).status).toBe(200);
-    const written = await lines();
+    const written = (await lines()).slice(1);
     expect(written).toEqual([
       { plan: '', branch: '', pr: '3940', head: '', step: 'person', outcome: 'pr-hold-lift: #3940', at: expect.any(String) },
     ]);

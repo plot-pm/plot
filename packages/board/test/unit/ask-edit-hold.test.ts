@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answered } from '@plot-pm/domain';
-import { editHoldFile } from '@plot-pm/domain/adapters';
+import { editHoldFile, runLogFile } from '@plot-pm/domain/adapters';
+import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { EditHoldAmendRecord, EditHoldPersonRecord } from '@plot-pm/domain/entities/edit-hold';
 
 import { run } from '../../src/server/entry/main.js';
@@ -94,6 +95,10 @@ describe('plot-ask edit-hold and edit-hold-lift', () => {
     expect(await run(['edit-hold', BRANCH, '--who', 'eins78'], HERE, again)).toBe(1);
     expect(lineOf(again)).toMatchObject({ ok: false, reason: 'already-held' });
     expect(await store.readPerson(BRANCH)).toEqual(first);
+    const log = await runLogFile({ cwd: process.env.PLOT_REPO_ROOT }).read();
+    expect(log.ok && log.value.map((l) => [l.step, l.branch, personOutcome(l.outcome)])).toEqual([
+      ['person', BRANCH, { kind: 'person', act: 'edit-hold', detail: BRANCH }],
+    ]);
   });
 
   it('lifts by writing lift and removing the amendment record, and exits 0', async () => {
