@@ -287,6 +287,51 @@ test('a planOnly answer selects no job, not checks, with empty test lists', () =
   assert.equal(out.contracts_tests, '');
 });
 
+const EIGHT_READERS = [
+  'branch-claims',
+  'plan-shape-blind',
+  'plan-store',
+  'plan-walk-estate',
+  'sprint-item',
+  'sprint-score',
+  'slice-chain',
+  'slice-pr-annotation',
+].map((name) => `corpus/${name}.corpus.test.ts`);
+
+test('a planOnly answer with readers runs the contract and corpus readers and nothing else', () => {
+  const out = map({
+    changed: 'docs/plans/x.md\n',
+    selection: answer({
+      suites: ['.', 'corpus'],
+      checks: [always],
+      corpus: true,
+      estateTests: ['test/reconcile/parser.test.mjs'],
+      planOnly: true,
+      planOnlyReaders: {
+        contracts: ['test/reconcile/parser.test.mjs'],
+        corpus: EIGHT_READERS.map((file) => `packages/domain/${file}`),
+      },
+    }),
+  });
+  assert.equal(out.contracts, 'true');
+  assert.equal(out.contracts_tests, 'test/reconcile/parser.test.mjs');
+  assert.equal(out.corpus, 'true');
+  assert.equal(out.corpus_tests, EIGHT_READERS.join(' '));
+  for (const job of ['board', 'delivery', 'domain', 'fleet', 'e2e', 'macos', 'census', 'checks']) {
+    assert.equal(out[job], 'false', job);
+  }
+});
+
+test('a planOnly answer with empty readers selects no job', () => {
+  const out = map({
+    changed: 'docs/stories/s/DESIGN.md\n',
+    selection: answer({ checks: [always], planOnly: true, planOnlyReaders: { contracts: [], corpus: [] } }),
+  });
+  for (const job of ALL_JOBS) assert.equal(out[job], 'false', job);
+  assert.equal(out.corpus_tests, '');
+  assert.equal(out.contracts_tests, '');
+});
+
 test('a planDataOnly answer with planOnly false maps as it does with no planOnly field', () => {
   const selection = { suites: ['.', 'corpus'], checks: [always], corpus: true, estateTests: ['test/reconcile/parser.test.mjs'], planDataOnly: true };
   const changed = 'docs/plans/x.md\n.plot/briefs/b.md\n';

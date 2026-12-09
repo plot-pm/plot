@@ -394,6 +394,20 @@ export const ESTATE_CORPUS_READERS: readonly string[] = [
 ].map((name) => `packages/domain/corpus/${name}.corpus.test.ts`);
 
 /**
+ * The command that runs corpus test files, as CI's `corpus` job runs a
+ * selected list.
+ *
+ * @param files - corpus test files, relative to the repository root.
+ * @returns the command, or `null` for no file.
+ */
+export const corpusReadersCommand = (files: readonly string[]): string | null =>
+  files.length === 0
+    ? null
+    : `pnpm --filter @plot-pm/domain exec vitest run --config vitest.corpus.config.ts ${files
+        .map((file) => shellWord(file.replace(/^packages\/domain\//, '')))
+        .join(' ')}`;
+
+/**
  * The estate readers a change runs when it is plan-only.
  *
  * @param planOnly - whether the change is plan-only (see {@link planOnlyChange}).

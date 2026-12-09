@@ -415,6 +415,25 @@ test('validate passes a skipped checks job only where the selection named it fal
   assert.equal(requireRun({ ...plan, CHECKS: 'success', CHECKS_SELECTED: 'true' }), 0, 'checks ran');
 });
 
+test('validate passes a plan-only selection whose contract readers ran, and fails one whose reader failed', () => {
+  // `ci-job-map.jq` selects `contracts` for a plan-only change with estate
+  // readers and keeps `checks` false. The `corpus` job is not in validate's
+  // needs, for a plan-only change as for any other.
+  const readers = {
+    GATES: 'success',
+    CHECKS: 'skipped',
+    CHECKS_SELECTED: 'false',
+    HELPER_CONTRACTS_1: 'success',
+    HELPER_CONTRACTS_2: 'success',
+    HELPER_CONTRACTS_SELECTED: 'true',
+    BOARD_INTEGRATION: 'skipped',
+    BOARD_INTEGRATION_SELECTED: 'false',
+  };
+  assert.equal(requireRun(readers), 0, 'the readers ran and checks was skipped');
+  assert.equal(requireRun({ ...readers, HELPER_CONTRACTS_1: 'failure' }), 1, 'a reader half failed');
+  assert.equal(requireRun({ ...readers, HELPER_CONTRACTS_2: 'skipped' }), 1, 'a selected reader half was skipped');
+});
+
 test('validate: a copy whose needs: lacks gates is refused', () => {
   const copy = mutate('validate', 'needs: [select, gates, checks,', 'needs: [select, checks,');
   assert.ok(tierRefusals(copy).includes('validate: needs: lacks gates'));
