@@ -10,7 +10,7 @@ license: CC0-1.0
 metadata:
   author: jwloka
   repo: https://github.com/plot-pm/plot
-  version: 1.0.0
+  version: 1.1.0
 compatibility: Designed for Claude Code and Cursor. Works on any plan, spec, story or Gherkin feature; needs no Plot conventions.
 ---
 
