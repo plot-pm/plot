@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -24,6 +24,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-acts-on-routes`
 - **Started:** 2026-12-09, Jan Wloka, `feature/fixer-reroutes`
 - **Started:** 2026-12-09, Jan Wloka, `feature/sprint-close-writes-findings`
+- **Delivered:** 2026-12-09
 
 ## Changelog
 
