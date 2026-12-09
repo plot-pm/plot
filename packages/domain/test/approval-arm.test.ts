@@ -80,6 +80,51 @@ describe('approvalArm — the shape reading', () => {
   });
 });
 
+describe('approvalArm — a fleetd-written plan with no juror letter', () => {
+  const wrote = (
+    gates: 'on' | 'disagree' | 'all',
+    fleetdWrote: 'yes' | 'no' | 'unread',
+    juror: ShapeReading['juror'] = { juror: 'absent' },
+  ): ArmShape => ({ gates, reading: { author: 'V', juror, slices: [] }, head: '1a2b3c4d5e6f', fleetdWrote });
+  const DRAFT = { phase: 'draft', review: 'pr' };
+
+  it.each(['disagree', 'all'] as const)('answers person for yes and author-only under %s', (gates) => {
+    expect(approvalArm(DRAFT, wrote(gates, 'yes'))).toBe('person');
+  });
+
+  it('answers pr for the same plan under on', () => {
+    expect(approvalArm(DRAFT, wrote('on', 'yes'))).toBe('pr');
+  });
+
+  it('answers pr where no start record names the plan', () => {
+    expect(approvalArm(DRAFT, wrote('disagree', 'no'))).toBe('pr');
+  });
+
+  it('answers pr where the shape carries no fleetdWrote at all', () => {
+    expect(approvalArm(DRAFT, at('disagree', 'V', undefined))).toBe('pr');
+  });
+
+  it('answers person where the start record is unread', () => {
+    expect(approvalArm(DRAFT, wrote('disagree', 'unread'))).toBe('person');
+  });
+
+  it('answers person where neither letter reads', () => {
+    expect(approvalArm(DRAFT, { gates: 'disagree', reading: reading(undefined, undefined), fleetdWrote: 'yes' })).toBe('person');
+  });
+
+  it('answers pr where the juror letter agrees', () => {
+    expect(approvalArm(DRAFT, { gates: 'disagree', reading: reading('V', 'V'), fleetdWrote: 'yes' })).toBe('pr');
+  });
+
+  it('does not take the cause for an ambiguous juror reading', () => {
+    expect(approvalArm(DRAFT, wrote('disagree', 'yes', { juror: 'ambiguous', round: 1, files: ['a.md', 'b.md'] }))).toBe('pr');
+  });
+
+  it('does not take the cause for an unreadable juror reading', () => {
+    expect(approvalArm(DRAFT, wrote('disagree', 'yes', { juror: 'unreadable', round: 1, file: 'a.md', why: 'no position' }))).toBe('pr');
+  });
+});
+
 describe('approvalArm — an O plan', () => {
   const draft = { phase: 'draft', review: 'pr' };
   /** A V plan, both letters agreeing, whose first slice line carries O. */

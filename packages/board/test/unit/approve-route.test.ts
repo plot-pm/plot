@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
+import { homeAt } from '@plot-pm/domain/adapters/state-home/state-home-git';
 import { approveStatus, handleApprove } from '../../src/server/approve.js';
 import { boardRunsSettled } from '../../src/server/board-run.js';
 import { rmTree } from '../helpers.mjs';
@@ -89,7 +90,7 @@ describe('approve on the SDK runner', () => {
 });
 
 /** `POST /api/approve` for `SLUG`, answering the status and the parsed JSON body. */
-const postBody = async (dir: string): Promise<{ status: number; body: Record<string, unknown> }> => {
+const postBody = async (dir: string, withHome = false): Promise<{ status: number; body: Record<string, unknown> }> => {
   const req = Readable.from([JSON.stringify({ slug: SLUG })]) as unknown as http.IncomingMessage;
   req.headers = {};
   req.method = 'POST';
@@ -107,7 +108,9 @@ const postBody = async (dir: string): Promise<{ status: number; body: Record<str
       return res;
     },
   } as unknown as http.ServerResponse;
-  await handleApprove(req, res, { repoRoot: dir, scriptsDir: SCRIPTS, host: 'localhost', port: 7777 });
+  await handleApprove(req, res, {
+    repoRoot: dir, scriptsDir: SCRIPTS, host: 'localhost', port: 7777, ...(withHome ? { stateHome: homeAt(dir) } : {}),
+  });
   return { status, body: text === '' ? {} : JSON.parse(text) };
 };
 
@@ -151,3 +154,39 @@ describe('approve on the agent arm — the shape reading', () => {
     await settled(() => approveStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
   });
 });
+
+describe('approve on the agent arm — a fleetd-written plan with no juror letter', () => {
+  /** `repo()` with `Shape gates` set to `gates`, the plan reading `Shape: V` and `Issue: #12`, and no juror file. */
+  const ticketRepo = (gates: string, record: boolean): string => {
+    const dir = repo();
+    fs.appendFileSync(path.join(dir, 'CLAUDE.md'), `- **Shape gates:** ${gates}\n`, 'utf8');
+    const planPath = path.join(dir, 'docs/plans', PLAN);
+    fs.writeFileSync(planPath, fs.readFileSync(planPath, 'utf8').replace('- **Review:** pr\n', '- **Review:** pr\n- **Shape:** V\n- **Issue:** #12\n'), 'utf8');
+    if (record) {
+      const records = path.join(dir, '.plot/state/ticket-plans');
+      fs.mkdirSync(records, { recursive: true });
+      fs.writeFileSync(
+        path.join(records, '12.json'),
+        `${JSON.stringify({ v: 1, ticket: '#12', pr: 7, head: 'a'.repeat(40), at: '2026-12-09T10:00:00Z' })}\n`,
+        'utf8',
+      );
+    }
+    return dir;
+  };
+
+  it('answers 409 naming the missing juror letter under disagree, and not the Design phase', async () => {
+    const dir = ticketRepo('disagree', true);
+    const { status, body } = await postBody(dir, true);
+    assert.equal(status, 409);
+    assert.match(String(body.error), /was written by fleetd for #12 and has no juror letter in the checkout/);
+    assert.doesNotMatch(String(body.error), /Design phase/);
+  });
+
+  it('starts the run for the same plan where no start record names its ticket', async () => {
+    const dir = ticketRepo('disagree', false);
+    useFakeClaude(path.dirname(dir), { outcome: 'done', summary: 'approved' });
+    assert.equal((await postBody(dir, true)).status, 202);
+    await settled(() => approveStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
+  });
+});
+
