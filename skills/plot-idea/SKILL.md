@@ -270,7 +270,10 @@ Recommend an answer from the slices and the code they touch, and state the signa
 
 No step here refuses a plan for a missing or unusual shape. `/plot-approve` reads the letter under the `Shape gates` config key.
 
-**An O plan names its domain expert and its examples.** Where the letter is `O`, or a slice line carries `<!-- shape: O -->`, ask: **"Who is the domain expert, and which examples show the domain's rules?"** Step 6 writes the expert as a `- **Domain expert:** <name>` line in `## Status`, and the examples as a `### Domain examples` section under `## Design` that holds at least one Gherkin `Scenario:` line or one example table row. Under `Shape gates: all`, `/plot-approve` refuses an O plan without either: `shape-o-expert-unnamed` and `shape-o-examples-absent`. Unattended, write the section only from examples the plan's sources state, and write no `Domain expert:` line where no source names the person; log the reason with `PLOT-UNASKED:`.
+**An O plan names its domain expert and its examples.** Where the letter is `O`, or a slice line carries `<!-- shape: O -->`, ask: **"Who is the domain expert, and which examples show the domain's rules?"** Step 6 writes the expert as a `- **Domain expert:** <name>` line in `## Status`, and the examples as a `### Domain examples` section under `## Design` that holds at least one Gherkin `Scenario:` line or one example table row. Under `Shape gates: all`, `/plot-approve` refuses an O plan without either: `shape-o-expert-unnamed` and `shape-o-examples-absent`.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** do not stop, and do not wait for a prompt line. Write the section only from examples the plan's sources state, and write no `Domain expert:` line where no source names the person.
+> `PLOT-UNASKED: Who is the domain expert, and which examples show the domain's rules? — default — proceeded; <what was left unwritten>, <reason>`
 
 > **Unattended (`PLOT_UNATTENDED=1`):** do not stop, and do not wait for a prompt line. The agent that writes the plan is its author, so its proposal is the answer. It writes its own three-part `Shape:` line from its reading of the plan and the code. Where no letter fits, it writes no Shape line and logs the reason:
 > `PLOT-UNASKED: What shape is this plan? — default — proceeded; no Shape line, <reason>`
