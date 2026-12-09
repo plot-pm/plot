@@ -7,6 +7,7 @@ import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { RepairMergeReading } from '../src/rules/repair-pr.js';
 import type { FixerAttemptsRecord, FixerRerun } from '../src/entities/fixer-attempts.js';
 import { fixerReadingOf } from '../src/rules/fixer-attempts.js';
+import { routeDecisionReading } from '../src/rules/route-decision.js';
 import { fleetOwner } from '../src/rules/fleet-scope.js';
 import type { EditHoldPid } from '../src/rules/edit-hold.js';
 import { ciRedArm, ciRerunArm, conflictArm, fixerPrNext, highArm, mergeArm, nextMerge, repairAdmits, restatusArm, reviewArm, reviewPendingStale, reviewPrNext, slicePrNext, type ReviewPrNextReadings, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
@@ -354,6 +355,52 @@ describe('slicePrNext', () => {
 
       it('keeps an unread hold over a route', () => {
         expect(highArm(readings({ row: r, fixer: { read: 'unread' }, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'unread' });
+      });
+
+      describe('reading an open route decision', () => {
+        const at = '2026-12-09T08:00:00Z';
+        const record = (decision: 'accept' | 'fixer', head = HEAD, attempts?: number) =>
+          ({ kind: 'record', record: { v: 1, pr: 7, head, decision, at, by: 'jwloka', ...(attempts === undefined ? {} : { attempts }) } }) as const;
+        const highAttempt = (status: 'started' | 'failed') => ({ headSha: HEAD, finding: { kind: 'high' }, ...(status === 'failed' ? { start: 'failed' } : {}) });
+        const attemptsOf = (...items: ReturnType<typeof highAttempt>[]) => ({ v: 1, pr: 7, attempts: items }) as unknown as FixerAttemptsRecord;
+
+        it('an accept on the head with a covering ticket writes success', () => {
+          const routeDecision = routeDecisionReading(record('accept'), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: covering, headRoute: 'next-sprint', routeDecision }))).toEqual({
+            step: 'write-status', head: HEAD, state: 'success', description: 'ticketed #9', why: 'ticket-accepted',
+          });
+        });
+
+        it('an accept with no ticket record answers the ticket step', () => {
+          const routeDecision = routeDecisionReading(record('accept'), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: { read: 'record', ticket: 'none' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'ticket', head: HEAD });
+        });
+
+        it('a fixer decision with no attempt since starts the fixer', () => {
+          const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+        });
+
+        it('a fixer decision closes once an attempt starts, and the hold returns', () => {
+          const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf(highAttempt('started')));
+          expect(routeDecision).toEqual({ read: 'none' });
+          expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('a failed start leaves a fixer decision open', () => {
+          const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf(highAttempt('failed')));
+          expect(routeDecision).toEqual({ read: 'open', head: HEAD, decision: 'fixer' });
+        });
+
+        it('a decision for another head reads none and keeps the hold', () => {
+          const routeDecision = routeDecisionReading(record('accept', OLD), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: covering, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('an unreadable decision holds unread', () => {
+          const routeDecision = routeDecisionReading({ kind: 'unreadable' }, HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'unread' });
+        });
       });
     });
   });
