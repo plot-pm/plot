@@ -29,7 +29,7 @@ export const personCause = (plan: { phase: string; review: string }, shape: ArmS
  * @returns the phrase; `''` for a reading with no disagreement.
  */
 export const shapeLetters = (shape: ArmShape): string => {
-  if (!shapeDisputed(shape) || shape.gates === 'off' || shape.reading.juror.juror !== 'letter') return '';
+  if (shape.gates === 'off' || shape.reading.juror.juror !== 'letter' || !shapeDisputed(shape)) return '';
   const where = shape.head === undefined || shape.head === '' ? 'in the checkout' : `on ${shape.head.slice(0, 7)}`;
   return `author ${shape.reading.author}, juror ${shape.reading.juror.letter} ${where}`;
 };

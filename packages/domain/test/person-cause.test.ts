@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ArmShape } from '../src/rules/approval-arm.js';
-import { personCause, personCauseDetail } from '../src/rules/person-cause.js';
+import type { ShapeReading } from '../src/rules/shape-reading.js';
+import { personCause, personCauseDetail, shapeLetters } from '../src/rules/person-cause.js';
 
 /** A reading under `disagree` with the given two letters, read at one commit. */
 const letters = (author: string, juror: string): ArmShape => ({
@@ -48,5 +49,32 @@ describe('personCauseDetail', () => {
     expect(personCauseDetail('x', 'in-session', { gates: 'off' })).toBe(
       "plan 'x' declares 'Review: in-session' — name the reviewer with --who.",
     );
+  });
+});
+
+describe('shapeLetters', () => {
+  const reading: ShapeReading = {
+    author: 'V',
+    juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' },
+  };
+
+  it('answers nothing with the gates off', () => {
+    expect(shapeLetters({ gates: 'off' })).toBe('');
+  });
+
+  it('answers nothing for an absent juror under disagree', () => {
+    expect(shapeLetters({ gates: 'disagree', reading: { author: 'V', juror: { juror: 'absent' } } })).toBe('');
+  });
+
+  it('answers nothing for agreeing letters', () => {
+    expect(shapeLetters(letters('V', 'V'))).toBe('');
+  });
+
+  it('answers nothing for a disagreement under on', () => {
+    expect(shapeLetters({ gates: 'on', reading, head: '1a2b3c4' })).toBe('');
+  });
+
+  it.each([undefined, ''])('says in the checkout for a reading with head %j', (head) => {
+    expect(shapeLetters({ gates: 'all', reading, ...(head === undefined ? {} : { head }) })).toBe('author V, juror O in the checkout');
   });
 });
