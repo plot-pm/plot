@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { run, EXIT } from '../../src/server/entry/plan-checks.js';
 
 /** Runs the entry, capturing stdout and stderr rather than emitting them. */
@@ -139,5 +142,81 @@ describe('plot-plan-checks duplicate-builds', () => {
     const { code, stdout } = call(['duplicate-builds'], input);
     expect(code).toBe(EXIT.input);
     expect(stdout).toBe('');
+  });
+});
+
+describe('plot-plan-checks shape-tally', () => {
+  /** Builds a fixture repository in a fresh temp directory and removes it by the name `mkdtempSync` returned. */
+  const inRepo = (files: Record<string, string>, body: (dir: string) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-shape-tally-'));
+    try {
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), text);
+      }
+      body(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const tally = (dir: string, args: string[] = []) => {
+    const out: string[] = [];
+    const errors: string[] = [];
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      errors.push(String(s));
+      return true;
+    });
+    try {
+      const code = run(['shape-tally', ...args], '', (s) => out.push(s), dir);
+      return { code, stdout: out.join(''), stderr: errors.join('') };
+    } finally {
+      stderr.mockRestore();
+    }
+  };
+  const verdict = (letter: string) => `Position: proceed\nShape: ${letter}\n`;
+
+  it('prints one TSV line per plan and one summary line, and exits 0', () => {
+    inRepo(
+      {
+        'docs/plans/2026-12-01-one.md': PLAN,
+        'docs/plans/2026-12-02-two.md': PLAN.replace('Shape:** A', 'Shape:** O'),
+        'docs/plans/active/ignored.txt': '',
+        '.plot/panels/2026-12-01-one/shape-r1-shape-and-slices.md': verdict('O'),
+        '.plot/panels/2026-12-01-one/shape-r1-panel.md': 'Cited original: no\nCost: 41 s, 18000 tokens\n',
+        '.plot/panels/2026-12-01-one/correctness.md': verdict('A'),
+        '.plot/panels/2026-12-02-two/shape-r1-shape-and-slices.md': verdict('O'),
+        '.plot/panels/gone/shape-r1-shape-and-slices.md': verdict('V'),
+      },
+      (dir) => {
+        const { code, stdout, stderr } = tally(dir);
+        expect(code).toBe(EXIT.ok);
+        expect(stderr).toBe('');
+        expect(stdout).toBe(
+          [
+            '2026-12-01-one\t1\tA\tO\tdiffer\tno\t41 s, 18000 tokens\tno\tabsent',
+            '2026-12-02-two\t1\tO\tO\tsame\t\t\tno\tabsent',
+            'summary\tpairs=2\tkappa=0.000\texcluded=0\tA/O=1\tO/O=1',
+            '',
+          ].join('\n'),
+        );
+      },
+    );
+  });
+
+  it('prints author letters with empty juror columns over an empty .plot/panels/, and reads a plan-dir argument', () => {
+    inRepo({ 'plans/one.md': PLAN, '.plot/panels/.keep': '' }, (dir) => {
+      const { code, stdout } = tally(dir, ['plans']);
+      expect(code).toBe(EXIT.ok);
+      expect(stdout).toBe(['one\t\tA\t\tone-side\t\t\tno\tabsent', 'summary\tpairs=0\tkappa=\texcluded=0', ''].join('\n'));
+    });
+  });
+
+  it('exits 2 with a message on stderr and nothing on stdout for an unreadable plan directory', () => {
+    inRepo({ 'README.md': '' }, (dir) => {
+      const { code, stdout, stderr } = tally(dir);
+      expect(code).toBe(EXIT.input);
+      expect(stdout).toBe('');
+      expect(stderr).toContain('shape-tally: cannot read the plan directory');
+    });
   });
 });
