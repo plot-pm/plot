@@ -106,8 +106,9 @@ const resolveMain = async (ctx: BriefBookContext): Promise<string> => {
 /** The plan file in `tmpwt` whose slices name `branch`, as `planDir` spells it, or a refusal. */
 const findPlan = async (store: PlanStore, planDir: string, branch: string, where: string): Promise<string> => {
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
-  return found.file;
+  if (found.kind === 'unread') throw new Refused(`${found.reason}${where} — cannot tell which plan names branch '${branch}'`);
+  if (found.kind === 'none') throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
+  return found.plan.file;
 };
 
 /**
