@@ -16,6 +16,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4042 merged
 - **Started:** 2026-12-08, Jan Wloka, `feature/route-run-log-steps`
 - **Started:** 2026-12-09, Jan Wloka, `feature/person-run-log-lines`
+- **Started:** 2026-12-09, Jan Wloka, `feature/person-lines-for-desk-acts`
 
 ## Changelog
 
