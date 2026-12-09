@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ArmShape } from '../src/rules/approval-arm.js';
 import type { ShapeReading } from '../src/rules/shape-reading.js';
-import { personCause, personCauseDetail, shapeLetters } from '../src/rules/person-cause.js';
+import { jurorAbsentWords, personCause, personCauseDetail, shapeLetters } from '../src/rules/person-cause.js';
 
 /** A reading under `disagree` with the given two letters, read at one commit. */
 const letters = (author: string, juror: string): ArmShape => ({
@@ -121,6 +121,25 @@ describe('personCause — shape-juror-absent', () => {
     expect(personCauseDetail('x', 'shape-juror-absent', fleetd(undefined))).toBe(
       "plan 'x' was written by fleetd and has no juror letter on 1a2b3c4 — a person approves it, or the shape round runs first. Name the reviewer with --who.",
     );
+  });
+  /** A fleetd-written plan with no juror letter, read at `head`, or with no head. */
+  const unread = (fleetdWrote: 'yes' | 'no', head?: string): ArmShape => ({
+    gates: 'disagree',
+    reading: { author: 'V', juror: { juror: 'absent' }, slices: [] },
+    ...(head === undefined ? {} : { head }),
+    fleetdWrote,
+  });
+
+  it.each([undefined, ''])('reads in the checkout where the head is %j', (head) => {
+    expect(jurorAbsentWords(unread('yes', head))).toBe('was written by fleetd and has no juror letter in the checkout');
+  });
+
+  it('answers no words under gates off', () => {
+    expect(jurorAbsentWords({ gates: 'off' })).toBe('');
+  });
+
+  it('answers no words for a plan fleetd did not write', () => {
+    expect(jurorAbsentWords(unread('no', '1a2b3c4d'))).toBe('');
   });
 });
 
