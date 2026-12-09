@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ciSelection,
   corpusGlobs,
+  corpusReadersCommand,
   estateReaders,
   globToRegExp,
   localChecks,
@@ -666,6 +667,23 @@ describe('ciSelection.planOnlyReaders', () => {
       },
     } satisfies SelectionReadings);
     expect(selection.planOnlyReaders).toEqual({ contracts: [PARSER], corpus: [] });
+  });
+});
+
+describe('corpusReadersCommand', () => {
+  it('runs the files relative to the domain package, as the corpus job does', () => {
+    expect(
+      corpusReadersCommand([
+        'packages/domain/corpus/plan-store.corpus.test.ts',
+        'packages/domain/corpus/slice-chain.corpus.test.ts',
+      ]),
+    ).toBe(
+      'pnpm --filter @plot-pm/domain exec vitest run --config vitest.corpus.config.ts corpus/plan-store.corpus.test.ts corpus/slice-chain.corpus.test.ts',
+    );
+  });
+
+  it('answers null for no file, so nothing runs the whole tier', () => {
+    expect(corpusReadersCommand([])).toBeNull();
   });
 });
 
