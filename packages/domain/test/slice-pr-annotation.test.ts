@@ -101,4 +101,90 @@ describe('annotateSlicePr', () => {
     const content = ['## Design', '- `bug/x` — prose'].join('\n');
     expect(annotateSlicePr(content, 'bug/x', '2')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });
   });
+
+  describe('a heading claim', () => {
+    it('writes PR: #N into the (Branch: …) group of the heading that names the branch', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x)', '', 'Prose about the slice.'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({
+        outcome: 'annotated',
+        content: ['## Slices', '', '### Stub (Branch: bug/x, PR: #12)', '', 'Prose about the slice.'].join('\n'),
+      });
+    });
+
+    it('keeps the text after the closing parenthesis', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x) <!-- tests: none -->'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({
+        outcome: 'annotated',
+        content: ['## Slices', '', '### Stub (Branch: bug/x, PR: #12) <!-- tests: none -->'].join('\n'),
+      });
+    });
+
+    it('refuses a heading whose (Branch: …) group is not closed, and writes nothing', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });
+    });
+
+    it('refuses a heading that already carries a PR', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x, PR: #9)'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'already-annotated' });
+    });
+
+    it('refuses a bullet whose slice heading already carries a PR', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/y, PR: #9)', '', '- `bug/x` — do the thing'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'already-annotated' });
+    });
+
+    it('refuses a repository, because a heading reads PR: #N only, and writes nothing', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x)'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12', 'o/r')).toEqual({ outcome: 'refused', reason: 'heading-takes-no-repo' });
+    });
+
+    it('reads a heading and a bullet directly under it that name the branch as one claim, and writes into the heading', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x)', '', '- `bug/x` — do the thing'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({
+        outcome: 'annotated',
+        content: ['## Slices', '', '### Stub (Branch: bug/x, PR: #12)', '', '- `bug/x` — do the thing'].join('\n'),
+      });
+    });
+
+    it('refuses a heading with a PR and a bullet under it that name the branch', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x, PR: #9)', '', '- `bug/x` — do the thing'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'already-annotated' });
+    });
+
+    it('refuses a heading whose bullet under it already carries a PR', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x)', '', '- `bug/x` — do the thing → #9'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'already-annotated' });
+    });
+
+    it('refuses a branch named by a heading and by a bullet under another heading, with both line numbers', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x)', '', '### Other', '', '- `bug/x` — do the thing'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-claimed-twice', lines: [3, 7] });
+    });
+
+    it('refuses a branch named by two headings', () => {
+      const content = ['## Slices', '', '### A (Branch: bug/x)', '', '### B (Branch: bug/x)'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-claimed-twice', lines: [3, 5] });
+    });
+
+    it('refuses a heading with two bullets under it that name the branch', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x)', '- `bug/x` — one', '- `bug/x` — two'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-claimed-twice', lines: [3, 4, 5] });
+    });
+
+    it('does not match a heading inside a code fence', () => {
+      const content = ['## Slices', '', '```', '### Stub (Branch: bug/x)', '```'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });
+    });
+
+    it('does not match a heading outside a slice section', () => {
+      const content = ['## Design', '', '### Stub (Branch: bug/x)'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });
+    });
+
+    it('does not match a heading that names a longer branch', () => {
+      const content = ['## Slices', '', '### Stub (Branch: bug/x-v2)'].join('\n');
+      expect(annotateSlicePr(content, 'bug/x', '12')).toEqual({ outcome: 'refused', reason: 'branch-unaddressed' });
+    });
+  });
 });

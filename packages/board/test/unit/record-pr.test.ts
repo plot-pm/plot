@@ -18,7 +18,7 @@ const freeLock: PushLock = {
   release: async () => {},
 };
 
-/** An in-memory plan store over `files`, parsing a plan's slices from its bullets. */
+/** An in-memory plan store over `files`, parsing a plan's slices from its bullets and `(Branch: …)` headings. */
 const storeOver = (files: Map<string, string>): PlanStore =>
   ({
     config: async (_key: string, fallback: string) => answered(fallback),
@@ -33,7 +33,7 @@ const storeOver = (files: Map<string, string>): PlanStore =>
       answered(
         paths.map((file) => ({
           file,
-          slices: [{ name: 'Fix', branches: [...(files.get(file) ?? '').matchAll(/^- `([^`]+)`/gm)].map((m) => ({ branch: m[1] })) }],
+          slices: [{ name: 'Fix', branches: [...(files.get(file) ?? '').matchAll(/^- `([^`]+)`|^#{3,}\s.*\(Branch:\s*([^,)\s]+)/gm)].map((m) => ({ branch: m[1] ?? m[2] })) }],
         })) as unknown as PlanRecord[],
       ),
   }) as unknown as PlanStore;
@@ -171,6 +171,29 @@ describe('recordPr', () => {
     );
     expect(files.get(PLAN)).toBe(annotated);
     expect(calls.some((c) => c.startsWith('stage') || c.startsWith('commitAs'))).toBe(false);
+  });
+
+  it('writes PR: #N into a heading that names the branch', async () => {
+    const heading = '# A\n\n## Slices\n\n### Fix (Branch: bug/foo)\n\nProse.\n';
+    const files = new Map([[PLAN, heading]]);
+    const calls: string[] = [];
+
+    await recordPr(contextOver(files, calls), { branch: 'bug/foo', pr: '42' }, () => {});
+
+    expect(files.get(PLAN)).toBe('# A\n\n## Slices\n\n### Fix (Branch: bug/foo, PR: #42)\n\nProse.\n');
+  });
+
+  it('refuses a cross-repo reference into a heading, and writes nothing', async () => {
+    const heading = '# A\n\n## Slices\n\n### Fix (Branch: bug/foo)\n';
+    const files = new Map([[PLAN, heading]]);
+    const calls: string[] = [];
+    const source = { repo: 'o/plans', mainBranch: 'main', planDir: 'docs/plans/', codeRepo: 'o/r' };
+
+    await expect(recordPr({ ...contextOver(files, calls), source }, { branch: 'bug/foo', pr: '8' }, () => {})).rejects.toThrow(
+      /names bug\/foo in a heading, which reads PR: #N only/,
+    );
+    expect(files.get(PLAN)).toBe(heading);
+    expect(calls.some((c) => c.startsWith('commitAs'))).toBe(false);
   });
 
   it('never stages or commits outside the booking worktree', async () => {

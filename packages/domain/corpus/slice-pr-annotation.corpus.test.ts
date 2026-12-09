@@ -42,10 +42,8 @@ describe('annotateSlicePr against branchClaims', () => {
       const content = readFileSync(`${ROOT}/${file}`, 'utf8');
       const slug = slugOf(file);
       for (const { branch, reference } of branchClaims(content)) {
-        // `annotateSlicePr` anchors to a list bullet; a heading claim has none.
         const result = annotateSlicePr(content, branch, PR);
         if (result.outcome === 'refused') {
-          if (result.reason === 'branch-unaddressed') continue;
           const rule = result.reason === 'already-annotated' ? 'annotated' : result.reason;
           compareField(found, `annotate-vs-claims :: ${slug}`, `${branch} outcome`, rule, reference === null ? 'unannotated' : 'annotated');
           continue;
