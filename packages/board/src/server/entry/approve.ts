@@ -8,7 +8,7 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { Host, PlanStore, PortResult, Refs, Scripts, Trees } from '@plot-pm/domain';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import { approve, approveSpike, isRefusal, type Precondition, type TransitionPlan } from '@plot-pm/domain/transitions/plan';
-import { approve as approveWorkflow, approveSpike as approveSpikeWorkflow, type ApproveReadings, type ApproveRefusal, type UnnamedMerge } from '@plot-pm/domain/workflows/approve';
+import { approve as approveWorkflow, approveSpike as approveSpikeWorkflow, type ApproveReadings, type ApproveRefusal, type ApproveShape, type UnnamedMerge } from '@plot-pm/domain/workflows/approve';
 import { planStateOf } from '@plot-pm/domain/entities/plan';
 import { spikeOf } from '@plot-pm/domain/rules/spike';
 import { slicesPushedOf } from '@plot-pm/domain/rules/spike-confirm';
@@ -23,7 +23,9 @@ import {
 } from '@plot-pm/domain/rules/plan-pr';
 import { planPrOf, type PlanPrUnnamedCause } from '@plot-pm/domain/rules/plan-pr';
 import { choosePlanPr, readHeadOf, unreadPrsLine, type UnreadPr } from './open-prs.js';
-import { approvalArm } from '@plot-pm/domain/rules/approval-arm';
+import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
+import { personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
+import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { panelDir } from '@plot-pm/domain/rules/panel';
 import { shapeReadingAt, type ShapeReading } from '@plot-pm/domain/rules/shape-reading';
 import { annotateSprintItem } from '@plot-pm/domain/rules/sprint-annotation';
@@ -423,6 +425,39 @@ export const shapeReadingFrom = async (ctx: Pick<Context, 'refs'>, ref: string, 
   return { read: 'read', reading: shapeReadingAt(planText.value, files) };
 };
 
+/**
+ * The shape reading an approval takes, read at the revision the plan was read from.
+ *
+ * Under `off`, and for a plan that is unparsed or in neither Draft nor Design,
+ * no juror file is read: an approval keeps the shape it was approved with,
+ * and a repository with the gates off pays no git reads.
+ *
+ * @param ctx - the refs port.
+ * @param gates - the `Shape gates` config reading.
+ * @param plan - the slug, the phase, the plan's path, the revision it was read
+ *   from, and whether it parsed.
+ * @returns the gates and, where they are on, the reading and the commit it was
+ *   taken at; `unrecognised` passes through for the domain to refuse.
+ * @throws Refused where git could not read the plan, list its panel directory
+ *   or show a juror file: absent is not false, and a failed read is not absent.
+ */
+const approveShapeOf = async (
+  ctx: Pick<Context, 'refs'>,
+  gates: ReturnType<typeof shapeGatesOf>,
+  plan: { slug: string; phase: string; planFile: string; ref: string; parsed: boolean },
+): Promise<ApproveShape> => {
+  if (gates.gates === 'off') return { gates: 'off' };
+  if (gates.gates === 'unrecognised') return gates;
+  if (!plan.parsed || (plan.phase !== 'draft' && plan.phase !== 'design')) return { gates: 'off' };
+  const load = await shapeReadingFrom(ctx, plan.ref, plan.planFile);
+  if (load.read === 'unaskable') {
+    const reason = load.reason === undefined || load.reason === '' ? '' : `\n  ${load.reason}`;
+    throw new Refused(`could not read the shape letters of '${plan.slug}' at ${load.what} — 'Shape gates' reads '${gates.gates}', and a failed read is not an absent juror.${reason}\n  Nothing was written.`);
+  }
+  const head = await ctx.refs.resolve(plan.ref);
+  return { gates: gates.gates, reading: load.reading, ...(head.ok ? { head: head.value } : {}) };
+};
+
 /** The words a host refusal printed, or the adapter's default sentence. */
 const hostSaid = (ctx: Context): string => {
   const said = ctx.host.lastRefusal()?.said ?? '';
@@ -582,6 +617,9 @@ const refusalText = (reason: ApproveRefusal, detail: string, c: RefusalContext):
     case 'slices-unpushed':
       return `${detail}\n  Nothing was merged and nothing was written.`;
     case 'slice-unnamed':
+    case 'shape-gates-unrecognised':
+    case 'shape-juror-ambiguous':
+    case 'shape-juror-unreadable':
       return `${detail}\n  The plan was not approved, nothing was merged and its phase is unchanged.`;
     case 'review-human':
       return review === 'ballot'
@@ -623,6 +661,8 @@ interface WriteRequest {
   today: string;
   channel: string;
   people: readonly string[];
+  /** The shape reading the arm was decided on; the transition re-judges the arm with it. */
+  shape: ArmShape;
   /** The plan PR's number; null where no plan PR was read, which annotates `pr: none`. */
   prNumber: number | null;
   dirs: Dirs;
@@ -660,6 +700,7 @@ const applyLocalWrites = async (ctx: Context, request: WriteRequest): Promise<Wr
     channel: request.channel,
     people: request.people,
     slices: read.value.slices,
+    shape: request.shape,
     ...request.confirm,
   });
   if (isRefusal(decision)) throw new Refused(decision.detail);
@@ -1024,6 +1065,11 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   let impl = plan?.impl ?? '';
   let sprint = plan?.sprint ?? '';
   const people = peopleHandles(await configured(ctx.scripts, 'People', ''));
+  // An absent key and an unread config both read `off`, which reads no juror file.
+  const gates = shapeGatesOf(await configured(ctx.scripts, 'Shape gates', ''));
+  // The revision the plan text was read from, where it was read from one; the
+  // shape reading is taken there, so the juror letter comes from the plan's tree.
+  let shapeRef: string | undefined;
 
   // Two readings. `inSession` is the channel and decides the PR read, the merge
   // and `sameBranch`; `person` is the arm, which reads the phase too, and
@@ -1050,6 +1096,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
       sprint = plan.sprint ?? '';
       inSession = true;
       sameBranch = false;
+      shapeRef = `origin/${main}`;
       write(`step: plan ${onMainFile} is not in this checkout — read it from origin/${main}\n`);
     }
   }
@@ -1135,6 +1182,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
           prRoute = found.route;
           const readFile = found.read.at === 'head' ? found.read.file : additionFile;
           const readSha = found.read.at === 'head' ? found.read.sha : `origin/${main}`;
+          shapeRef = readSha;
           prBlob = await blobAt(readSha, readFile);
           prRivals = await Promise.all(
             found.rivals.map(async (rival) => ({ number: rival.number, file: rival.file, blob: await blobAt(rival.sha, rival.file) })),
@@ -1177,6 +1225,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
           const readFile = (await plansOnMain()).find((f) => namesPlan(slug, f)) ?? '';
           plan = await readPlanAt(ctx, `origin/${main}`, readFile);
           planFile = readFile;
+          shapeRef = `origin/${main}`;
           phase = plan?.phase ?? '';
           review = plan?.review ?? '';
           impl = plan?.impl ?? '';
@@ -1206,7 +1255,16 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
   const inSessionPr = !args.spike && plan !== undefined && inSession
     ? await inSessionPlanPrOf(ctx, slug, dirs.planDir, main, inCheckout ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile, plansOnMain)
     : undefined;
-  const person = args.spike || approvalArm({ phase, review }) === 'person';
+  const approveShape = args.spike ? { gates: 'off' as const } : await approveShapeOf(ctx, gates, {
+    slug,
+    phase,
+    planFile: inCheckout && shapeRef === undefined ? realPlanPath(ctx.repoRoot, planFile) ?? planFile : planFile,
+    ref: shapeRef ?? 'HEAD',
+    parsed: plan !== undefined,
+  });
+  const shape: ArmShape = approveShape.gates === 'unrecognised' ? { gates: 'off' } : approveShape;
+  const person = args.spike || approvalArm({ phase, review }, shape) === 'person';
+  const cause = personCause({ phase, review }, shape);
   // The booking home, apart from the channel. `sameBranch` books in this
   // checkout; so does an in-session `Impl: same branch` plan that this checkout
   // holds and `origin/<main>` does not. Such a plan that neither holds is
@@ -1250,6 +1308,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
       ...(copies === undefined ? {} : { copies }),
       ...(unnamedMerge === undefined ? {} : { unnamedMerge }),
     },
+    shape: approveShape,
   };
   // A spike approval records the channel it rode: the plan PR's merge, or the room.
   const spikeChannel = inSession
@@ -1270,7 +1329,9 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     throw new Refused(
       args.spike
         ? `a person approves the spike of '${slug}' on every review channel.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug} --spike --who <handle>`
-        : inSession
+        : cause === 'shape-disagree'
+        ? `plan '${slug}' reads ${shapeLetters(shape)} — a person approves it.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug} --who <handle>`
+        : cause === 'in-session'
         ? `plan '${slug}' declares 'Review: in-session' — the reviewer is a human in the room.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug}`
         : `plan '${slug}' is in the Design phase — a person approves it [decision-fleet-writes-design-specs], whatever its 'Review:' channel declares.\n  Refusing under PLOT_UNATTENDED=1: there is nobody here to name. Approve it from a session: /plot-approve ${slug} --who <handle>`,
     );
@@ -1415,6 +1476,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     today,
     channel,
     people,
+    shape,
     prNumber: pr.number,
     dirs,
     ...(args.spike ? { spike: true } : {}),

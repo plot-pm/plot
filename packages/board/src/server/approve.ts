@@ -13,7 +13,11 @@ import {
 } from './dispatch.js';
 import { scriptsFor } from './board.js';
 import { recordActionReceipt } from './action-receipt.js';
-import { approvalArm } from '@plot-pm/domain/rules/approval-arm';
+import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
+import { personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
+import { panelDir } from '@plot-pm/domain/rules/panel';
+import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
+import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
 import { PlanMetaSchema } from '../contract/schema.js';
 
 /**
@@ -137,8 +141,8 @@ function resolvePlanBySlug(opts: BuildBoardOptions, slug: string): string | null
 }
 
 /**
- * The plan's phase and declared `Review:` channel, read from the file — never
- * inferred.
+ * The plan's phase, its declared `Review:` channel and its shape reading,
+ * read from the file and its panel directory in the checkout — never inferred.
  *
  * Null where the plan cannot be found or parsed, which the 409 check below
  * reads as "nothing to refuse on" rather than guessing: a plan this route
@@ -146,7 +150,10 @@ function resolvePlanBySlug(opts: BuildBoardOptions, slug: string): string | null
  * moment later, and inventing a 409 for it here would report a cause this
  * route never measured.
  */
-const readPlanFacts = (opts: BuildBoardOptions, slug: string): { phase: string; review: string } | null => {
+const readPlanFacts = (
+  opts: BuildBoardOptions,
+  slug: string,
+): { phase: string; review: string; shape: ArmShape } | null => {
   const file = resolvePlanBySlug(opts, slug);
   if (!file) return null;
   try {
@@ -155,9 +162,35 @@ const readPlanFacts = (opts: BuildBoardOptions, slug: string): { phase: string; 
     const line = answer.value.split('\n').map((l) => l.trim()).find(Boolean);
     if (!line) return null;
     const meta = PlanMetaSchema.parse(JSON.parse(line));
-    return { phase: meta.phase, review: meta.review };
+    return { phase: meta.phase, review: meta.review, shape: shapeInCheckout(opts, file, meta.phase) };
   } catch {
     return null;
+  }
+};
+
+/**
+ * The shape reading of a plan file in the checkout: the `Shape gates` level,
+ * and under `on`, `disagree` or `all` the author letter and the juror letter
+ * read from the plan file and `.plot/panels/<plan basename>/` on disk.
+ *
+ * Answers `off` under `off` or an unrecognised word, for a plan in neither
+ * Draft nor Design, and where the plan or its panel directory cannot be read:
+ * `plot-approve.sh` refuses each of those for its own reason a moment later.
+ */
+const shapeInCheckout = (opts: BuildBoardOptions, file: string, phase: string): ArmShape => {
+  const gates = shapeGatesOf(readConfig(opts, 'Shape gates', ''));
+  if (gates.gates !== 'on' && gates.gates !== 'disagree' && gates.gates !== 'all') return { gates: 'off' };
+  const normalized = phase.trim().toLowerCase();
+  if (normalized !== 'draft' && normalized !== 'design') return { gates: 'off' };
+  try {
+    const dir = path.join(opts.repoRoot, panelDir(path.basename(file, '.md')));
+    const entries = fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : [];
+    const files = entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => ({ name: entry.name, text: fs.readFileSync(path.join(dir, entry.name), 'utf8') }));
+    return { gates: gates.gates, reading: shapeReadingAt(fs.readFileSync(file, 'utf8'), files) };
+  } catch {
+    return { gates: 'off' };
   }
 };
 
@@ -309,8 +342,9 @@ export async function handleApprove(
   // With an `Approve command` declared, the command arm below would run
   // `claude -p /plot-approve` UNATTENDED, and `/plot-approve` refuses the
   // `person` arm of `approvalArm` under `PLOT_UNATTENDED=1` by its own rule
-  // (nobody is in the room): an `in-session` plan in any phase, and a Design
-  // plan on any channel but a ballot. A plan whose phase reads `NONE` or empty
+  // (nobody is in the room): an `in-session` plan in any phase, a Design
+  // plan on any channel but a ballot, and a plan whose shape letters disagree
+  // under `Shape gates: disagree` or `all`. A plan whose phase reads `NONE` or empty
   // is refused for `state-unreadable` by the workflow before anything else.
   // Spawning that agent would start a process that can only refuse, so this is
   // read and refused here instead — spawning nothing, recording no receipt.
@@ -325,9 +359,12 @@ export async function handleApprove(
       });
       return;
     }
-    if (facts !== null && approvalArm(facts) === 'person') {
+    if (facts !== null && approvalArm(facts, facts.shape) === 'person') {
+      const cause = personCause(facts, facts.shape);
       json(409, {
-        error: facts.review === 'in-session'
+        error: cause === 'shape-disagree'
+          ? `plan '${slug}' reads ${shapeLetters(facts.shape)} — a person approves it. The configured Approve command would run /plot-approve unattended, which refuses it (nobody is in the room to approve it). Approve it from a session with /plot-approve ${slug} --who <handle>, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`
+          : cause === 'in-session'
           ? `plan '${slug}' declares 'Review: in-session' — the configured Approve command would run /plot-approve unattended, which refuses this channel by its own rule (nobody is in the room to approve it). Approve it from a session, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`
           : `plan '${slug}' is in the Design phase — a person approves it [decision-fleet-writes-design-specs], whatever its 'Review:' channel declares. The configured Approve command would run /plot-approve unattended, which refuses it (nobody is in the room to approve it). Approve it from a session, or remove the 'Approve command' key so the board runs plot-approve.sh --who directly.`,
       });
