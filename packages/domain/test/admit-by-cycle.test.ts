@@ -161,6 +161,17 @@ describe('admitByCycle', () => {
   it('a head with no route refuses not-same-sprint', () => {
     expect(reasonOf(readings({ ticketRecord: record({ aaa: 'same-sprint' }) }))).toBe('not-same-sprint');
   });
+
+  it('a record with no routes refuses not-same-sprint', () => {
+    const unrouted: TicketRecord = { v: 1, pr: 12, ticket: 'opened', id: '#901', heads: ['aaa'] };
+    expect(reasonOf(readings({ ticketRecord: unrouted }))).toBe('not-same-sprint');
+  });
+
+  it('a plan in no phase refuses plan-not-approved and says so', () => {
+    const verdict = admitByCycle(readings({ planText: '# Fix finding\n\nIssue: #901\n' }));
+    expect(verdict).toMatchObject({ outcome: 'refused', reason: 'plan-not-approved' });
+    expect(verdict.outcome === 'refused' && verdict.detail).toContain('in no phase');
+  });
 });
 
 const OPENED = '### Opened tickets\n\n- 2026-12-08: Opened ticket #901 from slice feature/item-slice\n';

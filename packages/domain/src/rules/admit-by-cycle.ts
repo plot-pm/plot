@@ -120,7 +120,7 @@ export const admitByCycle = (r: AdmitReadings): AdmitVerdict => {
     return refuse('item-not-in-sprint', `plan '${r.item.slug}' is ${itemPhase}; a finished item admits nothing.`);
   }
 
-  const sprintText = r.sprints.find((s) => s.file === found.file)?.content ?? '';
+  const sprintText = r.sprints.find((s) => s.file === found.file)!.content;
   const line = findMemberLine(sprintText, r.slug);
   if (line !== null && !line.struck && line.tier !== 'deferred') {
     return refuse('already-member', `plan '${r.slug}' is already on the ${line.tier} line of ${found.file}.`);
