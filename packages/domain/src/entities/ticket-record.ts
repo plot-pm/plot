@@ -10,6 +10,9 @@ import { z } from 'zod';
 export const TICKET_RECORD_VERSION = 1;
 
 /** The route a ticket records for one head it covers. */
+// plot-state: classification — one head's route on its ticket. An entry never
+// moves to the other value: each head gets its own entry when it reaches the
+// ticket, and a later head adds an entry beside it.
 export const TicketRouteSchema = z.enum(['same-sprint', 'next-sprint']);
 export type TicketRoute = z.infer<typeof TicketRouteSchema>;
 
