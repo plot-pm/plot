@@ -225,6 +225,11 @@ test('controller gate: plot-deliver-command.mjs passes the gate in a main checko
   assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
 });
 
+test('controller gate: plot-ask.mjs ticket-plan-retry passes the gate in a main checkout with no receipt', () => {
+  const r = run(repo(), 'node skills/plot/scripts/board/plot-ask.mjs ticket-plan-retry PROJ-12');
+  assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
+});
+
 // --- the gate test pair (an-in-session-approval-has-a-controller slice 2) ---
 //
 // `plot-deliver.sh --release` is a FOURTH action sharing a script `deliver`
@@ -1004,6 +1009,7 @@ for (const [route, bundle, body] of [
   ['supersede', /plot-supersede\.mjs --by <successor> <slug>/, '{"slug":"p","by":"q"}'],
   ['story-status', /plot-story-status\.mjs <slug> <status>/, '{"slug":"p","status":"active"}'],
   ['route-decide', /plot-ask\.mjs['"]? route-decide <pr> <sha> accept\|fixer/, '{"pr":7,"sha":"abc","decision":"accept"}'],
+  ['ticket-plan-retry', /plot-ask\.mjs['"]? ticket-plan-retry <key>/, '{"key":"PROJ-12"}'],
 ]) {
   test(`controller gate: a POST to /api/${route} is refused, names the bundle, and offers no receipt escape`, () => {
     const r = run(repo(), `curl -X POST http://localhost:4000/api/${route} -d '${body}'`);

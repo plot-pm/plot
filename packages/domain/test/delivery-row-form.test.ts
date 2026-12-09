@@ -574,6 +574,7 @@ describe('the You row', () => {
   it.each([
     ['ci-red-attempts-spent', 'Fix CI', 'the fixer spent its CI attempts'],
     ['conflict-attempts-spent', 'Resolve', 'the fixer spent its conflict attempts'],
+    ['ticket-plan-missing', 'Retry', 'no plan was written for the ticket'],
     ['role-files-failed', 'Repair the fixer', 'fixer refused: role-files-failed'],
     ['role-command-refused', 'Repair the fixer', 'fixer refused: role-command-refused'],
   ])('words a no-actor row whose cause is %s as %s with its consequence', (cause, verb, consequence) => {

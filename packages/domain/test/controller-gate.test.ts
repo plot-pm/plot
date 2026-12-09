@@ -487,6 +487,13 @@ describe('finalControllerRefusal', () => {
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
+  it('names the board button and plot-ask ticket-plan-retry, with no receipt bypass', () => {
+    const text = finalControllerRefusal('ticket-plan-retry', dir);
+    expect(text).toContain('POST /api/ticket-plan-retry {"key"');
+    expect(text).toContain(`node ${dir}/board/plot-ask.mjs ticket-plan-retry <key>`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+  });
+
   it.each(['edit-hold', 'edit-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
     const text = finalControllerRefusal(action, dir);
     expect(text).toContain(`POST /api/${action} {"branch"`);

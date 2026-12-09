@@ -11,6 +11,7 @@ import type { TicketPlanRecord } from '@plot-pm/domain/entities/ticket-plan-reco
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { removeTree } from '../rm-tree.mjs';
 import type { BoardRunSpec } from '../../src/shared/board-run.js';
+import { ticketPlanRetryAt } from '@plot-pm/domain/workflows/ticket-plan-retry';
 import { runAutoTicketPlanPass, type TicketPlanWorld } from '../../src/shared/auto-ticket-plan.js';
 
 const HEAD = 'a'.repeat(40);
@@ -334,5 +335,23 @@ describe('runAutoTicketPlanPass', () => {
     });
     await runAutoTicketPlanPass(optsFor(), new Set(), NOW, planned.world);
     expect(await recordOf('PROJ-123')).toMatchObject({ ended: 'plan-written' });
+  });
+
+  it('starts exactly one run on the pass after a person retry, and none on the pass after that', async () => {
+    await writeRecord({ v: 1, ticket: '12', pr: 7, head: HEAD, at: minutesAgo(30), pid: 99, ended: 'no-plan' });
+    const idle = rig({ tickets: [same(7, '12')] });
+    expect(await runAutoTicketPlanPass(optsFor(), new Set(), NOW, idle.world)).toEqual([]);
+    const retried = await ticketPlanRetryAt(
+      { caller: 'person', who: 'jwloka', records: ticketPlanRecordFile(repo), liveness: () => 'dead', planExists: async () => false, now: () => NOW },
+      '12',
+    );
+    expect(retried).toMatchObject({ ok: true, by: 'jwloka' });
+    expect(await recordOf('12')).toMatchObject({ ended: 'no-plan', retry: { by: 'jwloka' } });
+    const r = rig({ tickets: [same(7, '12')] });
+    expect(await runAutoTicketPlanPass(optsFor(), new Set(), NOW + 1000, r.world)).toEqual(['12']);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await recordOf('12')).not.toHaveProperty('retry');
+    expect(await runAutoTicketPlanPass(optsFor(), new Set(), NOW + 2000, r.world)).toEqual([]);
+    expect(r.starts).toHaveLength(1);
   });
 });
