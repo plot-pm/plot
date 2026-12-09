@@ -17,6 +17,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/the-shape-gates-read-the-juror-letter`
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-shape-disagreement-takes-the-person-arm`
 - **Started:** 2026-12-09, Jan Wloka, `feature/an-h-plan-is-refused-approval`
+- **Started:** 2026-12-09, Jan Wloka, `feature/slice-letters-follow-the-plan-shape`
 
 ## Changelog
 
