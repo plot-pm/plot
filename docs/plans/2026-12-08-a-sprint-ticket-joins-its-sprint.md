@@ -80,7 +80,7 @@ The numbers in this section come from the story [feature-shapes](../stories/feat
 
 ### Auto-admit switch
 
-- `feature/auto-admit-switch` — `fleet-settings-store.ts` gains `autoAdmit` with the key `Auto-admit`, default `false`, and the board's fleet controls show it <!-- waits: feature/route-run-log-steps, feature/ticket-route-per-head --> <!-- builds: the Auto-admit switch --> <!-- tests: tests that fail before the change. packages/board/test/fleet-settings.test.mjs: a config with no Auto-admit key reads autoAdmit false (fails before: the field does not exist); "Auto-admit: true" reads true; an unparseable value reads false. packages/board/test/integration/fleet-settings.browser.test.ts: the fleet controls show the Auto-admit switch beside Auto-design -->
+- `feature/auto-admit-switch` — `fleet-settings-store.ts` gains `autoAdmit` with the key `Auto-admit`, default `false`, and the board's fleet controls show it <!-- waits: feature/route-run-log-steps, feature/ticket-route-per-head --> <!-- builds: the Auto-admit switch --> <!-- tests: tests that fail before the change. packages/board/test/fleet-settings.test.mjs: a config with no Auto-admit key reads autoAdmit false (fails before: the field does not exist); "Auto-admit: true" reads true; an unparseable value reads false. packages/board/test/integration/fleet-settings.browser.test.ts: the fleet controls show the Auto-admit switch beside Auto-design --> → #4068
 
 ### fleetd plans same-sprint tickets
 
