@@ -16,6 +16,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4046 merged
 - **Started:** 2026-12-09, Jan Wloka, `feature/auto-admit-switch`
 - **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-plans-same-sprint-tickets`
+- **Started:** 2026-12-09, Jan Wloka, `feature/ticket-plan-retry`
 
 ## Changelog
 
