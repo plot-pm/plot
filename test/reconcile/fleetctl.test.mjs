@@ -4524,13 +4524,13 @@ const controlsFile = (root) => path.join(root, '.plot', 'state', 'fleet-controls
 
 test('--status prints a switch the file holds over a config that says false', () => {
   const { root, ctl, guardBin } = controlsSandbox('controls-file', {
-    autoDispatch: true, parallelAgents: 5, machineOverride: false, autoReview: false, autoVerify: false, autoDesign: false,
+    autoDispatch: true, parallelAgents: 5, machineOverride: false, autoReview: false, autoVerify: false, autoDesign: false, autoAdmit: false,
   });
   const r = run(ctl, ['--status'], root, guardBin);
   const line = controlsOf(r.out);
   assert.equal(
     line,
-    `controls: auto-dispatch on, auto-review off, auto-verify off, auto-design off, cap 5 — ${controlsFile(root)}`,
+    `controls: auto-dispatch on, auto-review off, auto-verify off, auto-design off, auto-admit off, cap 5 — ${controlsFile(root)}`,
     r.out,
   );
   assert.ok(r.out.indexOf(line) < r.out.indexOf('summary: '), r.out);
@@ -4541,17 +4541,17 @@ test('--status with no controls file prints every switch as (config)', () => {
   const r = run(ctl, ['--status'], root, guardBin);
   assert.equal(
     controlsOf(r.out),
-    `controls: auto-dispatch off (config), auto-review on (config), auto-verify off (config), auto-design off (config), cap 2 — ${controlsFile(root)}`,
+    `controls: auto-dispatch off (config), auto-review on (config), auto-verify off (config), auto-design off (config), auto-admit off (config), cap 2 — ${controlsFile(root)}`,
     r.out,
   );
 });
 
-test('--status with a file holding two switches marks the other four (config)', () => {
+test('--status with a file holding two switches marks the other five (config)', () => {
   const { root, ctl, guardBin } = controlsSandbox('controls-half', { autoVerify: true, autoReview: false });
   const r = run(ctl, ['--status'], root, guardBin);
   assert.match(
     controlsOf(r.out),
-    /^controls: auto-dispatch off \(config\), auto-review off, auto-verify on, auto-design off \(config\), cap 2 — /,
+    /^controls: auto-dispatch off \(config\), auto-review off, auto-verify on, auto-design off \(config\), auto-admit off \(config\), cap 2 — /,
     r.out,
   );
 });
