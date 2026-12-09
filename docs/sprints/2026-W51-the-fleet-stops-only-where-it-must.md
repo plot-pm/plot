@@ -38,6 +38,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-merge-into-the-base-re-asks-open-mergeability] A merge into the base re-asks open mergeability (#4033) <!-- pr: #4039, branch: bug/a-conflicting-merge-refuses-by-name -->
 - [x] [a-plan-only-pr-skips-the-code-suites] A plan-only PR skips the code suites (#4048) <!-- pr: #4049, branch: bug/a-plan-only-pr-skips-the-code-suites -->
 - [x] [the-slices-bar-stays-in-its-column] The slices bar stays in its column (#4081) <!-- pr: #4082, branch: bug/the-slices-bar-stays-in-its-column -->
+- [ ] [a-plan-only-pr-keeps-the-estate-readers] A plan-only PR keeps the estate readers (#4089) <!-- pr: #4090, branch: bug/a-plan-only-pr-keeps-the-estate-readers -->
 
 <!-- add items here -->
 
@@ -84,5 +85,6 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - 2026-12-08: Added [a-cycle-plan-is-questioned-before-it-joins] to Could — feature-shapes (story feature-shapes), panelled; approved by jwloka 2026-12-08
 - 2026-12-08: Added [a-plan-only-pr-skips-the-code-suites] to Should — plan PRs re-run the corpus on every push (#4048); approved by jwloka 2026-12-08
 - 2026-12-09: Added [the-slices-bar-stays-in-its-column] to Should — Ralph's run: the slices bar overflows its column at desktop width (#4081); approved by jwloka 2026-12-09
+- 2026-12-09: Added [a-plan-only-pr-keeps-the-estate-readers] to Should — plan-only PRs must keep the estate readers, decided by the maintainer 2026-12-09 (#4089); approved by jwloka
 
 <!-- Session log, decisions, links -->
