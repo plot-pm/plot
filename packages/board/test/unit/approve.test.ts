@@ -920,6 +920,26 @@ describe('approve perform — the shape reading', () => {
     expect(calls.some((args) => args[0] === 'pr-merge')).toBe(true);
   });
 
+  it('refuses an H plan unattended with the shape-h detail and the closing sentence, and merges nothing', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    const calls: string[][] = [];
+    const ctx = shapeCtx('on', calls);
+    ctx.refs = refsFixture({
+      shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
+      changedFiles: { [HEAD]: [REAL_FILE] },
+      trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+      files: { [`${HEAD}:${REAL_FILE}`]: planText, [`${HEAD}:${JUROR}`]: 'Shape: H\n' },
+    });
+    const err = await perform(ctx, { dryRun: false, spike: false, who: '', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    const message = String((err as Error).message);
+    expect(message).toContain(`plan '${SLUG}' reads juror H`);
+    expect(message).toContain('separate plans');
+    expect(message).toContain('\n  The plan was not approved, nothing was merged and its phase is unchanged.');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
   it('refuses a failed panel listing under disagree, naming the path, and merges nothing', async () => {
     const calls: string[][] = [];
     const ctx = shapeCtx('disagree', calls);

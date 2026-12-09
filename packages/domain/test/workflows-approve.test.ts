@@ -724,6 +724,108 @@ describe('approve — the shape reading', () => {
     expect(refused(approve(ready({ shape: { gates: 'on', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files } } } }), on()))).toBe(true);
   });
 
+  describe('an H plan is refused', () => {
+    const only = (author: string, gates: 'on' | 'disagree' | 'all' = 'on') =>
+      ({ gates, reading: { author: author as 'H', juror: { juror: 'absent' as const } } }) as const;
+    const pair = (author: string, juror: string, gates: 'on' | 'disagree' | 'all' = 'on') =>
+      ({ gates, reading: letters(author, juror) }) as const;
+
+    it('refuses a draft plan with Shape H under on, naming separate plans', () => {
+      const out = approve(ready({ shape: pair('H', 'H') }), on());
+      expect(refused(out) && out.reason).toBe('shape-h');
+      expect(refused(out) && out.detail).toContain('author H, juror H');
+      expect(refused(out) && out.detail).toContain('separate plans');
+      expect(refused(out) && out.detail).toContain('/plot-idea');
+      expect(refused(out) && out.detail).not.toContain('/plot-reslice');
+    });
+
+    it('refuses author V with juror H, naming the juror H and the round to re-run', () => {
+      const out = approve(ready({ shape: pair('V', 'H', 'disagree') }), on({ who: '' }));
+      expect(refused(out) && out.reason).toBe('shape-h');
+      expect(refused(out) && out.detail).toContain('juror H');
+      expect(refused(out) && out.detail).not.toContain('author H');
+      expect(refused(out) && out.detail).toContain('writes round 3');
+    });
+
+    it.each(['NONE', 'UNKNOWN'])('refuses author %s with juror H', (author) => {
+      const out = approve(ready({ shape: pair(author, 'H') }), on());
+      expect(refused(out) && out.reason).toBe('shape-h');
+      expect(refused(out) && out.detail).toContain('juror H');
+    });
+
+    it('refuses author H with no juror, naming the author H', () => {
+      const out = approve(ready({ shape: only('H') }), on());
+      expect(refused(out) && out.reason).toBe('shape-h');
+      expect(refused(out) && out.detail).toContain('author H');
+      expect(refused(out) && out.detail).not.toContain('juror H');
+    });
+
+    it.each(['disagree', 'all'] as const)('refuses author H under %s', (gates) => {
+      const out = approve(ready({ shape: only('H', gates) }), on());
+      expect(refused(out) && out.reason).toBe('shape-h');
+    });
+
+    it('refuses author H with a declared who, so the person arm does not lift it', () => {
+      const out = approve(ready({ shape: only('H', 'disagree') }), on({ who: 'eins78' }));
+      expect(refused(out) && out.reason).toBe('shape-h');
+    });
+
+    it('approves shape V with juror V', () => {
+      expect(decided(approve(ready({ shape: pair('V', 'V') }), on()))).toBe(true);
+    });
+
+    it('approves shape H with Shape gates off', () => {
+      expect(decided(approve(ready({ shape: { gates: 'off' } }), on()))).toBe(true);
+    });
+
+    it('refuses shape H with an unnamed branch as slice-unnamed', () => {
+      const out = approve(
+        ready({ slices: [{ name: '', branches: [{ branch: 'feature/one' }] }], shape: pair('H', 'H') }),
+        on(),
+      );
+      expect(refused(out) && out.reason).toBe('slice-unnamed');
+    });
+
+    it('refuses author H with an ambiguous round as shape-juror-ambiguous', () => {
+      const files = ['shape-r2-a.md', 'shape-r2-b.md'];
+      const out = approve(
+        ready({ shape: { gates: 'on', reading: { author: 'H', juror: { juror: 'ambiguous', round: 2, files } } } }),
+        on(),
+      );
+      expect(refused(out) && out.reason).toBe('shape-juror-ambiguous');
+    });
+
+    it('refuses author H with an unreadable juror file as shape-juror-unreadable', () => {
+      const out = approve(
+        ready({
+          shape: {
+            gates: 'on',
+            reading: { author: 'H', juror: { juror: 'unreadable', round: 2, file: JUROR, why: 'names no position' } },
+          },
+        }),
+        on(),
+      );
+      expect(refused(out) && out.reason).toBe('shape-juror-unreadable');
+    });
+
+    it('does not refuse an approved plan whose juror reads H', () => {
+      const out = approve(
+        ready({ phase: 'approved', approvedRecord: '2026-08-29, jwloka, plan-PR #42 merged', shape: pair('V', 'H') }),
+        on(),
+      );
+      expect(decided(out)).toBe(true);
+    });
+
+    it('refuses shape-h before any PR reading and writes nothing', () => {
+      const out = approve(
+        ready({ shape: pair('H', 'V'), pr: { number: 42, state: 'NONE', draft: false, branch: 'idea/a-plan' } }),
+        on(),
+      );
+      expect(refused(out) && out.reason).toBe('shape-h');
+      expect(out).not.toHaveProperty('writes');
+    });
+  });
+
   it('re-runs an approved plan with a disagreeing round as today', () => {
     const out = approve(
       ready({ phase: 'approved', approvedRecord: '2026-08-29, jwloka, plan-PR #42 merged', shape: disputed() }),
