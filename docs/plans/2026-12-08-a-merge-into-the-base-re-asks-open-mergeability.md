@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4033
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4039 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-merge-into-the-base-re-asks-open-mergeability`
 - **Started:** 2026-12-09, Jan Wloka, `bug/a-conflicting-merge-refuses-by-name`
+- **Delivered:** 2026-12-09
 
 ## Changelog
 
