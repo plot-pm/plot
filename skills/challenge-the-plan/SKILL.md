@@ -88,7 +88,88 @@ Scan plan for:
 - UX flows missing edge case handling
 - Non-functional risks (security, performance, scalability)
 
+### The shape panel
+
+**Both engines run this section first in every round: the interview engine runs it before Phase 3, and the panel engine runs it before the four-lens call of [Phase 3P](#phase-3p-panel-the-parallel-engine).** It is a second [`/plot-panel`](../plot-panel/SKILL.md) call with one juror, the "Shape and slices" lens. The juror reads the plan's `### Kept behaviour` list against the code the slices touch, and records its own shape letter beside the author's. It is not an interrogation engine and not an interview question.
+
+**The lens is its own one-juror panel, not a fifth lens of the four-lens panel.** `/plot-panel` gives every juror one rubric and one subject. This lens has its own rubric and a different subject, the blind copy, so it runs as a separate call.
+
+#### The round number and the files
+
+N is 1 for the first shape round on a plan. Otherwise N is one more than the highest N of a `shape-r<N>-*.md` file in `.plot/panels/<subject>/`:
+
+```bash
+SUBJECT=$(basename "$PLAN" .md)
+N=$(ls ".plot/panels/$SUBJECT" 2>/dev/null | sed -n 's/^shape-r\([0-9][0-9]*\)-.*\.md$/\1/p' | sort -n | tail -1)
+N=$(( ${N:-0} + 1 ))
+```
+
+The prefix is `shape-r<N>-`. The juror file is `shape-r<N>-shape-and-slices.md`. The moderation is `shape-r<N>-panel.md`, and it is never a juror file. Each round has its own prefix, so no round overwrites another, and nothing is archived or moved.
+
+#### The blind copy
+
+The caller makes the copy. Write it under the plan's own basename in a new temporary directory, so that `/plot-panel` files the verdict under the plan's own `.plot/panels/<subject>/`. A different basename files the verdict in another directory, and `shape-tally` does not find it.
+
+```bash
+BLIND_DIR=$(mktemp -d)
+BLIND="$BLIND_DIR/$(basename "$PLAN")"
+node ../plot/scripts/board/plot-plan-checks.mjs blind < "$PLAN" > "$BLIND"
+```
+
+The caller also runs `duplicate-builds` on the blind copy and hands its output to the juror:
+
+```bash
+../plot/scripts/plot-plan-meta.sh "$BLIND" | node ../plot/scripts/board/plot-plan-checks.mjs duplicate-builds
+```
+
+An empty report is the expected reading, and it is no evidence that the check works. Tell the juror "no shared name", not "no problem". Remove the temporary directory by its name, `$BLIND_DIR`, after the verdict.
+
+#### The juror brief
+
+Hand `/plot-panel` these parameters:
+
+- **Subject:** the blind copy, `$BLIND`.
+- **Lenses:** one, `shape-and-slices`, the "Shape and slices" reading position.
+- **Prefix:** `shape-r<N>-`.
+- **Commitment:** two labels. The panel reconciles over `Position`, the first label, and the gate checks both.
+
+```
+Position: proceed | amend | reject
+Shape: V|A|H|I|O
+```
+
+- **Rubric:** the five checks below, and only those.
+
+1. **Feature Overlap** — read the `### Kept behaviour` list against the code the slices touch. Does a slice change behaviour that already exists? A `Not derived:` line under `### Kept behaviour` is an open Overlap question: check the code yourself.
+2. **Behaviour-slicing symmetry** — for each scenario, does the plan name its failure? For each input, does it name its output?
+3. **Scattered Slices** — does a scenario or an aspect map to no slice?
+4. **Feature Gap** — does a scenario name only new elements and no element of the increment before it?
+5. **Obfuscated Slices** — read the `duplicate-builds` output the caller hands over, and the slices' own names for near-identical builds.
+
+Overlap between plans stays with the Contradiction lens, and Feature Fragment stays with the Deliverable lens.
+
+**Brief the juror to look, not to agree.** A juror told "find overlap" finds some whether or not it exists.
+
+**The brief tells the juror where not to read:** the original plan file at its path, the idea branch history (no `git log` or `git show` on the plan path or the idea branch), and `.plot/panels/<subject>/`. It also tells the juror not to run `plot-plan-meta.sh` or `plot-plan-checks.mjs shape` on the original plan. The juror is blind by instruction only. This is a rule, not a gate, and the record says when the juror was not blind.
+
+#### The moderation
+
+`/plot-panel` gates the verdict and writes the moderation to `shape-r<N>-panel.md`. The caller then adds two lines to that file:
+
+- `Cited original: yes` or `Cited original: no` — search the verdict for the original plan path. `shape-tally` and the primary analysis leave out a `yes`.
+- `Cost: <seconds> s, <tokens> tokens` — the wall time the caller measured and the token count the subagent result reports. Write `Cost: <seconds> s, tokens unread` where the result reports no count. Never write `0` for a count the result did not report.
+
+**A refused shape panel does not stop the round.** `plot-panel.mjs check` exits `3` for a refusal and `2` for unusable arguments, and a missing bundle means "could not ask", not "clean". In each case, write `shape-r<N>-panel.md` with the word `refused` and the reason, and keep no juror file: delete `shape-r<N>-shape-and-slices.md` if it exists. Then the round continues, because the lens gates nothing. This is the exception to the four-lens panel, which stops on a refusal.
+
+**Each finding becomes an Open Point** through the panel's existing write-back in [What the panel writes back](#what-the-panel-writes-back). Add no second write-back.
+
+**The `shape-` call records no round in `Rounds:`.** `/plot-panel` step 6 tells a Draft caller to record a round, and that instruction does not apply to this call. The challenge round counts once, in [Phase 5b](#phase-5b-record-the-round).
+
+**Nothing acts on the two letters.** The author's letter and the juror's letter are records. `../plot/scripts/board/plot-plan-checks.mjs shape-tally` prints them side by side, and no gate, refusal or finding reads them here. A plan that gets no Draft review gets no juror letter.
+
 ### Phase 3: Question Generation (4 per round)
+
+Run [The shape panel](#the-shape-panel) first.
 
 Generate 4 questions focused on a single category or cross-cutting theme:
 
@@ -141,6 +222,8 @@ Generate 4 questions focused on a single category or cross-cutting theme:
 - **Business phrasing**: Requirements, user needs, domain rules
 
 ### Phase 3P: Panel (the parallel engine)
+
+Run [The shape panel](#the-shape-panel) before the four-lens call.
 
 **Runs instead of Phases 3–4, never beside them.** A plan questioned twice in one
 run would count two rounds for one interrogation.
@@ -238,6 +321,7 @@ arguments, and a missing bundle means the panel ran ungated rather than clean.
 The rubric is **identical across lenses**; only the persona line differs. If you
 are writing a second rubric for a second lens, the lens is doing work the rubric
 should.
+The shape lens of [The shape panel](#the-shape-panel) is the one exception: it reads a different subject, the blind copy, in its own `/plot-panel` call.
 
 #### What the panel writes back
 
@@ -332,6 +416,8 @@ even when the round changed no decision.** The count is the record that the plan
 was interrogated; a round that survives scrutiny unchanged is still a round, and
 must still be counted. A plan that reads as unexamined for having answered every
 question cleanly is the exact failure this step prevents.
+
+The `shape-` panel call records no round: the round counts once, here, whatever [The shape panel](#the-shape-panel) ran.
 
 **The round is owed by anyone who interrogates a plan, whether or not this skill
 did the interrogating** — an interrogation conducted directly writes `- **Rounds:**
@@ -689,6 +775,7 @@ The pass reads every source with `git show <commit>:<path>`, never from the work
 |-------|-----------|-------|
 | Interview rounds (Phases 3–5) | Frontier | Generating questions and weaving answers into the plan is judgment |
 | Panel (Phase 3P) | Frontier | Fan-out and reconciliation are owned by `/plot-panel` |
+| The shape panel | Frontier | The juror checks a plan against code |
 | Consistency pass, action 1: list the claims | Frontier | Deciding which sentences take something from outside the plan is judgment |
 | Consistency pass, action 2: judge a contradiction | Frontier | Whether a source line contradicts a plan line, and how badly, is judgment |
 | Consistency pass, action 2: read the source | Small | `git show <commit>:<path>` and quote the line |

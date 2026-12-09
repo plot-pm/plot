@@ -22,6 +22,8 @@ The method works without Plot. In Plot, the feature is the plan and a vertical s
 
 For a prospective test of whether the shape predicts rework, `../plot/scripts/board/plot-plan-checks.mjs shape-tally [plan-dir]` prints each plan's recorded letter beside the blind shape juror's letter of the newest shape round, and Cohen's kappa over the pairs; `plan-dir` takes the `Plan directory` config value and defaults to `docs/plans/`.
 
+The "Shape and slices" lens of `/challenge-the-plan` is the hook that records the blind shape juror's letter, in `.plot/panels/<subject>/shape-r<N>-shape-and-slices.md`.
+
 ## When to Use
 
 - Before a plan's slices are written: classify the shape, then slice by its rule.
