@@ -1,6 +1,6 @@
 // The narrow import path, not the package root: `@plot-pm/domain` re-exports
 // every entity and rule, and esbuild bundles what it is given.
-import { planShape } from '@plot-pm/domain/rules/plan-shape';
+import { blindPlanText, planShape } from '@plot-pm/domain/rules/plan-shape';
 import { duplicateBuilds, type SliceBuilds } from '@plot-pm/domain/rules/duplicate-builds';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +12,9 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * ```
  * plot-plan-checks.mjs shape < docs/plans/<plan>.md
  * {"shape":"A","shape_raw":"A — data model; a technology expert","slices":[{"branch":"feature/x","shape":"A"}]}
+ *
+ * plot-plan-checks.mjs blind < docs/plans/<plan>.md
+ * (the plan's text without its shape)
  *
  * plot-plan-meta.sh docs/plans/*.md | plot-plan-checks.mjs duplicate-builds
  * docs/plans/<plan>.md<TAB>youCaseOfItem<TAB>feature/x-one<TAB>feature/x-two
@@ -86,17 +89,18 @@ const duplicateBuildsVerb = (text: string): string => {
 export const VERBS: Readonly<Record<string, (text: string) => string>> = {
   shape: (text) => `${JSON.stringify(planShape(text))}\n`,
   'duplicate-builds': duplicateBuildsVerb,
+  blind: blindPlanText,
 };
 
 /**
  * Prints the answer of one verb.
  *
  * @param argv - the verb.
- * @param stdin - the verb's input: a plan's text for `shape`, `plot-plan-meta.sh`
- *   JSONL for `duplicate-builds`.
+ * @param stdin - the verb's input: a plan's text for `shape` and `blind`,
+ *   `plot-plan-meta.sh` JSONL for `duplicate-builds`.
  * @param write - where the answer goes.
  * @returns the process exit code: 0 for every input a verb reads, a plan with
- *   no shape and a batch with no shared name included; 2 for an unknown verb,
+ *   no shape, an empty plan and a batch with no shared name included; 2 for an unknown verb,
  *   or for input the verb cannot read, which prints nothing on stdout.
  */
 export const run = (
