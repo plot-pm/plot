@@ -276,17 +276,18 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   fi
 
   if [ "${1:-}" != "--unowned" ]; then
-    echo "usage: plot-state-receipt.sh --unowned <path> <value> <reason>" >&2
-    echo "       plot-state-receipt.sh --unowned-action <dispatch|approve|deliver> <slug> <reason>" >&2
-    echo "" >&2
-    echo "The named escape for a lifecycle write with no owning script:" >&2
-    echo "  /plot-approve under 'Review: in-session' or 'Review: ballot'" >&2
-    echo "  /plot-release writing 'State: Released'" >&2
-    echo "" >&2
-    echo "--unowned-action is the other layer: a controller-owned action run with no" >&2
-    echo "controller command, where it cannot run." >&2
-    echo "" >&2
-    echo "Every other State: write has a command that owns it. Use that command." >&2
+    printf '%s\n' >&2 \
+      "usage: plot-state-receipt.sh --unowned <path> <value> <reason>" \
+      "       plot-state-receipt.sh --unowned-action <dispatch|approve|deliver> <slug> <reason>" \
+      "" \
+      "The named escape for a lifecycle write with no owning script:" \
+      "  /plot-approve under 'Review: in-session' or 'Review: ballot'" \
+      "  /plot-release writing 'State: Released'" \
+      "" \
+      "--unowned-action is the other layer: a controller-owned action run with no" \
+      "controller command, where it cannot run." \
+      "" \
+      "Every other State: write has a command that owns it. Use that command."
     exit 2
   fi
   shift
@@ -298,6 +299,17 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
     echo "  nobody wrote down is one nobody closes." >&2
     exit 2
   fi
+  # A '#' path names a field key (`Spike approved`, `Issue <key>`, `admitted
+  # <slug>`), and each field key has its owning command; an `admitted ` value
+  # is the admission line's, which only `admit` writes. Neither is escapable.
+  case "$unowned_path" in *'#'*)
+    echo "plot-state-receipt: '$unowned_path' names a field key, and every field key has its owning command — no receipt written." >&2
+    exit 1 ;;
+  esac
+  case "$unowned_value" in 'admitted '*)
+    echo "plot-state-receipt: '$unowned_value' is an admission, and only admit writes one (plot-sprint-member.mjs admit) — no receipt written." >&2
+    exit 1 ;;
+  esac
   [ -f "$unowned_path" ] || {
     echo "plot-state-receipt: $unowned_path is not a file — the receipt names a write that happened." >&2
     exit 1
