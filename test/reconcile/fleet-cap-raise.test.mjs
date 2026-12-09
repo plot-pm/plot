@@ -49,6 +49,7 @@ const HELD = {
   autoReview: false,
   autoVerify: false,
   autoDesign: false,
+  autoAdmit: false,
 };
 
 beforeEach(() => {

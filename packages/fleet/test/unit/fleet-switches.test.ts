@@ -1,4 +1,4 @@
-// The four auto switches: one state file, seeded from `## Plot Config`, read by
+// The five auto switches: one state file, seeded from `## Plot Config`, read by
 // the passes that act on them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
@@ -53,11 +53,19 @@ describe('writeFleetSettings', () => {
     expect(read).toMatchObject({ autoDispatch: false, autoReview: true, autoVerify: false, autoDesign: true });
   });
 
+  it('round-trips Auto-admit through the clamped copy', async () => {
+    const base = await defaultFleetSettings(opts());
+    writeFleetSettings(root, { ...base, autoAdmit: true }, 'board');
+    expect(JSON.parse(fs.readFileSync(fleetSettingsPath(root), 'utf8')).autoAdmit).toBe(true);
+    expect(await readFleetSettings(opts())).toMatchObject({ autoAdmit: true, autoDesign: false });
+    expect(readSwitch(opts(), 'autoAdmit')).toBe(true);
+  });
+
   it('reads a file written before the switches existed as off', async () => {
     fs.mkdirSync(path.dirname(fleetSettingsPath(root)), { recursive: true });
     fs.writeFileSync(fleetSettingsPath(root), JSON.stringify({ autoDispatch: true, parallelAgents: 2, machineOverride: false }));
     const read = await readFleetSettings(opts());
-    expect(read).toMatchObject({ autoDispatch: true, autoReview: false, autoVerify: false, autoDesign: false });
+    expect(read).toMatchObject({ autoDispatch: true, autoReview: false, autoVerify: false, autoDesign: false, autoAdmit: false });
   });
 });
 
@@ -75,6 +83,7 @@ const ALL_OFF: FleetSettings = {
   autoReview: false,
   autoVerify: false,
   autoDesign: false,
+  autoAdmit: false,
 };
 
 describe('the fleet controls write log', () => {

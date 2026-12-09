@@ -119,17 +119,19 @@ export function AutoDispatchSwitch({ value }: { value: boolean }) {
   );
 }
 
-/** The three switches beside auto-dispatch, with the label each shows. */
+/** The four switches beside auto-dispatch, with the label each shows. */
 const AUTO_SWITCHES = {
   autoReview: 'auto-review',
   autoVerify: 'auto-verify',
   autoDesign: 'auto-design',
+  autoAdmit: 'auto-admit',
 } as const;
 
 export type AutoSwitchName = keyof typeof AUTO_SWITCHES;
 
 /**
- * One of the three agent switches — auto-review, auto-verify, auto-design — in
+ * One of the four agent switches — auto-review, auto-verify, auto-design,
+ * auto-admit — in
  * the Fleet header. It echoes optimistically and writes through
  * `/api/fleet-controls` like the auto-dispatch switch, and rolls back where the
  * server refuses.

@@ -15,7 +15,7 @@ import {
  *
  * ```
  * node plot-fleet-controls.mjs <repo-root>
- * controls: auto-dispatch off, auto-review on (config), auto-verify off, auto-design off, cap 3 — /repo/.plot/state/fleet-controls.json
+ * controls: auto-dispatch off, auto-review on (config), auto-verify off, auto-design off, auto-admit off, cap 3 — /repo/.plot/state/fleet-controls.json
  * ```
  *
  * Reads the settings through `readFleetSettingsSourced`. A switch the
@@ -32,6 +32,7 @@ const SWITCH_WORDS: readonly (readonly [SwitchName, string])[] = [
   ['autoReview', 'auto-review'],
   ['autoVerify', 'auto-verify'],
   ['autoDesign', 'auto-design'],
+  ['autoAdmit', 'auto-admit'],
 ];
 
 type Printer = (s: string) => void;

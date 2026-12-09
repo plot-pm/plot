@@ -53,7 +53,7 @@ const MachineSection = ({ machine }: { machine: MachineHealth }) => (
  * reading of unknown here is the same one the schema declares — a fleet that
  * dispatches nothing.
  */
-function fleetControlsOf(fleet: Fleet): { autoDispatch: boolean; parallelAgents: number; working?: number } {
+function fleetControlsOf(fleet: Fleet): { autoDispatch: boolean; parallelAgents: number; working?: number; autoAdmit?: boolean } {
   return fleet.fleetControls ?? FLEET_CONTROLS_DEFAULT;
 }
 import { DeliveryHeader } from './DeliveryHeader.js';
@@ -1946,6 +1946,7 @@ export function AgentList({
                       <AutoSwitch name="autoReview" value={switches.autoReview} />
                       <AutoSwitch name="autoVerify" value={switches.autoVerify} />
                       <AutoSwitch name="autoDesign" value={switches.autoDesign} />
+                      <AutoSwitch name="autoAdmit" value={fleetControlsOf(fleet).autoAdmit ?? false} />
                       <ParallelAgentsStepper value={fleetControlsOf(fleet).parallelAgents} />
                     </div>
                   )}

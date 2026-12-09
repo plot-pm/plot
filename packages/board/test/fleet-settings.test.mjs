@@ -55,6 +55,10 @@ describe('fleet controls: defaults come from Plot Config, off and 3', () => {
     assert.equal(controls.parallelAgents, 3);
   });
 
+  it('a config with no Auto-admit key reads autoAdmit false', async () => {
+    assert.equal((await fleetControls(server.port)).autoAdmit, false);
+  });
+
   it('writes no state file until a control is actually changed', () => {
     // The defaults are computed, not persisted: a board that only READS the
     // controls leaves `.plot/state/` untouched, so the file's existence means a
@@ -71,7 +75,7 @@ describe('fleet controls: Plot Config seeds a different starting point', () => {
     // A real `## Plot Config` block, the way `plot-config.sh` reads it.
     fs.writeFileSync(
       path.join(tmp, 'CLAUDE.md'),
-      '# Scratch\n\n## Plot Config\n\n- **Auto-dispatch:** true\n- **Parallel agents:** 5\n',
+      '# Scratch\n\n## Plot Config\n\n- **Auto-dispatch:** true\n- **Parallel agents:** 5\n- **Auto-admit:** true\n',
       'utf8',
     );
     server = await startServer(tmp);
@@ -85,6 +89,29 @@ describe('fleet controls: Plot Config seeds a different starting point', () => {
     const controls = await fleetControls(server.port);
     assert.equal(controls.autoDispatch, true);
     assert.equal(controls.parallelAgents, 5);
+    assert.equal(controls.autoAdmit, true, 'Auto-admit: true reads on');
+  });
+});
+
+describe('fleet controls: an unparseable Auto-admit value reads off', () => {
+  let tmp, server;
+
+  before(async () => {
+    tmp = makeRepo({ plans: [] });
+    fs.writeFileSync(
+      path.join(tmp, 'CLAUDE.md'),
+      '# Scratch\n\n## Plot Config\n\n- **Auto-admit:** yes please\n',
+      'utf8',
+    );
+    server = await startServer(tmp);
+  });
+  after(async () => {
+    await server?.stop();
+    if (tmp) rmTree(tmp);
+  });
+
+  it('reads autoAdmit false for any value but the literal true', async () => {
+    assert.equal((await fleetControls(server.port)).autoAdmit, false);
   });
 });
 
@@ -141,7 +168,7 @@ describe('POST /api/fleet-controls: a partial write returns the resulting state'
     assert.equal(lines[0].after.autoReview, true);
     assert.deepEqual(lines[1].before, lines[0].after);
     assert.deepEqual(Object.keys(lines[1].after).sort(), [
-      'autoDesign', 'autoDispatch', 'autoReview', 'autoVerify', 'machineOverride', 'parallelAgents',
+      'autoAdmit', 'autoDesign', 'autoDispatch', 'autoReview', 'autoVerify', 'machineOverride', 'parallelAgents',
     ]);
     assert.equal(lines[1].after.parallelAgents, 4);
   });
@@ -234,7 +261,7 @@ describe('POST /api/fleet-controls: refuses a cross-origin write', () => {
   });
 });
 
-describe('POST /api/fleet-controls: the three automatic-step switches', () => {
+describe('POST /api/fleet-controls: the four automatic-step switches', () => {
   let tmp, server;
 
   before(async () => {
@@ -249,13 +276,13 @@ describe('POST /api/fleet-controls: the three automatic-step switches', () => {
     if (tmp) rmTree(tmp);
   });
 
-  for (const key of ['autoReview', 'autoVerify', 'autoDesign']) {
+  for (const key of ['autoReview', 'autoVerify', 'autoDesign', 'autoAdmit']) {
     it(`${key} writes through the controller and leaves the other switches alone`, async () => {
       const res = await postControls(server.port, { [key]: true });
       assert.equal(res.status, 200);
       const body = JSON.parse(res.body);
       assert.equal(body[key], true);
-      for (const other of ['autoDispatch', 'autoReview', 'autoVerify', 'autoDesign'].filter((k) => k !== key)) {
+      for (const other of ['autoDispatch', 'autoReview', 'autoVerify', 'autoDesign', 'autoAdmit'].filter((k) => k !== key)) {
         assert.equal(body[other], false, `${other} keeps its value`);
       }
       assert.equal(JSON.parse(fs.readFileSync(controlsFile(tmp), 'utf8'))[key], true);

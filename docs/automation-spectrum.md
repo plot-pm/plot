@@ -64,7 +64,7 @@ Only some stations of the fleet have a key. Deliver, the fixer, the merge arm an
 
 A switch is read in this order, and the first answer wins:
 
-1. The machine-local file `.plot/state/fleet-controls.json`, which the board's switches write. `Auto-dispatch`, `Auto-review`, `Auto-verify`, `Auto-design`, `Parallel agents` and `Machine override` read the file first (`readSwitch`, `fleet-settings-store.ts`).
+1. The machine-local file `.plot/state/fleet-controls.json`, which the board's switches write. `Auto-dispatch`, `Auto-review`, `Auto-verify`, `Auto-design`, `Auto-admit`, `Parallel agents` and `Machine override` read the file first (`readSwitch`, `fleet-settings-store.ts`).
 2. The `## Plot Config` section of `CLAUDE.md` or `AGENTS.md`, read through `skills/plot/scripts/plot-config.sh`.
 3. The default in the code. An absent key reads as its default, and an absent switch reads as off.
 

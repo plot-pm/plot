@@ -65,10 +65,11 @@ export const PARALLEL_AGENTS_KEY = 'Parallel agents';
  * §7 forbids, so this key is what makes the whole gate legal.
  */
 export const MACHINE_OVERRIDE_KEY = 'Machine override';
-/** The three automatic-step switches beside auto-dispatch; each defaults OFF like it. */
+/** The four automatic-step switches beside auto-dispatch; each defaults OFF like it. */
 export const AUTO_REVIEW_SWITCH_KEY = 'Auto-review';
 export const AUTO_VERIFY_SWITCH_KEY = 'Auto-verify';
 export const AUTO_DESIGN_SWITCH_KEY = 'Auto-design';
+export const AUTO_ADMIT_SWITCH_KEY = 'Auto-admit';
 const AUTO_DISPATCH_DEFAULT = false;
 const PARALLEL_AGENTS_DEFAULT = 3;
 /**
@@ -105,6 +106,11 @@ export interface FleetSettings {
   autoVerify: boolean;
   /** Whether the fleet starts design runs by itself: the `Auto-design` switch. */
   autoDesign: boolean;
+  /**
+   * Whether the fleet plans a sprint's tickets and admits the plans by itself:
+   * the `Auto-admit` switch.
+   */
+  autoAdmit: boolean;
 }
 
 /** The boolean switches of {@link FleetSettings} and the config key that seeds each. */
@@ -113,6 +119,7 @@ export const SWITCH_KEYS = {
   autoReview: AUTO_REVIEW_SWITCH_KEY,
   autoVerify: AUTO_VERIFY_SWITCH_KEY,
   autoDesign: AUTO_DESIGN_SWITCH_KEY,
+  autoAdmit: AUTO_ADMIT_SWITCH_KEY,
 } as const;
 export type SwitchName = keyof typeof SWITCH_KEYS;
 
@@ -146,7 +153,7 @@ export async function defaultFleetSettings(opts: ConfigReadOptions): Promise<Fle
   // `sample` on a wedged board caught exactly this shape under the request
   // handler. Concurrent rather than sequential because the three keys are
   // independent; the parse below is unchanged.
-  const [rawSwitch, rawCap, rawOverride, rawReview, rawVerify, rawDesign] = (
+  const [rawSwitch, rawCap, rawOverride, rawReview, rawVerify, rawDesign, rawAdmit] = (
     await Promise.all([
       readConfigAsync(opts, AUTO_DISPATCH_KEY, String(AUTO_DISPATCH_DEFAULT)),
       readConfigAsync(opts, PARALLEL_AGENTS_KEY, String(PARALLEL_AGENTS_DEFAULT)),
@@ -154,6 +161,7 @@ export async function defaultFleetSettings(opts: ConfigReadOptions): Promise<Fle
       readConfigAsync(opts, AUTO_REVIEW_SWITCH_KEY, ''),
       readConfigAsync(opts, AUTO_VERIFY_SWITCH_KEY, ''),
       readConfigAsync(opts, AUTO_DESIGN_SWITCH_KEY, ''),
+      readConfigAsync(opts, AUTO_ADMIT_SWITCH_KEY, ''),
     ])
   ).map((raw) => raw.trim());
   const parsedCap = Number.parseInt(rawCap, 10);
@@ -169,6 +177,7 @@ export async function defaultFleetSettings(opts: ConfigReadOptions): Promise<Fle
     autoReview: rawReview === 'true',
     autoVerify: rawVerify === 'true',
     autoDesign: rawDesign === 'true',
+    autoAdmit: rawAdmit === 'true',
   };
 }
 
@@ -193,11 +202,12 @@ function coerce(raw: unknown, fallback: FleetSettings): FleetSettings {
   // rather than reading as an override nobody asked for.
   const machineOverride =
     typeof obj.machineOverride === 'boolean' ? obj.machineOverride : fallback.machineOverride;
-  const flag = (key: 'autoReview' | 'autoVerify' | 'autoDesign'): boolean =>
+  const flag = (key: 'autoReview' | 'autoVerify' | 'autoDesign' | 'autoAdmit'): boolean =>
     typeof obj[key] === 'boolean' ? (obj[key] as boolean) : fallback[key];
   return {
     autoDispatch, parallelAgents, machineOverride,
     autoReview: flag('autoReview'), autoVerify: flag('autoVerify'), autoDesign: flag('autoDesign'),
+    autoAdmit: flag('autoAdmit'),
   };
 }
 
@@ -319,6 +329,7 @@ export const writeFleetSettings = (
     autoReview: controls.autoReview,
     autoVerify: controls.autoVerify,
     autoDesign: controls.autoDesign,
+    autoAdmit: controls.autoAdmit,
   };
   const before = readOnDisk(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
