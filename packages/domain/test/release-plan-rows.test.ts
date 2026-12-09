@@ -8,6 +8,8 @@ import {
   planLines,
   planRowFacts,
   planStrip,
+  planStripForm,
+  STRIP_SEGMENT_MAX,
   releaseBlocks,
   releaseDeliveryHeader,
   releasePlanSlices,
@@ -42,6 +44,25 @@ describe('the strip', () => {
     const slices = [slice('a', 'delivered'), slice('b', 'unread')];
     expect(stripText(slices)).toBe('1 / 1 delivered');
     expect(planRowFacts('p', '', slices).unread).toBe(1);
+  });
+});
+
+describe('the form of the strip', () => {
+  it('draws segments up to 12 counted slices and proportional fills above', () => {
+    expect(STRIP_SEGMENT_MAX).toBe(12);
+    expect([1, 4, 12].map(planStripForm)).toEqual(['segments', 'segments', 'segments']);
+    expect([13, 19].map(planStripForm)).toEqual(['proportional', 'proportional']);
+  });
+  it('does not count an unread slice', () => {
+    const slices = [
+      ...Array.from({ length: 12 }, (_, i) => slice(`s${i}`, 'delivered')),
+      ...Array.from({ length: 3 }, (_, i) => slice(`u${i}`, 'unread')),
+    ];
+    expect(planRowFacts('p', '', slices).stripForm).toBe('segments');
+  });
+  it('carries proportional on a plan row of 19 slices', () => {
+    const slices = Array.from({ length: 19 }, (_, i) => slice(`s${i}`, i < 6 ? 'delivered' : 'not-started'));
+    expect(planRowFacts('p', '', slices).stripForm).toBe('proportional');
   });
 });
 

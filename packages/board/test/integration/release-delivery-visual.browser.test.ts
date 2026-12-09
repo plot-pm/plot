@@ -88,4 +88,32 @@ describe('the Release section matches its mockups (real browser renders the ship
       await page.close();
     }
   });
+
+  describe('a plan with twenty slices keeps its bar in its Slices cell', () => {
+    for (const width of [1280, 375]) {
+      it(`at ${width} px`, async () => {
+        const page = await cat.open('a-plan-with-twenty-slices', { tab: 'agents', viewport: { width, height: 900 }, colorScheme: 'light' });
+        try {
+          const cell = page.locator(`${RELEASE} [data-plan-row="bed-long"] [data-plan-strip]`).first();
+          await cell.waitFor({ timeout: 10_000 });
+          const box = await cell.evaluate((strip) => {
+            const right = strip.getBoundingClientRect().right;
+            const past = [...strip.querySelectorAll('*')]
+              .filter((n) => !n.classList.contains('sr-only') && n.getBoundingClientRect().width > 0)
+              .map((n) => n.getBoundingClientRect().right - right)
+              .filter((over) => over > 0.5);
+            const bar = strip.querySelector('.delivery-strip')!.getBoundingClientRect();
+            const caption = strip.querySelector('[data-strip-text]')!.getBoundingClientRect();
+            return { past, barLeft: bar.left, captionLeft: caption.left, rowRight: strip.closest('[data-plan-row]')!.getBoundingClientRect().right, right };
+          });
+          expect(box.past).toEqual([]);
+          expect(box.right).toBeLessThanOrEqual(box.rowRight + 0.5);
+          expect(box.captionLeft).toBeCloseTo(box.barLeft, 0);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        } finally {
+          await page.close();
+        }
+      });
+    }
+  });
 });
