@@ -37,6 +37,7 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$script_dir/plot-tmp.sh"
 bundle="$script_dir/board/plot-slice-pr.mjs"
+lookup="$script_dir/board/plot-plan-for-branch.mjs"
 
 usage() {
   echo "usage: plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>]" >&2
@@ -44,8 +45,10 @@ usage() {
 
 # EVERY BUNDLE IS TRACKED IN GIT, so this refusal fires on a broken installation
 # and never on a normal run — which is where naming the build command is right.
-[ -f "$bundle" ] \
-  || { echo "plot-open-pr: cannot find $bundle — run 'pnpm build:board'." >&2; exit 1; }
+for need in "$bundle" "$lookup"; do
+  [ -f "$need" ] \
+    || { echo "plot-open-pr: cannot find $need — run 'pnpm build:board'." >&2; exit 1; }
+done
 
 branch=""
 base=""
@@ -71,10 +74,16 @@ git rev-parse --git-dir >/dev/null 2>&1 \
 
 repo_root="$(git rev-parse --show-toplevel)"
 
-# WHICH PLAN NAMES THIS BRANCH, AND UNDER WHICH HEADING. `plot-plan-meta.sh` is
-# the plan-format contract and answers both — the plan title and the wave name
-# make the title, and the slug and file are the body's first line. A branch belongs to whichever plan
-# lists it, and nothing else records that.
+# WHICH PLAN NAMES THIS BRANCH, AND UNDER WHICH HEADING. `board/plot-plan-for-branch.mjs`
+# answers both — the plan title and the slice name make the title, and the slug
+# and file are the body's first line. A branch belongs to whichever plan lists
+# it, and nothing else records that.
+#
+# THE EXIT CODE CARRIES THE ANSWER, never the text: 0 found, 1 no plan names the
+# branch, and any other code a lookup that did not read. That last one refuses
+# with the code and the bundle's stderr and opens nothing, `--dry-run` too: a PR
+# opened on a failed lookup carries no plan title. Node also exits 1 for a throw
+# before the entry runs, which reads as "no plan names it" here.
 #
 # THE PLAN DIRECTORY IS ASKED, NOT THE ACTIVE INDEX. Measured 2026-09-09 on this
 # very branch: `the-master-agent-uses-the-controllers` is Approved and carries
@@ -87,15 +96,21 @@ repo_root="$(git rev-parse --show-toplevel)"
 # measured 2026-09-09, parsing all 253 plans here took 103 s against 0.6 s for
 # a text search first. A plan that does not contain the branch name cannot
 # name it, so the filter changes only how many files are read.
-plan_slug="" plan_file="" slice_name="" plan_title=""
-found=$(node "$script_dir/board/plot-plan-for-branch.mjs" "$branch" 2>/dev/null) || found=""
-if [ -n "$found" ]; then
-  plan_file=$(printf '%s' "$found" | cut -f1)
-  slice_name=$(printf '%s' "$found" | cut -f2)
-  plan_title=$(printf '%s' "$found" | cut -f4)
+plan_slug="" plan_file="" slice_name="" plan_title="" plan_base=""
+err_file=""
+plot_tmpfile err_file open-pr-err || { echo "plot-open-pr: no temp file could be made" >&2; exit 2; }
+found=$(node "$lookup" "$branch" 2>"$err_file")
+rc=$?
+if [ "$rc" = 0 ]; then
+  # A tab is IFS whitespace, so an empty `<base>` would collapse into the next
+  # field; the fields are split on \x1f instead.
+  IFS=$'\x1f' read -r plan_file slice_name plan_base plan_title <<<"${found//$'\t'/$'\x1f'}"
   # The plan's base, the branch fleetd cut the slice from (`planBaseFor`).
-  [ -n "$base" ] || base=$(printf '%s' "$found" | cut -f3)
+  [ -n "$base" ] || base=$plan_base
   plan_slug=$(basename "$plan_file" .md | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
+elif [ "$rc" != 1 ]; then
+  echo "plot-open-pr: the plan lookup exited $rc — opening nothing: $(cat "$err_file" 2>/dev/null)" >&2
+  exit 1
 fi
 [ -n "$base" ] || base=$(bash "$script_dir/plot-host.sh" default-branch 2>/dev/null)
 base=${base:-main}
@@ -187,8 +202,6 @@ request=$(PLOT_BRANCH="$branch" PLOT_BASE="$base" PLOT_SLUG="$plan_slug" \
     }));
   ')
 
-err_file=""
-plot_tmpfile err_file open-pr-err || { echo "plot-open-pr: no temp file could be made" >&2; exit 2; }
 answer=$(printf '%s' "$request" | node "$bundle" 2>"$err_file")
 rc=$?
 err=$(cat "$err_file" 2>/dev/null || true)
