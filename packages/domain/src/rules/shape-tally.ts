@@ -79,18 +79,54 @@ const lineValue = (text: string, key: string): string => {
   return '';
 };
 
-/** The juror columns of one panel directory, read from its newest shape round. */
-const jurorColumns = (files: PanelFiles['files']): Pick<ShapeTallyRow, 'round' | 'juror' | 'cited' | 'cost'> => {
+/** One file of a panel directory. */
+export type PanelFile = PanelFiles['files'][number];
+
+/** The newest shape round of one panel directory, split into its juror files and its moderation. */
+export interface ShapeRound {
+  /** The round number N. */
+  readonly round: number;
+  /** Every `shape-r<N>-*.md` file of the round except the moderation, in the order given. */
+  readonly jurors: readonly PanelFile[];
+  /** The round's `shape-r<N>-panel.md`; absent where the round holds none. */
+  readonly moderation: PanelFile | undefined;
+}
+
+/**
+ * Selects the newest shape round of one panel directory.
+ *
+ * The round is the highest N among the `shape-r<N>-*.md` names, in numeric
+ * order, the moderation counted. A file belongs to the round where its name
+ * starts with `shape-r<N>-`. `shape-r<N>-panel.md` is the moderation and never a
+ * juror file. A name that does not match `shape-r<N>-*.md` is not read.
+ *
+ * @param files - the directory's file names and texts.
+ * @returns the round, or `undefined` where no file names a shape round. Never throws.
+ */
+export const newestShapeRound = (files: readonly PanelFile[]): ShapeRound | undefined => {
   const rounds = files.flatMap((f) => {
     const hit = ROUND_FILE.exec(f.name);
     return hit ? [Number(hit[1])] : [];
   });
-  if (rounds.length === 0) return { round: undefined, juror: '', cited: '', cost: '' };
+  if (rounds.length === 0) return undefined;
   const round = Math.max(...rounds);
-  const file = (name: string) => files.find((f) => f.name === name)?.text;
-  const verdict = file(`shape-r${round}-${SHAPE_LENS}.md`);
+  const moderationName = `shape-r${round}-panel.md`;
+  const members = files.filter((f) => f.name.startsWith(`shape-r${round}-`) && ROUND_FILE.test(f.name));
+  return {
+    round,
+    jurors: members.filter((f) => f.name !== moderationName),
+    moderation: members.find((f) => f.name === moderationName),
+  };
+};
+
+/** The juror columns of one panel directory, read from its newest shape round. */
+const jurorColumns = (files: PanelFiles['files']): Pick<ShapeTallyRow, 'round' | 'juror' | 'cited' | 'cost'> => {
+  const selected = newestShapeRound(files);
+  if (selected === undefined) return { round: undefined, juror: '', cited: '', cost: '' };
+  const { round } = selected;
+  const verdict = selected.jurors.find((f) => f.name === `shape-r${round}-${SHAPE_LENS}.md`)?.text;
   const reading = verdict === undefined ? undefined : readJuror(SHAPE_LENS, verdict, SHAPE_COMMITMENT);
-  const moderation = file(`shape-r${round}-panel.md`) ?? '';
+  const moderation = selected.moderation?.text ?? '';
   return {
     round,
     juror: reading?.read === 'committed' ? (reading.position as ShapeLetter) : '',
