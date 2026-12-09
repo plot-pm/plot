@@ -1043,7 +1043,7 @@ test('state gate: the escape refuses a field-key path and writes no receipt and 
   const dir = repo({ committed: { [ADMIT_SPRINT]: admitSprint() } });
   const e = unowned(dir, `${ADMIT_SPRINT}#admitted foo`, 'admitted', 'reason');
   assert.notEqual(e.status, 0, `must refuse (stdout: ${e.stdout})`);
-  assert.match(e.stderr, /field key/);
+  assert.match(e.stderr, /field key or an admission/);
   assert.deepEqual(receiptsIn(dir), []);
   assert.equal(existsSync(path.join(dir, '.plot', 'state', 'unowned-state-writes.tsv')), false);
 });
@@ -1052,7 +1052,7 @@ test('state gate: the escape refuses an admission value on the sprint path and w
   const dir = repo({ committed: { [ADMIT_SPRINT]: admitSprint() } });
   const e = unowned(dir, ADMIT_SPRINT, 'admitted foo', 'reason');
   assert.notEqual(e.status, 0, `must refuse (stdout: ${e.stdout})`);
-  assert.match(e.stderr, /only admit writes one/);
+  assert.match(e.stderr, /plot-sprint-member\.mjs admit/);
   assert.deepEqual(receiptsIn(dir), []);
   assert.equal(existsSync(path.join(dir, '.plot', 'state', 'unowned-state-writes.tsv')), false);
 });
