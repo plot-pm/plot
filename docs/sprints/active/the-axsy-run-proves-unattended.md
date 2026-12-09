@@ -1,1 +1,0 @@
-../2026-W50-the-axsy-run-proves-unattended.md
