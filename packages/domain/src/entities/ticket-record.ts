@@ -9,6 +9,10 @@ import { z } from 'zod';
  */
 export const TICKET_RECORD_VERSION = 1;
 
+/** The route a ticket records for one head it covers. */
+export const TicketRouteSchema = z.enum(['same-sprint', 'next-sprint']);
+export type TicketRoute = z.infer<typeof TicketRouteSchema>;
+
 /**
  * One PR's ticket record, keyed by PR NUMBER and not by head.
  *
@@ -18,7 +22,8 @@ export const TICKET_RECORD_VERSION = 1;
  * or may have landed with the write-back lost.
  *
  * `heads` lists every head SHA whose findings are on the ticket, as the first
- * body or a later comment.
+ * body or a later comment. `routes` maps a head SHA to the route recorded for
+ * it; a head with no entry, and a record with no `routes`, read no route.
  */
 export const TicketRecordSchema = z.discriminatedUnion('ticket', [
   z
@@ -38,6 +43,7 @@ export const TicketRecordSchema = z.discriminatedUnion('ticket', [
       /** The tracker's identifier for the issue, verbatim. */
       id: z.string().min(1),
       heads: z.array(z.string().min(1)),
+      routes: z.record(z.string().min(1), TicketRouteSchema).optional(),
     })
     .strict(),
 ]);

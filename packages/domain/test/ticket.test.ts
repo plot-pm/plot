@@ -67,4 +67,21 @@ describe('ticketFindingsBody', () => {
     expect(body).toContain('HIGH 2, MEDIUM 1, LOW 0 on https://host/pr/7 at ' + HEAD);
     expect(body).toContain('- [HIGH] leaks a token');
   });
+
+  it('writes no Route line where no route is given', () => {
+    expect(ticketFindingsBody(HEAD, 'https://host/pr/7', counts, '- [HIGH] leaks a token\n')).not.toContain('Route:');
+  });
+
+  it('writes each head\'s own route on its own line, and the bodies differ only in that line', () => {
+    const text = '- [HIGH] leaks a token\n';
+    const next = ticketFindingsBody(HEAD, 'https://host/pr/7', counts, text, { route: 'next-sprint', reason: 'two behaviours conflict' });
+    const same = ticketFindingsBody(HEAD, 'https://host/pr/7', counts, text, { route: 'same-sprint', reason: 'two behaviours conflict' });
+    expect(next.split('\n')).toContain('Route: next-sprint — two behaviours conflict');
+    expect(same.split('\n')).toContain('Route: same-sprint — two behaviours conflict');
+    const a = next.split('\n');
+    const b = same.split('\n');
+    expect(a).toHaveLength(b.length);
+    expect(a.filter((line, i) => line !== b[i])).toEqual(['Route: next-sprint — two behaviours conflict']);
+    expect(ticketFindingsBody(HEAD, 'https://host/pr/7', counts, text).split('\n')).toEqual(a.filter((line) => !line.startsWith('Route:')));
+  });
 });

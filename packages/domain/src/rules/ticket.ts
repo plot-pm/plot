@@ -1,4 +1,4 @@
-import type { TicketRecord } from '../entities/ticket-record.js';
+import type { TicketRecord, TicketRoute } from '../entities/ticket-record.js';
 import type { ReviewCounts } from './review-verdict.js';
 
 /** The commit-status context the review writes its verdict under. */
@@ -57,6 +57,12 @@ export const reviewStatus = (
   return { state: 'failure', description: base };
 };
 
+/** One head's route on a ticket and the reason it was given. */
+export interface TicketHeadRoute {
+  readonly route: TicketRoute;
+  readonly reason: string;
+}
+
 /**
  * The body of a ticket's first issue or of a later head's comment: the same
  * shape as a review's findings comment, so a reader sees the count and the PR
@@ -66,11 +72,19 @@ export const reviewStatus = (
  * @param prUrl - the PR's URL.
  * @param counts - the verdict's counts.
  * @param verdictText - the reviewer's verdict text.
+ * @param route - the head's route and its reason; where absent, the body has no `Route:` line.
  * @returns the body.
  */
-export const ticketFindingsBody = (sha: string, prUrl: string, counts: ReviewCounts, verdictText: string): string =>
+export const ticketFindingsBody = (
+  sha: string,
+  prUrl: string,
+  counts: ReviewCounts,
+  verdictText: string,
+  route?: TicketHeadRoute,
+): string =>
   [
     `The reviewer found HIGH ${counts.high}, MEDIUM ${counts.medium}, LOW ${counts.low} on ${prUrl} at ${sha}.`,
+    ...(route === undefined ? [] : [`Route: ${route.route} — ${route.reason}`]),
     '',
     verdictText.trim(),
   ].join('\n');
