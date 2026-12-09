@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { admitByCycle, type AdmitReadings } from '../src/rules/admit-by-cycle.js';
+import { activeSprintMembers, admitByCycle, planNamingBranch, ticketSliceOf, type AdmitReadings } from '../src/rules/admit-by-cycle.js';
 import type { TicketRecord } from '../src/entities/ticket-record.js';
 
 const plan = (state: string, issue = '#901', doneWhen = true): string =>
@@ -160,5 +160,56 @@ describe('admitByCycle', () => {
 
   it('a head with no route refuses not-same-sprint', () => {
     expect(reasonOf(readings({ ticketRecord: record({ aaa: 'same-sprint' }) }))).toBe('not-same-sprint');
+  });
+});
+
+const OPENED = '### Opened tickets\n\n- 2026-12-08: Opened ticket #901 from slice feature/item-slice\n';
+
+describe('ticketSliceOf', () => {
+  it('reads the slice an Active sprint records for the ticket', () => {
+    expect(ticketSliceOf('#901', [{ file: 'a.md', content: sprint('Active') + OPENED }])).toBe('feature/item-slice');
+  });
+
+  it('a bare number matches the #-spelt record', () => {
+    expect(ticketSliceOf('901', [{ file: 'a.md', content: sprint('Active') + OPENED }])).toBe('feature/item-slice');
+  });
+
+  it('a Committed sprint records nothing for the cycle', () => {
+    expect(ticketSliceOf('#901', [{ file: 'a.md', content: sprint('Committed') + OPENED }])).toBeNull();
+  });
+
+  it('another ticket reads null', () => {
+    expect(ticketSliceOf('#90', [{ file: 'a.md', content: sprint('Active') + OPENED }])).toBeNull();
+  });
+});
+
+describe('activeSprintMembers', () => {
+  it('lists the live members of Active sprints only, once each', () => {
+    const sprints = [
+      { file: 'a.md', content: sprint('Active', { should: ['- [ ] [other] O', '- [ ] ~~[gone]~~ G'] }) },
+      { file: 'b.md', content: sprint('Active') },
+      { file: 'c.md', content: sprint('Committed', { should: ['- [ ] [later] L'] }) },
+    ];
+    expect([...activeSprintMembers(sprints)].sort()).toEqual(['item-plan', 'other']);
+  });
+});
+
+describe('planNamingBranch', () => {
+  const withSlice = (branch: string): string => `${plan('Approved', '#5')}\n### Only\n\n- \`${branch}\` — the slice.\n`;
+
+  it('answers the plan whose slices name the branch', () => {
+    const plans = [
+      { slug: 'a', planText: withSlice('feature/a-slice') },
+      { slug: 'b', planText: withSlice('feature/item-slice') },
+    ];
+    expect(planNamingBranch('feature/item-slice', plans)?.slug).toBe('b');
+  });
+
+  it('answers null where no plan names it', () => {
+    expect(planNamingBranch('feature/none', [{ slug: 'a', planText: withSlice('feature/a-slice') }])).toBeNull();
+  });
+
+  it('reads a configured prefix', () => {
+    expect(planNamingBranch('work/item', [{ slug: 'a', planText: withSlice('work/item') }], ['work'])?.slug).toBe('a');
   });
 });
