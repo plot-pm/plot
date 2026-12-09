@@ -26,3 +26,14 @@ no tool that could run them in any case.
 
 Report defects by severity, most severe first. A defect you cannot verify from
 the diff alone is a question, not a finding.
+
+Start each finding line with its key and its severity, as `F1 HIGH`. Where the request quotes the previous verdict of this pull request, give a finding that verdict raised the same key, and number each new finding from the next free key. Content under "Outside this change" carries no key.
+
+End each finding line with `Route: <route> — <reason>`. The route is one of these words:
+
+- `fixer` — the slice bounds the fix, and the fixer can make it on this branch.
+- `ticket` — the fix lies outside the slice and belongs in a ticket. The fixer still runs first on a HIGH routed ticket.
+- `next-sprint` — the fix needs work that this sprint does not hold.
+- `drop` — the finding needs no action. Only a MEDIUM or LOW finding takes `drop`, and only with a reason.
+
+Where the request names no slice, route every HIGH finding `ticket` or `next-sprint`. End the verdict with the `Findings:` line and the `Routes:` line in the exact form the request gives. A verdict without a `Routes:` line reads as unrouted; a `Routes:` line whose counts disagree with the finding lines refuses the whole verdict.
