@@ -78,14 +78,18 @@ export const parseRecordPrArgs = (argv: readonly string[]): RecordPrArgs | strin
  * tree: `planBaseFor` over the plan file `findPlanForBranch` finds there.
  *
  * @returns the branch without `origin/`; `''` for the default branch, and where
- *   the caller's tree holds no plan naming `branch`.
+ *   the caller's tree holds no plan naming `branch`. Throws {@link Refused}
+ *   where the caller's plan directory does not read.
  */
 const planHome = async (ctx: RecordPrContext, branch: string): Promise<string> => {
   const store = ctx.planStoreAt(ctx.repoRoot);
   const planDir = await configured(store, 'Plan directory', 'docs/plans/');
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) return '';
-  return planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.file)));
+  // An unread plan directory refuses: answering the default branch would
+  // record the PR on a base nobody read.
+  if (found.kind === 'unread') throw new Refused(`${found.reason} — cannot tell which branch the plan naming '${branch}' lives on`);
+  if (found.kind === 'none') return '';
+  return planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.plan.file)));
 };
 
 /** Reads one config key in `root`, falling back where the read fails or is empty. */
@@ -106,8 +110,9 @@ const resolveMain = async (ctx: RecordPrContext): Promise<string> => {
 /** The plan file in `tmpwt` whose slices name `branch`, as `planDir` spells it, or a refusal. */
 const findPlan = async (store: PlanStore, planDir: string, branch: string, where: string): Promise<string> => {
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
-  return found.file;
+  if (found.kind === 'unread') throw new Refused(`${found.reason}${where} — cannot tell which plan names branch '${branch}'`);
+  if (found.kind === 'none') throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
+  return found.plan.file;
 };
 
 /** Records `<pr>` on the branch's heading or bullet in `tmpwt` and stages it, or refuses. */
