@@ -55,6 +55,7 @@ export * from './entities/continue-refusal.js';
 export * from './rules/deliverable.js';
 export * from './rules/checked-review.js';
 export * from './rules/pending-reask.js';
+export * from './rules/mergeability-reask.js';
 export * from './rules/plan-walk-estate.js';
 export * from './workflows/plan-walk-estate.js';
 export * from './rules/story-date.js';

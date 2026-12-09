@@ -302,6 +302,37 @@ export const pendingOpenPrNumbers = (held: PrIndex | null): readonly number[] =>
     .map((row) => row.number);
 };
 
+/**
+ * The bases a merge moved, read from the rows this pass's answer carried.
+ *
+ * A base moves where the answer holds a `MERGED` row into it that the store did
+ * not hold as `MERGED`, including a row the store did not hold at all. A merge
+ * into a base changes the mergeability of every open PR into that base and moves
+ * none of their `updatedAt`, so a delta does not read those rows again.
+ *
+ * A base that moved through a direct push, with no PR, is not detected. A row
+ * with no `base` names nothing.
+ *
+ * @param held - the store as it was read, or null where there was none.
+ * @param answered - the rows this pass's answer carried.
+ * @returns each base that gained a merged row; empty where none did. It does not fail.
+ */
+export const mergeabilityOwedOf = (
+  held: PrIndex | null,
+  answered: readonly PrIndexRow[],
+): ReadonlySet<string> => {
+  const heldMerged = new Set(
+    (held?.rows ?? []).filter((row) => row.state === 'MERGED').map((row) => row.number),
+  );
+  const moved = new Set<string>();
+  for (const row of answered) {
+    if (row.state !== 'MERGED' || heldMerged.has(row.number)) continue;
+    if (row.base === undefined || row.base === '') continue;
+    moved.add(row.base);
+  }
+  return moved;
+};
+
 /** The row fields `trustedReview` reads. */
 export type ReviewReading = Pick<
   PrIndexRow,
