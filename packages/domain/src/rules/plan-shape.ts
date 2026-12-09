@@ -195,7 +195,7 @@ const EVERY_ANNOTATION = new RegExp(SLICE_SHAPE_ANNOTATION.source, 'gi');
  */
 const withoutAnnotations = (line: string): string => {
   const cuts = [...maskCodeInPlace(line).matchAll(EVERY_ANNOTATION)].map((m) => {
-    const start = m.index > 0 && /[ \t]/.test(line[m.index - 1]!) ? m.index - 1 : m.index;
+    const start = /^[ \t]$/.test(line.slice(Math.max(0, m.index - 1), m.index)) ? m.index - 1 : m.index;
     return [start, m.index + m[0].length] as const;
   });
   return cuts.reduceRight((out, [start, end]) => out.slice(0, start) + out.slice(end), line);
