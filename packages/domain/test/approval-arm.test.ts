@@ -85,7 +85,7 @@ describe('approvalArm — a fleetd-written plan with no juror letter', () => {
     gates: 'on' | 'disagree' | 'all',
     fleetdWrote: 'yes' | 'no' | 'unread',
     juror: ShapeReading['juror'] = { juror: 'absent' },
-  ): ArmShape => ({ gates, reading: { author: 'V', juror }, head: '1a2b3c4d5e6f', fleetdWrote });
+  ): ArmShape => ({ gates, reading: { author: 'V', juror, slices: [] }, head: '1a2b3c4d5e6f', fleetdWrote });
   const DRAFT = { phase: 'draft', review: 'pr' };
 
   it.each(['disagree', 'all'] as const)('answers person for yes and author-only under %s', (gates) => {
