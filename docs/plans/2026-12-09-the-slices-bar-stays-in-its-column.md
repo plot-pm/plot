@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4081
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-09, jwloka, plan-PR #4082 merged
 - **Started:** 2026-12-09, Jan Wloka, `bug/the-slices-bar-stays-in-its-column`
+- **Delivered:** 2026-12-09
 
 ## Changelog
 
