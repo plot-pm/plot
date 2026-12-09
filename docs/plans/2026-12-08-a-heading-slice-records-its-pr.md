@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-heading-slice-records-its-pr`
+- **Started:** 2026-12-09, Jan Wloka, `bug/plot-open-pr-names-a-failed-plan-lookup`
 
 ## Changelog
 
