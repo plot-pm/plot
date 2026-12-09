@@ -620,6 +620,7 @@ const refusalText = (reason: ApproveRefusal, detail: string, c: RefusalContext):
     case 'shape-gates-unrecognised':
     case 'shape-juror-ambiguous':
     case 'shape-juror-unreadable':
+    case 'shape-h':
       return `${detail}\n  The plan was not approved, nothing was merged and its phase is unchanged.`;
     case 'review-human':
       return review === 'ballot'

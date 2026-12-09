@@ -31,6 +31,7 @@ export type ApproveRefusal =
   | 'shape-gates-unrecognised'
   | 'shape-juror-ambiguous'
   | 'shape-juror-unreadable'
+  | 'shape-h'
   | 'spike-none'
   | 'spike-not-first'
   | 'spike-approved'
@@ -284,7 +285,7 @@ export interface ApproveDetail {
  *   fired: `plan-not-found`, `plan-unparseable`, `state-terminal`,
  *   `state-unreadable`, `state-wrong`, `slice-unnamed`,
  *   `shape-gates-unrecognised`, `shape-juror-ambiguous`,
- *   `shape-juror-unreadable`, `review-human`, `reviewer-undeclared`,
+ *   `shape-juror-unreadable`, `shape-h`, `review-human`, `reviewer-undeclared`,
  *   `review-unrecognised`, `spike-unmerged`,
  *   `slices-unpushed`, `pr-closed`, `pr-merge-unnamed`, `pr-absent`,
  *   `slice-on-plan-branch`, `pr-ambiguous`, `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan` or
@@ -559,8 +560,8 @@ export const approve = (
   });
 };
 
-/** The three shape refusals, in the order `approve` asks them. */
-type ShapeRefusal = 'shape-gates-unrecognised' | 'shape-juror-ambiguous' | 'shape-juror-unreadable';
+/** The shape refusals, in the order `approve` asks them. */
+type ShapeRefusal = 'shape-gates-unrecognised' | 'shape-juror-ambiguous' | 'shape-juror-unreadable' | 'shape-h';
 
 /**
  * The shape refusal a plan's shape reading calls for, or `undefined`.
@@ -569,8 +570,10 @@ type ShapeRefusal = 'shape-gates-unrecognised' | 'shape-juror-ambiguous' | 'shap
  * @param shape - the shape reading.
  * @returns `shape-gates-unrecognised` naming the word and the six accepted
  *   words; `shape-juror-ambiguous` naming the newest round's juror files;
- *   `shape-juror-unreadable` naming the file; `undefined` under `off` and for
- *   every other juror reading.
+ *   `shape-juror-unreadable` naming the file; `shape-h` where the author
+ *   letter or the juror letter reads H, naming which letter reads H and the
+ *   split into separate plans; `undefined` under `off` and for every other
+ *   reading.
  */
 const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal; detail: string } | undefined => {
   if (shape.gates === 'unrecognised') {
@@ -591,6 +594,19 @@ const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal
     return {
       reason: 'shape-juror-unreadable',
       detail: `the juror file ${juror.file} of round ${juror.round} of '${slug}' names no shape letter (${juror.why}) — run the shape round again, which writes round ${juror.round + 1}; plot-panel.mjs check names the defect.`,
+    };
+  }
+  const authorH = shape.reading.author === 'H';
+  const jurorH = juror.juror === 'letter' && juror.letter === 'H' ? juror : undefined;
+  if (authorH || jurorH !== undefined) {
+    const which = [authorH ? 'author H' : '', jurorH ? 'juror H' : ''].filter((w) => w !== '').join(', ');
+    const amend =
+      jurorH !== undefined
+        ? ` Where the juror's H is wrong, amend the plan and run the shape round again, which writes round ${jurorH.round + 1}.`
+        : '';
+    return {
+      reason: 'shape-h',
+      detail: `plan '${slug}' reads ${which} — an H plan carries UI, domain and integration complexity at once, and no single agent holds its slice list. Replace it with separate plans, one shape each: run /plot-idea once per part.${amend}`,
     };
   }
   return undefined;
