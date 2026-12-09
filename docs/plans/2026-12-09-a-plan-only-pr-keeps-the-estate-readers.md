@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-09, jwloka, plan-PR #4090 merged
+- **Started:** 2026-12-09, Jan Wloka, `bug/a-plan-only-pr-keeps-the-estate-readers`
 
 ## Changelog
 
