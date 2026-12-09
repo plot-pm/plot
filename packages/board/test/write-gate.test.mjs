@@ -144,6 +144,9 @@ const WRITE_ROUTES = [
   // A route decision writes a person's act to one PR's decision record,
   // which the fleet's HIGH arm and ticket tick read.
   { path: '/api/route-decide', body: { pr: 1, sha: 'abcdef1', decision: 'accept' } },
+  // A ticket-plan retry writes a person's mark to one ticket's start record,
+  // which the fleet's ticket-plan pass reads.
+  { path: '/api/ticket-plan-retry', body: { key: 'PROJ-12' } },
 ];
 
 /** Give a spawn that should NOT have happened time to leave its mark. */

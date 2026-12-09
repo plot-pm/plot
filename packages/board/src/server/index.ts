@@ -40,6 +40,7 @@ import { handleReleaseFinish } from './release-finish-route.js';
 import { handleReleaseHold, handleReleaseHoldLift } from './release-hold-route.js';
 import { handlePrHold, handlePrHoldLift } from './pr-hold-route.js';
 import { handleRouteDecide } from './route-decide-route.js';
+import { handleTicketPlanRetry } from './ticket-plan-retry-route.js';
 import { handleEditHold, handleEditHoldLift } from './edit-hold-route.js';
 import { handleAmend } from './amend.js';
 import { handleStoryStatus } from './story-status.js';
@@ -339,6 +340,10 @@ async function handleRequest(
     // for a HIGH held as route-next-sprint. In-process and awaited. fleetd
     // reads the decision file and never writes it.
     { path: '/api/route-decide', verb: 'deciding a route', handle: handleRouteDecide },
+    // POST /api/ticket-plan-retry — a person allows one more plan run for a
+    // ticket whose run wrote no plan. In-process and awaited. fleetd's
+    // ticket-plan pass reads the mark and spends it.
+    { path: '/api/ticket-plan-retry', verb: 'retrying a ticket plan', handle: handleTicketPlanRetry },
     // POST /api/edit-hold and /api/edit-hold-lift — a person holds one branch
     // for a hand edit until a person lifts it; a lift also removes the
     // branch's amendment record. In-process and awaited.

@@ -191,6 +191,21 @@ const searchPlans = async (opts: ActOptions, world: TicketPlanWorld): Promise<Pl
   return { planned: (ticket) => planOfIssue(ticket, index) !== null, rows };
 };
 
+/**
+ * Whether a plan names a ticket, over the same plan search the pass runs.
+ *
+ * @param opts - where the fleet acts.
+ * @returns a reader of one ticket key, or `null` where the search could not
+ *   read a ref, a listing, a blob or the PR index.
+ */
+export const ticketPlanSearch = async (opts: ActOptions): Promise<((ticket: string) => boolean) | null> => {
+  const search = await searchPlans(opts, defaultWorld);
+  return search === null ? null : search.planned;
+};
+
+/** The process table's answer for a start record's pid and start time, as the pass reads it. */
+export const ticketPlanLiveness = (record: TicketPlanRecord): TicketPlanLiveness => livenessOf(record, processProbeSystem());
+
 /** The finding lines of a head's verdict to hand the run: its HIGH lines, else every keyed line. */
 const findingsOf = (text: string): string[] => {
   const keyed = keyedFindingLines(text);
