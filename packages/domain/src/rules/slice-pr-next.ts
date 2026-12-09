@@ -405,14 +405,13 @@ const highStep = (readings: ArmReadings): SlicePrStep => {
  * The step of an accepted HIGH: a ticket for the head, then the accepted status.
  *
  * @param head - the PR's current head SHA.
- * @param ticket - the ticket reading for the head.
+ * @param ticket - the ticket reading for the head, never `unread`: `highStep` holds that first.
  * @returns `none` where the ticket is not read, a `ticket-pending` hold, a
  *   `ticket` step where no ticket covers the head, else `write-status` with
  *   `success` and `ticket-accepted`.
  */
-const ticketedStep = (head: string, ticket: TicketReading | undefined): SlicePrStep => {
+const ticketedStep = (head: string, ticket: Exclude<TicketReading, { read: 'unread' }> | undefined): SlicePrStep => {
   if (ticket === undefined) return none('ticket-not-built');
-  if (ticket.read === 'unread') return hold('unread');
   if (ticket.ticket === 'pending') return hold('ticket-pending');
   if (ticket.ticket === 'none' || !ticket.coversHead) return { step: 'ticket', head };
   return {
