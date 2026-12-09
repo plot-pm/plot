@@ -167,6 +167,33 @@ describe('ticketTick', () => {
     expect(r.record()).toMatchObject({ ticket: 'opened', heads: [HEAD, HEAD2] });
   });
 
+  it('records the first head\'s route and writes its Route line into the first issue', async () => {
+    const r = rig();
+    await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(r.record()).toEqual({ v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD], routes: { [HEAD]: 'same-sprint' } });
+    expect(r.calls.open[0]!.body).toContain('\nRoute: same-sprint — the fixer budget is spent\n');
+  });
+
+  it('appends a second head and its route without changing the first head\'s route', async () => {
+    const r = rig({ record: { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD], routes: { [HEAD]: 'next-sprint' } } });
+    await ticketTick([rowAt(HEAD2)], readings, optsFor(), r.world);
+    expect(r.record()).toEqual({
+      v: 1,
+      pr: 7,
+      ticket: 'opened',
+      id: '#12',
+      heads: [HEAD, HEAD2],
+      routes: { [HEAD]: 'next-sprint', [HEAD2]: 'same-sprint' },
+    });
+    expect(r.calls.comment[0]!.body).toContain('Route: same-sprint — the fixer budget is spent');
+  });
+
+  it('adds a later head\'s route to a record written before routes existed', async () => {
+    const r = rig({ record: { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] } });
+    await ticketTick([rowAt(HEAD2)], readings, optsFor(), r.world);
+    expect(r.record()).toEqual({ v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD, HEAD2], routes: { [HEAD2]: 'same-sprint' } });
+  });
+
   it('writes no ticket while the attempts are not spent', async () => {
     const r = rig({ attempts: 'none' });
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);

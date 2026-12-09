@@ -10,6 +10,7 @@ import {
   reviewStatus,
   ticketFindingsBody,
   ticketReading,
+  type TicketHeadRoute,
 } from '@plot-pm/domain/rules/ticket';
 import { TICKET_RECORD_VERSION, type TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
@@ -83,6 +84,9 @@ export interface TicketTickResult {
 
 const refused = (why: string): TicketActOutcome => ({ done: false, why });
 
+/** The route a ticket records for a head that reaches it after a spent fixer budget. */
+const BUDGET_SPENT_ROUTE: TicketHeadRoute = { route: 'same-sprint', reason: 'the fixer budget is spent' };
+
 /** Counts from the head's verdict file, or the reason none could be read. */
 const countsFor = (
   world: TicketTickWorld,
@@ -109,6 +113,7 @@ const countsFor = (
  * @param row - the PR's row.
  * @param head - the head the findings belong to.
  * @param now - epoch milliseconds.
+ * @param route - the head's route and reason, written into the body and into the record's `routes`.
  * @returns whether the findings reached a ticket and are recorded.
  */
 const putOnTicket = async (
@@ -117,10 +122,11 @@ const putOnTicket = async (
   row: PrIndexRow,
   head: string,
   now: number,
+  route: TicketHeadRoute,
 ): Promise<TicketActOutcome> => {
   const found = countsFor(world, opts, row.number, head);
   if ('why' in found) return refused(found.why);
-  const body = ticketFindingsBody(head, row.url, found.counts, found.text);
+  const body = ticketFindingsBody(head, row.url, found.counts, found.text, route);
   const store = world.tickets(opts);
   const read = await store.read(row.number);
   if (!read.ok || read.value === 'unreadable') return refused('record-unread');
@@ -160,6 +166,7 @@ const putOnTicket = async (
       ticket: 'opened',
       id: opened.value.id,
       heads: [head],
+      routes: { [head]: route.route },
     });
     if (!confirmed.ok) {
       world.notify(
@@ -173,7 +180,11 @@ const putOnTicket = async (
   if (record.heads.includes(head)) return { done: true };
   const commented = await tracker.issueComment(record.id, body);
   if (!commented.ok) return refused(commented.why === 'unaskable' ? 'tracker-unaskable' : 'comment-failed');
-  const next: TicketRecord = { ...record, heads: [...record.heads, head] };
+  const next: TicketRecord = {
+    ...record,
+    heads: [...record.heads, head],
+    routes: { ...record.routes, [head]: route.route },
+  };
   const kept = await store.write(row.number, next);
   return kept.ok ? { done: true } : refused('record-failed');
 };
@@ -269,7 +280,7 @@ export const ticketTick = async (
     });
     let acted: TicketActOutcome | undefined;
     if (step.step === 'ticket') {
-      acted = await putOnTicket(world, opts, row, step.head, readings.now);
+      acted = await putOnTicket(world, opts, row, step.head, readings.now, BUDGET_SPENT_ROUTE);
     } else if (step.step === 'write-status' && step.why === 'ticket-accepted') {
       acted = await writeAccepted(world, opts, row, step.head, attempts !== 'unreadable' && fixerAttemptsExhausted(attempts, 'high'), ticket);
     }
