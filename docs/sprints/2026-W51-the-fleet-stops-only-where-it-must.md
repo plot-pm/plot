@@ -46,7 +46,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-held-pr-blocks-delivery-in-every-phase] A held PR blocks delivery in every phase (#4022) <!-- pr: #4024, branch: bug/a-held-pr-blocks-delivery-in-every-phase -->
 - [x] [the-board-shows-a-review-while-it-runs] The board shows a review while it runs (#4023) <!-- pr: #4024, branch: bug/review-locks-read-as-reviewer-runs -->
 - [x] [the-sprint-filter-groups-by-tier] The sprint filter groups by tier <!-- pr: #4024, branch: feature/the-delivery-tab-shows-tiers -->
-- [ ] [a-plan-names-its-shape-and-what-it-keeps] A plan names its shape and what it keeps <!-- pr: #4041, branch: feature/a-plan-names-its-shape-blind -->
+- [x] [a-plan-names-its-shape-and-what-it-keeps] A plan names its shape and what it keeps <!-- pr: #4041, branch: feature/a-plan-names-its-shape-blind -->
 - [ ] [a-finding-gets-a-route-inside-its-sprint] A finding gets a route inside its sprint <!-- pr: #4042, branch: feature/fixer-reroutes -->
 - [ ] [a-sprint-ticket-joins-its-sprint] A sprint ticket joins its sprint <!-- pr: #4046, branch: feature/admission-line-receipt -->
 - [ ] [the-shape-gates-hold-approval] The shape gates hold approval <!-- pr: #4043, branch: feature/a-shape-disagreement-takes-the-person-arm -->

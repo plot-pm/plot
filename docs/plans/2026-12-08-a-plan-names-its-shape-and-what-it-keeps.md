@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -21,6 +21,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-tally`
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-idea`
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-plan-names-its-shape-lens`
+- **Delivered:** 2026-12-09
 
 ## Changelog
 
