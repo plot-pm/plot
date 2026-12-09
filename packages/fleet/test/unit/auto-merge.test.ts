@@ -690,3 +690,63 @@ describe('mergeTick — a PR the host reports not open', () => {
     expect(notOpen.size).toBe(0);
   });
 });
+
+describe('mergeTick — the hand-over of a conflicting or host-refused PR', () => {
+  const opts = () => ({ repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog: runLogFixture() });
+  /** Ports whose host answers `over` on every `prState` call. */
+  const answering = (said: 'answered' | 'failed', over: Record<string, unknown> = {}) => {
+    const { ports, calls } = portsFor(said);
+    const host = ports.host as unknown as { prState: (n: number) => Promise<{ ok: true; value: Record<string, unknown> }> };
+    const inner = host.prState;
+    host.prState = async (n: number) => {
+      const answer = await inner(n);
+      return { ok: true, value: { ...answer.value, ...over } };
+    };
+    return { ports, calls };
+  };
+  const pass = (rows: PrIndexRow[], ports: MergePorts, owed: Map<number, number>, o?: ReturnType<typeof opts>) =>
+    mergeTick(rows, readings({}), ports, new Map(), '/nowhere', () => false, o, undefined, undefined, undefined, undefined, owed);
+
+  it('owes a conflicting PR three re-asks, makes no pr-merge call and logs the reason', async () => {
+    const { ports, calls } = answering('answered', { mergeable: 'conflicting' });
+    const owed = new Map<number, number>();
+    const o = opts();
+    const out = await pass([row(3)], ports, owed, o);
+    expect(out.merged).toMatchObject({ pr: 3, result: { merged: false, reason: 'conflicting' } });
+    expect(calls).toEqual([]);
+    expect([...owed]).toEqual([[3, 3]]);
+    expect(o.runLog.lines).toEqual([
+      { plan: '', branch: 'feature/p3', pr: '3', head: head(3), step: 'merge', outcome: 'failed: conflicting', at: new Date(NOW).toISOString() },
+    ]);
+  });
+
+  it('owes a host-refused PR three re-asks', async () => {
+    const { ports } = answering('failed');
+    const owed = new Map<number, number>();
+    await pass([row(3)], ports, owed);
+    expect([...owed]).toEqual([[3, 3]]);
+  });
+
+  it('owes a merged PR nothing', async () => {
+    const { ports } = answering('answered');
+    const owed = new Map<number, number>();
+    const out = await pass([row(3)], ports, owed);
+    expect(out.merged).toMatchObject({ pr: 3, result: { merged: true } });
+    expect([...owed]).toEqual([]);
+  });
+
+  it('owes a PR refused for another reason nothing', async () => {
+    const { ports } = answering('answered', { checks: 'failing' });
+    const owed = new Map<number, number>();
+    const out = await pass([row(3)], ports, owed);
+    expect(out.merged).toMatchObject({ pr: 3, result: { merged: false, reason: 'checks-not-green' } });
+    expect([...owed]).toEqual([]);
+  });
+
+  it('resets a count the PR pass already holds to three, and leaves other counts alone', async () => {
+    const { ports } = answering('answered', { mergeable: 'conflicting' });
+    const owed = new Map<number, number>([[3, 1], [9, 2]]);
+    await pass([row(3)], ports, owed);
+    expect([...owed]).toEqual([[3, 3], [9, 2]]);
+  });
+});

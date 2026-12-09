@@ -3978,6 +3978,8 @@ export const run = async (
             stop,
             conversationHolds,
             notOpenHolds,
+            // THE PR PASS REPLACES ITS OWED MAP EVERY PASS, so the merge pass reads the current one.
+            () => prState.prMergeabilityOwed,
           ),
         ))),
         prs: passed('pr-reader', prsBeat({ readPrs: raisingPrs(seams.readPrs ?? readPrs), readDefaultBranch }, slot, retryBind)),

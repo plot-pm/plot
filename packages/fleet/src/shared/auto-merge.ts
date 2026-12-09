@@ -40,6 +40,7 @@ import type { ReleaseHoldStore } from '@plot-pm/domain/ports/release-hold';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
 import { type NotOpenHold, notOpenHolds } from '@plot-pm/domain/rules/merge-not-open';
 import { baseBranchRed } from '@plot-pm/domain/rules/default-branch';
+import { MERGEABILITY_REASK_PASSES } from '@plot-pm/domain/rules/mergeability-reask';
 import { shippedPathsOf } from '@plot-pm/domain/rules/bundle-commit';
 import { DEFAULT_RELEASE_DIR, syncPathSet } from '@plot-pm/domain/rules/state-sync';
 import { readUnsettled } from '@plot-pm/domain/workflows/unsettled-line';
@@ -241,7 +242,11 @@ const baseRepairReadings = async (
  * recorded in `refused`, and that PR at that head is not tried again. A
  * `pr-not-open` outcome is recorded in `notOpen` with the row's `updatedAt`
  * and the pass's time, and that PR is not tried again until its head or its
- * `updatedAt` moves, or `OPEN_SWEEP_MS` (1 h) has passed.
+ * `updatedAt` moves, or `OPEN_SWEEP_MS` (1 h) has passed. A `conflicting` or
+ * `host-refused` outcome hands the PR to the PR pass: the tick sets the PR's
+ * count in `mergeabilityOwed` to `MERGEABILITY_REASK_PASSES` (3), so the next
+ * listings re-ask its mergeability. The tick writes nothing to the index, and
+ * a merge or any other refusal sets no count.
  *
  * @param rows - the open rows.
  * @param readings - the readings that do not depend on the row.
@@ -263,6 +268,8 @@ const baseRepairReadings = async (
  * @param recheck - reads the `Merger app` key again immediately before a merge
  *   as the App; a reading that no longer merges as the App starts no merge.
  *   Absent, the merge goes on the reading in `readings`.
+ * @param mergeabilityOwed - the PR pass's owed mergeability re-asks by PR
+ *   number; the caller owns it. Absent, a fresh map that nothing reads.
  * @returns every row's step and the merge attempt, if any.
  */
 export const mergeTick = async (
@@ -282,6 +289,7 @@ export const mergeTick = async (
   recheck?: () => MergerAppReading,
   conversationHolds?: ConversationHolds,
   notOpen?: NotOpenHolds,
+  mergeabilityOwed: Map<number, number> = new Map(),
 ): Promise<MergeTickResult> => {
   const repairMerge = readings.repairMerge ?? (await repairReading(rows, readings.defaultBranch, ports));
   const live = liveReviewRuns(repoRoot, pidAlive, readings.now, REVIEW_BOUND_MS);
@@ -333,6 +341,9 @@ export const mergeTick = async (
   }
   const result = await mergeAt(ports, pick.pr, pick.head);
   if (!result.merged && result.reason === 'host-refused') refused.set(pick.pr, pick.head);
+  if (!result.merged && (result.reason === 'conflicting' || result.reason === 'host-refused')) {
+    mergeabilityOwed.set(pick.pr, MERGEABILITY_REASK_PASSES);
+  }
   if (!result.merged && result.reason === 'pr-not-open') {
     const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;
     notOpen?.set(pick.pr, { head: pick.head, at: row?.updatedAt ?? '', since: readings.now });
@@ -447,6 +458,7 @@ export const releaseHoldPass = async (
  * @param refused - the host-refused pairs, kept by the caller for the daemon's life.
  * @param conversationHolds - the conversation holds, kept by the caller for the daemon's life.
  * @param notOpen - the `pr-not-open` holds, kept by the caller for the daemon's life.
+ * @param mergeabilityOwed - the PR pass's owed mergeability re-asks, which {@link mergeTick} hands a conflicting or host-refused PR to.
  * @param now - epoch milliseconds.
  * @param alive - whether a pid is alive.
  * @param logged - the merge-hold keys already recorded, for the daemon's life.
@@ -465,6 +477,7 @@ export const runAutoMergePass = async (
   mergerApp: MergerAppReader = mergerAppHeld(),
   conversationHolds?: ConversationHolds,
   notOpen?: NotOpenHolds,
+  mergeabilityOwed: Map<number, number> = new Map(),
 ): Promise<MergeTickResult | null> => {
   const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
   // The conversation read is in-process only: the host this process composed
@@ -587,5 +600,6 @@ export const runAutoMergePass = async (
     () => mergerApp.fresh(context),
     conversationHolds,
     notOpen,
+    mergeabilityOwed,
   );
 };
