@@ -1010,7 +1010,8 @@ const EXPECTED_FILES = 108;
 // 783 → 785 on 2026-12-09: the two `it(` added to `fleet-settings.browser.test.ts`: the auto-admit switch sits beside auto-design and a click writes it, and at 375 px and 1280 px no switch label passes the Fleet card. Added, not moved.
 // 785 → 786 on 2026-12-09: one `it(` added to `no-actor-under-blocks-delivery.browser.test.ts`: at 375 px a `route-next-sprint` row shows Accept disabled with `ticket-not-covering` and Send to fixer enabled, and no content passes its card. Added, not moved.
 // 786 → 788 on 2026-12-09: the two `it(` in the new `delivery-ticket-plan-retry.browser.test.ts` (107 → 108 files): a `ticket-plan-missing` row shows its consequence and Retry disabled with `run-in-flight` at 375 px with no content past its card, and Retry enabled where the controller would retry. Added, not moved.
-const EXPECTED_TESTS = 788;
+// 788 → 789 on 2026-12-09: the one `it(` added to `release-delivery-visual.browser.test.ts`, inside a loop over 1280 px and 375 px: a 20-slice plan of the catalogue scene `a-plan-with-twenty-slices` keeps every element inside its Slices cell, its caption's left edge on the bar's, and the page without horizontal scroll. Added, not moved.
+const EXPECTED_TESTS = 789;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
