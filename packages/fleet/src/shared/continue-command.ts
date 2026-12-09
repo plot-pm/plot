@@ -5,6 +5,9 @@ import {
   type DeskContinuation,
 } from './continuation.js';
 import type { DeskMonitors } from '@plot-pm/domain';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { appendDeskActLine } from './person-line.js';
 
 const REFUSAL_DETAIL = {
   'no-pulse': 'no current fleet reading to look the branch up in',
@@ -66,6 +69,8 @@ export interface ContinueBranchInput {
   author?: string;
   /** Starts the desk's monitor; the shell script where absent. */
   monitors?: DeskMonitors;
+  /** The run log a started run appends its `person` line to; the repository's own where absent. */
+  runLog?: RunLog;
 }
 
 /**
@@ -77,6 +82,9 @@ export interface ContinueBranchInput {
  * `no-worktree` where it lists no worktree on this machine. All four come before the `unattended` check. A
  * missing reading is unknown, so it refuses rather than starting an agent in a
  * directory it guessed.
+ *
+ * A started run appends one `person` line, `continue: <branch>`, to the run
+ * log; a failed append is reported on stderr and leaves the answer unchanged.
  *
  * @param input - the repository, the reading, the branch and the answer.
  * @returns what {@link continueOnDesk} answers, or a 404 refusal.
@@ -99,7 +107,7 @@ export const continueBranch = async (input: ContinueBranchInput): Promise<DeskCo
       detail: 'this machine holds no worktree for that branch',
     };
   }
-  return continueOnDesk({
+  const outcome = await continueOnDesk({
     opts: input.opts,
     readCfg: input.readCfg,
     caller: input.caller,
@@ -112,4 +120,5 @@ export const continueBranch = async (input: ContinueBranchInput): Promise<DeskCo
     author: input.author,
     monitors: input.monitors,
   });
+  return appendDeskActLine(input.runLog ?? runLogFile({ cwd: input.opts.repoRoot }), 'continue', input.branch, outcome);
 };

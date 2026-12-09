@@ -17,7 +17,7 @@ export interface EditHoldOptions extends BuildBoardOptions {
   ports?: EditHoldPorts;
   /** The environment the caller is read from; `process.env` where absent. */
   env?: NodeJS.ProcessEnv;
-  /** The run log a landed lift appends its `person` line to; the repository's own where absent. */
+  /** The run log a landed hold or lift appends its `person` line to; the repository's own where absent. */
   runLog?: RunLog;
 }
 
@@ -43,6 +43,9 @@ const routeFor = (act: (ports: EditHoldPorts, branch: string, reason: string) =>
       ? editHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
     const result = await act(ports, branch.trim(), (reason ?? '').trim());
+    if (result.ok && result.act === 'hold') {
+      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'edit-hold', detail: result.branch, branch: result.branch });
+    }
     if (result.ok && result.act === 'lift') {
       await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'edit-hold-lift', detail: result.branch, branch: result.branch });
     }
@@ -55,7 +58,9 @@ const routeFor = (act: (ports: EditHoldPorts, branch: string, reason: string) =>
  * Runs `editHoldAt` in this process and answers 200 with the record's fields,
  * or the refusal with 403 for `unattended`, 500 for `unaskable` and 409
  * otherwise. Answers 403 for a cross-origin request, and 400 for a missing
- * `branch` or a `reason` that is not a string.
+ * `branch` or a `reason` that is not a string. A landed hold appends one
+ * `person` line, `edit-hold: <branch>`, to the run log; a failed append leaves
+ * the answer unchanged.
  */
 export const handleEditHold = routeFor((ports, branch, reason) => editHoldAt(ports, branch, reason));
 
