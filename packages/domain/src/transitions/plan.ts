@@ -3,7 +3,8 @@
 // VALUE import — a bundle taking one transition took `zod` with it, at 324 KB
 // for four lines of string handling. See `entities/version.ts`.
 import { normalizeVersion } from '../entities/version.js';
-import { approvalArm } from '../rules/approval-arm.js';
+import { approvalArm, type ArmShape } from '../rules/approval-arm.js';
+import { personCause, personCauseDetail } from '../rules/person-cause.js';
 import { licensedSpike, spikeOf, type SpikeSlice } from '../rules/spike.js';
 import { confirmRefusal } from '../rules/spike-confirm.js';
 import {
@@ -244,6 +245,11 @@ export interface ApproveInput {
    * `slices-unpushed`.
    */
   slicesPushed?: Precondition;
+  /**
+   * The `Shape gates` level and, where the gates are on, the plan's two shape
+   * letters. `{ gates: 'off' }` where the config reads `off`.
+   */
+  shape: ArmShape;
 }
 
 /**
@@ -257,7 +263,7 @@ export interface ApproveInput {
  * @returns true when the mechanical gates would pass.
  */
 export const approvable = (plan: TransitionPlan): boolean =>
-  !isRefusal(approve(plan, { on: '', who: '', channel: '', people: [] }));
+  !isRefusal(approve(plan, { on: '', who: '', channel: '', people: [], shape: { gates: 'off' } }));
 
 /**
  * Decides the write that approving a plan calls for.
@@ -270,8 +276,9 @@ export const approvable = (plan: TransitionPlan): boolean =>
  * `approved` is not refused: it is the idempotent case, where a missing record
  * is still repairable.
  *
- * The `person` arm of {@link approvalArm} — `Review: in-session`, and a Design
- * plan on any other channel but a ballot — approves when `input.who` names a
+ * The `person` arm of {@link approvalArm} — `Review: in-session`, a Design
+ * plan on any other channel but a ballot, and a `draft` or `design` plan whose
+ * shape letters disagree under `Shape gates: disagree` or `all` — approves when `input.who` names a
  * handle `input.people` declares. An empty or whitespace `who` refuses `review-human`; a handle the
  * project never declared refuses `reviewer-undeclared`. The two are separate
  * reasons because they have separate repairs — name a reviewer, or declare the
@@ -336,16 +343,12 @@ export const approve = (plan: TransitionPlan, input: ApproveInput): TransitionRe
     case 'pr':
     case 'none':
     case 'in-session': {
-      if (approvalArm(plan) !== 'person') break;
+      // An approved plan keeps the shape it was approved with.
+      const shape: ArmShape = plan.phase === 'approved' ? { gates: 'off' } : input.shape;
+      if (approvalArm(plan, shape) !== 'person') break;
       const who = input.who.trim();
       if (who === '') {
-        return refuse(
-          plan.slug,
-          'review-human',
-          plan.review === 'in-session'
-            ? `plan '${plan.slug}' declares 'Review: in-session' — name the reviewer with --who.`
-            : `plan '${plan.slug}' is in the Design phase — a person approves it. Name the reviewer with --who.`,
-        );
+        return refuse(plan.slug, 'review-human', personCauseDetail(plan.slug, personCause(plan, shape), shape));
       }
       if (!input.people.includes(who)) {
         return refuse(
