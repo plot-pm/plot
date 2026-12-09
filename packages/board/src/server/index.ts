@@ -39,6 +39,7 @@ import { handleSupersede } from './supersede.js';
 import { handleReleaseFinish } from './release-finish-route.js';
 import { handleReleaseHold, handleReleaseHoldLift } from './release-hold-route.js';
 import { handlePrHold, handlePrHoldLift } from './pr-hold-route.js';
+import { handleRouteDecide } from './route-decide-route.js';
 import { handleEditHold, handleEditHoldLift } from './edit-hold-route.js';
 import { handleAmend } from './amend.js';
 import { handleStoryStatus } from './story-status.js';
@@ -334,6 +335,10 @@ async function handleRequest(
     // person lifts it. In-process and awaited. Every merge reads the file.
     { path: '/api/pr-hold', verb: 'holding a PR', handle: handlePrHold },
     { path: '/api/pr-hold-lift', verb: 'lifting a PR hold', handle: handlePrHoldLift },
+    // POST /api/route-decide — a person accepts the ticket or sends the fixer
+    // for a HIGH held as route-next-sprint. In-process and awaited. fleetd
+    // reads the decision file and never writes it.
+    { path: '/api/route-decide', verb: 'deciding a route', handle: handleRouteDecide },
     // POST /api/edit-hold and /api/edit-hold-lift — a person holds one branch
     // for a hand edit until a person lifts it; a lift also removes the
     // branch's amendment record. In-process and awaited.

@@ -7,6 +7,7 @@ import {
   releaseFinishRecordFile,
   releaseHoldPersonFile,
   repairRecordFile,
+  routeDecisionFile,
   stateHomeAtSync,
 } from '@plot-pm/domain/adapters';
 import type { StateHomeAnswer } from '@plot-pm/domain';
@@ -17,6 +18,7 @@ import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-fin
 import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
 import type { ReleaseHoldPersonStore } from '@plot-pm/domain/ports/release-hold-person';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
+import type { RouteDecisionStore } from '@plot-pm/domain/ports/route-decision';
 
 /** Where a process finds its repository, and the state home it resolved at start. */
 export interface StateHomeOptions {
@@ -127,6 +129,21 @@ const unreadPrHoldPerson: PrHoldPersonStore = {
  */
 export const prHoldPersonIn = (answer: StateHomeAnswer): PrHoldPersonStore =>
   'home' in answer ? prHoldPersonFile(answer.home) : unreadPrHoldPerson;
+
+/** A route decision store over no directory: every read and write fails. */
+const unreadRouteDecision: RouteDecisionStore = {
+  read: async () => failed(),
+  write: async () => failed<void>(),
+};
+
+/**
+ * The route decision files' store under a state home.
+ *
+ * @param answer - the resolved state home.
+ * @returns the file store, or a store whose reads and writes fail where the home is unread.
+ */
+export const routeDecisionIn = (answer: StateHomeAnswer): RouteDecisionStore =>
+  'home' in answer ? routeDecisionFile(answer.home) : unreadRouteDecision;
 
 /** An edit-hold store over no directory: every read, write and removal fails. */
 const unreadEditHold: EditHoldStore = {
