@@ -13,6 +13,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4047 merged
+- **Started:** 2026-12-09, Jan Wloka, `feature/a-ticket-plan-without-a-juror-takes-the-person-arm`
 
 ## Changelog
 
