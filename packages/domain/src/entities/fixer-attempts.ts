@@ -55,6 +55,7 @@ export type FixerInFlight = z.infer<typeof FixerInFlightSchema>;
  */
 export const FixerRerouteSchema = z
   .object({
+    // plot-state: reading — what one fixer wrote when it ended; set once per attempt and never moved.
     route: z.enum(['ticket', 'next-sprint']),
     reason: z.string().min(1),
   })
