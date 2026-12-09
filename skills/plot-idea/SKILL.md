@@ -51,8 +51,10 @@ Add a `## Plot Config` section to the adopting project's `CLAUDE.md`:
 | 2. Read Ceremony Bounds | Small | plot-config.sh reads, hard gates are mechanical |
 | 3. Pre-flight Checks | Small (hard gate), Mid (soft warning + deliverable search) | Slug collision is mechanical, and reads the plan directory rather than the index so a missing symlink cannot bypass the gate; title similarity needs mid-tier. The deliverable search is a script call at Small, but naming the artifact and judging whether a candidate is the same thing is Mid |
 | 4. Answer the Ceremony Questions | Mid | Weight assessment + recommendation; smaller models ask instead of recommending |
+| 4. Shape proposal | Mid | A Mid model proposes the letter, the layer and who resolves it from the slices and the code they touch, and writes its own line unattended. A Small model asks the author, and unattended writes no `Shape:` line |
+| 4. Kept-list draft | Frontier | Naming which callers a change reaches is judgement. A Small model asks the author, and unattended writes `Not derived: <reason>` |
 | 5. Ask the Design Question | Mid | A Mid model recommends an answer from the plan's weight; a Small model asks. The unattended default is mechanical |
-| 6-9. Create the Plan through Board Status | Small | Git/host commands, template resolution, file ops; the plan file is staged before the best-effort index link |
+| 6-9. Create the Plan through Board Status | Small | Git/host commands, template resolution, file ops; the plan file is staged before the best-effort index link. The `duplicate-builds` report is a script call whose output is read, not judged |
 | 10. Summary | Small | Template formatting |
 
 > **User interaction:** Use `AskUserQuestion` (Claude Code) / `ask_question` (Cursor) for all questions, proposals, and confirmations.
@@ -249,6 +251,43 @@ the override in the plan's Notes.
 > **Smaller models:** don't assess weight — present both question tables
 > and ask.
 
+The two questions below are not ceremony answers: the ceremony count stays at two (Manifesto Principle 10). They record what the plan builds on and what it must not break, for the panel's juror to read.
+
+#### Light plans
+
+A light plan is a plan of Type `docs`, or a plan with one slice and `Impl: same branch`. A light plan gets no shape question and writes no `Shape:` line. It still answers the kept-behaviour question: a light plan that touches existing behaviour writes the list, not `None:`. It writes `None: <reason>` only where it touches none. A one-slice same-branch plan can change existing behaviour, so "light, therefore `None:`" is a wrong answer. Every other plan answers both questions. The test needs the plan's Type, which step 6 asks: where the Type has no answer yet, ask the Type question first.
+
+#### The shape question
+
+Ask: **"What shape is this plan?"** The answer has three parts:
+
+1. **The letter** — one of `V`, `A`, `H`, `I` or `O`, from the [feature-shapes](../feature-shapes/SKILL.md) skill.
+2. **The layer that holds the complexity** — for example the data model, the UI, a protocol, or an integration.
+3. **Who resolves it** — a technology expert, a domain expert or user, or nobody special.
+
+Recommend an answer from the slices and the code they touch, and state the signal behind it. Step 6 writes the answer on the plan's existing `- **Shape:**` Status line, for example `- **Shape:** A — data model and its technology; a technology expert`. The letter comes first and alone as a word, with a space after it: `planShape` reads the first whitespace-separated word as the letter, so `A—data model` reads `UNKNOWN`. Where the author gives no letter, write no `Shape:` line; an absent line reads as no shape, not as "no shape needed".
+
+Nothing acts on the letter today. No step refuses a plan for a missing or unusual shape.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** do not stop, and do not wait for a prompt line. The agent that writes the plan is its author, so its proposal is the answer. It writes its own three-part `Shape:` line from its reading of the plan and the code. Where no letter fits, it writes no Shape line and logs the reason:
+> `PLOT-UNASKED: What shape is this plan? — default — proceeded; no Shape line, <reason>`
+
+> **Smaller models:** don't propose a letter — present the three parts and ask the author.
+
+#### The kept-behaviour question
+
+Ask: **"Which existing behaviour does this plan touch and must keep?"** Step 6 writes the answer as the `### Kept behaviour` list under `## Design`: one list item per behaviour, each naming the behaviour and where it lives (file and symbol, or command). Two lines replace the list:
+
+- `None: <reason>` — the plan touches no existing behaviour. It is a claim, and only an author who looked can make it.
+- `Not derived: <reason>` — the author could not derive the list. The panel's juror reads it as an open Overlap question and checks the code itself.
+
+Propose a draft from the code the slices touch: the files and symbols each slice names, and the callers of each symbol it changes. The author corrects the draft. No parser reads the list and no gate refuses a plan without it; the panel's juror reads it.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** do not stop, and do not wait for a prompt line. The agent that writes the plan drafts it from the code its slices touch: the files and symbols each slice names, and the callers of each symbol it changes. Where it cannot locate the code, it writes `Not derived: <reason>` under `### Kept behaviour` and logs the reason. It never writes `None:` for a list it did not derive.
+> `PLOT-UNASKED: What existing behaviour does this plan keep? — default — proceeded; Not derived, <reason>`
+
+> **Smaller models:** don't draft from the code — ask the author for the list. Unattended, write `Not derived: <reason>`.
+
 ### 5. Ask the Design Question
 
 This is a step of its own, not a third ceremony question: the ceremony
@@ -304,6 +343,12 @@ It is a **dedicated field, not a mention**: plans cite `#NNN` constantly for PRs
 and for history, so a body scan could not tell a signal from a citation. Only
 this field counts. Leave it out when the plan answers no issue — the field is
 optional, and an empty one is not a claim.
+
+**Write the shape and the kept list from the step-4 answers.** Fill the template's `- **Shape:**` line with the three-part answer, letter first, for example `- **Shape:** A — data model and its technology; a technology expert`. Where the answer gave no letter, and for a light plan, remove the line's comment and write no value, so the line reads as no shape. Fill `### Kept behaviour` under `## Design` with one list item per behaviour, each naming the behaviour and where it lives:
+
+    - The unattended Type default — `skills/plot-idea/SKILL.md`, step 6
+
+Or write the one line the answer gave: `None: <reason>` where the plan touches no existing behaviour, `Not derived: <reason>` where the author could not derive the list. Where the template has no `### Kept behaviour` subsection, add it under `## Design`, after `### Approach`.
 
 **Record what each slice builds** — the deliverable named in step 3 — as a
 `builds:` annotation on that slice's branch line in `## Slices`:
@@ -363,6 +408,18 @@ Always ask — don't infer from the title.
 - **`Review: in-session` or `ballot`, other `Impl:` answers** — the plan
   commits directly to the current branch (knowledge repos: the default
   branch). No branch is created.
+
+**Report shared `builds:` names.** Once the plan file is written, read it back through `plot-plan-meta.sh` and pipe the JSONL to the `duplicate-builds` check:
+
+```bash
+PLAN_FILE="docs/plans/${CREATE_DATE}-<slug>.md"
+META=$(../plot/scripts/plot-plan-meta.sh "$PLAN_FILE"); META_EXIT=$?
+printf '%s\n' "$META" | node ../plot/scripts/board/plot-plan-checks.mjs duplicate-builds; CHECK_EXIT=$?
+```
+
+It is a report, like the deliverable search of step 3, and refuses nothing: the check exits 0 whether or not two slices share a name. Each output line names the plan file, the shared name and every branch that shares it. Show each line to the author and ask whether the slices build one element twice; the author decides. Read the exit codes, not the emptiness of the output: no output with both codes 0 means no shared name, and a non-zero `META_EXIT` or `CHECK_EXIT` means the report did not run. Say so in one line and continue. A plan with no `builds:` annotation, or one slice, prints nothing.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** run the report and proceed. Put each output line, or the line saying the report did not run, in the output.
 
 ### 7. Commit the Plan (and link it, best effort)
 
