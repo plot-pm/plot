@@ -74,7 +74,7 @@ Three more settings sit outside that order:
 
 - The unit flag `--start-agents` on the fleetd unit line, which gates the supervisor's own agent starts (row 3, row 5, row 9).
 - The environment overrides `PLOT_WORKER_BOUND`, `PLOT_CORRECTION_BUDGET` and `PLOT_CHECKS_WAIT_SECONDS`, which the worker loop reads before `Worker bound`, `Correction budget` and `Checks wait`.
-- The other keys that fleetd and the worker loop read: `Slice idle after`, `Claim stale after`, `Default branch checks`, `CI`, `Git host`, `Tracker`, `Agent settings`, `Agent registry` and `Fleet label` describe the repository and the machine, and they move no station between a person and the fleet. The commands `Idea command`, `Story command`, `Approve command`, `Implement command` and `Interrogate command` are how the board runs a person's button; they start no automatic pass.
+- The other keys that fleetd and the worker loop read: `Slice idle after`, `Claim stale after`, `Default branch checks`, `CI`, `Git host`, `Tracker`, `Agent settings`, `Agent registry` and `Fleet label` describe the repository and the machine, and they move no station between a person and the fleet. The commands `Idea command`, `Story command`, `Approve command`, `Implement command` and `Interrogate command` are how the board runs a person's button. Two of them also start an automatic pass while `Auto-admit` is on: fleetd's ticket-plan pass runs `Idea command` for a sprint's ticket (`auto-ticket-plan.ts`), and its shape-round pass runs `Interrogate command` once per plan PR head for each Draft plan that pass wrote and whose head holds no juror letter, recorded in `.plot/state/shape-rounds/<plan basename>.json` (`auto-shape-round.ts`).
 
 ## Defaults on which readers disagree
 

@@ -351,10 +351,10 @@
 #                       (`AUTO_DESIGN_SWITCH_KEY`, fleet-settings-store.ts;
 #                       `AUTO_DESIGN_KEY`, packages/fleet/src/shared/auto-design.ts).
 #                       See docs/automation-spectrum.md row 0.
-#   Auto-admit          true | anything else = off: lets fleetd plan a sprint's
-#                       tickets and admit the plans by itself. Default off
-#                       (`AUTO_ADMIT_SWITCH_KEY`, fleet-settings-store.ts).
-#                       Records an intention; no pass reads it yet.
+#   Auto-admit          true | anything else = off: fleetd plans a sprint's
+#                       tickets (`Idea command`, auto-ticket-plan.ts) and starts
+#                       one shape round per plan head it wrote (`Interrogate
+#                       command`, auto-shape-round.ts). `AUTO_ADMIT_SWITCH_KEY`.
 #   Review app          `<app id> [<key path>]`: the GitHub App that writes the
 #                       `plot/review` status. Read by `resolveApp` in
 #                       skills/plot/scripts/plot-github-app.mjs, for
