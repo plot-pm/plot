@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { removeTree } from '../rm-tree.mjs';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
@@ -770,7 +771,7 @@ describe('approve perform — a person line for the approval that landed', () =>
   });
   afterEach(() => {
     vi.unstubAllEnvs();
-    for (const dir of homes.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+    for (const dir of homes.splice(0)) removeTree(dir);
   });
   const logHome = (): string => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-approve-person-'));

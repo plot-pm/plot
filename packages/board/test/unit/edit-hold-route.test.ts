@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { rmTree } from '../helpers.mjs';
+import { removeTree } from '../rm-tree.mjs';
 import { editHoldAt as editHoldFiles } from '@plot-pm/domain/adapters/edit-hold/edit-hold-file';
 import type { EditHoldPorts } from '@plot-pm/domain/workflows/edit-hold';
 import { runLogFile } from '@plot-pm/domain/adapters';
@@ -19,7 +20,7 @@ const branch = 'feature/in-review';
 
 const logHomes: string[] = [];
 afterEach(() => {
-  for (const dir of logHomes.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of logHomes.splice(0)) removeTree(dir);
 });
 /** A run log in a fresh directory, and a reader of what it holds. */
 const tempRunLog = (): { runLog: RunLog; lines: () => Promise<readonly RunLogLine[]> } => {

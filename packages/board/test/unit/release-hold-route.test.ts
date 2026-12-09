@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { removeTree } from '../rm-tree.mjs';
 import { Readable } from 'node:stream';
 import { answered } from '@plot-pm/domain';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
@@ -20,7 +21,7 @@ const AT = Date.parse('2026-11-26T20:31:00Z');
 
 const logHomes: string[] = [];
 afterEach(() => {
-  for (const dir of logHomes.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of logHomes.splice(0)) removeTree(dir);
 });
 /** A run log in a fresh directory, and a reader of what it holds. */
 const tempRunLog = (): { runLog: RunLog; lines: () => Promise<readonly RunLogLine[]> } => {
