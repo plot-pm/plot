@@ -19,6 +19,7 @@ import { settledPast, type UnsettledReading } from './settled-past.js';
 import type { SprintScope } from './sprint-scope.js';
 import type { TicketReading } from './ticket.js';
 import type { HeadRoute } from './head-route.js';
+import type { RouteDecisionReading } from './route-decision.js';
 
 /** A sibling plan's record, which that plan types when it builds its arm. */
 export type SiblingReading = { read: 'unread' } | { read: 'record' };
@@ -145,6 +146,11 @@ export interface SlicePrNextReadings {
    * a route read from another head's verdict. Absent reads as `unrouted`.
    */
   readonly headRoute?: HeadRoute;
+  /**
+   * A person's route decision on the PR's current head, as `routeDecisionReading`
+   * answers it for that head. Absent reads as no decision.
+   */
+  readonly routeDecision?: RouteDecisionReading;
   readonly repair?: SiblingReading;
   /**
    * The repair record, its episode and the red commit's re-asked runs, read once
@@ -355,7 +361,10 @@ export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => editHeld
  *
  * On a HIGH the arm reads its inputs in this order:
  *
- * 1. an open person decision on the head — not yet read;
+ * 1. an open person decision on the head: `accept` answers `write-status`
+ *    with `ticket-accepted` where the ticket covers the head, else `ticket`
+ *    (a `pending` record holds); `fixer` answers `fixer`. A decision that
+ *    names another head reads as none, and an `unread` decision holds;
  * 2. a fixer reroute on the head — not yet read;
  * 3. the head's route: `next-sprint` answers `hold('route-next-sprint')`;
  *    `ticket`, `fixer`, `unrouted` and an absent route go on;
@@ -381,19 +390,54 @@ const highStep = (readings: ArmReadings): SlicePrStep => {
   const trusted = trustedReview(row);
   if (trusted === 'unchecked') return hold('review-writer-unchecked');
   if (trusted !== 'failure' || row.plotReviewSha !== row.headSha) return none('no-high');
+  const decision = readings.routeDecision;
+  if (decision?.read === 'unread') return hold('unread');
+  if (decision?.read === 'open' && decision.head === row.headSha) {
+    if (decision.decision === 'fixer') return { step: 'fixer', head: row.headSha, evidence: 'high' };
+    return ticketedStep(row.headSha, ticket);
+  }
   if (readings.headRoute === 'next-sprint') return hold('route-next-sprint');
   if (!fixer.highExhausted) return { step: 'fixer', head: row.headSha, evidence: 'high' };
+  return ticketedStep(row.headSha, ticket);
+};
+
+/**
+ * The step of an accepted HIGH: a ticket for the head, then the accepted status.
+ *
+ * @param head - the PR's current head SHA.
+ * @param ticket - the ticket reading for the head, never `unread`: `highStep` holds that first.
+ * @returns `none` where the ticket is not read, a `ticket-pending` hold, a
+ *   `ticket` step where no ticket covers the head, else `write-status` with
+ *   `success` and `ticket-accepted`.
+ */
+const ticketedStep = (head: string, ticket: Exclude<TicketReading, { read: 'unread' }> | undefined): SlicePrStep => {
   if (ticket === undefined) return none('ticket-not-built');
   if (ticket.ticket === 'pending') return hold('ticket-pending');
-  if (ticket.ticket === 'none' || !ticket.coversHead) return { step: 'ticket', head: row.headSha };
+  if (ticket.ticket === 'none' || !ticket.coversHead) return { step: 'ticket', head };
   return {
     step: 'write-status',
-    head: row.headSha,
+    head,
     state: 'success',
     description: `ticketed ${ticket.id}`,
     why: 'ticket-accepted',
   };
 };
+
+/**
+ * Whether a PR's current head holds as `route-next-sprint` before any person
+ * decision: the trusted `plot/review` on the head is `failure` and the head's
+ * route is `next-sprint`.
+ *
+ * @param row - the PR's OPEN row, or `null`.
+ * @param route - the head's route, as `headRoute` answers it for the head's own verdict.
+ * @returns whether the head holds.
+ */
+export const holdsNextSprint = (row: PrIndexRow | null, route: HeadRoute | undefined): boolean =>
+  row !== null &&
+  row.headSha !== undefined &&
+  trustedReview(row) === 'failure' &&
+  row.plotReviewSha === row.headSha &&
+  route === 'next-sprint';
 /** {@link highStep}'s answer, held as `edit-held` where an edit hold holds the branch and the answer is not `none`. */
 export const highArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, highStep(readings));
 

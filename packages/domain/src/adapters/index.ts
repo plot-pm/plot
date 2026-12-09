@@ -365,6 +365,10 @@ export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } fro
 // to the machine, written by the pr-hold and pr-hold-lift controllers only.
 export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.js';
 
+// THE ROUTE DECISION'S FILE ADAPTER. One file per PR under `.plot/state/route-decision/`,
+// written by the route-decide controller only; fleetd reads it.
+export { reviewVerdictFilesAt, routeDecisionAt, routeDecisionDir, routeDecisionFile } from './route-decision/route-decision-file.js';
+
 // THE EDIT HOLD'S FILE ADAPTER. Two files per branch under `.plot/state/edit-hold/`,
 // local to the machine. The edit-hold controllers write the person record;
 // fleetd reads both and writes neither.

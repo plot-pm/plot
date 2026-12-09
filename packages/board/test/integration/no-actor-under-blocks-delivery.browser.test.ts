@@ -10,7 +10,8 @@ import { openCatalogue, scenario, fleet, row, type Catalogue } from '../catalogu
  * `nobody-holds.test.ts` and `delivery-placement.test.ts`. This file proves the
  * result reaches the page at 375 px: the row sits under Blocks delivery with the
  * cause's verb and consequence, and no element of a delivery card passes the
- * card's right edge.
+ * card's right edge. A `route-next-sprint` row also shows the route decision
+ * buttons that `routeDecideAction` decides, asserted in `route-decide-action.test.ts`.
  */
 const PHONE = { width: 375, height: 900 };
 const HEAD = 'bbbb2222';
@@ -68,6 +69,41 @@ describe('a no-actor row', () => {
       expect(text).toContain('Fix CI');
       expect(text).toContain('the fixer spent its CI attempts');
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await overflowingChildren(page, '.delivery-card')).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+
+  it('shows Accept and Send to fixer on a route-next-sprint row, with the disabled reason', async () => {
+    const base = scenario('a-full-estate');
+    const held = row({
+      branch: 'feature/a-high-routed-to-the-next-sprint', plan: 'nobody-plan', wave: 'Routed',
+      group: 'waiting-on-you', ageMinutes: 5, worker: 'none',
+      pr: {
+        number: 152, url: 'https://github.com/tiny/garden/pull/152', draft: false, state: 'green' as const,
+        ciChecks: 'green' as const, headSha: HEAD, updatedAt: '2026-12-08T10:00:00.000Z',
+      },
+      nobody: { cause: 'route-next-sprint', head: HEAD, at: '2026-12-08T10:30:00.000Z' },
+      routeDecide: { ticketCovers: false, budgetSpent: false },
+    });
+    const page = await cat.open('a-full-estate', {
+      tab: 'agents',
+      viewport: PHONE,
+      over: { fleet: fleet({ ...base.fleet, rows: [...base.fleet.rows, held] }) },
+    });
+    try {
+      await page.locator('[data-delivery-section]').first().waitFor({ timeout: 15_000 });
+      await expandAgentFolds(page);
+      const control = page.locator('[data-delivery-route-decide="152"] [data-route-decide]');
+      await control.waitFor({ timeout: 15_000 });
+      const accept = control.locator('[data-route-decide-button="accept"]');
+      const fixer = control.locator('[data-route-decide-button="fixer"]');
+      expect(await accept.innerText()).toBe('Accept');
+      expect(await fixer.innerText()).toBe('Send to fixer');
+      expect(await accept.isDisabled()).toBe(true);
+      expect(await fixer.isDisabled()).toBe(false);
+      expect(await control.locator('[data-route-decide-disabled="accept"]').innerText()).toBe('ticket-not-covering');
       expect(await overflowingChildren(page, '.delivery-card')).toEqual([]);
     } finally {
       await page.close();

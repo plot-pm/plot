@@ -565,7 +565,7 @@ const APPROVE_MJS = 'plot-approve.mjs';
 const ASK_MJS = 'plot-ask.mjs';
 
 /** The lifecycle actions a gated script call can be. */
-export type GatedAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'amend' | 'edit-hold' | 'edit-hold-lift';
+export type GatedAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /** The scripts a command may run, and the action each bare call is. */
 const GATED: Record<string, 'dispatch' | 'approve' | 'deliver'> = {
@@ -744,6 +744,7 @@ const ROUTE_ACTION: ReadonlyArray<readonly [string, GatedAction]> = [
   ['/api/story-status', 'story-status'],
   ['/api/pr-hold-lift', 'pr-hold-lift'],
   ['/api/pr-hold', 'pr-hold'],
+  ['/api/route-decide', 'route-decide'],
   ['/api/amend', 'amend'],
   ['/api/edit-hold-lift', 'edit-hold-lift'],
   ['/api/edit-hold', 'edit-hold'],

@@ -480,6 +480,13 @@ describe('finalControllerRefusal', () => {
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
+  it('names the board button and plot-ask route-decide, with no receipt bypass', () => {
+    const text = finalControllerRefusal('route-decide', dir);
+    expect(text).toContain('POST /api/route-decide');
+    expect(text).toContain(`node ${dir}/board/plot-ask.mjs route-decide <pr> <sha> accept|fixer`);
+    expect(text).not.toContain('plot-state-receipt.sh');
+  });
+
   it.each(['edit-hold', 'edit-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
     const text = finalControllerRefusal(action, dir);
     expect(text).toContain(`POST /api/${action} {"branch"`);

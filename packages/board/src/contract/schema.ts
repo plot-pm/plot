@@ -3461,6 +3461,12 @@ export const AgentRowSchema = z.object({
    */
   nobody: z.object({ cause: z.string(), head: z.string(), at: z.string() }).optional(),
   /**
+   * The ticket and budget facts of a row held as `route-next-sprint`, from `.plot/state/tickets/<pr>.json` and
+   * `.plot/state/fixer-attempts/<pr>.json` as `routeDecideRowFacts` reads them. Set only where `nobody.cause` is
+   * `route-next-sprint`; a fact whose record was not read is absent, and the control it feeds reads `unread`.
+   */
+  routeDecide: z.object({ ticketCovers: z.boolean().optional(), budgetSpent: z.boolean().optional() }).optional(),
+  /**
    * A worktree on this machine holds this row's branch. Read from the worktree
    * listing for a planless row only — the rows the loose-end rule asks — and absent
    * everywhere else and where the listing failed. Absent is not false.

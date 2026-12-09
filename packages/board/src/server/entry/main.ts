@@ -26,6 +26,7 @@ import { readPlanLines } from '@plot-pm/fleet/shared/plan-lines';
 import { releaseApproveAt } from './release-approve.js';
 import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.js';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.js';
+import { routeDecide, routeDecidePortsFor } from './route-decide.js';
 import { editHoldAt, editHoldLiftAt, editHoldPortsFor } from './edit-hold.js';
 import { finishContextFor, mergePortsFor, versionFinishContextFor } from './merge-ports.js';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.js';
@@ -56,6 +57,7 @@ import type { PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs release-hold-lift <sha> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs route-decide <pr> <sha> accept|fixer [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs edit-hold <branch> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs edit-hold-lift <branch> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
@@ -106,6 +108,13 @@ import type { PortResult } from '@plot-pm/domain';
  * exits 0 on a write, 1 on a refusal and 2 on a usage error.
  * `PLOT_UNATTENDED=1` refuses before any read.
  *
+ * **`route-decide` writes a person's decision on a HIGH held as
+ * `route-next-sprint`** to `.plot/state/route-decision/<pr>.json`, through
+ * {@link routeDecide}: `accept` takes the head's ticket as its answer, and
+ * `fixer` starts the fixer on the head. It prints one JSON line and exits 0 on
+ * a write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
+ * before any read.
+ *
  * **`edit-hold` and `edit-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write
  * a person's hold of one branch for a hand edit under `.plot/state/edit-hold/`,
  * through {@link editHoldAt} and {@link editHoldLiftAt}; the lift also removes
@@ -113,9 +122,10 @@ import type { PortResult } from '@plot-pm/domain';
  * write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
  * before any read.
  *
- * **A landed `merge`, `pr-hold`, `pr-hold-lift`, `edit-hold`, `edit-hold-lift`,
- * `release-hold` or `release-hold-lift` appends one `person` run-log line**,
- * `merge: #<pr>`, `pr-hold: #<pr>`, `pr-hold-lift: #<pr>`, `edit-hold: <branch>`,
+ * **A landed `merge`, `pr-hold`, `pr-hold-lift`, `route-decide`, `edit-hold`,
+ * `edit-hold-lift`, `release-hold` or `release-hold-lift` appends one `person`
+ * run-log line**, `merge: #<pr>`, `pr-hold: #<pr>`, `pr-hold-lift: #<pr>`,
+ * `route-decide: #<pr> <decision>`, `edit-hold: <branch>`,
  * `edit-hold-lift: <branch>`, `release-hold: <head>` or
  * `release-hold-lift: <head>`. A merge also keeps
  * its `merged by hand` line, so it appends two. A refusal appends none, and a
@@ -536,6 +546,23 @@ export const run = async (
     }
     if (result.ok && result.act === 'lift') {
       await appendHoldLine(opts.repoRoot, act, { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
+    }
+    return result.ok ? 0 : 1;
+  }
+
+  if (argv[0] === 'route-decide') {
+    const [, pr, sha, decision] = argv;
+    const flags = prHoldFlags(argv.slice(4), ['--who']);
+    if (!pr || !/^[1-9][0-9]*$/.test(pr) || !sha || (decision !== 'accept' && decision !== 'fixer') || flags === null) {
+      process.stderr.write('usage: plot-ask.mjs route-decide <pr> <sha> accept|fixer [--who <name>]\n');
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const ports = routeDecidePortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
+    const result = await routeDecide(ports, Number(pr), sha, decision);
+    write(`${JSON.stringify(result)}\n`);
+    if (result.ok) {
+      await appendHoldLine(opts.repoRoot, 'route-decide', { act: 'route-decide', detail: `#${result.pr} ${result.decision}`, pr: String(result.pr), head: result.head });
     }
     return result.ok ? 0 : 1;
   }

@@ -115,6 +115,7 @@ import { FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
 import { REVIEW_BOUND_MS } from '@plot-pm/fleet/shared/auto-review';
 import { localDayBounds, localDayLabel, spendFor, workerBoundFor } from './agent-readings.js';
 import { runLogLinesFor, withNobody } from './run-log-read.js';
+import { withRouteDecide } from './route-decide-facts.js';
 import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
 import type { PortResult } from '@plot-pm/domain';
@@ -9014,7 +9015,7 @@ export async function buildFleet(
       // `ownedFromRow` can answer whose a no-PR row is. See `PlanOwnerFields`.
       fieldsBySlug, entry.claimOnly), entry.agents)
     : [];
-  const rows = withDesks(withNobody(await withFixerInFlight(pulseRows, opts.repoRoot), await runLogLinesFor(opts.repoRoot)), await treesFor(opts).list());
+  const rows = withDesks(await withRouteDecide(withNobody(await withFixerInFlight(pulseRows, opts.repoRoot), await runLogLinesFor(opts.repoRoot)), opts.repoRoot), await treesFor(opts).list());
 
   // THE SECTIONS, REMEMBERED OR CARRIED FORWARD — the whole of this fix, in the
   // one place that has both the derived rows and the scan's outcome.

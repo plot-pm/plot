@@ -141,6 +141,9 @@ const WRITE_ROUTES = [
   { path: '/api/amend', body: { branch: 'bug/x', instruction: 'x' } },
   { path: '/api/edit-hold', body: { branch: 'bug/x', reason: 'x' } },
   { path: '/api/edit-hold-lift', body: { branch: 'bug/x' } },
+  // A route decision writes a person's act to one PR's decision record,
+  // which the fleet's HIGH arm and ticket tick read.
+  { path: '/api/route-decide', body: { pr: 1, sha: 'abcdef1', decision: 'accept' } },
 ];
 
 /** Give a spawn that should NOT have happened time to leave its mark. */
