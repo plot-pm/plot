@@ -358,7 +358,82 @@ export interface Selection {
    * true.
    */
   readonly planOnly: boolean;
+  /**
+   * The estate readers CI runs for a plan-only change. Both lists are empty
+   * unless `planOnly` is true and at least one changed path that is not
+   * generated lies under the plan or sprint directory. `contracts` holds the
+   * test files {@link estateReaders} selects for those paths, sorted;
+   * `corpus` holds the {@link ESTATE_CORPUS_READERS} entries present in
+   * `corpusFiles`, in list order.
+   */
+  readonly planOnlyReaders: PlanOnlyReaders;
 }
+
+/** The estate readers of a plan-only change (see {@link Selection.planOnlyReaders}). */
+export interface PlanOnlyReaders {
+  /** The `test/reconcile` test files that declare they read the changed plan data. */
+  readonly contracts: readonly string[];
+  /** The corpus test files that read this repository's own plans or sprints. */
+  readonly corpus: readonly string[];
+}
+
+/**
+ * The corpus test files that read this repository's own plans or sprints,
+ * through `packages/domain/corpus/production.ts` or the plan walk. A corpus
+ * test that builds its own sandbox or fixture estate is not one of them.
+ */
+export const ESTATE_CORPUS_READERS: readonly string[] = [
+  'branch-claims',
+  'plan-shape-blind',
+  'plan-store',
+  'plan-walk-estate',
+  'sprint-item',
+  'sprint-score',
+  'slice-chain',
+  'slice-pr-annotation',
+].map((name) => `packages/domain/corpus/${name}.corpus.test.ts`);
+
+/**
+ * The command that runs corpus test files, as CI's `corpus` job runs a
+ * selected list.
+ *
+ * @param files - corpus test files, relative to the repository root.
+ * @returns the command, or `null` for no file.
+ */
+export const corpusReadersCommand = (files: readonly string[]): string | null =>
+  files.length === 0
+    ? null
+    : `pnpm --filter @plot-pm/domain exec vitest run --config vitest.corpus.config.ts ${files
+        .map((file) => shellWord(file.replace(/^packages\/domain\//, '')))
+        .join(' ')}`;
+
+/**
+ * The estate readers a change runs when it is plan-only.
+ *
+ * @param planOnly - whether the change is plan-only (see {@link planOnlyChange}).
+ * @param changed - the changed paths that are not generated.
+ * @param dirs - the `Plan directory` and `Sprint directory` values.
+ * @param tests - the test files and their text, for {@link estateReaders}.
+ * @param corpusFiles - the corpus tier's files; an {@link ESTATE_CORPUS_READERS} entry absent here is left out.
+ * @returns empty lists unless `planOnly` is true and a changed path lies under the plan or sprint directory.
+ */
+export const planOnlyReaders = (
+  planOnly: boolean,
+  changed: readonly string[],
+  dirs: Pick<SyncPathKeys, 'planDir' | 'sprintDir'>,
+  tests: readonly TestFile[],
+  corpusFiles: readonly TestFile[],
+): PlanOnlyReaders => {
+  const globs = corpusGlobs(dirs.planDir, dirs.sprintDir).filter((glob) => glob !== '.plot/**');
+  const patterns = globs.map(globToRegExp);
+  const read = changed.filter((path) => patterns.some((pattern) => pattern.test(path)));
+  if (!planOnly || read.length === 0) return { contracts: [], corpus: [] };
+  const present = new Set(corpusFiles.map((file) => file.path));
+  return {
+    contracts: allOf(estateReaders(read, globs, tests)),
+    corpus: ESTATE_CORPUS_READERS.filter((path) => present.has(path)),
+  };
+};
 
 /** The directories a plan-only change may touch besides the plan and sprint directories. */
 export const PLAN_ONLY_DIRS: readonly string[] = ['docs/stories/', '.plot/panels/'];
@@ -746,6 +821,7 @@ export const ciSelection = (readings: SelectionReadings): Selection => {
   const corpus = data.size > 0 || tier.whole;
   const reached = new Set(tier.reached);
   const runsCorpus = corpus || tier.tests.length > 0;
+  const planOnly = planOnlyChange(readings.changed, readings.generated, readings.sync);
   return {
     suites: [
       ...new Set([...decided.selected.map((check) => check.suite), ...(runsCorpus ? [CORPUS_SUITE] : [])]),
@@ -757,7 +833,8 @@ export const ciSelection = (readings: SelectionReadings): Selection => {
     untested: decided.untested.filter((path) => !reached.has(path)),
     estateTests: allOf(estateReaders(changed, readings.corpus, readings.tests)),
     planDataOnly: changed.length > 0 && syncPathVerdict(changed, syncPathSet(readings.sync)).ok,
-    planOnly: planOnlyChange(readings.changed, readings.generated, readings.sync),
+    planOnly,
+    planOnlyReaders: planOnlyReaders(planOnly, changed, readings.sync, readings.tests, readings.corpusFiles),
   };
 };
 

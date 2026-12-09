@@ -17,9 +17,11 @@ import {
 import { failedCheck, printedCommands } from '@plot-pm/domain/rules/local-checks-run';
 import {
   DEFAULT_LOCAL_CHECKS_LIMIT,
+  ESTATE_CORPUS_READERS,
   candidateTests,
   ciSelection,
   corpusGlobs,
+  corpusReadersCommand,
   entryInputs,
   globRoot,
   globToRegExp,
@@ -30,6 +32,7 @@ import {
   parseLocalChecks,
   planOnlyChange,
   planOnlyChecks,
+  planOnlyReaders,
   testsNaming,
   type BundleInputs,
   type LauncherMap,
@@ -42,7 +45,7 @@ import { pushSelectionBase } from '@plot-pm/domain/rules/push-selection-base';
 import { DEFAULT_RELEASE_DIR } from '@plot-pm/domain/rules/state-sync';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { BOARD_BUNDLE_ENTRIES } from '../../contract/bundles.generated.js';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -68,9 +71,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * `#` lines, then a `summary:` line. Exit 0 always; 2 outside a git repository.
  *
  * A plan-only change (`planOnlyChange`: every changed path under the plan,
- * sprint, story or panel directories) selects no test file. It prints the line
- * `# plan-only change: CI runs gates only` first, then the declared checks
- * whose command holds no `{tests}` (`planOnlyChecks`), and the report.
+ * sprint, story or panel directories) selects no test file by name. It runs
+ * the declared checks whose command holds no `{tests}` (`planOnlyChecks`) and
+ * the estate readers `planOnlyReaders` names: the contract readers through
+ * the declared `{tests}` checks, and the corpus readers present in the
+ * repository through `corpusReadersCommand`. It prints the line
+ * `# plan-only change: CI runs gates and the estate readers` first, or
+ * `# plan-only change: CI runs gates only` where it names no reader, then the
+ * commands and the report.
  *
  * The changes are read against the branch's base, which `localChecksBase`
  * chooses: the `--base` argument, as `<branch>` or `origin/<branch>` where
@@ -99,7 +107,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * `--ci` prints the `ciSelection` answer as one line of JSON instead, for a CI
  * job to write as its outputs: `suites`, `checks` (each `suite`, `command`,
  * `tests`, `always`), `tests`, `corpus`, `untested`, `estateTests`,
- * `planDataOnly` and `planOnly`. It reads the
+ * `planDataOnly`, `planOnly` and `planOnlyReaders`. It reads the
  * `Plan directory` and `Sprint directory` keys for the corpus globs, and
  * those two with `Active index` and `Delivered index` for `planDataOnly`. It
  * combines with `--files`.
@@ -206,8 +214,11 @@ export const render = (answer: LocalChecksAnswer, ciSuites: readonly string[]): 
   return `${lines.join('\n')}\n`;
 };
 
-/** The first line of the report for a plan-only change. */
+/** The first line of the report for a plan-only change with no estate reader. */
 export const PLAN_ONLY_LINE = '# plan-only change: CI runs gates only';
+
+/** The first line of the report for a plan-only change that runs the estate readers. */
+export const PLAN_ONLY_READERS_LINE = '# plan-only change: CI runs gates and the estate readers';
 
 /**
  * Reads the text of each file the rule may map a changed path to: the tracked
@@ -390,10 +401,18 @@ export const run = async (
   }
 
   const ciSuites = parseList(rawSuites.ok ? rawSuites.value.trim() : '');
-  const planOnly = planOnlyChange(changed, generated, {
+  const dirs = {
     planDir: rawPlans.ok ? rawPlans.value : 'docs/plans/',
     sprintDir: rawSprints.ok ? rawSprints.value : 'docs/sprints/',
-  });
+  };
+  const planOnly = planOnlyChange(changed, generated, dirs);
+  const readers = planOnlyReaders(
+    planOnly,
+    changed.filter((file) => !generatedSet.has(file)),
+    dirs,
+    tests,
+    ESTATE_CORPUS_READERS.filter((file) => existsSync(path.join(repoRoot, file))).map((file) => ({ path: file, text: '' })),
+  );
   const data = corpus.map(globToRegExp);
   const references = testsNaming(
     changed.filter((file) => !generatedSet.has(file) && !data.some((pattern) => pattern.test(file))),
@@ -412,7 +431,26 @@ export const run = async (
     limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
     root: repoRoot,
   });
-  const output = `${planOnly ? `${PLAN_ONLY_LINE}\n` : ''}${render(answer, ciSuites)}`;
+  // The contract readers run through the declared `{tests}` checks, each
+  // reader standing as its own changed path; the corpus readers through
+  // CI's corpus command.
+  const contractAnswer = localChecks({
+    changed: readers.contracts,
+    generated: [],
+    references: new Map(),
+    tests: [],
+    checks: checks.filter((check) => check.command.includes('{tests}')),
+    limit: Number.POSITIVE_INFINITY,
+    root: repoRoot,
+  });
+  const corpusCommand = corpusReadersCommand(readers.corpus);
+  const withReaders: LocalChecksAnswer = {
+    ...answer,
+    commands: [...new Set([...answer.commands, ...contractAnswer.commands, ...(corpusCommand === null ? [] : [corpusCommand])])],
+    tests: [...new Set([...answer.tests, ...contractAnswer.tests, ...readers.corpus])].sort(),
+  };
+  const readersRun = readers.contracts.length > 0 || readers.corpus.length > 0;
+  const output = `${planOnly ? `${readersRun ? PLAN_ONLY_READERS_LINE : PLAN_ONLY_LINE}\n` : ''}${render(withReaders, ciSuites)}`;
   const head = [...(fallback === null ? [] : [fallback]), ...(chosen === null ? [] : [baseLine(chosen.base, chosen.candidates)])];
   write(`${head.map((line) => `${line}\n`).join('')}${output}`);
   return runChecks ? runPrinted(context, printedCommands(output), write) : EXIT.ok;

@@ -144,12 +144,16 @@ jobs:
   #   checks              every change, except a plan-only one
   # The board and the fleet import the domain, so a domain change selects both.
   #
-  # A PLAN-ONLY PULL REQUEST RUNS `gates` ALONE. Where `ciSelection` answers
-  # `planOnly: true` (every changed path under the plan, sprint, story or
-  # panel directories), the map sets every job above and `checks` to `false`
-  # with empty test lists, before it reads any other field. A push drops the
-  # field and maps as described above. `gates` keeps the typechecks and the
-  # plan shape gates.
+  # A PLAN-ONLY PULL REQUEST RUNS `gates` AND THE ESTATE READERS. Where
+  # `ciSelection` answers `planOnly: true` (every changed path under the plan,
+  # sprint, story or panel directories), the map reads that first and sets
+  # every job above and `checks` to `false`, except the two that
+  # `planOnlyReaders` names: `helper-contracts-*` runs its `contracts` list
+  # (`test/reconcile/parser.test.mjs`) and `corpus` runs its `corpus` list
+  # (the eight `ESTATE_CORPUS_READERS`). Both lists are empty, and so every
+  # job above is `false`, for a change limited to `docs/stories/` and
+  # `.plot/panels/`. A push drops `planOnly` and maps as described above.
+  # `gates` keeps the typechecks and the plan shape gates.
   select:
     runs-on: ubuntu-latest
     # 10 minutes. Measured 2026-11-09 on runs 42543760580 and 42542438425: 30 s
