@@ -35,12 +35,14 @@ import type { PortResult } from '../port-result.js';
  *   `<route> <severity>[ <key>][ by fixer]: <reason>`, read by `routeOutcome`.
  * `person` — a person performed an act that a controller sees; the outcome is
  *   `<act>: <detail>`, read by `personOutcome`.
+ * `admit` — fleetd's admission pass ran `admit` for a plan and it refused; the
+ *   outcome is `refused <reason>: <detail>`, read by `admitOutcome`.
  */
 // plot-state: classification — one action the delivery loop took on a slice,
 // or a notification it sent about one. A step never transitions into another:
 // a slice's next line may name any step, in any order, because the loop acts
 // on whatever the pulse shows it this tick.
-export const RunLogStepSchema = z.enum(['dispatch', 'correction', 'fresh-agent', 'deliver', 'notified', 'release-review', 'release-notified', 'fixer-start', 'ci-rerun', 'fixer-end', 'review-start', 'ticket-open', 'ticket-status', 'merge', 'merge-hold', 'nobody', 'route', 'person']);
+export const RunLogStepSchema = z.enum(['dispatch', 'correction', 'fresh-agent', 'deliver', 'notified', 'release-review', 'release-notified', 'fixer-start', 'ci-rerun', 'fixer-end', 'review-start', 'ticket-open', 'ticket-status', 'merge', 'merge-hold', 'nobody', 'route', 'person', 'admit']);
 export type RunLogStep = z.infer<typeof RunLogStepSchema>;
 
 /**
