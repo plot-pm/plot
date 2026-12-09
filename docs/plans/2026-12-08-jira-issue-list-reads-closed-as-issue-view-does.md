@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2524
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4009 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/jira-issue-list-reads-closed-as-issue-view-does`
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

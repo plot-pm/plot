@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2647
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4010 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/the-brief-push-gate-reads-each-push-where-it-runs`
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

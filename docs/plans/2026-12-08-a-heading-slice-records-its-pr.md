@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2624
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-heading-slice-records-its-pr`
 - **Started:** 2026-12-09, Jan Wloka, `bug/plot-open-pr-names-a-failed-plan-lookup`
 - **Delivered:** 2026-12-09
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

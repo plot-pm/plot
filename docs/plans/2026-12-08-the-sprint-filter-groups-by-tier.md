@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:**
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-08, Jan Wloka, `feature/the-sprint-filter-groups-by-tier`
 - **Started:** 2026-12-08, Jan Wloka, `feature/the-delivery-tab-shows-tiers`
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

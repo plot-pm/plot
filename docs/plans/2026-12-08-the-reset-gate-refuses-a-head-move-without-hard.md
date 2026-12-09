@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2632
@@ -14,6 +14,7 @@
 - **Rounds:** 1
 - **Started:** 2026-12-08, Jan Wloka, `bug/the-reset-gate-refuses-a-head-move-without-hard`
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

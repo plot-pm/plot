@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4007
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-closed-pr-is-tried-once-per-head`
 - **Rounds:** 1
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

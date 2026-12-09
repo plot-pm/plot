@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-axsy-run-proves-unattended
 - **Issue:** #4034
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-08, jwloka, plan-PR #4035 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/budget-rotates-on-bash-32`
 - **Delivered:** 2026-12-08
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 

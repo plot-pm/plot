@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -25,6 +25,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/fixer-reroutes`
 - **Started:** 2026-12-09, Jan Wloka, `feature/sprint-close-writes-findings`
 - **Delivered:** 2026-12-09
+- **Released:** 2026-12-09, v2.44.0
 
 ## Changelog
 
