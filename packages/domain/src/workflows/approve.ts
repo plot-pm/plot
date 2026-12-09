@@ -1,5 +1,6 @@
 import { type Outcome, type Write, decide, refuse } from './decision.js';
-import { approvalArm } from '../rules/approval-arm.js';
+import { approvalArm, type ArmShape } from '../rules/approval-arm.js';
+import { personCause, personCauseDetail } from '../rules/person-cause.js';
 import { HOLD_FILE } from '../rules/hold-clear.js';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.js';
 import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.js';
@@ -27,6 +28,9 @@ export type ApproveRefusal =
   | 'reviewer-undeclared'
   | 'review-unrecognised'
   | 'slice-unnamed'
+  | 'shape-gates-unrecognised'
+  | 'shape-juror-ambiguous'
+  | 'shape-juror-unreadable'
   | 'spike-none'
   | 'spike-not-first'
   | 'spike-approved'
@@ -41,6 +45,12 @@ export type ApproveRefusal =
   | 'pr-head-unheld'
   | 'pr-carries-no-plan'
   | 'checkout-copy-differs';
+
+/**
+ * The shape reading an approval takes: {@link ArmShape}, or the `Shape gates`
+ * word that names none of the levels.
+ */
+export type ApproveShape = ArmShape | { readonly gates: 'unrecognised'; readonly word: string };
 
 /** What `approve` reads about the plan it would approve. */
 export interface ApproveReadings {
@@ -100,6 +110,12 @@ export interface ApproveReadings {
   confirmSlices?: readonly NamedSlice[];
   /** What the host says about the plan PR. */
   pr: ApprovePrReading;
+  /**
+   * The `Shape gates` level and, where the gates are on, the plan's two shape
+   * letters read from the tree the plan was read from. `{ gates: 'off' }`
+   * where the config reads `off`.
+   */
+  shape: ApproveShape;
 }
 
 /** What the host answered about the branch carrying the plan. */
@@ -247,6 +263,13 @@ export interface ApproveDetail {
  * `input.channel`. A Design plan on `Review: pr` still reads its PR and merges
  * it.
  *
+ * A `draft` or `design` plan whose author letter and juror letter disagree
+ * under `Shape gates: disagree` or `all` takes the `person` arm too, and an
+ * empty `input.who` refuses `review-human` naming both letters. The three
+ * shape refusals are asked after `slice-unnamed` and before the review
+ * channel, and none is asked under `Shape gates: off` or for an `approved`
+ * plan.
+ *
  * `Review: in-session` decides its approval with no PR at all — such a plan carries none, so
  * the PR refusals, the PR writes and the `plan-PR #N` channel text are all
  * skipped and `input.channel` is recorded instead.
@@ -259,8 +282,10 @@ export interface ApproveDetail {
  *   against.
  * @returns a decision naming every write, or a refusal naming the rule that
  *   fired: `plan-not-found`, `plan-unparseable`, `state-terminal`,
- *   `state-unreadable`, `state-wrong`, `slice-unnamed`, `review-human`,
- *   `reviewer-undeclared`, `review-unrecognised`, `spike-unmerged`,
+ *   `state-unreadable`, `state-wrong`, `slice-unnamed`,
+ *   `shape-gates-unrecognised`, `shape-juror-ambiguous`,
+ *   `shape-juror-unreadable`, `review-human`, `reviewer-undeclared`,
+ *   `review-unrecognised`, `spike-unmerged`,
  *   `slices-unpushed`, `pr-closed`, `pr-merge-unnamed`, `pr-absent`,
  *   `slice-on-plan-branch`, `pr-ambiguous`, `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan` or
  *   `checkout-copy-differs`.
@@ -331,6 +356,14 @@ export const approve = (
     return no('slice-unnamed', unnamedBranchDetail(slug, unnamed));
   }
 
+  // THE SHAPE IS READ BEFORE ANY PR READING AND ANY WRITE, so a refused shape
+  // never merges a plan PR. An approved plan keeps the shape it was approved
+  // with, so none of this is asked for one.
+  const shapeRefused = readings.phase === 'approved' ? undefined : shapeRefusal(slug, readings.shape);
+  if (shapeRefused !== undefined) return no(shapeRefused.reason, shapeRefused.detail);
+  const shape: ArmShape =
+    readings.phase === 'approved' || readings.shape.gates === 'unrecognised' ? { gates: 'off' } : readings.shape;
+
   // NONE is a pre-Plot-2 plan on an idea branch, which the skill documents as
   // `pr`. An unrecognised value is refused rather than defaulted: treating one
   // as `pr` approves a plan nobody discussed, with a commit indistinguishable
@@ -341,16 +374,11 @@ export const approve = (
   // owed. A Design plan on `Review: pr` is `person` and not `inSession`: its
   // PR still merges, and a person still approves.
   const inSession = readings.review === 'in-session';
-  const person = approvalArm(readings) === 'person';
+  const person = approvalArm(readings, shape) === 'person';
   const demandPerson = (): Outcome<ApproveDetail, ApproveRefusal> | undefined => {
     const named = input.who.trim();
     if (named === '') {
-      return no(
-        'review-human',
-        inSession
-          ? `plan '${slug}' declares 'Review: in-session' — name the reviewer with --who.`
-          : `plan '${slug}' is in the Design phase — a person approves it. Name the reviewer with --who.`,
-      );
+      return no('review-human', personCauseDetail(slug, personCause(readings, shape), shape));
     }
     if (!input.people.includes(named)) {
       return no(
@@ -529,6 +557,43 @@ export const approve = (
     alreadyRecorded: phaseWritten && recordWritten,
     carried,
   });
+};
+
+/** The three shape refusals, in the order `approve` asks them. */
+type ShapeRefusal = 'shape-gates-unrecognised' | 'shape-juror-ambiguous' | 'shape-juror-unreadable';
+
+/**
+ * The shape refusal a plan's shape reading calls for, or `undefined`.
+ *
+ * @param slug - the plan's slug.
+ * @param shape - the shape reading.
+ * @returns `shape-gates-unrecognised` naming the word and the six accepted
+ *   words; `shape-juror-ambiguous` naming the newest round's juror files;
+ *   `shape-juror-unreadable` naming the file; `undefined` under `off` and for
+ *   every other juror reading.
+ */
+const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal; detail: string } | undefined => {
+  if (shape.gates === 'unrecognised') {
+    return {
+      reason: 'shape-gates-unrecognised',
+      detail: `the 'Shape gates' config key reads '${shape.word}', which is none of on, true, disagree, all, off, false — set it to one of the six.`,
+    };
+  }
+  if (shape.gates === 'off') return undefined;
+  const juror = shape.reading.juror;
+  if (juror.juror === 'ambiguous') {
+    return {
+      reason: 'shape-juror-ambiguous',
+      detail: `round ${juror.round} of '${slug}' holds ${juror.files.length} juror files: ${juror.files.join(', ')} — remove the extra juror file from round ${juror.round}, or run /challenge-the-plan again, which writes round ${juror.round + 1}; the gate reads only the newest round.`,
+    };
+  }
+  if (juror.juror === 'unreadable') {
+    return {
+      reason: 'shape-juror-unreadable',
+      detail: `the juror file ${juror.file} of round ${juror.round} of '${slug}' names no shape letter (${juror.why}) — run the shape round again, which writes round ${juror.round + 1}; plot-panel.mjs check names the defect.`,
+    };
+  }
+  return undefined;
 };
 
 /**

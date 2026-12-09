@@ -42,6 +42,7 @@ const approvedBy = (over: Partial<ApproveInput> = {}): ApproveInput => ({
   who: 'jwloka',
   channel: 'plan-PR #42 merged',
   people: ['jwloka', 'eins78'],
+  shape: { gates: 'off' },
   ...over,
 });
 
@@ -1112,5 +1113,30 @@ describe('the two exits are not one verb', () => {
       true,
     );
     expect(isRefusal(supersede(planWith({ phase: 'rejected' }), { on: '', by: 'x' }))).toBe(true);
+  });
+});
+
+describe('approve — the shape reading', () => {
+  const disputed = {
+    gates: 'disagree',
+    reading: {
+      author: 'V',
+      juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' },
+    },
+    head: '1a2b3c4d5e6f',
+  } as const;
+
+  it('refuses a disputed draft pr plan under disagree with an empty who, naming both letters', () => {
+    const result = approve(planWith(), approvedBy({ who: '', shape: disputed }));
+    expect(result).toMatchObject({ outcome: 'refused', reason: 'review-human' });
+    expect(isRefusal(result) && result.detail).toContain('author V, juror O on 1a2b3c4');
+  });
+
+  it('approves the same plan with a declared who', () => {
+    expect(isDecision(approve(planWith(), approvedBy({ shape: disputed })))).toBe(true);
+  });
+
+  it('approves an approved plan with a disputed reading as the idempotent case', () => {
+    expect(isDecision(approve(planWith({ phase: 'approved' }), approvedBy({ who: '', shape: disputed })))).toBe(true);
   });
 });

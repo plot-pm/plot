@@ -872,3 +872,63 @@ describe('shapeReadingFrom', () => {
     expect(load).toMatchObject({ read: 'unaskable', what: `${'b'.repeat(40)}:${PLAN}` });
   });
 });
+
+describe('approve perform — the shape reading', () => {
+  const PANEL = `.plot/panels/2026-10-17-${SLUG}`;
+  const JUROR = `${PANEL}/shape-r1-shape-and-slices.md`;
+  const planText = ['# A plan', '', '## Status', '', '- **State:** Draft', '- **Review:** pr', '- **Shape:** V', ''].join('\n');
+  const blob = (p: string, sha: string) => ({ mode: '100644', sha, path: p });
+
+  /** `ctxFor`, with `Shape gates` set to `gates` and the juror file `Shape: O` held only at the PR head. */
+  const shapeCtx = (gates: string, calls: string[][]): Context => {
+    const ctx = ctxFor([], calls);
+    const scripts = scriptsStub(calls);
+    const config = scripts.config.bind(scripts);
+    scripts.config = async (key, fallback) => (key === 'Shape gates' ? answered(gates) : config(key, fallback));
+    return {
+      ...ctx,
+      scripts,
+      refs: refsFixture({
+        shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
+        changedFiles: { [HEAD]: [REAL_FILE] },
+        trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+        files: { [`${HEAD}:${REAL_FILE}`]: planText, [`${HEAD}:${JUROR}`]: 'Shape: O\n' },
+      }),
+    };
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses a disputed plan under disagree unattended, naming both letters and not the Design phase', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    const calls: string[][] = [];
+    const err = await perform(shapeCtx('disagree', calls), { dryRun: false, spike: false, who: '', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String((err as Error).message)).toContain(`author V, juror O on ${HEAD.slice(0, 7)}`);
+    expect(String((err as Error).message)).not.toContain('Design phase');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
+  it('takes the PR arm for the same plan with the gates off, and reaches the merge', async () => {
+    const calls: string[][] = [];
+    await expect(
+      perform(shapeCtx('off', calls), { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {}),
+    ).rejects.toThrow(Refused);
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(true);
+  });
+
+  it('refuses a failed panel listing under disagree, naming the path, and merges nothing', async () => {
+    const calls: string[][] = [];
+    const ctx = shapeCtx('disagree', calls);
+    ctx.refs.listBlobs = async () => ({ ok: false, why: 'failed', reason: 'ls-tree failed' });
+    const err = await perform(ctx, { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String((err as Error).message)).toContain(`${HEAD}:${PANEL}`);
+    expect(String((err as Error).message)).toContain('a failed read is not an absent juror');
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+});
