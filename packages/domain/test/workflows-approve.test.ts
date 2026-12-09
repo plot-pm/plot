@@ -8,6 +8,7 @@ import {
   type Write,
 } from '../src/workflows/index.js';
 import { planShape } from '../src/rules/plan-shape.js';
+import type { ShapeReading } from '../src/rules/shape-reading.js';
 import {
   approve as transitionApprove,
   isRefusal as isTransitionRefusal,
@@ -836,6 +837,9 @@ describe('approve — the shape reading', () => {
       ).slices;
     const lettered = (gates: 'on' | 'disagree' | 'all', letter: string, notes: (string | undefined)[]) =>
       ({ gates, reading: { ...letters(letter, letter), slices: sliceLines(...notes) } }) as const;
+    /** The readings of a plan whose parser names exactly the branches of `shape`'s slices. */
+    const shaped = (shape: { gates: 'on' | 'disagree' | 'all'; reading: ShapeReading }, over: Partial<ApproveReadings> = {}) =>
+      ready({ branches: shape.reading.slices.map((s) => s.branch), shape, ...over });
     const cases = [
       ['shape-i-slices', 'I', [undefined, undefined, undefined]],
       ['shape-slice-letter-on-i', 'I', ['A', undefined]],
@@ -844,7 +848,7 @@ describe('approve — the shape reading', () => {
     ] as const;
 
     it('refuses an I plan with three slices under on, naming the merge to two', () => {
-      const out = approve(ready({ shape: lettered('on', 'I', [undefined, undefined, undefined]) }), on());
+      const out = approve(shaped(lettered('on', 'I', [undefined, undefined, undefined])), on());
       expect(refused(out) && out.reason).toBe('shape-i-slices');
       expect(refused(out) && out.detail).toContain("plan 'a-plan'");
       expect(refused(out) && out.detail).toContain('merge the slices to two');
@@ -852,7 +856,7 @@ describe('approve — the shape reading', () => {
 
     it.each(['on', 'disagree', 'all'] as const)('refuses each of the four under %s', (gates) => {
       for (const [reason, letter, notes] of cases) {
-        const out = approve(ready({ shape: lettered(gates, letter, [...notes]) }), on());
+        const out = approve(shaped(lettered(gates, letter, [...notes])), on());
         expect(refused(out) && out.reason).toBe(reason);
       }
     });
@@ -861,26 +865,25 @@ describe('approve — the shape reading', () => {
       for (const [, letter, notes] of cases) {
         const shape = lettered('on', letter, [...notes]);
         expect(decided(approve(ready({ shape: { gates: 'off' } }), on()))).toBe(true);
-        expect(refused(approve(ready({ shape }), on()))).toBe(true);
+        expect(refused(approve(shaped(shape), on()))).toBe(true);
       }
     });
 
     it('approves a V plan with an A letter on its first slice', () => {
-      expect(decided(approve(ready({ shape: lettered('on', 'V', ['A', undefined]) }), on()))).toBe(true);
+      expect(decided(approve(shaped(lettered('on', 'V', ['A', undefined])), on()))).toBe(true);
     });
 
     it('reads the juror letter where the author reads NONE', () => {
       const shape = { gates: 'on', reading: { ...letters('NONE', 'I'), slices: sliceLines(undefined, undefined, undefined) } } as const;
-      const out = approve(ready({ shape }), on());
+      const out = approve(shaped(shape), on());
       expect(refused(out) && out.reason).toBe('shape-i-slices');
     });
 
     it('does not refuse an approved I plan with three slices', () => {
       const out = approve(
-        ready({
+        shaped(lettered('on', 'I', [undefined, undefined, undefined]), {
           phase: 'approved',
           approvedRecord: '2026-08-29, jwloka, plan-PR #42 merged',
-          shape: lettered('on', 'I', [undefined, undefined, undefined]),
         }),
         on(),
       );
@@ -888,7 +891,7 @@ describe('approve — the shape reading', () => {
     });
 
     it('refuses an H plan with a bad slice letter as shape-h', () => {
-      const out = approve(ready({ shape: lettered('on', 'H', [undefined, 'V']) }), on());
+      const out = approve(shaped(lettered('on', 'H', [undefined, 'V'])), on());
       expect(refused(out) && out.reason).toBe('shape-h');
     });
 
@@ -911,14 +914,37 @@ describe('approve — the shape reading', () => {
 
     it('refuses a slice letter before any PR reading, writes nothing, and a declared who does not lift it', () => {
       const out = approve(
-        ready({
-          shape: lettered('disagree', 'V', [undefined, 'A']),
+        shaped(lettered('disagree', 'V', [undefined, 'A']), {
           pr: { number: 42, state: 'NONE', draft: false, branch: 'idea/a-plan' },
         }),
         on({ who: 'eins78' }),
       );
       expect(refused(out) && out.reason).toBe('shape-slice-exception-not-first');
       expect(out).not.toHaveProperty('writes');
+    });
+
+    it('counts only the branches the plan parser names, not file-path bullets under a slice', () => {
+      const text = [
+        '## Slices',
+        '',
+        '### One (Branch: feature/s1)',
+        '',
+        '- `feature/s1`',
+        '  - `packages/domain/src/a.ts`',
+        '  - `packages/domain/src/b.ts`',
+        '  - `packages/board/src/c.ts` <!-- shape: A -->',
+      ].join('\n');
+      const shape = { gates: 'on', reading: { ...letters('I', 'I'), slices: planShape(text).slices } } as const;
+      expect(shape.reading.slices.length).toBeGreaterThan(2);
+      const out = approve(ready({ branches: ['feature/s1'], shape }), on());
+      expect(decided(out)).toBe(true);
+    });
+
+    it('moves the first slice past file-path bullets to the first named branch', () => {
+      const text = ['## Slices', '', '- `docs/plans/x.md`', '- `feature/s1` <!-- shape: A -->', '- `feature/s2`'].join('\n');
+      const shape = { gates: 'on', reading: { ...letters('V', 'V'), slices: planShape(text).slices } } as const;
+      const out = approve(ready({ branches: ['feature/s1', 'feature/s2'], shape }), on());
+      expect(decided(out)).toBe(true);
     });
   });
 

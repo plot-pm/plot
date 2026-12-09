@@ -945,6 +945,10 @@ describe('approve perform — the shape reading', () => {
     const calls: string[][] = [];
     const ctx = shapeCtx('on', calls);
     const lettered = `${planText}\n## Slices\n\n### One (Branch: feature/one)\n\n- \`feature/one\`\n- \`feature/two\` <!-- shape: A -->\n`;
+    ctx.planStore = planStoreFixture({
+      files: { [FILE]: 'placeholder' },
+      plans: [planRecord({ file: FILE, phase: 'draft', review: 'pr', impl: 'own-branches', branches: ['feature/one', 'feature/two'] })],
+    });
     ctx.refs = refsFixture({
       shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
       changedFiles: { [HEAD]: [REAL_FILE] },

@@ -367,7 +367,7 @@ export const approve = (
   // THE SHAPE IS READ BEFORE ANY PR READING AND ANY WRITE, so a refused shape
   // never merges a plan PR. An approved plan keeps the shape it was approved
   // with, so none of this is asked for one.
-  const shapeRefused = readings.phase === 'approved' ? undefined : shapeRefusal(slug, readings.shape);
+  const shapeRefused = readings.phase === 'approved' ? undefined : shapeRefusal(slug, readings.shape, readings.branches);
   if (shapeRefused !== undefined) return no(shapeRefused.reason, shapeRefused.detail);
   const shape: ArmShape =
     readings.phase === 'approved' || readings.shape.gates === 'unrecognised' ? { gates: 'off' } : readings.shape;
@@ -578,8 +578,14 @@ type ShapeRefusal =
 /**
  * The shape refusal a plan's shape reading calls for, or `undefined`.
  *
+ * The slice letter refusals read only the shape reading's slices whose branch
+ * `branches` names. `planShape` takes any backticked `x/y` bullet as a branch
+ * line, so a file path listed under `## Slices` is no slice; the plan parser
+ * checks each branch against the configured branch prefixes.
+ *
  * @param slug - the plan's slug.
  * @param shape - the shape reading.
+ * @param branches - the plan's branches from the plan parser.
  * @returns `shape-gates-unrecognised` naming the word and the six accepted
  *   words; `shape-juror-ambiguous` naming the newest round's juror files;
  *   `shape-juror-unreadable` naming the file; `shape-h` where the author
@@ -589,7 +595,11 @@ type ShapeRefusal =
  *   {@link shapeSliceRefusal}, naming the plan and the next step; `undefined`
  *   under `off` and for every other reading.
  */
-const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal; detail: string } | undefined => {
+const shapeRefusal = (
+  slug: string,
+  shape: ApproveShape,
+  branches: readonly string[],
+): { reason: ShapeRefusal; detail: string } | undefined => {
   if (shape.gates === 'unrecognised') {
     return {
       reason: 'shape-gates-unrecognised',
@@ -623,7 +633,9 @@ const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal
       detail: `plan '${slug}' reads ${which} — an H plan carries UI, domain and integration complexity at once, and no single agent holds its slice list. Replace it with separate plans, one shape each: run /plot-idea once per part.${amend}`,
     };
   }
-  const slice = shapeSliceRefusal(planLetter(shape.reading), shape.reading.slices);
+  const named = new Set(branches);
+  const slices = shape.reading.slices.filter((s) => named.has(s.branch));
+  const slice = shapeSliceRefusal(planLetter(shape.reading), slices);
   if (slice !== undefined) return { reason: slice.reason, detail: `plan '${slug}': ${slice.detail}` };
   return undefined;
 };
