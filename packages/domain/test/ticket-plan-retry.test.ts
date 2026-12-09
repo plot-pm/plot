@@ -89,6 +89,11 @@ describe('ticketPlanRetry', () => {
     expect(ticketPlanRetry({ caller: 'person', ...readings({ record: young, live: 'unknown' }) })).toMatchObject({ reason: 'run-in-flight' });
   });
 
+  it('refuses a record whose time does not parse as unaskable', () => {
+    const garbled = unsettled({ pid: undefined, pidStartedAt: undefined, at: 'not a time' });
+    expect(ticketPlanRetry({ caller: 'person', ...readings({ record: garbled, live: 'unknown' }) })).toMatchObject({ reason: 'unaskable' });
+  });
+
   it('refuses plan-exists where a plan names the ticket', () => {
     expect(ticketPlanRetry({ caller: 'person', ...readings({ planExists: true }) })).toMatchObject({ reason: 'plan-exists' });
   });

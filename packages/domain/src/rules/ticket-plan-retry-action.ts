@@ -1,8 +1,8 @@
 import type { TicketRecord } from '../entities/ticket-record.js';
-import { ticketPlanRetry, type TicketPlanRetryReadings, type TicketPlanRetryRefusal } from './ticket-plan-retry.js';
+import { ticketPlanRetryFor, type TicketPlanRetryPersonRefusal, type TicketPlanRetryReadings } from './ticket-plan-retry.js';
 
-/** What {@link ticketPlanRetry} answers a person over the board's readings: `retry`, or the refusal it would name. */
-export type TicketPlanRetryAnswerWord = 'retry' | Exclude<TicketPlanRetryRefusal, 'unattended'>;
+/** What {@link ticketPlanRetryFor} answers a person over the board's readings: `retry`, or the refusal it would name. */
+export type TicketPlanRetryAnswerWord = 'retry' | TicketPlanRetryPersonRefusal;
 
 /** What the board knows of one `ticket-plan-missing` Delivery row when it draws Retry. */
 export interface TicketPlanRetryFacts {
@@ -28,7 +28,7 @@ const off = (reason: string): TicketPlanRetryControl => ({ enabled: false, reaso
 /**
  * Whether the Retry control of one `ticket-plan-missing` Delivery row acts. It never hides.
  *
- * Follows `ticketPlanRetry`'s refusals: `unattended`, then `sending` while a
+ * Follows `ticketPlanRetryFor`'s refusals: `unattended`, then `sending` while a
  * request is in flight, then `unread` where the board read no ticket key or no
  * answer, then the answer's refusal (`unaskable`, `no-record`,
  * `run-in-flight`, `plan-exists`).
@@ -59,7 +59,6 @@ export const ticketPlanRetryKey = (ticket: TicketRecord | 'none' | 'unreadable' 
  * @returns `retry`, or the refusal's reason.
  */
 export const ticketPlanRetryAnswerWord = (readings: TicketPlanRetryReadings): TicketPlanRetryAnswerWord => {
-  const answer = ticketPlanRetry({ caller: 'person', ...readings });
-  if (answer.ok) return 'retry';
-  return answer.reason === 'unattended' ? 'unaskable' : answer.reason;
+  const answer = ticketPlanRetryFor(readings);
+  return answer.ok ? 'retry' : answer.reason;
 };

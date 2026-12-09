@@ -1,7 +1,12 @@
 import type { TicketPlanRecord } from '../entities/ticket-plan-record.js';
 import type { TicketPlanRecordStore } from '../ports/ticket-plan-record.js';
 import type { TicketPlanLiveness } from '../rules/ticket-plan-run.js';
-import { ticketPlanRetry, type TicketPlanRetryRefusal } from '../rules/ticket-plan-retry.js';
+import {
+  TICKET_PLAN_RETRY_UNATTENDED,
+  ticketPlanRetryFor,
+  type TicketPlanRetryPersonAnswer,
+  type TicketPlanRetryRefusal,
+} from '../rules/ticket-plan-retry.js';
 import type { Caller } from './decision.js';
 
 /** What a ticket-plan retry answers, as one JSON line. */
@@ -25,13 +30,23 @@ export interface TicketPlanRetryPorts {
   readonly now: () => number;
 }
 
+const markAt = async (
+  ports: TicketPlanRetryPorts,
+  answer: Extract<TicketPlanRetryPersonAnswer, { ok: true }>,
+): Promise<TicketPlanRetryResult> => {
+  const wrote = await ports.records.write(answer.record);
+  return wrote.ok
+    ? { ok: true, key: answer.key, by: answer.by, at: answer.at }
+    : { ok: false, reason: 'unaskable', detail: `the start record of ticket ${answer.key} could not be written. No retry is marked.` };
+};
+
 /**
  * Marks one ticket's start record so fleetd's next ticket-plan pass starts its
  * plan run once more, or refuses.
  *
  * An unattended caller refuses before any read. Otherwise it reads the start
  * record, the process table and the plan search, and asks
- * {@link ticketPlanRetry}. On a pass it writes the record with `retry: {by, at}`
+ * {@link ticketPlanRetryFor}. On a pass it writes the record with `retry: {by, at}`
  * through the record store; a failed write refuses `unaskable`. A refusal
  * writes nothing.
  *
@@ -40,15 +55,11 @@ export interface TicketPlanRetryPorts {
  * @returns the mark, or the refusal naming its reason.
  */
 export const ticketPlanRetryAt = async (ports: TicketPlanRetryPorts, key: string): Promise<TicketPlanRetryResult> => {
-  if (ports.caller !== 'person') {
-    const refused = ticketPlanRetry({ caller: ports.caller });
-    return refused.ok ? { ok: false, reason: 'unattended', detail: '' } : refused;
-  }
+  if (ports.caller !== 'person') return TICKET_PLAN_RETRY_UNATTENDED;
   const read = await ports.records.read(key);
   const record = read.ok ? read.value : null;
   const decoded = record !== null && record !== 'none' && record !== 'unreadable' ? record : null;
-  const answer = ticketPlanRetry({
-    caller: 'person',
+  const answer = ticketPlanRetryFor({
     key,
     who: ports.who,
     record,
@@ -56,8 +67,5 @@ export const ticketPlanRetryAt = async (ports: TicketPlanRetryPorts, key: string
     now: ports.now(),
     planExists: decoded === null ? null : await ports.planExists(key),
   });
-  if (!answer.ok) return answer;
-  const wrote = await ports.records.write(answer.record);
-  if (!wrote.ok) return { ok: false, reason: 'unaskable', detail: `the start record of ticket ${key} could not be written. No retry is marked.` };
-  return { ok: true, key, by: answer.by, at: answer.at };
+  return answer.ok ? markAt(ports, answer) : answer;
 };

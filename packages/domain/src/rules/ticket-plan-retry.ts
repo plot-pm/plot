@@ -26,33 +26,44 @@ export type TicketPlanRetryInput =
   | { readonly caller: Exclude<Caller, 'person'> }
   | ({ readonly caller: 'person' } & TicketPlanRetryReadings);
 
+/** Why a person's retry refused: every refusal but `unattended`. */
+export type TicketPlanRetryPersonRefusal = Exclude<TicketPlanRetryRefusal, 'unattended'>;
+
+/** What a person's retry answers: the record to write, or the refusal naming its reason. */
+export type TicketPlanRetryPersonAnswer =
+  | { readonly ok: true; readonly key: string; readonly by: string; readonly at: string; readonly record: TicketPlanRecord }
+  | { readonly ok: false; readonly reason: TicketPlanRetryPersonRefusal; readonly detail: string };
+
 /** What a retry answers: the record to write, or the refusal naming its reason. */
 export type TicketPlanRetryAnswer =
-  | { readonly ok: true; readonly key: string; readonly by: string; readonly at: string; readonly record: TicketPlanRecord }
-  | { readonly ok: false; readonly reason: TicketPlanRetryRefusal; readonly detail: string };
+  | TicketPlanRetryPersonAnswer
+  | { readonly ok: false; readonly reason: 'unattended'; readonly detail: string };
 
-const no = (reason: TicketPlanRetryRefusal, detail: string): TicketPlanRetryAnswer => ({ ok: false, reason, detail });
+/** The refusal of every caller other than a person. */
+export const TICKET_PLAN_RETRY_UNATTENDED = {
+  ok: false,
+  reason: 'unattended',
+  detail: 'an unattended caller does not retry a ticket plan. A retry is a person\'s act, and this caller is no person.',
+} as const;
+
+const no = (reason: TicketPlanRetryPersonRefusal, detail: string): TicketPlanRetryPersonAnswer => ({ ok: false, reason, detail });
 
 /**
  * Decides a person's request to start one ticket's plan run again.
  *
- * Refuses, in this order: `unattended` for any caller other than a person;
- * `unaskable` where the record read failed or the record does not read;
- * `no-record` where no record exists; `unaskable` where `ticketPlanRun` holds
- * the record; `run-in-flight` where `ticketPlanRun` reads the run in flight;
- * `unaskable` where the plan search is unread; `plan-exists` where a plan names
- * the ticket. Otherwise it answers the record with `retry: {by, at}` added and
- * every other field kept, so a settled record stays settled and
- * `ticketPlanRun` reads it `retry-allowed`.
+ * Refuses, in this order: `unaskable` where the record read failed or the
+ * record does not read; `no-record` where no record exists; `unaskable` where
+ * `ticketPlanRun` holds the record; `run-in-flight` where `ticketPlanRun` reads
+ * the run in flight; `unaskable` where the plan search is unread; `plan-exists`
+ * where a plan names the ticket. Otherwise it answers the record with
+ * `retry: {by, at}` added and every other field kept, so a settled record stays
+ * settled and `ticketPlanRun` reads it `retry-allowed`.
  *
- * @param input - the caller, and for a person the readings.
+ * @param readings - the person's readings.
  * @returns the record to write, or the refusal.
  */
-export const ticketPlanRetry = (input: TicketPlanRetryInput): TicketPlanRetryAnswer => {
-  if (input.caller !== 'person') {
-    return no('unattended', 'an unattended caller does not retry a ticket plan. A retry is a person\'s act, and this caller is no person.');
-  }
-  const { key, who, record, live, now, planExists } = input;
+export const ticketPlanRetryFor = (readings: TicketPlanRetryReadings): TicketPlanRetryPersonAnswer => {
+  const { key, who, record, live, now, planExists } = readings;
   if (record === null) return no('unaskable', `the start record of ticket ${key} could not be read. Nothing was written.`);
   if (record === 'unreadable') {
     return no('unaskable', `the start record of ticket ${key} does not read; a second run could write a second plan. Nothing was written.`);
@@ -66,3 +77,15 @@ export const ticketPlanRetry = (input: TicketPlanRetryInput): TicketPlanRetryAns
   const at = new Date(now).toISOString();
   return { ok: true, key, by: who, at, record: { ...record, retry: { by: who, at } } };
 };
+
+/**
+ * Decides a request to start one ticket's plan run again.
+ *
+ * Refuses `unattended` for any caller other than a person, and otherwise
+ * answers what {@link ticketPlanRetryFor} answers over the person's readings.
+ *
+ * @param input - the caller, and for a person the readings.
+ * @returns the record to write, or the refusal.
+ */
+export const ticketPlanRetry = (input: TicketPlanRetryInput): TicketPlanRetryAnswer =>
+  input.caller === 'person' ? ticketPlanRetryFor(input) : TICKET_PLAN_RETRY_UNATTENDED;
