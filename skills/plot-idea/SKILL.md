@@ -52,6 +52,7 @@ Add a `## Plot Config` section to the adopting project's `CLAUDE.md`:
 | 3. Pre-flight Checks | Small (hard gate), Mid (soft warning + deliverable search) | Slug collision is mechanical, and reads the plan directory rather than the index so a missing symlink cannot bypass the gate; title similarity needs mid-tier. The deliverable search is a script call at Small, but naming the artifact and judging whether a candidate is the same thing is Mid |
 | 4. Answer the Ceremony Questions | Mid | Weight assessment + recommendation; smaller models ask instead of recommending |
 | 4. Shape proposal | Mid | A Mid model proposes the letter, the layer and who resolves it from the slices and the code they touch, and writes its own line unattended. A Small model asks the author, and unattended writes no `Shape:` line |
+| 4. O expert and examples | Mid | A Mid model drafts the examples from the plan's sources and asks for the expert's name. A Small model asks the author for both, and unattended writes neither |
 | 4. Kept-list draft | Frontier | Naming which callers a change reaches is judgement. A Small model asks the author, and unattended writes `Not derived: <reason>` |
 | 5. Ask the Design Question | Mid | A Mid model recommends an answer from the plan's weight; a Small model asks. The unattended default is mechanical |
 | 6-9. Create the Plan through Board Status | Small | Git/host commands, template resolution, file ops; the plan file is staged before the best-effort index link. The `duplicate-builds` report is a script call whose output is read, not judged |
@@ -267,7 +268,9 @@ Ask: **"What shape is this plan?"** The answer has three parts:
 
 Recommend an answer from the slices and the code they touch, and state the signal behind it. Step 6 writes the answer on the plan's existing `- **Shape:**` Status line, for example `- **Shape:** A — data model and its technology; a technology expert`. The letter comes first and alone as a word, with a space after it: `planShape` reads the first whitespace-separated word as the letter, so `A—data model` reads `UNKNOWN`. Where the author gives no letter, write no `Shape:` line; an absent line reads as no shape, not as "no shape needed".
 
-Nothing acts on the letter today. No step refuses a plan for a missing or unusual shape.
+No step here refuses a plan for a missing or unusual shape. `/plot-approve` reads the letter under the `Shape gates` config key.
+
+**An O plan names its domain expert and its examples.** Where the letter is `O`, or a slice line carries `<!-- shape: O -->`, ask: **"Who is the domain expert, and which examples show the domain's rules?"** Step 6 writes the expert as a `- **Domain expert:** <name>` line in `## Status`, and the examples as a `### Domain examples` section under `## Design` that holds at least one Gherkin `Scenario:` line or one example table row. Under `Shape gates: all`, `/plot-approve` refuses an O plan without either: `shape-o-expert-unnamed` and `shape-o-examples-absent`. Unattended, write the section only from examples the plan's sources state, and write no `Domain expert:` line where no source names the person; log the reason with `PLOT-UNASKED:`.
 
 > **Unattended (`PLOT_UNATTENDED=1`):** do not stop, and do not wait for a prompt line. The agent that writes the plan is its author, so its proposal is the answer. It writes its own three-part `Shape:` line from its reading of the plan and the code. Where no letter fits, it writes no Shape line and logs the reason:
 > `PLOT-UNASKED: What shape is this plan? — default — proceeded; no Shape line, <reason>`
@@ -347,6 +350,8 @@ optional, and an empty one is not a claim.
 **Write the shape and the kept list from the step-4 answers.** Fill the template's `- **Shape:**` line with the three-part answer, letter first, for example `- **Shape:** A — data model and its technology; a technology expert`. Where the answer gave no letter, and for a light plan, remove the line's comment and write no value, so the line reads as no shape. Fill `### Kept behaviour` under `## Design` with one list item per behaviour, each naming the behaviour and where it lives:
 
     - The unattended Type default — `skills/plot-idea/SKILL.md`, step 6
+
+For an O plan, write the `- **Domain expert:**` line after the `Shape:` line, and add `### Domain examples` under `## Design`, after `### Kept behaviour`, with the examples as Gherkin scenarios or an example table.
 
 Or write the one line the answer gave: `None: <reason>` where the plan touches no existing behaviour, `Not derived: <reason>` where the author could not derive the list. Where the template has no `### Kept behaviour` subsection, add it under `## Design`, after `### Approach`.
 
