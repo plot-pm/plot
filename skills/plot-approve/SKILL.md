@@ -297,6 +297,15 @@ PR that is draft, closed, or absent, and a plan that two open PRs both
 change (naming the differing copy).
 Do not work around a refusal.
 
+**Under `Shape gates` (`on`, `disagree` or `all`) the script also refuses a plan by its shape**, before it reads any PR and before the review channel, so `--who` lifts none of these. It refuses `shape-gates-unrecognised`, `shape-juror-ambiguous`, `shape-juror-unreadable` and `shape-h` first. Then it reads the plan's letter (the author's, or the juror's where the author names none) and the `<!-- shape: X -->` slice letters on the branch lines, and refuses the first of:
+
+- `shape-i-slices` — an `I` plan with more than two slices. Merge the slices to two, or change the letter and run the shape round again.
+- `shape-slice-letter-on-i` — an `I` plan with a slice letter. Remove the slice letter, or change the plan's letter.
+- `shape-slice-letter-invalid` — a slice letter that is not `A` or `O`, or equals the plan's letter. Write `A` or `O`, or remove it.
+- `shape-slice-exception-not-first` — a slice letter on any branch line but the first. Move the lettered slice first, or split the plan.
+
+A slice is one branch line, so the count and the first slice follow the branch lines in file order. `Shape gates: off` and an Approved plan read no letter.
+
 **It is idempotent, and re-running it is the repair.** Step 2 merges the
 PR — the one irreversible write — so an interruption after it can leave
 the PR merged while the plan still reads `State: Draft`. Every step

@@ -6,7 +6,7 @@ const letter = (l: 'V' | 'A' | 'H' | 'I' | 'O'): JurorReading => ({ juror: 'lett
 const absent: JurorReading = { juror: 'absent' };
 const ambiguous: JurorReading = { juror: 'ambiguous', round: 1, files: ['shape-r1-a.md', 'shape-r1-b.md'] };
 const unreadable: JurorReading = { juror: 'unreadable', round: 1, file: 'shape-r1-a.md', why: "no 'Shape:' line" };
-const reading = (author: ShapeRead, juror: JurorReading): ShapeReading => ({ author, juror });
+const reading = (author: ShapeRead, juror: JurorReading): ShapeReading => ({ author, juror, slices: [] });
 
 describe('shapeAgreement', () => {
   it.each([

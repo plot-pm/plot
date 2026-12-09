@@ -1122,6 +1122,7 @@ describe('approve — the shape reading', () => {
     reading: {
       author: 'V',
       juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' },
+      slices: [],
     },
     head: '1a2b3c4d5e6f',
   } as const;

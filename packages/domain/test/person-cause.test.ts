@@ -10,6 +10,7 @@ const letters = (author: string, juror: string): ArmShape => ({
   reading: {
     author: author as 'V',
     juror: { juror: 'letter', letter: juror as 'V', round: 1, file: 'shape-r1-shape-and-slices.md' },
+    slices: [],
   },
   head: '1a2b3c4d5e6f7a8b',
 });
@@ -56,6 +57,7 @@ describe('shapeLetters', () => {
   const reading: ShapeReading = {
     author: 'V',
     juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' },
+    slices: [],
   };
 
   it('answers nothing with the gates off', () => {
@@ -63,7 +65,7 @@ describe('shapeLetters', () => {
   });
 
   it('answers nothing for an absent juror under disagree', () => {
-    expect(shapeLetters({ gates: 'disagree', reading: { author: 'V', juror: { juror: 'absent' } } })).toBe('');
+    expect(shapeLetters({ gates: 'disagree', reading: { author: 'V', juror: { juror: 'absent' }, slices: [] } })).toBe('');
   });
 
   it('answers nothing for agreeing letters', () => {

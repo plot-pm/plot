@@ -1,5 +1,6 @@
 import { type Outcome, type Write, decide, refuse } from './decision.js';
 import { approvalArm, type ArmShape } from '../rules/approval-arm.js';
+import { planLetter, shapeSliceRefusal, type ShapeSliceRefusal } from '../rules/shape-slice-refusal.js';
 import { personCause, personCauseDetail } from '../rules/person-cause.js';
 import { HOLD_FILE } from '../rules/hold-clear.js';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.js';
@@ -32,6 +33,10 @@ export type ApproveRefusal =
   | 'shape-juror-ambiguous'
   | 'shape-juror-unreadable'
   | 'shape-h'
+  | 'shape-i-slices'
+  | 'shape-slice-letter-on-i'
+  | 'shape-slice-letter-invalid'
+  | 'shape-slice-exception-not-first'
   | 'spike-none'
   | 'spike-not-first'
   | 'spike-approved'
@@ -266,9 +271,9 @@ export interface ApproveDetail {
  *
  * A `draft` or `design` plan whose author letter and juror letter disagree
  * under `Shape gates: disagree` or `all` takes the `person` arm too, and an
- * empty `input.who` refuses `review-human` naming both letters. The three
- * shape refusals are asked after `slice-unnamed` and before the review
- * channel, and none is asked under `Shape gates: off` or for an `approved`
+ * empty `input.who` refuses `review-human` naming both letters. The shape
+ * refusals, the four slice letter refusals last, are asked after
+ * `slice-unnamed` and before the review channel, and none is asked under `Shape gates: off` or for an `approved`
  * plan.
  *
  * `Review: in-session` decides its approval with no PR at all — such a plan carries none, so
@@ -285,7 +290,9 @@ export interface ApproveDetail {
  *   fired: `plan-not-found`, `plan-unparseable`, `state-terminal`,
  *   `state-unreadable`, `state-wrong`, `slice-unnamed`,
  *   `shape-gates-unrecognised`, `shape-juror-ambiguous`,
- *   `shape-juror-unreadable`, `shape-h`, `review-human`, `reviewer-undeclared`,
+ *   `shape-juror-unreadable`, `shape-h`, `shape-i-slices`,
+ *   `shape-slice-letter-on-i`, `shape-slice-letter-invalid`,
+ *   `shape-slice-exception-not-first`, `review-human`, `reviewer-undeclared`,
  *   `review-unrecognised`, `spike-unmerged`,
  *   `slices-unpushed`, `pr-closed`, `pr-merge-unnamed`, `pr-absent`,
  *   `slice-on-plan-branch`, `pr-ambiguous`, `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan` or
@@ -561,7 +568,12 @@ export const approve = (
 };
 
 /** The shape refusals, in the order `approve` asks them. */
-type ShapeRefusal = 'shape-gates-unrecognised' | 'shape-juror-ambiguous' | 'shape-juror-unreadable' | 'shape-h';
+type ShapeRefusal =
+  | 'shape-gates-unrecognised'
+  | 'shape-juror-ambiguous'
+  | 'shape-juror-unreadable'
+  | 'shape-h'
+  | ShapeSliceRefusal;
 
 /**
  * The shape refusal a plan's shape reading calls for, or `undefined`.
@@ -572,8 +584,10 @@ type ShapeRefusal = 'shape-gates-unrecognised' | 'shape-juror-ambiguous' | 'shap
  *   words; `shape-juror-ambiguous` naming the newest round's juror files;
  *   `shape-juror-unreadable` naming the file; `shape-h` where the author
  *   letter or the juror letter reads H, naming which letter reads H and the
- *   split into separate plans; `undefined` under `off` and for every other
- *   reading.
+ *   split into separate plans; `shape-i-slices`, `shape-slice-letter-on-i`,
+ *   `shape-slice-letter-invalid` and `shape-slice-exception-not-first` from
+ *   {@link shapeSliceRefusal}, naming the plan and the next step; `undefined`
+ *   under `off` and for every other reading.
  */
 const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal; detail: string } | undefined => {
   if (shape.gates === 'unrecognised') {
@@ -609,6 +623,8 @@ const shapeRefusal = (slug: string, shape: ApproveShape): { reason: ShapeRefusal
       detail: `plan '${slug}' reads ${which} — an H plan carries UI, domain and integration complexity at once, and no single agent holds its slice list. Replace it with separate plans, one shape each: run /plot-idea once per part.${amend}`,
     };
   }
+  const slice = shapeSliceRefusal(planLetter(shape.reading), shape.reading.slices);
+  if (slice !== undefined) return { reason: slice.reason, detail: `plan '${slug}': ${slice.detail}` };
   return undefined;
 };
 

@@ -12,6 +12,7 @@ const reading = (author: string | undefined, juror: string | undefined): ShapeRe
     juror === undefined
       ? { juror: 'absent' }
       : { juror: 'letter', letter: juror as 'V', round: 1, file: 'shape-r1-shape-and-slices.md' },
+  slices: [],
 });
 
 /** The shape value a caller passes under the given level. */
