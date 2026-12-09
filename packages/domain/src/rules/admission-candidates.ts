@@ -117,7 +117,6 @@ export const admissionCandidates = (r: AdmissionReadings): AdmissionAnswer => {
     const found = r.plans.find((p) => planSlugOf(p.file) === slug);
     return found === undefined ? [] : [{ slug, planText: found.text }];
   });
-  const prefixes = r.prefixes !== undefined && r.prefixes.length > 0 ? r.prefixes : undefined;
   const seen = new Set<string>();
 
   for (const { pr, record } of [...r.tickets].sort((a, b) => a.pr - b.pr)) {
@@ -131,7 +130,7 @@ export const admissionCandidates = (r: AdmissionReadings): AdmissionAnswer => {
     );
     if (matched.length === 0) continue;
     const branch = ticketSliceOf(record.id, r.sprints);
-    const item = branch === null ? null : planNamingBranch(branch, items, prefixes);
+    const item = branch === null ? null : planNamingBranch(branch, items, r.prefixes);
     const found = item === null ? ({ outcome: 'none' } as const) : activeSprintOf(item.slug, r.sprints);
     for (const p of matched) {
       seen.add(p.slug);
@@ -143,9 +142,8 @@ export const admissionCandidates = (r: AdmissionReadings): AdmissionAnswer => {
         holds.push({ reason: 'sprint-ambiguous', pr, slug: p.slug, detail: `the plan behind PR #${pr} is on a live line of ${found.files.length} Active sprints: ${found.files.join(', ')}` });
         continue;
       }
-      const sprintText = r.sprints.find((s) => s.file === found.file)?.content ?? '';
-      if (findMemberLine(sprintText, p.slug) !== null) continue;
-      candidates.push({ slug: p.slug, plan: p.plan, pr, head: record.heads[record.heads.length - 1] ?? '', sprint: slugOf('sprint', found.file) });
+      if (r.sprints.some((s) => s.file === found.file && findMemberLine(s.content, p.slug) !== null)) continue;
+      candidates.push({ slug: p.slug, plan: p.plan, pr, head: record.heads.at(-1)!, sprint: slugOf('sprint', found.file) });
     }
   }
   return { candidates, holds };

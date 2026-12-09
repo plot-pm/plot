@@ -124,4 +124,24 @@ describe('admissionCandidates', () => {
     const second: AdmissionTicket = { pr: 30, record: { ...(ticket().record as object), pr: 30 } as AdmissionTicket['record'] };
     expect(admissionCandidates(readings({ tickets: [second, ticket()] })).candidates.map((c) => c.pr)).toEqual([12]);
   });
+
+  it('a record with no routes gives no candidate', () => {
+    const record = { v: 1, pr: 12, ticket: 'opened', id: '#12', heads: ['aaa'] } as AdmissionTicket['record'];
+    expect(admissionCandidates(readings({ tickets: [{ pr: 12, record }] }))).toEqual({ candidates: [], holds: [] });
+  });
+
+  it('a sprint line naming a plan with no file does not hide the plan behind the PR', () => {
+    const sprints = [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Active', { should: ['- [ ] [gone-plan] A plan with no file'] }) }];
+    expect(admissionCandidates(readings({ sprints })).candidates.map((c) => c.slug)).toEqual(['fix-finding']);
+  });
+
+  it('a declared branch prefix finds the slice behind the PR', () => {
+    const plans = [
+      { file: 'docs/plans/2026-12-01-item-plan.md', text: plan('Approved', '#5', '### Only\n\n- `work/item-slice` — the slice.\n') },
+      readings().plans[1]!,
+    ];
+    const sprints = [{ file: 'docs/sprints/2026-W50-s.md', content: sprint('Active').replace('feature/item-slice', 'work/item-slice') }];
+    expect(admissionCandidates(readings({ plans, sprints, prefixes: ['work'] })).candidates.map((c) => c.slug)).toEqual(['fix-finding']);
+    expect(admissionCandidates(readings({ plans, sprints })).holds.map((h) => h.reason)).toEqual(['no-sprint']);
+  });
 });
