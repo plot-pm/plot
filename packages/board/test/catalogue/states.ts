@@ -1010,6 +1010,29 @@ const everyDeliverySection = (): Scenario => {
 };
 
 /**
+ * A PLAN WITH TWENTY SLICES: `every-delivery-section` with a third sprint plan, `bed-long`, whose 20 slices are 6 merged and
+ * 14 not started. Above 12 counted slices its Slices cell draws one proportional fill per state, inside its column.
+ */
+const aPlanWithTwentySlices = (): Scenario => {
+  const base = everyDeliverySection();
+  const LONG = 'bed-long';
+  const sprints = base.fleet.sprints!.map((sp) => ({
+    ...sp,
+    counts: { ...sp.counts, total: sp.counts.total + 1 },
+    members: [...sp.members, { slug: LONG, text: '', tier: 'must' as const, checked: false, known: true }],
+  }));
+  const long = Array.from({ length: 20 }, (_, i) => (i < 6
+    ? slice({ plan: LONG, name: `Row ${i + 1}`, branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 20, merge: 'merged' })
+    : slice({ plan: LONG, name: `Row ${i + 1}`, branches: [`feature/long-row-${i + 1}`], verdict: 'eligible', section: 'not-started', complete: false, planSliceCount: 20 })));
+  // A not-started slice is read from its row; without one it reads `unread` and falls outside the count.
+  const rows = Array.from({ length: 14 }, (_, i) => row({
+    branch: `feature/long-row-${i + 7}`, plan: LONG, planFile: `2026-11-01-${LONG}.md`, wave: `Row ${i + 7}`, state: 'open', group: 'not-started',
+    branchUrl: `${GH}feature/long-row-${i + 7}`, ageMinutes: 60,
+  }));
+  return { ...base, fleet: { ...base.fleet, sprints, rows: [...base.fleet.rows, ...rows], slices: [...base.fleet.slices, ...long] } };
+};
+
+/**
  * A SPRINT THAT DELIVERS AND FINDS: one Active sprint whose plan `bed-c` names ticket #51, opened PR #160 and holds a
  * refuted claim on #53. The tracker holds #51, the review finding #52 on PR #160 and #53, so the Tickets section's
  * Delivered by the sprint group shows #51 and Found during the sprint shows #52 and #53. No ticket waits for a plan.
@@ -1235,6 +1258,7 @@ export const SCENARIOS = {
   'a-whole-small-estate': aWholeSmallEstate,
   'an-empty-estate': anEmptyEstate,
   'every-delivery-section': everyDeliverySection,
+  'a-plan-with-twenty-slices': aPlanWithTwentySlices,
   'a-sprint-that-delivers-and-finds': aSprintThatDeliversAndFinds,
   'the-board-at-phone-width': theBoardAtPhoneWidth,
 } satisfies Record<string, () => Scenario>;
