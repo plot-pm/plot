@@ -1,4 +1,7 @@
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
+import type { RouteDecisionFileReading } from '../entities/route-decision.js';
 import type { TicketRecord, TicketRoute } from '../entities/ticket-record.js';
+import { fixerAttemptsExhausted } from './fixer-attempts.js';
 import type { ReviewCounts } from './review-verdict.js';
 
 /** The commit-status context the review writes its verdict under. */
@@ -34,24 +37,67 @@ export const ticketReading = (record: TicketRecord | 'none' | 'unreadable', head
 };
 
 /**
+ * Why a HIGH on one head may be accepted once a ticket covers the head.
+ *
+ * `budgetSpent` is true where the PR's HIGH fixer attempts are spent.
+ * `personAccepted` is true where a person's `accept` decision names the head.
+ */
+export interface AcceptedReading {
+  readonly budgetSpent: boolean;
+  readonly personAccepted: boolean;
+}
+
+/**
+ * Builds the accepted reading of one head.
+ *
+ * @param attempts - the decoded attempts record, or `'none'`/`'unreadable'`;
+ *   both read as no attempt spent.
+ * @param head - the head SHA.
+ * @param decision - the route decision file's reading, or `'unaskable'` where
+ *   the read failed; an unreadable record and a failed read accept nothing.
+ * @returns the reading.
+ */
+export const acceptedReading = (
+  attempts: FixerAttemptsRecord | 'none' | 'unreadable',
+  head: string,
+  decision: RouteDecisionFileReading | 'unaskable',
+): AcceptedReading => ({
+  budgetSpent: fixerAttemptsExhausted(attempts, 'high'),
+  personAccepted:
+    decision !== 'unaskable' &&
+    decision.kind === 'record' &&
+    head !== '' &&
+    decision.record.head === head &&
+    decision.record.decision === 'accept',
+});
+
+/**
+ * Whether an accepted reading accepts the head.
+ *
+ * @param reading - the head's accepted reading.
+ * @returns true where any term of the reading holds.
+ */
+export const isAccepted = (reading: AcceptedReading): boolean => reading.budgetSpent || reading.personAccepted;
+
+/**
  * The `plot/review` state a review's counts earn once a ticket may carry a HIGH.
  *
  * A HIGH is accepted only when the ticket is confirmed AND covers this head
- * AND the PR's fixer budget is spent; either alone is not enough.
+ * AND the accepted reading holds; either alone is not enough.
  *
  * @param counts - the verdict's severity counts.
  * @param ticket - the ticket record read for this head.
- * @param exhausted - whether the PR's fixer attempts are spent.
+ * @param accepted - the head's accepted reading, from {@link acceptedReading}.
  * @returns the state and a description within the host's 140-character cap.
  */
 export const reviewStatus = (
   counts: ReviewCounts,
   ticket: TicketReading,
-  exhausted: boolean,
+  accepted: AcceptedReading,
 ): { state: 'success' | 'failure'; description: string } => {
   if (counts.high === 0) return { state: 'success', description: 'no HIGH findings' };
   const base = `${counts.high} HIGH finding${counts.high === 1 ? '' : 's'}`;
-  if (exhausted && ticket.read === 'record' && ticket.ticket === 'opened' && ticket.coversHead) {
+  if (isAccepted(accepted) && ticket.read === 'record' && ticket.ticket === 'opened' && ticket.coversHead) {
     return { state: 'success', description: `${base}; ticketed ${ticket.id}`.slice(0, DESCRIPTION_CAP) };
   }
   return { state: 'failure', description: base };
