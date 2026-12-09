@@ -78,3 +78,46 @@ describe('shapeLetters', () => {
     expect(shapeLetters({ gates: 'all', reading, ...(head === undefined ? {} : { head }) })).toBe('author V, juror O in the checkout');
   });
 });
+
+describe('personCause — shape-juror-absent', () => {
+  /** A fleetd-written plan under `disagree` with the author letter V and the given juror letter. */
+  const fleetd = (juror: string | undefined, ticket?: string): ArmShape => ({
+    gates: 'disagree',
+    reading: {
+      author: 'V',
+      juror: juror === undefined ? { juror: 'absent' } : { juror: 'letter', letter: juror as 'V', round: 1, file: 'shape-r1-shape-and-slices.md' },
+    },
+    head: '1a2b3c4d5e6f7a8b',
+    fleetdWrote: 'yes',
+    ...(ticket === undefined ? {} : { ticket }),
+  });
+
+  it('answers shape-juror-absent for a fleetd-written Design plan with no juror letter, not design', () => {
+    expect(personCause({ phase: 'design', review: 'pr' }, fleetd(undefined))).toBe('shape-juror-absent');
+  });
+
+  it('answers shape-juror-absent before in-session', () => {
+    expect(personCause({ phase: 'draft', review: 'in-session' }, fleetd(undefined))).toBe('shape-juror-absent');
+  });
+
+  it('answers shape-disagree for a disputed fleetd-written plan', () => {
+    expect(personCause({ phase: 'design', review: 'pr' }, fleetd('O'))).toBe('shape-disagree');
+  });
+
+  it('words the ticket and the short head', () => {
+    expect(personCauseDetail('x', 'shape-juror-absent', fleetd(undefined, '12'))).toBe(
+      "plan 'x' was written by fleetd for #12 and has no juror letter on 1a2b3c4 — a person approves it, or the shape round runs first. Name the reviewer with --who.",
+    );
+  });
+
+  it('words a tracker key without a #', () => {
+    expect(personCauseDetail('x', 'shape-juror-absent', fleetd(undefined, 'PROJ-123'))).toContain('for PROJ-123 and');
+  });
+
+  it('names no ticket where the shape carries none', () => {
+    expect(personCauseDetail('x', 'shape-juror-absent', fleetd(undefined))).toBe(
+      "plan 'x' was written by fleetd and has no juror letter on 1a2b3c4 — a person approves it, or the shape round runs first. Name the reviewer with --who.",
+    );
+  });
+});
+
