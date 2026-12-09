@@ -1024,7 +1024,12 @@ const aPlanWithTwentySlices = (): Scenario => {
   const long = Array.from({ length: 20 }, (_, i) => (i < 6
     ? slice({ plan: LONG, name: `Row ${i + 1}`, branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 20, merge: 'merged' })
     : slice({ plan: LONG, name: `Row ${i + 1}`, branches: [`feature/long-row-${i + 1}`], verdict: 'eligible', section: 'not-started', complete: false, planSliceCount: 20 })));
-  return { ...base, fleet: { ...base.fleet, sprints, slices: [...base.fleet.slices, ...long] } };
+  // A not-started slice is read from its row; without one it reads `unread` and falls outside the count.
+  const rows = Array.from({ length: 14 }, (_, i) => row({
+    branch: `feature/long-row-${i + 7}`, plan: LONG, planFile: `2026-11-01-${LONG}.md`, wave: `Row ${i + 7}`, state: 'open', group: 'not-started',
+    branchUrl: `${GH}feature/long-row-${i + 7}`, ageMinutes: 60,
+  }));
+  return { ...base, fleet: { ...base.fleet, sprints, rows: [...base.fleet.rows, ...rows], slices: [...base.fleet.slices, ...long] } };
 };
 
 /**

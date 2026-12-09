@@ -131,29 +131,39 @@ export const PhaseChip = ({ plan }: { plan: Pick<PlanRowView, 'phase' | 'accent'
 );
 
 /**
- * The Slices cell: one block per slice in the five-state colours, each state's count as words beside it.
+ * The Slices cell: the bar in the form `plan.stripForm` names, and under it the caption and the `not read` count.
  *
- * Each `data-strip-segment` holds its blocks and its words (`2 delivered`); the words are visually hidden, so the
- * strip's accessible name and every test reading the segment get the same wording.
+ * In `segments` form, used up to `STRIP_SEGMENT_MAX` (12) counted slices, the bar draws one block per slice that shrinks with the
+ * column down to 4 px. In `proportional` form, above that, it draws one fill per state whose width follows the state's count.
+ * Each `data-strip-segment` holds its words (`2 delivered`), visually hidden, so the strip's accessible name and every test
+ * reading the segment get the same wording in both forms.
  */
-export const PlanStrip = ({ plan }: { plan: Pick<PlanRowView, 'strip' | 'stripText' | 'unread'> }) => {
+export const PlanStrip = ({ plan }: { plan: Pick<PlanRowView, 'strip' | 'stripForm' | 'stripText' | 'unread'> }) => {
   const words = plan.strip.map((seg) => `${seg.count} ${seg.state}`).join(', ');
   return (
-    <span data-plan-strip className="flex min-w-0 items-center gap-x-2 gap-y-1 sm:flex-wrap">
+    <span data-plan-strip className="flex min-w-0 flex-col gap-y-1">
       {plan.strip.length > 0 && (
-        <span className="delivery-strip shrink-0" title={words}>
-          {plan.strip.map((seg) => (
-            <span key={seg.state} data-strip-segment={seg.state} className="contents">
-              {Array.from({ length: seg.count }, (_, i) => (
-                <span key={i} aria-hidden="true" className={`delivery-strip-block ${SEGMENT_CLASS[seg.state]}`} />
-              ))}
-              <span className="sr-only">{seg.count} {seg.state}</span>
-            </span>
-          ))}
+        <span className="delivery-strip" data-strip-form={plan.stripForm} title={words}>
+          {plan.strip.map((seg) => (plan.stripForm === 'proportional'
+            ? (
+              <span key={seg.state} data-strip-segment={seg.state} className={`delivery-strip-fill ${SEGMENT_CLASS[seg.state]}`} style={{ flexGrow: seg.count }}>
+                <span className="sr-only">{seg.count} {seg.state}</span>
+              </span>
+            )
+            : (
+              <span key={seg.state} data-strip-segment={seg.state} className="contents">
+                {Array.from({ length: seg.count }, (_, i) => (
+                  <span key={i} aria-hidden="true" className={`delivery-strip-block ${SEGMENT_CLASS[seg.state]}`} />
+                ))}
+                <span className="sr-only">{seg.count} {seg.state}</span>
+              </span>
+            )))}
         </span>
       )}
-      <span data-strip-text className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.stripText}</span>
-      {plan.unread > 0 && <span data-strip-unread className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.unread} not read</span>}
+      <span className="flex min-w-0 items-baseline gap-x-2">
+        <span data-strip-text className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.stripText}</span>
+        {plan.unread > 0 && <span data-strip-unread className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.unread} not read</span>}
+      </span>
     </span>
   );
 };

@@ -96,6 +96,7 @@ describe('the Release section matches its mockups (real browser renders the ship
         try {
           const cell = page.locator(`${RELEASE} [data-plan-row="bed-long"] [data-plan-strip]`).first();
           await cell.waitFor({ timeout: 10_000 });
+          expect(await cell.locator('[data-strip-text]').textContent()).toBe('6 / 20 delivered');
           const box = await cell.evaluate((strip) => {
             const right = strip.getBoundingClientRect().right;
             const past = [...strip.querySelectorAll('*')]
