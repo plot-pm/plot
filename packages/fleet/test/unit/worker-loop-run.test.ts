@@ -691,7 +691,7 @@ describe('runWorkerLoop — a prompt', () => {
       PLOT_SCRIPT_DIR: '/opt/plot/skills/plot/scripts',
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
       PLOT_BACKGROUND_DENY: 'Monitor,ScheduleWakeup,CronCreate,TaskStop,ListAgents',
-      PLOT_SPAWN_CONTRACT: '5',
+      PLOT_SPAWN_CONTRACT: '6',
       PLOT_AGENT_SETTINGS: '/repo/.plot/agent-settings.json',
     });
   });

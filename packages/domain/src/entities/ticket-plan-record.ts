@@ -32,11 +32,11 @@ export const TicketPlanRecordSchema = z
     pid: z.number().int().positive().optional(),
     /** Epoch milliseconds the process started, as the process table reports it. */
     pidStartedAt: z.number().optional(),
-    // plot-state: lifecycle — settled once by fleetd's ticket-plan pass and
-    // never cleared by it.
+    // plot-state: reading — the start that did not happen or never got a pid,
+    // recorded once by fleetd's ticket-plan pass; ticketPlanRun re-reads it.
     start: z.enum(['failed', 'lost']).optional(),
-    // plot-state: lifecycle — settled once by fleetd's ticket-plan pass and
-    // never cleared by it.
+    // plot-state: reading — what the plan search found when the run ended,
+    // recorded once by fleetd's ticket-plan pass; ticketPlanRun re-reads it.
     ended: z.enum(['plan-written', 'no-plan']).optional(),
     retry: z.object({ by: z.string().min(1), at: z.string().min(1) }).strict().optional(),
   })
