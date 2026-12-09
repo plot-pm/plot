@@ -6,6 +6,7 @@ import { type ConversationHolds, type NotOpenHolds, runAutoMergePass } from './a
 import { runAutoFixerPass } from './auto-fixer.js';
 import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.js';
 import { runAutoTicketPass } from './auto-ticket.js';
+import { runRouteLinesPass } from './route-lines.js';
 import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
 import { runAutoDeliverPass, type RestrictionMemo } from './auto-deliver.js';
 import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
@@ -125,6 +126,10 @@ export const fleetAutoWrites = (
       if (!stopped()) await runAutoReviewPass(opts, reviewLogged, undefined, undefined, undefined, reviewLockSeen);
       // A TICKET STARTS NO AGENT: it is a tracker write and a status, so a stop does not skip it.
       await runAutoTicketPass(opts, ticketLogged);
+      // A ROUTE LINE IS A RUN-LOG WRITE: a stop does not skip it.
+      await runRouteLinesPass(opts).catch((e: unknown) =>
+        warn(`plot-fleetd: route-line pass failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
       // THE plot/main STATUS STARTS NO AGENT either: a stop does not skip it.
       await runAutoMainStatusPass(opts, mainStatus).catch((e: unknown) =>
         warn(`plot-fleetd: plot/main status pass failed: ${e instanceof Error ? e.message : String(e)}`),

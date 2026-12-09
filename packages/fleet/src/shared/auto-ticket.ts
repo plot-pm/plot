@@ -32,7 +32,7 @@ import {
   trackerForIssues,
 } from '@plot-pm/domain/adapters';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
-import { reviewVerdictPath, readFixerPass } from './auto-fixer.js';
+import { readHeadRoute, readRouteDecision, reviewVerdictPath, readFixerPass, type HeadRouteReading } from './auto-fixer.js';
 import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
@@ -88,7 +88,7 @@ export type TicketActOutcome = { done: true } | { done: false; why: string };
 export interface TicketTickResult {
   readonly pr: number;
   readonly step: SlicePrStep;
-  /** Set where the step was `ticket` or `write-status` with `ticket-accepted`. */
+  /** Set where the step was `ticket`, `write-status` with `ticket-accepted`, or a `route-next-sprint` hold the tick opened a ticket for. */
   readonly acted?: TicketActOutcome;
 }
 
@@ -96,6 +96,23 @@ const refused = (why: string): TicketActOutcome => ({ done: false, why });
 
 /** The route a ticket records for a head that reaches it after a spent fixer budget. */
 const BUDGET_SPENT_ROUTE: TicketHeadRoute = { route: 'same-sprint', reason: 'the fixer budget is spent' };
+
+/**
+ * The route a ticket records for a head: `next-sprint` with the reason of the
+ * first HIGH the reviewer routed `next-sprint`, where the head's route is
+ * `next-sprint`; the spent-budget route otherwise.
+ *
+ * @param routed - the head's route reading.
+ * @returns the route and its reason.
+ */
+const ticketRouteOf = (routed: HeadRouteReading): TicketHeadRoute => {
+  if (routed.route !== 'next-sprint') return BUDGET_SPENT_ROUTE;
+  const finding = routed.routes?.read === 'routed'
+    ? routed.routes.findings.find((f) => f.severity === 'HIGH' && f.route === 'next-sprint')
+    : undefined;
+  const reason = finding?.reason ?? '';
+  return { route: 'next-sprint', reason: reason === '' ? 'the reviewer routed a HIGH next-sprint' : reason };
+};
 
 /** Counts from the head's verdict file, or the reason none could be read. */
 const countsFor = (
@@ -251,24 +268,29 @@ const readAttempts = async (
   return asked.ok ? asked.value : 'unreadable';
 };
 
-const readDecision = async (
-  store: Pick<RouteDecisionStore, 'read'> | null | undefined,
-  pr: number,
-): Promise<RouteDecisionFileReading | 'unaskable' | undefined> => {
-  if (store === undefined) return undefined;
-  if (store === null) return 'unaskable';
-  const asked = await store.read(pr);
-  return asked.ok ? asked.value : 'unaskable';
-};
+/**
+ * Whether a `route-next-sprint` hold puts its head on a ticket: where no record
+ * exists, or an opened ticket does not cover the head. A `pending` record
+ * opens nothing, as a `ticket` step does not.
+ *
+ * @param ticket - the ticket reading for the head.
+ * @returns whether to open or append.
+ */
+const opensForHold = (ticket: ReturnType<typeof ticketReading>): boolean =>
+  ticket.read === 'record' && (ticket.ticket === 'none' || (ticket.ticket === 'opened' && !ticket.coversHead));
 
 /**
  * One tick of the ticket arm over the open rows.
  *
- * For each row, reads the attempts and ticket records, asks {@link slicePrNext},
- * and acts on the one step it owns: `ticket` puts the head's findings on the
- * PR's ticket, and `write-status` with `ticket-accepted` writes the accepted
- * `success`. Every other step is returned and not acted on. A refusal is
- * logged once per PR, head and reason.
+ * For each row, reads the attempts and ticket records, the route decision and
+ * the current head's route, asks {@link slicePrNext}, and acts on the steps it
+ * owns: `ticket` puts the head's findings on the PR's ticket, a
+ * `route-next-sprint` hold whose head no ticket covers does the same, and
+ * `write-status` with `ticket-accepted` writes the accepted `success`. A head
+ * whose route is `next-sprint` goes on the ticket with the route `next-sprint`
+ * and the reviewer's reason; any other with `same-sprint`. Every other step is
+ * returned and not acted on. A ticket write or a refusal is logged once per
+ * PR, head and outcome.
  *
  * @param rows - the open rows.
  * @param readings - the readings that do not depend on the row.
@@ -293,7 +315,8 @@ export const ticketTick = async (
     const record = recorded.ok ? recorded.value : 'unreadable';
     const head = row.headSha ?? '';
     const ticket = ticketReading(record, head);
-    const decision = await readDecision(decisions, row.number);
+    const decision = await readRouteDecision(decisions, row.number);
+    const routed = readHeadRoute(world.readVerdictFile, opts.repoRoot, row);
     const step = slicePrNext({
       ...readings,
       row,
@@ -301,11 +324,14 @@ export const ticketTick = async (
       fixer: fixerReadingOf(attempts, head),
       ticket,
       ...(editHolds === undefined ? {} : { editHold: await editHolds(row.head) }),
+      headRoute: routed.route,
       ...(decision === undefined ? {} : { routeDecision: routeDecisionReading(decision, head, attempts) }),
     });
     let acted: TicketActOutcome | undefined;
     if (step.step === 'ticket') {
-      acted = await putOnTicket(world, opts, row, step.head, readings.now, BUDGET_SPENT_ROUTE);
+      acted = await putOnTicket(world, opts, row, step.head, readings.now, ticketRouteOf(routed));
+    } else if (step.step === 'hold' && step.reason === 'route-next-sprint' && opensForHold(ticket)) {
+      acted = await putOnTicket(world, opts, row, head, readings.now, ticketRouteOf(routed));
     } else if (step.step === 'write-status' && step.why === 'ticket-accepted') {
       acted = await writeAccepted(world, opts, row, step.head, attempts, decision ?? { kind: 'absent' }, ticket);
     }
@@ -321,7 +347,7 @@ export const ticketTick = async (
         branch: row.head,
         pr: String(row.number),
         head,
-        step: step.step === 'ticket' ? 'ticket-open' : 'ticket-status',
+        step: step.step === 'write-status' ? 'ticket-status' : 'ticket-open',
         outcome: acted.done ? 'moved' : `failed: ${acted.why}`,
         at: new Date(readings.now).toISOString(),
       });
