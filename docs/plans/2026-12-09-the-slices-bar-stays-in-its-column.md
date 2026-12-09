@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-09, jwloka, plan-PR #4082 merged
+- **Started:** 2026-12-09, Jan Wloka, `bug/the-slices-bar-stays-in-its-column`
 
 ## Changelog
 
