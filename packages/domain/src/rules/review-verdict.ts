@@ -47,11 +47,17 @@ export const REVIEW_ARGUMENT_LIMIT = 131_072;
 
 /**
  * The bytes of the review prompt reserved for everything but the diff: the
- * charter's prompt, the fixed request block and the changed-file list. The
- * largest charter prompt file in this repository is 13,563 bytes, the fixed
- * block is under 2,000, and the remaining 17,000 bytes hold about 200 paths.
+ * charter's prompt, the fixed request block, the slice and previous-verdict
+ * lines, and the changed-file list. The largest charter prompt file in this
+ * repository is 13,563 bytes, the fixed block is under 2,400, the `Done when`
+ * text and the previous verdict's finding lines are each cut at
+ * {@link REVIEW_CONTEXT_LIMIT} bytes, and the remaining 12,600 bytes hold
+ * about 200 paths.
  */
-export const REVIEW_PROMPT_RESERVE = 32_768;
+export const REVIEW_PROMPT_RESERVE = 36_864;
+
+/** The most UTF-8 bytes of the plan's `Done when` text, and of the previous verdict's finding lines, that a review request carries. */
+export const REVIEW_CONTEXT_LIMIT = 4_096;
 
 /** The largest diff, in UTF-8 bytes, that a review request carries inline. */
 export const REVIEW_INLINE_DIFF_LIMIT = REVIEW_ARGUMENT_LIMIT - REVIEW_PROMPT_RESERVE;
@@ -86,6 +92,51 @@ export interface ReviewSlice {
   /** The plan's `Done when` text; `''` where the plan has none. */
   doneWhen: string;
 }
+
+const BUILDS_MARK = /<!--\s*builds:\s*([\s\S]*?)\s*-->/;
+const DONE_WHEN_HEADING = /^(#{2,4})\s+Done when\s*:?\s*$/;
+const DONE_WHEN_BOLD = /^\s*(?:[-*]\s+)?\*\*Done when:?\*\*/;
+const HEADING = /^(#{1,6})\s/;
+
+/**
+ * The slice a review request names, read from the text of the plan that
+ * names `branch`.
+ *
+ * `builds` is the `<!-- builds: ... -->` value on the first line that names
+ * `branch` in backticks and carries one. `doneWhen` is the body of the plan's
+ * first `## Done when` heading (levels 2 to 4), up to the next heading of the
+ * same or a higher level; where the plan has no such heading, it is the first
+ * paragraph starting `**Done when**` between the line naming `branch` and the
+ * next heading.
+ *
+ * @param planText - the plan file's text.
+ * @param branch - the PR's head branch, which the plan's slices name.
+ * @returns the slice; `builds` and `doneWhen` are `''` where the plan holds none.
+ */
+export const reviewSliceOf = (planText: string, branch: string): ReviewSlice => {
+  const lines = planText.split(/\r?\n/);
+  const named = (line: string): boolean => line.includes(`\`${branch}\``);
+  const builds = lines.filter(named).map((line) => BUILDS_MARK.exec(line)?.[1]?.trim() ?? '').find((v) => v !== '') ?? '';
+
+  const at = lines.findIndex((line) => DONE_WHEN_HEADING.test(line));
+  if (at !== -1) {
+    const level = DONE_WHEN_HEADING.exec(lines[at]!)![1]!.length;
+    const end = lines.findIndex((line, i) => i > at && (HEADING.exec(line)?.[1]?.length ?? 7) <= level);
+    return { branch, builds, doneWhen: lines.slice(at + 1, end === -1 ? undefined : end).join('\n').trim() };
+  }
+  const from = lines.findIndex(named);
+  let doneWhen = '';
+  if (from !== -1) {
+    for (let i = from; i < lines.length; i += 1) {
+      if (i > from && HEADING.test(lines[i]!)) break;
+      if (!DONE_WHEN_BOLD.test(lines[i]!)) continue;
+      const stop = lines.findIndex((line, j) => j > i && (line.trim() === '' || HEADING.test(line)));
+      doneWhen = lines.slice(i, stop === -1 ? undefined : stop).join('\n').trim();
+      break;
+    }
+  }
+  return { branch, builds, doneWhen };
+};
 
 /**
  * Whether a change holds no work to review.
@@ -168,8 +219,24 @@ const sliceLines = (slice: ReviewSlice | null): string[] => {
     '',
     `Slice branch: ${slice.branch}`,
     ...(builds === '' ? [] : [`Slice builds: ${builds}`]),
-    ...(doneWhen === '' ? [] : ['Plan "Done when":', doneWhen]),
+    ...(doneWhen === '' ? [] : ['Plan "Done when":', ...cutText(doneWhen)]),
   ];
+};
+
+/** `text` whole where it holds at most {@link REVIEW_CONTEXT_LIMIT} bytes, else its first whole lines under the limit and a line naming the cut. */
+const cutText = (text: string): string[] => cutLines(text.split('\n'), '');
+
+/** The leading `lines` whose bytes, each with its newline and `prefix`, stay within {@link REVIEW_CONTEXT_LIMIT}, and a line naming how many were cut. */
+const cutLines = (lines: readonly string[], prefix: string): string[] => {
+  const kept: string[] = [];
+  let bytes = 0;
+  for (const line of lines) {
+    bytes += Buffer.byteLength(`${prefix}${line}\n`, 'utf8');
+    if (bytes > REVIEW_CONTEXT_LIMIT) break;
+    kept.push(`${prefix}${line}`);
+  }
+  const cut = lines.length - kept.length;
+  return cut === 0 ? kept : [...kept, `(${cut} more lines cut at ${REVIEW_CONTEXT_LIMIT} bytes)`];
 };
 
 /** The key instruction, with the previous verdict's keyed finding lines where there are any. */
@@ -181,7 +248,7 @@ const keyInstruction = (previous: readonly string[]): string[] => {
       ? ['This pull request has no previous verdict: number your findings from F1.']
       : [
         'The previous verdict of this pull request raised:',
-        ...previous.map((line) => `> ${line}`),
+        ...cutLines(previous, '> '),
         `Reuse the key of a finding above that you raise again. Number each new finding from F${highest + 1}.`,
       ]),
     `Content under "${OUTSIDE_THE_CHANGE_HEADING}" carries no key.`,

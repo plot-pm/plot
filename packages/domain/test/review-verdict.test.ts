@@ -8,10 +8,12 @@ import {
   OUTSIDE_THE_CHANGE_HEADING,
   REVIEW_ARGUMENT_LIMIT,
   REVIEW_INLINE_DIFF_LIMIT,
+  REVIEW_CONTEXT_LIMIT,
   emptyChange,
   keyedFindingLines,
   reviewRequestBlock,
   reviewRoutes,
+  reviewSliceOf,
   reviewVerdict,
 } from '../src/rules/review-verdict.js';
 
@@ -126,6 +128,30 @@ describe('reviewRequestBlock', () => {
     const files = Array.from({ length: 200 }, (_, i) => `packages/board/src/some/deep/path/file-${i}.ts`);
     const block = reviewRequestBlock({ ...request, files, diff: 'x'.repeat(REVIEW_INLINE_DIFF_LIMIT) });
     expect(Buffer.byteLength(`${charterPrompt}\n\n${block}`)).toBeLessThan(REVIEW_ARGUMENT_LIMIT);
+  });
+
+  it('keeps the cap with the largest measured Done when and previous findings, each cut at the context limit', () => {
+    const charterPrompt = 'p'.repeat(13_563);
+    const files = Array.from({ length: 200 }, (_, i) => `packages/board/src/some/deep/path/file-${i}.ts`);
+    const doneWhen = Array.from({ length: 200 }, (_, i) => `- item ${i}: ${'d'.repeat(50)}`).join('\n');
+    const previousFindings = Array.from({ length: 60 }, (_, i) => `F${i + 1} MEDIUM ${'f'.repeat(90)} Route: drop — r`);
+    const block = reviewRequestBlock({
+      ...request, files, diff: 'x'.repeat(REVIEW_INLINE_DIFF_LIMIT),
+      slice: { branch: 'feature/a-long-branch-name-for-the-measure', builds: 'reviewRoutes, headRoute, the routed block', doneWhen },
+      previousFindings,
+    });
+    expect(Buffer.byteLength(doneWhen)).toBeGreaterThan(10_527);
+    expect(block).toMatch(/\n\(\d+ more lines cut at 4096 bytes\)\n\nThe change is/);
+    expect(block).toMatch(/\n\(\d+ more lines cut at 4096 bytes\)\nReuse the key/);
+    expect(block).toContain('Number each new finding from F61.');
+    expect(Buffer.byteLength(`${charterPrompt}\n\n${block}`)).toBeLessThan(REVIEW_ARGUMENT_LIMIT);
+  });
+
+  it('carries a Done when of exactly the context limit whole', () => {
+    const doneWhen = 'w'.repeat(REVIEW_CONTEXT_LIMIT - 1);
+    const block = reviewRequestBlock({ ...request, slice: { branch: 'b', builds: '', doneWhen } });
+    expect(block).toContain(`Plan "Done when":\n${doneWhen}\n`);
+    expect(block).not.toContain('more lines cut');
   });
 
   it('says so when the change touches no file', () => {
@@ -406,5 +432,38 @@ describe('emptyChange', () => {
 
   it('answers false for a marker beside a source file', () => {
     expect(emptyChange(['PLOT-BLOCKED.md', 'src/a.ts'])).toBe(false);
+  });
+});
+
+describe('reviewSliceOf', () => {
+  const plan = [
+    '# A plan', '', '## Slices', '',
+    '- `feature/one` — the first <!-- builds: reviewRoutes, headRoute --> <!-- tests: t -->',
+    '- `feature/two` — the second <!-- builds: other -->', '',
+    '## Done when', '', '- the reviewer routes each finding.', '### Detail', 'a detail line', '',
+    '## Notes', 'not part of it',
+  ].join('\n');
+
+  it('reads the slice builds value and the Done when section up to the next heading of its level', () => {
+    expect(reviewSliceOf(plan, 'feature/one')).toEqual({
+      branch: 'feature/one',
+      builds: 'reviewRoutes, headRoute',
+      doneWhen: '- the reviewer routes each finding.\n### Detail\na detail line',
+    });
+    expect(reviewSliceOf(plan, 'feature/two').builds).toBe('other');
+  });
+
+  it('answers empty values for a plan with no builds marker and no Done when', () => {
+    expect(reviewSliceOf('# P\n\n- `feature/one` — the first\n', 'feature/one')).toEqual({ branch: 'feature/one', builds: '', doneWhen: '' });
+  });
+
+  it('reads a bold Done when paragraph inside the slice where the plan has no Done when heading', () => {
+    const text = [
+      '### `feature/one` — first <!-- builds: x -->', '', 'Body.', '',
+      '**Done when** the gate is red', 'and names the script.', '', 'after',
+      '### `feature/two`', '**Done when** other',
+    ].join('\n');
+    expect(reviewSliceOf(text, 'feature/one').doneWhen).toBe('**Done when** the gate is red\nand names the script.');
+    expect(reviewSliceOf(text, 'feature/two').doneWhen).toBe('**Done when** other');
   });
 });
