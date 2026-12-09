@@ -20,6 +20,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/slice-letters-follow-the-plan-shape`
 - **Started:** 2026-12-09, Jan Wloka, `feature/an-o-plan-names-its-domain-examples`
 - **Started:** 2026-12-09, Jan Wloka, `feature/the-plan-card-names-the-shape-refusal`
+- **Started:** 2026-12-09, Jan Wloka, `feature/implement-reports-shape-drift`
 
 ## Changelog
 
