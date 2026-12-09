@@ -1327,7 +1327,8 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
       ...(copies === undefined ? {} : { copies }),
       ...(unnamedMerge === undefined ? {} : { unnamedMerge }),
     },
-    shape: approveShape,
+    // The workflow judges the arm on the start record too; `unrecognised` stays as read, so it still refuses.
+    shape: approveShape.gates === 'unrecognised' ? approveShape : shape,
   };
   // A spike approval records the channel it rode: the plan PR's merge, or the room.
   const spikeChannel = inSession

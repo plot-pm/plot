@@ -978,6 +978,18 @@ describe('approve perform — the shape reading', () => {
     expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
   });
 
+  it('refuses review-human for a fleetd-written plan with no juror letter attended with no --who, and merges nothing', async () => {
+    vi.stubEnv('PLOT_UNATTENDED', '');
+    const calls: string[][] = [];
+    const err = await perform(ticketCtx('disagree', calls, records), { dryRun: false, spike: false, who: '', slug: SLUG }, () => {}, () => {})
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    const message = String((err as Error).message);
+    expect(message).toContain('Name the reviewer with --who.');
+    expect(message).toContain(`was written by fleetd for #12 and has no juror letter on ${HEAD.slice(0, 7)}`);
+    expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+  });
+
   it('reaches the merge for the same plan where no start record names its ticket', async () => {
     const calls: string[][] = [];
     const none: TicketPlanRecordStore = { ...records, read: async () => answered('none') };
