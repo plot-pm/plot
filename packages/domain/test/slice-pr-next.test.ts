@@ -407,6 +407,45 @@ describe('slicePrNext', () => {
           expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'unread' });
         });
       });
+
+      describe('reading the fixer reroute on the head', () => {
+        const toTicket = { ...fixerFresh, rerouted: 'ticket' } as const;
+        const toNext = { ...fixerFresh, rerouted: 'next-sprint' } as const;
+        const at = '2026-12-09T08:00:00Z';
+        const fixerDecision = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at, by: 'jwloka', attempts: 0 } } as const;
+        const reroutedAttempts = (route: 'ticket' | 'next-sprint') =>
+          ({ v: 1, pr: 7, attempts: [{ headSha: HEAD, finding: { kind: 'high', hash: 'h' }, rerouted: { route, reason: 'changes the merge arm' } }] }) as FixerAttemptsRecord;
+
+        it('a reroute to ticket with budget left answers ticket, not fixer', () => {
+          expect(highArm(readings({ row: r, fixer: toTicket, ticket: { read: 'record', ticket: 'none' } }))).toEqual({ step: 'ticket', head: HEAD });
+        });
+
+        it('a reroute to ticket with a covering ticket writes success', () => {
+          expect(highArm(readings({ row: r, fixer: toTicket, ticket: covering }))).toEqual({
+            step: 'write-status', head: HEAD, state: 'success', description: 'ticketed #9', why: 'ticket-accepted',
+          });
+        });
+
+        it('a reroute to next-sprint holds route-next-sprint', () => {
+          expect(highArm(readings({ row: r, fixer: toNext, headRoute: 'ticket' }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('a fixer decision followed by an attempt rerouted to next-sprint holds, and a second decision is admitted', () => {
+          const routeDecision = routeDecisionReading(fixerDecision, HEAD, reroutedAttempts('next-sprint'));
+          expect(routeDecision).toEqual({ read: 'none' });
+          expect(highArm(readings({ row: r, fixer: toNext, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('a reviewer route next-sprint with a fixer decision whose attempt rerouted to ticket answers ticket', () => {
+          const routeDecision = routeDecisionReading(fixerDecision, HEAD, reroutedAttempts('ticket'));
+          expect(highArm(readings({ row: r, fixer: toTicket, ticket: { read: 'record', ticket: 'none' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'ticket', head: HEAD });
+        });
+
+        it('an open person decision is read before the reroute', () => {
+          const routeDecision = { read: 'open', head: HEAD, decision: 'fixer' } as const;
+          expect(highArm(readings({ row: r, fixer: toNext, routeDecision }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+        });
+      });
     });
   });
 

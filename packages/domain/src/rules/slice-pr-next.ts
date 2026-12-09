@@ -48,6 +48,9 @@ export const MERGEABLE_CONFLICTING = MergeabilitySchema.enum.conflicting;
  * not yet seen, `done` for one seen or answered `failed` or `unaskable`, and
  * `unseen` for one asked longer than `Checks wait` ago and never seen. Absent
  * where the caller read no clock; {@link ciRerunArm} then answers `none`.
+ *
+ * `rerouted` is the route of the newest HIGH attempt on the row's current head
+ * that carries a reroute, from `fixerReroutedOn`. Absent reads as no reroute.
  */
 export type FixerReading =
   | { read: 'unread' }
@@ -59,6 +62,7 @@ export type FixerReading =
       conflictExhausted: boolean;
       conflictTried: boolean;
       pushedHead: boolean;
+      rerouted?: 'ticket' | 'next-sprint';
       rerun?: 'none' | 'running' | 'done' | 'unseen';
     };
 
@@ -350,8 +354,9 @@ const fixerInFlightStep = (readings: ArmReadings): SlicePrStep => {
 export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => editHeldOr(readings, fixerInFlightStep(readings));
 
 /**
- * Arm 4 (#2903). A HIGH on the current head holds where its route is
- * `next-sprint`, else starts the fixer, and once the attempts are spent goes
+ * Arm 4 (#2903). A HIGH on the current head holds where its route or the
+ * fixer's reroute is `next-sprint`, goes to a ticket where the fixer rerouted
+ * it to `ticket`, else starts the fixer, and once the attempts are spent goes
  * to a ticket.
  *
  * A HIGH is `row.plotReview === 'failure'` bound to the row's `headSha` — a
@@ -365,7 +370,11 @@ export const fixerInFlightArm = (readings: ArmReadings): SlicePrStep => editHeld
  *    with `ticket-accepted` where the ticket covers the head, else `ticket`
  *    (a `pending` record holds); `fixer` answers `fixer`. A decision that
  *    names another head reads as none, and an `unread` decision holds;
- * 2. a fixer reroute on the head — not yet read;
+ * 2. a fixer reroute on the head, read from the newest HIGH attempt on the
+ *    head that carries one: `next-sprint` answers `hold('route-next-sprint')`;
+ *    `ticket` answers `ticket`, then `write-status` with `ticket-accepted`
+ *    once the ticket covers the head (a `pending` record holds). A reroute on
+ *    another head reads as none;
  * 3. the head's route: `next-sprint` answers `hold('route-next-sprint')`;
  *    `ticket`, `fixer`, `unrouted` and an absent route go on;
  * 4. the spent budget: with attempts spent the ticket record decides — no
@@ -396,6 +405,8 @@ const highStep = (readings: ArmReadings): SlicePrStep => {
     if (decision.decision === 'fixer') return { step: 'fixer', head: row.headSha, evidence: 'high' };
     return ticketedStep(row.headSha, ticket);
   }
+  if (fixer.rerouted === 'next-sprint') return hold('route-next-sprint');
+  if (fixer.rerouted === 'ticket') return ticketedStep(row.headSha, ticket);
   if (readings.headRoute === 'next-sprint') return hold('route-next-sprint');
   if (!fixer.highExhausted) return { step: 'fixer', head: row.headSha, evidence: 'high' };
   return ticketedStep(row.headSha, ticket);

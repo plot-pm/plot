@@ -1,7 +1,7 @@
 import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
 import type { RouteDecisionFileReading } from '../entities/route-decision.js';
 import type { TicketRecord, TicketRoute } from '../entities/ticket-record.js';
-import { fixerAttemptsExhausted } from './fixer-attempts.js';
+import { fixerAttemptsExhausted, fixerReroutedOn } from './fixer-attempts.js';
 import type { ReviewCounts } from './review-verdict.js';
 
 /** The commit-status context the review writes its verdict under. */
@@ -41,17 +41,20 @@ export const ticketReading = (record: TicketRecord | 'none' | 'unreadable', head
  *
  * `budgetSpent` is true where the PR's HIGH fixer attempts are spent.
  * `personAccepted` is true where a person's `accept` decision names the head.
+ * `rerouted` is true where the newest HIGH fixer attempt on the head that
+ * carries a reroute rerouted it to `ticket`.
  */
 export interface AcceptedReading {
   readonly budgetSpent: boolean;
   readonly personAccepted: boolean;
+  readonly rerouted: boolean;
 }
 
 /**
  * Builds the accepted reading of one head.
  *
  * @param attempts - the decoded attempts record, or `'none'`/`'unreadable'`;
- *   both read as no attempt spent.
+ *   both read as no attempt spent and no reroute.
  * @param head - the head SHA.
  * @param decision - the route decision file's reading, or `'unaskable'` where
  *   the read failed; an unreadable record and a failed read accept nothing.
@@ -69,6 +72,7 @@ export const acceptedReading = (
     head !== '' &&
     decision.record.head === head &&
     decision.record.decision === 'accept',
+  rerouted: fixerReroutedOn(attempts, head)?.route === 'ticket',
 });
 
 /**
@@ -77,7 +81,7 @@ export const acceptedReading = (
  * @param reading - the head's accepted reading.
  * @returns true where any term of the reading holds.
  */
-export const isAccepted = (reading: AcceptedReading): boolean => reading.budgetSpent || reading.personAccepted;
+export const isAccepted = (reading: AcceptedReading): boolean => reading.budgetSpent || reading.personAccepted || reading.rerouted;
 
 /**
  * The `plot/review` state a review's counts earn once a ticket may carry a HIGH.

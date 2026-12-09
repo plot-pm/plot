@@ -9,6 +9,7 @@ import {
   type FixerAttempt,
   type FixerAttemptsRecord,
   type FixerInFlight,
+  type FixerReroute,
   type FixerRerun,
 } from '../../entities/fixer-attempts.js';
 import type { FixerAttemptsStore } from '../../ports/fixer-attempts.js';
@@ -133,6 +134,21 @@ export const fixerAttemptsFile = (repoRoot: string): FixerAttemptsStore => {
       if (existing === 'none' || existing === 'unreadable') return failed<void>();
       if (existing.attempts[index] === undefined) return failed<void>();
       const attempts = existing.attempts.map((attempt, at): FixerAttempt => (at === index ? { ...attempt, pushedSha: sha } : attempt));
+      return write(pr, { ...existing, attempts });
+    },
+
+    markRerouted: async (pr: number, index: number, reroute: FixerReroute): Promise<PortResult<void>> => {
+      let existing: FixerAttemptsRecord | 'none' | 'unreadable';
+      try {
+        existing = decodeFixerAttempts(await readFile(pathFor(pr), 'utf8'));
+      } catch {
+        return failed<void>();
+      }
+      if (existing === 'none' || existing === 'unreadable') return failed<void>();
+      const attempt = existing.attempts[index];
+      if (attempt === undefined) return failed<void>();
+      if (attempt.rerouted !== undefined) return answered(undefined);
+      const attempts = existing.attempts.map((a, at): FixerAttempt => (at === index ? { ...a, rerouted: reroute } : a));
       return write(pr, { ...existing, attempts });
     },
 
