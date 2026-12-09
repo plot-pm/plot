@@ -160,3 +160,72 @@ export const planShape = (text: string): PlanShape => {
 
   return { shape: decided.shape, shape_raw: decided.raw, slices };
 };
+
+/**
+ * Blanks backtick-delimited inline code with one space per character, so every
+ * offset in the result is the same offset in the line. A run of backticks
+ * closes against a run of the same length; an unpaired run leaves the rest of
+ * the line as written. Removing the inserted spaces gives {@link maskCode}'s
+ * text less its own spaces.
+ *
+ * @param line - one line of a plan.
+ * @returns the line, the same length, with every closed code span blanked.
+ */
+export const maskCodeInPlace = (line: string): string => {
+  let out = '';
+  let rest = line;
+  for (let n = rest.indexOf('`'); n >= 0; n = rest.indexOf('`')) {
+    out += rest.slice(0, n);
+    rest = rest.slice(n);
+    const tick = /^`+/.exec(rest)![0];
+    const shut = rest.indexOf(tick, tick.length);
+    if (shut < 0) return out + rest;
+    out += ' '.repeat(shut + tick.length);
+    rest = rest.slice(shut + tick.length);
+  }
+  return out + rest;
+};
+
+/** The matcher of {@link SLICE_SHAPE_ANNOTATION}, global, to find every annotation of a line. */
+const EVERY_ANNOTATION = new RegExp(SLICE_SHAPE_ANNOTATION.source, 'gi');
+
+/**
+ * Removes every shape annotation outside inline code from a branch line, each
+ * with the one space or tab before it.
+ */
+const withoutAnnotations = (line: string): string => {
+  const cuts = [...maskCodeInPlace(line).matchAll(EVERY_ANNOTATION)].map((m) => {
+    const start = /^[ \t]$/.test(line.slice(Math.max(0, m.index - 1), m.index)) ? m.index - 1 : m.index;
+    return [start, m.index + m[0].length] as const;
+  });
+  return cuts.reduceRight((out, [start, end]) => out.slice(0, start) + out.slice(end), line);
+};
+
+/**
+ * Returns a plan's text without its shape: every shape key line in `## Status`
+ * and in the YAML front matter, and every `<!-- shape: … -->` annotation outside
+ * inline code on a branch line of `## Slices` or `## Branches`. It uses the
+ * regions of {@link planLineRegions} and the matchers {@link SHAPE_KEY_LINE},
+ * {@link SLICE_SHAPE_ANNOTATION} and {@link BRANCH_LINE} that {@link planShape}
+ * reads with, over the line with inline code masked.
+ *
+ * Every other byte stays as written, line endings and the final newline
+ * included. A line in another region that starts with `shape:` stays.
+ *
+ * @param text - the plan's text.
+ * @returns the text without its shape; `text` itself where it records no shape.
+ *   Never throws.
+ */
+export const blindPlanText = (text: string): string => {
+  const regions = planLineRegions(text);
+  return text
+    .split('\n')
+    .flatMap((line, i): string[] => {
+      const region = regions[i];
+      const bare = line.replace(/\r$/, '');
+      if ((region === 'status' || region === 'front-matter') && SHAPE_KEY_LINE.test(maskCode(bare))) return [];
+      if (region === 'slices' && BRANCH_LINE.test(bare)) return [withoutAnnotations(line)];
+      return [line];
+    })
+    .join('\n');
+};

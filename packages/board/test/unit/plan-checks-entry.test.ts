@@ -56,6 +56,24 @@ describe('plot-plan-checks shape', () => {
   });
 });
 
+describe('plot-plan-checks blind', () => {
+  it('writes the plan without its shape to stdout and exits 0', () => {
+    const { code, stdout, stderr } = call(['blind'], PLAN);
+    expect(code).toBe(EXIT.ok);
+    expect(stdout).toBe(['# A plan', '', '## Status', '', '', '## Slices', '', '- `feature/x-one`', '- `feature/x-two`', ''].join('\n'));
+    expect(stderr).toBe('');
+  });
+
+  it('writes a plan with no shape byte-identical, with no added newline', () => {
+    const text = '# A plan\r\n\r\n## Status\r\n\r\n- **State:** Draft';
+    expect(call(['blind'], text)).toEqual({ code: EXIT.ok, stdout: text, stderr: '' });
+  });
+
+  it('writes nothing for an empty stdin and exits 0', () => {
+    expect(call(['blind'], '')).toEqual({ code: EXIT.ok, stdout: '', stderr: '' });
+  });
+});
+
 /** One `plot-plan-meta.sh` record with one slice per `[branch, builds]` pair. */
 const record = (file: string, slices: [string, string | undefined][]): string =>
   JSON.stringify({
