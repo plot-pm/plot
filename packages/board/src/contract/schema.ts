@@ -3467,6 +3467,18 @@ export const AgentRowSchema = z.object({
    */
   routeDecide: z.object({ ticketCovers: z.boolean().optional(), budgetSpent: z.boolean().optional() }).optional(),
   /**
+   * The facts of a row held as `ticket-plan-missing`, as `withTicketPlanRetry` reads them: `key` from
+   * `.plot/state/tickets/<pr>.json`, and `answer`, what the `ticket-plan-retry` controller would answer a person over
+   * the start record, the process table and the plan search. Set only where `nobody.cause` is `ticket-plan-missing`;
+   * a fact that was not read is absent, and the Retry control reads `unread`.
+   */
+  ticketPlanRetry: z
+    .object({
+      key: z.string().optional(),
+      answer: z.enum(['retry', 'unaskable', 'no-record', 'run-in-flight', 'plan-exists']).optional(),
+    })
+    .optional(),
+  /**
    * A worktree on this machine holds this row's branch. Read from the worktree
    * listing for a planless row only — the rows the loose-end rule asks — and absent
    * everywhere else and where the listing failed. Absent is not false.
