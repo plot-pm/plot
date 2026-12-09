@@ -6,6 +6,7 @@ import { HOLD_FILE } from '../rules/hold-clear.js';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.js';
 import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.js';
 import type { PlanPrUnnamedCause } from '../rules/plan-pr.js';
+import type { SliceShape } from '../rules/plan-shape.js';
 import {
   unnamedBranchDetail,
   unnamedBranches,
@@ -578,10 +579,11 @@ type ShapeRefusal =
 /**
  * The shape refusal a plan's shape reading calls for, or `undefined`.
  *
- * The slice letter refusals read only the shape reading's slices whose branch
- * `branches` names. `planShape` takes any backticked `x/y` bullet as a branch
- * line, so a file path listed under `## Slices` is no slice; the plan parser
- * checks each branch against the configured branch prefixes.
+ * A slice is one branch of `branches`, in the parser's order, so the count
+ * covers the `### <name> (Branch: <branch>)` heading format and the bullet
+ * format alike. A slice's letter comes from the shape reading's bullet line for
+ * that branch. `planShape` takes any backticked `x/y` bullet as a branch line,
+ * so a bullet whose path the parser does not name as a branch is no slice.
  *
  * @param slug - the plan's slug.
  * @param shape - the shape reading.
@@ -633,8 +635,10 @@ const shapeRefusal = (
       detail: `plan '${slug}' reads ${which} — an H plan carries UI, domain and integration complexity at once, and no single agent holds its slice list. Replace it with separate plans, one shape each: run /plot-idea once per part.${amend}`,
     };
   }
-  const named = new Set(branches);
-  const slices = shape.reading.slices.filter((s) => named.has(s.branch));
+  const slices = [...new Set(branches)].map(
+    (branch): SliceShape =>
+      shape.reading.slices.find((s) => s.branch === branch && s.shape !== undefined) ?? { branch },
+  );
   const slice = shapeSliceRefusal(planLetter(shape.reading), slices);
   if (slice !== undefined) return { reason: slice.reason, detail: `plan '${slug}': ${slice.detail}` };
   return undefined;

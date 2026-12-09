@@ -861,12 +861,27 @@ describe('approve — the shape reading', () => {
       }
     });
 
-    it('approves each of the four plans under off', () => {
-      for (const [, letter, notes] of cases) {
-        const shape = lettered('on', letter, [...notes]);
-        expect(decided(approve(ready({ shape: { gates: 'off' } }), on()))).toBe(true);
-        expect(refused(approve(shaped(shape), on()))).toBe(true);
-      }
+    it('approves under off, which carries no shape reading', () => {
+      expect(decided(approve(ready({ branches: ['feature/s1', 'feature/s2', 'feature/s3'], shape: { gates: 'off' } }), on()))).toBe(true);
+    });
+
+    it('refuses an I plan with three heading-format slices and no branch bullets as shape-i-slices', () => {
+      const text = [
+        '## Slices',
+        '',
+        '### One (Branch: feature/s1)',
+        '',
+        'Prose.',
+        '',
+        '### Two (Branch: feature/s2)',
+        '',
+        '### Three (Branch: feature/s3)',
+      ].join('\n');
+      const shape = { gates: 'on', reading: { ...letters('I', 'I'), slices: planShape(text).slices } } as const;
+      expect(shape.reading.slices).toEqual([]);
+      const out = approve(ready({ branches: ['feature/s1', 'feature/s2', 'feature/s3'], shape }), on());
+      expect(refused(out) && out.reason).toBe('shape-i-slices');
+      expect(refused(out) && out.detail).toContain('feature/s1, feature/s2, feature/s3');
     });
 
     it('approves a V plan with an A letter on its first slice', () => {

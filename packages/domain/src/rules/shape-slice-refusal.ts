@@ -38,12 +38,13 @@ const branchList = (slices: readonly SliceShape[]): string => slices.map((s) => 
  * `shape-slice-letter-invalid` for a slice letter that is not `A` or `O`, or
  * equals the plan's letter, including an annotation that reads `NONE` or
  * `UNKNOWN`; `shape-slice-exception-not-first` for a slice letter on any slice
- * but the first. A slice is one branch line, so the count and the first slice
- * follow the branch lines in file order, deferred lines included.
+ * but the first. A slice is one branch, so the count and the first slice
+ * follow the order of `slices`.
  *
  * @param letter - the plan's letter from {@link planLetter}; `undefined` skips
  *   every rule.
- * @param slices - the plan's branch lines from `planShape(text).slices`.
+ * @param slices - one entry per branch of the plan, each with the letter its
+ *   branch line carries.
  * @returns the reason and a detail naming the next step, or `undefined`.
  *   Never throws.
  */
