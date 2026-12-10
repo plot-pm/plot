@@ -172,8 +172,9 @@ export type PlansValue = z.infer<typeof PlansValueSchema>;
  * The plans on prefixed branches that the default branch does not hold, as
  * `branchPlanSet` selects them, each with the branch it was read from, its
  * parsed record, and the git author of the commit on that branch that added
- * it, as `Refs.branchPlanAuthors` answers. `author` is `''` or absent where no
- * author was read.
+ * it, as `Refs.branchPlanAuthors` answers. `author` is `''` where the read
+ * answered and no commit on the branch added the file, and absent where the
+ * branch's author read failed.
  */
 export const BranchPlansValueSchema = z
   .array(z.object({ branch: z.string(), path: z.string(), record: PlanEntrySchema, author: z.string().optional() }))

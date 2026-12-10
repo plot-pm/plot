@@ -400,7 +400,9 @@ const StatePill = ({ piece }: { piece: Piece }) => (
 /**
  * The assignee avatar: the first assignee's initials, `+N` for the rest, and
  * every name in the shared tooltip and the accessible name. Nobody assigned,
- * or an unread list, is an empty dashed circle named for it.
+ * or an unread list, is an empty dashed circle named for it. The muted word
+ * reads `unassigned` beside the empty circle and `author` beside a name taken
+ * from the plan's git author.
  */
 const AssigneesView = ({ a }: { a: PresentedAssignees }) => {
   const tip = useReasonTooltip(a.detail, 'detail');

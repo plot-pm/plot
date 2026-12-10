@@ -13,12 +13,25 @@ export interface PlanOwnerReadings {
 }
 
 /**
+ * The handle of a person whose spelling the `People` directory declares.
+ *
+ * @param raw - a free-text person field, such as an approver or a git author.
+ * @param directory - the declared `People` spellings.
+ * @returns the declared person's handle, or `''` where `raw` is empty or the directory does not declare it.
+ */
+export const declaredPerson = (raw: string | undefined, directory: PersonDirectory): string => {
+  const field = raw?.trim() ?? '';
+  return field !== '' && declaresSpelling(field, directory) ? resolvePerson(field, directory).handle : '';
+};
+
+/**
  * The Owner a Release delivery plan row shows.
  *
  * The first of these that names someone: the plan's Assignee, the sprint Owner, the approver, the author. The
- * Assignee and the sprint Owner count as written; the approver and the author count only where the `People`
- * directory declares their spelling, because both are free text that can name a channel or a tool. A declared
- * spelling shows as its handle.
+ * Assignee and the sprint Owner count as written; the approver and the author count only where
+ * {@link declaredPerson} answers a handle, because both are free text that can name a channel or a tool. A declared
+ * spelling shows as its handle. The approver counts here because the row asks who must act on a delivery; a plan
+ * card's assignees, from `planCardFacts`, never name the approver.
  *
  * @param readings - the plan's person fields.
  * @param directory - the declared `People` spellings; absent reads as none.
@@ -30,8 +43,5 @@ export const planOwner = (readings: PlanOwnerReadings, directory: PersonDirector
   if (assignee !== '') return handle(assignee);
   const sprintOwner = readings.sprintOwner?.trim() ?? '';
   if (sprintOwner !== '') return sprintOwner;
-  const declared = [readings.approver, readings.author]
-    .map((field) => field?.trim() ?? '')
-    .find((field) => field !== '' && declaresSpelling(field, directory));
-  return declared === undefined ? '' : handle(declared);
+  return declaredPerson(readings.approver, directory) || declaredPerson(readings.author, directory);
 };
