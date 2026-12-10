@@ -577,12 +577,55 @@ const GATED: Record<string, 'dispatch' | 'approve' | 'deliver'> = {
 };
 const GATED_NAMES = Object.keys(GATED);
 
-/** A word's path basename, with a glued assignment, grouping, quote or substitution prefix and trailing punctuation dropped. */
+/**
+ * The opening prefix of a word that bash removes before the word names a
+ * program: any run of `"`, `'`, `$"`, `$'` and `(`, and the substitution
+ * openers `$(`, a backtick, `<(` and `>(`, read in sequence. A substitution
+ * opener counts only outside single quotes, so `'$(plot-dispatch.sh` keeps its
+ * `$(` and stays data, and `<(` and `>(` count only outside double quotes as
+ * well. A substitution opener starts a new quoting context.
+ *
+ * @param word - one whitespace-split word, its glued assignment removed.
+ * @returns the word with that prefix removed.
+ */
+const withoutOpeners = (word: string): string => {
+  let rest = word;
+  let single = false;
+  let double = false;
+  for (;;) {
+    const quote = /^\$?(["'])/.exec(rest);
+    if (quote !== null && (quote[0].length === 1 || (!single && !double))) {
+      if (quote[1] === "'" && !double) single = !single;
+      if (quote[1] === '"' && !single) double = !double;
+      rest = rest.slice(quote[0].length);
+      continue;
+    }
+    if (rest.startsWith('(')) {
+      rest = rest.slice(1);
+      continue;
+    }
+    const opener = /^(\$\(|`|[<>]\()/.exec(rest);
+    if (opener !== null && !single && (opener[1] === '$(' || opener[1] === '`' || !double)) {
+      single = false;
+      double = false;
+      rest = rest.slice(opener[0].length);
+      continue;
+    }
+    return rest;
+  }
+};
+
+/**
+ * A word's path basename. It drops a glued assignment (`NAME=`), then the
+ * opening prefix `withoutOpeners` reads (`"$(`, `` "` ``, `$'`, `(` and the
+ * like, in sequence), then trailing `)`, `]`, `;`, `,` and quotes. A word that
+ * is nothing but openers is the empty string.
+ *
+ * @param word - one whitespace-split word.
+ * @returns the last `/`-separated part of the stripped word.
+ */
 export const wordBasename = (word: string): string => {
-  const stripped = word
-    .replace(/^[A-Za-z_][A-Za-z0-9_]*=/, '')
-    .replace(/^`|^\$?["'(]+|^[<>]\(/, '')
-    .replace(/[)\];,"']+$/, '');
+  const stripped = withoutOpeners(word.replace(/^[A-Za-z_][A-Za-z0-9_]*=/, '')).replace(/[)\];,"']+$/, '');
   // `String.split` always returns at least one element, even for `''`, so the
   // last element is never `undefined` — no fallback is reachable here.
   const parts = stripped.split('/');
@@ -590,12 +633,117 @@ export const wordBasename = (word: string): string => {
 };
 
 /**
- * A plain glob word (`*`, `?`, `[...]`) turned into a RegExp matching a
- * basename, for the one caller that needs to test it against several names.
+ * The basename `wordBasename` answers, with a trailing `]` kept where it
+ * closes a bracket class, so `plot-dispatch.s[h]` keeps its class.
  */
-const globToRegExp = (glob: string): RegExp => {
-  const escaped = glob.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  return new RegExp(`^${escaped}$`);
+const classBasename = (word: string): string => {
+  let stripped = withoutOpeners(word.replace(/^[A-Za-z_][A-Za-z0-9_]*=/, ''));
+  while (/[)\];,"']$/.test(stripped)) {
+    const head = stripped.slice(0, -1);
+    if (stripped.endsWith(']') && bracketClassOpen(head)) break;
+    stripped = head;
+  }
+  const parts = stripped.split('/');
+  return parts[parts.length - 1];
+};
+
+/**
+ * The index of the `]` that closes the bracket class opening at `at`, or `-1`.
+ * A `!` or `^` right after the `[` negates, and a `]` right after the `[` or
+ * the negation is a member, as in bash.
+ */
+const classEnd = (glob: string, at: number): number => {
+  let i = at + 1;
+  if (glob[i] === '!' || glob[i] === '^') i += 1;
+  if (glob[i] === ']') i += 1;
+  return glob.indexOf(']', i);
+};
+
+/** Whether a bracket class is still open at the end of `text`. */
+const bracketClassOpen = (text: string): boolean => {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] !== '[') continue;
+    const end = classEnd(text, i);
+    if (end < 0) return true;
+    i = end;
+  }
+  return false;
+};
+
+/** Whether every `[` of a glob closes and no `]` stands outside a class. */
+const bracketsBalanced = (glob: string): boolean => {
+  for (let i = 0; i < glob.length; i += 1) {
+    if (glob[i] === ']') return false;
+    if (glob[i] !== '[') continue;
+    const end = classEnd(glob, i);
+    if (end < 0) return false;
+    i = end;
+  }
+  return true;
+};
+
+/**
+ * A glob word (`*`, `?`, `[...]`, `[!...]`) turned into a RegExp matching a
+ * basename. Outside a class it escapes the RegExp metacharacters and reads `*`
+ * and `?` as wildcards; a class keeps its members, with `!` read as negation
+ * and a leading `]` as a member.
+ *
+ * @param glob - a glob whose brackets `bracketsBalanced` accepts.
+ * @returns the RegExp, or `null` where the pattern does not compile, as for a
+ *   reversed range such as `[z-a]`.
+ */
+const globToRegExp = (glob: string): RegExp | null => {
+  let source = '';
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i];
+    if (c === '[') {
+      const end = classEnd(glob, i);
+      let body = glob.slice(i + 1, end);
+      const negated = body.startsWith('!') || body.startsWith('^');
+      if (negated) body = body.slice(1);
+      source += `[${negated ? '^' : ''}${body.replace(/[\\\]\[]/g, '\\$&')}]`;
+      i = end;
+    } else if (c === '*') source += '.*';
+    else if (c === '?') source += '.';
+    else source += c.replace(/[.+^${}()|\\]/g, '\\$&');
+  }
+  try {
+    return new RegExp(`^${source}$`);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether a basename is a glob word that cannot be read: it ends `.sh` or
+ * `.mjs`, holds `*`, `?`, `[` or `]`, and holds an unmatched `[` or `]`, holds
+ * a substitution opener (`$(`, a backtick, `<(`, `>(`), or does not compile.
+ */
+const unreadableBase = (base: string): boolean =>
+  /\.(sh|mjs)$/.test(base) && /[*?[\]]/.test(base)
+  && (SUBSTITUTION.test(base) || !bracketsBalanced(base) || globToRegExp(base) === null);
+
+/**
+ * The first word of a command that the controller gate cannot read: a glob
+ * word that names a script by pattern and holds an unmatched `[` or `]`, a
+ * substitution opener, or a pattern that does not compile, as in
+ * `grep x "a[$(plot-dispatch.sh s)"`. It reads the words `controllerInvocation`
+ * reads — every segment that is not a read — and the pieces `gluedScript`
+ * splits a word into. Such a word may run a gated script in bash, so the gate
+ * refuses it rather than answer that it runs nothing.
+ *
+ * @param command - the command line, with any single-quoted heredoc body
+ *   already stripped.
+ * @returns the word as written, or `null` where every word reads.
+ */
+export const unreadableWord = (command: string): string | null => {
+  for (const words of nonReadSegments(command)) {
+    const runs = runsText(words);
+    for (const word of words) {
+      if ([word, ...gluedPieces(word, runs)].some((piece) => unreadableBase(wordBasename(piece)))) return word;
+    }
+  }
+  return null;
 };
 
 /**
@@ -643,6 +791,10 @@ const runsText = (words: readonly string[]): boolean => {
   return !TEXT_SHELLS.has(name) || program.slice(1).some((w) => /^-[A-Za-z]*c[A-Za-z]*$/.test(w));
 };
 
+/** The pieces of a word that `gluedScript` reads: after each `;`, `&` or `|`, or, where the program runs its argument text, between characters outside `[A-Za-z0-9_./*?[\]-]`. */
+const gluedPieces = (word: string, runs: boolean): string[] =>
+  runs ? word.split(/[^A-Za-z0-9_./*?[\]-]/) : word.split(/[;&|]/).slice(1);
+
 /**
  * The gated script a word names after a `;`, `&` or `|` inside it, as in
  * `sh -c 'PATH=x:$PATH;plot-deliver.sh y'`, where the quote keeps the
@@ -655,8 +807,7 @@ const runsText = (words: readonly string[]): boolean => {
  * @returns the first gated basename found, or `null`.
  */
 const gluedScript = (word: string, runs: boolean): string | null => {
-  const pieces = runs ? word.split(/[^A-Za-z0-9_./*?[\]-]/) : word.split(/[;&|]/).slice(1);
-  for (const piece of pieces) {
+  for (const piece of gluedPieces(word, runs)) {
     const script = scriptNamed(piece);
     if (script !== null) return script;
   }
@@ -665,13 +816,22 @@ const gluedScript = (word: string, runs: boolean): string | null => {
 
 /**
  * The gated script a word names, by exact basename or by a glob matching
- * exactly one of the three.
+ * exactly one of the gated names. A trailing `]` that closes a class stays
+ * part of the glob (`plot-dispatch.s[h]`). It never throws: a word
+ * `unreadableWord` names answers `null` here, and the gate refuses it there.
+ *
+ * @param word - one word of a segment that is not a read.
+ * @returns the gated basename, or `null`.
  */
 const scriptNamed = (word: string): string | null => {
   const base = wordBasename(word);
   if (base in GATED) return base;
-  if (/\.(sh|mjs)$/.test(base) && /[*?[\]]/.test(base)) {
-    const pattern = globToRegExp(base);
+  if (unreadableBase(base)) return null;
+  for (const glob of new Set([base, classBasename(word)])) {
+    if (!/[*?[\]]/.test(glob) || !/(\.(sh|mjs)|\])$/.test(glob)) continue;
+    if (SUBSTITUTION.test(glob) || !bracketsBalanced(glob)) continue;
+    const pattern = globToRegExp(glob);
+    if (pattern === null) continue;
     const hits = GATED_NAMES.filter((name) => pattern.test(name));
     if (hits.length === 1) return hits[0];
   }
