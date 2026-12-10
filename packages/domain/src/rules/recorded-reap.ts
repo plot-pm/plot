@@ -1,3 +1,4 @@
+import type { PortResult } from '../port-result.js';
 import type { ReapRecordRow, ReapRecordSnapshot } from '../ports/reap-record.js';
 import { reapProblems, type ReapProblem, type TreeReadings } from './reapable.js';
 
@@ -38,15 +39,53 @@ export const recordRefusal = (
  * `not-recorded` is the one reason with no row at all — a bare `--yes` with no
  * record, or a branch/worktree/claim a person removed from the record by hand
  * (the brief's "removing rows from the record narrows a run"). Every other
- * reason names a LIVE reading that changed since the dry run looked.
+ * reason but `tip-unread` names a LIVE reading that changed since the dry run
+ * looked. `tip-unread` names a recorded tip of `''`: the dry run could not
+ * read the tip, so no live tip can match it.
  */
 export type RecordedRowRefusal =
   | 'not-recorded'
   | 'tip-changed'
+  | 'tip-unread'
   | 'now-checked-out'
   | 'default-branch'
-  | 'pr-not-merged'
   | ReapProblem['refusal'];
+
+/**
+ * Whether a tip reading is unread.
+ *
+ * The reaper passes `''` for a tip whose read failed. An unread tip never
+ * matches another tip, so a row with one is kept in every mode.
+ *
+ * @param tipSha - the tip sha as read, `''` where the read failed.
+ * @returns true for `''`, false for any sha.
+ */
+export const tipUnread = (tipSha: string): boolean => tipSha === '';
+
+/** What a dry run's record write came to. */
+export type RecordOutcome = 'recorded' | 'no-repo-identity' | 'write-failed';
+
+/**
+ * Whether a dry run recorded what it decided.
+ *
+ * A dry run with no repository identity writes no record, and a write that
+ * does not answer leaves the previous record in place. In both cases a later
+ * `--yes` must not trust the record as this dry run's.
+ *
+ * @param identity - this run's repository identity, `null` where it could not
+ *   be read.
+ * @param writeResult - the result of `ReapRecord.write`, `null` where no write
+ *   ran.
+ * @returns `recorded` when the identity was read and the write answered,
+ *   `no-repo-identity` when the identity is `null`, `write-failed` otherwise.
+ */
+export const recordOutcome = (
+  identity: string | null,
+  writeResult: PortResult<undefined> | null,
+): RecordOutcome => {
+  if (identity === null) return 'no-repo-identity';
+  return writeResult !== null && writeResult.ok ? 'recorded' : 'write-failed';
+};
 
 /** One recorded row's fate: delete it, or keep it for a named reason. */
 export interface RecordedRowVerdict {
@@ -78,10 +117,14 @@ export interface BranchRowCheck {
  * record — each is read fresh, per the brief's settled decision that the
  * record is read by content and never trusted as a bare confirmation token.
  *
+ * A recorded tip of `''` refuses as `tip-unread` in place of `tip-changed`,
+ * whatever the live tip reads.
+ *
  * @param row - the recorded row, or `undefined` when nothing recorded this
  *   identity — the brief's "removing rows from the record narrows a run".
  * @param check - what a fresh, narrow re-check found.
- * @returns the verdict: act, or keep for the reasons found.
+ * @returns the verdict: act, or keep for the reasons found — `tip-unread` or
+ *   `tip-changed` first, then `now-checked-out`, then `default-branch`.
  */
 export const recordedBranchVerdict = (
   row: ReapRecordRow | undefined,
@@ -91,7 +134,8 @@ export const recordedBranchVerdict = (
     return { identity: '', act: false, refusals: ['not-recorded'] };
   }
   const refusals: RecordedRowRefusal[] = [];
-  if (check.tipSha !== row.tipSha) refusals.push('tip-changed');
+  if (tipUnread(row.tipSha)) refusals.push('tip-unread');
+  else if (check.tipSha !== row.tipSha) refusals.push('tip-changed');
   if (check.checkedOut) refusals.push('now-checked-out');
   if (row.identity === check.defaultBranch) refusals.push('default-branch');
   return { identity: row.identity, act: refusals.length === 0, refusals };
@@ -111,8 +155,8 @@ export const recordedBranchVerdict = (
  *   worktree's path.
  * @param live - a fresh reading of the worktree, taken now.
  * @returns the verdict: act, or keep for the reasons found — the record's own
- *   `tip-changed` first, then every live refusal in {@link reapProblems}'s
- *   own order.
+ *   `tip-unread` (a recorded tip of `''`) or `tip-changed` first, then every
+ *   live refusal in {@link reapProblems}'s own order.
  */
 export const recordedWorktreeVerdict = (
   row: ReapRecordRow | undefined,
@@ -122,24 +166,8 @@ export const recordedWorktreeVerdict = (
     return { identity: '', act: false, refusals: ['not-recorded'] };
   }
   const refusals: RecordedRowRefusal[] = [];
-  if (live.tipSha !== row.tipSha) refusals.push('tip-changed');
+  if (tipUnread(row.tipSha)) refusals.push('tip-unread');
+  else if (live.tipSha !== row.tipSha) refusals.push('tip-changed');
   for (const problem of reapProblems(live)) refusals.push(problem.refusal);
   return { identity: row.identity, act: refusals.length === 0, refusals };
 };
-
-/**
- * Whether a row recorded as "PR merged" still reads that way.
- *
- * The brief's third kind of recheck: the dry run saw a host answer, and a
- * host answer can flip between runs — the exact divergence #2825 reports. So
- * the one reason this check exists is re-asking the SAME question the dry
- * run asked, never a different one: anything but a fresh `'merged'` keeps the
- * branch, including `'not-merged'` and a throttled or failed re-ask, because
- * silence from the host is never permission to delete.
- *
- * @param freshAnswer - the host's answer to `prMerged(branch)`, asked again
- *   now; `null` when the call failed or was throttled.
- * @returns true when the fresh answer still says merged.
- */
-export const stillPrMerged = (freshAnswer: 'merged' | 'not-merged' | 'unknown' | null): boolean =>
-  freshAnswer === 'merged';

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { answered, failed } from '../src/port-result.js';
 import type { ReapRecordRow, ReapRecordSnapshot } from '../src/ports/reap-record.js';
 import {
   recordedBranchVerdict,
   recordedWorktreeVerdict,
+  recordOutcome,
   recordRefusal,
-  stillPrMerged,
+  tipUnread,
   type BranchRowCheck,
 } from '../src/rules/recorded-reap.js';
 import type { TreeReadings } from '../src/rules/reapable.js';
@@ -108,21 +110,68 @@ describe('recordedWorktreeVerdict', () => {
   });
 });
 
-describe('stillPrMerged', () => {
-  it('is true only for a fresh merged answer', () => {
-    expect(stillPrMerged('merged')).toBe(true);
+describe('tipUnread', () => {
+  it('is true for a tip no read returned', () => {
+    expect(tipUnread('')).toBe(true);
   });
 
-  it('is false for a fresh not-merged answer, keeping a flipped host answer from deleting', () => {
-    expect(stillPrMerged('not-merged')).toBe(false);
+  it('is false for a sha', () => {
+    expect(tipUnread('abc1234')).toBe(false);
+  });
+});
+
+describe('a recorded tip that could not be read', () => {
+  it('keeps a branch row recorded with no tip as tip-unread, not tip-changed', () => {
+    const verdict = recordedBranchVerdict(branchRow({ tipSha: '' }), check());
+    expect(verdict.act).toBe(false);
+    expect(verdict.refusals).toEqual(['tip-unread']);
   });
 
-  it('is false for unknown, never treating silence as permission', () => {
-    expect(stillPrMerged('unknown')).toBe(false);
+  it('keeps a branch row recorded with no tip even where the live tip is also unread', () => {
+    const verdict = recordedBranchVerdict(branchRow({ tipSha: '' }), check({ tipSha: '' }));
+    expect(verdict.act).toBe(false);
+    expect(verdict.refusals).toEqual(['tip-unread']);
   });
 
-  it('is false for a failed or throttled re-ask', () => {
-    expect(stillPrMerged(null)).toBe(false);
+  it('keeps tip-unread first and appends the other branch refusals after it', () => {
+    const verdict = recordedBranchVerdict(
+      branchRow({ identity: 'main', tipSha: '' }),
+      check({ checkedOut: true }),
+    );
+    expect(verdict.refusals).toEqual(['tip-unread', 'now-checked-out', 'default-branch']);
+  });
+
+  it('keeps a worktree row recorded with no tip as tip-unread, not tip-changed', () => {
+    const verdict = recordedWorktreeVerdict(branchRow({ kind: 'worktree', identity: '/tree/one', tipSha: '' }), liveTree());
+    expect(verdict.act).toBe(false);
+    expect(verdict.refusals).toEqual(['tip-unread']);
+  });
+
+  it('keeps a worktree row recorded with no tip even where the live tip is also unread', () => {
+    const verdict = recordedWorktreeVerdict(
+      branchRow({ kind: 'worktree', identity: '/tree/one', tipSha: '' }),
+      liveTree({ tipSha: '' }),
+    );
+    expect(verdict.act).toBe(false);
+    expect(verdict.refusals).toEqual(['tip-unread']);
+  });
+});
+
+describe('recordOutcome', () => {
+  it('answers recorded where the identity was read and the write answered', () => {
+    expect(recordOutcome('/repo/.git', answered(undefined))).toBe('recorded');
+  });
+
+  it('answers no-repo-identity where the identity could not be read', () => {
+    expect(recordOutcome(null, null)).toBe('no-repo-identity');
+  });
+
+  it('answers write-failed where the write did not answer', () => {
+    expect(recordOutcome('/repo/.git', failed('EISDIR'))).toBe('write-failed');
+  });
+
+  it('answers write-failed where no write ran despite an identity', () => {
+    expect(recordOutcome('/repo/.git', null)).toBe('write-failed');
   });
 });
 
