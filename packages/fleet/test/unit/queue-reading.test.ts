@@ -15,6 +15,8 @@ import { whyNotReady } from '@plot-pm/domain/rules/queue';
 import { VIEWS_PER_PASS } from '@plot-pm/domain/rules/known-pr';
 import { ORPHANED_CLAIM_AGE_MS } from '@plot-pm/domain/rules/claim';
 import type { AgentEntry } from '../../src/shared/registry.js';
+import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
+import { mergeMemoOver } from '../../src/server/entry/registryd-main.js';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { shellContext } from '@plot-pm/domain/adapters/scripts';
 
@@ -181,6 +183,59 @@ describe('the host is asked once per branch, and only where the answer decides',
     }));
 
     expect(readings.slices.find((s) => s.branch === 'feature/two')?.claimable).toBe(false);
+  });
+});
+
+describe('the queue asks the host once per branch per re-ask window across ticks', () => {
+  it('answers queuedHasLanded and sliceHasMerged from one memo held across five ticks', async () => {
+    const start = Date.parse('2026-12-10T12:00:00.000Z');
+    let now = start;
+    const asked: string[] = [];
+    const memo = mergeMemoOver(
+      {
+        prMerged: async (branch) => {
+          asked.push(branch);
+          return { ok: true, value: 'not-merged' };
+        },
+      },
+      async () => new Set(),
+      () => now,
+    );
+    const world: QueueWorld = {
+      plans: async () => [plan([['feature/one', 'feature/two']])],
+      claimedBranches: async () => new Set<string>(),
+      mergedBranches: async () => wholeListing([]),
+      prIndexRows: async () => [],
+      viewLanded: async () => 'unknown',
+      briefPresent: async () => true,
+      sliceHasMerged: async (branch) => {
+        const answer = await memo.ask(branch);
+        return answer.ok && answer.value === 'merged';
+      },
+      subjectProven: async () => null,
+      queuedHasLanded: async (branch) => {
+        const answer = await memo.ask(branch);
+        return !answer.ok || answer.value === 'unknown' ? 'unknown' : answer.value === 'merged' ? 'landed' : 'not-landed';
+      },
+      workerAlive: async () => true,
+      blocked: async () => false,
+      refused: async () => false,
+      remoteHead: async () => 'absent',
+      commitSubjects: async () => ({ ok: true, value: [] }),
+      now: () => 0,
+      defaultBranch: async () => 'main',
+    };
+    const entries = [manifest({ branch: 'feature/agent' })];
+    for (let tick = 0; tick < 5; tick += 1) {
+      memo.clear();
+      now = start + tick * 60_000;
+      await readQueue(entries, world);
+    }
+    expect([...asked].sort()).toEqual(['feature/agent', 'feature/one', 'feature/two']);
+    memo.clear();
+    now = start + MERGE_REASK_MS;
+    await readQueue(entries, world);
+    expect(asked).toHaveLength(6);
   });
 });
 
