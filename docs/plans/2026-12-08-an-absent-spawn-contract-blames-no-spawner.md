@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #2746
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-08, jwloka, plan-PR #4009 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/an-absent-spawn-contract-blames-no-spawner`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
