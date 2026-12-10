@@ -1,5 +1,7 @@
 import { endedDeskView } from './ended-desks.js';
 import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.js';
+import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
+import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -157,6 +159,24 @@ import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { closedOutcomeOf, closedSince, inboxOutcomeOf, inboxSkipped, issueIndexRowOf } from '@plot-pm/fleet/shared/issue-refresh';
 // The PR reader moved to the fleet package; these names stay importable from
 // here because the board's tests and its payload assembly read them.
+
+/** One carried listing file reader per repository, so the common git dir is resolved once. */
+const listingFiles = new Map<string, ScanListingIndexStore>();
+
+/**
+ * The carried listing file of `repoRoot`, built once per process.
+ *
+ * @param repoRoot - the repository the board serves.
+ * @returns the store; the board only reads it.
+ */
+const listingFileFor = (repoRoot: string): ScanListingIndexStore => {
+  const held = listingFiles.get(repoRoot);
+  if (held !== undefined) return held;
+  const store = scanListingFile({ cwd: repoRoot });
+  listingFiles.set(repoRoot, store);
+  return store;
+};
+
 export {
   applyReaction,
   hostReaction,
@@ -464,10 +484,10 @@ export interface CacheEntry {
    */
   listingReusedAgeMs: number | null;
   /**
-   * The GitHub listing fleetd last read through the host, or null where
-   * `listing` did not come from such a read. Read by `scanListingWindowFor`
-   * alone; the Bitbucket arm never sets it, since the shell still sweeps for
-   * itself.
+   * The listing last read through the host or adopted from fleetd's carried
+   * listing file, or null where `listing` came from neither. Both the GitHub
+   * and the Bitbucket arm of `scanOnce` set it, and `scanListingWindowFor`
+   * reads it to choose a full or a delta read.
    */
   listingHeld: CarriedListing | null;
   /**
@@ -3772,7 +3792,9 @@ export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promi
     if (!owned) {
       scanned = await scanOnce(
         { repoRoot: opts.repoRoot, scripts: scriptsFor(opts), refs: refsFor(opts), backend: () => resolveBackend(entry, hostFor(opts)),
-          walk: boardScanWalk(opts) },
+          walk: boardScanWalk(opts),
+          // fleetd's carried listing file, read before the host; `record: false` writes none.
+          listingFile: listingFileFor(opts.repoRoot) },
         entry,
         {
           record: false,
