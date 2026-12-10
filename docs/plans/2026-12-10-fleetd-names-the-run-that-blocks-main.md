@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** the-review-findings-close
 - **Issue:** #4129
 - **Assignee:** jwloka
 - **Review:** pr
