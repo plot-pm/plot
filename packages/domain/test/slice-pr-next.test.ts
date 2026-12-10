@@ -962,6 +962,7 @@ describe('the merge arm', () => {
 
     it('holds merge-in-flight where the PR readings are absent or unread', () => {
       expect(stacking({ stack: undefined })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+      expect(stacking({ pathSet: undefined })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
       expect(stacking({ stack: { prPaths: 'unread', mergeTree: [] } })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
       expect(stacking({ stack: { prPaths: ['packages/z.ts'], mergeTree: 'unread' } })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
     });

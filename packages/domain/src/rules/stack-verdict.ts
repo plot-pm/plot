@@ -33,7 +33,7 @@ const counts = (commit: UnsettledCommit, pathSet: readonly string[]): boolean =>
  * @param pathSet - the entries from `syncPathSet` and the generated bundles.
  * @returns `settled` where every commit lies in the set (the answer
  *   `settledPast` gives); `merge-in-flight` for an unread line, an empty set, a
- *   line not ending at its head or a commit whose diff is unread;
+ *   line with no commit or not ending at its head, or a commit whose diff is unread;
  *   `stack-full` for more than {@link ANCESTOR_ASKS_MAX} commits or more than
  *   {@link STACK_DEPTH} counted commits; otherwise `needs-pr` with the one
  *   counted commit.
@@ -42,7 +42,6 @@ export const stackLineVerdict = (unsettled: UnsettledReading, pathSet: readonly 
   if (unsettled === 'unread') return { verdict: 'merge-in-flight', unread: 'line' };
   if (pathSet.length === 0) return { verdict: 'merge-in-flight', unread: 'path-set' };
   const { commits } = unsettled;
-  if (commits.length === 0) return { verdict: 'settled' };
   if (commits.length > ANCESTOR_WALK_DEPTH || commits[0]?.sha !== unsettled.headSha) return { verdict: 'merge-in-flight', unread: 'line' };
   const counted = commits.filter((commit) => counts(commit, pathSet));
   if (counted.length === 0) return { verdict: 'settled' };
@@ -50,6 +49,7 @@ export const stackLineVerdict = (unsettled: UnsettledReading, pathSet: readonly 
   if (commits.some((commit) => commit.files === 'unknown')) return { verdict: 'merge-in-flight', unread: 'diff' };
   if (counted.length > STACK_DEPTH) return { verdict: 'stack-full', commits: commits.length, counted: counted.length };
   const [only] = counted;
+  /* v8 ignore next -- the checks above leave exactly one counted commit, and its diff read */
   if (only === undefined || only.files === 'unknown') return { verdict: 'merge-in-flight', unread: 'diff' };
   return { verdict: 'needs-pr', counted: { sha: only.sha, files: only.files } };
 };

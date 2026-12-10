@@ -389,6 +389,8 @@ describe('merge — the controller for a PR merge', () => {
       const two = { headSha: NEWER, commits: [{ sha: NEWER, files: code }, { sha: 'e'.repeat(40), files: ['packages/b.ts'] }] };
       expect(refusalOf(past(code, { ...clean, unsettled: two }))).toBe('stack-full');
       expect(refusalOf(past(code, { stack: { prPaths: 'unread', mergeTree: [] } }))).toBe('default-branch-unsettled');
+      expect(refusalOf(past(code))).toBe('default-branch-unsettled');
+      expect(refusalOf(past(code, { ...clean, pathSet: undefined }))).toBe('default-branch-unsettled');
     });
 
     it('refuses default-branch-unsettled for one code commit, an unread diff and an absent line', () => {

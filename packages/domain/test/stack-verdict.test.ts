@@ -49,6 +49,7 @@ describe('stackVerdict', () => {
     expect(stackVerdict(line(['b1', 'unknown'], [CODE, ['packages/a.ts']]), ['packages/z.ts'], [], SET)).toMatchObject({ verdict: 'merge-in-flight' });
     expect(stackVerdict(line([CODE, ['packages/a.ts']]), ['packages/z.ts'], [], [])).toMatchObject({ verdict: 'merge-in-flight' });
     expect(stackVerdict({ headSha: 'other', commits: [{ sha: CODE, files: ['packages/a.ts'] }] }, ['packages/z.ts'], [], SET)).toMatchObject({ verdict: 'merge-in-flight' });
+    expect(stackLineVerdict({ headSha: 'other', commits: [] }, SET)).toEqual({ verdict: 'merge-in-flight', unread: 'line' });
   });
 
   it('answers settled for bundle and plan commits alone, whatever the PR readings', () => {

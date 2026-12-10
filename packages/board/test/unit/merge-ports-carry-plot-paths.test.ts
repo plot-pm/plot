@@ -158,7 +158,7 @@ describe('the merge ports carry the plot path set', () => {
   it('plot-ask merge refuses a tail of six commits with one code path', async () => {
     const ports = await askPorts(repo());
     expect(SIX_CODE_TAIL.line.commits).toHaveLength(6);
-    expect(await replay(ports, SIX_CODE_TAIL)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
+    expect(await replay(ports, SIX_CODE_TAIL)).toMatchObject({ merged: false, reason: 'stack-full' });
   });
 
   it('the release approval\'s ports carry the set and pass the bookkeeping tail', async () => {
