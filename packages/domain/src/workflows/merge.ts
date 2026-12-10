@@ -300,8 +300,15 @@ const short = (sha: string | undefined): string =>
  * the reading names. The reading is written on the PR beat, every twelfth 5 s
  * scan beat, while a merge can run on any scan beat — so a freshly-read green
  * `settled` can still name a commit the branch has since moved past. The tip
- * is read fresh (`readings.defaultBranchTip`) and must equal both the
- * reading's `headSha` and its `settled.sha`; a failed tip read refuses as
+ * is read fresh (`readings.defaultBranchTip`) and must equal the reading's
+ * `headSha`. A tip past `settled.sha` passes where the reading is green, no
+ * repair record admits the PR, and {@link stackVerdict} over the line, the
+ * PR's paths and the merge-tree answers `settled` (bookkeeping commits only)
+ * or `admit` (at most `STACK_DEPTH` counted code commit, with disjoint
+ * paths and a clean merge-tree). Where the tip is the reading's head,
+ * `stack-full` and `paths-overlap` refuse by those names with
+ * {@link stackDetail}; every other answer refuses as
+ * `default-branch-unsettled`. A failed tip read refuses as
  * `unaskable`, never as a pass. This check applies only where a reading
  * exists — a missing reading is `default-branch-unread` or holds nothing, as
  * above. One bound passes the check: where the caller is a person, the head
@@ -702,9 +709,13 @@ export type MergeResult =
  * record last. The default-branch holds apply only where {@link holdsApply}
  * answers true for the PR's base and that name; a failed `prState` or an empty
  * base keeps them. For such a PR, where the tip differs from the settled
- * commit on a fresh, non-red reading — and the person's `unknown`-head bound
- * does not apply — it refuses `default-branch-unsettled` after the one
- * `prState` call and with no `prReview` call. A default-branch read or tip
+ * commit on a fresh, non-red reading, it reads the first-parent line through
+ * {@link readUnsettled}; where that line holds one counted code commit it
+ * reads the PR's paths and the merge-tree through {@link readStack}. Where
+ * {@link stackVerdict} answers neither `settled` nor `admit` — and the
+ * person's `unknown`-head bound does not apply — it refuses `stack-full`,
+ * `paths-overlap` or `default-branch-unsettled` after the one `prState` call
+ * and with no `prReview` call. A default-branch read or tip
  * read that fails refuses as `unaskable`; an absent reading holds nothing
  * unless `ports.requireReading`. A PR into another branch skips every
  * default-branch hold and reads no repair record.
