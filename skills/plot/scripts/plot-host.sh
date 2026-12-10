@@ -4969,14 +4969,9 @@ case "$op" in
       --json headSha,conclusion,status,startedAt,url,databaseId,workflowName 2>/dev/null) \
       || { echo "plot-host: $op — gh run list failed for '$branch'" >&2; exit 4; }
     if [ "$op" != run-for-sha ]; then
-      printf '%s' "$_gh_runs" | jq -c --arg sha "$sha" --arg op "$op" '[.[]
-        | if $op == "runs-active" then select(.headSha != $sha and .status != "completed")
-            | {id:(.databaseId // "" | tostring), sha:.headSha, workflow:(.workflowName // ""), status:.status,
-               startedAt:.startedAt, url:.url}
-          else select(.headSha == $sha)
-            | {sha:.headSha, workflow:(.workflowName // ""), status:.status,
-               conclusion:(if (.conclusion // "") == "" then null else .conclusion end),
-               url:.url, startedAt:.startedAt} end]' || exit 4
+      printf '%s' "$_gh_runs" | jq -c --arg sha "$sha" --arg op "$op" '[.[] | select(if $op == "runs-active" then .headSha != $sha and .status != "completed" else .headSha == $sha end)
+        | {sha:.headSha, workflow:(.workflowName // ""), status:.status} + (if $op == "runs-active" then {id:(.databaseId // "" | tostring)} else {conclusion:(if (.conclusion // "") == "" then null else .conclusion end)} end)
+        + {url:.url, startedAt:.startedAt}]' || exit 4
       exit 0
     fi
     _gh_match=$(printf '%s' "$_gh_runs" | jq -c --arg sha "$sha" \
