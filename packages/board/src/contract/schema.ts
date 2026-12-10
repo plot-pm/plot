@@ -4743,11 +4743,11 @@ export const FleetShape = z.object({
    * How old that read is, in seconds — the age of the last SUCCESSFUL fetch of
    * the ref, not of the last finished scan.
    *
-   * A scan keeps running after a failed `git fetch`, so this can differ from
-   * `ageSeconds` the moment a fetch fails: `ageSeconds` keeps counting from the
-   * scan, this keeps counting from the last fetch that actually refreshed the
-   * ref. Null exactly when no fetch has ever succeeded — never 0, which would
-   * claim a read that just happened.
+   * A scan keeps running after a failed `git fetch`, and this keeps counting
+   * from the last fetch that refreshed the ref. `ageSeconds` is this value with
+   * null read as 0, so both date the last successful fetch, not the last scan.
+   * Null exactly when no fetch has ever succeeded — never 0, which would claim
+   * a read that just happened.
    */
   readRefAge: z.number().nullable().default(null),
   /**
