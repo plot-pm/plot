@@ -41,6 +41,7 @@ import {
   positive,
   readClaimAnswer,
   resolveAgentSettings,
+  takeUpCauseOf,
   takeUpLine,
   takeUpRefusalOf,
   idleVerdict,
@@ -836,6 +837,14 @@ describe('a refused take-up', () => {
     expect(takeUpRefusalOf([{ write, result: { ok: false, why: 'failed' } }])).toBe('push');
     const other = { kind: 'declaration', worktree: '/w', branch: BRANCH, status: 'ok', summary: '' } as const;
     expect(takeUpRefusalOf([{ write: other, result: { ok: false, why: 'failed' } }])).toBeNull();
+  });
+
+  it('reads the cause of the refused write from the port, then the applier, on one line', () => {
+    expect(takeUpCauseOf([])).toBe('');
+    expect(takeUpCauseOf([{ write, result: { ok: true, value: undefined } }])).toBe('');
+    expect(takeUpCauseOf([{ write, result: { ok: false, why: 'failed', reason: 'fatal:  no\n such ref' } }])).toBe('fatal: no such ref');
+    expect(takeUpCauseOf([{ write, result: { ok: false, why: 'failed' }, reason: 'refused by the applier' }])).toBe('refused by the applier');
+    expect(takeUpCauseOf([{ write, result: { ok: false, why: 'failed' } }])).toBe('');
   });
 
   it('words a refused claim commit, and an unknown claim as the absent-branch line', () => {
