@@ -659,6 +659,8 @@ export * from './rules/person-outcome.js';
 export * from './rules/sprint-findings.js';
 export type * from './ports/ending-ask-record.js';
 export type * from './ports/refused-slices.js';
+export type * from './ports/refused-retries.js';
+export * from './rules/refused-retry.js';
 export type * from './ports/pinned-tips.js';
 export type * from './ports/reap-record.js';
 export type * from './ports/supervision-report.js';

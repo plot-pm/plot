@@ -5,8 +5,9 @@ import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import { fleetStateVouched } from '@plot-pm/domain/adapters/fleet-state/fleet-state-file';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { refusedSlicesFile } from '@plot-pm/domain/adapters/refused-slices/refused-slices-file';
+import { refusedRetriesFile } from '@plot-pm/domain/adapters/refused-retries/refused-retries-file';
 import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
-import { callerOf, type Caller, type DetachedProcess, type FleetReading, type RefusedSliceRecord, type RunLog, type Scripts } from '@plot-pm/domain';
+import { callerOf, type Caller, type DetachedProcess, type FleetReading, type RefusedRetryMarks, type RefusedSliceRecord, type RunLog, type Scripts } from '@plot-pm/domain';
 import { agentLogPath } from '../../shared/agent-log.js';
 import { parseRunMarker, type BoardConfigReader } from '../../shared/board-run.js';
 import { implementLogPath, implementStatePath } from '../../shared/implement-run.js';
@@ -217,6 +218,8 @@ export const HAND_OVER = '--hand-over';
 export interface HandOverDeps {
   /** The refused-slice record; the file adapter over the repository where absent. */
   record?: RefusedSliceRecord;
+  /** fleetd's retry marks; the file adapter over the repository where absent. */
+  marks?: RefusedRetryMarks;
   /** The run log; the file adapter over the repository where absent. */
   runLog?: RunLog;
   /** Who dispatches; read from the environment where absent. */
@@ -260,6 +263,7 @@ export const runHandOver = async (
   }
   const release = await releaseRefusedSlice({
     record: deps.record ?? refusedSlicesFile({ cwd }),
+    marks: deps.marks ?? refusedRetriesFile({ cwd }),
     runLog: deps.runLog ?? runLogFile({ cwd }),
     slug,
     branch,

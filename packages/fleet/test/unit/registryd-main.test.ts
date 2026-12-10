@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import {
   refusedSlicesFixture,
+  refusedRetriesFixture,
   runLogFixture,
   answerRecordFile,
   ANSWER_RECORD_HOME_ENV,
@@ -3755,6 +3756,63 @@ describe('queueWorldForRepo — the refused reading', () => {
       const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, undefined, refusedSlicesFixture(['bug/held']));
       expect(await queue.refused('bug/held')).toBe(true);
       expect(await queue.refused('bug/free')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('releases a due desk-reset refusal once and not a second time', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-refused-retry-'));
+    try {
+      const record = refusedSlicesFixture();
+      await record.record('bug/held', { session: 's1', reason: 'the desk reset at take-up was refused: fatal: invalid reference: origin/main, claim: unknown' });
+      let releases = 0;
+      const counting = { ...record, release: async (branch: string) => ((releases += 1), record.release(branch)) };
+      const marks = refusedRetriesFixture();
+      const warned: string[] = [];
+      // The fixture stamps 2026-01-01T00:00:00Z; 11 minutes later the retry is due.
+      const now = () => Date.parse('2026-01-01T00:11:00.000Z');
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, undefined, counting, undefined, undefined, now, undefined, marks, (l) => warned.push(l));
+      expect(await queue.refused('bug/held')).toBe(false);
+      expect(releases).toBe(1);
+      expect(marks.branches).toEqual(['bug/held']);
+      expect(warned.join('')).toContain('released once for a retry');
+      // THE SECOND REFUSAL of the same branch finds the mark and stays held.
+      await record.record('bug/held', { session: 's2', reason: 'the desk reset at take-up was refused: fatal: invalid reference: origin/main, claim: unknown' });
+      expect(await queue.refused('bug/held')).toBe(true);
+      expect(await queue.refused('bug/held')).toBe(true);
+      expect(releases).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the hold below the bound, and for a held-branch cause', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-refused-retry-'));
+    try {
+      const record = refusedSlicesFixture();
+      await record.record('bug/early', { session: 's', reason: 'the desk reset at take-up was refused, claim: unknown' });
+      await record.record('bug/worktree', { session: 's', reason: "the desk reset at take-up was refused: fatal: 'bug/worktree' is already used by worktree at '/d', claim: unknown" });
+      const marks = refusedRetriesFixture();
+      const early = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, undefined, record, undefined, undefined, () => Date.parse('2026-01-01T00:09:59.000Z'), undefined, marks);
+      expect(await early.refused('bug/early')).toBe(true);
+      const late = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, undefined, record, undefined, undefined, () => Date.parse('2026-01-02T00:00:00.000Z'), undefined, marks);
+      expect(await late.refused('bug/worktree')).toBe(true);
+      expect(marks.branches).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('names unreadable retry marks and keeps the hold rather than reading them as spent', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-refused-retry-'));
+    try {
+      const record = refusedSlicesFixture();
+      await record.record('bug/held', { session: 's', reason: 'the desk reset at take-up was refused, claim: unknown' });
+      const warned: string[] = [];
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, undefined, record, undefined, undefined, () => Date.parse('2026-01-02T00:00:00.000Z'), undefined, refusedRetriesFixture([], true), (l) => warned.push(l));
+      expect(await queue.refused('bug/held')).toBe(true);
+      expect(warned.join('')).toContain('retry marks (refused-retries.tsv) are unreadable');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
