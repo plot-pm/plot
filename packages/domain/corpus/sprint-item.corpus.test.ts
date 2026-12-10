@@ -276,9 +276,13 @@ describe('the three sprint-item readers agree about what an item is', () => {
     // struck on 2026-11-09 by 82b8b73ec when github-reads-in-process
     // superseded it. If the count moves the population changed, which is a
     // finding and not a pass.
+    //
+    // Measured 2026-12-10: 15 lines. The nine new ones are the plans moved from
+    // `bitbucket-costs-what-it-reads` to `the-review-findings-close` when the
+    // sprint was split, each struck in the sprint it left.
     const byKey = new Map(tsSide.map((it) => [`${it.sprint}#${it.ordinal}`, it]));
     const struck = shellSide.filter((it) => it.text.startsWith('~~'));
-    expect(struck).toHaveLength(6);
+    expect(struck).toHaveLength(15);
     for (const it of struck) {
       const other = byKey.get(`${it.sprint}#${it.ordinal}`);
       expect(other, subjectOf(it)).toBeDefined();

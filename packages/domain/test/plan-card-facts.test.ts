@@ -130,6 +130,48 @@ describe('planCardFacts: ownership', () => {
   });
 });
 
+describe('planCardFacts: the declared author', () => {
+  const people = { 'jan wloka': 'jwloka', 'max albrecht': 'eins78' };
+  const authored = (over: Partial<PlanCardFactsReadings> = {}) =>
+    facts({ state: 'draft', gitAuthor: { value: 'Max Albrecht' }, ...over }, people).ownership;
+
+  it('a Draft plan with no Assignee: and no Started: names its declared git author', () => {
+    expect(authored()).toMatchObject({ assignees: { value: ['eins78'] }, assignedFrom: { source: 'authored' } });
+  });
+
+  it('a failed author read makes the assignees unknown', () => {
+    expect(authored({ gitAuthor: { unknown: 'failed' } })).toMatchObject({ assignees: { unknown: 'failed' }, assignedFrom: null });
+  });
+
+  it('an undeclared, empty or absent author names nobody', () => {
+    for (const gitAuthor of [{ value: 'Claude' }, { value: '' }, undefined]) {
+      expect(authored({ gitAuthor })).toMatchObject({ assignees: { value: [] }, assignedFrom: null });
+    }
+  });
+
+  it('an Assignee: line wins over the author', () => {
+    expect(authored({ assignee: 'jwloka' })).toMatchObject({ assignees: { value: ['jwloka'] }, assignedFrom: { source: 'assigned' } });
+  });
+
+  it('a Started: record wins over the author', () => {
+    const records = { ...reading().records, startedRaw: '2026-12-10, Jan Wloka, bug/x' };
+    expect(authored({ records })).toMatchObject({ assignees: { value: ['jwloka'] }, assignedFrom: { source: 'started', at: '2026-12-10' } });
+  });
+
+  it('a Design, Approved or Delivered plan takes the author', () => {
+    for (const state of ['design', 'approved', 'delivered']) {
+      expect(authored({ state })).toMatchObject({ assignees: { value: ['eins78'] }, assignedFrom: { source: 'authored' } });
+    }
+  });
+
+  it('a Released, Rejected or Superseded plan, and an unread state, take no author, even where the read failed', () => {
+    for (const state of ['released', 'rejected', 'superseded', '', 'planned']) {
+      expect(authored({ state })).toMatchObject({ assignees: { value: [] }, assignedFrom: null });
+      expect(authored({ state, gitAuthor: { unknown: 'failed' } })).toMatchObject({ assignees: { value: [] }, assignedFrom: null });
+    }
+  });
+});
+
 describe('planCardFacts: lineage', () => {
   it('a relation the plan names nothing for is read and empty', () => {
     const f = facts();

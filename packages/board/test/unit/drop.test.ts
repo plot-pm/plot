@@ -94,11 +94,13 @@ function request(body: unknown): http.IncomingMessage {
 interface Captured {
   status: number;
   body: Record<string, unknown>;
+  /** How often the helper's default worktree lister ran; 0 when a case passed its own. */
+  listed: number;
 }
 
 /** A response that records rather than writes. */
 function response(): { res: http.ServerResponse; got: Captured } {
-  const got: Captured = { status: 0, body: {} };
+  const got: Captured = { status: 0, body: {}, listed: 0 };
   const res = {
     headersSent: false,
     writeHead(status: number) { got.status = status; return this; },
@@ -135,7 +137,12 @@ async function drop(
     // must pass `undefined` through rather than substituting a stub.
     ...(opts.pidAlive === undefined ? {} : { pidAlive: opts.pidAlive }),
     ...(opts.prIndex === undefined ? {} : { prIndex: opts.prIndex }),
-    ...(opts.worktrees === undefined ? {} : { worktrees: opts.worktrees }),
+    // A counting lister that answers `[]` unless the case passes its own, so no
+    // case starts a `git` process and the count shows where the lister ran.
+    worktrees: opts.worktrees ?? (() => {
+      got.listed += 1;
+      return [];
+    }),
     manifestDir: opts.manifestDir,
   };
   await handleDrop(request({ session }), res, full);
@@ -577,5 +584,126 @@ describe('#1564 — a waiting desk whose branch already merged is droppable', ()
     const body = got.body as unknown as DropResult;
     assert.equal(body.dropped, false, 'no scripts directory means the default reader answers null, not merged');
     assert.ok(fs.existsSync(file), 'the manifest survives');
+  });
+});
+
+describe('drop matches a desk to its listed worktree by either path form', () => {
+  /** A real desk directory and a symlink to it; `real` is the resolved form of the desk. */
+  const linkedDesk = (root: string, name: string): { link: string; real: string } => {
+    const target = path.join(root, `${name}-target`);
+    fs.mkdirSync(target, { recursive: true });
+    const link = path.join(root, `${name}-link`);
+    fs.symlinkSync(target, link);
+    return { link, real: fs.realpathSync(target) };
+  };
+
+  it('drops a merged desk recorded on the symlink and listed on the real path', async () => {
+    const root = repo();
+    const dir = path.join(root, 'shared-registry');
+    const { link, real } = linkedDesk(root, 'desk-a');
+    const file = manifest(dir, 'sess-link-real', link, '');
+
+    const got = await drop('sess-link-real', {
+      repoRoot: root,
+      manifestDir: dir,
+      liveness: fixedLiveness('waiting'),
+      worktrees: fixedWorktrees(real, 'bug/merged-link'),
+      prIndex: () => mergedIndex('bug/merged-link'),
+      pidAlive: () => false,
+    });
+
+    const body = got.body as unknown as DropResult;
+    assert.equal(body.dropped, true);
+    assert.equal(body.reason, 'manifest removed — agent was finished');
+    assert.ok(!fs.existsSync(file), 'the manifest is removed');
+  });
+
+  it('drops a merged desk recorded on the real path and listed on the symlink', async () => {
+    const root = repo();
+    const dir = path.join(root, 'shared-registry');
+    const { link, real } = linkedDesk(root, 'desk-b');
+    const file = manifest(dir, 'sess-real-link', real, '');
+
+    const got = await drop('sess-real-link', {
+      repoRoot: root,
+      manifestDir: dir,
+      liveness: fixedLiveness('waiting'),
+      worktrees: fixedWorktrees(link, 'bug/merged-real'),
+      prIndex: () => mergedIndex('bug/merged-real'),
+      pidAlive: () => false,
+    });
+
+    const body = got.body as unknown as DropResult;
+    assert.equal(body.dropped, true);
+    assert.equal(body.reason, 'manifest removed — agent was finished');
+    assert.ok(!fs.existsSync(file), 'the manifest is removed');
+  });
+
+  it('still refuses a live agent on a desk matched by the other path form', async () => {
+    const root = repo();
+    const dir = path.join(root, 'shared-registry');
+    const { link, real } = linkedDesk(root, 'desk-c');
+    const file = manifest(dir, 'sess-live-link', link, '');
+
+    const got = await drop('sess-live-link', {
+      repoRoot: root,
+      manifestDir: dir,
+      liveness: fixedLiveness('waiting'),
+      worktrees: fixedWorktrees(real, 'bug/merged-live'),
+      prIndex: () => mergedIndex('bug/merged-live'),
+      pidAlive: () => true,
+    });
+
+    const body = got.body as unknown as DropResult;
+    assert.equal(body.dropped, false);
+    assert.match(body.reason, /still running/);
+    assert.ok(fs.existsSync(file), 'the manifest survives');
+  });
+
+  it('a waiting case with no worktrees option asks the counting lister once and answers from the manifest branch', async () => {
+    const root = repo();
+    const dir = path.join(root, 'shared-registry');
+    const wt = path.join(root, 'plot-wt-counted');
+    fs.mkdirSync(wt, { recursive: true });
+    const file = manifest(dir, 'sess-counted', wt, 'bug/merged-counted');
+
+    const got = await drop('sess-counted', {
+      repoRoot: root,
+      manifestDir: dir,
+      liveness: fixedLiveness('waiting'),
+      prIndex: () => mergedIndex('bug/merged-counted'),
+      pidAlive: () => false,
+    });
+
+    const body = got.body as unknown as DropResult;
+    assert.equal(got.listed, 1, 'the helper\'s lister ran once');
+    assert.equal(body.dropped, true, 'the manifest branch decided the merge');
+    assert.ok(!fs.existsSync(file), 'the manifest is removed');
+  });
+
+  it('under the production lister, a merged manifest branch still drops the desk', async () => {
+    // No `worktrees` option and no spy: `gitWorktrees` runs for real. The temp
+    // desk is never listed, so the manifest's branch decides.
+    const root = repo();
+    const dir = path.join(root, 'shared-registry');
+    const wt = path.join(root, 'plot-wt-default-lister');
+    fs.mkdirSync(wt, { recursive: true });
+    const file = manifest(dir, 'sess-default-lister', wt, 'bug/merged-default');
+
+    const { res, got } = response();
+    await handleDrop(request({ session: 'sess-default-lister' }), res, {
+      repoRoot: root,
+      scriptsDir: SCRIPTS,
+      host: 'localhost',
+      port: 7777,
+      manifestDir: dir,
+      liveness: fixedLiveness('waiting'),
+      prIndex: () => mergedIndex('bug/merged-default'),
+      pidAlive: () => false,
+    });
+
+    const body = got.body as unknown as DropResult;
+    assert.equal(body.dropped, true);
+    assert.ok(!fs.existsSync(file), 'the manifest is removed');
   });
 });

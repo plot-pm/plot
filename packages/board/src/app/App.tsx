@@ -16,6 +16,7 @@ import type { DiscoveryShow, MineMode } from '@plot-pm/domain';
 import { mineDisabledReason, mineMode, mineStrictControl, comparableLogin, planIndexOf, planRoute } from '@plot-pm/domain';
 import { MineStrictToggle } from './components/MineStrictToggle.js';
 import { sanitizeSelection } from '@plot-pm/domain/rules/sprint-selection';
+import { finishLoad, IDLE_LOAD_GATE, requestLoad, type BoardLoadGate, type LoadCause } from '@plot-pm/domain/rules/board-load-gate';
 import { StoriesTab } from './components/StoriesTab.js';
 import { StoryModal } from './components/StoryModal.js';
 import { boardLinksOf } from './lib/plan.js';
@@ -90,6 +91,8 @@ const FLEET_POLL_MS = 4_000;
  * four minutes of a lie: the banner, the frozen footer and the stopped clocks
  * are already saying the numbers are old from the first failure. Only the
  * *posture* waits.
+ *
+ * A follow-up request that `load()` runs for a demand counts as one more attempt.
  */
 export const DIM_AFTER_FAILURES = 8;
 
@@ -168,8 +171,9 @@ const PENDING_PLAN_TIMEOUT_MS = 30_000;
  * This bound alone does NOT keep at most one board request live: the 4 s
  * starting-poll (`STARTING_POLL_MS`) and a channel-triggered refetch
  * (`listenForEvents`) can both fire well inside 12 s. What keeps the overlap
- * from happening is `boardLoadInFlight` below — a request already outstanding
- * makes `load()` skip starting a second one rather than merely racing it.
+ * from happening is `boardLoadGate` below: while a request is outstanding,
+ * `load()` drops a poll, and records a demand that then runs once after the
+ * request ends, so a second request never races the first.
  */
 const BOARD_POLL_TIMEOUT_MS = 12_000;
 
@@ -420,14 +424,15 @@ export function App() {
   // `DIM_AFTER_FAILURES` consecutive misses.
   const [boardUnreachable, setBoardUnreachable] = useState(false);
 
-  // Whether a `/api/board` request is currently outstanding. A ref rather
-  // than state: `load()` reads and writes it synchronously inside its own
-  // body, and a `useCallback` with an empty dependency array would otherwise
-  // close over a stale value from the render that created it. This is what
-  // stops the 4 s starting-poll or a channel refetch from starting a SECOND
-  // request while the first has not yet answered — the overlap
-  // `BOARD_POLL_TIMEOUT_MS`'s comment above warns about.
-  const boardLoadInFlight = useRef(false);
+  // Whether a `/api/board` request is outstanding, and whether a demand waits
+  // for it to end (`requestLoad`, `finishLoad`). A ref rather than state:
+  // `load()` reads and writes it synchronously inside its own body, and a
+  // `useCallback` with an empty dependency array would otherwise close over a
+  // stale value from the render that created it. A poll during a request is
+  // dropped; a demand is recorded and runs once after the request, so at most
+  // one board request is live — the overlap `BOARD_POLL_TIMEOUT_MS`'s comment
+  // above warns about.
+  const boardLoadGate = useRef<BoardLoadGate>(IDLE_LOAD_GATE);
 
   /**
    * Whether a fetch failure means the SERVER IS NOT THERE.
@@ -444,14 +449,7 @@ export function App() {
    * distinction is the discriminator, and it is drawn at the one place that can
    * see it.
    */
-  const load = useCallback(async () => {
-    // The guard the comment on `BOARD_POLL_TIMEOUT_MS` promises: a request
-    // already outstanding makes every caller — the resting poll, the 4 s
-    // starting-poll, and a channel refetch alike — skip starting a second
-    // one, rather than letting two land out of order and show older data
-    // than the screen already has.
-    if (boardLoadInFlight.current) return;
-    boardLoadInFlight.current = true;
+  const loadOnce = useCallback(async () => {
     let reached = true;
     try {
       let res: Response;
@@ -493,13 +491,33 @@ export function App() {
       // answer that was only ever a poll cycle away.
       setBoardUnreachable(!reached);
     } finally {
-      boardLoadInFlight.current = false;
       // Bumped even on a failed poll: the button is counting attempts to learn
       // the outcome, and an attempt that failed still did not confirm anything.
       // Without this a dropped poll would leave the button spinning forever.
       setPulse((n) => n + 1);
     }
   }, []);
+
+  const load = useCallback(
+    async (cause: LoadCause = 'demand') => {
+      // The guard the comment on `BOARD_POLL_TIMEOUT_MS` promises: while a
+      // request is outstanding, a poll is dropped, because the request in
+      // flight reads the same scope; a demand is recorded and runs once after
+      // the request, successful or not. Each request reads `location.search`
+      // at its own start, so a scope changed during a request rides on the
+      // follow-up.
+      const asked = requestLoad(boardLoadGate.current, cause);
+      boardLoadGate.current = asked.gate;
+      if (asked.answer !== 'start') return;
+      for (;;) {
+        await loadOnce();
+        const finished = finishLoad(boardLoadGate.current);
+        boardLoadGate.current = finished.gate;
+        if (!finished.runAgain) return;
+      }
+    },
+    [loadOnce],
+  );
 
   const onStarting = useCallback((active: boolean) => {
     setStarting((n) => Math.max(0, n + (active ? 1 : -1)));
@@ -564,12 +582,12 @@ export function App() {
 
   // Load once, then poll — no manual refresh needed. The rate goes live while a
   // start is outstanding and drops back on its own. The poll runs only while the
-  // page is visible; the visibility handler below reloads on return.
+  // page is visible; the listener's show-time refetch reloads on return.
   useEffect(() => {
     void load();
   }, [load, starting]);
   useEffect(
-    () => pollWhileShown(document, () => void load(), starting > 0 ? STARTING_POLL_MS : POLL_MS),
+    () => pollWhileShown(document, () => void load('poll'), starting > 0 ? STARTING_POLL_MS : POLL_MS),
     [load, starting],
   );
 
@@ -807,23 +825,23 @@ export function App() {
    * me'." A count is worse than a duration here, because it cannot even be
    * recomputed from the wall clock afterwards.
    *
-   * So visibility returning issues a poll. It either succeeds — and the count
-   * resets, and any overlay goes — or it fails, and the overlay is honest.
-   * Nobody should stare at a dim page for a server that came back two minutes
-   * ago.
+   * So visibility returning issues a request. It either succeeds — and the
+   * count resets, and any overlay goes — or it fails, and the overlay is
+   * honest. Nobody should stare at a dim page for a server that came back two
+   * minutes ago.
    *
-   * Both endpoints are asked, not merely the tab's own: switching tabs after
-   * returning must not be the moment the page finds out.
+   * The listener's show-time refetch (`listenForEvents`) makes the one board
+   * request on the same `visibilitychange`, so this handler loads the fleet
+   * only.
    */
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      void load();
       if (tab === 'delivery') void loadFleet();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [load, loadFleet, tab]);
+  }, [loadFleet, tab]);
 
   // Ages the "last heard" number while the server is unreachable.
   //

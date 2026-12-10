@@ -103,7 +103,7 @@ describe('readBranchPlans', () => {
     expect(read.ok && read.value.map((p) => p.path)).toEqual(['docs/plans/x.md', 'docs/plans/y.md']);
   });
 
-  it('carries each picked plan\'s branch author, asked once per contributing branch, and \'\' where the read fails', async () => {
+  it('carries each picked plan\'s branch author, asked once per contributing branch: \'\' where the read answers no entry, absent where it fails', async () => {
     const refs = refsOf({
       tips: answered([
         { branch: 'feature/x', sha: 'b'.repeat(40) },
@@ -113,7 +113,9 @@ describe('readBranchPlans', () => {
       contains: answered(['no', 'no', 'no']),
       trees: {
         [`${MAIN} docs/plans/`]: answered([]),
-        'origin/feature/x docs/plans/': answered([md('docs/plans/x1.md', '2'.repeat(40)), md('docs/plans/x2.md', '3'.repeat(40))]),
+        'origin/feature/x docs/plans/': answered([
+          md('docs/plans/x1.md', '2'.repeat(40)), md('docs/plans/x2.md', '3'.repeat(40)), md('docs/plans/x3.md', '5'.repeat(40)),
+        ]),
         'origin/idea/broken docs/plans/': answered([md('docs/plans/b.md', '4'.repeat(40))]),
         'origin/feature/none docs/plans/': answered([md('docs/plans/x1.md', '2'.repeat(40))]),
       },
@@ -123,10 +125,11 @@ describe('readBranchPlans', () => {
       },
     });
     const read = await readBranchPlans(refs, storeOf(), input);
-    expect(read.ok && read.value.map(({ path, author }) => [path, author])).toEqual([
+    expect(read.ok && read.value.map((plan) => [plan.path, 'author' in plan ? plan.author : 'absent'])).toEqual([
       ['docs/plans/x1.md', 'Ada'],
       ['docs/plans/x2.md', 'Max Albrecht'],
-      ['docs/plans/b.md', ''],
+      ['docs/plans/x3.md', ''],
+      ['docs/plans/b.md', 'absent'],
     ]);
     expect(refs.asked.filter((line) => line.startsWith('authors '))).toEqual([
       `authors ${MAIN}..origin/feature/x docs/plans/`,
