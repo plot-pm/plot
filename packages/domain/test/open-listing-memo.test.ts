@@ -31,6 +31,14 @@ describe('openMemoAnswer', () => {
     expect(openMemoAnswer(memoOf([row]), T, BEAT, [9, 10], [11])).toEqual({ rows: [row], ask: [10, 11] });
   });
 
+  it('asks a number whose memo row is not OPEN or carries no numeric number', () => {
+    const memo = memoOf([
+      { number: 9, state: 'MERGED', checks: 'green' },
+      { number: '10', state: 'OPEN', checks: 'green' },
+    ]);
+    expect(openMemoAnswer(memo, T, BEAT, [9, 10], [])).toEqual({ rows: [], ask: [9, 10] });
+  });
+
   it('asks a checks number whose memo row carried its checks past a capped lookup', () => {
     const memo = memoOf([
       { number: 9, state: 'OPEN', checks: 'unknown', checksLookup: 'skipped' },
