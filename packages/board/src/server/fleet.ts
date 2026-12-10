@@ -23,6 +23,7 @@ import {
   type FleetReading,
   type FleetSprint,
   type ReleaseTickets,
+  type IssueAbsenceKind,
   type IssueAnswer,
   type IssueRow,
   type MachineProcess,
@@ -589,6 +590,12 @@ export interface CacheEntry {
   issueError: string | null;
   /** Why the issue list cannot be asked, as the board shows it; null where unknown. */
   issueAbsence: string | null;
+  /**
+   * The kind of absence `issueAbsence` names: `no-tracker` where the repository declared no external tracker on a git
+   * host with no issue list, `not-listed` for every other absence. Set and cleared with `issueAbsence`, through
+   * {@link recordIssueAbsence}; null wherever `issueAbsence` is null.
+   */
+  issueAbsenceKind: IssueAbsenceKind | null;
   /**
    * Which of `issues`' full unplanned set WAITING ON YOU shows, decided by the
    * domain's `waitingTickets` before the `ISSUE_LIMIT` cap. `null` where the
@@ -2384,6 +2391,23 @@ const waitingOver = (
 };
 
 /**
+ * Records why the open-issue list cannot be asked, or clears the reason.
+ *
+ * The sentence and its kind move together, so a kind never outlives the
+ * sentence it describes.
+ *
+ * @param entry - the cache entry the board serves the issue reading from.
+ * @param absence - the sentence the board shows and its kind; `null` where the list can be asked.
+ */
+const recordIssueAbsence = (
+  entry: CacheEntry,
+  absence: { readonly sentence: string; readonly kind: IssueAbsenceKind } | null,
+): void => {
+  entry.issueAbsence = absence === null ? null : absence.sentence;
+  entry.issueAbsenceKind = absence === null ? null : absence.kind;
+};
+
+/**
  * Open tracker issues no plan references — the board's inbox — read with no
  * fleet.
  *
@@ -2425,7 +2449,7 @@ export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry):
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(source.reason);
+    recordIssueAbsence(entry, { sentence: issueAbsence(source.reason), kind: source.absence });
     entry.waiting = null;
     return;
   }
@@ -2455,12 +2479,12 @@ export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry):
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(reason);
+    recordIssueAbsence(entry, { sentence: issueAbsence(reason), kind: 'not-listed' });
     entry.issueSets = { answer: 'unsupported', at: stamp, failedAt: stamp, reason };
     entry.waiting = null;
     return;
   }
-  entry.issueAbsence = null;
+  recordIssueAbsence(entry, null);
   if (!said.ok) {
     const message = tracker.lastRefusal() ?? 'the issue read failed and said nothing';
     entry.issueAnswer = 'failed';
@@ -2685,7 +2709,7 @@ const readIssuesFromStore = async (
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(source.reason);
+    recordIssueAbsence(entry, { sentence: issueAbsence(source.reason), kind: source.absence });
     entry.issueSets = null;
     entry.waiting = null;
     return;
@@ -2780,7 +2804,7 @@ const installIssueIndex = async (
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = 'Open issues are not listed: the fleet has left no issue index to read.';
+    recordIssueAbsence(entry, { sentence: 'Open issues are not listed: the fleet has left no issue index to read.', kind: 'not-listed' });
     entry.waiting = null;
     return;
   }
@@ -2791,7 +2815,7 @@ const installIssueIndex = async (
     entry.issueAnswer = 'failed';
     entry.issueError =
       `the issue index holds issues from \`${index.source}\`, and this repository reads them from \`${readings.expected}\``;
-    entry.issueAbsence = null;
+    recordIssueAbsence(entry, null);
     entry.waiting = null;
     return;
   }
@@ -2799,7 +2823,7 @@ const installIssueIndex = async (
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(index.reason ?? '');
+    recordIssueAbsence(entry, { sentence: issueAbsence(index.reason ?? ''), kind: 'not-listed' });
     entry.waiting = null;
     return;
   }
@@ -2808,13 +2832,13 @@ const installIssueIndex = async (
   if (plans === null) {
     entry.issueAnswer = 'failed';
     entry.issueError = readings.plansError;
-    entry.issueAbsence = null;
+    recordIssueAbsence(entry, null);
     entry.waiting = null;
     return;
   }
   const rows = index.rows ?? [];
   entry.issues = inboxOf(rows, new Set(plans.keys()), Date.now());
-  entry.issueAbsence = null;
+  recordIssueAbsence(entry, null);
   if (index.answer === 'failed') {
     entry.issueAnswer = 'failed';
     entry.issueError = index.reason ?? 'the issue gate failed to read open issues';
@@ -3924,7 +3948,7 @@ export function freshCacheEntry(): CacheEntry {
     // a board that has not asked must not render an empty inbox as a clear
     // one, and must not stand in for a host it has not yet learned has no
     // issue read either. `createFromIssueVerdict` reads `null` as "pending".
-    issues: [], issueAnswer: null, issueError: null, issueAbsence: null, waiting: null, planMetas: null, agents: [], registry: undefined,
+    issues: [], issueAnswer: null, issueError: null, issueAbsence: null, issueAbsenceKind: null, waiting: null, planMetas: null, agents: [], registry: undefined,
     // Undefined until the first refresh asks, which is NOT `unknown`: nothing
     // has been asked yet, so the header renders nothing rather than reporting a
     // reading that was never attempted.
@@ -9229,6 +9253,7 @@ export async function buildFleet(
     heldNote: heldViewNote(entry.viewSource, opts.channelSnapshot?.().link),
     issueError: entry.issueError,
     issueAbsence: entry.issueAbsence,
+    issueAbsenceKind: entry.issueAbsenceKind,
     autoReview: settings.autoReview,
     ...(correctionBudgetValue === '' || !Number.isFinite(correctionBudgetNumber)
       ? {}

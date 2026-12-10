@@ -1309,6 +1309,22 @@ export type TicketLaneRow = z.infer<typeof TicketLaneRowSchema>;
 export const IssueAnswerSchema = z.enum(['answered', 'unsupported', 'failed']);
 export type IssueAnswer = z.infer<typeof IssueAnswerSchema>;
 
+/**
+ * Why no issue list can be asked, beside an `unsupported` answer.
+ *
+ * - `no-tracker` — the repository declared `Tracker: plot`, no external
+ *   tracker, on a git host that keeps no issue list. Nothing exists to read and
+ *   nothing failed, so the board says "no tracker" and draws no warning.
+ * - `not-listed` — every other absence: a declared tracker no connector lists
+ *   here, or a repository that declared none. A list may exist that the board
+ *   cannot read.
+ *
+ * A separate field and not a fourth `IssueAnswer`: the answer still says the
+ * board could not ask, which every create-from-issue control reads.
+ */
+export const IssueAbsenceKindSchema = z.enum(['no-tracker', 'not-listed']);
+export type IssueAbsenceKind = z.infer<typeof IssueAbsenceKindSchema>;
+
 /** The Discovery tab's tickets, grouped into D7's three visible lanes. */
 export const TicketLaneGroupsSchema = z.object({
   open: z.array(TicketLaneRowSchema),
@@ -5092,6 +5108,12 @@ export const FleetShape = z.object({
    * older server and a board that has not asked yet both send.
    */
   issueAbsence: z.string().nullable().default(null),
+  /**
+   * The kind of absence `issueAbsence` names. Null where none is known, which an
+   * older server and a board that has not asked yet both send, and a client
+   * then reads a bare `unsupported` answer as before.
+   */
+  issueAbsenceKind: IssueAbsenceKindSchema.nullable().default(null),
   /**
    * The `Auto-review` key of `## Plot Config`, as the server read it. Absent
    * where the key is missing or an older server sends nothing; never defaulted.

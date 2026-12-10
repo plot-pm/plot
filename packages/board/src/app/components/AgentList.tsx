@@ -159,7 +159,7 @@ import {
 } from '../lib/agent-rows/delivery-view.js';
 import { shrinkNote } from '../lib/agent-rows/actions.js';
 import { footerFact, unplacedDetails } from '../lib/agent-rows/footer-fact.js';
-import { hostAnswer, issueNote, prStatusEntry, scanHostNote } from '../lib/agent-rows/host-notes.js';
+import { hostAnswer, issueNote, prStatusEntry, scanHostNote, trackerReadingOf } from '../lib/agent-rows/host-notes.js';
 import { machineHealth, type MachineDot, type MachineHealth } from '../lib/agent-rows/machine-health.js';
 import { rowKey } from '../lib/agent-rows/row-identity.js';
 // THE ROW ESTATE, in three modules beside this one. `AgentList` is the shell:
@@ -1014,7 +1014,7 @@ export function AgentList({
       unassignedKeys: fleet.waiting.unassignedKeys ?? [],
       assignedToOthersKeys: fleet.waiting.assignedToOthersKeys ?? [],
     },
-    answer: fleet.issueAnswer ?? null,
+    answer: trackerReadingOf(fleet),
     reader,
     source: fleet.waiting?.source ?? null,
     mine: deliveryMineOf(mode),
@@ -1347,7 +1347,7 @@ export function AgentList({
         const unplacedFolded = isFolded('section', 'not-placed', view.notPlaced.length, collapsed);
         const unplacedPace = headingPace(groupPace(view.notPlaced.flatMap((u) => u.rows), active), unplacedFolded);
         const youHead = youHeaderOf({
-          view, placement, reader, ticketAnswer: fleet.issueAnswer ?? null, phaseMap,
+          view, placement, reader, ticketAnswer: trackerReadingOf(fleet), phaseMap,
           stories: stories ?? [], cards: cards ?? [],
           releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey, origin: typeof location === 'undefined' ? undefined : location.origin,
         });
@@ -1434,7 +1434,7 @@ export function AgentList({
         const issues = fleet.issueAnswer === 'answered' ? filteredIssues : [];
         const ticketSplit = splitTicketRows(issues, placement.tickets, placement.unplaced, scopeTicketView.findingKeys);
         const ticketInput = {
-          answer: fleet.issueAnswer ?? null,
+          answer: trackerReadingOf(fleet),
           assigned: ticketSplit.assigned,
           others: ticketSplit.others,
           unassigned: scopeTicketView.noPlan?.unassigned ?? fleet.waiting?.unassigned ?? null,
@@ -2211,6 +2211,7 @@ export function AgentList({
                 this renders them, after the five sections. Its anchor is `#tickets`. */}
             <TicketsSectionView
               issueAnswer={fleet.issueAnswer}
+              trackerAbsence={fleet.issueAbsenceKind ?? null}
               assigned={ticketSplit.assigned}
               others={ticketSplit.others}
               unassigned={ticketInput.unassigned}

@@ -1,10 +1,20 @@
-import { refusalKind, resetApplies, prStatus } from '@plot-pm/domain';
+import { refusalKind, resetApplies, prStatus, trackerReading, type TrackerReading } from '@plot-pm/domain';
 import { hostAnswer } from '@plot-pm/domain/rules/machine-health';
 import type { BoardStatus } from '@plot-pm/domain/rules/default-branch';
 import {
   type AgentRow,
   type Fleet,
 } from '../../../contract/schema.js';
+
+/**
+ * What the board reads of the tracker: the fleet's issue answer, with `no-tracker` where the fleet records that the
+ * repository declared no external tracker on a git host with no issue list.
+ *
+ * @param fleet - the payload's `issueAnswer` and `issueAbsenceKind`; an older server sends no kind.
+ * @returns the reading the Delivery tab's ticket counts, header and groups take; `null` before the first read.
+ */
+export const trackerReadingOf = (fleet: Partial<Pick<Fleet, 'issueAnswer' | 'issueAbsenceKind'>>): TrackerReading | null =>
+  trackerReading(fleet.issueAnswer ?? null, fleet.issueAbsenceKind ?? null);
 
 /**
  * The PR refresh cadence `prStatus` measures a reading's age against, when the

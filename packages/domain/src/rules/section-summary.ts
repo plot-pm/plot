@@ -163,7 +163,7 @@ export const machineSummary = (group: Pick<MachineHeaderGroup, 'meters'>, thresh
 /** What the Tickets summary reads. */
 export interface TicketsSummaryInput {
   /** `ticketsSection`'s state: only `rows` carries counts. */
-  state: 'rows' | 'failed' | 'unsupported' | 'unasked';
+  state: 'rows' | 'failed' | 'unsupported' | 'unasked' | 'no-tracker';
   assigned: number;
   others: number;
   /** The waiting read's unassigned count; `null` where it carries none. */
@@ -180,7 +180,7 @@ export interface TicketsSummaryInput {
  * The folded summary of Tickets: assigned to me, others, unassigned and the count the filters hide.
  *
  * @param input - the state and the counts.
- * @returns `? tickets unread` where the tracker gave no rows; otherwise `◉ N assigned to me` (blue above 0), `N others`, `N unassigned` (`? unassigned` with a `null` count where the read carries none) and `N hidden by filter`, each `zero` at 0. Both forms end with `◎ N delivered by the sprint` and `⚑ N found` where the input carries those counts: grey above 0, `zero` at 0, and `◎ ? …`/`⚑ ? …` unread where the count is `null`.
+ * @returns `no tracker` (grey) where the repository has none; `? tickets unread` where the tracker gave no rows; otherwise `◉ N assigned to me` (blue above 0), `N others`, `N unassigned` (`? unassigned` with a `null` count where the read carries none) and `N hidden by filter`, each `zero` at 0. Both forms end with `◎ N delivered by the sprint` and `⚑ N found` where the input carries those counts: grey above 0, `zero` at 0, and `◎ ? …`/`⚑ ? …` unread where the count is `null`.
  */
 export const ticketsSummary = (input: TicketsSummaryInput): SummaryPart[] => {
   const counted = (key: string, icon: string, n: number, words: string, tone: SummaryTone): SummaryChip =>
@@ -188,6 +188,7 @@ export const ticketsSummary = (input: TicketsSummaryInput): SummaryPart[] => {
   const scope = (key: string, icon: string, n: number | null | undefined, words: string): SummaryChip[] =>
     n === undefined ? [] : [n === null ? chip(key, `${icon}? ${words}`, null, 'unread') : counted(key, icon, n, words, 'grey')];
   const scoped = [...scope('delivered', '◎ ', input.delivered, 'delivered by the sprint'), ...scope('found', '⚑ ', input.found, 'found')];
+  if (input.state === 'no-tracker') return [chip('tickets', 'no tracker', null, 'grey'), ...scoped];
   if (input.state !== 'rows') return [chip('tickets', '? tickets unread', null, 'unread'), ...scoped];
   return [
     counted('assigned', '◉ ', input.assigned, 'assigned to me', 'blue'),

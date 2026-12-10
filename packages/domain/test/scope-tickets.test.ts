@@ -172,6 +172,34 @@ describe('scopeTickets — an unread tracker', () => {
   }
 });
 
+describe('scopeTickets — a repository with no tracker', () => {
+  // Nothing is unread where no tracker exists: the groups count what the plans name and say nothing is lost.
+  it('counts the keys the plans name, and reads neither group as unread', () => {
+    const out = scopeTickets(input({
+      answer: 'no-tracker',
+      cards: [card({ slug: 'a', issues: ['7'], prs: [12], refutedIssues: ['50'] })],
+      rows: [],
+    }));
+    expect(out.delivered.rows.map((r) => [r.key, r.issue])).toEqual([['7', null]]);
+    expect(out.found.rows.map((r) => [r.key, r.kind])).toEqual([['50', 'verification-finding']]);
+    expect(out.delivered).toMatchObject({ count: 1, heading: 'Delivered by the sprint · 1', unread: false, incomplete: null });
+    expect(out.found).toMatchObject({ count: 1, heading: 'Found during the sprint · 1', unread: false, incomplete: null });
+  });
+
+  it('reads a group with no key as `— none`, never as `?`', () => {
+    const out = scopeTickets(input({ answer: 'no-tracker' }));
+    expect(out.delivered).toMatchObject({ count: 0, heading: 'Delivered by the sprint · 0', empty: '— none', unread: false });
+    expect(out.found).toMatchObject({ count: 0, heading: 'Found during the sprint · 0', empty: '— none', unread: false });
+  });
+
+  it('keeps a failed read and a bare unsupported read unread', () => {
+    for (const answer of ['failed', 'unsupported'] as const) {
+      const out = scopeTickets(input({ answer }));
+      expect(out.delivered).toMatchObject({ count: null, heading: 'Delivered by the sprint · ?', unread: true });
+    }
+  });
+});
+
 describe('scopeTickets — Mine', () => {
   it('hides another person\'s ticket and says how many Mine hides', () => {
     const out = scopeTickets(input({ mine: 'strict', cards: [card({ slug: 'a', issues: ['7'] })], rows: [row({ number: '7', assignees: ['bob'] })] }));

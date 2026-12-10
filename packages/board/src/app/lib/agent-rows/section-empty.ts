@@ -4,8 +4,11 @@ import type { Supervisor } from '../../../contract/schema.js';
 import type { DeliveryView, SectionHiddenCounts } from './delivery-view.js';
 import type { MachineHealth } from './machine-health.js';
 
-/** What an empty section says: `clear` has nothing to do, `unread` lost a reading, `stopped` has a source that does not run. */
-export type EmptyKind = 'clear' | 'unread' | 'stopped';
+/**
+ * What an empty section says: `clear` has nothing to do, `unread` lost a reading, `stopped` has a source that does not
+ * run, `none` has no source by design: the repository keeps no tracker, and nothing failed.
+ */
+export type EmptyKind = 'clear' | 'unread' | 'stopped' | 'none';
 
 /** The frame an open section shows in place of its content. */
 export interface SectionEmpty {
@@ -65,7 +68,7 @@ export type SectionEmptyInput =
     count: number;
     /** `issueNote` of the fleet, else its `issueError`; read for state `failed`. */
     note: string | null;
-    /** The fleet's `issueAbsence`; read for state `unsupported`. */
+    /** The fleet's `issueAbsence`; read for states `unsupported` and `no-tracker`. */
     absence: string | null;
     scope: EmptyScope;
     mine: DeliveryMine;
@@ -93,7 +96,8 @@ const notRead = (n: number): string => `${n} not read.`;
  * an `up` supervisor with a stale tick answers unread. Every Fleet answer from
  * a supervisor reading carries the reading's `detail` as its note. Machine is empty only where its headroom is
  * unmeasured and no resource limits the fleet; a measured Machine shows its
- * meters. Fleet and Machine never name the scope.
+ * meters. Fleet and Machine never name the scope. A Tickets section whose repository has no tracker and no scope row
+ * answers `none`, with no warning mark: no list exists to read, and nothing failed.
  *
  * @param input - the section's counts and readings.
  * @returns `null` for a section with rows; otherwise the kind, the sentence, the note and the Mine-hidden count.
@@ -140,14 +144,16 @@ export const sectionEmptyKind = (input: SectionEmptyInput): SectionEmpty | null 
       const hidden = hiddenOf(input.mine, input.hidden);
       if (input.state === 'failed') return { kind: 'unread', sentence: 'The tracker gave no answer.', note: input.note, hidden };
       if (input.state === 'unsupported') return { kind: 'stopped', sentence: 'The tracker cannot be read here.', note: input.absence, hidden };
+      // A scope group's rows keep the folded summary from reading empty, so its chips show beside `no tracker`.
+      if (input.state === 'no-tracker') return input.count > 0 ? null : { kind: 'none', sentence: 'No tracker.', note: input.absence, hidden };
       if (input.state === 'unasked') return { kind: 'unread', sentence: 'The tracker has not been read yet.', note: null, hidden };
       return input.count > 0 ? null : { kind: 'clear', sentence: scoped('No ticket waits for a plan', input.scope), note: null, hidden };
     }
   }
 };
 
-/** The mark of each empty kind: the clear ✓, the unread !, the stopped ■. */
-export const EMPTY_MARK: Readonly<Record<EmptyKind, string>> = { clear: '✓', unread: '!', stopped: '■' };
+/** The mark of each empty kind: the clear ✓, the unread !, the stopped ■, the none –. */
+export const EMPTY_MARK: Readonly<Record<EmptyKind, string>> = { clear: '✓', unread: '!', stopped: '■', none: '–' };
 
 /** The words of the frame's Mine button. */
 export const hiddenByMineWords = (hidden: number): string => `${hidden} hidden by Mine`;

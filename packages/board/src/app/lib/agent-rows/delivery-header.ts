@@ -3,7 +3,7 @@ import { FLEET_CONTROLS_DEFAULT, type Fleet, type FleetSprint, type Slice } from
 import { deliveryMapping, type DeliveryMapInput } from './delivery-readings.js';
 import { agentRowFactsOf, itemRowFactsOf, switchesOf } from './delivery-row-facts.js';
 import { deliveryView, type DeliveryViewScope } from './delivery-view.js';
-import { hostAnswer, issueNote } from './host-notes.js';
+import { hostAnswer, issueNote, trackerReadingOf } from './host-notes.js';
 import { releaseTodoEntriesOf } from './todo-list.js';
 import { youHeaderOf, type YouHeaderReadings } from './you-header.js';
 
@@ -12,7 +12,7 @@ export interface DeliveryHeaderReadings extends Omit<YouHeaderReadings, 'view' |
   /** The tab's mapping input. Its rows are the scope's rows; its agents and mode are replaced. */
   mappingInput: DeliveryMapInput;
   fleet: Pick<Fleet, 'agents' | 'supervisor' | 'fleetControls' | 'autoReview' | 'machine' | 'prAgeSeconds' | 'prError'
-    | 'issueAnswer' | 'issueError' | 'prNextInSeconds' | 'issueAgeSeconds'>;
+    | 'issueAnswer' | 'issueAbsenceKind' | 'issueError' | 'prNextInSeconds' | 'issueAgeSeconds'>;
   slices?: Slice[];
   sprints?: readonly Pick<FleetSprint, 'slug' | 'title' | 'release' | 'ownerHandle' | 'members'>[];
   scope?: DeliveryViewScope;
@@ -34,7 +34,7 @@ export const deliveryHeaderOf = (r: DeliveryHeaderReadings): DeliveryHeader => {
   const mapping = deliveryMapping({ ...r.mappingInput, agents: r.fleet.agents ?? [], mode: 'all' });
   const placement = placeDelivery(mapping.readings, mapping.input);
   const view = deliveryView(mapping, placement, r.slices, r.sprints, r.scope, r.now, r.planIndex);
-  const you = youHeaderOf({ ...r, view, placement, ticketAnswer: r.fleet.issueAnswer ?? null });
+  const you = youHeaderOf({ ...r, view, placement, ticketAnswer: trackerReadingOf(r.fleet) });
   const section = (key: string) => view.sections.find((s) => s.key === key);
   const agesOf = (key: string) =>
     section(key)?.groups.flatMap((g) => g.items.map((v) => itemRowFactsOf(mapping, v.placement?.id ?? '').ageMinutes)) ?? [];

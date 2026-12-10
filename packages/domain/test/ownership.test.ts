@@ -240,7 +240,7 @@ describe('ticketSourceOf maps an IssueSource and a resolved backend to a TicketS
   });
 
   it('answers null for a source nobody answers', () => {
-    expect(ticketSourceOf({ ask: 'nobody', reason: 'no connector' }, 'github', TICKET_SOURCES)).toBeNull();
+    expect(ticketSourceOf({ ask: 'nobody', reason: 'no connector', absence: 'not-listed' }, 'github', TICKET_SOURCES)).toBeNull();
   });
 });
 

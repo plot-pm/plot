@@ -122,6 +122,50 @@ describe('sectionSummariesOf', () => {
     expect(summaries.tickets.empty).not.toBeNull();
   });
 
+  // The same Bitbucket repository, read three ways: only an `unsupported` answer that carries the `no-tracker` absence
+  // reads as no tracker. A bare `unsupported`, a `not-listed` absence and a failed read stay unread.
+  describe('a repository with no tracker', () => {
+    const withTracker = (issueAnswer: string, issueAbsenceKind: string | null, issueError: string | null = null): SectionSummaryReadings => {
+      const r = readings('all');
+      return { ...r, fleet: { ...r.fleet, issueAnswer, issueAbsenceKind, issueError, issueAbsence: 'Open issues are not listed: the git host `bitbucket` has no issue list to read' } } as SectionSummaryReadings;
+    };
+
+    it('says "no tracker" in Tickets and in the You header, with no unread mark', () => {
+      const r = withTracker('unsupported', 'no-tracker');
+      const tickets = sectionSummariesOf(r).tickets;
+      expect(tickets.empty).toMatchObject({ kind: 'none', sentence: 'No tracker.' });
+      expect(tickets.empty?.note).toContain('has no issue list to read');
+      const you = deliveryHeaderOf(r).you;
+      expect(you.tickets).toMatchObject({ count: 0, text: 'no tracker', absent: true });
+      expect(you.kind).not.toBe('unread');
+    });
+
+    it('keeps a bare unsupported answer, and a `not-listed` absence, stopped and unread', () => {
+      for (const kind of [null, 'not-listed']) {
+        const r = withTracker('unsupported', kind);
+        expect(sectionSummariesOf(r).tickets.empty).toMatchObject({ kind: 'stopped', sentence: 'The tracker cannot be read here.' });
+        expect(deliveryHeaderOf(r).you.tickets).toMatchObject({ count: null, text: 'tickets unread', absent: false });
+      }
+    });
+
+    it('keeps a failed read unread, whatever absence kind a stale reading carries', () => {
+      const r = withTracker('failed', 'no-tracker', 'the tracker did not answer');
+      expect(sectionSummariesOf(r).tickets.empty).toMatchObject({ kind: 'unread', sentence: 'The tracker gave no answer.' });
+      expect(deliveryHeaderOf(r).you.tickets).toMatchObject({ count: null, text: 'tickets unread', absent: false });
+    });
+
+    it('keeps the Delivered and Found chips counted, never `?`', () => {
+      const group = (key: ScopeTicketGroup<ScopeTicketRow>['key'], count: number): ScopeTicketGroup<ScopeTicketRow> => ({
+        key, label: key, heading: key, rows: [], count, hiddenByMine: 0, empty: '— none', incomplete: null, unread: false,
+      });
+      const scopeTickets: ScopeTickets<ScopeTicketRow> = {
+        delivered: group('tickets-delivered', 1), found: group('tickets-found', 0), findingKeys: new Set(), noPlan: null,
+      };
+      const tickets = sectionSummariesOf({ ...withTracker('unsupported', 'no-tracker'), scopeTickets }).tickets;
+      expect(tickets.parts.map((p) => (p.kind === 'chip' ? p.text : ''))).toEqual(['no tracker', '◎ 1 delivered by the sprint', '⚑ 0 found']);
+    });
+  });
+
   it('adds the Delivered and Found chips from the scope groups, and a scope row keeps the summary from reading empty', () => {
     const group = (key: ScopeTicketGroup<ScopeTicketRow>['key'], count: number | null): ScopeTicketGroup<ScopeTicketRow> => ({
       key, label: key, heading: key, rows: [], count, hiddenByMine: 0, empty: '— none', incomplete: null, unread: count === null,

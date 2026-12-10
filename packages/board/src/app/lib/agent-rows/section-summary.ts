@@ -17,7 +17,7 @@ import type { DeliveryHeaderReadings } from './delivery-header.js';
 import { deliveryMapping } from './delivery-readings.js';
 import { itemRowFactsOf, switchesOf } from './delivery-row-facts.js';
 import { deliveryView, groupAnchor, sectionHiddenCounts, type DeliveryView } from './delivery-view.js';
-import { hostAnswer, issueNote } from './host-notes.js';
+import { hostAnswer, issueNote, trackerReadingOf } from './host-notes.js';
 import { machineHealth } from './machine-health.js';
 import { deliveryEmpties, hiddenByMineWords, sectionEmptyKind, type SectionEmpty } from './section-empty.js';
 import { releaseTodoEntriesOf } from './todo-list.js';
@@ -76,7 +76,7 @@ const shownHeader = (r: SectionSummaryReadings) => {
   const mapping = deliveryMapping(r.mappingInput);
   const placement = placeDelivery(mapping.readings, mapping.input);
   const shown: DeliveryView = deliveryView(mapping, placement, r.slices, r.sprints, r.scope, r.now, r.planIndex);
-  const you = youHeaderOf({ ...r, view: shown, placement, ticketAnswer: r.fleet.issueAnswer ?? null });
+  const you = youHeaderOf({ ...r, view: shown, placement, ticketAnswer: trackerReadingOf(r.fleet) });
   const section = (key: string) => shown.sections.find((s) => s.key === key);
   const agesOf = (key: string) =>
     section(key)?.groups.flatMap((g) => g.items.map((v) => itemRowFactsOf(mapping, v.placement?.id ?? '').ageMinutes)) ?? [];
@@ -141,7 +141,8 @@ export const sectionSummariesOf = (r: SectionSummaryReadings): Record<SummarySec
     health,
   });
   const split = splitTicketRows(issues, placement.tickets, placement.unplaced, r.scopeTickets?.findingKeys);
-  const ticketState = r.fleet.issueAnswer === 'answered' ? 'rows' : r.fleet.issueAnswer === null || r.fleet.issueAnswer === undefined ? 'unasked' : r.fleet.issueAnswer;
+  const reading = trackerReadingOf(r.fleet);
+  const ticketState = reading === 'answered' ? 'rows' : reading === null ? 'unasked' : reading;
   const absence = r.fleet.issueAbsence ?? '';
   const ticketsEmpty = sectionEmptyKind({
     section: 'tickets',
@@ -150,7 +151,7 @@ export const sectionSummariesOf = (r: SectionSummaryReadings): Record<SummarySec
     count: split.assigned.length + (r.tickets?.showAll === true ? split.others.length : 0)
       + (r.scopeTickets?.delivered.count ?? 0) + (r.scopeTickets?.found.count ?? 0),
     note: ticketState === 'failed' && absence !== '' ? absence : null,
-    absence: ticketState === 'unsupported' && absence !== '' ? absence : null,
+    absence: (ticketState === 'unsupported' || ticketState === 'no-tracker') && absence !== '' ? absence : null,
     scope,
     mine: mapping.input.mine,
     hidden: hidden.tickets,

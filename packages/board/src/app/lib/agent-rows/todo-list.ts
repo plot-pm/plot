@@ -1,4 +1,4 @@
-import { releaseTodoEntries, todoList, type DeliveryPlacement, type IssueAnswer, type TodoItem, type ReleaseCardView, type ReleaseTodoEntry, type TodoList } from '@plot-pm/domain';
+import { releaseTodoEntries, todoList, type DeliveryPlacement, type TrackerReading, type TodoItem, type ReleaseCardView, type ReleaseTodoEntry, type TodoList } from '@plot-pm/domain';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
 import type { AgentRow } from '../../../contract/schema.js';
@@ -32,7 +32,7 @@ export const releaseTodoEntriesOf = (
 export const todoListOf = (
   view: DeliveryView,
   placement: DeliveryPlacement,
-  ticketAnswer: IssueAnswer | null,
+  ticketAnswer: TrackerReading | null,
   releases: readonly ReleaseTodoEntry[] = [],
 ): TodoList => {
   const items: TodoItem[] = view.sections.flatMap((s) =>
