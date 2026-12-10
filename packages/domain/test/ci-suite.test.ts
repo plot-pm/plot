@@ -797,8 +797,8 @@ describe('#2773: a bracket class keeps its meaning [question-bracket-class-row]'
     ['plot-de[l]iver.sh s', 'deliver'],
     ['a trailing ] after a closed class is stripped: plot-dispatch.s[h]] s', 'dispatch'],
     ['a trailing ] with no class is stripped: bash plot-dispatch.sh]', 'dispatch'],
-  ] as const)('%s', (command, action) => {
-    command = command.replace(/^.*: /, '');
+  ] as const)('%s', (row, action) => {
+    const command = row.replace(/^.*: /, '');
     expect(controllerInvocation(command)).toBe(action);
     expect(unreadableWord(command)).toBeNull();
   });
