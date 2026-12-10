@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-10, jwloka, plan-PR #4103 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-board-reads-fleetds-listing`
+- **Started:** 2026-12-10, Jan Wloka, `bug/one-open-listing-per-fleetd-pass`
 
 ## Changelog
 
