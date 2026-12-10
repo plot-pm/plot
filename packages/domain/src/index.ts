@@ -68,6 +68,7 @@ export * from './rules/channel.js';
 export * from './rules/fleetd-live.js';
 export * from './rules/fleetd-supervisor.js';
 export * from './rules/event-window.js';
+export * from './rules/board-load-gate.js';
 export * from './rules/board-watch.js';
 export * from './rules/index-findings.js';
 export * from './rules/eligible.js';
