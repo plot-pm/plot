@@ -8,6 +8,8 @@ import {
   type PlanOrderedSlice,
   type QueueAgent,
   type MergedSetState,
+  type MergedSetPath,
+  type MergedSetPlainReason,
   type QueueReadings,
   type QueuedSlice,
 } from '@plot-pm/domain/rules/queue';
@@ -274,6 +276,20 @@ export interface MergedListing {
    * holds none.
    */
   failed: boolean;
+  /**
+   * The read path that produced the answer: `delta`, `aged`, `store` or
+   * `plain`. A failed aged listing that the same read answered with a delta
+   * names `delta`. {@link MergedSetState.path} carries it to the tick line.
+   */
+  path: MergedSetPath;
+  /** Why the read asked the plain listing; present only where `path` is `plain`. */
+  plainReason?: MergedSetPlainReason;
+  /** The store's `complete` flag as the read found it, or `none` where no store read. */
+  storeComplete: boolean | 'none';
+  /** The `--since` stamp of the delta the read asked; absent where it asked no delta. */
+  since?: string;
+  /** The host calls this read made, the difference of its `HostTally` across the read. */
+  requests: number;
 }
 
 export type { QueuedBranch };
@@ -613,13 +629,24 @@ const claimReadingsOf = async (
  * A listing that is not whole and names no kind reads `failed`: something
  * refused it, and `null` would print a state with no cause.
  *
+ * The read's path, plain reason, store flag, delta stamp and request count are
+ * copied as they are.
+ *
  * @param listing - the merged listing, as the world answered it.
- * @returns the state and the refusal's kind.
+ * @returns the state, the refusal's kind and the read's path and cost.
  */
 const mergedSetOf = (listing: MergedListing): MergedSetState => {
+  const { path, plainReason, storeComplete, since, requests } = listing;
+  const read = {
+    path,
+    storeComplete,
+    requests,
+    ...(plainReason === undefined ? {} : { plainReason }),
+    ...(since === undefined ? {} : { since }),
+  };
   if (listing.whole)
-    return { state: 'whole', kind: listing.kind === 'delta' || listing.kind === 'aged' ? listing.kind : null };
-  return { state: listing.failed ? 'unaskable' : 'partial', kind: listing.kind ?? 'failed' };
+    return { state: 'whole', kind: listing.kind === 'delta' || listing.kind === 'aged' ? listing.kind : null, ...read };
+  return { state: listing.failed ? 'unaskable' : 'partial', kind: listing.kind ?? 'failed', ...read };
 };
 
 /** No branch, for a plan the merge subjects prove nothing about. */

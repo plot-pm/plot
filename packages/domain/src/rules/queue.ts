@@ -205,7 +205,44 @@ export interface MergedSetState {
    * old or older, while the store could have answered a delta.
    */
   kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | 'aged' | null;
+  /**
+   * The read path that bought a whole answer: `delta` (the store's rows plus
+   * one host call since its watermark), `aged` (the hourly plain listing),
+   * `store` (the store's rows with no host call), or `plain` (the unconditional
+   * listing, with {@link MergedSetState.plainReason}). The tick line prints it
+   * only where `state` is `whole`, as `merged-set=whole(<path>)`, and a plain
+   * path as `merged-set=whole(plain(<reason>))`.
+   */
+  path: MergedSetPath;
+  /** Why the read asked the plain listing; present only where `path` is `plain`. */
+  plainReason?: MergedSetPlainReason;
+  /**
+   * The store's `complete` flag as the read found it, or `none` where no store
+   * read at the expected version. The tick line prints `store=complete`,
+   * `store=incomplete` or `store=none`. A label only: it decides nothing.
+   */
+  storeComplete: boolean | 'none';
+  /** The `--since` stamp of the delta the read asked; absent where it asked no delta. */
+  since?: string;
+  /**
+   * The host calls the read made, counted by the read's `HostTally`. One
+   * `pr-list` call counts once however many pages the connector walks, so on
+   * Bitbucket this is a lower bound on HTTP requests.
+   */
+  requests: number;
 }
+
+/** The path a whole merged-set read took; see {@link MergedSetState.path}. */
+export type MergedSetPath = 'delta' | 'aged' | 'store' | 'plain';
+
+/**
+ * Why a merged-set read asked the plain listing: `no-store` (no backend, or no
+ * store at the expected version), `incomplete` (the store reads
+ * `complete: false`), `no-watermark` (a complete store with no usable
+ * watermark), `delta-full` (the delta answered as many rows as its limit), or
+ * `delta-failed` (the delta failed or answered with a refusal).
+ */
+export type MergedSetPlainReason = 'no-store' | 'incomplete' | 'no-watermark' | 'delta-full' | 'delta-failed';
 
 /** What the registry read when it asked whether it could hand anything over. */
 export interface QueueReadings {

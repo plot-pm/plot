@@ -260,6 +260,7 @@ import {
   QUEUE_HOLDS,
   handOverCheck,
   HAND_OVER_MAX_AGE_MS,
+  type MergedSetPlainReason,
   type QueueHold,
 } from '@plot-pm/domain/rules/queue';
 import {
@@ -1196,12 +1197,25 @@ export const queueWorldForRepo = (
       // own limit (`bb_state_listing`'s row-limit mode), so asking 500 there
       // would cost 10 requests per tick; 50 keeps this call at the same
       // 3-request budget `PR_REQUESTS_PER_REFRESH.bitbucket` already assumes.
+      // THE READ'S COST IS THE TALLY'S GROWTH ACROSS IT, so `req=` on the tick
+      // line counts the host calls this read made and no new counter exists.
+      const before = tally.calls;
       const backend = await host.backend();
       const limit = backend.ok && backend.value === 'bitbucket' ? 50 : 500;
       /** The heads of the listed rows the host reports as `MERGED`. */
       const mergedHeads = (rows: readonly PrListingRow[]): string[] =>
         rows.flatMap((row) => (row.state === 'MERGED' && typeof row.head === 'string' ? [row.head] : []));
-      const full = async (): Promise<MergedListing> => {
+      // THE STORE'S FLAG, READ ONCE BELOW; `none` until a store reads.
+      let storeComplete: boolean | 'none' = 'none';
+      /** The listing with the read's store flag and request count added. */
+      const done = (listing: Omit<MergedListing, 'storeComplete' | 'requests'>): MergedListing => ({
+        ...listing,
+        storeComplete,
+        requests: tally.calls - before,
+      });
+      /** How a plain listing names its path: the hourly one, or a plain one and its reason. */
+      type PlainPath = { path: 'aged' } | { path: 'plain'; plainReason: MergedSetPlainReason };
+      const full = async (how: PlainPath): Promise<Omit<MergedListing, 'storeComplete' | 'requests'>> => {
         tally.calls += 1;
         const answer = await host.prListing({ state: 'merged', limit });
         // A FAILED LISTING NAMES ITS OWN REFUSAL. `whole: false` says the set is
@@ -1214,6 +1228,7 @@ export const queueWorldForRepo = (
             whole: false,
             kind: answer.refusal?.kind ?? 'failed',
             failed: true,
+            ...how,
           };
         // A PARTIAL ANSWER KEEPS ITS ROWS AND IS NOT WHOLE. `prListing` answers
         // the rows that arrived beside its refusal, so a branch missing from
@@ -1233,10 +1248,12 @@ export const queueWorldForRepo = (
           carriedHeads = merged;
           lastWholeAt = clock();
         }
-        return { merged, whole, kind: refusal?.kind ?? null, failed: false };
+        return { merged, whole, kind: refusal?.kind ?? null, failed: false, ...how };
       };
       /** The listing with the carried heads unioned into its set. */
-      const withCarried = (listing: MergedListing): MergedListing => ({
+      const withCarried = (
+        listing: Omit<MergedListing, 'storeComplete' | 'requests'>,
+      ): Omit<MergedListing, 'storeComplete' | 'requests'> => ({
         ...listing,
         merged: new Set([...listing.merged, ...carriedHeads]),
       });
@@ -1245,25 +1262,28 @@ export const queueWorldForRepo = (
       // exposes, by the same backend word, so a store this tick's earlier
       // `prIndexRows()` read as empty (missing/incomplete/wrong-version) also
       // decides `full` here — the two readings cannot disagree.
-      if (!backend.ok) return full();
+      if (!backend.ok) return done(await full({ path: 'plain', plainReason: 'no-store' }));
       const held = await index.read(backend.value);
       const store = held.ok ? held.value : null;
+      storeComplete = store === null ? 'none' : store.complete;
       const window = mergedSetWindowFor(store, lastWholeAt, clock());
-      if (window.kind === 'full' && window.aged !== true) return full();
+      // THE REASON A PLAIN LISTING WAS ASKED, in the order the window rule refuses.
+      const plainReason: MergedSetPlainReason = store === null ? 'no-store' : !store.complete ? 'incomplete' : 'no-watermark';
+      if (window.kind === 'full' && window.aged !== true) return done(await full({ path: 'plain', plainReason }));
       // AN AGED PLAIN LISTING CATCHES A MERGE THE DELTA MISSED. The host's
       // search index updates late, so a merged PR whose `updatedAt` lies below
       // the next watermark is never in a delta. The attempt is stamped before
       // the call, so a failed or throwing call also waits an hour.
-      let aged: MergedListing | null = null;
+      let aged: Omit<MergedListing, 'storeComplete' | 'requests'> | null = null;
       if (window.kind === 'full') {
         lastWholeAt = clock();
-        aged = await full();
-        if (aged.whole) return { ...aged, kind: 'aged' };
+        aged = await full({ path: 'aged' });
+        if (aged.whole) return done({ ...aged, kind: 'aged' });
       }
       // A FAILED AGED LISTING IS NOT AN EMPTY SET: the same tick asks the
       // delta, against the same watermark the store would have answered.
       const since = window.kind === 'delta' ? window.since : sinceWatermark(store?.watermark ?? null);
-      if (since === null) return withCarried(aged ?? (await full()));
+      if (since === null) return done(withCarried(aged ?? (await full({ path: 'plain', plainReason: 'no-watermark' }))));
       tally.calls += 1;
       const answer = await host.prListing({ state: 'merged', limit, since });
       // ANY DELTA TROUBLE FALLS THROUGH TO THE FULL CALL IN THE SAME TICK.
@@ -1272,10 +1292,13 @@ export const queueWorldForRepo = (
       // answer — none of them are unioned with the stored rows. After a failed
       // aged listing, the tick asks no second plain listing: it answers the
       // failed one, with the carried heads kept.
-      if (answer.answer !== 'answered' || answer.rows.length === limit) return withCarried(aged ?? (await full()));
+      if (answer.answer !== 'answered' || answer.rows.length === limit) {
+        const reason: MergedSetPlainReason = answer.answer !== 'answered' ? 'delta-failed' : 'delta-full';
+        return done({ ...withCarried(aged ?? (await full({ path: 'plain', plainReason: reason }))), since });
+      }
       const deltaHeads = mergedHeads(answer.rows);
       const merged = new Set([...deltaHeads, ...indexMergedHeads(store?.rows ?? []), ...carriedHeads]);
-      return { merged, whole: true, kind: 'delta', failed: false };
+      return done({ merged, whole: true, kind: 'delta', failed: false, path: 'delta', since });
     },
     // A GOING VERIFY RUN HOLDS AN AGENT SLOT, so `scaleUp` counts it.
     verifying: () => verifyingCount(repoRoot),

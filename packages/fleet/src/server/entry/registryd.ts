@@ -812,9 +812,21 @@ export const tickLine = (report: TickReport): string => {
     // TESTED LOOSELY, BECAUSE RENDERING MUST BE TOTAL. The field is declared
     // non-optional, and a report assembled by hand can still omit it — a log
     // writer that throws takes down the tick that was reporting the problem.
+    //
+    // A WHOLE READ NAMES ITS PATH, and a plain one its reason, so the line says
+    // which read bought the answer: `whole(delta)`, `whole(aged)`,
+    // `whole(store)` or `whole(plain(<reason>))`. `store=`, `since=` and `req=`
+    // follow on every tick that read a merged set; `since=` only where a delta
+    // was asked. A hand-built report that omits them prints the old form.
     if (queue.mergedSet != null) {
-      const { state, kind } = queue.mergedSet;
-      fields.push(`merged-set=${kind === null ? state : `${state}(${kind})`}`);
+      const { state, kind, path, plainReason, storeComplete, since, requests } = queue.mergedSet;
+      const pathWord = path === 'plain' ? (plainReason === undefined ? null : `plain(${plainReason})`) : (path ?? null);
+      const cause = state === 'whole' && pathWord !== null ? pathWord : kind;
+      fields.push(`merged-set=${cause === null ? state : `${state}(${cause})`}`);
+      if (storeComplete !== undefined)
+        fields.push(`store=${storeComplete === 'none' ? 'none' : storeComplete ? 'complete' : 'incomplete'}`);
+      if (typeof since === 'string') fields.push(`since=${since}`);
+      if (typeof requests === 'number') fields.push(`req=${requests}`);
     }
     // `started=` IS OMITTED WHEN NOBODY ASKED TO SCALE, the same rule the three
     // fields above follow: `started=0` on a tick that never read a cap claims
