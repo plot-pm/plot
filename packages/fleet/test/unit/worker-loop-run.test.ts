@@ -765,6 +765,15 @@ describe('runWorkerLoop — a prompt', () => {
     expect(r.logs).toContain(`plot-worker-loop: could not reset the desk at ${r.wt} onto ${BRANCH}; the assignment is cleared and the agent goes free`);
   });
 
+  it('names the git cause of a refused desk reset in the line and the refused-slice record', async () => {
+    const r = rig(ASSIGNED, [], { config: { ...rigConfig(), waitBudgetSeconds: 100 } });
+    const cause = "fatal: 'x' is already used by worktree at '/desks/other'";
+    const trees: Trees = { ...r.ports.trees, resetOnto: async () => ({ ok: false, why: 'failed', reason: cause }) };
+    r.deps = { ...r.deps, ports: { ...r.ports, trees } };
+    expect(await runWorkerLoop(r.deps)).toBe(124);
+    expect(r.logs).toContain(`plot-worker-loop: could not reset the desk at ${r.wt} onto ${BRANCH} — ${cause}; the assignment is cleared and the agent goes free`);
+  });
+
   it.each([
     ['held-by-agent', 'REGISTRY LOCK VIOLATION'],
     ['stale-claim', `release it with plot-dispatch.sh --release ${BRANCH}`],

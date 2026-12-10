@@ -32,6 +32,7 @@ const freeLoop: AgentLoopReadings = {
   registration: 'unset',
   claim: 'held-by-agent',
   takeUpRefused: null,
+  takeUpCause: '',
   base: 'origin/main',
   continuation: null,
   running: null,

@@ -29,7 +29,7 @@ const deskRoots: string[] = [];
 /** `agentLoop` ROW 2: a free loop whose wait reached `Worker bound`. */
 const FREE_WAIT_RAN_OUT = {
   assignedBranch: '', waitedSeconds: 28851, boundSeconds: 28800, registration: 'unset', claim: null,
-  takeUpRefused: null, base: 'origin/main', continuation: null, running: null, exit: null, startRetries: 0,
+  takeUpRefused: null, takeUpCause: '', base: 'origin/main', continuation: null, running: null, exit: null, startRetries: 0,
   maxStartRetries: 2, markerWritten: false, markerText: '', handBack: null, checksResumeId: '',
   handBackSummary: '', localChecks: null, sliceRuns: 0, sliceMaxRuns: 12, backgroundDropResumed: false,
   sliceCostUsd: null, sliceMaxSpendUsd: null, resetRefusals: [], deskBranch: '', pushed: false, prOpen: false,
