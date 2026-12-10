@@ -30,6 +30,7 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 - [ ] [the-review-nits-of-october-are-fixed] The review nits of October are fixed (#2896) <!-- pr: #4111, branch: bug/the-review-nits-of-october-are-fixed-board -->
 - [ ] [a-plan-card-names-its-declared-author] A plan card names its declared author <!-- pr: #4112, branch: bug/a-plan-card-names-its-declared-author -->
 - [ ] [the-board-serves-under-a-path] The board serves under a path <!-- pr: #4126, branch: feature/the-board-serves-under-a-path -->
+- [ ] [main-takes-a-second-merge-before-the-first-settles] Main takes a second merge before the first settles (#4128) <!-- pr: #4132, branch: bug/main-takes-a-second-merge-before-the-first-settles -->
 
 ### Deferred
 
@@ -40,4 +41,5 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 ### Scope Changes
 - 2026-12-10: Added [a-refused-desk-reset-is-retried-and-named] to Should — fleet stalled silently on a refused desk reset (#4127); approved by jwloka 2026-12-10, no panel
 - 2026-12-10: Added [fleetd-names-the-run-that-blocks-main] to Should — a hung main CI run blocked every merge for 85 min (#4129); approved by jwloka 2026-12-10, no panel
+- 2026-12-10: Added [main-takes-a-second-merge-before-the-first-settles] to Could — merges ran at about 2.4 per hour on 2026-12-10 (#4128); approved by jwloka 2026-12-10, no panel
 
