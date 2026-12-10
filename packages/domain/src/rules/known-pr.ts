@@ -228,40 +228,56 @@ export const MERGED_SET_WHOLE_MAX_MS = 3_600_000;
  * `full` with `aged: true` is a plain listing asked because the last whole
  * plain listing is at least {@link MERGED_SET_WHOLE_MAX_MS} old, or because
  * none is recorded. `full` without the flag is a plain listing asked because
- * the store cannot be narrowed against.
+ * the store cannot be narrowed against. `delta` is one host call since the
+ * stamp. `store` asks the host nothing: the store's MERGED rows answer.
  */
-export type MergedSetWindow = { kind: 'delta'; since: string } | { kind: 'full'; aged?: true };
+export type MergedSetWindow =
+  | { kind: 'delta'; since: string }
+  | { kind: 'full'; aged?: true }
+  | { kind: 'store' };
 
 /**
- * Decides whether a merged-set read may narrow against the PR index, or must
- * ask the host for everything.
+ * Decides whether a merged-set read may answer from the PR index alone, narrow
+ * against it, or must ask the host for everything.
  *
  * A sibling of {@link import('./pr-index.js').prWindowFor}, not a call to it.
  * Both refuse on a missing store, a missing or empty watermark, and
- * `complete: false`. This rule then asks its own age question: a store that
- * can be narrowed against still answers `full` once the caller's last whole
- * plain listing is {@link MERGED_SET_WHOLE_MAX_MS} old or older, or where the
- * caller has none recorded. The bound catches a merged PR the host's delta
- * missed, whose `updatedAt` lies below the next watermark. The rule reads no
- * clock of its own: the caller passes both times.
+ * `complete: false`. This rule then asks two age questions, in this order. A
+ * store that can be narrowed against still answers `full` once the caller's
+ * last whole plain listing is {@link MERGED_SET_WHOLE_MAX_MS} old or older, or
+ * where the caller has none recorded; this check comes first, so a fresh store
+ * never skips the hourly listing. Then a store whose `at` lies less than
+ * `storeMaxAgeMs` before `now` answers `store`. The rule reads no clock of its
+ * own and reads no backend word: the caller passes every time and the bound.
  *
  * @param held - the store as it was read, or null where there was none.
  * @param lastWholeAt - epoch milliseconds of the caller's last whole plain
  *   listing or last aged attempt, whichever is later; null where there is none.
  * @param now - the caller's current time, epoch milliseconds.
+ * @param storeMaxAgeMs - how old the store's `at` may be and still answer
+ *   `store`, in milliseconds, exclusive. 0, the default, never answers `store`.
  * @returns `full` where the store cannot be narrowed against; `full` with
  *   `aged: true` where the store can be narrowed against and `lastWholeAt` is
- *   null or at least {@link MERGED_SET_WHOLE_MAX_MS} before `now`; otherwise
- *   `delta` with the store's watermark minus {@link MERGED_DELTA_OVERLAP_MS},
- *   rendered in the host's stamp format.
+ *   null or at least {@link MERGED_SET_WHOLE_MAX_MS} before `now`; `store`
+ *   where the store's `at` parses and lies at most `now` and less than
+ *   `storeMaxAgeMs` before it; otherwise `delta` with the store's watermark
+ *   minus {@link MERGED_DELTA_OVERLAP_MS}, rendered in the host's stamp format.
+ *   An unparseable `at` or one later than `now` never answers `store`.
  */
-export const mergedSetWindowFor = (held: PrIndex | null, lastWholeAt: number | null, now: number): MergedSetWindow => {
+export const mergedSetWindowFor = (
+  held: PrIndex | null,
+  lastWholeAt: number | null,
+  now: number,
+  storeMaxAgeMs = 0,
+): MergedSetWindow => {
   const full: MergedSetWindow = { kind: 'full' };
   if (held === null) return full;
   if (!held.complete) return full;
   const since = sinceWatermark(held.watermark);
   if (since === null) return full;
   if (lastWholeAt === null || now - lastWholeAt >= MERGED_SET_WHOLE_MAX_MS) return { kind: 'full', aged: true };
+  const age = now - Date.parse(held.at);
+  if (age >= 0 && age < storeMaxAgeMs) return { kind: 'store' };
   return { kind: 'delta', since };
 };
 

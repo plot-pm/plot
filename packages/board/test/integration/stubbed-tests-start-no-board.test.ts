@@ -587,9 +587,11 @@ describe('a browser test that stubs its own state starts no board', () => {
 // with its verb and consequence at 375 px and no content past its card. It serves its state through the catalogue and starts no board.
 // 107 → 108 on 2026-12-09: `delivery-ticket-plan-retry.browser.test.ts`, for a `ticket-plan-missing` row's Retry control under You ›
 // Blocks delivery at 375 px with no content past its card. It serves its state through the catalogue and starts no board.
-// 108 → 109 on 2026-12-06: `the-board-serves-under-a-path.browser.test.ts`, for a board behind a proxy that strips its path. It
+// 108 → 109 on 2026-12-10: `board-load-follow-up.browser.test.ts`, for a board load that arrives during a held board request and runs
+// once after it, and a tab return that makes one board request. It routes its state at the network boundary and starts no board.
+// 109 → 110 on 2026-12-10: `the-board-serves-under-a-path.browser.test.ts`, for a board behind a proxy that strips its path. It
 // starts a real board for the event stream and the server's plan page under the path, and two mock boards behind one origin.
-const EXPECTED_FILES = 109;
+const EXPECTED_FILES = 110;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1014,8 +1016,9 @@ const EXPECTED_FILES = 109;
 // 786 → 788 on 2026-12-09: the two `it(` in the new `delivery-ticket-plan-retry.browser.test.ts` (107 → 108 files): a `ticket-plan-missing` row shows its consequence and Retry disabled with `run-in-flight` at 375 px with no content past its card, and Retry enabled where the controller would retry. Added, not moved.
 // 788 → 789 on 2026-12-09: the one `it(` added to `release-delivery-visual.browser.test.ts`, inside a loop over 1280 px and 375 px: a 20-slice plan of the catalogue scene `a-plan-with-twenty-slices` keeps every element inside its Slices cell, its caption's left edge on the bar's, and the page without horizontal scroll. Added, not moved.
 // 789 → 790 on 2026-12-09: one `it(` added to `approve.browser.test.ts`: at 375 px a Draft plan whose author letter V and juror letter O disagree under `Shape gates: disagree` shows Approve disabled with both letters and `/plot-approve <slug> --who <handle>`, and the reason stays inside its card. Added, not moved.
-// 790 → 796 on 2026-12-06: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (108 → 109 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
-const EXPECTED_TESTS = 796;
+// 790 → 792 on 2026-12-10: the two `it(` in the new `board-load-follow-up.browser.test.ts` (108 → 109 files): the Archived toggle during a held board request makes one follow-up carrying `archived=1` with one board request in flight, and a hidden tab that shows again makes one board request. Added, not moved.
+// 792 → 798 on 2026-12-10: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (109 → 110 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
+const EXPECTED_TESTS = 798;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4102 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-merged-set-read-names-its-window`
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-merged-set-reads-the-fresh-store`
+- **Started:** 2026-12-10, Jan Wloka, `bug/a-large-bitbucket-store-narrows-the-merged-set`
 
 ## Changelog
 
