@@ -15,10 +15,19 @@
 A triage on 2026-12-10 checked 33 open review-finding issues against main and kept the defects that still hold. This sprint fixes them: a reap that records an unread tip, a gate reduction that a `"$(` word escapes, a stop refusal that names a command that cannot run, a branch token that hides unread repositories, and smaller board and test defects. It ends when each Must is delivered and every fix carries a test that fails on main before it.
 
 ### Must Have
+- [x] [reap-refuses-what-it-cannot-read] The reap refuses what it cannot read (#2886) <!-- pr: #4104, branch: bug/reap-refuses-what-it-cannot-read -->
 
 ### Should Have
+- [x] [the-controller-gate-refuses-an-unreadable-word] The controller gate refuses an unreadable word (#2773) <!-- pr: #4108, branch: bug/the-controller-gate-refuses-an-unreadable-word -->
+- [ ] [the-default-label-refusal-names-its-own-stop] The default-label refusal names its own stop (#2644) <!-- pr: #4105, branch: bug/the-default-label-refusal-names-its-own-stop -->
+- [ ] [unread-branch-token-strips-trailing-markup] The unread-branch detector reads a branch token cleanly (#2859) <!-- pr: #4109, branch: bug/unread-branch-token-strips-trailing-markup -->
 
 ### Could Have
+- [ ] [drop-matches-a-desk-by-either-path-form] Drop matches a desk by either path form (#2613) <!-- pr: #4106, branch: bug/drop-matches-a-desk-by-either-path-form -->
+- [ ] [a-board-load-during-a-request-runs-after-it] A board load during a request runs after it (#2649) <!-- pr: #4107, branch: bug/a-board-load-during-a-request-runs-after-it -->
+- [ ] [the-review-nits-of-october-are-fixed] The review nits of October are fixed (#2896) <!-- pr: #4111, branch: bug/the-review-nits-of-october-are-fixed-board -->
+- [ ] [a-plan-card-names-its-declared-author] A plan card names its declared author <!-- pr: #4112, branch: bug/a-plan-card-names-its-declared-author -->
+- [ ] [the-board-serves-under-a-path] The board serves under a path <!-- pr: #4126, branch: feature/the-board-serves-under-a-path -->
 
 ### Deferred
 

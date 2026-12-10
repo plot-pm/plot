@@ -6,7 +6,7 @@
 
 - **State:** Delivered
 - **Type:** bug
-- **Sprint:** bitbucket-costs-what-it-reads
+- **Sprint:** the-review-findings-close
 - **Issue:** #2773
 - **Assignee:** jwloka
 - **Review:** pr
