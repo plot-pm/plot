@@ -1653,8 +1653,12 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
           // THE SCAN'S OPEN ROWS ANSWER FIRST. A memo no older than this pass's
           // beat answers each number whose row it holds; a row whose checks
           // lookup was skipped or broken answers no checks number, and a
-          // number the memo does not hold is asked, never read as closed.
-          const memo = openMemoAnswer(world.openMemo?.() ?? null, clock(), entry.prIntervalMs, askable, owed.keys());
+          // number the memo does not hold is asked, never read as closed. A
+          // number this pass's delta listed is newer than the memo, so the
+          // memo does not answer it: its older row would roll the delta back.
+          const deltaListed = new Set<number>();
+          for (const row of said.rows) if (typeof row.number === 'number') deltaListed.add(row.number);
+          const memo = openMemoAnswer(world.openMemo?.() ?? null, clock(), entry.prIntervalMs, askable, owed.keys(), deltaListed);
           let reasked: Pick<PrListing, 'answer' | 'rows'> = { answer: 'answered', rows: memo.rows };
           if (memo.ask.length > 0) {
             // THE LOOKUPS GO TO THE ASKED ROWS: every other open row ranks as

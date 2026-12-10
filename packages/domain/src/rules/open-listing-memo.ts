@@ -32,7 +32,9 @@ const checksReadFresh = (row: OpenListingRow): boolean =>
  * `beatMs` or later than `now`. A number in `checks` is answered only by a memo
  * row whose `checksLookup` is neither `skipped` nor `broken`, because such a
  * row holds no checks reading of its own. A number in `mergeable` alone is
- * answered by any memo row with that number. A number with no memo row is
+ * answered by any memo row with that number. A number in `newer` is never
+ * answered by the memo: an answer read after the memo listed it, and the
+ * memo's older row would overwrite that answer. A number with no memo row is
  * asked, never read as closed.
  *
  * @param memo - the memo, or null where none is held.
@@ -40,6 +42,7 @@ const checksReadFresh = (row: OpenListingRow): boolean =>
  * @param beatMs - the longest age, in ms, a memo may have and still answer.
  * @param checks - the numbers the re-ask reads checks, mergeability and review for.
  * @param mergeable - the numbers the re-ask reads only state and mergeability for.
+ * @param newer - the numbers a listing read after the memo already answered.
  * @returns the memo rows that answer, and every other number of `checks` and
  *   `mergeable` once each. It does not fail.
  */
@@ -49,6 +52,7 @@ export const openMemoAnswer = (
   beatMs: number,
   checks: readonly number[],
   mergeable: Iterable<number>,
+  newer: ReadonlySet<number> = new Set(),
 ): OpenMemoAnswer => {
   const wanted = new Map<number, boolean>();
   for (const n of checks) wanted.set(n, true);
@@ -57,7 +61,7 @@ export const openMemoAnswer = (
   const byNumber = new Map<number, OpenListingRow>();
   if (usable) {
     for (const row of memo.rows) {
-      if (typeof row.number === 'number' && row.state === 'OPEN') byNumber.set(row.number, row);
+      if (typeof row.number === 'number' && row.state === 'OPEN' && !newer.has(row.number)) byNumber.set(row.number, row);
     }
   }
   const rows: OpenListingRow[] = [];

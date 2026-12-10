@@ -56,4 +56,9 @@ describe('openMemoAnswer', () => {
     const row = { number: 9, state: 'OPEN', checksLookup: 'skipped' };
     expect(openMemoAnswer(memoOf([row]), T, BEAT, [9], [9])).toEqual({ rows: [], ask: [9] });
   });
+
+  it('asks a number that a newer listing already answered, for checks and mergeable alike', () => {
+    const memo = memoOf([{ number: 9, state: 'OPEN' }, { number: 4, state: 'OPEN' }]);
+    expect(openMemoAnswer(memo, T, BEAT, [9], [4], new Set([9, 4]))).toEqual({ rows: [], ask: [9, 4] });
+  });
 });

@@ -226,6 +226,33 @@ describe('one open listing serves the scan and the re-ask in one fleetd pass', (
     expect(onDisk(home)?.rows.find((row) => row.number === 5)?.mergeable).toBe('conflicting');
   });
 
+  it('keeps a delta MERGED row over an older memo OPEN row for the same number', async () => {
+    const home = homeOf();
+    const entry = await seed(home, [openRow(9)]);
+    const fake = fakeHost();
+    fake.said.delta = [openRow(9, { state: 'MERGED', checks: 'green', mergedAt: '2026-12-10T11:00:00Z', updatedAt: '2026-12-10T11:00:00Z' })];
+    fake.said.open = [];
+    const memo: OpenListingMemo = { at: Date.now(), rows: [openRow(9, { checks: 'green' })] };
+    await prPass(home, fake.host, entry, () => memo);
+
+    expect(onDisk(home)?.rows.find((row) => row.number === 9)?.state).toBe('MERGED');
+    expect(entry.prsByNumber?.get(9)?.state).toBe('MERGED');
+    expect(entry.prs?.get('feature/n9')).toBeUndefined();
+  });
+
+  it('keeps a delta row with a newer head over an older memo row for the same number', async () => {
+    const home = homeOf();
+    const entry = await seed(home, [openRow(9)]);
+    const fake = fakeHost();
+    fake.said.delta = [openRow(9, { headSha: 'pushed9', updatedAt: '2026-12-10T11:00:00Z' })];
+    fake.said.open = [openRow(9, { headSha: 'pushed9', checks: 'green', updatedAt: '2026-12-10T11:00:00Z' })];
+    const memo: OpenListingMemo = { at: Date.now(), rows: [openRow(9, { checks: 'green' })] };
+    await prPass(home, fake.host, entry, () => memo);
+
+    expect(onDisk(home)?.rows.find((row) => row.number === 9)?.headSha).toBe('pushed9');
+    expect(entry.prsByNumber?.get(9)?.headSha).toBe('pushed9');
+  });
+
   it('asks the owed numbers the memo does not hold in the one re-ask call', async () => {
     const home = homeOf();
     const entry = await seed(home, [openRow(9), openRow(5, { checks: 'green' }), openRow(7, { checks: 'green' })]);
