@@ -61,4 +61,22 @@ describe('openMemoAnswer', () => {
     const memo = memoOf([{ number: 9, state: 'OPEN' }, { number: 4, state: 'OPEN' }]);
     expect(openMemoAnswer(memo, T, BEAT, [9], [4], new Set([9, 4]))).toEqual({ rows: [], ask: [9, 4] });
   });
+
+  it('asks a number whose stored row names another head than the memo row', () => {
+    const memo = memoOf([{ number: 9, state: 'OPEN', headSha: 'old9', updatedAt: '2026-12-10T10:00:00Z' }]);
+    const held = new Map([[9, { headSha: 'pushed9', updatedAt: '2026-12-10T10:00:00Z' }]]);
+    expect(openMemoAnswer(memo, T, BEAT, [9], [], new Set(), held)).toEqual({ rows: [], ask: [9] });
+  });
+
+  it('asks a number whose stored row carries a later updatedAt than the memo row', () => {
+    const memo = memoOf([{ number: 9, state: 'OPEN', headSha: 'sha9', updatedAt: '2026-12-10T10:00:00Z' }]);
+    const held = new Map([[9, { headSha: 'sha9', updatedAt: '2026-12-10T11:00:00Z' }]]);
+    expect(openMemoAnswer(memo, T, BEAT, [], [9], new Set(), held)).toEqual({ rows: [], ask: [9] });
+  });
+
+  it('answers a number whose memo row is as new as the stored row', () => {
+    const row = { number: 9, state: 'OPEN', headSha: 'sha9', updatedAt: '2026-12-10T11:00:00Z' };
+    const held = new Map([[9, { headSha: 'sha9', updatedAt: '2026-12-10T10:00:00Z' }]]);
+    expect(openMemoAnswer(memoOf([row]), T, BEAT, [9], [], new Set(), held)).toEqual({ rows: [row], ask: [] });
+  });
 });

@@ -1656,9 +1656,12 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
           // number the memo does not hold is asked, never read as closed. A
           // number this pass's delta listed is newer than the memo, so the
           // memo does not answer it: its older row would roll the delta back.
+          // A stored row on another head, or with a later `updatedAt`, came
+          // from a fold after the memo's read that no delta lists again, so
+          // the memo does not answer that number either.
           const deltaListed = new Set<number>();
           for (const row of said.rows) if (typeof row.number === 'number') deltaListed.add(row.number);
-          const memo = openMemoAnswer(world.openMemo?.() ?? null, clock(), entry.prIntervalMs, askable, owed.keys(), deltaListed);
+          const memo = openMemoAnswer(world.openMemo?.() ?? null, clock(), entry.prIntervalMs, askable, owed.keys(), deltaListed, storedByNumber);
           let reasked: Pick<PrListing, 'answer' | 'rows'> = { answer: 'answered', rows: memo.rows };
           if (memo.ask.length > 0) {
             // THE LOOKUPS GO TO THE ASKED ROWS: every other open row ranks as

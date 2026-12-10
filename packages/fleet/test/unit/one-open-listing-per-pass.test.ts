@@ -253,6 +253,21 @@ describe('one open listing serves the scan and the re-ask in one fleetd pass', (
     expect(entry.prsByNumber?.get(9)?.headSha).toBe('pushed9');
   });
 
+  it('keeps a stored pushed head that no delta lists over an older memo row', async () => {
+    const home = homeOf();
+    const entry = await seed(home, [openRow(9, { headSha: 'pushed9', updatedAt: '2026-12-10T11:00:00Z' })]);
+    const fake = fakeHost();
+    fake.said.delta = [];
+    fake.said.open = [openRow(9, { headSha: 'pushed9', checks: 'green', updatedAt: '2026-12-10T11:00:00Z' })];
+    const memo: OpenListingMemo = { at: Date.now(), rows: [openRow(9, { checks: 'failing' })] };
+    await prPass(home, fake.host, entry, () => memo);
+
+    expect(fake.openCalls()).toBe(1);
+    expect(onDisk(home)?.rows.find((row) => row.number === 9)?.headSha).toBe('pushed9');
+    expect(entry.prsByNumber?.get(9)?.headSha).toBe('pushed9');
+    expect(entry.prsByNumber?.get(9)?.checks).toBe('green');
+  });
+
   it('asks the owed numbers the memo does not hold in the one re-ask call', async () => {
     const home = homeOf();
     const entry = await seed(home, [openRow(9), openRow(5, { checks: 'green' }), openRow(7, { checks: 'green' })]);
