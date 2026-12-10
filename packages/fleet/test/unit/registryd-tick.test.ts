@@ -1395,6 +1395,22 @@ describe('a tick says which hold refused each slice', () => {
         rmSync(dir, { recursive: true, force: true });
       }
     });
+
+    it('prints whole(store) with req=0 and no since for a tick over a store written 30 s ago', async () => {
+      const dir = fakeHost('github', merged(2, 'feature/fresh'), merged(1, 'feature/old'));
+      try {
+        const store = storeOf({ at: new Date(NOW - 30_000).toISOString() });
+        const real = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, store, undefined, undefined, undefined, () => NOW, () => 60_000);
+        await real.mergedBranches();
+        const line = await lineOf(real);
+        expect(line).toContain('merged-set=whole(store)');
+        expect(line).toContain('store=complete');
+        expect(line).toContain('req=0');
+        expect(line).not.toContain('since=');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
 });
 

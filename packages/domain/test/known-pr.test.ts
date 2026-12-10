@@ -145,6 +145,57 @@ describe('mergedSetWindowFor', () => {
   it('treats an unparseable store file as nothing to start from, via the caller\'s own decode', () => {
     expect(mergedSetWindowFor(decodePrIndex('{not json'), null, NOW)).toEqual({ kind: 'full' });
   });
+
+  describe('the store answer', () => {
+    const SECOND = 1_000;
+    const BOUND = 60 * SECOND;
+    /** A complete store with a watermark, written `ageMs` before NOW. */
+    const aged = (ageMs: number, over: Partial<PrIndex> = {}): PrIndex =>
+      store({ at: new Date(NOW - ageMs).toISOString(), ...over });
+    const recentWhole = NOW - 10 * MINUTE;
+
+    for (const connector of ['github', 'bitbucket']) {
+      it(`answers store for a ${connector} store written 30 s before now`, () => {
+        expect(mergedSetWindowFor(aged(30 * SECOND, { connector }), recentWhole, NOW, BOUND)).toEqual({ kind: 'store' });
+      });
+    }
+
+    it('answers delta for a store written 61 s before now with a 60 s bound', () => {
+      expect(mergedSetWindowFor(aged(61 * SECOND), recentWhole, NOW, BOUND)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    });
+
+    it('answers delta for a store written exactly the bound before now: the bound is exclusive', () => {
+      expect(mergedSetWindowFor(aged(BOUND), recentWhole, NOW, BOUND)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    });
+
+    it('answers store for a store older than 60 s and younger than a stretched bound', () => {
+      expect(mergedSetWindowFor(aged(150 * SECOND), recentWhole, NOW, 180 * SECOND)).toEqual({ kind: 'store' });
+    });
+
+    it('answers full aged for a store 30 s old where the last whole listing is 3600 s old', () => {
+      expect(mergedSetWindowFor(aged(30 * SECOND), NOW - 3600 * SECOND, NOW, BOUND)).toEqual({ kind: 'full', aged: true });
+    });
+
+    it('answers full for a store 30 s old marked incomplete', () => {
+      expect(mergedSetWindowFor(aged(30 * SECOND, { complete: false }), recentWhole, NOW, BOUND)).toEqual({ kind: 'full' });
+    });
+
+    it('answers full for a missing store under a bound', () => {
+      expect(mergedSetWindowFor(null, recentWhole, NOW, BOUND)).toEqual({ kind: 'full' });
+    });
+
+    it('does not answer store for an unparseable at', () => {
+      expect(mergedSetWindowFor(store({ at: 'not-a-stamp' }), recentWhole, NOW, BOUND)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    });
+
+    it('does not answer store for an at later than now', () => {
+      expect(mergedSetWindowFor(aged(-5 * SECOND), recentWhole, NOW, BOUND)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    });
+
+    it('does not answer store with no bound given', () => {
+      expect(mergedSetWindowFor(aged(SECOND), recentWhole, NOW)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    });
+  });
 });
 
 describe('landedSource', () => {

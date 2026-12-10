@@ -202,9 +202,10 @@ export interface MergedSetState {
    * learning which read paid for it.
    *
    * `aged` is a whole plain listing asked because the last one was an hour
-   * old or older, while the store could have answered a delta.
+   * old or older, while the store could have answered a delta. `store` is the
+   * store's MERGED rows, unioned with the carried heads, with no host call.
    */
-  kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | 'aged' | null;
+  kind: 'throttled' | 'secondary' | 'auth' | 'failed' | 'delta' | 'aged' | 'store' | null;
   /**
    * The read path that bought a whole answer: `delta` (the store's rows plus
    * one host call since its watermark), `aged` (the hourly plain listing),
