@@ -18,6 +18,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 - [x] [fleetd-reuses-a-not-merged-reading] fleetd reuses a not-merged reading (#4098) <!-- pr: #4101, branch: bug/fleetd-reuses-a-not-merged-reading -->
 - [ ] [the-merged-set-reads-the-fresh-store] The merged set reads the fresh store (#4099) <!-- pr: #4102, branch: bug/a-large-bitbucket-store-narrows-the-merged-set -->
 - [ ] [the-board-reads-fleetds-listing] The board reads fleetd's listing (#4100) <!-- pr: #4103, branch: bug/one-open-listing-per-fleetd-pass -->
+- [ ] [the-controller-gate-refuses-an-unreadable-word] The controller gate refuses an unreadable word (#2773) <!-- pr: #4108, branch: bug/the-controller-gate-refuses-an-unreadable-word -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan it commits to, and only a plan slug is read as one. -->
 
@@ -40,5 +41,6 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 ## Notes
 
 ### Scope Changes
+- 2026-12-10: Added [the-controller-gate-refuses-an-unreadable-word] to Must — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
