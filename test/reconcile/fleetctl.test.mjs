@@ -2085,20 +2085,22 @@ test('--status reports its install state ON the summary line, in every state', (
  *
  * @param box - the sandbox directory to place the stubs in
  * @param opts.kernel - what `uname -s` answers; anything but Darwin/Linux is `none`
- * @param opts.loaded - `false` not loaded, `true` loaded with a live pid, `'no-pid'` loaded with none
+ * @param opts.loaded - `false` not loaded, `true` loaded with a live pid,
+ *   `'no-pid'` loaded with none. `true`/`'no-pid'` answer loaded for WHATEVER
+ *   label is asked. `{ label, workdir }` answers loaded, with that working
+ *   directory line, ONLY for that one label; every other label gets launchd's
+ *   real 113. A test needs that when two labels are in play: the resolved
+ *   `$LABEL` and the default `com.plot-pm.fleetd`. `workdir` of `null` omits
+ *   the working-directory line (the "cannot determine" case
+ *   `supervisor_checkout` reads as `unknown`).
+ * @param opts.unloadOnBootout - with `loaded: { label }` only: a `bootout` or
+ *   `disable` of that label appends the call to `<box>/launchctl.calls` and
+ *   writes `<box>/keyed-label.gone`; `print` of that label then exits 113.
+ *   Without it, every subcommand but `print` and `list` exits 113 and records
+ *   nothing, so an unload never lands.
  * @returns the directory to prepend to `PATH`
  */
-/**
- * @param opts.loaded - `true`/`'no-pid'` answers loaded for WHATEVER label is
- *   asked, as every pre-existing caller needs (none of them key by label).
- *   `{ label, workdir }` answers loaded, with that working directory line,
- *   ONLY for that one label — every other label still gets launchd's real 113
- *   — which is what a test needs when two labels are in play: the resolved
- *   `$LABEL` and the default `com.plot-pm.fleetd` it was overridden away
- *   from. `workdir` of `null` omits the working-directory line (the "cannot
- *   determine" case `supervisor_checkout` reads as `unknown`).
- */
-function stubPlatform(box, { kernel = 'Darwin', loaded = false } = {}) {
+function stubPlatform(box, { kernel = 'Darwin', loaded = false, unloadOnBootout = false } = {}) {
   const bin = path.join(box, 'stub-bin');
   fs.mkdirSync(bin, { recursive: true });
   const write = (name, body) => {
@@ -2123,9 +2125,17 @@ function stubPlatform(box, { kernel = 'Darwin', loaded = false } = {}) {
   write('launchctl', `[ "$1" = list ] && { cat "\${PLOT_TEST_PROCS:-/nonexistent}/launchctl-list" 2>/dev/null; exit 0; }\n${
     keyedByLabel
       ? [
+        ...(unloadOnBootout
+          ? [
+            'case "$1 $2" in',
+            `  "bootout "*/${loaded.label}|"disable "*/${loaded.label}) echo "$*" >> '${path.join(box, 'launchctl.calls')}'; : > '${path.join(box, 'keyed-label.gone')}'; exit 0 ;;`,
+            'esac',
+          ]
+          : []),
         '[ "$1" = print ] || exit 113',
         'case "$2" in',
         `  */${loaded.label}) ${[
+          ...(unloadOnBootout ? [`[ -f '${path.join(box, 'keyed-label.gone')}' ] && exit 113`] : []),
           'printf \'\\tpid = 4242\\n\'',
           ...(loaded.workdir === null ? [] : [`printf '\\tworking directory = ${loaded.workdir}\\n'`]),
           'exit 0',
@@ -2657,8 +2667,12 @@ test('--dry-run reports the state it would act on, and writes nothing', () => {
  *   a function receiving the sandbox's own `root`, for "serves this
  *   checkout". Omitted keeps the flat `stubPlatform` stub, where no label is
  *   ever loaded.
+ * @param opts.unloadOnBootout - passed through to `stubPlatform` with
+ *   `defaultLoaded`, so a `bootout` of the default label lands and is recorded.
  * @param opts.expectRefusal - when true, `--start` is expected to refuse
- *   before filling a unit, so no plist is asserted into existence.
+ *   before filling a unit, so no plist is asserted into existence. The result
+ *   then also carries the sandbox, the fake home and the run's environment, for
+ *   a test that runs fleetctl again in the same sandbox.
  * @param opts.writtenLabel - the label the unit is expected to be filled
  *   under, when it differs from `PLOT_FLEET_LABEL` (e.g. resolved from a
  *   `Fleet label` config key instead of the variable).
@@ -2668,10 +2682,14 @@ const startAndReadLabel = (label, env, opts = {}) => {
   if (opts.plotConfig) fs.writeFileSync(path.join(root, 'CLAUDE.md'), opts.plotConfig);
   const home = fakeHome(box);
   const bin = stubPlatform(box, opts.defaultLoaded
-    ? { loaded: { label: 'com.plot-pm.fleetd', workdir: typeof opts.defaultLoaded.workdir === 'function' ? opts.defaultLoaded.workdir(root) : opts.defaultLoaded.workdir } }
+    ? {
+      loaded: { label: 'com.plot-pm.fleetd', workdir: typeof opts.defaultLoaded.workdir === 'function' ? opts.defaultLoaded.workdir(root) : opts.defaultLoaded.workdir },
+      unloadOnBootout: opts.unloadOnBootout,
+    }
     : {});
-  const r = run(ctl, ['--start'], root, guardBin, { HOME: home, PATH: withHarness(box, bin, process.env.PATH), ...env });
-  if (opts.expectRefusal) return { r };
+  const runEnv = { HOME: home, PATH: withHarness(box, bin, process.env.PATH), ...env };
+  const r = run(ctl, ['--start'], root, guardBin, runEnv);
+  if (opts.expectRefusal) return { r, root, box, ctl, guardBin, home, runEnv };
   const unitName = `${opts.writtenLabel ?? env.PLOT_FLEET_LABEL ?? 'com.plot-pm.fleetd'}.plist`;
   const target = path.join(home, 'Library', 'LaunchAgents', unitName);
   assert.ok(fs.existsSync(target), `no unit was filled at ${target}:\n${r.out}`);
@@ -2755,14 +2773,30 @@ test('label: --dry-run names the label that --start then writes', () => {
 
 const CONFIGURED_LABEL = '# t\n\n## Plot Config\n\n- **Fleet label:** com.example.configured\n';
 
-test('label: a default-label supervisor serving this checkout refuses --start under a configured label', () => {
-  const { r } = startAndReadLabel('label-default-this', {}, {
+test('label: a default-label supervisor serving this checkout refuses --start under a configured label, and its printed stop unloads it', () => {
+  const { r, root, box, ctl, guardBin, home, runEnv } = startAndReadLabel('label-default-this', {}, {
     plotConfig: CONFIGURED_LABEL,
     defaultLoaded: { workdir: (root) => root },
+    unloadOnBootout: true,
     expectRefusal: true,
   });
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
+  const printed = r.out.match(/PLOT_FLEET_LABEL=(\S+) plot-fleetctl\.sh --stop/)?.[1];
+  assert.equal(printed, 'com.plot-pm.fleetd', `the refusal names no stop under the default label:\n${r.out}`);
+
+  // THE ADVICE, FOLLOWED. A string test cannot show that the printed stop
+  // unloads the job; this run does.
+  const stop = run(ctl, ['--stop', '--wait', '1'], root, guardBin, { ...runEnv, PLOT_FLEET_LABEL: printed });
+  const calls = launchctlCalls(path.join(box, 'launchctl.calls'));
+  assert.ok(calls.includes(`bootout gui/${process.getuid()}/com.plot-pm.fleetd`),
+    `the printed stop booted out nothing:\n${calls.join('\n')}\n${stop.out}`);
+
+  // The guarded `launchctl bootstrap` exits 1 after the fill; only the refusal's absence is asserted.
+  const again = run(ctl, ['--start'], root, guardBin, runEnv);
+  assert.doesNotMatch(again.out, /'com\.plot-pm\.fleetd' is already loaded/, again.out);
+  const target = path.join(home, 'Library', 'LaunchAgents', 'com.example.configured.plist');
+  assert.ok(fs.existsSync(target), `no unit was filled at ${target}:\n${again.out}`);
 });
 
 test('label: a default-label supervisor serving another checkout does not block --start under a configured label', () => {
@@ -3955,10 +3989,31 @@ test('old-label bundle: start refuses every reading, word for word as refuse_lab
   assert.match(unknown.stderr, /and which checkout it serves cannot be determined/);
   assert.match(unknown.stderr, /launchd names no working directory for it/);
 });
-test('old-label bundle: start-default refuses only this checkout, same text as start', () => {
+test('old-label bundle: start-default refuses only this checkout and names the stop under its own label', () => {
   const this_ = askOldLabel('this /repos/a\n', 'start-default', LABEL_ARGS);
   assert.equal(this_.stdout, 'refuse\n');
   assert.match(this_.stderr, /is already loaded, serving THIS repository \(\/repos\/a\)/);
+  assert.match(this_.stderr, /PLOT_FLEET_LABEL=com\.plot-pm\.fleetd plot-fleetctl\.sh --stop/);
+  assert.doesNotMatch(this_.stderr, /--restart/);
+  assert.doesNotMatch(this_.stderr, /--stop, then/);
+  assert.match(this_.stderr, /~\/Library\/LaunchAgents\/com\.plot-pm\.fleetd\.plist/);
+  assert.match(this_.stderr, /stops the dispatched agents of this checkout/);
+
+  // The printed label is the one the bundle was asked about, never a constant.
+  const other = askOldLabel('this /repos/a\n', 'start-default', ['com.example.asked', ...LABEL_ARGS.slice(1)]);
+  assert.match(other.stderr, /PLOT_FLEET_LABEL=com\.example\.asked plot-fleetctl\.sh --stop/);
+  assert.match(other.stderr, /~\/Library\/LaunchAgents\/com\.example\.asked\.plist/);
+
+  for (const platform of ['systemd', 'none']) {
+    const off = askOldLabel('this /repos/a\n', 'start-default', [LABEL_ARGS[0], platform, ...LABEL_ARGS.slice(2)]);
+    assert.match(off.stderr, /PLOT_FLEET_LABEL=com\.plot-pm\.fleetd plot-fleetctl\.sh --stop/, platform);
+    assert.doesNotMatch(off.stderr, /LaunchAgents/, `${platform} named a launchd unit file`);
+  }
+
+  const start = askOldLabel('this /repos/a\n', 'start', LABEL_ARGS);
+  assert.match(start.stderr, /The fleet is already supervised here\. See it: \/plot-fleet --status/);
+  assert.match(start.stderr, /To restart it: \/plot-fleet --stop, then \/plot-fleet --start/);
+  assert.doesNotMatch(start.stderr, /PLOT_FLEET_LABEL=/);
 
   assert.equal(askOldLabel('another /repos/b\n', 'start-default', LABEL_ARGS).stdout, 'proceed\n');
   assert.equal(askOldLabel('unknown\n', 'start-default', LABEL_ARGS).stdout, 'proceed\n');
