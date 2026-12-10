@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 3
 - **Approved:** 2026-12-10, jwloka, plan-PR #4104 merged
+- **Started:** 2026-12-10, Jan Wloka, `bug/reap-refuses-what-it-cannot-read`
 
 ## Changelog
 
