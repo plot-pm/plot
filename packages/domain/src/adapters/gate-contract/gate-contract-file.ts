@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { answered, unaskable, type PortResult } from '../../port-result.js';
 import type { GateContractReader, ResolvedGate } from '../../ports/gate-contract.js';
+import { applicablePlotInstall, plotInstallRecords } from '../../rules/plugin-install.js';
 import { runProcess } from '../run-script.js';
 
 /** The relative path a plot plugin install carries its gate at, under its own `installPath`. */
@@ -19,23 +20,15 @@ export interface GateContractFileOptions {
   env?: Record<string, string | undefined>;
 }
 
-interface InstallRecord {
-  scope?: string;
-  installPath?: string;
-  projectPath?: string;
-}
-
-interface PluginRegistry {
-  plugins?: Record<string, InstallRecord[]>;
-}
-
 const pluginRootOf = (options: GateContractFileOptions, env: Record<string, string | undefined>): string =>
   options.pluginRoot ?? join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'plugins');
 
 /**
  * Resolves and reads a repository's gate, three tiers deep: a `scope:
- * "project"` plot install whose `projectPath` matches the repository root,
- * else a `scope: "user"` plot install, else the repository's own
+ * "local"` or `"project"` plot install whose `projectPath` matches the
+ * repository root, else a `scope: "user"` plot install (the lookup is
+ * `applicablePlotInstall`, which `plot-board-probe.sh` asks too), else the
+ * repository's own
  * `skills/plot/scripts/board/plot-gate.mjs`.
  *
  * **CACHES `spawnContract` BY THE GATE FILE'S SIZE AND MTIME.** A gate does
@@ -54,7 +47,7 @@ export const gateContractFile = (options: GateContractFileOptions = {}): GateCon
 
   const registryPath = join(pluginRoot, 'installed_plugins.json');
 
-  const readRegistry = async (): Promise<PluginRegistry | null> => {
+  const readRegistry = async (): Promise<unknown> => {
     let text: string;
     try {
       text = await readFile(registryPath, 'utf8');
@@ -62,16 +55,11 @@ export const gateContractFile = (options: GateContractFileOptions = {}): GateCon
       return null;
     }
     try {
-      return JSON.parse(text) as PluginRegistry;
+      return JSON.parse(text) as unknown;
     } catch {
       return null;
     }
   };
-
-  const plotInstalls = (registry: PluginRegistry): InstallRecord[] =>
-    Object.entries(registry.plugins ?? {})
-      .filter(([key]) => key.startsWith('plot@'))
-      .flatMap(([, records]) => records);
 
   let cache: { size: number; mtimeMs: number; number: number } | null = null;
 
@@ -79,16 +67,12 @@ export const gateContractFile = (options: GateContractFileOptions = {}): GateCon
     resolve: async (repoRoot: string): Promise<PortResult<ResolvedGate>> => {
       const registry = await readRegistry();
       if (registry !== null) {
-        const installs = plotInstalls(registry);
-        const project = installs.find(
-          (install) => install.scope === 'project' && install.projectPath === repoRoot && install.installPath,
-        );
-        if (project?.installPath !== undefined) {
-          return answered({ path: join(project.installPath, GATE_RELATIVE_PATH), source: 'project-plugin' });
-        }
-        const user = installs.find((install) => install.scope === 'user' && install.installPath);
-        if (user?.installPath !== undefined) {
-          return answered({ path: join(user.installPath, GATE_RELATIVE_PATH), source: 'user-plugin' });
+        const install = applicablePlotInstall(plotInstallRecords(registry), repoRoot);
+        if (install !== null) {
+          return answered({
+            path: join(install.installPath, GATE_RELATIVE_PATH),
+            source: install.scope === 'user' ? 'user-plugin' : 'project-plugin',
+          });
         }
       }
       const repoGatePath = options.repoGatePath ?? join(repoRoot, GATE_RELATIVE_PATH);

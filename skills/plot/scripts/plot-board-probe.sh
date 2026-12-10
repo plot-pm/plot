@@ -50,6 +50,16 @@
 #                   so a dispatch desk resolves the same file as the checkout
 #                   rather than its own copy. A declared-but-missing file
 #                   answers `none` and does NOT fall back to the plugin.
+#   artifact_registry  what `installed_plugins.json` said about the plugin
+#                   route: `installed` (the applicable install's artifact is
+#                   the answer), `unread` (no registry, or unparseable),
+#                   `no-install` (no Plot install applies to this repository),
+#                   `install-missing-artifact` (it applies but lacks the file),
+#                   `not-asked` (a `Board artifact` is declared) or `unaskable`
+#                   (no `node`). Every word but `installed` and `not-asked`
+#                   means the plugin route answered from the search, so a copy
+#                   other than the installed one is never chosen silently.
+#   artifact_install the applicable install's `installPath`, or ""
 #   has_plot_config true when a hub doc carries a `## Plot Config`
 #   plan_dir        the configured plan directory (default docs/plans/)
 #   plan_files      count of *.md under plan_dir (0 when it does not exist)
@@ -212,7 +222,8 @@ gh_workflows=false
 
 # --- board artifact -----------------------------------------------------
 # Precedence: a declared `Board artifact`, then plugin, then npm, then this
-# checkout. The plugin wins over npm because it tracks the installed plot
+# checkout. The plugin route is the install `installed_plugins.json` names for
+# this repository, then a search of the plugin root. The plugin wins over npm because it tracks the installed plot
 # version; npm 'latest' has lagged behind it.
 # PLOT_PLUGIN_ROOT / PLOT_NPM_BIN exist so tests need not depend on $HOME.
 #
@@ -235,35 +246,7 @@ gh_workflows=false
 # Newest-mtime was rejected too: a stale build after `git pull` wins silently.
 artifact=""
 artifact_source="none"
-
-# mtime, portably: BSD/macOS `stat -f %m`, GNU/Linux `stat -c %Y`.
-#
-# MEASURED 2026-08-18 on alpine (busybox) and confirmed against this repo's
-# Linux CI: `stat -f '%m' FILE` there does NOT fail cleanly. GNU/busybox read
-# `-f` as `--file-system`, fail on `%m` as a missing path, and then STILL
-# print a multi-line filesystem report for FILE before exiting 1. So a
-# `bsd || gnu` chain runs both halves and concatenates their stdout — the
-# caller gets seven lines of "Block size: 4096 …" with the real mtime tacked
-# on the end, and the arithmetic that consumes it dies on a non-integer.
-# `2>/dev/null` hides the error message but not the partial output.
-#
-# So the form is DETECTED ONCE against a known file rather than attempted per
-# call: exactly one branch may ever write to stdout. Probing `-c` first is
-# deliberate — GNU is the one that mis-parses the other's flag, so asking it
-# its own question first means the ambiguous form is never reached on Linux.
-_stat_fmt=""
-if [ -n "$(stat -c '%Y' "${BASH_SOURCE[0]}" 2>/dev/null)" ]; then
-  _stat_fmt="gnu"
-elif [ -n "$(stat -f '%m' "${BASH_SOURCE[0]}" 2>/dev/null)" ]; then
-  _stat_fmt="bsd"
-fi
-mtime() {
-  case "$_stat_fmt" in
-    gnu) stat -c '%Y' "$1" 2>/dev/null ;;
-    bsd) stat -f '%m' "$1" 2>/dev/null ;;
-    *)   return 1 ;;
-  esac
-}
+artifact_registry="not-asked"
 
 # A DECLARED `Board artifact` IS THE ANSWER, and it is asked first.
 #
@@ -300,31 +283,41 @@ fi
 
 plugin_root="${PLOT_PLUGIN_ROOT:-$HOME/.claude/plugins}"
 
-# MEASURED 2026-08-18: this glob matched THREE artifacts on a normal machine —
-# the live `marketplaces/` copy and two historical `cache/<version>/` copies,
-# one of them a 2.0.0 build two weeks stale. `sort | tail -1` was the first
-# attempt and it is wrong twice over: it picks the lexically-last PATH (right
-# there only because `marketplaces` > `cache`), and version directories sort
-# lexically, so `2.10.0` < `2.5.0`. It returned the correct file for reasons
-# unrelated to what it claimed to check.
+# THE PLUGIN ROUTE ASKS THE REGISTRY FIRST: `installed_plugins.json` names the
+# install that applies to this repository — a `local` or `project` entry whose
+# `projectPath` is the main checkout, else the `user` entry — and its
+# `<installPath>/skills/plot/scripts/board/board-server.mjs` is the answer.
 #
-# So: `marketplaces/` explicitly, because that IS the installed copy and
-# `cache/<version>/` is history. Newest mtime only as a fallback for layouts
-# without it.
+# This used to search `marketplaces/` first, on the claim that it "IS the
+# installed copy and `cache/<version>/` is history". That is wrong for Claude
+# Code: `marketplaces/<marketplace>/` is the git checkout of the MARKETPLACE and
+# tracks its default branch, while the plugin a session loads is
+# `cache/<marketplace>/plot/<version>/`, the entry's `installPath`. Measured
+# 2026-12-10 with 2.45.0 installed at user scope: boards ran unreleased code
+# from the marketplace checkout, and warned that they ran "older code than" it
+# whenever that checkout moved.
+#
+# THE SEARCH IS THE FALLBACK, unchanged: the first copy under `marketplaces/`,
+# else the newest mtime anywhere under the plugin root (never a lexical sort —
+# `2.10.0` < `2.5.0`, measured 2026-08-18). It answers when there is no
+# registry (Cursor, an npm install, a copied plugin), when the registry names no
+# install for this repository, and when the named install lacks the artifact.
+# `artifact_registry` says which, so a fallback to another version is never
+# silent. The rule is `pluginArtifact` (`packages/domain/src/rules/
+# plugin-install.ts`); with no `node` the probe cannot ask it, reports
+# `unaskable`, and the plugin route answers nothing — a board needs `node`.
+#
 # THE GUARD IS "was the key declared", NOT "is $artifact empty". A declared key
 # whose file is missing leaves $artifact empty, and an emptiness test would
 # resume the plugin search from there — reinstating the silent fallback this
 # change exists to remove, in the one case where it is most misleading.
 if [ -z "$_declared" ]; then
-cand=$(find "$plugin_root/marketplaces" -type f -name 'board-server.mjs' -path '*/board/*' 2>/dev/null | head -1)
-if [ -z "$cand" ]; then
-  best=""; best_m=-1
-  while IFS= read -r f; do
-    m=$(mtime "$f"); [ -n "$m" ] || continue
-    if [ "$m" -gt "$best_m" ]; then best_m="$m"; best="$f"; fi
-  done < <(find "$plugin_root" -type f -name 'board-server.mjs' -path '*/board/*' 2>/dev/null)
-  cand="$best"
-fi
+. "$here/plot-desk-root.sh"
+bundle="$here/board/plot-plugin-artifact.mjs"
+# `-` stands for an empty field: a tab is IFS whitespace, so two in a row would
+# collapse and shift the fields that follow.
+IFS=$'\t' read -r artifact_registry cand artifact_install < <(node "$bundle" "$(plot_repo_root)" "$plugin_root" 2>/dev/null)
+cand="${cand#-}"; artifact_install="${artifact_install#-}"
 if [ -n "$cand" ] && [ -f "$cand" ]; then
   artifact="$cand"; artifact_source="plugin"
 fi
@@ -510,6 +503,7 @@ cat <<JSON
   "cwd_is_root": $cwd_is_root,
   "artifact": "$(j "$artifact")",
   "artifact_source": "$artifact_source",
+  "artifact_registry": "${artifact_registry:-unaskable}", "artifact_install": "$(j "${artifact_install:-}")",
   "has_plot_config": $has_config,
   "plan_dir": "$(j "$plan_dir")",
   "plan_files": $plan_files,

@@ -1010,6 +1010,30 @@ await esbuild.build({
 fs.copyFileSync(proposeStackArtifact, shippedProposeStack);
 fs.chmodSync(shippedProposeStack, 0o755);
 
+// Which board artifact the plugin route answers with, for plot-board-probe.sh.
+//
+// ONCE PER OPERATOR COMMAND, like plot-propose-stack.mjs, and its own bundle
+// for the same reason: the probe asking which install applies to a repository
+// should not load the fleet controller. The rule is `pluginArtifact`, which
+// reads `installed_plugins.json` before it searches the plugin root.
+const pluginArtifactArtifact = path.join(here, 'dist/plot-plugin-artifact.mjs');
+const shippedPluginArtifact = path.join(here, '../../skills/plot/scripts/board/plot-plugin-artifact.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/plugin-artifact.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: pluginArtifactArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(pluginArtifactArtifact, shippedPluginArtifact);
+fs.chmodSync(shippedPluginArtifact, 0o755);
+
 // What to say about the `State branch` key, for /plot-init and /plot-board-setup.
 //
 // ONCE PER ADOPTION, like plot-propose-stack.mjs, and its own bundle for the

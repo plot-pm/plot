@@ -32,7 +32,8 @@ export interface ResolvedGate {
  * credentials, no rate limit.
  *
  * **THE THREE-TIER LOOKUP IS THE CONTRACT, NOT AN ADAPTER DETAIL.** A
- * `scope: "project"` install whose `projectPath` matches the repository root
+ * `scope: "local"` or `"project"` install whose `projectPath` matches the
+ * repository root (`rules/plugin-install.ts`, `applicablePlotInstall`)
  * outranks a `scope: "user"` install, which outranks this repository's own
  * `skills/plot/scripts/board/plot-gate.mjs` — the fallback that applies when
  * developing Plot itself, where no plugin install names this repository.
