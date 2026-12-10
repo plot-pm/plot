@@ -23,6 +23,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan it commits to, and only a plan slug is read as one. -->
 
 ### Should Have
+- [ ] [reap-refuses-what-it-cannot-read] The reap refuses what it cannot read (#2886) <!-- pr: #4104, branch: bug/reap-refuses-what-it-cannot-read -->
 
 <!-- add items here -->
 
@@ -42,5 +43,6 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 
 ### Scope Changes
 - 2026-12-10: Added [the-controller-gate-refuses-an-unreadable-word] to Must — panelled 2 rounds, amended; approved by jwloka 2026-12-10
+- 2026-12-10: Added [reap-refuses-what-it-cannot-read] to Should — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
