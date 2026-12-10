@@ -1,4 +1,4 @@
-import type { BuildRun, ShaRun, WorkflowShaRun } from '../entities/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../entities/build.js';
 import type { LimitReading } from '../entities/limit.js';
 import type { PortResult } from '../port-result.js';
 
@@ -127,6 +127,24 @@ export interface BuildPort {
    *   or the connector has no arm for this question.
    */
   runsForSha(branch: string, sha: string, declared?: readonly string[]): Promise<PortResult<readonly WorkflowShaRun[]>>;
+
+  /**
+   * Lists the runs of OTHER commits on one branch that have not concluded.
+   *
+   * These are the runs a head can wait behind in a concurrency group. Facts
+   * only: which of them block is `mainRunBlocked`'s answer. The GitHub Actions
+   * connector reads the same listing `runsForSha` reads, and in-process it
+   * reuses the listing `runsForSha` fetched for the same branch in the last
+   * 10 seconds, so it adds no request beyond that listing. `[]` is an answer:
+   * no other commit has a run that has not concluded.
+   *
+   * @param branch - the branch the runs belong to.
+   * @param headSha - the head, whose own runs are left out.
+   * @returns the unconcluded runs of other commits, newest first; `unaskable`
+   *   where there is no CI to ask or the connector has no arm for this
+   *   question (every connector but GitHub Actions).
+   */
+  blockingRuns(branch: string, headSha: string): Promise<PortResult<readonly BlockingRun[]>>;
 
   /**
    * Re-runs the failed jobs of every run that concluded as a failure for ONE commit.

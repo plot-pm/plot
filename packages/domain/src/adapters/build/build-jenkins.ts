@@ -1,4 +1,4 @@
-import type { BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
 import type { BuildJob, BuildPort, BuildSystem } from '../../ports/build.js';
@@ -221,6 +221,9 @@ export const buildJenkins = (context: ShellContext, client?: JenkinsApi): BuildP
         })),
       );
     },
+
+    // A Jenkins queue is not read here: no Jenkins arm answers which build of another commit a head waits behind.
+    blockingRuns: async (): Promise<PortResult<readonly BlockingRun[]>> => unaskable(),
 
     // `plot-host.sh rerun-failed` and `rerun-all` exit 4 for Jenkins, which reads `unaskable`.
     rerunFailed: (branch, sha): Promise<PortResult<null>> => scripted(() => reads.rerunFailed(branch, sha)),

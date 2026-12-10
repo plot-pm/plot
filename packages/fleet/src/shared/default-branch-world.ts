@@ -1,6 +1,7 @@
 import {
   defaultBranchFile,
   hostShell,
+  mainRunBlockingFile,
   prIndexFile,
   refsGit,
   refsRemoteGit,
@@ -86,6 +87,7 @@ export const defaultBranchWorldFor = (input: DefaultBranchWorldInput): ComposedD
     build,
     store: defaultBranchFile(home),
     repair: repairRecordFile(home),
+    blocking: mainRunBlockingFile(home),
     // The host-slot bound is GitHub's account budget; other systems call direct.
     slot: <T,>(call: () => Promise<T>): Promise<T> =>
       build.system() === 'github-actions' && !input.inProcess ? withHostSlot(input.prState, call) : call(),

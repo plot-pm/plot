@@ -1,9 +1,9 @@
-import type { BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { answered, unaskable, type PortResult } from '../../port-result.js';
 import type { BuildPort, BuildSystem } from '../../ports/build.js';
 import type { HostRefusal } from '../../ports/host.js';
-import { runsForShaOf } from '../../rules/runs-for-sha.js';
+import { activeRunsOf, runsForShaOf, type GhRun } from '../../rules/runs-for-sha.js';
 import type { GithubApi } from '../host/github-api.js';
 import { githubRuns, type GhJob, type GithubRuns } from '../host/github-runs.js';
 import type { ShellContext } from '../scripts.js';
@@ -17,6 +17,9 @@ const FAILING_JOB_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'timed_
 
 /** The run conclusions whose jobs and steps `runsForSha` reads onto the run's entry. */
 const JOBS_READ_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'cancelled']);
+
+/** How long a listing `runsForSha` fetched in-process answers `blockingRuns` for the same branch. */
+export const LISTING_REUSE_MS = 10_000;
 
 /** The words of the annotation GitHub writes on a job that hit its own `timeout-minutes`. */
 const TIME_LIMIT_SENTENCE = 'has exceeded the maximum execution time';
@@ -63,7 +66,10 @@ export interface GithubActionsBuild extends BuildPort {
  * picks the commit's runs with `runsForShaOf`. A refused request answers
  * `unaskable` with GitHub's message, the answer the script gives for a
  * failing `gh`, and records the whole refusal for `lastHostRefusal`. Every
- * other operation keeps the script.
+ * other operation keeps the script, except `blockingRuns`, which picks the
+ * unconcluded runs of other commits (`activeRunsOf`) from the same listing and
+ * reuses a listing `runsForSha` fetched for the branch less than
+ * {@link LISTING_REUSE_MS} ago.
  *
  * A declared `<workflow>/<job>` name makes `runsForSha` read that run's jobs
  * (one `GET /actions/runs/{id}/jobs` per run a declared name points into) and
@@ -96,6 +102,7 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
   let hostRefusal: HostRefusal | null = null;
   let inProcessRefusal: string | null = null;
   let lastWasInProcess = false;
+  let lastListing: { branch: string; runs: readonly GhRun[]; at: number } | null = null;
 
   /** One job as `ShaRun.jobs` holds it; a cancelled job also asks its annotations for the time-limit sentence. */
   const shaRunJobOf = async (job: GhJob): Promise<ShaRunJob> => {
@@ -125,6 +132,7 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
       inProcessRefusal = asked.refusal.said;
       return unaskable(asked.refusal.said);
     }
+    lastListing = { branch, runs: asked.runs, at: Date.now() };
     const rows: WorkflowShaRun[] = runsForShaOf(asked.runs, sha).map(workflowShaRunOf);
     const jobRows: WorkflowShaRun[] = [];
     const ofSha = asked.runs.filter((one) => one.headSha === sha);
@@ -165,6 +173,25 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
     return answered([...rows, ...jobRows]);
   };
 
+  const blockingRunsInProcess = async (branch: string, headSha: string): Promise<PortResult<readonly BlockingRun[]>> => {
+    lastWasInProcess = true;
+    const held = lastListing;
+    if (held !== null && held.branch === branch && Date.now() - held.at < LISTING_REUSE_MS) {
+      inProcessRefusal = null;
+      return answered(activeRunsOf(held.runs, headSha));
+    }
+    const asked = await (runs as GithubRuns).list(branch);
+    if (!asked.ok) {
+      hostRefusal = asked.refusal;
+      inProcessRefusal = asked.refusal.said;
+      return unaskable(asked.refusal.said);
+    }
+    lastListing = { branch, runs: asked.runs, at: Date.now() };
+    hostRefusal = null;
+    inProcessRefusal = null;
+    return answered(activeRunsOf(asked.runs, headSha));
+  };
+
   /** Runs one script read, after which `lastRefusal` reads the script's refusal again. */
   const scripted = <T>(call: () => Promise<T>): Promise<T> => {
     lastWasInProcess = false;
@@ -181,6 +208,9 @@ export const buildActions = (context: ShellContext, api?: GithubApi): GithubActi
 
     runsForSha: (branch, sha, declared = []): Promise<PortResult<readonly WorkflowShaRun[]>> =>
       runs === null ? scripted(() => reads.runsForSha(branch, sha)) : runsForShaInProcess(branch, sha, declared),
+
+    blockingRuns: (branch, headSha): Promise<PortResult<readonly BlockingRun[]>> =>
+      runs === null ? scripted(() => reads.blockingRuns(branch, headSha)) : blockingRunsInProcess(branch, headSha),
 
     rerunFailed: (branch, sha): Promise<PortResult<null>> => scripted(() => reads.rerunFailed(branch, sha)),
 

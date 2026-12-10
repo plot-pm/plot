@@ -1,4 +1,4 @@
-import type { BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { answered, failed, type PortResult } from '../../port-result.js';
 import type { BuildPort, BuildSystem } from '../../ports/build.js';
@@ -29,6 +29,12 @@ export interface BuildFixture {
    * A pair with no entry answers `[]`: asked, and CI has not reached it.
    */
   workflowRuns?: Readonly<Record<string, Readonly<Record<string, readonly WorkflowShaRun[]>>>>;
+  /**
+   * The runs `blockingRuns` reports, by branch. A branch with no entry answers `[]`.
+   */
+  blocking?: Readonly<Record<string, readonly BlockingRun[]>>;
+  /** Receives each `blockingRuns` call, for tests asserting how often it was asked. */
+  onBlockingRuns?: (branch: string, headSha: string) => void;
   /** Counts the `runsForSha` calls the port receives, for tests asserting zero. */
   onRunsForSha?: (branch: string, sha: string) => void;
   /** Receives each `rerunFailed` call, so a test asserts the write happened and how often. */
@@ -86,6 +92,12 @@ export const buildFixture = (fixture: BuildFixture = {}): BuildPort => {
       fixture.onRunsForSha?.(branch, sha);
       if (broken) return failed();
       return answered(fixture.workflowRuns?.[branch]?.[sha] ?? []);
+    },
+
+    blockingRuns: async (branch, headSha): Promise<PortResult<readonly BlockingRun[]>> => {
+      fixture.onBlockingRuns?.(branch, headSha);
+      if (broken) return failed();
+      return answered(fixture.blocking?.[branch] ?? []);
     },
 
     rerunFailed: async (branch, sha): Promise<PortResult<null>> => {

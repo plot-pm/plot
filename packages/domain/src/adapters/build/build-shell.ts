@@ -1,4 +1,4 @@
-import type { BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
 import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.js';
 import { answered, type PortResult } from '../../port-result.js';
 import { asJson, asJsonLines, resultOf, runProcess, type ScriptRun } from '../run-script.js';
@@ -27,6 +27,31 @@ interface RawShaRun {
     steps?: readonly (string | null)[];
   }[];
 }
+
+/** One run as `plot-host.sh runs-active` reports it. */
+interface RawBlockingRun {
+  id?: string;
+  sha?: string;
+  workflow?: string;
+  status?: string;
+  startedAt?: string;
+  url?: string;
+}
+
+/**
+ * Reads one entry of the `runs-active` listing as the domain's entity.
+ *
+ * @param raw - the script's JSON object.
+ * @returns the run, with every unstated field empty.
+ */
+export const blockingRunOf = (raw: RawBlockingRun): BlockingRun => ({
+  id: raw.id ?? '',
+  sha: raw.sha ?? '',
+  workflow: raw.workflow ?? '',
+  status: raw.status ?? '',
+  startedAt: raw.startedAt ?? '',
+  url: raw.url ?? '',
+});
 
 /** One limit reading as `plot-host.sh ci-limit` reports it. */
 interface RawLimit {
@@ -196,6 +221,11 @@ export const buildReads = (shell: BuildShell, env: Readonly<Record<string, strin
         // `[]` is the script's answer for a commit CI has not reached; empty
         // stdout is read the same way rather than handed to the JSON parser.
         stdout.trim() === '' ? [] : asJson<RawShaRun[]>(stdout).map(workflowShaRunOf),
+      ),
+
+    blockingRuns: (branch: string, headSha: string): Promise<PortResult<readonly BlockingRun[]>> =>
+      ask(['runs-active', branch, headSha], (stdout) =>
+        stdout.trim() === '' ? [] : asJson<RawBlockingRun[]>(stdout).map(blockingRunOf),
       ),
 
     rerunFailed: (branch: string, sha: string): Promise<PortResult<null>> =>

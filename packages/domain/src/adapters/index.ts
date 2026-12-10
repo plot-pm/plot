@@ -189,6 +189,7 @@ export {
   removeBaseBranch,
   removeBaseRepair,
 } from './default-branch/default-branch-file.js';
+export { mainRunBlockingFile, mainRunBlockingPath } from './default-branch/main-run-blocking-file.js';
 export { fixerAttemptsFile, fixerAttemptsPath } from './fixer-attempts/fixer-attempts-file.js';
 export { ticketRecordFile, ticketRecordPath } from './ticket-record/ticket-record-file.js';
 export { ticketPlanRecordFile, ticketPlanRecordPath, ticketPlanRecordStem } from './ticket-plan-record/ticket-plan-record-file.js';

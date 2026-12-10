@@ -4852,7 +4852,13 @@ case "$op" in
     esac
     ;;
 
-  run-for-sha|runs-for-sha)
+  run-for-sha|runs-for-sha|runs-active)
+    # `runs-active` lists, as one JSON array from the same listing call, every
+    # run of ANOTHER commit on the branch that has not concluded (`status` is
+    # not `completed`), with its run id: the runs a waiting head can queue
+    # behind in a concurrency group. Facts only; which of them block is
+    # `rules/main-run-blocked.ts`. GitHub Actions only: any other CI exits 4.
+    #
     # `runs-for-sha` is this op's plural: EVERY run for the sha as a JSON array
     # (`[]` is an answer, exit 4 is *cannot be asked*), from ONE listing call and
     # no per-run `gh run view`. The default branch needs it because `main` runs
@@ -4906,8 +4912,8 @@ case "$op" in
     # DISPATCHED ON THE CI SYSTEM, for the reason `runs` above states: the git
     # host is a separate key, and a build is the CI system's fact.
     _ci="$(ci_scheme)"
-    case "$_ci" in
-      jenkins)
+    case "$op:$_ci" in
+      *-sha:jenkins)
         # `jen api` IS THE RAW PASSTHROUGH AND THE ONLY TRANSPORT. Measured
         # 2026-09-10 against a live instance: a build entry from `jen build
         # list --json` carries `id`, `status`, timings and stages, and a search
@@ -4930,7 +4936,7 @@ case "$op" in
         # 'bitbucket'` refusal followed it on stderr.
         exit 0
         ;;
-      github-actions) : ;;
+      *:github-actions) : ;;
       *) ci_unaskable "$op" "$_ci" ;;
     esac
     if [ "$be" != "github" ]; then
@@ -4962,11 +4968,15 @@ case "$op" in
     _gh_runs=$(gh run list --branch "$branch" --limit "$limit" \
       --json headSha,conclusion,status,startedAt,url,databaseId,workflowName 2>/dev/null) \
       || { echo "plot-host: $op — gh run list failed for '$branch'" >&2; exit 4; }
-    if [ "$op" = runs-for-sha ]; then
-      printf '%s' "$_gh_runs" | jq -c --arg sha "$sha" '[.[] | select(.headSha == $sha)
-        | {sha:.headSha, workflow:(.workflowName // ""), status:.status,
-           conclusion:(if (.conclusion // "") == "" then null else .conclusion end),
-           url:.url, startedAt:.startedAt}]' || exit 4
+    if [ "$op" != run-for-sha ]; then
+      printf '%s' "$_gh_runs" | jq -c --arg sha "$sha" --arg op "$op" '[.[]
+        | if $op == "runs-active" then select(.headSha != $sha and .status != "completed")
+            | {id:(.databaseId // "" | tostring), sha:.headSha, workflow:(.workflowName // ""), status:.status,
+               startedAt:.startedAt, url:.url}
+          else select(.headSha == $sha)
+            | {sha:.headSha, workflow:(.workflowName // ""), status:.status,
+               conclusion:(if (.conclusion // "") == "" then null else .conclusion end),
+               url:.url, startedAt:.startedAt} end]' || exit 4
       exit 0
     fi
     _gh_match=$(printf '%s' "$_gh_runs" | jq -c --arg sha "$sha" \

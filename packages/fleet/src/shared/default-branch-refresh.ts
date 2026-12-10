@@ -22,7 +22,9 @@ import type { WorkflowShaRun } from '@plot-pm/domain/entities/build';
 import { candidatesFromCommits, failingJobsOf } from '@plot-pm/domain/rules/repair';
 import { keepsRepairRecord } from '@plot-pm/domain/rules/repair-pr';
 import type { BuildJob, BuildPort } from '@plot-pm/domain/ports/build';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
+import { MAIN_RUN_BLOCKING_VERSION } from '@plot-pm/domain/entities/main-run-blocking';
+import { mainRunBlocked, mainRunBlockedLine } from '@plot-pm/domain/rules/main-run-blocked';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 
@@ -165,8 +167,8 @@ export interface DefaultBranchWorld {
   branch(): Promise<string | null>;
   /** The remote tip reader and the local first-parent walk. */
   refs: Pick<Refs, 'remoteSha' | 'firstParentLine' | 'firstParentCommits'>;
-  /** The CI connector: `system`, `runsForSha` and, on a system that reads runs per job, `jobOf`. */
-  build: Pick<BuildPort, 'system' | 'runsForSha' | 'jobOf'>;
+  /** The CI connector: `system`, `runsForSha`, `blockingRuns` where the refresh names a blocking run, and, on a system that reads runs per job, `jobOf`. */
+  build: Pick<BuildPort, 'system' | 'runsForSha' | 'jobOf'> & Partial<Pick<BuildPort, 'blockingRuns'>>;
   /** The reading's file. One process writes it: fleetd while its heartbeat reads `live`, else the board's elected PR reader. */
   store: DefaultBranchStore;
   /**
@@ -176,6 +178,11 @@ export interface DefaultBranchWorld {
    * repair record.
    */
   repair?: RepairRecordStore;
+  /**
+   * The file naming the runs of other commits a waiting head queues behind.
+   * Where absent, as for a `sprint/*` base, the refresh asks no `blockingRuns`.
+   */
+  blocking?: MainRunBlockingStore;
   /** Runs one host call, inside a host slot where the CI system is GitHub Actions. */
   slot<T>(call: () => Promise<T>): Promise<T>;
   /** Epoch ms. */
@@ -344,6 +351,65 @@ const writeRepairRecord = async (
   await world.repair.write(record);
 };
 
+/**
+ * Names the run of another commit that a waiting head queues behind, and keeps the file that holds it.
+ *
+ * Asks `blockingRuns` only where the head reads `pending` and a declared check
+ * matched none of its runs. Any other head removes the file and asks nothing.
+ * An answer with no run `mainRunBlocked` names removes the file; one that names
+ * a run writes the file and, where the named run blocks and the held file did
+ * not already name it as blocking, passes {@link mainRunBlockedLine} to `warn`.
+ * A failed or unaskable read leaves the file as it was.
+ *
+ * @param world - the reads and the file.
+ * @param branch - the default branch.
+ * @param sha - the head.
+ * @param head - what the head's runs add up to.
+ * @param unmatched - the declared check names that matched none of the head's runs.
+ * @param now - the current time, epoch milliseconds.
+ * @param warn - receives the tick line.
+ * @returns whether a run is named, so the caller prints no `matched no run` line for the tip.
+ */
+const nameBlockingRun = async (
+  world: DefaultBranchWorld,
+  branch: string,
+  sha: string,
+  head: string,
+  unmatched: readonly string[],
+  now: number,
+  warn: (line: string) => void,
+): Promise<boolean> => {
+  const store = world.blocking;
+  const ask = world.build.blockingRuns;
+  if (store === undefined || ask === undefined) return false;
+  if (head !== 'pending' || unmatched.length === 0) {
+    await store.remove();
+    return false;
+  }
+  const asked = await world.slot(() => ask(branch, sha));
+  if (!asked.ok) return false;
+  const reading = mainRunBlocked(asked.value, sha, now, world.checksWaitMs);
+  if (reading === 'none') {
+    await store.remove();
+    return false;
+  }
+  const held = await store.read();
+  const before =
+    held.ok && held.value !== null && held.value.branch === branch
+      ? mainRunBlocked(held.value.runs, held.value.headSha, Date.parse(held.value.askedAt), world.checksWaitMs)
+      : 'none';
+  await store.write({
+    v: MAIN_RUN_BLOCKING_VERSION,
+    branch,
+    headSha: sha,
+    runs: asked.value.map((run) => ({ ...run })),
+    askedAt: new Date(now).toISOString(),
+  });
+  const announced = before !== 'none' && before.blocking && before.run.id === reading.run.id;
+  if (reading.blocking && !announced) warn(mainRunBlockedLine(reading));
+  return true;
+};
+
 /** What one refresh did, for the log and the tests. */
 export type DefaultBranchOutcome = 'skipped' | 'asked' | 'unreadable';
 
@@ -368,6 +434,13 @@ export type DefaultBranchOutcome = 'skipped' | 'asked' | 'unreadable';
  * into the same `unknown`. A head with no run at all reports nothing. The head itself is read by `candidateRunsOf` over
  * every run, so a run that waits with no jobs yet reads `pending`, and a
  * cancelled run reads `unknown`.
+ *
+ * Where `world.blocking` is set, a `pending` head with a declared check that
+ * matched none of its runs also asks `blockingRuns`: the run of another commit
+ * it waits behind is written to `main-run-blocking.json` and, once it blocks,
+ * named in one tick line per run id, and the `matched no run` line is then not
+ * printed for that tip. Any other head removes the file
+ * ({@link nameBlockingRun}).
  *
  * The settled part moves to the head when the head is `red` or `green`
  * (`advanceSettled`). A head that is `pending` or `unknown` moves it to the
@@ -452,10 +525,6 @@ export const refreshDefaultBranch = async (
       at: stamp,
     };
   } else {
-    // A head with no run at all is quiet, not a config typo: it names nothing.
-    for (const name of asked.value.length === 0 ? [] : unmatchedChecks(asked.value, world.checks)) {
-      warn(`plot-fleetd: default-branch check '${name}' matched no run for ${sha}`);
-    }
     const runs = declaredRuns(asked.value, world.checks);
     world.timing?.observe(sha, runs);
     // Every run of the head, not only the declared ones: a run that waits in
@@ -463,6 +532,11 @@ export const refreshDefaultBranch = async (
     // reads `pending`. A cancelled run settles nothing and reads `unknown`.
     const candidate = candidateRunsOf(asked.value, world.checks, world.build.system() === 'github-actions');
     const head = candidate === 'cancelled' ? 'unknown' : candidate;
+    // A head with no run at all is quiet, not a config typo: it names nothing.
+    const unmatched = asked.value.length === 0 ? [] : unmatchedChecks(asked.value, world.checks);
+    if (!(await nameBlockingRun(world, branch, sha, head, unmatched, now, warn))) {
+      for (const name of unmatched) warn(`plot-fleetd: default-branch check '${name}' matched no run for ${sha}`);
+    }
     const advanced = advanceSettled(carried, sha, head);
     // The failing runs belong to the settled commit: new ones when it moved
     // to this head or to an ancestor, otherwise those already held.

@@ -1,4 +1,4 @@
-import type { BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { unaskable, type PortResult } from '../../port-result.js';
 import type { BuildPort, BuildSystem } from '../../ports/build.js';
@@ -33,6 +33,7 @@ export const buildNone = (): BuildPort => ({
   runs: async (): Promise<PortResult<readonly BuildRun[]>> => unaskable(),
   runForSha: async (): Promise<PortResult<ShaRun | null>> => unaskable(),
   runsForSha: async (): Promise<PortResult<readonly WorkflowShaRun[]>> => unaskable(),
+  blockingRuns: async (): Promise<PortResult<readonly BlockingRun[]>> => unaskable(),
   rerunFailed: async (): Promise<PortResult<null>> => unaskable(),
   rerunAll: async (): Promise<PortResult<null>> => unaskable(),
   limit: async (): Promise<PortResult<readonly LimitReading[]>> => unaskable(),
