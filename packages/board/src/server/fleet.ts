@@ -157,8 +157,6 @@ import {
 } from '@plot-pm/fleet/shared/pr-refresh';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { closedOutcomeOf, closedSince, inboxOutcomeOf, inboxSkipped, issueIndexRowOf } from '@plot-pm/fleet/shared/issue-refresh';
-// The PR reader moved to the fleet package; these names stay importable from
-// here because the board's tests and its payload assembly read them.
 
 /** One carried listing file reader per repository, so the common git dir is resolved once. */
 const listingFiles = new Map<string, ScanListingIndexStore>();
@@ -177,6 +175,8 @@ const listingFileFor = (repoRoot: string): ScanListingIndexStore => {
   return store;
 };
 
+// The PR reader moved to the fleet package; these names stay importable from
+// here because the board's tests and its payload assembly read them.
 export {
   applyReaction,
   hostReaction,

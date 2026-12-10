@@ -15,7 +15,10 @@ import { shellContext } from '@plot-pm/domain/adapters/scripts';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { logToPlan, pulseLine, recordBridge, type PulseCounts } from './pulse-log.js';
-import { foldPulseListing, readCarriedPrStates, renderListingReport, type PulseListingCall, type PulseListingVerdict } from '@plot-pm/domain/rules/scan-listing';
+import { foldPulseListing, readCarriedPrStates, renderListingReport, renderScanListing, type CarriedPrStates, type PulseListingCall, type PulseListingVerdict } from '@plot-pm/domain/rules/scan-listing';
+import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
+import { usableScanListing } from '@plot-pm/domain/entities/scan-listing-index';
+import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { HostReach } from '@plot-pm/domain/rules/branch-state';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Host } from '@plot-pm/domain/ports/host';
@@ -75,6 +78,31 @@ const unaskedHost = (host: Host): Host =>
           : () => Promise.resolve({ ok: false as const, why: 'unaskable' as const, reason: 'offline' })
         : Reflect.get(target, name, receiver),
   });
+
+/**
+ * Reads fleetd's carried listing file as the listing this scan was not handed.
+ *
+ * @param root - the repository whose common git dir holds the file.
+ * @param host - answers the backend word the file must name.
+ * @param refs - reads the tracked branches where the file names a tracked set.
+ * @returns the PR states, or null where the file is missing, unreadable, or
+ *   not usable by `usableScanListing`.
+ */
+const carriedFromListingFile = async (root: string, host: Host, refs: Refs): Promise<CarriedPrStates | null> => {
+  const read = await scanListingFile({ cwd: root }).read();
+  if (!read.ok || read.value === null) return null;
+  const backend = await host.backend();
+  if (!backend.ok) return null;
+  let tracked: readonly string[] | null = null;
+  if (read.value.tracked !== null) {
+    const listed = await refs.listBranches(true);
+    tracked = listed.ok ? listed.value : null;
+  }
+  const usable = usableScanListing(read.value, { backend: backend.value, now: Date.now(), tracked });
+  if (usable === null) return null;
+  const rendered = renderScanListing(usable.rows, usable.complete);
+  return rendered === null ? null : readCarriedPrStates(rendered);
+};
 
 /** The `pr-list --limit` each listing call asks with where `PLOT_PR_LIST_LIMIT` names none. */
 const PR_LIST_LIMIT = 3000;
@@ -263,12 +291,14 @@ const main = async (): Promise<number> => {
   };
   if (mode === 'stream') process.on('exit', () => spent > 0 && process.stderr.write(`spend: ${spent}\n`));
   // A carried listing is a full answer or it is not used: a value with no `.list-arrived` line is refused and the host is asked.
-  const carried = readCarriedPrStates(process.env.PLOT_PR_LISTING ?? '');
   // The shell scan's two knobs: `PLOT_PR_LIST_LIMIT` sizes each list call, and
   // `PLOT_SCAN_ASK_ALWAYS=1` asks every name the list omits even where it is whole.
   const limitWord = process.env.PLOT_PR_LIST_LIMIT ?? '';
   const listLimit = /^[1-9]\d*$/.test(limitWord) ? Number(limitWord) : PR_LIST_LIMIT;
   const asksHost = !(offline === '1' && !offer);
+  // With no handed listing, fleetd's carried listing file serves where it is usable; the sweep below stays the fallback.
+  const handed = readCarriedPrStates(process.env.PLOT_PR_LISTING ?? '');
+  const carried = handed ?? (asksHost && estate.ok ? await carriedFromListingFile(root, realHost, refs) : null);
   // With no carried listing the scan reads its own: `--state open --rich`, then
   // `--state settled`, both naming the branches the remote tracks, and the
   // second only where the first answered.
