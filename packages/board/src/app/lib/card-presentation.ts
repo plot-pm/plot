@@ -143,9 +143,15 @@ export interface PresentedAssignees {
   more: number;
   /** The accessible name: every name, `Unassigned` or `Assignee unknown`. */
   label: string;
-  /** The tooltip: the names and where they come from (`Assigned: @a`, `Started by @a on <date>`), else `label`. */
+  /**
+   * The tooltip: the names and where they come from (`Assigned: @a`, `Started by @a on <date>`,
+   * `Authored by @a`), else `label`.
+   */
   detail: string;
-  /** A muted word beside the empty circle (`unassigned`), so the circle is not the only sign; `null` for none. */
+  /**
+   * A muted word beside the avatar: `unassigned` beside the empty circle, so the circle is not the only sign, and
+   * `author` beside a name derived from the plan's git author; `null` for none.
+   */
   word: string | null;
 }
 
@@ -587,6 +593,10 @@ const presentAssignees = (
     return { kind: 'unassigned', initials: null, more: 0, label: 'Unassigned', detail: 'Unassigned', word: 'unassigned' };
   }
   const label = names.map((n) => `@${n}`).join(', ');
+  if (from?.source === 'authored') {
+    const authored = `Authored by ${label}`;
+    return { kind: 'named', initials: initialsOf(names[0]), more: names.length - 1, label: authored, detail: authored, word: 'author' };
+  }
   const detail = from?.source === 'started' ? `Started by ${label} on ${from.at}`
     : from?.source === 'assigned' ? `Assigned: ${label}` : label;
   return { kind: 'named', initials: initialsOf(names[0]), more: names.length - 1, label, detail, word: null };

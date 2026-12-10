@@ -69,8 +69,8 @@ export interface BranchPlansInput {
  * @param store - the plan store that parses blobs by object name.
  * @param input - the default branch, its commit, the plan directory and the prefixes.
  * @returns one entry per selected plan, in branch order, with its record and
- *   the author of the commit on its branch that added it, `''` where that
- *   read fails or finds no adding commit. A branch whose containment cannot
+ *   the author of the commit on its branch that added it: `''` where that
+ *   read finds no adding commit, and `author` absent where the read fails. A branch whose containment cannot
  *   be read is read as not contained; a branch whose tree cannot be listed
  *   adds no plan; an empty plan file is skipped. `branchPlanAuthors` is asked
  *   once per branch that contributes a plan. Fails where the branches or the default branch's plans cannot be
@@ -113,12 +113,15 @@ export const readBranchPlans = async (
     const read = await refs.branchPlanAuthors(input.mainSha, `origin/${branch}`, input.planDir);
     if (read.ok) authors.set(branch, read.value);
   }
-  return answered(picked.map(({ branch, path }, at) => ({
-    branch,
-    path,
-    record: parsed.value[at]!,
-    author: authors.get(branch)?.get(path) ?? '',
-  })));
+  return answered(picked.map(({ branch, path }, at) => {
+    const read = authors.get(branch);
+    return {
+      branch,
+      path,
+      record: parsed.value[at]!,
+      ...(read === undefined ? {} : { author: read.get(path) ?? '' }),
+    };
+  }));
 };
 
 /**

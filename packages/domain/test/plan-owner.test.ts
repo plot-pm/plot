@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePersonDirectory } from '../src/entities/person.js';
-import { planOwner } from '../src/rules/plan-owner.js';
+import { declaredPerson, planOwner } from '../src/rules/plan-owner.js';
 
 const people = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 
@@ -33,5 +33,19 @@ describe('the Owner of a plan row', () => {
   it('is empty where the plan names nobody', () => {
     expect(planOwner({}, people)).toBe('');
     expect(planOwner({ approver: 'Jan Wloka' })).toBe('');
+  });
+});
+
+describe('a declared person', () => {
+  it('reads a declared spelling as its People handle', () => {
+    expect(declaredPerson(' Max Albrecht ', people)).toBe('eins78');
+    expect(declaredPerson('jwloka', people)).toBe('jwloka');
+  });
+
+  it('is empty for an undeclared, empty or absent spelling', () => {
+    expect(declaredPerson('Claude', people)).toBe('');
+    expect(declaredPerson('', people)).toBe('');
+    expect(declaredPerson(undefined, people)).toBe('');
+    expect(declaredPerson('Jan Wloka', {})).toBe('');
   });
 });
