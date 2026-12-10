@@ -38,10 +38,10 @@ import { usableCommand } from './usable-command.js';
 /** The `nobody` cause of a cycle plan the decision panel did not approve. */
 export const TICKET_PLAN_UNAPPROVED = 'ticket-plan-unapproved';
 
-/** The launcher fleetd approves a cycle plan through. */
-export const APPROVE_SCRIPT = 'plot-approve.sh';
+/** The entry fleetd approves a cycle plan through. */
+export const APPROVE_SCRIPT = 'board/plot-approve.mjs';
 
-/** How long one `plot-approve.sh` call may take, in ms. */
+/** How long one `plot-approve.mjs` call may take, in ms. */
 const APPROVE_TIMEOUT_MS = 10 * 60_000;
 
 /** How close the process table's start time must lie to the recorded one, in ms. */
@@ -206,8 +206,8 @@ const recordUnapproved = async (opts: ActOptions, candidate: Candidate, why: str
  * `cyclePlanApproval` reads the head's `.plot/panels/<plan>/` files. With no
  * `panel.md`, the run counts as ended once `deadSince` has held its death for
  * 10 minutes, so a PR index that lags the run's push does not decide early. On
- * `approve` the pass runs `plot-approve.sh --dry-run <slug>`, then
- * `Host.prReady`, then `plot-approve.sh <slug>`, each under
+ * `approve` the pass runs `plot-approve.mjs --dry-run <slug>`, then
+ * `Host.prReady`, then `plot-approve.mjs <slug>`, each under
  * `PLOT_UNATTENDED=1`; a refused dry run or approval, and every `unapproved`
  * answer, writes one `nobody` line with the cause `ticket-plan-unapproved`. A
  * failed `prReady` writes nothing and is tried on the next pass.
@@ -366,7 +366,7 @@ const shapeRoundSettled = async (
   return read.value.head === candidate.head && (read.value.ended !== undefined || read.value.start !== undefined);
 };
 
-/** Tries the approval: a dry run, then `prReady`, then `plot-approve.sh`. */
+/** Tries the approval: a dry run, then `prReady`, then `plot-approve.mjs`. */
 const approve = async (
   opts: ActOptions,
   candidate: Candidate,
@@ -380,7 +380,7 @@ const approve = async (
     `${out.stderr}\n${out.stdout}`.trim().split('\n').filter((l) => l.trim() !== '').slice(-1)[0] ?? '';
   const dry = await run(['--dry-run', candidate.plan]);
   if (dry.code !== 0) {
-    await recordUnapproved(opts, candidate, `plot-approve.sh --dry-run refused: ${lastLine(dry)}`, now);
+    await recordUnapproved(opts, candidate, `plot-approve.mjs --dry-run refused: ${lastLine(dry)}`, now);
     return;
   }
   const ready = await hostOf(opts).prReady(candidate.row.number);
@@ -390,7 +390,7 @@ const approve = async (
   }
   const approved = await run([candidate.plan]);
   if (approved.code !== 0) {
-    await recordUnapproved(opts, candidate, `plot-approve.sh refused: ${lastLine(approved)}`, now);
+    await recordUnapproved(opts, candidate, `plot-approve.mjs refused: ${lastLine(approved)}`, now);
     return;
   }
   console.log(`plot-fleetd: cycle-approval: approved plan ${candidate.plan} (PR #${candidate.row.number})`);

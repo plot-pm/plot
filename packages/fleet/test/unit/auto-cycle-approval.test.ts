@@ -238,11 +238,11 @@ describe('runAutoCycleApprovalPass', () => {
     expect(await runAutoCycleApprovalPass(ran.opts, new Set(), new Map(), NOW, ran.world)).toEqual([PLAN]);
   });
 
-  it('on a unanimous proceed calls prReady before plot-approve.sh, both under the dry run', async () => {
+  it('on a unanimous proceed calls prReady before plot-approve.mjs, both under the dry run', async () => {
     await writeRecord(interrogated);
     const ran = rig({ head: decided(['proceed', 'proceed', 'proceed']), alive: false });
     expect(await runAutoCycleApprovalPass(ran.opts, new Set(), new Map(), NOW, ran.world)).toEqual([]);
-    expect(ran.calls).toEqual([`plot-approve.sh --dry-run ${PLAN}`, 'prReady 501', `plot-approve.sh ${PLAN}`]);
+    expect(ran.calls).toEqual([`board/plot-approve.mjs --dry-run ${PLAN}`, 'prReady 501', `board/plot-approve.mjs ${PLAN}`]);
     expect(await nobodyLines()).toEqual([]);
   });
 
@@ -317,7 +317,7 @@ describe('runAutoCycleApprovalPass', () => {
     await writeRecord(interrogated);
     const ran = rig({ head: decided(['proceed']), alive: false, dryRunCode: 1 });
     await runAutoCycleApprovalPass(ran.opts, new Set(), new Map(), NOW, ran.world);
-    expect(ran.calls).toEqual([`plot-approve.sh --dry-run ${PLAN}`]);
+    expect(ran.calls).toEqual([`board/plot-approve.mjs --dry-run ${PLAN}`]);
     expect(await nobodyLines()).toHaveLength(1);
   });
 
