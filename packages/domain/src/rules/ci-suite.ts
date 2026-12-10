@@ -465,7 +465,16 @@ export const ciSuiteRefusal = (command: string, suites: readonly string[]): CiSu
  *
  * A glob word ending `.sh` or `.mjs` is matched as a pattern against the gated
  * basenames; it answers only where exactly one of them matches, so `*.sh` —
- * matching all three — is not a run.
+ * matching all three — is not a run. A trailing `]` that closes a class stays
+ * part of the pattern, so `plot-dispatch.s[h]` is a run. A glob word that holds
+ * an unmatched `[` or `]`, a substitution opener, or a pattern that does not
+ * compile answers no action here and never throws; `unreadableWord` names it,
+ * and the controller gate refuses it.
+ *
+ * A word's quote and substitution openers are read in sequence, so
+ * `"$(plot-dispatch.sh` and `` "`plot-approve.sh `` name their scripts. A
+ * substitution opener inside single quotes is data. A substitution in the
+ * middle of a word (`"a$(plot-dispatch.sh s)"`) is not read.
  *
  * A quoted or escaped separator splits nothing; a separator inside `$( )`, a
  * backtick or `<( )` splits, and an unreadable command splits on every

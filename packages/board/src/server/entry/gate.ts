@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlink
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation } from '@plot-pm/domain/rules/ci-suite';
+import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation, unreadableWord } from '@plot-pm/domain/rules/ci-suite';
 import {
   carriesSpikeFlag,
   controllerGateArm,
@@ -1056,6 +1056,10 @@ const prHoldRefusals = async (readings: ControllerReadings, command: string, cwd
   return refusals;
 };
 
+/** The refusal for a word the gate cannot read (`unreadableWord`): final, with no receipt escape, and naming no action. */
+const unreadableWordRefusal = (word: string): string =>
+  `plot-controller-gate: refused — unreadable-word: ${JSON.stringify(word)} is a glob word the gate cannot read, and it may run a controller-owned script. Name the script without the pattern. No receipt bypasses this refusal.`;
+
 const reviewStatusRefusal = (): string =>
   'plot-controller-gate: refused — plot/review has one writer. Run plot-review.mjs <pr>; it writes the status itself. A hand-written commit-status or gh api statuses call does not count.';
 
@@ -1069,7 +1073,9 @@ const reviewStatusRefusal = (): string =>
  * -m`/`--message` value, the body of a heredoc the `git commit -F -` command
  * itself opens, and a `plot-state-receipt.sh --unowned-action` reason are
  * message text a process never runs, and a span that holds a substitution
- * stays); then, for a named call, each `gh pr merge <n>` and `plot-host.sh
+ * stays); then, for a named call, a word `unreadableWord` names refuses as
+ * `unreadable-word`, before git is read, from any checkout and with no receipt
+ * escape; then each `gh pr merge <n>` and `plot-host.sh
  * pr-merge <n>` reads PR `<n>`'s hold record through `readings.prHold`, and
  * a record that holds, a hold file that does not read, or a failed read
  * refuses before git is read, from any checkout; then two text tests that
@@ -1116,6 +1122,8 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     // before it decides — reusing the receipt check below would let that
     // very call defeat the gate guarding it.
     if (named) {
+      const unreadable = unreadableWord(stripped);
+      if (unreadable !== null) return unreadableWordRefusal(unreadable);
       if (controllerInvocation(stripped) === 'release-approve') return finalControllerRefusal('release-approve', scriptDir);
       const httpAction = controllerHttpAction(stripped);
       if (
