@@ -772,6 +772,15 @@ describe('#2773: a glob word that cannot be read is named, never thrown', () => 
     expect(unreadableWord('ls tmp/[z-a].sh')).toBeNull();
   });
 
+  it.each([
+    ['a class glob holding a substitution', 'bash x[$(a]'],
+    ['a class glob with an unmatched ]', 'bash x]y[a]'],
+    ['a class glob that does not compile', 'bash x[z-a]'],
+  ])('%s names no script and is no .sh or .mjs word', (_label, command) => {
+    expect(controllerInvocation(command)).toBeNull();
+    expect(unreadableWord(command)).toBeNull();
+  });
+
   it('finds the word inside a glued piece', () => {
     expect(unreadableWord("sh -c 'x;a[$(plot-dispatch.sh'")).not.toBeNull();
   });
@@ -786,7 +795,10 @@ describe('#2773: a bracket class keeps its meaning [question-bracket-class-row]'
     ['plot-dispatc[]x].sh s', null],
     ['plot-dispatc[]h].sh s', 'dispatch'],
     ['plot-de[l]iver.sh s', 'deliver'],
+    ['a trailing ] after a closed class is stripped: plot-dispatch.s[h]] s', 'dispatch'],
+    ['a trailing ] with no class is stripped: bash plot-dispatch.sh]', 'dispatch'],
   ] as const)('%s', (command, action) => {
+    command = command.replace(/^.*: /, '');
     expect(controllerInvocation(command)).toBe(action);
     expect(unreadableWord(command)).toBeNull();
   });
