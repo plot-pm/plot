@@ -11,6 +11,7 @@
 - **Assignee:** jwloka
 - **Review:** pr
 - **Impl:** own branches
+- **Rounds:** 1
 
 ## Changelog
 
@@ -48,6 +49,16 @@ Verified on `origin/main` at `f4a3f77a4` on 2026-12-10:
 - [ ] `[question-order]` Does the author rank above or below the `Started:` record? The plan ranks it below, because a `Started:` record names who took the work up and the author only who wrote it. Recommendation: below.
 - [ ] `[question-mine-filter]` The board's *mine* filter reads `assignee`, `author` and `approver` through `ownership.ts:344`, so a card the author wrote already counts as mine. Does the new chip change any mine-filter result? Recommendation: no; the slice adds a test over one such card that holds the filter's answer.
 - [ ] `[question-branch-only]` A plan that exists only on a branch takes the author of the commit that added it on that branch. The plan keeps that reading as is. Recommendation: confirm in the slice that a branch-only card shows the same chip.
+- [ ] `[question-exhaustive-match]` The Notes say the schema change "breaks the presentation's exhaustive match until it follows". `presentAssignees` (`card-presentation.ts:589-590`) is a ternary chain with a bare-label fallback, so a missing `authored` arm compiles and shows `@handle` with no tooltip prefix. Does the one-branch decision rest on another reason, and does the `presentAssignees` test stay the only guard? Raised by five jurors.
+- [ ] `[question-terminal-plans]` Measured on `main` in round 1: 71 terminal plans (50 Released, 15 Rejected, 6 Superseded) have no `Assignee:` and no `Started:` record, and each gains an author chip, nearly all `@jwloka`. Does the fallback apply to every phase, or only to non-terminal plans? Either answer needs a test.
+- [ ] `[question-agent-identity]` Measured on `main` in round 1: 1051 of 1063 plan files were added under the git identity `Jan Wloka`, which agents also commit under, so `Authored by @jwloka` can name the operator whose identity an agent used. Does the plan accept that, or does it name a limit? The four motivating plans carry the commit author `Max Albrecht`.
+- [ ] `[question-third-owner-rule]` `ownerOf` (`packages/board/src/app/lib/agent-rows/delivery-row-facts.ts:68-75`) takes the assignee, then the approver, then the author as written, with no `declaresSpelling` check. The plan names two rules and says the shared helper stops them disagreeing. Is `ownerOf` in scope, or does the plan say it stays out and why?
+- [ ] `[question-branch-only-evidence]` All four plans in Motivation (#3994, #3939, #3935, #3943) exist only on their branches, so their author comes from the branch-only path (`board.ts:2971-2973`), and no listed test covers it. Does `[question-branch-only]` become a named test in the slice?
+- [ ] `[question-chip-misread]` The avatar and the accessible name read the same for `assigned`, `started` and `authored`; only the tooltip differs (`Card.tsx:405-425`). Is the tooltip enough to mark the name as derived, or does the label carry the source?
+- [ ] `[question-story-author-source]` Story cards mark their `author:` as `{ source: 'assigned' }` (`story-card-facts.ts:171`) and plan cards will mark theirs `authored`. The plan does not say why they differ; a story's `author:` is written text and a plan's author is git metadata.
+- [ ] `[question-card-grammar-doc]` `docs/domain/card-grammar.md:43` says a plan's assignees come from its `Assignee:`. The "Docs to update" line omits it.
+- [ ] `[question-test-claims]` The slice lists tests "that fail before the change", but the undeclared, empty, Assignee-wins, Started-wins, approver-alone, mine-filter and `planOwner` cases pass before it, so they are regression guards. `presentAssignees` is not exported, so its test goes through `presentCard`. Does the plan say which tests are which?
+- [ ] `[question-citation-drift]` Two citations moved: `refs.planAuthors` is at `ports/refs.ts:781` (not `:767`) and `planFactsOf` at `plan-facts.ts:105` (not `:100`).
 
 ## Slices
 
@@ -64,3 +75,18 @@ The slice stays one branch: the schema literal, the rule and the presentation ch
 **Docs to update:** the TSDoc of `planCardFacts`, `planOwner` and the `assignedFrom` schema field.
 
 **Proposed MoSCoW tier:** Could.
+
+<!-- CHALLENGE-THE-PLAN-METADATA
+{
+  "round": 1,
+  "questionHistory": [],
+  "deferredItems": [],
+  "categoriesCovered": {
+    "technical": false,
+    "domain": false,
+    "ux": false,
+    "nonFunctional": false,
+    "tradeOffs": false
+  }
+}
+END-CHALLENGE-THE-PLAN-METADATA -->
