@@ -4,7 +4,7 @@
  * @module
  */
 import { approvalArm } from './approval-arm.js';
-import { readJuror, readPanel, type Commitment } from './panel.js';
+import { panelDir, readJuror, readPanel, type Commitment } from './panel.js';
 import { shapeRefusal, type ApproveShape } from './shape-refusal.js';
 
 /** The commitment a cycle plan's decision panel writes: `Position: <proceed|amend|reject>`. */
@@ -73,7 +73,10 @@ export const cyclePlanApproval = (input: CyclePlanApprovalInput): CyclePlanAppro
   }
   const panel = readPanel(input.jurors.map((f) => readJuror(lensOf(f.name), f.text, CYCLE_PLAN_COMMITMENT)));
   if (panel.panel === 'refused') {
-    const named = panel.refusals.map((r) => (r.lens === '' ? r.why : `${r.lens}: ${r.why}`));
+    const named = panel.refusals.map((r) => {
+      const why = r.read === 'committed' ? '' : r.why;
+      return r.lens === '' ? why : `${r.lens}: ${why}`;
+    });
     return { decision: 'unapproved', why: `a juror named no position (${named.join('; ')})` };
   }
   if (panel.panel === 'divided') {
@@ -96,4 +99,57 @@ export const cyclePlanApproval = (input: CyclePlanApprovalInput): CyclePlanAppro
   const arm = approvalArm(input.plan, input.shape);
   if (arm !== 'pr') return { decision: 'unapproved', why: `the approval arm is ${arm}` };
   return { decision: 'approve' };
+};
+
+const STATUS_HEADING = /^##[ \t]*[Ss]tatus[ \t]*$/;
+const ANY_H2 = /^##[ \t]/;
+const REVIEW_FIELD = /^[ \t]*[-*][ \t]*\*\*Review:\*\*[ \t]*(.*)$/;
+
+/**
+ * The plan's `- **Review:**` value, read from its first `## Status` block.
+ *
+ * @param planText - the plan file's text.
+ * @returns the value with HTML comments removed, trimmed and lower-cased;
+ *   `''` where the field is absent or empty.
+ */
+export const planReviewField = (planText: string): string => {
+  const lines = planText.split('\n');
+  const start = lines.findIndex((line) => STATUS_HEADING.test(line));
+  if (start === -1) return '';
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (ANY_H2.test(line)) return '';
+    const match = line.match(REVIEW_FIELD);
+    if (match) return match[1]!.replace(/<!--[\s\S]*?-->/g, '').trim().toLowerCase();
+  }
+  return '';
+};
+
+/**
+ * The prompt that asks an unattended `/challenge-the-plan` for one decision
+ * panel on a fleetd-written cycle plan.
+ *
+ * @param input.planPath - the plan file, relative to the repository root.
+ * @param input.branch - the plan PR's head branch the round is pushed to.
+ * @param input.head - the plan PR head the panel was started for.
+ * @returns the prompt text.
+ */
+export const cycleApprovalPrompt = (input: { readonly planPath: string; readonly branch: string; readonly head: string }): string => {
+  const subject = input.planPath.replace(/^.*\//, '').replace(/\.md$/, '');
+  return [
+    `/challenge-the-plan ${input.planPath}`,
+    '',
+    `Run /challenge-the-plan on the plan at ${input.planPath}, unattended, and follow`,
+    'the skill to its end, including recording the round in the plan. Act on no',
+    'verdict: approve nothing, reject nothing, and change no phase.',
+    '',
+    `Write the four-lens panel's juror files with no prefix, and its moderation to`,
+    `\`${panelDir(subject)}/panel.md\`. Add one line to the moderation:`,
+    '`Position: proceed` where every juror file names `proceed`, and otherwise',
+    '`Position: amend` or `Position: reject`, as the jurors name them.',
+    '',
+    `This checkout is a detached worktree of \`${input.branch}\` at ${input.head}. Phase 7b pushes the`,
+    `round to \`${input.branch}\` (also in PLOT_INTERROGATE_BRANCH), and to no other branch.`,
+    '',
+  ].join('\n');
 };

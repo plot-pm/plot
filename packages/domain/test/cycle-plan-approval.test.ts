@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cycleJurorFiles, cyclePlanApproval } from '../src/rules/cycle-plan-approval.js';
+import { cycleApprovalPrompt, cycleJurorFiles, cyclePlanApproval, planReviewField } from '../src/rules/cycle-plan-approval.js';
 import type { ShapeReading } from '../src/rules/shape-reading.js';
 
 const verdict = (position: string): string => `# Verdict\n\nPosition: ${position}\n\nReason.\n`;
@@ -115,5 +115,27 @@ describe('cycleJurorFiles', () => {
       'premise.md',
       'safety.md',
     ]);
+  });
+});
+
+describe('planReviewField', () => {
+  it('reads the Review field of the Status block, lower-cased and without a comment', () => {
+    expect(planReviewField('# P\n\n## Status\n\n- **State:** Draft\n- **Review:** PR <!-- x -->\n')).toBe('pr');
+  });
+
+  it('answers empty where the Status block holds no Review field', () => {
+    expect(planReviewField('# P\n\n## Status\n\n- **State:** Draft\n\n## Design\n\n- **Review:** pr\n')).toBe('');
+    expect(planReviewField('# P\n')).toBe('');
+  });
+});
+
+describe('cycleApprovalPrompt', () => {
+  it('asks for a decision panel with a Position line in panel.md, pushed to the plan branch only', () => {
+    const text = cycleApprovalPrompt({ planPath: 'docs/plans/2026-12-09-x.md', branch: 'idea/x', head: 'a'.repeat(40) });
+    expect(text.split('\n')[0]).toBe('/challenge-the-plan docs/plans/2026-12-09-x.md');
+    expect(text).toContain('`.plot/panels/2026-12-09-x/panel.md`');
+    expect(text).toContain('`Position: proceed`');
+    expect(text).toContain('approve nothing');
+    expect(text).toContain('to `idea/x` (also in PLOT_INTERROGATE_BRANCH), and to no other branch');
   });
 });
