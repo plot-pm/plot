@@ -10,6 +10,7 @@ import type { ProcessRow } from '@plot-pm/domain/rules/pid-current';
 import type { PrIndex } from '@plot-pm/domain/entities/pr-index';
 import { deskBranchMerged, mergedDeskState } from '@plot-pm/domain/rules/merged-desk';
 import { deskManifest, manifestDirectory, type ManifestReading } from '@plot-pm/domain/rules/desk-manifest';
+import { deskBranch, type ListedWorktreeReading } from '@plot-pm/domain/rules/desk-branch';
 import { deskProcessState, deskWorker, type ManifestWorkerReading } from '@plot-pm/domain/rules/desk-worker';
 import { deskClean } from '@plot-pm/domain/rules/desk-clean';
 import { isAgentDesk, isFinishedDesk } from '@plot-pm/domain/rules/fleet-not-working';
@@ -438,6 +439,35 @@ function realpathOrUndefined(p: string): string | undefined {
 }
 
 /**
+ * Build the reader that answers which branch is checked out at a desk.
+ *
+ * Each listed path is resolved through `realpath` once, here; the returned
+ * reader resolves the entry's path and asks {@link deskBranch}, so the
+ * registry and the drop make one join.
+ *
+ * @param worktrees - the repository's worktrees, as `git worktree list` printed them.
+ * @returns a reader that answers the branch of the listed worktree at the
+ *   entry's path in either path form, and the entry's own `branch` where no
+ *   listed worktree with a branch matches.
+ */
+export const deskBranchReader = (
+  worktrees: WorktreeInfo[],
+): ((entry: Pick<AgentEntry, 'worktree' | 'branch'>) => string) => {
+  const listed: ListedWorktreeReading[] = worktrees.map((wt) => ({
+    path: wt.path,
+    pathReal: realpathOrUndefined(wt.path),
+    branch: wt.branch,
+  }));
+  return (entry) =>
+    deskBranch({
+      desk: entry.worktree,
+      deskReal: entry.worktree ? realpathOrUndefined(entry.worktree) : undefined,
+      worktrees: listed,
+      manifestBranch: entry.branch,
+    });
+};
+
+/**
  * The same resolution, awaited — what the registry READ calls.
  *
  * `plot-config.sh` is spawned through `execFile` rather than `execFileSync`, so
@@ -857,19 +887,15 @@ export async function readAgentRegistryWithInfo(
     .filter((e) => e.worktree)
     .map((e, i) => ({ worktree: e.worktree, worktreeReal: manifestReadings[i]!.worktreeReal, pid: e.pid }));
   const synthesized: AgentEntry[] = [];
-  // The branch each desk has checked out, by the path git lists it under — the
-  // branch `mergedDeskState`'s merge fact is read for.
-  const deskBranches = new Map<string, string>();
+  const lister = opts.worktrees ?? (() => gitWorktrees(repoRoot));
+  let worktrees: WorktreeInfo[] = [];
+  try {
+    worktrees = await lister();
+  } catch {
+    worktrees = []; // The listing failed; synthesize nothing rather than throw.
+  }
   {
-    const lister = opts.worktrees ?? (() => gitWorktrees(repoRoot));
-    let worktrees: WorktreeInfo[] = [];
-    try {
-      worktrees = await lister();
-    } catch {
-      worktrees = []; // The listing failed; synthesize nothing rather than throw.
-    }
     for (const wt of worktrees) {
-      if (wt.branch !== '') deskBranches.set(wt.path, wt.branch);
       if (wt.isMain) continue; // The main repo is not an agent.
       if (wt.branch === '') continue; // A branchless worktree is not an agent row.
       // A manifest already names this path. `several` claims it too: two agents
@@ -892,10 +918,9 @@ export async function readAgentRegistryWithInfo(
   const indexReader = opts.prIndex ?? defaultPrIndex(repoRoot, opts.scriptsDir);
   let heldIndex: Promise<PrIndex | null> | undefined;
   const readIndex = (): Promise<PrIndex | null> => (heldIndex ??= Promise.resolve().then(indexReader));
-  const branchOf = (entry: AgentEntry): string =>
-    deskBranches.get(entry.worktree)
-    ?? deskBranches.get(realpathOrUndefined(entry.worktree) ?? '')
-    ?? entry.branch;
+  // The branch each desk has checked out — the branch `mergedDeskState`'s
+  // merge fact is read for.
+  const branchOf = deskBranchReader(worktrees);
   await refreshStates(out, opts.liveness ?? defaultLiveness(repoRoot, dir, log, opts.scriptsDir), opts.pidAlive ?? deskPidAlive, {
     read: readIndex,
     branchOf,
