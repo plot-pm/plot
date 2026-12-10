@@ -1991,6 +1991,35 @@ test('host: run-for-sha exits 4 when gh run view fails, never reporting an unacq
   assert.match(res.stderr, /gh run view failed/);
 });
 
+test('host: runs-active lists the unconcluded runs of other commits from one listing call, with their run ids', () => {
+  const stubs = makeRunForShaStub({
+    listJson: JSON.stringify([
+      { headSha: 'head1', conclusion: '', status: 'queued', startedAt: '2026-12-10T10:00:00Z', url: 'u0', databaseId: 10, workflowName: 'CI' },
+      { headSha: 'old1', conclusion: '', status: 'in_progress', startedAt: '2026-12-10T08:00:00Z', url: 'u1', databaseId: 11, workflowName: 'CI' },
+      { headSha: 'old2', conclusion: 'success', status: 'completed', startedAt: '2026-12-10T07:00:00Z', url: 'u2', databaseId: 12, workflowName: 'CI' },
+      { headSha: 'old3', conclusion: '', status: 'waiting', startedAt: '2026-12-10T06:00:00Z', url: 'u3', databaseId: 13 },
+    ]),
+  });
+  const out = JSON.parse(run(['runs-active', 'main', 'head1'],
+    { env: { PLOT_HOST: 'github', PLOT_CI: 'github-actions' }, stubs }).trim());
+  assert.deepEqual(out, [
+    { id: '11', sha: 'old1', workflow: 'CI', status: 'in_progress', startedAt: '2026-12-10T08:00:00Z', url: 'u1' },
+    { id: '13', sha: 'old3', workflow: '', status: 'waiting', startedAt: '2026-12-10T06:00:00Z', url: 'u3' },
+  ]);
+  const calls = callsOf(stubs.callsFile);
+  assert.equal(calls.length, 1, 'one gh run list call and no gh run view');
+  assert.ok(calls[0].startsWith('run list --branch main'));
+});
+
+test('host: runs-active exits 4 on Jenkins, which cannot be asked', () => {
+  const stubs = makeRunForShaStub();
+  const res = runAllowFail(['runs-active', 'main', 'head1'],
+    { env: { PLOT_HOST: 'github', PLOT_CI: 'jenkins' }, stubs });
+  assert.equal(res.code, 4);
+  assert.equal(res.stdout.trim(), '');
+  assert.deepEqual(callsOf(stubs.callsFile), []);
+});
+
 // --- bb --state vocabulary -------------------------------------------------
 //
 // bb speaks a different --state vocabulary than gh, and the adapter used to
