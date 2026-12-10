@@ -15,13 +15,13 @@
 A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour from one fleet, against an 800-per-hour token shared with the board, the reviewers and the operator. Three sources account for most of it: `pr-merged` asked for every claimable slice on every tick (407 calls, #4098), a merged-set delta that pages beyond its design (237 calls, #4099), and the board's scan re-listing the open PRs that fleetd already holds (166 calls, #4100). The sprint ends when each of the three asks the host only for an answer the fleet does not already hold, and a test counts the calls.
 
 ### Must Have
+- [ ] [fleetd-reuses-a-not-merged-reading] fleetd reuses a not-merged reading (#4098) <!-- pr: #4101, branch: bug/fleetd-reuses-a-not-merged-reading -->
+- [ ] [the-merged-set-reads-the-fresh-store] The merged set reads the fresh store (#4099) <!-- pr: #4102, branch: bug/a-large-bitbucket-store-narrows-the-merged-set -->
+- [ ] [the-board-reads-fleetds-listing] The board reads fleetd's listing (#4100) <!-- pr: #4103, branch: bug/one-open-listing-per-fleetd-pass -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan it commits to, and only a plan slug is read as one. -->
 
 ### Should Have
-- [ ] [fleetd-reuses-a-not-merged-reading] fleetd reuses a not-merged reading (#4098) <!-- pr: #4101, branch: bug/fleetd-reuses-a-not-merged-reading -->
-- [ ] [the-merged-set-reads-the-fresh-store] The merged set reads the fresh store (#4099) <!-- pr: #4102, branch: bug/a-large-bitbucket-store-narrows-the-merged-set -->
-- [ ] [the-board-reads-fleetds-listing] The board reads fleetd's listing (#4100) <!-- pr: #4103, branch: bug/one-open-listing-per-fleetd-pass -->
 
 <!-- add items here -->
 
