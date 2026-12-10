@@ -25,6 +25,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 ### Should Have
 - [ ] [reap-refuses-what-it-cannot-read] The reap refuses what it cannot read (#2886) <!-- pr: #4104, branch: bug/reap-refuses-what-it-cannot-read -->
 - [ ] [the-default-label-refusal-names-its-own-stop] The default-label refusal names its own stop (#2644) <!-- pr: #4105, branch: bug/the-default-label-refusal-names-its-own-stop -->
+- [ ] [unread-branch-token-strips-trailing-markup] The unread-branch detector reads a branch token cleanly (#2859) <!-- pr: #4109, branch: bug/unread-branch-token-strips-trailing-markup -->
 
 <!-- add items here -->
 
@@ -46,5 +47,6 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 - 2026-12-10: Added [the-controller-gate-refuses-an-unreadable-word] to Must — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 - 2026-12-10: Added [reap-refuses-what-it-cannot-read] to Should — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 - 2026-12-10: Added [the-default-label-refusal-names-its-own-stop] to Should — panelled 2 rounds, amended; approved by jwloka 2026-12-10
+- 2026-12-10: Added [unread-branch-token-strips-trailing-markup] to Should — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
