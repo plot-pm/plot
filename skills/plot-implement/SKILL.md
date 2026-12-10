@@ -49,7 +49,7 @@ before.
 | Steps | Min. Tier | Notes |
 |-------|-----------|-------|
 | 1. Locate Plan | Small | plot-plan-meta.sh lookup; under `--at <sha>`, `git cat-file -e` and `git show <sha>:<plan file>` give the text the phase test reads; the Design spike exception is one call, `plot-ask.mjs spike <slug>`, branched on its exit code (0 licensed, 1 unlicensed, 2 unaskable) |
-| 2. Staleness Preflight | Mid–Frontier | Comparing plan assumptions against repo drift is judgment |
+| 2. Staleness Preflight | Mid–Frontier | Comparing plan assumptions against repo drift is judgment; shape drift is one call, `plot-ask.mjs shape-drift <slug>`, branched on its first word and exit code (0 `clean`, `drift` or `no-reading`, 2 unaskable) |
 | 3. Branch Setup | Small | Git commands per recorded answers; `plot-fleet-scan.sh --next` picks the branch and the ref push claims it — no judgment needed. **`--brief-only` skips this step**: no checkout, no claim push, no worktree |
 | 4. Hand-off Brief | Frontier | Interpretation, not extraction: naming which alternatives a plan rejected and which assertions a naive implementation would pass without is judgment. Smaller tiers fill the header fields and the plan's own `Done when`, then say which sections they could not write. **Under `--brief-only`, writing the already-composed text to a scratch file and booking it is Small** — the judgment is in composing the brief, not in the one call that lands it |
 | 5. Record Started | Small | One Status line + commit; optional board status is a single shell command. **Under `--brief-only`, this is one call, not a commit** — step 4's `plot-brief-book.mjs` already books the `Started:` record, so nothing here writes again |
@@ -98,6 +98,11 @@ it. Gather mechanically, judge with care:
   (Ask the user if you can't check the tracker.)
 - **Assumption drift:** re-read the plan's Design assumptions against the
   current code — do the named files/functions/versions still exist?
+- **Shape drift:** ask the bundle whether the plan's shape letters changed after approval: `node ../plot/scripts/board/plot-ask.mjs shape-drift <slug>`. It compares the author letter, the juror letter of the newest shape round and every slice letter at the commit that wrote the `Approved:` line against `origin/<default>`, whatever `Shape gates` reads. Branch on the first word and the exit code, never on whether stdout is empty:
+  - **Exit 0, `drift <changes>`:** report it as drift, naming each change as the bundle printed it (`author V->O`, `juror V->H`, `slice <branch> none->V`). Under `PLOT_UNATTENDED=1`, stop with the `PLOT-UNASKED` line below.
+  - **Exit 0, `clean`:** no shape drift. It does not stop the preflight.
+  - **Exit 0, `no-reading`:** the plan held no shape letter at its approval commit, such as a plan approved before shape letters existed. It keeps its approval, and `no-reading` does not stop the preflight, attended or unattended.
+  - **Exit 2, `unaskable <why>`:** git did not read the plan or its history. Name `<why>` as a gap in the preflight; never read it as `clean`.
 
 Verdict, per the guidance principle (name the signal, advise):
 

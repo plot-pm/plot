@@ -26,8 +26,7 @@ import { choosePlanPr, readHeadOf, unreadPrsLine, type UnreadPr } from './open-p
 import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
 import { jurorAbsentWords, personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
-import { panelDir } from '@plot-pm/domain/rules/panel';
-import { shapeReadingAt, type ShapeReading } from '@plot-pm/domain/rules/shape-reading';
+import { shapeReadingFrom } from './shape-reading-from.js';
 import { annotateSprintItem } from '@plot-pm/domain/rules/sprint-annotation';
 import { sprintOfPlan, type SprintFile } from '@plot-pm/domain/rules/sprint-membership';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
@@ -396,42 +395,7 @@ const readPlanAt = async (ctx: Context, ref: string, file: string): Promise<Plan
   }
 };
 
-/** A plan's shape reading at one revision, or the read that failed. */
-export type ShapeReadingLoad =
-  | { readonly read: 'read'; readonly reading: ShapeReading }
-  | { readonly read: 'unaskable'; readonly what: string; readonly reason?: string };
-
-/**
- * Reads a plan's shape letters from one revision: the plan text and its panel
- * directory `.plot/panels/<plan basename>/` are both read at `ref`, so the
- * author letter and the juror letter come from one tree.
- *
- * @param ctx - the refs port.
- * @param ref - the revision the caller reads the plan from: the plan PR's head
- *   for a `Review: pr` Draft, else `origin/<main>` or the checkout's commit.
- * @param planFile - the plan's path relative to the repository root.
- * @returns the reading from {@link shapeReadingAt}, or `unaskable` naming the
- *   path where git could not read the plan, list the panel directory, or show
- *   one of its files. An empty or missing panel directory reads as no juror
- *   file, never as a failure.
- */
-export const shapeReadingFrom = async (ctx: Pick<Context, 'refs'>, ref: string, planFile: string): Promise<ShapeReadingLoad> => {
-  const planText = await ctx.refs.showFile(ref, planFile);
-  if (!planText.ok) return { read: 'unaskable', what: `${ref}:${planFile}`, reason: planText.reason };
-  const dir = panelDir(path.posix.basename(planFile, '.md'));
-  const listed = await ctx.refs.listBlobs(ref, dir);
-  if (!listed.ok) return { read: 'unaskable', what: `${ref}:${dir}`, reason: listed.reason };
-  const names = listed.value
-    .filter((blob) => blob.mode !== '120000' && path.posix.dirname(blob.path) === dir)
-    .map((blob) => blob.path);
-  const files: { name: string; text: string }[] = [];
-  for (const name of names) {
-    const shown = await ctx.refs.showFile(ref, name);
-    if (!shown.ok) return { read: 'unaskable', what: `${ref}:${name}`, reason: shown.reason };
-    files.push({ name: path.posix.basename(name), text: shown.value });
-  }
-  return { read: 'read', reading: shapeReadingAt(planText.value, files) };
-};
+export { shapeReadingFrom, type ShapeReadingLoad } from './shape-reading-from.js';
 
 /**
  * The shape reading an approval takes, read at the revision the plan was read from.

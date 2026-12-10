@@ -34,6 +34,8 @@ import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg 
 import { recordActionReceipt } from '../action-receipt.js';
 import { planGateAnswer, planGateAskFrom } from './plangate.js';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
+import { shapeDrift, type ShapeChange } from '@plot-pm/domain/rules/shape-drift';
+import { shapeReadingFrom } from './shape-reading-from.js';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
@@ -230,6 +232,78 @@ export const spikeAnswerOf = async (store: PlanStore, file: string): Promise<{ l
   return answer.licensed
     ? { line: `licensed ${answer.branch} ${date}`, code: 0 }
     : { line: `unlicensed ${answer.reason} ${date}`, code: 1 };
+};
+
+/** The most `Approved:` writes `shape-drift` walks back through to find the first one. */
+const APPROVED_WRITES_MAX = 50;
+
+/** One changed place as words: `author V->O`, `juror none->H`, `slice feature/a V->none`. */
+const shapeChangeWords = (change: ShapeChange): string =>
+  `${change.what === 'slice' ? `slice ${change.branch}` : change.what} ${change.from}->${change.to}`;
+
+/**
+ * The commit on `ref`'s first-parent history that first added a filled
+ * `Approved:` value to a plan file.
+ *
+ * @param refs - the repository's refs port.
+ * @param file - the plan file, relative to the repository root.
+ * @param ref - the revision whose history is read.
+ * @returns the sha, `null` where no commit added a value, or `unaskable` where git could not read the history.
+ */
+const firstApprovedCommit = async (refs: Refs, file: string, ref: string): Promise<string | null | 'unaskable'> => {
+  const newest = await refs.recordCommit(file, 'Approved', ref);
+  if (!newest.ok) return 'unaskable';
+  let oldest = newest.value;
+  for (let walked = 0; oldest !== null && walked < APPROVED_WRITES_MAX; walked++) {
+    // A root commit has no parent, so its history ends there.
+    const parent = await refs.resolve(`${oldest}^`);
+    if (!parent.ok) return oldest;
+    const earlier = await refs.recordCommit(file, 'Approved', parent.value);
+    if (!earlier.ok) return 'unaskable';
+    if (earlier.value === null) return oldest;
+    oldest = earlier.value;
+  }
+  return oldest;
+};
+
+/**
+ * The `shape-drift` answer line and exit code for one plan.
+ *
+ * Reads the plan and its panel directory at the commit that first wrote the
+ * plan's `Approved:` line and at `origin/<default branch>`, each from its own
+ * one tree, and compares the two readings with {@link shapeDrift}.
+ *
+ * @param refs - the repository's refs port.
+ * @param planDir - the configured plan directory, relative to the root.
+ * @param slug - the plan's slug.
+ * @returns the line and the exit code: `clean`, `drift <changes>` and
+ *   `no-reading` (also `no-reading not-approved` for a plan with no
+ *   `Approved:` value) exit 0; `unaskable <why>` exits 2 where git could not
+ *   read the default branch, the plan, its history or its panel directory.
+ */
+export const shapeDriftAnswerOf = async (refs: Refs, planDir: string, slug: string): Promise<{ line: string; code: number }> => {
+  const branch = await refs.defaultBranch();
+  if (!branch.ok || branch.value.trim() === '') return { line: 'unaskable default-branch-unread', code: 2 };
+  const head = `origin/${branch.value.trim()}`;
+  const listed = await refs.listBlobs(head, planDir);
+  if (!listed.ok) return { line: 'unaskable plans-unread', code: 2 };
+  const file = listed.value
+    .map((blob) => blob.path)
+    .find((p) => {
+      const name = path.posix.basename(p);
+      return path.posix.dirname(p) === planDir && (name === `${slug}.md` || (/^\d{4}-\d{2}-\d{2}-/.test(name) && name.slice(11) === `${slug}.md`));
+    });
+  if (file === undefined) return { line: 'unaskable plan-not-found', code: 2 };
+  const approved = await firstApprovedCommit(refs, file, head);
+  if (approved === 'unaskable') return { line: 'unaskable history-unread', code: 2 };
+  if (approved === null) return { line: 'no-reading not-approved', code: 0 };
+  const then = await shapeReadingFrom({ refs }, approved, file);
+  if (then.read === 'unaskable') return { line: `unaskable unread ${then.what}`, code: 2 };
+  const now = await shapeReadingFrom({ refs }, head, file);
+  if (now.read === 'unaskable') return { line: `unaskable unread ${now.what}`, code: 2 };
+  const drift = shapeDrift(then.reading, now.reading);
+  if (drift.drift === 'drift') return { line: `drift ${drift.changes.map(shapeChangeWords).join(', ')}`, code: 0 };
+  return { line: drift.drift, code: 0 };
 };
 
 /** The number of weeks `metrics` prints when `--weeks` is not given. */
@@ -672,6 +746,18 @@ export const run = async (
     return code;
   }
 
+  if (argv[0] === 'shape-drift') {
+    const [, slug] = argv;
+    if (!slug || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(slug) || argv.length > 2) {
+      process.stderr.write('usage: plot-ask.mjs shape-drift <slug>\n');
+      return 2;
+    }
+    const { opts, planDir } = contextFrom(here);
+    const { line, code } = await shapeDriftAnswerOf(refsFor(opts), planDir, slug);
+    write(`${line}\n`);
+    return code;
+  }
+
   if (argv[0] === 'spawner' && argv[1] === '--from-board') {
     // The board's OWN spawn contract, reported through `/api/board` rather
     // than `fleetd-start.json` — `plot-boardctl.sh --status` is the one
@@ -825,7 +911,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }
