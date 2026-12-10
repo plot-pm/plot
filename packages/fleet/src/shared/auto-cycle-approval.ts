@@ -23,7 +23,7 @@ import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
 import { issuesOf } from '@plot-pm/domain/rules/state-transition';
 import { TICKET_PLAN_START_GRACE_MS } from '@plot-pm/domain/rules/ticket-plan-run';
-import { nobodyEpisodeKey, nobodyEpisodesOf } from '@plot-pm/domain/rules/whose-turn';
+import { nobodyCauseOf, nobodyEpisodeKey, nobodyEpisodesOf } from '@plot-pm/domain/rules/whose-turn';
 import { prIndexFile, refsGit, shapeRoundRecordFile, ticketPlanRecordFile, treesGit } from '@plot-pm/domain/adapters';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 
@@ -165,7 +165,7 @@ const recordUnapproved = async (opts: ActOptions, candidate: Candidate, why: str
   const read = await log.read();
   if (!read.ok) return false;
   const branch = candidate.row.head;
-  const head = candidate.record.head;
+  const head = candidate.head;
   if (nobodyEpisodesOf(read.value).has(nobodyEpisodeKey(branch, head, TICKET_PLAN_UNAPPROVED))) return true;
   const sender: Notifier | null = opts.notifier === undefined ? null : await opts.notifier();
   const message = `PR #${candidate.row.number} (${branch}): the decision panel did not approve cycle plan ${candidate.plan} for ticket ${candidate.record.ticket} — ${why} (${TICKET_PLAN_UNAPPROVED}).`;
@@ -209,8 +209,11 @@ const recordUnapproved = async (opts: ActOptions, candidate: Candidate, why: str
  * `approve` the pass runs `plot-approve.mjs --dry-run <slug>`, then
  * `Host.prReady`, then `plot-approve.mjs <slug>`, each under
  * `PLOT_UNATTENDED=1`; a refused dry run or approval, and every `unapproved`
- * answer, writes one `nobody` line with the cause `ticket-plan-unapproved`. A
- * failed `prReady` writes nothing and is tried on the next pass.
+ * answer, writes one `nobody` line with the cause `ticket-plan-unapproved` on
+ * the plan PR's head. The pass decides a plan no more once the run log holds
+ * such a line for its branch, on any head, and a run log that does not read
+ * holds the plan. A failed `prReady` writes nothing and is tried on the next
+ * pass.
  *
  * A PR index, default branch, listing, blob or record that cannot be read
  * decides and starts nothing for what it covers; each such note is logged once
@@ -325,6 +328,7 @@ export const runAutoCycleApprovalPass = async (
       deadSince.delete(candidate.record.ticket);
       continue;
     }
+    if (await unapprovedBefore(opts, candidate)) continue;
     const moderation = files.find((f) => f.name === 'panel.md')?.text ?? null;
     if (moderation === null && !deadSince.has(candidate.record.ticket)) deadSince.set(candidate.record.ticket, now);
     const ended = now - (deadSince.get(candidate.record.ticket) ?? now) >= TICKET_PLAN_START_GRACE_MS;
@@ -354,6 +358,22 @@ export const runAutoCycleApprovalPass = async (
 };
 
 /** Whether the shape round on the candidate's head has settled, so a decision panel does not race its push. */
+/**
+ * Whether the run log already holds a `ticket-plan-unapproved` line for the
+ * plan PR's branch, on any head. Such a plan waits for a person, so the pass
+ * decides it no more: a person's later push does not approve the plan on panel
+ * files that no panel read on that head.
+ *
+ * @returns `true` also where the run log does not read, so the plan holds.
+ */
+const unapprovedBefore = async (opts: ActOptions, candidate: Candidate): Promise<boolean> => {
+  const read = await runLogOf(opts).read();
+  if (!read.ok) return true;
+  return read.value.some(
+    (line) => line.step === 'nobody' && line.branch === candidate.row.head && nobodyCauseOf(line.outcome) === TICKET_PLAN_UNAPPROVED,
+  );
+};
+
 const shapeRoundSettled = async (
   world: CycleApprovalWorld,
   opts: ActOptions,

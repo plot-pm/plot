@@ -10,6 +10,7 @@ import type { TicketPlanRecord } from '@plot-pm/domain/entities/ticket-plan-reco
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { TreeBlob } from '@plot-pm/domain/ports/refs';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { nobodyHolds } from '@plot-pm/domain/rules/nobody-holds';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { removeTree } from '../rm-tree.mjs';
 import type { BoardRunSpec } from '../../src/shared/board-run.js';
@@ -89,7 +90,10 @@ interface Ran {
 }
 
 const rig = (r: Rig = {}): Ran => {
-  const trees: Record<string, Record<string, string>> = { 'origin/main': {}, [HEAD]: r.head ?? before() };
+  const trees: Record<string, Record<string, string>> = {
+    'origin/main': {},
+    ...Object.fromEntries((r.rows ?? [row()]).map((x) => [x.headSha, r.head ?? before()])),
+  };
   const blobs = new Map<string, string>();
   const shaOf = new Map<string, string>();
   const sha = (text: string): string => {
@@ -216,7 +220,7 @@ describe('runAutoCycleApprovalPass', () => {
   it('starts nothing on a second pass while the first run is live', async () => {
     await writeRecord();
     await runAutoCycleApprovalPass(rig().opts, new Set(), new Map(), NOW, rig().world);
-    const second = rig({ alive: true });
+    const second = rig({ alive: true, head: decided(['proceed']) });
     expect(await runAutoCycleApprovalPass(second.opts, new Set(), new Map(), NOW + MINUTE, second.world)).toEqual([]);
     expect(second.starts).toHaveLength(0);
     expect(second.calls).toEqual([]);
@@ -299,6 +303,28 @@ describe('runAutoCycleApprovalPass', () => {
     expect(await nobodyLines()).toEqual([]);
   });
 
+  it('writes the nobody line on the plan PR head, so the board places the plan PR row', async () => {
+    await writeRecord(interrogated);
+    const ran = rig({ head: decided(['amend']), alive: false });
+    await runAutoCycleApprovalPass(ran.opts, new Set(), new Map(), NOW, ran.world);
+    const read = await runLog.read();
+    if (!read.ok) throw new Error('run log read failed');
+    expect(read.value.filter((l) => l.step === 'nobody').map((l) => [l.branch, l.head, l.pr])).toEqual([['idea/fix-the-open-call', HEAD, '501']]);
+    expect(nobodyHolds({ headSha: HEAD, open: true, branch: 'idea/fix-the-open-call' }, read.value)?.cause).toBe('ticket-plan-unapproved');
+  });
+
+  it('decides a plan no more after its unapproved line, on the same head or a new one', async () => {
+    await writeRecord(interrogated);
+    const refused = rig({ head: decided(['proceed']), alive: false, dryRunCode: 1 });
+    await runAutoCycleApprovalPass(refused.opts, new Set(), new Map(), NOW, refused.world);
+    await runAutoCycleApprovalPass(refused.opts, new Set(), new Map(), NOW + MINUTE, refused.world);
+    expect(refused.calls).toEqual([`board/plot-approve.mjs --dry-run ${PLAN}`]);
+    const moved = rig({ head: decided(['proceed']), alive: false, rows: [row({ headSha: 'b'.repeat(40) })] });
+    await runAutoCycleApprovalPass(moved.opts, new Set(), new Map(), NOW + 2 * MINUTE, moved.world);
+    expect(moved.calls).toEqual([]);
+    expect(await nobodyLines()).toHaveLength(1);
+  });
+
   it('takes the unapproved branch and never calls prReady where the approval arm answers person', async () => {
     await writeRecord(interrogated);
     const head = {
@@ -323,9 +349,10 @@ describe('runAutoCycleApprovalPass', () => {
 
   it('holds a plan whose start record does not read', async () => {
     fs.mkdirSync(path.join(repo, '.plot', 'state', 'ticket-plans'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.plot', 'state', 'ticket-plans', '12.json'), '{"v": 99}\n');
     const ran = rig();
     const read = await ticketPlanRecordFile(repo).read('12');
-    expect(read.ok).toBe(true);
+    expect(read).toEqual({ ok: true, value: 'unreadable' });
     expect(await runAutoCycleApprovalPass(ran.opts, new Set(), new Map(), NOW, ran.world)).toEqual([]);
     expect(ran.starts).toHaveLength(0);
   });
