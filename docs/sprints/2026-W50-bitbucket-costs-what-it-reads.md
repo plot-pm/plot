@@ -19,6 +19,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan it commits to, and only a plan slug is read as one. -->
 
 ### Should Have
+- [ ] [fleetd-reuses-a-not-merged-reading] fleetd reuses a not-merged reading (#4098) <!-- pr: #4101, branch: bug/fleetd-reuses-a-not-merged-reading -->
 
 <!-- add items here -->
 
