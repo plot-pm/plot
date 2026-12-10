@@ -79,4 +79,30 @@ describe('openMemoAnswer', () => {
     const held = new Map([[9, { headSha: 'sha9', updatedAt: '2026-12-10T10:00:00Z' }]]);
     expect(openMemoAnswer(memoOf([row]), T, BEAT, [9], [], new Set(), held)).toEqual({ rows: [row], ask: [] });
   });
+
+  it('answers a number whose stored row carries no head and no readable updatedAt', () => {
+    const rows = [
+      { number: 9, state: 'OPEN', headSha: 'sha9' },
+      { number: 10, state: 'OPEN', headSha: 'sha10' },
+      { number: 11, state: 'OPEN', headSha: 'sha11' },
+    ];
+    const held = new Map<number, { headSha?: unknown; updatedAt?: unknown }>([
+      [9, {}],
+      [10, { headSha: '', updatedAt: '' }],
+      [11, { headSha: 7, updatedAt: 'not a date' }],
+    ]);
+    expect(openMemoAnswer(memoOf(rows), T, BEAT, [9, 10, 11], [], new Set(), held)).toEqual({ rows, ask: [] });
+  });
+
+  it('asks a number whose memo row carries no readable updatedAt while the stored row does', () => {
+    const memo = memoOf([
+      { number: 9, state: 'OPEN', headSha: 'sha9' },
+      { number: 10, state: 'OPEN', headSha: 'sha10', updatedAt: 'not a date' },
+    ]);
+    const held = new Map([
+      [9, { headSha: 'sha9', updatedAt: '2026-12-10T10:00:00Z' }],
+      [10, { headSha: 'sha10', updatedAt: '2026-12-10T10:00:00Z' }],
+    ]);
+    expect(openMemoAnswer(memo, T, BEAT, [9, 10], [], new Set(), held)).toEqual({ rows: [], ask: [9, 10] });
+  });
 });
