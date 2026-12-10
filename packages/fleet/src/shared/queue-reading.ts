@@ -330,8 +330,12 @@ export const queueOfPlan = (
  * estate had **454 queued slices** on the tick that found the defect, and a
  * daemon asking the host about every one of them each minute would spend its
  * whole budget on branches three other words were already holding. So the
- * question goes only to a slice that {@link isHandOverReady} would otherwise
- * pass, which is the only place its answer changes an outcome.
+ * question goes to every claimable, briefed slice of a plan not in a finished
+ * phase that the merged listing and the number lookup did not answer. The
+ * slice may still be held by an earlier slice, a `waits:` line or a refusal
+ * read after it. fleetd's merge memo bounds the cost: it holds a `not-merged`
+ * or unanswered reading for 10 minutes and a `merged` one at any age, so an
+ * unchanged branch costs one host call per 10 minutes rather than one per tick.
  *
  * **A SLICE NOBODY ASKED ABOUT READS `not-landed`, AND THAT IS SAFE HERE WHILE
  * `unknown` WOULD NOT BE.** It is unasked rather than unanswered: the slice is
