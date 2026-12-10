@@ -709,6 +709,41 @@ describe('a dead desk whose PR merged reads finished, not waiting (#1524)', () =
     assert.equal(reads, 1, 'the state refinement and the finished count share one read');
     assert.deepEqual(asked, ['/wt/a']);
   });
+
+  /** A real desk directory under `root` and a symlink to it; `real` is the resolved form. */
+  const linkedDesk = (name: string): { link: string; real: string } => {
+    const target = path.join(root, `${name}-target`);
+    fs.mkdirSync(target, { recursive: true });
+    const link = path.join(root, `${name}-link`);
+    fs.symlinkSync(target, link);
+    return { link, real: fs.realpathSync(target) };
+  };
+
+  it('reads a merged desk as finished where the manifest holds the real form and git lists the symlinked form', async () => {
+    const { link, real } = linkedDesk('desk-real');
+    manifest('a.json', { session: 'real-form', pid: '4242', branch: '', worktree: real, startedAt: '2026-10-11T08:00:00Z' });
+    const { entries } = await readAgentRegistryWithInfo(root, home, {
+      worktrees: () => [{ path: link, branch: BRANCH, isMain: false }],
+      liveness: (wts) => wts.map(() => 'waiting'),
+      pidAlive: () => false,
+      prIndex: () => index('MERGED'),
+    });
+    const entry = entries.find((e) => e.session === 'real-form');
+    assert.equal(entry?.state, 'finished');
+  });
+
+  it('reads a merged desk as finished where the manifest holds the symlinked form and git lists the real form', async () => {
+    const { link, real } = linkedDesk('desk-link');
+    manifest('a.json', { session: 'link-form', pid: '4242', branch: '', worktree: link, startedAt: '2026-10-11T08:00:00Z' });
+    const { entries } = await readAgentRegistryWithInfo(root, home, {
+      worktrees: () => [{ path: real, branch: BRANCH, isMain: false }],
+      liveness: (wts) => wts.map(() => 'waiting'),
+      pidAlive: () => false,
+      prIndex: () => index('MERGED'),
+    });
+    const entry = entries.find((e) => e.session === 'link-form');
+    assert.equal(entry?.state, 'finished');
+  });
 });
 
 describe('a worktree with no manifest is listed — absence of a record is not absence of an agent', () => {
