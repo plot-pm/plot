@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -22,6 +22,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/the-plan-card-names-the-shape-refusal`
 - **Started:** 2026-12-09, Jan Wloka, `feature/implement-reports-shape-drift`
 - **Started:** 2026-12-10, Jan Wloka, `feature/the-shape-lens-applies-the-slicing-rule`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
