@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,22 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(path.join(root), { recursive: true, force: true });
 });
+
+/**
+ * Makes the desk a git repository with one commit, so its HEAD reads. A desk
+ * whose tip cannot be read is kept as `tip-unread`, never reaped.
+ */
+const deskIsARepository = (): void => {
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+      { cwd: desk, stdio: 'pipe' },
+    );
+  git('init', '--quiet');
+  git('add', '-A');
+  git('commit', '--quiet', '--allow-empty', '-m', 'desk');
+};
 
 const tree = (): Worktree => ({
   path: desk,
@@ -85,6 +102,7 @@ const reapOutput = async (ctx: Context, manifestDir = path.join(root, 'agents'))
 
 describe('runWorktreeKind', () => {
   it('reaps a merged, clean desk whose recorded pids are all dead', async () => {
+    deskIsARepository();
     expect(await reapOutput(ctxFor([], []))).toContain('would');
   });
 
@@ -116,6 +134,7 @@ describe('runWorktreeKind', () => {
 
   it('reads a live wrapper in .plot-worker.pid with no agent under it as no loop', async () => {
     writeFileSync(path.join(desk, '.plot-worker.pid'), `${process.pid}\n`);
+    deskIsARepository();
 
     expect(await reapOutput(ctxFor([], []))).toContain('would');
   });
@@ -141,6 +160,7 @@ describe('runWorktreeKind', () => {
   });
 
   it('does not read a PLOT-BLOCKED-notes.md at the desk root as the marker', async () => {
+    deskIsARepository();
     const out = await reapOutput(ctxFor(['PLOT-BLOCKED-notes.md'], []));
 
     expect(out).not.toContain('PLOT-BLOCKED marker');
@@ -175,5 +195,39 @@ describe('runWorktreeKind', () => {
     expect(out).toContain('not a dispatch tree');
     expect(counters.kept).toBe(0);
     expect(counters.unplaced).toBe(0);
+  });
+
+  it('keeps a desk whose tip cannot be read in act-scoped mode, and removes nothing', async () => {
+    // The desk is no git repository, so its HEAD does not read.
+    let removed = 0;
+    const base = ctxFor([], []) as unknown as { trees: Record<string, unknown> };
+    const ctx = {
+      ...base,
+      trees: {
+        ...base.trees,
+        removeOnly: async () => {
+          removed += 1;
+          return answered(undefined);
+        },
+        prune: async () => answered(undefined),
+      },
+    } as unknown as Context;
+    const lines: string[] = [];
+
+    const counters = await runWorktreeKind(
+      ctx,
+      { ...reapArgs, dryRun: false, yes: true },
+      { kind: 'act-scoped', branches: new Set(['feature/desk-a']) },
+      'main',
+      path.join(root, 'agents'),
+      '',
+      (s) => lines.push(s),
+    );
+
+    const out = lines.join('');
+    expect(out).toContain('keep');
+    expect(out).toContain('the tip could not be read — tip-unread; check git rev-parse HEAD');
+    expect(removed).toBe(0);
+    expect(counters.reap).toBe(0);
   });
 });
