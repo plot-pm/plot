@@ -13,6 +13,7 @@ import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
 import { runAutoDesignPass } from './auto-design.js';
 import { runAutoTicketPlanPass } from './auto-ticket-plan.js';
 import { runAutoShapeRoundPass } from './auto-shape-round.js';
+import { runAutoCycleApprovalPass } from './auto-cycle-approval.js';
 import { runAutoAdmitPass } from './auto-admit.js';
 import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf } from './auto-dispatch.js';
 import { readAllBriefSpent } from './brief-spent.js';
@@ -86,6 +87,9 @@ export const fleetAutoWrites = (
   const ticketLogged = new Set<string>();
   const ticketPlanLogged = new Set<string>();
   const shapeRoundLogged = new Set<string>();
+  const cycleApprovalLogged = new Set<string>();
+  // PER TICKET, when this daemon first saw its decision panel dead with no moderation.
+  const cycleApprovalDeadSince = new Map<string, number>();
   const admitLogged = new Set<string>();
   // THE plot/main STATUS LAST WRITTEN PER PR, kept in .plot/state/main-status.json
   // so a restart writes only what changed; the reads it needs are kept for the daemon's life.
@@ -169,6 +173,10 @@ export const fleetAutoWrites = (
         // A SHAPE ROUND IS AN AGENT RUN, so a stop skips it with the ticket-plan pass.
         await runAutoShapeRoundPass(opts, shapeRoundLogged).catch((e: unknown) =>
           warn(`plot-fleetd: shape-round pass failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+        // A DECISION PANEL IS AN AGENT RUN AND AN APPROVAL MERGES, so a stop skips both.
+        await runAutoCycleApprovalPass(opts, cycleApprovalLogged, cycleApprovalDeadSince).catch((e: unknown) =>
+          warn(`plot-fleetd: cycle-approval pass failed: ${e instanceof Error ? e.message : String(e)}`),
         );
         // AN ADMISSION PUSHES A SPRINT COMMIT, so a stop skips it with the passes above.
         await runAutoAdmitPass(opts, admitLogged).catch((e: unknown) =>
