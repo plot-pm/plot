@@ -5,7 +5,7 @@
 ## Status
 
 - **State:** Active
-- **Start:** 2026-12-14
+- **Start:** 2026-12-08
 - **End:** 2026-12-18
 - **Owner:** jwloka
 <!-- Optional. The version this sprint is working toward, named before it is
