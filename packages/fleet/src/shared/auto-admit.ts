@@ -17,8 +17,28 @@ import { readSwitch } from './fleet-settings-store.js';
 /** The script the pass runs, relative to the scripts directory. */
 export const ADMIT_SCRIPT = 'board/plot-sprint-member.mjs';
 
-/** How long one `admit` run may take before it is cut short: it fetches, takes the push lock and pushes. */
-const ADMIT_TIMEOUT_MS = 120_000;
+/** Seconds `admit` may spend outside the lock take: the fetch, the booking worktree cut, and the push. */
+const ADMIT_WORK_MARGIN_S = 300;
+
+/**
+ * How long one `admit` run may take before it is cut short. `admit` fetches,
+ * cuts a booking worktree, takes the push lock and pushes. The bound is the
+ * lock take's outer bound — `PLOT_PUSH_LOCK_WAIT` (120 s) plus
+ * `PLOT_PUSH_LOCK_STALE_S` (600 s) plus 60 s, as `lockTakeTimeoutMs` in the
+ * board's `entry/ladder.ts` computes it — plus 300 s for the work around the
+ * take. The lock helper's own exit 6 or stale break therefore always comes
+ * first, and `admit` refuses with `push-locked` instead of being killed.
+ *
+ * @param env - the environment `admit` inherits.
+ * @returns the timeout in milliseconds.
+ */
+export const admitTimeoutMs = (env: NodeJS.ProcessEnv = process.env): number => {
+  const seconds = (name: string, fallback: number): number => {
+    const value = Number(env[name] ?? fallback);
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  };
+  return (seconds('PLOT_PUSH_LOCK_WAIT', 120) + seconds('PLOT_PUSH_LOCK_STALE_S', 600) + 60 + ADMIT_WORK_MARGIN_S) * 1000;
+};
 
 /** What one `admit` run answered. */
 export interface AdmitRun {
@@ -62,7 +82,7 @@ const defaultWorld: AdmitWorld = {
   admit: (opts, c) =>
     scriptsOf(opts).awaited(ADMIT_SCRIPT, ['admit', c.sprint, c.slug, '--pr', String(c.pr)], {
       env: { PLOT_UNATTENDED: '1' },
-      timeoutMs: ADMIT_TIMEOUT_MS,
+      timeoutMs: admitTimeoutMs(),
     }),
 };
 

@@ -9,7 +9,7 @@ import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { AdmissionCandidate } from '@plot-pm/domain/rules/admission-candidates';
 import { removeTree } from '../rm-tree.mjs';
-import { runAutoAdmitPass, type AdmitRun, type AdmitWorld } from '../../src/shared/auto-admit.js';
+import { admitTimeoutMs, runAutoAdmitPass, type AdmitRun, type AdmitWorld } from '../../src/shared/auto-admit.js';
 
 const HEAD = 'a'.repeat(40);
 const NOW = Date.parse('2026-12-09T12:00:00Z');
@@ -217,5 +217,13 @@ describe('runAutoAdmitPass', () => {
     const r = rig({ tickets: [record({ [HEAD]: 'next-sprint' })] });
     expect(await runAutoAdmitPass(optsFor(), new Set(), NOW, r.world)).toEqual([]);
     expect(r.calls).toEqual([]);
+  });
+});
+
+describe('admitTimeoutMs', () => {
+  it('outlasts the push lock take plus the work around it', () => {
+    expect(admitTimeoutMs({})).toBe((120 + 600 + 60 + 300) * 1000);
+    expect(admitTimeoutMs({ PLOT_PUSH_LOCK_WAIT: '900', PLOT_PUSH_LOCK_STALE_S: '30' })).toBe((900 + 30 + 60 + 300) * 1000);
+    expect(admitTimeoutMs({ PLOT_PUSH_LOCK_WAIT: 'x' })).toBe((120 + 600 + 60 + 300) * 1000);
   });
 });
