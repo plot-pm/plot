@@ -85,7 +85,7 @@ export const shapeRouteCause = (r: ShapeRouteReadings): ShapeRouteCause | null =
  *   not start `shape-`.
  */
 export const shapeRouteWord = (reason: string): string | null =>
-  reason.startsWith('shape-') ? (reason.split(' ')[0] ?? null) : null;
+  reason.startsWith('shape-') ? reason.replace(/ .*$/s, '') : null;
 
 /**
  * The key of one shape route line.

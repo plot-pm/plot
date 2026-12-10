@@ -72,6 +72,11 @@ describe('shapeRouteCause', () => {
     expect(shapeRouteCause(readings({ shape: shape('disagree', 'V', null, 'yes'), roundEnded: true }))).toBe('shape-juror-absent');
   });
 
+  it('a shape refusal other than shape-h answers null', () => {
+    const twoJurors = [...juror('O'), { name: 'shape-r1-safety.md', text: 'Position: proceed\nShape: V\n' }];
+    expect(shapeRouteCause(readings({ shape: { gates: 'disagree', reading: shapeReadingAt(planText('V'), twoJurors), head: HEAD } }))).toBeNull();
+  });
+
   it('an agreed V plan, the gates off and a Design plan answer null', () => {
     expect(shapeRouteCause(readings({ shape: shape('all', 'V', 'V') }))).toBeNull();
     expect(shapeRouteCause(readings({}))).toBeNull();
@@ -102,6 +107,7 @@ describe('shapeRoutesOf', () => {
       line({ outcome: `next-sprint HIGH: ${SHAPE_ROUTE_REASONS['shape-disagreement']}` }),
       line({ outcome: `next-sprint HIGH: ${SHAPE_ROUTE_REASONS['shape-h']}`, head: OLD }),
       line({ outcome: 'same-sprint HIGH: admitted fix to s' }),
+      line({ outcome: 'next-sprint HIGH F1: not a shape cause' }),
       line({ outcome: 'same-sprint HIGH: shape-o — not next-sprint' }),
       line({ step: 'admit', outcome: `next-sprint HIGH: ${SHAPE_ROUTE_REASONS['shape-o']}` }),
     ]);
