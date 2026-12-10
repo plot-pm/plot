@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/a-ticket-plan-without-a-juror-takes-the-person-arm`
 - **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-questions-the-plans-it-writes`
 - **Started:** 2026-12-10, Jan Wloka, `feature/a-ticket-plan-routes-to-a-person`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 

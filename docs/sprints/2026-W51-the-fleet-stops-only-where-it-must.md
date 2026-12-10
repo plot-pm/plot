@@ -52,7 +52,7 @@ The axsy sprints made the fleet run a Bitbucket repository unattended. This week
 - [x] [a-finding-gets-a-route-inside-its-sprint] A finding gets a route inside its sprint <!-- pr: #4042, branch: feature/fixer-reroutes -->
 - [x] [a-sprint-ticket-joins-its-sprint] A sprint ticket joins its sprint <!-- pr: #4046, branch: feature/admission-line-receipt -->
 - [x] [the-shape-gates-hold-approval] The shape gates hold approval <!-- pr: #4043, branch: feature/a-shape-disagreement-takes-the-person-arm -->
-- [ ] [a-cycle-plan-is-questioned-before-it-joins] A cycle plan is questioned before it joins <!-- pr: #4047, branch: feature/a-ticket-plan-routes-to-a-person -->
+- [x] [a-cycle-plan-is-questioned-before-it-joins] A cycle plan is questioned before it joins <!-- pr: #4047, branch: feature/a-ticket-plan-routes-to-a-person -->
 
 <!-- add items here -->
 
