@@ -1,0 +1,1 @@
+../2026-12-10-the-controller-gate-refuses-an-unreadable-word.md
