@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-10, jwloka, plan-PR #4108 merged
+- **Started:** 2026-12-10, Jan Wloka, `bug/the-controller-gate-refuses-an-unreadable-word`
 
 ## Changelog
 
