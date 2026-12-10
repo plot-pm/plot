@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, readFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -33,7 +33,9 @@ import type { QueueWorld } from '../../src/shared/queue-reading.js';
 import type { AgentEntry } from '../../src/shared/registry.js';
 import { markerReading, type MarkerReading } from '../../src/shared/worker-question.js';
 import { escalationMemory, readEscalations, recordedRungsFor } from '../../src/shared/escalations.js';
-import { notifyEscalations } from '../../src/server/entry/registryd-main.js';
+import { notifyEscalations, queueWorldForRepo } from '../../src/server/entry/registryd-main.js';
+import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
+import { answered, PR_INDEX_VERSION } from '@plot-pm/domain';
 import { parseQuestionEscalation } from '@plot-pm/domain/rules/question-escalation';
 import { deskFs, treesGit } from '@plot-pm/domain/adapters';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
@@ -1258,6 +1260,141 @@ describe('a tick says which hold refused each slice', () => {
     // host for no listing, and `merged-set=whole` would claim an answer nothing
     // requested.
     expect(line).not.toContain('merged-set=');
+    expect(line).not.toContain('store=');
+    expect(line).not.toContain('since=');
+    expect(line).not.toContain('req=');
+  });
+
+  describe('the merged-set clause names the read path, the store, the window and the cost', () => {
+    // THE REAL `mergedBranches` OVER A FAKE `plot-host.sh`, so the line prints
+    // what the read did rather than what a stub said it did.
+    const merged = (n: number, head: string) =>
+      `{"number":${n},"head":"${head}","state":"MERGED","draft":false,"url":"","mergeCommit":""}`;
+    const fakeHost = (backend: string, delta: string, plain: string) => {
+      const dir = mkdtempSync(join(tmpdir(), 'registryd-tick-merged-'));
+      writeFileSync(join(dir, 'delta.jsonl'), delta);
+      writeFileSync(join(dir, 'plain.jsonl'), plain);
+      writeFileSync(
+        join(dir, 'plot-host.sh'),
+        [
+          '#!/usr/bin/env bash',
+          'case "$1" in',
+          `  backend) echo ${backend} ;;`,
+          '  pr-list)',
+          '    if echo "$*" | grep -q -- --since; then',
+          `      cat '${join(dir, 'delta.jsonl')}'`,
+          '    else',
+          `      cat '${join(dir, 'plain.jsonl')}'`,
+          '    fi',
+          '    ;;',
+          'esac',
+        ].join('\n') + '\n',
+      );
+      chmodSync(join(dir, 'plot-host.sh'), 0o755);
+      return dir;
+    };
+    const storeOf = (over: Record<string, unknown> | null): PrIndexStore => ({
+      location: async () => answered(''),
+      read: async (connector) =>
+        answered(
+          over === null
+            ? null
+            : ({
+                v: PR_INDEX_VERSION,
+                connector,
+                watermark: '2026-12-09T10:01:00Z',
+                complete: true,
+                at: '2026-12-09T10:01:05Z',
+                rows: [],
+                ...over,
+              } as never),
+        ),
+      write: async () => answered(undefined),
+    });
+    /** The tick line of one tick whose queue reads the merged set through `real`. */
+    const lineOf = async (real: ReturnType<typeof queueWorldForRepo>) =>
+      tickLine(
+        await tick({
+          registry: async () => [],
+          world: world(),
+          queue: queueWorld({ mergedBranches: real.mergedBranches }),
+          now: () => 0,
+        }),
+      );
+    const NOW = Date.parse('2026-12-10T12:00:00Z');
+
+    it('prints whole(delta), store=complete, the watermark minus the overlap and req=1 for a delta tick', async () => {
+      const dir = fakeHost('github', merged(2, 'feature/fresh'), merged(1, 'feature/old'));
+      try {
+        const real = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf({}), undefined, undefined, undefined, () => NOW);
+        await real.mergedBranches();
+        const line = await lineOf(real);
+        expect(line).toContain('merged-set=whole(delta)');
+        expect(line).toContain('store=complete');
+        expect(line).toContain('since=2026-12-09T10:00:00Z');
+        expect(line).toContain('req=1');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('prints plain(incomplete) and the plain call\'s count for a store with complete false', async () => {
+      const dir = fakeHost('github', '', merged(1, 'feature/old'));
+      try {
+        const real = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf({ complete: false }), undefined, undefined, undefined, () => NOW);
+        const line = await lineOf(real);
+        expect(line).toContain('merged-set=whole(plain(incomplete))');
+        expect(line).toContain('store=incomplete');
+        expect(line).toContain('req=1');
+        expect(line).not.toContain('since=');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('prints plain(no-store) and store=none for a missing store', async () => {
+      const dir = fakeHost('github', '', merged(1, 'feature/old'));
+      try {
+        const real = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf(null), undefined, undefined, undefined, () => NOW);
+        const line = await lineOf(real);
+        expect(line).toContain('merged-set=whole(plain(no-store))');
+        expect(line).toContain('store=none');
+        expect(line).toContain('req=1');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('prints plain(delta-full) and req=2 for a delta answer with exactly limit rows', async () => {
+      // BITBUCKET'S LIMIT IS 50, the cause #4099 suspects.
+      const fifty = Array.from({ length: 50 }, (_, i) => merged(100 + i, `feature/pr-${i}`)).join('\n') + '\n';
+      const dir = fakeHost('bitbucket', fifty, merged(1, 'feature/old'));
+      try {
+        const real = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf({}), undefined, undefined, undefined, () => NOW);
+        await real.mergedBranches();
+        const line = await lineOf(real);
+        expect(line).toContain('merged-set=whole(plain(delta-full))');
+        expect(line).toContain('store=complete');
+        expect(line).toContain('since=2026-12-09T10:00:00Z');
+        expect(line).toContain('req=2');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('prints whole(aged) with req=1 for an aged tick', async () => {
+      const dir = fakeHost('github', merged(2, 'feature/fresh'), merged(1, 'feature/old'));
+      try {
+        const real = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf({}), undefined, undefined, undefined, () => NOW);
+        const line = await lineOf(real);
+        expect(line).toContain('merged-set=whole(aged)');
+        expect(line).toContain('store=complete');
+        expect(line).toContain('req=1');
+        expect(line).not.toContain('since=');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
 });
 

@@ -2512,6 +2512,10 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         whole: false,
         kind: 'throttled',
         failed: true,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
       expect(await queue.prIndexRows()).toEqual([row]);
       // TWO READS, NOT ONE: `mergedBranches` now reads the index itself, to
@@ -2542,6 +2546,10 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         whole: false,
         kind: 'failed',
         failed: false,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -2557,6 +2565,10 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -2732,6 +2744,10 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: 'delta',
         failed: false,
+        path: 'delta',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 1,
       });
       expect(tally.calls).toBe(1);
     } finally {
@@ -2791,6 +2807,11 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'delta-failed',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 2,
       });
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual([
@@ -2836,10 +2857,57 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'delta-full',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 2,
       });
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list')).length).toBe(2);
       expect(tally.calls).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('counts one request for a delta and two for a delta that reached the limit, from a shared tally', async () => {
+    // THE TALLY IS SHARED WITH OTHER LOOPS, so the count is the read's own
+    // growth of it and never its total.
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-requests-'));
+    try {
+      const fifty = Array.from({ length: 50 }, (_, i) => `{"number":${100 + i},"head":"feature/pr-${i}","state":"MERGED","draft":false,"url":"","mergeCommit":""}`).join('\n');
+      writeFileSync(join(dir, 'delta.jsonl'), '{"number":99,"head":"feature/fresh","state":"MERGED","draft":false,"url":"","mergeCommit":""}\n');
+      writeFileSync(
+        join(dir, 'plot-host.sh'),
+        [
+          '#!/usr/bin/env bash',
+          'case "$1" in',
+          '  backend) echo bitbucket ;;',
+          '  pr-list)',
+          '    if echo "$*" | grep -q -- --since; then',
+          `      cat '${join(dir, 'delta.jsonl')}'`,
+          '    else',
+          '      echo \'{"number":1,"head":"feature/one","state":"MERGED","draft":false,"url":"","mergeCommit":""}\'',
+          '    fi',
+          '    ;;',
+          'esac',
+        ].join('\n') + '\n',
+      );
+      chmodSync(join(dir, 'plot-host.sh'), 0o755);
+      const tally = { calls: 40 };
+      const queue = queueWorldForRepo(dir, dir, tally, undefined, storeOf([]));
+      await queue.mergedBranches();
+      tally.calls += 7;
+      const delta = await queue.mergedBranches();
+      expect(delta.path).toBe('delta');
+      expect(delta.requests).toBe(1);
+      writeFileSync(join(dir, 'delta.jsonl'), fifty + '\n');
+      const full = await queue.mergedBranches();
+      expect(full.path).toBe('plain');
+      expect(full.plainReason).toBe('delta-full');
+      expect(full.requests).toBe(2);
+      expect(tally.calls).toBe(51);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2869,6 +2937,10 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 500']);
@@ -2940,6 +3012,9 @@ describe('mergedBranches asks the plain listing once an hour', () => {
         whole: true,
         kind: 'aged',
         failed: false,
+        path: 'aged',
+        storeComplete: true,
+        requests: 1,
       });
       expect(listings()).toEqual(['pr-list --state merged --limit 500']);
       now += MINUTE;
@@ -2948,6 +3023,10 @@ describe('mergedBranches asks the plain listing once an hour', () => {
         whole: true,
         kind: 'delta',
         failed: false,
+        path: 'delta',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 1,
       });
       expect(listings()).toEqual(['pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z']);
       now += HOUR;
@@ -2972,6 +3051,10 @@ describe('mergedBranches asks the plain listing once an hour', () => {
         whole: true,
         kind: 'delta',
         failed: false,
+        path: 'delta',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 2,
       });
       expect(listings()).toEqual([
         'pr-list --state merged --limit 500',
