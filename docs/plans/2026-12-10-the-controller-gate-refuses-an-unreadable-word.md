@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** bitbucket-costs-what-it-reads
 - **Issue:** #2773
@@ -14,6 +14,7 @@
 - **Rounds:** 1
 - **Approved:** 2026-12-10, jwloka, plan-PR #4108 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-controller-gate-refuses-an-unreadable-word`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
