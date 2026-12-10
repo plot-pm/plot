@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SCAN_LISTING_FILENAME } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { between, treeOf } from './census-session.js';
@@ -159,12 +160,12 @@ const tokenRequests = (box: Sandbox): number => (box.api?.requests() ?? []).filt
 const jenReadsLogged = (box: Sandbox): number =>
   existsSync(box.stubLog) ? readFileSync(box.stubLog, 'utf8').split('\n').filter((l) => /^jen (?:-I \S+ )?(api|job view|job list)\b/.test(l)).length : 0;
 
-/** The `checks` word of every row in the sandbox's PR store, as `number:word` sorted by number; empty where the store holds none. */
+/** The `checks` word of every row in the sandbox's PR store, as `number:word` sorted by number; empty where the store holds none. The issue index and fleetd's scan listing share the directory and are not PR stores. */
 const storedChecks = (box: Sandbox): string[] => {
   const dir = join(box.repo, '.git', '.plot', 'state', 'index');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.json') && f !== 'issues.json')
+    .filter((f) => f.endsWith('.json') && f !== 'issues.json' && f !== SCAN_LISTING_FILENAME)
     .flatMap((f) => {
       const parsed = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { rows?: { number: number; checks: string }[] };
       return (parsed.rows ?? []).map((r) => ({ number: r.number, word: r.checks }));
