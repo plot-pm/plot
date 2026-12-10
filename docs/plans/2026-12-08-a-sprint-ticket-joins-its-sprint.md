@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -21,6 +21,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/admission-line-receipt`
 - **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-runs-admission`
 - **Started:** 2026-12-10, Jan Wloka, `feature/cycle-plan-approval`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
