@@ -21,6 +21,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/an-o-plan-names-its-domain-examples`
 - **Started:** 2026-12-09, Jan Wloka, `feature/the-plan-card-names-the-shape-refusal`
 - **Started:** 2026-12-09, Jan Wloka, `feature/implement-reports-shape-drift`
+- **Started:** 2026-12-10, Jan Wloka, `feature/the-shape-lens-applies-the-slicing-rule`
 
 ## Changelog
 
