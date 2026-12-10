@@ -74,7 +74,7 @@ export const cyclePlanApproval = (input: CyclePlanApprovalInput): CyclePlanAppro
   const panel = readPanel(input.jurors.map((f) => readJuror(lensOf(f.name), f.text, CYCLE_PLAN_COMMITMENT)));
   if (panel.panel === 'refused') {
     const named = panel.refusals.map((r) => {
-      const why = r.read === 'committed' ? '' : r.why;
+      const { why } = r as { why: string };
       return r.lens === '' ? why : `${r.lens}: ${why}`;
     });
     return { decision: 'unapproved', why: `a juror named no position (${named.join('; ')})` };
@@ -93,9 +93,9 @@ export const cyclePlanApproval = (input: CyclePlanApprovalInput): CyclePlanAppro
   if (moderation.position !== 'proceed') {
     return { decision: 'unapproved', why: `the moderation names ${moderation.position}` };
   }
+  if (input.shape.gates === 'unrecognised') return { decision: 'unapproved', why: `shape-gates-unrecognised: ${input.shape.word}` };
   const refusal = shapeRefusal(input.slug, input.shape, input.branches);
   if (refusal !== undefined) return { decision: 'unapproved', why: `${refusal.reason}: ${refusal.detail}` };
-  if (input.shape.gates === 'unrecognised') return { decision: 'unapproved', why: 'shape-gates-unrecognised' };
   const arm = approvalArm(input.plan, input.shape);
   if (arm !== 'pr') return { decision: 'unapproved', why: `the approval arm is ${arm}` };
   return { decision: 'approve' };

@@ -40,6 +40,18 @@ describe('cyclePlanApproval', () => {
     }
   });
 
+  it('answers unapproved where every juror names amend or every juror names reject', () => {
+    for (const position of ['amend', 'reject']) {
+      const answer = decide({
+        jurors: [
+          { name: 'premise.md', text: verdict(position) },
+          { name: 'safety.md', text: verdict(position) },
+        ],
+      });
+      expect(answer).toEqual({ decision: 'unapproved', why: `the panel names ${position}` });
+    }
+  });
+
   it('answers unapproved, not wait, where a juror file names no position', () => {
     const answer = decide({
       jurors: [
@@ -91,6 +103,13 @@ describe('cyclePlanApproval', () => {
     expect(decide({ plan: { phase: 'draft', review: 'ballot' } }).decision).toBe('unapproved');
   });
 
+  it('answers unapproved where the Shape gates word is unrecognised', () => {
+    expect(decide({ shape: { gates: 'unrecognised', word: 'maybe' } })).toEqual({
+      decision: 'unapproved',
+      why: 'shape-gates-unrecognised: maybe',
+    });
+  });
+
   it('answers unapproved where a shape refusal holds', () => {
     expect(decide({ shape: { gates: 'unrecognised', word: 'maybe' } }).decision).toBe('unapproved');
     const h = reading('H', { juror: 'absent' });
@@ -126,6 +145,7 @@ describe('planReviewField', () => {
   it('answers empty where the Status block holds no Review field', () => {
     expect(planReviewField('# P\n\n## Status\n\n- **State:** Draft\n\n## Design\n\n- **Review:** pr\n')).toBe('');
     expect(planReviewField('# P\n')).toBe('');
+    expect(planReviewField('# P\n\n## Status\n\n- **State:** Draft\n')).toBe('');
   });
 });
 
