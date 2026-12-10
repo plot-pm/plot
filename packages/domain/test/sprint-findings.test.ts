@@ -448,6 +448,28 @@ describe('sprintFindings', () => {
       expect(out.waiting).toEqual([{ plan: TICKET_PLAN, pr: 41, head: P2, causes: ['shape-juror-absent', 'shape-disagreement'], approvedByPerson: false }]);
     });
 
+    it('an older line read after a newer one keeps the newer head, and a repeated cause counts once', () => {
+      const out = sprintFindings(input({
+        runLog: [
+          shapeLine('next-sprint HIGH: shape-o — a person approves the plan', { head: P2, at: LATER }),
+          shapeLine('next-sprint HIGH: shape-o — a person approves the plan'),
+        ],
+      }));
+      expect(out.waiting).toEqual([{ plan: TICKET_PLAN, pr: 41, head: P2, causes: ['shape-o'], approvedByPerson: false }]);
+    });
+
+    it('a shape line with no PR or no head gives no row and no finding', () => {
+      const out = sprintFindings(input({
+        runLog: [
+          shapeLine('next-sprint HIGH: shape-o — a person approves the plan', { pr: '' }),
+          shapeLine('next-sprint HIGH: shape-o — a person approves the plan', { pr: '0' }),
+          shapeLine('next-sprint HIGH: shape-o — a person approves the plan', { head: '' }),
+        ],
+      }));
+      expect(out.waiting).toEqual([]);
+      expect(out.keys).toEqual([]);
+    });
+
     it('a plan approved inside the dates is marked approved by a person, and one approved after the End is not', () => {
       const runLog = [shapeLine('next-sprint MEDIUM: shape-h — split into separate plans')];
       const inside = sprintFindings(input({ runLog, approvedAt: { [TICKET_PLAN]: '2026-12-06' } }));
