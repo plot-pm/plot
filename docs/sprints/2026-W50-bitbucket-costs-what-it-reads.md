@@ -33,6 +33,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 - [ ] [drop-matches-a-desk-by-either-path-form] Drop matches a desk by either path form (#2613) <!-- pr: #4106, branch: bug/drop-matches-a-desk-by-either-path-form -->
 - [ ] [a-board-load-during-a-request-runs-after-it] A board load during a request runs after it (#2649) <!-- pr: #4107, branch: bug/a-board-load-during-a-request-runs-after-it -->
 - [ ] [the-review-nits-of-october-are-fixed] The review nits of October are fixed (#2896) <!-- pr: #4111, branch: bug/the-review-nits-of-october-are-fixed-board -->
+- [ ] [a-plan-card-names-its-declared-author] A plan card names its declared author <!-- pr: #4112, branch: bug/a-plan-card-names-its-declared-author -->
 
 <!-- add items here -->
 
@@ -54,5 +55,6 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 - 2026-12-10: Added [drop-matches-a-desk-by-either-path-form] to Could — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 - 2026-12-10: Added [a-board-load-during-a-request-runs-after-it] to Could — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 - 2026-12-10: Added [the-review-nits-of-october-are-fixed] to Could — panelled 2 rounds, amended; approved by jwloka 2026-12-10
+- 2026-12-10: Added [a-plan-card-names-its-declared-author] to Could — panelled 2 rounds, amended; approved by jwloka 2026-12-10
 
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
