@@ -11,6 +11,7 @@
 - **Assignee:** jwloka
 - **Review:** pr
 - **Impl:** own branches
+- **Rounds:** 1
 
 ## Changelog
 
@@ -43,7 +44,16 @@ Verified on `origin/main` at `13bfe341f` on 2026-12-10. Two of the three finding
 
 - [ ] `[question-refusal-action]` Which action does an uncompilable glob word answer? `dispatch` is the first key of `GATED`, so it is the cheapest answer, and the refusal text names `plot-dispatch-command.mjs`, which may mislead a caller who typed another script. Recommendation: keep `dispatch` and let the slice add the word itself to the refusal detail, unless `controllerInvocation` can return a neutral `'unreadable'` without widening `GatedAction` for every caller.
 - [ ] `[question-quote-forms]` Does the sequential strip cover `$'...'` (ANSI-C quoting) and `${…}` openers? The slice lists the opener forms in a table test and adds any that `SUBSTITUTION` (`ci-suite.ts:62`) names and the strip does not. Recommendation: match the strip to `SUBSTITUTION`'s four forms and add no new ones.
-- [ ] `[question-loop-and-pinned]` Do the `for`-loop MEDIUM and the pinned-hole LOW from the same review still hold on `origin/main`? They are outside the two words this plan carries. Recommendation: the slice reads `withoutDataLists` and the `#2706` block first; a finding that still holds gets its own plan and issue reference.
+- [ ] `[question-loop-and-pinned]` Do the `for`-loop MEDIUM and the pinned-hole LOW from the same review still hold on `origin/main`? They are outside the two words this plan carries. Recommendation: the slice reads `withoutDataLists` and the `#2706` block first; a finding that still holds gets its own plan and issue reference. Panel round 1 read the loop half: `withoutDataLists` tests `body.every(isReadSegment)` at `ci-suite.ts:317` and `isReadSegment` refuses a substitution, so the loop hole no longer holds; the pinned-hole rows at `ci-suite.test.ts:133-142` still assert `null`.
+- [ ] `[question-unterminated-class-answer]` What does `'a[$(plot-dispatch.sh'` answer after `[decision-no-throw]`? The escaped pattern compiles and matches no gated name, so `controllerInvocation` answers `null` and the guard of `[decision-unparseable-refuses]` never fires; the slice's test row ("returns an action") and the Changelog ("both words become a refusal") cannot hold. Single-quoted, the word is data; double-quoted (`grep x "a[$(plot-dispatch.sh s)"`), bash runs the script, and today that form throws while the plan would pass it silently. Choose: the word answers `null` with no throw, or a glob word that holds a substitution opener is refused. — *Technical; panel round 1, all four lenses and the shape juror*
+- [ ] `[question-bracket-class-row]` The row `plot-dispatch.s[h] s` is 'dispatch' cannot pass: the trailing strip `[)\];,"']+$` (`ci-suite.ts:585`) removes the final `]`, the basename `plot-dispatch.s[h` fails `/\.(sh|mjs)$/` (`:672`) and the answer is `null` before and after. Either the slice also keeps a `]` that closes a class in the trailing strip (a third hole: bash expands the class to the script), or the row and the sentence "a well-formed class keeps its meaning" go. Name the negated class `[!x]` and a leading `]` at the same time. — *Technical; panel round 1 (estate, deliverable, shape)*
+- [ ] `[question-guard-input]` Which input reaches the compile guard of `[decision-unparseable-refuses]`? After the escape only a reversed range such as `plot-dispatc[z-a].sh` still throws; add that row, or remove the guard. The guard answers `dispatch` for any `.sh` or `.mjs` word, so `cp tmp/[z-a].sh out/` refuses with a message about `plot-dispatch-command.mjs`. — *Technical; panel round 1 (estate, contradiction, cost, shape)*
+- [ ] `[question-guard-receipt-escape]` `dispatch` is a refusal that an action receipt clears (`gate.ts:1186-1197`), so a word hiding an `approve` or `deliver` call is cleared by a `dispatch` receipt, which does not fit "fails closed". An ambiguous glob answers `null` today (`ci-suite.test.ts:166-174`), so two glob readings get opposite defaults. Decide: a final refusal with no receipt escape, or record why a `dispatch` receipt may clear it. This also settles `[question-refusal-action]`. — *Technical; panel round 1 (contradiction, cost)*
+- [ ] `[question-ansi-c-quote]` The current strip `^\$?["'(]+` removes `$'` and `$"`, so `$'plot-dispatch.sh' x` answers `dispatch` today. The planned opener list has no bare `$` before a quote, and `[question-quote-forms]` recommends adding no form, so the slice would drop a reading. Keep the `$`-before-quote prefix, add `$'plot-dispatch.sh' x` and `$"plot-deliver.sh" x` as rows, and add a Kept behaviour list. — *Technical; panel round 1 (contradiction, shape)*
+- [ ] `[question-single-quote-data]` The strip treats `'` as an opener before `$(`, so `grep -rn '$(plot-dispatch.sh' packages/` passes today and refuses after the slice, with a message pointing to `plot-dispatch-command.mjs`. Strip `$(` and the backtick only after `"`, or record the refusal of single-quoted data as accepted and pin it with a row. — *Technical; panel round 1 (cost)*
+- [ ] `[question-caller-readings]` The list of `wordBasename` callers misses `ci-suite.ts:493`, `:616` (`commandRunsScript`; callers `start-command.ts:97`, `role-gate.ts:65`), `:671`, `:695`, `controller-gate.ts:255` and `:257`, and `main-checkout-write.ts:165` and `:648`. Callers gain readings, not lose them: `x="$(gh pr merge 5)"` is now an unpinned merge, `"$(node .../plot-ask.mjs release-approve ...)"` reaches a final refusal with no receipt escape, and a program word `"$(awk` now reads as a text runner. Name these in the decision and add a row for each that changes. — *Technical; panel round 1 (estate, contradiction, cost, shape)*
+- [ ] `[question-mid-word-substitution]` The strip reads a substitution only at the start of a word. `"a$(plot-dispatch.sh s)"`, `--x=$(plot-dispatch.sh s)` and `x$(plot-dispatch.sh s)` still pass the gate. Widen the slice (split a word at every `SUBSTITUTION` opener) or name the remainder as out of scope with its own issue. — *Technical; panel round 1 (estate, deliverable)*
+- [ ] `[question-changeset-and-done]` The plan names no changeset (`plot: patch`, description first, per CLAUDE.md Versioning) and no done-when line; Notes list only TSDoc. Add both, and add one line on the CI cost (gate bundle, `plot-local-checks.mjs` selection) and on the private `wordBasename` at `poll-refusal.ts:47`, which the change does not touch. — *Deliverable; panel round 1 (deliverable, cost, estate)*
 
 ## Slices
 
@@ -62,3 +72,29 @@ The issue stays open until the slice merges; this plan neither closes it nor app
 **Docs to update:** the TSDoc of `wordBasename`, `globToRegExp` and `scriptNamed`, and the `controllerInvocation` TSDoc paragraph on glob words, which states that a glob word answers only where exactly one gated name matches and must add the unreadable case.
 
 **Proposed MoSCoW tier:** Should.
+
+<!-- CHALLENGE-THE-PLAN-METADATA
+{
+  "round": 1,
+  "engine": "panel",
+  "questionHistory": [],
+  "deferredItems": [
+    {"q": "unterminated-class answer", "category": "technical", "context": "Design / Approach"},
+    {"q": "bracket-class row cannot pass", "category": "technical", "context": "Slices / tests"},
+    {"q": "guard input", "category": "technical", "context": "Design / Approach"},
+    {"q": "guard receipt escape", "category": "technical", "context": "Design / Approach"},
+    {"q": "ANSI-C quote regression", "category": "technical", "context": "Design / Approach"},
+    {"q": "single-quote data refusal", "category": "technical", "context": "Design / Approach"},
+    {"q": "caller readings", "category": "technical", "context": "Design / Approach"},
+    {"q": "mid-word substitution", "category": "technical", "context": "Design / Approach"},
+    {"q": "changeset and done-when", "category": "tradeOffs", "context": "Notes"}
+  ],
+  "categoriesCovered": {
+    "technical": {"stack": false, "architecture": true, "implementation": true},
+    "domain": false,
+    "ux": {"happyPath": false, "edgeCases": false, "errors": false, "accessibility": false},
+    "nonFunctional": {"security": true, "performance": false, "scalability": false},
+    "tradeOffs": true
+  }
+}
+END-CHALLENGE-THE-PLAN-METADATA -->
