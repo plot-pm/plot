@@ -398,6 +398,72 @@ describe('sprintFindings', () => {
     expect(out.keys).toEqual([{ pr: 7, key: 'F1', head: H1, severity: 'MEDIUM', route: 'fixer', reason: 'first', result: 'recorded' }]);
   });
 
+  describe('a ticket plan waiting for a person', () => {
+    const TICKET_PLAN = '2026-12-02-fix-the-finding';
+    const P1 = 'c'.repeat(40);
+    const P2 = 'd'.repeat(40);
+    const shapeLine = (outcome: string, over: Partial<RunLogLine> = {}): RunLogLine =>
+      route(outcome, { plan: TICKET_PLAN, branch: '', pr: '41', head: P1, ...over });
+    const covered = {
+      tickets: [ticket({ [H1]: 'same-sprint' })],
+      closed: answered({ issues: [issue('PLOT-1', '2026-12-05T09:00:00Z')], complete: true, pages: 1 }),
+    };
+
+    it('a finding with a covering ticket beside a shape-disagreement line on the ticket plan PR gives the finding one result, ticketed, and one waiting row', () => {
+      const out = sprintFindings(input({
+        runLog: [route('same-sprint HIGH F1: outside the slice'), shapeLine('next-sprint HIGH: shape-disagreement — a person approves the plan')],
+        ...covered,
+      }));
+      expect(out.keys).toEqual([{ pr: 7, key: 'F1', head: H1, severity: 'HIGH', route: 'same-sprint', reason: 'outside the slice', result: 'ticketed' }]);
+      expect(out.waiting).toEqual([{ plan: TICKET_PLAN, pr: 41, head: P1, causes: ['shape-disagreement'], approvedByPerson: false }]);
+      expect(out.markdown).toContain('**Ticket plans waiting for a person**');
+      expect(out.markdown).toContain(`| ${TICKET_PLAN} | #41 | ${P1.slice(0, 12)} | shape-disagreement |  |`);
+    });
+
+    it('the shape line adds to no share', () => {
+      const without = sprintFindings(input({ runLog: [route('same-sprint HIGH F1: outside the slice')], ...covered }));
+      const beside = sprintFindings(input({
+        runLog: [route('same-sprint HIGH F1: outside the slice'), shapeLine('next-sprint HIGH: shape-disagreement — a person approves the plan')],
+        ...covered,
+      }));
+      expect(beside.shares).toEqual(without.shares);
+      expect(beside.unrouted).toEqual([]);
+      expect(beside.low).toEqual([]);
+    });
+
+    it('a shape line on a plan the sprint names still gives no finding', () => {
+      const out = sprintFindings(input({ runLog: [shapeLine('next-sprint HIGH: shape-o — a person approves the plan', { plan: PLAN })] }));
+      expect(out.keys).toEqual([]);
+      expect(out.waiting).toHaveLength(1);
+      expect(out.shares.every((share) => share.findings === 0)).toBe(true);
+    });
+
+    it('two heads and two causes give one row with the newest head and both causes', () => {
+      const out = sprintFindings(input({
+        runLog: [
+          shapeLine('next-sprint HIGH: shape-juror-absent — the shape round ended with no juror letter'),
+          shapeLine('next-sprint HIGH: shape-disagreement — a person approves the plan', { head: P2, at: LATER }),
+        ],
+      }));
+      expect(out.waiting).toEqual([{ plan: TICKET_PLAN, pr: 41, head: P2, causes: ['shape-juror-absent', 'shape-disagreement'], approvedByPerson: false }]);
+    });
+
+    it('a plan approved inside the dates is marked approved by a person, and one approved after the End is not', () => {
+      const runLog = [shapeLine('next-sprint MEDIUM: shape-h — split into separate plans')];
+      const inside = sprintFindings(input({ runLog, approvedAt: { [TICKET_PLAN]: '2026-12-06' } }));
+      expect(inside.waiting[0]?.approvedByPerson).toBe(true);
+      expect(inside.markdown).toContain('| shape-h | approved by a person |');
+      const after = sprintFindings(input({ runLog, approvedAt: { 'fix-the-finding': '2026-12-09' } }));
+      expect(after.waiting[0]?.approvedByPerson).toBe(false);
+    });
+
+    it('a shape line outside the dates gives no row, and no line gives the none group', () => {
+      const out = sprintFindings(input({ runLog: [shapeLine('next-sprint HIGH: shape-o — a person approves the plan', { at: '2026-12-09T10:00:00.000Z' })] }));
+      expect(out.waiting).toEqual([]);
+      expect(out.markdown).toContain('**Ticket plans waiting for a person**\n\nnone');
+    });
+  });
+
   it('writes an empty PR cell for a person line that names no PR', () => {
     const out = sprintFindings(input({ runLog: [line({ step: 'person', outcome: 'pr-hold: all', pr: '' })] }));
     expect(out.markdown).toContain(`| ${AT} | pr-hold | all |  |`);

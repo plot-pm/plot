@@ -82,6 +82,14 @@ describe('admitByCycle', () => {
     });
   });
 
+  it('a person-approved ticket plan with author V, juror O and a shape route line beside its finding line is admitted', () => {
+    // The readings carry no shape and no run-log line: admitByCycle reads
+    // neither, so a shape route line on the plan PR cannot hold the plan.
+    const approved = plan('Approved')
+      .replace('- **Issue:** #901', '- **Issue:** #901\n- **Shape:** V\n- **Review:** pr\n- **Approved:** 2026-12-09 by jwloka (shape-disagreement, juror O)');
+    expect(admitByCycle(readings({ planText: approved }))).toMatchObject({ outcome: 'admit', ticket: '#901' });
+  });
+
   it('a Draft plan refuses plan-not-approved', () => {
     expect(reasonOf(readings({ planText: plan('Draft') }))).toBe('plan-not-approved');
   });

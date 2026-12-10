@@ -7,6 +7,7 @@ import type { ClosedIssues } from '../ports/tracker.js';
 import { personOutcome } from './person-outcome.js';
 import { reviewRoutes, reviewVerdict, type FindingRoute } from './review-verdict.js';
 import { routeOutcome, type Route, type RouteSeverity } from './route-outcome.js';
+import { shapeRouteWord } from './shape-route.js';
 import { slugOf } from './state-transition.js';
 
 /** One review verdict file of a sprint PR, with the plan its PR belongs to. */
@@ -45,6 +46,11 @@ export interface SprintFindingsInput {
   decisions: readonly RouteDecisionRecord[];
   /** The tracker's `issueListClosed` answer from the sprint's Start. */
   closed: PortResult<ClosedIssues>;
+  /**
+   * When each plan reached Approved, ISO-8601, keyed by the plan's file name
+   * without `.md` or by its slug; a plan with no entry reads not approved.
+   */
+  approvedAt?: Readonly<Record<string, string>>;
 }
 
 /** The result of one finding, by the action taken. */
@@ -93,6 +99,20 @@ export interface SeverityShare {
   recorded: number;
 }
 
+/** One Draft ticket plan that a `next-sprint` shape route line names as waiting for a person. */
+export interface WaitingPlanRow {
+  /** The plan as the line names it. */
+  plan: string;
+  /** The plan PR of the newest line. */
+  pr: number;
+  /** The plan PR head of the newest line. */
+  head: string;
+  /** The causes the lines name, in first-seen order. */
+  causes: string[];
+  /** Whether the plan reached Approved inside the sprint's dates. */
+  approvedByPerson: boolean;
+}
+
 /** One `person` run-log line inside the sprint's dates. */
 export interface PersonTouchRow {
   at: string;
@@ -106,6 +126,8 @@ export interface SprintFindings {
   keys: FindingKeyRow[];
   low: LowFindingsRow[];
   unrouted: UnroutedHeadRow[];
+  /** The ticket plans waiting for a person, in first-seen order; never counted as findings. */
+  waiting: WaitingPlanRow[];
   shares: SeverityShare[];
   /** The verdicts with no `Routes:` line and the verdicts read; null where every verdict read carries one. */
   cutOver: { without: number; of: number } | null;
@@ -201,6 +223,13 @@ const closedAnswerOf = (closed: PortResult<ClosedIssues>): string => {
  * finding at its severity. A closed listing that does not answer gives no
  * `ticketed` result, and the section names its answer.
  *
+ * A `route` line whose reason starts `shape-` names a Draft ticket plan
+ * waiting for a person, never a finding: it gives no result, counts in no
+ * share, and needs no plan the sprint names, because a Draft ticket plan is no
+ * sprint member. Its lines give one row per plan, with the newest line's PR
+ * and head and every cause, marked approved by a person where `approvedAt`
+ * dates the plan inside the sprint.
+ *
  * @param input - the sprint's dates and plans, the machine, and the readings.
  * @returns the rows, the shares per severity, the cut-over count and the Markdown.
  */
@@ -223,6 +252,14 @@ export const sprintFindings = (input: SprintFindingsInput): SprintFindings => {
     return fresh;
   };
 
+  const waitingOf = new Map<string, WaitingPlanRow & { at: number }>();
+  const seeWaiting = (plan: string, pr: number, head: string, cause: string, at: number): void => {
+    const row = waitingOf.get(plan) ?? { plan, pr, head, causes: [], approvedByPerson: false, at };
+    if (at >= row.at) Object.assign(row, { pr, head, at });
+    if (!row.causes.includes(cause)) row.causes.push(cause);
+    waitingOf.set(plan, row);
+  };
+
   const lines = input.runLog ?? [];
   const touches: PersonTouchRow[] = [];
   let insideCount = 0;
@@ -236,6 +273,14 @@ export const sprintFindings = (input: SprintFindingsInput): SprintFindings => {
       continue;
     }
     const pr = Number(line.pr);
+    if (line.step === 'route' && line.plan !== '') {
+      const decoded = routeOutcome(line.outcome);
+      const word = decoded.kind === 'route' && decoded.route === 'next-sprint' ? shapeRouteWord(decoded.reason) : null;
+      if (word !== null) {
+        if (Number.isSafeInteger(pr) && pr > 0 && line.head !== '') seeWaiting(line.plan, pr, line.head, word, t);
+        continue;
+      }
+    }
     if (!named(line.plan) || !Number.isSafeInteger(pr) || pr <= 0 || line.head === '') continue;
     if (line.step === 'fixer-start') {
       if (line.outcome === 'moved') factsOf(pr).fixerStarted.add(line.head);
@@ -377,6 +422,12 @@ export const sprintFindings = (input: SprintFindingsInput): SprintFindings => {
     return { severity, findings: results.length + unroutedCount, routed, withoutRoute: without, recorded };
   });
 
+  const approvedAt = input.approvedAt ?? {};
+  const waiting: WaitingPlanRow[] = [...waitingOf.values()].map(({ at: _at, ...row }) => {
+    const approved = approvedAt[row.plan] ?? approvedAt[slugOf('plan', row.plan)];
+    return { ...row, approvedByPerson: approved !== undefined && inside(approved) !== null };
+  });
+
   const cutOver = verdictsWithout > 0 ? { without: verdictsWithout, of: verdictsRead } : null;
   const closedAnswer = closedAnswerOf(input.closed);
   const lineCounts = input.runLog === null ? null : { read: input.runLog.length, inside: insideCount };
@@ -416,6 +467,15 @@ export const sprintFindings = (input: SprintFindingsInput): SprintFindings => {
     for (const r of unrouted) md.push(`| #${r.pr} | ${r.head.slice(0, 12)} | ${r.high} | ${r.medium} | ${r.low} | ${escapeCell(r.reason)} |`);
     md.push('');
   }
+  md.push('**Ticket plans waiting for a person**', '');
+  if (waiting.length === 0) md.push('none', '');
+  else {
+    md.push('| Plan | PR | Head | Causes | Approved |', '|---|---|---|---|---|');
+    for (const r of waiting) {
+      md.push(`| ${escapeCell(r.plan)} | #${r.pr} | ${r.head.slice(0, 12)} | ${r.causes.join(', ')} | ${r.approvedByPerson ? 'approved by a person' : ''} |`);
+    }
+    md.push('');
+  }
   md.push('### Person touches', '');
   if (lineCounts === null) {
     md.push(`acts a controller sees, read on ${input.machine}: no run log on this machine`);
@@ -429,5 +489,5 @@ export const sprintFindings = (input: SprintFindingsInput): SprintFindings => {
   }
   md.push('');
 
-  return { keys, low, unrouted, shares, cutOver, touches, lines: lineCounts, closedAnswer, markdown: md.join('\n') };
+  return { keys, low, unrouted, waiting, shares, cutOver, touches, lines: lineCounts, closedAnswer, markdown: md.join('\n') };
 };
