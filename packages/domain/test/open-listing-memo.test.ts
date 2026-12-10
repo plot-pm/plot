@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+
+import { openMemoAnswer, type OpenListingMemo } from '../src/rules/open-listing-memo.js';
+
+const T = 1_700_000_000_000;
+const BEAT = 60_000;
+const memoOf = (rows: OpenListingMemo['rows'], at = T): OpenListingMemo => ({ at, rows });
+
+describe('openMemoAnswer', () => {
+  it('answers a number whose memo row read its checks fresh', () => {
+    const row = { number: 9, state: 'OPEN', checks: 'green' };
+    expect(openMemoAnswer(memoOf([row]), T + 1_000, BEAT, [9], [])).toEqual({ rows: [row], ask: [] });
+  });
+
+  it('asks every number where the memo is older than the beat', () => {
+    const memo = memoOf([{ number: 9, state: 'OPEN', checks: 'green' }], T - BEAT - 1);
+    expect(openMemoAnswer(memo, T, BEAT, [9], [4])).toEqual({ rows: [], ask: [9, 4] });
+  });
+
+  it('asks every number where the memo read lies after now', () => {
+    const memo = memoOf([{ number: 9, state: 'OPEN' }], T + 1);
+    expect(openMemoAnswer(memo, T, BEAT, [9], []).ask).toEqual([9]);
+  });
+
+  it('asks every number where no memo is held', () => {
+    expect(openMemoAnswer(null, T, BEAT, [9], [4])).toEqual({ rows: [], ask: [9, 4] });
+  });
+
+  it('asks a number the memo does not hold', () => {
+    const row = { number: 9, state: 'OPEN', checks: 'green' };
+    expect(openMemoAnswer(memoOf([row]), T, BEAT, [9, 10], [11])).toEqual({ rows: [row], ask: [10, 11] });
+  });
+
+  it('asks a checks number whose memo row carried its checks past a capped lookup', () => {
+    const memo = memoOf([
+      { number: 9, state: 'OPEN', checks: 'unknown', checksLookup: 'skipped' },
+      { number: 10, state: 'OPEN', checks: 'unknown', checksLookup: 'broken' },
+    ]);
+    expect(openMemoAnswer(memo, T, BEAT, [9, 10], []).ask).toEqual([9, 10]);
+  });
+
+  it('answers a mergeable-only number from a row whose checks lookup was skipped', () => {
+    const row = { number: 9, state: 'OPEN', mergeable: 'conflicting', checksLookup: 'skipped' };
+    expect(openMemoAnswer(memoOf([row]), T, BEAT, [], [9])).toEqual({ rows: [row], ask: [] });
+  });
+
+  it('names a number in both lists once, and reads it as a checks number', () => {
+    const row = { number: 9, state: 'OPEN', checksLookup: 'skipped' };
+    expect(openMemoAnswer(memoOf([row]), T, BEAT, [9], [9])).toEqual({ rows: [], ask: [9] });
+  });
+});

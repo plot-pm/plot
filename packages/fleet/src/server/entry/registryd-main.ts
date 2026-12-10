@@ -3746,6 +3746,8 @@ export const run = async (
       foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
       // A PR A PLAN RECORDS is asked on the next beat the lock is won, not at the next listing.
       recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts), { openSweep: true }),
+      // THE SCAN'S OPEN ROWS SERVE THE DELTA'S RE-ASK, in this process only.
+      openMemo: () => scanState.openMemo ?? null,
     },
     prState,
     { lock: prReaderLock },

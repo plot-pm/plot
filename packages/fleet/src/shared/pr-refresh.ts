@@ -38,7 +38,8 @@ import {
   type Reaction,
 } from '@plot-pm/domain';
 import { prIndexFile, slotsFile } from '@plot-pm/domain/adapters';
-import type { Host, HostRefusal, PrListingQuery } from '@plot-pm/domain/ports/host';
+import type { Host, HostRefusal, PrListing, PrListingQuery } from '@plot-pm/domain/ports/host';
+import { openMemoAnswer, type OpenListingMemo } from '@plot-pm/domain/rules/open-listing-memo';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
@@ -215,6 +216,13 @@ export interface PrWorld {
    * listing was due. Absent, no recorded number is asked.
    */
   recorded?: RecordedPrWorld;
+  /**
+   * Reads the open-listing memo fleetd's scan left in this process, or null
+   * where it holds none. The delta's re-ask takes the rows `openMemoAnswer`
+   * answers from it and asks the host only where a number is left. Absent,
+   * the re-ask asks the host.
+   */
+  openMemo?: () => OpenListingMemo | null;
 }
 
 /**
@@ -1642,13 +1650,26 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       if (askable.length > 0 || owed.size > 0) {
         try {
           for (const n of askable) entry.prReaskAt.set(n, startedAt);
-          // THE LOOKUPS GO TO THE ASKED ROWS: every other open row ranks as
-          // bound, and an asked row holding a carried colour ranks first, so a
-          // carried `pending` is read again rather than carried on every re-ask.
-          const reaskQuery: PrListingQuery = { state: 'open', rich: true };
-          const reaskBound = boundShasFor(stored, new Set(askable));
-          if (Object.keys(reaskBound).length > 0) reaskQuery.boundShas = reaskBound;
-          const reasked = await askListing(() => host.prListing(reaskQuery));
+          // THE SCAN'S OPEN ROWS ANSWER FIRST. A memo no older than this pass's
+          // beat answers each number whose row it holds; a row whose checks
+          // lookup was skipped or broken answers no checks number, and a
+          // number the memo does not hold is asked, never read as closed.
+          const memo = openMemoAnswer(world.openMemo?.() ?? null, clock(), entry.prIntervalMs, askable, owed.keys());
+          let reasked: Pick<PrListing, 'answer' | 'rows'> = { answer: 'answered', rows: memo.rows };
+          if (memo.ask.length > 0) {
+            // THE LOOKUPS GO TO THE ASKED ROWS: every other open row ranks as
+            // bound, and an asked row holding a carried colour ranks first, so a
+            // carried `pending` is read again rather than carried on every re-ask.
+            const reaskQuery: PrListingQuery = { state: 'open', rich: true };
+            const askedChecks = new Set(memo.ask);
+            const reaskBound = boundShasFor(stored, new Set(askable.filter((n) => askedChecks.has(n))));
+            if (Object.keys(reaskBound).length > 0) reaskQuery.boundShas = reaskBound;
+            const answered = await askListing(() => host.prListing(reaskQuery));
+            const served = new Set(memo.rows.map((row) => row.number));
+            reasked = answered.answer === 'answered'
+              ? { answer: 'answered', rows: [...memo.rows, ...answered.rows.filter((row) => !served.has(row.number))] }
+              : answered;
+          }
           // A REFUSAL OR A PARTIAL ANSWER IS TREATED AS NO ANSWER HERE, not as
           // the outer catch's failure. The primary call already answered this
           // pass; a re-ask that cannot be trusted simply leaves the stored
