@@ -1,18 +1,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { Refs } from '@plot-pm/domain/ports/refs';
+import type { ShapeRoundRecordStore } from '@plot-pm/domain/ports/shape-round-record';
+import type { TicketPlanRecordStore } from '@plot-pm/domain/ports/ticket-plan-record';
 import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';
 import { admissionCandidates, type AdmissionCandidate, type AdmissionTicket } from '@plot-pm/domain/rules/admission-candidates';
 import { admitRefusalKey, admitRefusalsOf, encodeAdmitOutcome } from '@plot-pm/domain/rules/admit-outcome';
 import { encodeRouteOutcome } from '@plot-pm/domain/rules/route-outcome';
 import { parseBranchPrefixes } from '@plot-pm/domain/rules/cross-repo-reference';
+import { fleetdWroteKeys, fleetdWroteOf, fleetdWroteOver } from '@plot-pm/domain/rules/fleetd-wrote';
+import { panelDir } from '@plot-pm/domain/rules/panel';
+import { planIndexOf, planOfIssue } from '@plot-pm/domain/rules/plan-reference';
+import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
+import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
+import {
+  findingRouteSeverity,
+  SHAPE_ROUTE_REASONS,
+  shapeRoundEnded,
+  shapeRouteCause,
+  shapeRouteKey,
+  shapeRoutesOf,
+} from '@plot-pm/domain/rules/shape-route';
 import type { SprintFile } from '@plot-pm/domain/rules/sprint-membership';
-import { refsGit, ticketRecordFile } from '@plot-pm/domain/adapters';
+import { issuesOf, slugOf } from '@plot-pm/domain/rules/state-transition';
+import { refsGit, shapeRoundRecordFile, ticketPlanRecordFile, ticketRecordFile } from '@plot-pm/domain/adapters';
+import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
 import { runLogOf, scriptsOf, type ActOptions } from './action-log.js';
 import { readConfig } from './config-reader.js';
 import { readSwitch } from './fleet-settings-store.js';
+import { panelFilesAt, planBlobs, planPrDrafts, readPrRows } from './auto-shape-round.js';
 
 /** The script the pass runs, relative to the scripts directory. */
 export const ADMIT_SCRIPT = 'board/plot-sprint-member.mjs';
@@ -59,6 +78,10 @@ export interface AdmitWorld {
   readonly config: (opts: ActOptions, key: string, fallback: string) => string;
   /** Runs `admit <sprint> <slug> --pr <pr>` under `PLOT_UNATTENDED=1`. */
   readonly admit: (opts: ActOptions, candidate: AdmissionCandidate) => Promise<AdmitRun>;
+  /** The PR index's rows; `null` where the backend or the index cannot be read. */
+  readonly prRows: (opts: ActOptions) => Promise<readonly PrIndexRow[] | null>;
+  readonly ticketPlans: (opts: ActOptions) => Pick<TicketPlanRecordStore, 'read'>;
+  readonly shapeRounds: (opts: ActOptions) => Pick<ShapeRoundRecordStore, 'read'>;
 }
 
 const isMissing = (error: unknown): boolean =>
@@ -84,6 +107,9 @@ const defaultWorld: AdmitWorld = {
       env: { PLOT_UNATTENDED: '1' },
       timeoutMs: admitTimeoutMs(),
     }),
+  prRows: readPrRows,
+  ticketPlans: (opts) => ticketPlanRecordFile(opts.repoRoot),
+  shapeRounds: (opts) => shapeRoundRecordFile(opts.repoRoot),
 };
 
 /**
@@ -122,6 +148,130 @@ const refusalOf = (run: AdmitRun): { reason: string; detail: string } => {
   const reason = tab === -1 ? '' : first.slice(0, tab);
   if (/^[a-z][a-z0-9-]*$/.test(reason)) return { reason, detail: run.stderr.slice(run.stderr.indexOf('\t') + 1) };
   return { reason: 'failed', detail: run.stderr === '' ? `admit exited ${run.code}` : run.stderr };
+};
+
+/**
+ * The shape route step: one `route` line for each Draft ticket plan that only
+ * a person can approve.
+ *
+ * It reads the Draft plans that an open `idea/` PR's head adds and whose
+ * `Issue:` names the ticket of an `opened` record, builds the shape reading at
+ * that head, and asks {@link shapeRouteCause}. For a cause it appends one line,
+ * `next-sprint <severity>: <reason>`, naming the plan, the plan PR, its branch
+ * and its head, unless the run log already holds a shape route line for the
+ * same PR, head and cause. The severity is the one of the finding's first
+ * `same-sprint` route line on the ticket's first covered head; where none
+ * exists the step writes nothing and logs once. `Shape gates: off` and an
+ * unrecognised value write nothing.
+ *
+ * An unreadable ticket record, PR index, plan listing, panel listing or run
+ * log is logged once through `once` and writes nothing for what it holds.
+ *
+ * @param opts - where the fleet acts.
+ * @param tickets - the ticket records the admission pass read.
+ * @param once - logs a note once per key.
+ * @param now - epoch milliseconds.
+ * @param world - what the step reads.
+ * @returns the plans a line was written for.
+ */
+export const runShapeRouteStep = async (
+  opts: ActOptions,
+  tickets: readonly AdmissionTicket[],
+  once: (key: string, line: string) => void,
+  now: number,
+  world: AdmitWorld,
+): Promise<string[]> => {
+  const shapeGates = shapeGatesOf(world.config(opts, 'Shape gates', ''));
+  if (shapeGates.gates === 'off' || shapeGates.gates === 'unrecognised') return [];
+  const gates = shapeGates.gates;
+
+  const opened: Extract<AdmissionTicket['record'], { ticket: 'opened' }>[] = [];
+  for (const ticket of tickets) {
+    if (ticket.record === 'unreadable') once(`route:ticket-unread:${ticket.pr}`, `cannot read the ticket record of PR #${ticket.pr}; routing nothing for it`);
+    else if (ticket.record.ticket === 'opened') opened.push(ticket.record);
+  }
+  if (opened.length === 0) return [];
+
+  const rows = await world.prRows(opts);
+  if (rows === null) {
+    once('route:rows-unread', 'cannot read the PR index; routing no ticket plan');
+    return [];
+  }
+  const planRows = rows.filter(
+    (row) => row.state === 'OPEN' && row.head.startsWith('idea/') && row.headSha !== undefined && row.headSha !== '',
+  );
+  if (planRows.length === 0) return [];
+
+  const refs = world.refs(opts);
+  const main = await refs.defaultBranch();
+  const dir = world.config(opts, 'Plan directory', 'docs/plans/').replace(/\/+$/, '');
+  const onMain = main.ok && main.value !== '' ? await refs.listBlobs(`origin/${main.value}`, dir) : null;
+  if (onMain === null || !onMain.ok) {
+    once('route:main-unread', `cannot list ${dir} on the default branch; routing no ticket plan`);
+    return [];
+  }
+  const mainPaths = new Set(planBlobs(onMain.value, dir).map((blob) => blob.path));
+  const drafts = await planPrDrafts(refs, planRows, dir, mainPaths, (key, line) => once(`route:${key}`, `${line}; routing nothing for it`));
+
+  const log = runLogOf(opts);
+  let written: Set<string> | null = null;
+  let lines: Awaited<ReturnType<typeof log.read>> | null = null;
+  const ticketPlans = world.ticketPlans(opts);
+  const rounds = world.shapeRounds(opts);
+  const at = new Date(now).toISOString();
+  const routed: string[] = [];
+  for (const draft of drafts) {
+    const issues = issuesOf(draft.text);
+    const slug = slugOf('plan', draft.file);
+    const index = planIndexOf({ fleetPlans: { [slug]: { file: draft.file, issues } } });
+    const ticket = opened.find((record) => planOfIssue(record.id, index) !== null);
+    if (ticket === undefined) continue;
+
+    const files = await panelFilesAt(refs, draft.head, panelDir(draft.plan));
+    if (files === null) {
+      once(`route:panel-unread:${draft.plan}:${draft.head}`, `cannot read the panel files of plan ${draft.plan} at ${draft.head.slice(0, 12)}; routing nothing for it`);
+      continue;
+    }
+    const answers = [];
+    for (const key of fleetdWroteKeys(issues)) answers.push({ key, wrote: fleetdWroteOf(await ticketPlans.read(key)) });
+    const wrote = fleetdWroteOver(answers);
+    const reading = shapeReadingAt(draft.text, files);
+    const round = await rounds.read(draft.plan);
+    const cause = shapeRouteCause({
+      slug,
+      phase: 'draft',
+      review: statusField(draft.text, 'Review'),
+      branches: reading.slices.map((s) => s.branch),
+      shape: { gates, reading, head: draft.head, ...wrote },
+      roundEnded: shapeRoundEnded(round.ok ? round.value : 'unreadable', draft.head),
+    });
+    if (cause === null) continue;
+
+    if (lines === null) lines = await log.read();
+    if (!lines.ok) {
+      once('route:log-unread', 'cannot read the run log; routing no ticket plan this pass');
+      return routed;
+    }
+    written ??= shapeRoutesOf(lines.value);
+    const key = shapeRouteKey(String(draft.pr), draft.head, cause);
+    if (written.has(key)) continue;
+    const firstHead = ticket.heads[0];
+    const severity = firstHead === undefined ? null : findingRouteSeverity(lines.value, ticket.pr, firstHead);
+    if (severity === null) {
+      once(`route:severity-unread:${draft.plan}:${ticket.pr}`, `no same-sprint route line of PR #${ticket.pr} on its first covered head; routing plan ${draft.plan} nowhere`);
+      continue;
+    }
+    const outcome = encodeRouteOutcome({ route: 'next-sprint', severity, source: 'reviewer', reason: SHAPE_ROUTE_REASONS[cause] });
+    if (outcome.kind !== 'text') continue;
+    const appended = await log.append({ plan: draft.plan, branch: draft.branch, pr: String(draft.pr), head: draft.head, step: 'route', outcome: outcome.text, at });
+    if (!appended.ok) {
+      once(`route:unwritten:${key}`, `cannot write the route line of plan ${draft.plan} (${cause})`);
+      continue;
+    }
+    written.add(key);
+    routed.push(draft.plan);
+  }
+  return routed;
 };
 
 /**
@@ -182,6 +332,10 @@ export const runAutoAdmitPass = async (
     else if (read.value !== 'none') tickets.push({ pr, record: read.value });
   }
   if (tickets.length === 0) return [];
+
+  // THE SHAPE ROUTE STEP RUNS BEFORE THE ADMISSION READS, so a pass with no
+  // admission candidate still writes a ticket plan's route line.
+  await runShapeRouteStep(opts, tickets, once, now, world);
 
   const refs = world.refs(opts);
   const main = await refs.defaultBranch();

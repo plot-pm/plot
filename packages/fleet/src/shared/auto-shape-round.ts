@@ -50,17 +50,22 @@ export interface ShapeRoundWorld {
   readonly writePrompt: (file: string, text: string) => void;
 }
 
-/** One fleetd-written Draft plan on an open plan PR's head. */
-interface Candidate {
+/** One Draft plan that an open plan PR's head adds. */
+export interface PlanPrDraft {
   /** The plan file's basename without `.md`. */
   readonly plan: string;
   readonly file: string;
+  /** The plan PR's number. */
+  readonly pr: number;
   readonly branch: string;
   readonly head: string;
   readonly text: string;
 }
 
-const readPrRows = async (opts: ActOptions): Promise<readonly PrIndexRow[] | null> => {
+type Candidate = PlanPrDraft;
+
+/** The PR index's rows for this repository's backend; `null` where the backend or the index cannot be read. */
+export const readPrRows = async (opts: ActOptions): Promise<readonly PrIndexRow[] | null> => {
   const backend = await hostOf(opts).backend();
   if (!backend.ok) return null;
   const store = await prIndexFile({ cwd: opts.repoRoot }).read(backend.value);
@@ -94,7 +99,7 @@ const livenessOf = (record: ShapeRoundRecord, probe: Pick<ProcessProbe, 'alive' 
 };
 
 /** The plan files directly in the plan directory: no symlink, no index subdirectory. */
-const planBlobs = (blobs: readonly TreeBlob[], dir: string): TreeBlob[] =>
+export const planBlobs = (blobs: readonly TreeBlob[], dir: string): TreeBlob[] =>
   blobs.filter(
     (blob) => blob.mode !== '120000' && blob.path.endsWith('.md') && path.posix.dirname(blob.path) === dir,
   );
@@ -167,27 +172,7 @@ export const runAutoShapeRoundPass = async (
   }
   const mainPaths = new Set(planBlobs(onMain.value, dir).map((blob) => blob.path));
 
-  const candidates: Candidate[] = [];
-  for (const row of planRows) {
-    const head = row.headSha as string;
-    const listed = await refs.listBlobs(head, dir);
-    if (!listed.ok) {
-      once(`head-unread:${row.number}:${head}`, `cannot list ${dir} at PR #${row.number}'s head ${head.slice(0, 12)}`);
-      continue;
-    }
-    const added = planBlobs(listed.value, dir).filter((blob) => !mainPaths.has(blob.path));
-    if (added.length === 0) continue;
-    const texts = await refs.readBlobs(added.map((blob) => blob.sha));
-    if (!texts.ok) {
-      once(`head-unread:${row.number}:${head}`, `cannot read the plans at PR #${row.number}'s head ${head.slice(0, 12)}`);
-      continue;
-    }
-    for (const blob of added) {
-      const text = texts.value.get(blob.sha);
-      if (text === undefined || planPhaseOf(text) !== 'draft') continue;
-      candidates.push({ plan: path.posix.basename(blob.path, '.md'), file: blob.path, branch: row.head, head, text });
-    }
-  }
+  const candidates: Candidate[] = await planPrDrafts(refs, planRows, dir, mainPaths, once);
 
   const ticketPlans = world.ticketPlans(opts);
   const store = world.records(opts);
@@ -245,12 +230,54 @@ export const runAutoShapeRoundPass = async (
 };
 
 /**
+ * The Draft plans each plan PR's head adds to the plan directory.
+ *
+ * @param refs - the git reader.
+ * @param planRows - the OPEN `idea/` rows that carry a `headSha`.
+ * @param dir - the plan directory, with no trailing slash.
+ * @param mainPaths - the plan files the default branch holds.
+ * @param once - logs a note once per key.
+ * @returns the Draft plans, in row order; a head whose listing or blobs cannot
+ *   be read gives none and is logged once.
+ */
+export const planPrDrafts = async (
+  refs: Pick<Refs, 'listBlobs' | 'readBlobs'>,
+  planRows: readonly PrIndexRow[],
+  dir: string,
+  mainPaths: ReadonlySet<string>,
+  once: (key: string, line: string) => void,
+): Promise<PlanPrDraft[]> => {
+  const drafts: PlanPrDraft[] = [];
+  for (const row of planRows) {
+    const head = row.headSha as string;
+    const listed = await refs.listBlobs(head, dir);
+    if (!listed.ok) {
+      once(`head-unread:${row.number}:${head}`, `cannot list ${dir} at PR #${row.number}'s head ${head.slice(0, 12)}`);
+      continue;
+    }
+    const added = planBlobs(listed.value, dir).filter((blob) => !mainPaths.has(blob.path));
+    if (added.length === 0) continue;
+    const texts = await refs.readBlobs(added.map((blob) => blob.sha));
+    if (!texts.ok) {
+      once(`head-unread:${row.number}:${head}`, `cannot read the plans at PR #${row.number}'s head ${head.slice(0, 12)}`);
+      continue;
+    }
+    for (const blob of added) {
+      const text = texts.value.get(blob.sha);
+      if (text === undefined || planPhaseOf(text) !== 'draft') continue;
+      drafts.push({ plan: path.posix.basename(blob.path, '.md'), file: blob.path, pr: row.number, branch: row.head, head, text });
+    }
+  }
+  return drafts;
+};
+
+/**
  * The files directly in a plan's panel directory at a head.
  *
  * @returns the names and texts; `[]` for no directory; `null` where the
  *   listing or a blob cannot be read.
  */
-const panelFilesAt = async (
+export const panelFilesAt = async (
   refs: Pick<Refs, 'listBlobs' | 'readBlobs'>,
   head: string,
   dir: string,
