@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-10, jwloka, plan-PR #4130 merged
+- **Started:** 2026-12-10, Jan Wloka, `bug/a-refused-desk-reset-is-retried-and-named`
 
 ## Changelog
 
