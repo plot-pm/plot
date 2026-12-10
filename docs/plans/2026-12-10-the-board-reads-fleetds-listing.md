@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** bitbucket-costs-what-it-reads
 - **Issue:** #4100
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4103 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-board-reads-fleetds-listing`
 - **Started:** 2026-12-10, Jan Wloka, `bug/one-open-listing-per-fleetd-pass`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 
