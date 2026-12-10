@@ -11,6 +11,7 @@
 - **Assignee:** jwloka
 - **Review:** pr
 - **Impl:** own branches
+- **Rounds:** 1
 
 ## Changelog
 
@@ -65,3 +66,32 @@ The slice stays one branch: the three tip reads, the verdict rules and the recor
 **Docs to update:** the TSDoc of `recordedBranchVerdict`, `recordedWorktreeVerdict` and `ReapRecord.write`; the help text of `plot-reap.sh` where it names `--plan-slug` as the reconcile repair.
 
 **Proposed MoSCoW tier:** Should.
+
+## Open Points
+
+- [ ] `[question-kept-behaviour]` Which behaviour stays: the pair fallback for a null slug, the other recorded refusals (`tip-changed`, `now-checked-out`, `default-branch`) and the `no plan found` warning at `reap.ts:1658`? The plan has no `### Kept behaviour` list. — *Shape panel round 1; amend*
+- [ ] `[question-repair-motivation]` The Motivation says the repair prints `--plan-slug <slug>` always; `reconcile.ts:447-455` already prints the pair when the slug is null. State that the defect holds only for a prefixed branch whose plan slug differs. — *Contradiction and deliverable lenses; amend*
+- [ ] `[question-branch-prefixes-orphan]` Dropping `slugOfBranch` orphans `ReapReadings.branchPrefixes`, the `deskFindings` parameter and the comment at `reconcile.ts:435-446`. Does the slice remove them? — *Estate and contradiction lenses; amend*
+- [ ] `[question-still-merged-decided]` Four jurors read `firstBranchRefusal` asking the host fresh before the recorded verdict. Close `[question-still-merged]` as remove, and drop the wire-it branch of `[decision-still-merged-wired]`. — *All four lenses; amend*
+- [ ] `[question-act-scoped-empty-tip]` `--yes --plan-slug` reads no record, so the verdict rules never refuse an empty tip there. Does `pinTip` cover it, or does the entry add a `tip-unread` check? Which function writes the dry run's `tip-unread` keep row? — *Estate, contradiction and deliverable lenses; amend*
+- [ ] `[question-refusal-consumers]` `tip-unread` joins `RecordedRowRefusal` and `RecordedRefusal`. Which readers switch on these unions? — *Contradiction and deliverable lenses; amend*
+- [ ] `[question-stranded-rows]` An empty live tip also hits a detached desk and a claim row whose remote ref is gone. The row stays kept and a later dry run retries it. Name the reason the operator sees. A recorded `''` can come only from an old record inside `Checks wait`; say so. — *Cost lens; amend*
+- [ ] `[question-dry-run-callers]` A failed record write makes `--dry-run` exit 1. Name the callers that run `--dry-run` and confirm none treats 1 as fatal on an unattended path. Close `[question-write-exit]` as 1 and `[question-plan-branch-map]` as no. — *Cost lens; amend*
+- [ ] `[question-test-seams]` How does a test force a failed record write, and a failed tip read for one branch only? `test/reconcile/reap-failed-readings.test.mjs` already exists: the slice extends it and reuses its copied-scripts technique. — *Estate and deliverable lenses; amend*
+- [ ] `[question-docs-and-bundle]` The Docs line names `plot-reap.sh`, which holds no `--plan-slug` text; the usage is in `reap.ts:~204`. State that the generated bundle stays uncommitted (`check-no-bundle-diff.sh`) and name the changeset. — *Estate and deliverable lenses; amend*
+- [ ] `[question-one-tip-read]` Would one `readTip` that cannot return `''` replace the check in two verdict functions and the entry? No lens asked. — *Panel moderation, shared blind spot*
+
+<!-- CHALLENGE-THE-PLAN-METADATA
+{
+  "round": 1,
+  "questionHistory": [],
+  "deferredItems": [],
+  "categoriesCovered": {
+    "technical": {"stack": false, "architecture": true, "implementation": true},
+    "domain": false,
+    "ux": {"happyPath": false, "edgeCases": false, "errors": false, "accessibility": false},
+    "nonFunctional": {"security": false, "performance": false, "scalability": false},
+    "tradeOffs": false
+  }
+}
+END-CHALLENGE-THE-PLAN-METADATA -->
