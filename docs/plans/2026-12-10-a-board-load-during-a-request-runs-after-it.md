@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 2
 - **Approved:** 2026-12-10, jwloka, plan-PR #4107 merged
+- **Started:** 2026-12-10, Jan Wloka, `bug/a-board-load-during-a-request-runs-after-it`
 
 ## Changelog
 
