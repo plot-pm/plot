@@ -314,13 +314,16 @@ export const CardFactsSchema = z.object({
     /** Handles resolved through `People`; `{ value: [] }` is read and unassigned. */
     assignees: knownSchema(z.array(z.string())),
     /**
-     * Where the assignees come from: the item's own assignment, or the newest
-     * `Started:` record and its ISO date; `null` where nobody is assigned or
-     * the assignees could not be read.
+     * Where the assignees come from: the item's own assignment (`assigned`),
+     * the newest `Started:` record and its ISO date (`started`), or the
+     * declared git author of the commit that added a plan file (`authored`),
+     * which names who wrote the plan and not who took the work up; `null`
+     * where nobody is assigned or the assignees could not be read.
      */
     assignedFrom: z.discriminatedUnion('source', [
       z.object({ source: z.literal('assigned') }),
       z.object({ source: z.literal('started'), at: z.string() }),
+      z.object({ source: z.literal('authored') }),
     ]).nullable(),
     since: z.object({ at: z.string(), event: SinceEventSchema }).nullable(),
     source: z.union([RefSchema, z.object({ path: z.string() })]),

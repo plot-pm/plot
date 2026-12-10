@@ -12,6 +12,7 @@ import type {
   VerificationReading,
 } from '../entities/card-facts.js';
 import { resolvePerson, type PersonDirectory } from '../entities/person.js';
+import { declaredPerson } from './plan-owner.js';
 import type { SprintState } from '../entities/sprint.js';
 import type { StoryStatus } from '../entities/story.js';
 import { approvalArm } from './approval-arm.js';
@@ -143,7 +144,16 @@ export interface PlanCardFactsReadings {
    * the controls set it.
    */
   shapeGate?: PlanShapeGateReading | null;
+  /**
+   * The git author of the commit that added the plan file; `{ value: '' }`
+   * where no commit added it, `{ unknown: 'failed' }` where the author read
+   * failed, and absent where the board took no reading, which reads as `''`.
+   */
+  gitAuthor?: Known<string>;
 }
+
+/** The plan states whose card falls back to the plan's declared git author. */
+const AUTHORED: ReadonlySet<string> = new Set(['draft', 'design', 'approved', 'delivered']);
 
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
 
@@ -344,8 +354,13 @@ const nextOf = (readings: PlanCardFactsReadings): CardFacts['next'] => {
  * What is true about one plan, as its card shows it.
  *
  * The assignees are the plan's `Assignee:` names, resolved through `People`;
- * where it names none, the person on its newest `Started:` record; the
- * approver is never an assignee. `progress.state` is the plan's `State:`,
+ * where it names none, the person on its newest `Started:` record; where
+ * neither exists and the plan is Draft, Design, Approved or Delivered, the
+ * `gitAuthor` where {@link declaredPerson} declares it, with `assignedFrom`
+ * `authored`. That fallback reads `{ unknown: 'failed' }` where the author
+ * read failed. A Released, Rejected or Superseded plan, a plan whose state
+ * could not be read, and an undeclared author name nobody. The approver is
+ * never an assignee: approval grants no ownership. `progress.state` is the plan's `State:`,
  * `unknown` where it could not be read. `ownership.since` is the
  * newest dated record (`transitioned`), else the plan file's date prefix
  * (`opened`). `identity.key` is the plan's first issue key, and `lineage.tickets`
@@ -365,11 +380,16 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
     .map((name) => resolvePerson(name, directory).handle);
   // No `Assignee:` line: whoever took the work up on the newest `Started:` record.
   const started = assigned.length === 0 ? newestStart(records.startedRaw) : null;
-  const assignees = started === null ? assigned : [resolvePerson(started.who, directory).handle];
+  const state = PlanStateSchema.safeParse(readings.state.trim().toLowerCase());
+  const gitAuthor = readings.gitAuthor ?? { value: '' };
+  const authorFallback = assigned.length === 0 && started === null && state.success && AUTHORED.has(state.data);
+  const author = authorFallback && 'value' in gitAuthor ? declaredPerson(gitAuthor.value, directory) : '';
+  const assignees: CardFacts['ownership']['assignees'] = authorFallback && 'unknown' in gitAuthor
+    ? { unknown: gitAuthor.unknown }
+    : { value: started !== null ? [resolvePerson(started.who, directory).handle] : author !== '' ? [author] : assigned };
   const assignedFrom: CardFacts['ownership']['assignedFrom'] = assigned.length > 0
     ? { source: 'assigned' }
-    : started === null ? null : { source: 'started', at: started.at };
-  const state = PlanStateSchema.safeParse(readings.state.trim().toLowerCase());
+    : started !== null ? { source: 'started', at: started.at } : author !== '' ? { source: 'authored' } : null;
   const transitioned = newestDate([
     records.designRaw, records.approvedRaw, records.startedRaw, records.deliveredRaw, records.releasedRaw,
     records.supersededRaw,
@@ -420,7 +440,7 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
     },
     next: nextOf(readings),
     ownership: {
-      assignees: { value: assignees },
+      assignees,
       assignedFrom,
       since,
       source: { path: readings.path },
