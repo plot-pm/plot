@@ -228,6 +228,39 @@ test('scan-walk: --offline --json asks the host nothing', () => {
   assert.ok(!fs.existsSync(ghLog), 'gh was not called');
 });
 
+// FLEETD'S CARRIED LISTING FILE: with no `PLOT_PR_LISTING`, a fresh
+// `scan-listing.json` under `PLOT_ISSUE_INDEX_HOME` answers the listing, and
+// the sweep's `pr list` calls are the fallback where no file serves.
+const listingHome = (file) => {
+  const home = tmpDir('scanlisting');
+  if (file !== undefined) fs.writeFileSync(path.join(home, 'scan-listing.json'), `${JSON.stringify(file, null, 2)}\n`);
+  return home;
+};
+const listingFile = (over = {}) => ({
+  v: 1, backend: 'github', at: Date.now() - 1_000, fullReadAt: Date.now() - 1_000, complete: true, tracked: null,
+  rows: [{ head: 'feature/first-slice', state: 'OPEN', updatedAt: '2026-01-05T10:00:00Z', checks: 'SUCCESS', draft: false }],
+  ...over,
+});
+const prListCalls = (home) => {
+  fs.rmSync(ghLog, { force: true });
+  const r = spawnSync('bash', [scan, '--next'], { encoding: 'utf8', cwd: repo, env: { ...env(), PLOT_ISSUE_INDEX_HOME: home } });
+  assert.ok(r.status === 0 || r.status === 1, r.stderr);
+  return fs.existsSync(ghLog) ? fs.readFileSync(ghLog, 'utf8').split('\n').filter((l) => /^pr list\b/.test(l)).length : 0;
+};
+
+test('scan-walk: with no handed listing and no listing file, the sweep asks pr list', () => {
+  assert.ok(prListCalls(listingHome(undefined)) > 0, 'the sweep asked pr list');
+});
+
+test('scan-walk: a fresh listing file answers the listing and the scan asks no pr list', () => {
+  assert.equal(prListCalls(listingHome(listingFile())), 0);
+});
+
+test('scan-walk: a listing file older than two listing intervals leaves the sweep to ask', () => {
+  const absent = prListCalls(listingHome(undefined));
+  assert.equal(prListCalls(listingHome(listingFile({ at: Date.now() - 121_000 }))), absent);
+});
+
 // NO MASK HERE: the conflict readings and `merge_detect` are compared as they
 // are printed. A branch that edits the line main also edited conflicts on it.
 const conflictRepo = () => {
