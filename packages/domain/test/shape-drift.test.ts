@@ -45,6 +45,21 @@ describe('shapeDrift', () => {
     });
   });
 
+  it('answers drift for a slice line that the current reading no longer names', () => {
+    const then = reading('V', { juror: 'absent' }, [{ branch: 'feature/a', shape: 'V' }, { branch: 'feature/b', shape: 'A' }]);
+    const now = reading('V', { juror: 'absent' }, [{ branch: 'feature/a', shape: 'V' }]);
+    expect(shapeDrift(then, now)).toEqual({
+      drift: 'drift',
+      changes: [{ what: 'slice', branch: 'feature/b', from: 'A', to: 'none' }],
+    });
+  });
+
+  it('reads the first line of a branch named twice', () => {
+    const then = reading('V', { juror: 'absent' }, [{ branch: 'feature/a', shape: 'V' }, { branch: 'feature/a', shape: 'O' }]);
+    const now = reading('V', { juror: 'absent' }, [{ branch: 'feature/a', shape: 'V' }]);
+    expect(shapeDrift(then, now)).toEqual({ drift: 'clean' });
+  });
+
   it('answers clean where every letter is equal', () => {
     const slices: SliceShape[] = [{ branch: 'feature/a', shape: 'V' }, { branch: 'feature/b' }];
     expect(shapeDrift(reading('V', letter('V'), slices), reading('V', letter('V'), slices))).toEqual({ drift: 'clean' });
