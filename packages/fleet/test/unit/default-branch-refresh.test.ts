@@ -4,8 +4,9 @@ import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
 import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { RepairRecord } from '@plot-pm/domain/entities/repair-record';
-import type { WorkflowShaRun } from '@plot-pm/domain/entities/build';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import type { BlockingRun, WorkflowShaRun } from '@plot-pm/domain/entities/build';
+import type { MainRunBlocking } from '@plot-pm/domain/entities/main-run-blocking';
+import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import { ANCESTOR_ASKS_MAX, defaultBranchAgeMs, defaultBranchRed } from '@plot-pm/domain/rules/default-branch';
 
@@ -1340,5 +1341,114 @@ describe('refreshDefaultBranch for a base', () => {
     await refreshDefaultBranch(world);
     expect(writes[0]).toMatchObject({ branch: 'sprint/x', head: 'red' });
     expect(r.repair()).toBeNull();
+  });
+});
+
+describe('refreshDefaultBranch — the run main waits behind', () => {
+  const OLD: BlockingRun = {
+    id: '48626337709',
+    sha: '31bb0ab0000',
+    workflow: 'CI',
+    status: 'in_progress',
+    startedAt: new Date(T0 - 83 * 60_000).toISOString(),
+    url: 'https://ci/48626337709',
+  };
+
+  /** A rig whose head `a1` runs under check `CI/validate`, with a blocking store and a counted `blockingRuns`. */
+  const blockedRig = (initial: MainRunBlocking | null = null) => {
+    const r = rig(null, ['CI/validate']);
+    let file = initial;
+    let asks = 0;
+    let answer: { ok: true; value: readonly BlockingRun[] } | { ok: false; why: 'failed' } = { ok: true, value: [OLD] };
+    const store: MainRunBlockingStore = {
+      read: async () => ({ ok: true, value: file }),
+      write: async (reading) => {
+        file = reading;
+        return { ok: true, value: undefined };
+      },
+      remove: async () => {
+        file = null;
+        return { ok: true, value: undefined };
+      },
+    };
+    r.world.blocking = store;
+    r.world.build = {
+      ...r.world.build,
+      blockingRuns: async () => {
+        asks += 1;
+        return answer;
+      },
+    };
+    return {
+      ...r,
+      file: () => file,
+      asks: () => asks,
+      answer: (next: typeof answer) => {
+        answer = next;
+      },
+    };
+  };
+
+  it('a pending head with no declared check matched and an old tip’s in_progress run writes the file, warns once with the id, both shas and the minutes, and prints no matched-no-run line', async () => {
+    const r = blockedRig();
+    r.runs('a1000000000', [run('CI', null, 'pending')]);
+    r.tip('a1000000000');
+    const warnings: string[] = [];
+    await refreshDefaultBranch(r.world, (line) => warnings.push(line));
+    expect(r.stored()).toMatchObject({ head: 'pending' });
+    expect(r.file()).toEqual({ v: 1, branch: 'main', headSha: 'a1000000000', runs: [OLD], askedAt: new Date(T0).toISOString() });
+    r.clock(REASK_MS + 1);
+    await refreshDefaultBranch(r.world, (line) => warnings.push(line));
+    expect(r.asks()).toBe(2);
+    expect(warnings).toEqual([
+      "plot-fleetd: main's CI run 48626337709 for 31bb0ab has run 83 min; the tip a100000 waits behind it (https://ci/48626337709)",
+    ]);
+  });
+
+  it('a pending head whose old run is inside the bound writes the file and prints neither line', async () => {
+    const r = blockedRig();
+    r.answer({ ok: true, value: [{ ...OLD, startedAt: new Date(T0 - 60_000).toISOString() }] });
+    r.runs('a1', [run('CI', null, 'pending')]);
+    const warnings: string[] = [];
+    await refreshDefaultBranch(r.world, (line) => warnings.push(line));
+    expect(r.file()).toMatchObject({ headSha: 'a1' });
+    expect(warnings).toEqual([]);
+  });
+
+  it('a head whose declared check matched makes no blockingRuns call', async () => {
+    const r = blockedRig();
+    r.runs('a1', [run('CI/validate', null, 'in_progress')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.stored()).toMatchObject({ head: 'pending' });
+    expect(r.asks()).toBe(0);
+  });
+
+  it('a green head removes the file', async () => {
+    const r = blockedRig({ v: 1, branch: 'main', headSha: 'z9', runs: [OLD], askedAt: new Date(T0).toISOString() });
+    r.runs('a1', [run('CI/validate', 'success')]);
+    await refreshDefaultBranch(r.world);
+    expect(r.asks()).toBe(0);
+    expect(r.file()).toBeNull();
+  });
+
+  it('an answer with no unconcluded run of another commit removes the file', async () => {
+    const r = blockedRig({ v: 1, branch: 'main', headSha: 'z9', runs: [OLD], askedAt: new Date(T0).toISOString() });
+    r.answer({ ok: true, value: [] });
+    r.runs('a1', [run('CI', null, 'pending')]);
+    const warnings: string[] = [];
+    await refreshDefaultBranch(r.world, (line) => warnings.push(line));
+    expect(r.file()).toBeNull();
+    expect(warnings).toEqual(["plot-fleetd: default-branch check 'CI/validate' matched no run for a1"]);
+  });
+
+  it('a failed read leaves the file and still prints the matched-no-run line', async () => {
+    const held: MainRunBlocking = { v: 1, branch: 'main', headSha: 'z9', runs: [OLD], askedAt: new Date(T0).toISOString() };
+    const r = blockedRig(held);
+    r.answer({ ok: false, why: 'failed' });
+    r.runs('a1', [run('CI', null, 'pending')]);
+    const warnings: string[] = [];
+    await refreshDefaultBranch(r.world, (line) => warnings.push(line));
+    expect(r.file()).toEqual(held);
+    expect(warnings).toEqual(["plot-fleetd: default-branch check 'CI/validate' matched no run for a1"]);
   });
 });

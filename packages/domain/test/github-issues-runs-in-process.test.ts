@@ -240,3 +240,51 @@ describe('the in-process runsForSha', () => {
     expect(await githubRuns(lookupRefused.api).list('main')).toMatchObject({ ok: false, refusal: { kind: 'failed' } });
   });
 });
+
+describe('the in-process blockingRuns', () => {
+  const HEAD = 'ab7149c0000000000000000000000000000000000';
+  const OLD = '31bb0ab0000000000000000000000000000000000';
+  /** The branch's runs: the head's run waits, the old tip's run is still in progress, an older run concluded. */
+  const listing = {
+    status: 200,
+    body: {
+      total_count: 3,
+      workflow_runs: [
+        { id: 3, head_sha: HEAD, status: 'pending', conclusion: null, html_url: 'https://ci/3', run_started_at: '2026-12-10T11:20:00Z', workflow_id: 7 },
+        { id: 48626337709, head_sha: OLD, status: 'in_progress', conclusion: null, html_url: 'https://ci/48626337709', run_started_at: '2026-12-10T10:00:00Z', workflow_id: 7 },
+        { id: 1, head_sha: 'c0', status: 'completed', conclusion: 'success', html_url: 'https://ci/1', run_started_at: '2026-12-10T09:00:00Z', workflow_id: 7 },
+      ],
+    },
+  };
+  const workflows = { status: 200, body: { total_count: 1, workflows: [{ id: 7, name: 'CI' }] } };
+  const answer = (sent: { path: string }) => (sent.path.includes('/actions/workflows') ? workflows : sent.path.includes('/actions/runs?') ? listing : { status: 500, body: { message: 'unexpected' } });
+  const OLD_RUN = { id: '48626337709', sha: OLD, workflow: 'CI', status: 'in_progress', startedAt: '2026-12-10T10:00:00Z', url: 'https://ci/48626337709' };
+
+  it('answers the old tip’s unconcluded run from the listing runsForSha read, with no request beyond it', async () => {
+    const { api, replay } = await clientOver(null, answer);
+    const build = buildActions(hostThat('exit 9'), api);
+    expect(await build.runsForSha('main', HEAD)).toMatchObject({ ok: true, value: [{ workflow: 'CI', status: 'pending' }] });
+    const before = replay.sent.length;
+    expect(await build.blockingRuns('main', HEAD)).toEqual({ ok: true, value: [OLD_RUN] });
+    expect(replay.sent.length).toBe(before);
+  });
+
+  it('asked alone, it reads the listing once and asks no run’s jobs', async () => {
+    const { api, replay } = await clientOver(null, answer);
+    const build = buildActions(hostThat('exit 9'), api);
+    expect(await build.blockingRuns('main', HEAD)).toEqual({ ok: true, value: [OLD_RUN] });
+    expect(replay.sent.filter((s) => s.path.includes('/actions/runs?'))).toHaveLength(1);
+    expect(replay.sent.filter((s) => s.path.includes('/jobs'))).toEqual([]);
+  });
+
+  it('a refused listing answers unaskable', async () => {
+    const { api } = await clientOver(null, () => ({ status: 403, body: { message: SECONDARY }, headers: { 'Retry-After': '30' } }));
+    const build = buildActions(hostThat('exit 9'), api);
+    expect(await build.blockingRuns('main', HEAD)).toMatchObject({ ok: false, why: 'unaskable' });
+  });
+
+  it('the shell route runs plot-host.sh runs-active and reads its rows', async () => {
+    const build = buildActions(hostThat(`[ "$*" = "runs-active main ${HEAD}" ] || exit 1; printf '%s' '${JSON.stringify([OLD_RUN])}'`));
+    expect(await build.blockingRuns('main', HEAD)).toEqual({ ok: true, value: [OLD_RUN] });
+  });
+});
