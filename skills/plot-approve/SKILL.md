@@ -306,6 +306,13 @@ Do not work around a refusal.
 
 A slice is one branch line, so the count and the first slice follow the branch lines in file order. `Shape gates: off` and an Approved plan read no letter.
 
+**Under `Shape gates: disagree` or `all`, a plan whose author letter and juror letter differ needs a person.** It takes the person arm on any review channel but `ballot`, and with no `--who` the script refuses `review-human` with the cause in its detail: `plan '<slug>' reads author V, juror O on <sha> — a person approves it. Name the reviewer with --who.` A missing letter reads `no author letter` or `no juror letter`. Ask the person, then run again with `--who <handle>`; a handle the `People` key does not declare refuses `reviewer-undeclared`.
+
+**Under `Shape gates: all`, a plan whose author letter, juror letter or any slice letter is O needs a person too**, also where the letters agree. The cause reads `plan '<slug>' reads author O, juror O on <sha> — a person approves it, and the plan names a domain expert and domain examples. Name the reviewer with --who.`, and each O slice adds `slice <branch> O`. After the person is named, and before any PR reading or write, the script refuses the first of:
+
+- `shape-o-expert-unnamed` — `## Status` names no domain expert. Add `- **Domain expert:** <name>` to `## Status`.
+- `shape-o-examples-absent` — `## Design` holds no domain examples. Add a `### Domain examples` section to `## Design` with a scenario or an example table.
+
 **It is idempotent, and re-running it is the repair.** Step 2 merges the
 PR — the one irreversible write — so an interruption after it can leave
 the PR merged while the plan still reads `State: Draft`. Every step
