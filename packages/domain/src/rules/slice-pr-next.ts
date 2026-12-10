@@ -15,7 +15,8 @@ import type { DeskDeadAnswer } from './desk-dead.js';
 import { fleetScope, type FleetOwner } from './fleet-scope.js';
 import { trustedReview } from './pr-index.js';
 import { reviewStartAllowed, type ReviewStart } from './review-run.js';
-import { settledPast, type UnsettledReading } from './settled-past.js';
+import type { UnsettledReading } from './settled-past.js';
+import { type StackPaths, stackVerdict } from './stack-verdict.js';
 import type { SprintScope } from './sprint-scope.js';
 import type { TicketReading } from './ticket.js';
 import type { HeadRoute } from './head-route.js';
@@ -114,6 +115,12 @@ export interface SlicePrNextReadings {
   readonly unsettled?: UnsettledReading;
   /** The paths a commit may change and still not unsettle the reading; absent reads as empty. */
   readonly pathSet?: readonly string[];
+  /**
+   * This PR's paths (`Refs.headChanges`) and the merge-tree of the default
+   * branch's head with its head (`Refs.conflictPaths`), read only where the
+   * line holds one counted commit. Absent reads both as `'unread'`.
+   */
+  readonly stack?: { readonly prPaths: StackPaths; readonly mergeTree: StackPaths };
   readonly scope: SprintScope;
   readonly reviewRun: ReviewRunReading | null;
   readonly reviewStarts: Pick<ReviewStart, 'head' | 'count' | 'lastAt'> | null;
@@ -226,6 +233,8 @@ export type HoldReason =
   | 'default-branch-stale'
   | 'default-branch-unread'
   | 'merge-in-flight'
+  | 'stack-full'
+  | 'paths-overlap'
   | 'release-waiting'
   | 'person-hold'
   | 'pr-hold-unreadable'
@@ -617,8 +626,12 @@ export const reviewArm = (readings: ArmReadings): SlicePrStep => {
  * row's branch, likewise on every base; `default-branch-unread` for no reading; `default-branch-stale` for
  * a reading whose `askedAt` is older than `Checks wait` or does not parse, red
  * or green; `default-branch-red`; `default-branch-unsettled` for a settled
- * state that is not green; `merge-in-flight` for a settled commit that is not
- * the head and is not covered by {@link settledPast}, or a merged row newer than the reading; `release-waiting`
+ * state that is not green; `merge-in-flight` for a merged row newer than the
+ * reading, or for a settled commit that is not the head where the line past it
+ * or `readings.stack` is unread or a repair record admits the row;
+ * `stack-full` or `paths-overlap` where {@link stackVerdict} answers so, which
+ * admits a green settled commit trailing the head by Plot's own commits or by
+ * one counted commit with disjoint paths and a clean merge-tree; `release-waiting`
  * while {@link releaseWaiting} holds for a release PR other than this row and no repair record admits
  * this row; `conflicting`;
  * `merger-app-missing`, `merger-app-invalid` or `merger-app-unread` from
@@ -681,17 +694,15 @@ export const mergeArm = (readings: SlicePrNextReadings): SlicePrStep => {
   if (settled === undefined || (!repairAdmitted && settled.state !== 'green')) return hold('default-branch-unsettled');
   const mergedAt = newestMerged === null ? Number.NaN : Date.parse(newestMerged.mergedAt);
   const askedAt = Date.parse(defaultBranch.askedAt);
-  // A repair merge keeps the strict requirement; a green settled commit may trail the head by Plot's own commits.
-  const covered =
-    settled.sha === defaultBranch.headSha ||
-    (!repairAdmitted &&
-      settled.state === 'green' &&
-      settledPast(settled, readings.unsettled ?? 'unread', readings.pathSet ?? []) &&
-      readings.unsettled !== undefined &&
-      readings.unsettled !== 'unread' &&
-      readings.unsettled.headSha === defaultBranch.headSha);
-  if (!covered || (newestMerged !== null && !(mergedAt <= askedAt))) {
-    return hold('merge-in-flight');
+  if (newestMerged !== null && !(mergedAt <= askedAt)) return hold('merge-in-flight');
+  if (settled.sha !== defaultBranch.headSha) {
+    // A repair merge keeps the strict requirement; a green settled commit may trail the head by a bounded stack.
+    const line = readings.unsettled ?? 'unread';
+    if (repairAdmitted || settled.state !== 'green' || line === 'unread' || line.headSha !== defaultBranch.headSha) {
+      return hold('merge-in-flight');
+    }
+    const stack = stackVerdict(line, readings.stack?.prPaths ?? 'unread', readings.stack?.mergeTree ?? 'unread', readings.pathSet ?? []);
+    if (stack.verdict !== 'settled' && stack.verdict !== 'admit') return hold(stack.verdict);
   }
   if (!repairAdmitted && readings.release !== undefined) {
     const held = releaseWaiting(readings.release, readings.defaultBranchName, now, config.checksWaitMs);

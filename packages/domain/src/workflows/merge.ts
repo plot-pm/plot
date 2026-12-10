@@ -32,7 +32,8 @@ import {
 import { humanCommentOpen } from '../rules/human-comment-open.js';
 import { mergeChecksVerdict } from '../rules/merge-checks.js';
 import { sameCommit } from '../rules/same-commit.js';
-import { settledPast, type UnsettledReading } from '../rules/settled-past.js';
+import type { UnsettledReading } from '../rules/settled-past.js';
+import { type StackPaths, stackDetail, stackLineVerdict, stackVerdict } from '../rules/stack-verdict.js';
 import { readUnsettled } from './unsettled-line.js';
 import { isSyncPr, mayBeSyncPr, syncPathVerdict, type UnreadSyncGate } from '../rules/state-sync.js';
 import type { StateWriteTarget } from '../rules/write-target.js';
@@ -58,6 +59,8 @@ export type MergeRefusal =
   | 'base-branch-red'
   | 'default-branch-stale'
   | 'default-branch-unsettled'
+  | 'stack-full'
+  | 'paths-overlap'
   | 'default-branch-unread'
   | 'state-home-unread'
   | 'review-not-passed'
@@ -108,6 +111,12 @@ export interface MergeReadings {
   readonly unsettled?: UnsettledReading;
   /** The paths a commit may change and still not unsettle the reading; absent reads as empty. */
   readonly pathSet?: readonly string[];
+  /**
+   * The PR's paths and the merge-tree of the tip with its head, read only
+   * where the line holds one counted commit. Absent reads both as `'unread'`,
+   * which refuses as `default-branch-unsettled`.
+   */
+  readonly stack?: { readonly prPaths: StackPaths; readonly mergeTree: StackPaths };
   /**
    * The repository's default branch name, read through `Refs.defaultBranch`;
    * `'unaskable'` where the read failed. Absent reads as `'unaskable'`. The
@@ -457,14 +466,16 @@ export const merge = (readings: MergeReadings, input: MergeInput): Outcome<Merge
         }
         const bounded = unknownHeadBound(readings.caller, defaultBranch, tip, input.now, input.checksWaitMs);
         const line = readings.unsettled ?? 'unread';
-        const covered =
-          defaultBranch.settled.sha === tip ||
-          (admitted === undefined &&
-            defaultBranch.settled.state === 'green' &&
-            line !== 'unread' &&
-            line.headSha === tip &&
-            settledPast(defaultBranch.settled, line, readings.pathSet ?? []));
-        if (!bounded && (tip !== defaultBranch.headSha || !covered)) {
+        // A repair merge keeps the strict requirement; a green settled commit may trail the tip by a bounded stack.
+        const stack = defaultBranch.settled.sha === tip
+          ? ({ verdict: 'settled' } as const)
+          : admitted === undefined && defaultBranch.settled.state === 'green' && line !== 'unread' && line.headSha === tip
+            ? stackVerdict(line, readings.stack?.prPaths ?? 'unread', readings.stack?.mergeTree ?? 'unread', readings.pathSet ?? [])
+            : ({ verdict: 'merge-in-flight', unread: 'line' } as const);
+        if (!bounded && tip === defaultBranch.headSha && (stack.verdict === 'stack-full' || stack.verdict === 'paths-overlap')) {
+          return no(stack.verdict, `${stackDetail(stack)}; nothing was merged.`);
+        }
+        if (!bounded && (tip !== defaultBranch.headSha || (stack.verdict !== 'settled' && stack.verdict !== 'admit'))) {
           return no('default-branch-unsettled', `${defaultBranch.branch}'s tip is now ${short(tip)}, but the reading names head ${short(defaultBranch.headSha)} and settled ${short(defaultBranch.settled.sha)}. A merge needs a reading of the settled tip.`);
         }
       }
@@ -633,6 +644,26 @@ export const readReleaseHold = async (
   return rows.ok ? { rows: rows.value, record, auto: automatic } : undefined;
 };
 
+/**
+ * Reads a PR's paths and the merge-tree of the tip with its head, for {@link stackVerdict}.
+ *
+ * @param refs - the refs port; both calls are local git and ask no host.
+ * @param tip - the default branch's tip.
+ * @param head - the PR's head commit.
+ * @returns each reading, `'unread'` where its call failed.
+ */
+export const readStack = async (
+  refs: Pick<Refs, 'headChanges' | 'conflictPaths'>,
+  tip: string,
+  head: string,
+): Promise<{ prPaths: StackPaths; mergeTree: StackPaths }> => {
+  const [changes, conflicts] = await Promise.all([refs.headChanges(head), refs.conflictPaths(tip, head)]);
+  return {
+    prPaths: changes.ok ? changes.value.map((change) => change.path) : 'unread',
+    mergeTree: conflicts.ok ? conflicts.value : 'unread',
+  };
+};
+
 /** What `plot-ask.mjs merge` (and fleetd) print or hold, as one JSON line. */
 export type MergeResult =
   | {
@@ -723,17 +754,26 @@ export const mergeAt = async (
   }
   const settledSha = settledReading?.settled?.state === 'green' ? settledReading.settled.sha : undefined;
   const plotPaths = ports.plotPaths;
-  let line: { readonly unsettled: UnsettledReading; readonly pathSet: readonly string[] } | undefined;
-  let covered = false;
+  let line: { readonly unsettled: UnsettledReading; readonly pathSet: readonly string[]; readonly stack?: { readonly prPaths: StackPaths; readonly mergeTree: StackPaths } } | undefined;
+  let stacked: ReturnType<typeof stackVerdict> | undefined;
   if (holds && settledSha !== undefined && tipSha !== 'unaskable' && tipSha !== settledSha && plotPaths !== undefined) {
     const unsettled = await readUnsettled(ports.refs, settledSha, tipSha);
     line = { unsettled, pathSet: plotPaths };
-    covered = unsettled !== 'unread' && unsettled.headSha === tipSha && settledPast({ sha: settledSha }, unsettled, plotPaths);
+    if (unsettled !== 'unread' && unsettled.headSha === tipSha) {
+      // The PR's paths and the merge-tree cost 2 local git calls, made only where one counted commit lies below.
+      const stack = stackLineVerdict(unsettled, plotPaths).verdict === 'needs-pr' ? await readStack(ports.refs, tipSha, sha) : undefined;
+      if (stack !== undefined) line = { ...line, stack };
+      stacked = stackVerdict(unsettled, stack?.prPaths ?? 'unread', stack?.mergeTree ?? 'unread', plotPaths);
+    }
   }
+  const covered = stacked?.verdict === 'settled' || stacked?.verdict === 'admit';
   if (holds && settledReading !== null && tipSha !== 'unaskable' && ports.caller !== 'unattended' && settledReading.settled?.state !== 'red') {
     const age = defaultBranchAgeMs(settledReading, ports.now());
     if (age !== null && age <= ports.checksWaitMs && tipSha !== settledReading.settled?.sha && !covered
       && !unknownHeadBound(ports.caller, settledReading, tipSha, ports.now(), ports.checksWaitMs)) {
+      if (tipSha === settledReading.headSha && (stacked?.verdict === 'stack-full' || stacked?.verdict === 'paths-overlap')) {
+        return { merged: false, reason: stacked.verdict, detail: `${stackDetail(stacked)}. No review was asked; nothing was merged.` };
+      }
       return {
         merged: false,
         reason: 'default-branch-unsettled',

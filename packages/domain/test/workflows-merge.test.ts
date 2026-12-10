@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { merge, mergeAt, type MergeReadings, type MergePorts } from '../src/workflows/index.js';
+import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/workflows/index.js';
+import { readUnsettled } from '../src/workflows/unsettled-line.js';
+import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 import type { Pr } from '../src/entities/pr.js';
 import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { PrReviewReading } from '../src/ports/host.js';
@@ -379,6 +381,16 @@ describe('merge — the controller for a PR merge', () => {
       expect(refusalOf(past(['docs/plans/p.md']))).toBe('decided');
     });
 
+    it('decides the merge of a disjoint PR onto one code commit, and refuses stack-full and paths-overlap', () => {
+      const code = ['packages/a.ts'];
+      const clean = { stack: { prPaths: ['packages/z.ts'], mergeTree: [] } };
+      expect(refusalOf(past(code, clean))).toBe('decided');
+      expect(refusalOf(past(code, { stack: { prPaths: ['packages/a.ts'], mergeTree: [] } }))).toBe('paths-overlap');
+      const two = { headSha: NEWER, commits: [{ sha: NEWER, files: code }, { sha: 'e'.repeat(40), files: ['packages/b.ts'] }] };
+      expect(refusalOf(past(code, { ...clean, unsettled: two }))).toBe('stack-full');
+      expect(refusalOf(past(code, { stack: { prPaths: 'unread', mergeTree: [] } }))).toBe('default-branch-unsettled');
+    });
+
     it('refuses default-branch-unsettled for one code commit, an unread diff and an absent line', () => {
       expect(refusalOf(past(['docs/plans/p.md', 'packages/a.ts']))).toBe('default-branch-unsettled');
       expect(refusalOf(past('unknown'))).toBe('default-branch-unsettled');
@@ -406,6 +418,8 @@ describe('merge — the controller for a PR merge', () => {
       const strict = merge(readings({ ...onBranch, defaultBranch: red(SETTLED_SHA), defaultBranchTip: SETTLED_SHA, repair }), { pr: 42, sha: HEAD, ...CLOCK });
       expect(strict.outcome === 'refused' ? strict.reason : strict.outcome).toBe('decided');
       expect(refusalOf(past(['docs/plans/p.md'], { ...onBranch, defaultBranch: red(NEWER), repair }))).toBe('default-branch-unsettled');
+      const stack = { prPaths: ['packages/z.ts'], mergeTree: [] };
+      expect(refusalOf(past(['packages/a.ts'], { ...onBranch, defaultBranch: red(NEWER), repair, stack }))).toBe('default-branch-unsettled');
     });
   });
 
@@ -664,7 +678,12 @@ describe('mergeAt — the workflow wired to its ports', () => {
     const TIP2 = 'd'.repeat(40);
     const fresh = () => new Date(NOW - 60_000).toISOString();
     const commit = (sha: string) => ({ sha, tree: '', parents: [], subject: '' });
-    type Over = { line?: 'fail' | readonly string[]; files?: Record<string, readonly string[] | 'fail'> };
+    type Over = {
+      line?: 'fail' | readonly string[];
+      files?: Record<string, readonly string[] | 'fail'>;
+      prPaths?: readonly string[] | 'fail';
+      mergeTree?: readonly string[] | 'fail';
+    };
     const wired = (over: Over) => {
       const reading = { ...settled('green', fresh()), headSha: TIP2, head: 'pending' as const };
       const { p, calls } = ports(prFixture(), 'answered', { ok: true, value: reading });
@@ -677,12 +696,23 @@ describe('mergeAt — the workflow wired to its ports', () => {
         const f = over.files?.[sha] ?? ['docs/plans/p.md'];
         return f === 'fail' ? { ok: false, why: 'failed' } : { ok: true, value: f };
       };
+      const gitAsked: string[] = [];
+      refs.headChanges = async (sha: string) => {
+        gitAsked.push(`headChanges ${sha}`);
+        const paths = over.prPaths ?? ['packages/board/src/z.ts'];
+        return paths === 'fail' ? { ok: false, why: 'failed' } : { ok: true, value: paths.map((path) => ({ path, status: 'modified', hunks: [] })) };
+      };
+      refs.conflictPaths = async (base: string, branch: string) => {
+        gitAsked.push(`conflictPaths ${base} ${branch}`);
+        const paths = over.mergeTree ?? [];
+        return paths === 'fail' ? { ok: false, why: 'failed' } : { ok: true, value: paths };
+      };
       p.plotPaths = ['docs/plans/', '.plot/briefs/', 'skills/plot/scripts/board/board-server.mjs'];
       const asked: string[] = [];
       const host = p.host as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
       const real = host.prReview!;
       host.prReview = async (...a) => { asked.push('prReview'); return real(...a); };
-      return { p, calls, asked };
+      return { p, calls, asked, gitAsked };
     };
 
     it('merges onto a tip whose only unsettled commits are a bundle commit and a bookkeeping commit', async () => {
@@ -701,23 +731,82 @@ describe('mergeAt — the workflow wired to its ports', () => {
       expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: true });
     });
 
-    it('refuses default-branch-unsettled past a line of six with one code commit', async () => {
-      const { p, asked } = wired({ line: sixLine, files: { [sixLine[5]!]: ['docs/plans/p.md', 'packages/a.ts'] } });
-      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
+    it('refuses stack-full past a line of six with one code commit, with no prReview call', async () => {
+      const { p, asked, gitAsked } = wired({ line: sixLine, files: { [sixLine[5]!]: ['docs/plans/p.md', 'packages/a.ts'] } });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'stack-full' });
+      expect(asked).toEqual([]);
+      expect(gitAsked).toEqual([]);
+    });
+
+    it('merges a disjoint PR onto one code commit, reading its paths and the merge-tree once each', async () => {
+      const { p, gitAsked } = wired({ files: { [TIP2]: ['docs/plans/p.md', 'packages/a.ts'] } });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: true });
+      expect(gitAsked).toEqual([`headChanges ${HEAD2}`, `conflictPaths ${TIP2} ${HEAD2}`]);
+    });
+
+    it('refuses stack-full for two code commits, with no prReview call and no PR read', async () => {
+      const B = 'e'.repeat(40);
+      const { p, asked, gitAsked } = wired({ line: [TIP2, B], files: { [TIP2]: ['packages/a.ts'], [B]: ['packages/b.ts'] } });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'stack-full' });
+      expect(asked).toEqual([]);
+      expect(gitAsked).toEqual([]);
+    });
+
+    it('refuses paths-overlap naming the shared path and the commit, with no prReview call', async () => {
+      const { p, asked } = wired({ files: { [TIP2]: ['packages/a.ts'] }, prPaths: ['packages/a.ts', 'packages/z.ts'] });
+      const out = await mergeAt(p, 7, HEAD2);
+      expect(out).toMatchObject({ merged: false, reason: 'paths-overlap' });
+      expect(!out.merged && out.detail).toContain('packages/a.ts');
+      expect(!out.merged && out.detail).toContain(TIP2.slice(0, 7));
       expect(asked).toEqual([]);
     });
 
-    it('refuses default-branch-unsettled with no prReview call for a code commit', async () => {
-      const { p, asked } = wired({ files: { [TIP2]: ['docs/plans/p.md', 'packages/a.ts'] } });
-      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
-      expect(asked).toEqual([]);
+    it('refuses paths-overlap for a merge-tree that is not clean', async () => {
+      const { p } = wired({ files: { [TIP2]: ['packages/a.ts'] }, mergeTree: ['packages/y.ts'] });
+      expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'paths-overlap' });
     });
 
-    it('refuses on a failed line read, a failed diff read and a rename source outside the set', async () => {
+    it('refuses default-branch-unsettled where the PR paths or the merge-tree are unread', async () => {
+      for (const over of [{ prPaths: 'fail' as const }, { mergeTree: 'fail' as const }]) {
+        const { p, asked } = wired({ files: { [TIP2]: ['packages/a.ts'] }, ...over });
+        expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
+        expect(asked).toEqual([]);
+      }
+    });
+
+    // [question-plot-ask]: fleetd's arm and `plot-ask.mjs merge` answer one stack with one reason.
+    it('answers as fleetd’s merge arm does for an admitted, a full and an overlapping stack', async () => {
+      const B = 'e'.repeat(40);
+      const cases: { over: Over; arm: string; at: string }[] = [
+        { over: { files: { [TIP2]: ['packages/a.ts'] } }, arm: 'merge', at: 'merged' },
+        { over: { line: [TIP2, B], files: { [TIP2]: ['packages/a.ts'], [B]: ['packages/b.ts'] } }, arm: 'stack-full', at: 'stack-full' },
+        { over: { files: { [TIP2]: ['packages/a.ts'] }, prPaths: ['packages/a.ts'] }, arm: 'paths-overlap', at: 'paths-overlap' },
+      ];
+      for (const { over, arm, at } of cases) {
+        const { p } = wired(over);
+        const reading = (await p.defaultBranch.read()) as { ok: true; value: DefaultBranchReading };
+        const settledSha = reading.value.settled!.sha;
+        const unsettled = await readUnsettled(p.refs, settledSha, TIP2);
+        const stack = await readStack(p.refs, TIP2, HEAD2);
+        const row = {
+          number: 7, head: 'feature/x', base: 'main', state: 'OPEN', draft: false, checks: 'green', review: '', url: '',
+          headSha: HEAD2, checksSha: HEAD2, ciChecks: 'green', plotReview: 'success', plotReviewSha: HEAD2,
+          plotReviewJudged: 'success', plotReviewCheckedSha: HEAD2,
+        };
+        const step = mergeArm({
+          row, newestMerged: null, defaultBranch: reading.value, defaultBranchName: 'main', unsettled, stack,
+          pathSet: p.plotPaths, backend: 'bitbucket', config: { checksWaitMs: WAIT_MS2 }, now: NOW,
+        } as unknown as SlicePrNextReadings);
+        const out = await mergeAt(p, 7, HEAD2);
+        expect(step.step === 'merge' ? 'merge' : step.step === 'hold' ? step.reason : step.step).toBe(arm);
+        expect(out.merged ? 'merged' : out.reason).toBe(at);
+      }
+    });
+
+    it('refuses on a failed line read and a failed diff read', async () => {
       for (const over of [
         { line: 'fail' as const },
         { files: { [TIP2]: 'fail' as const } },
-        { files: { [TIP2]: ['docs/plans/p.md', 'packages/x/y.ts'] } },
       ]) {
         const { p, asked } = wired(over);
         expect(await mergeAt(p, 7, HEAD2)).toMatchObject({ merged: false, reason: 'default-branch-unsettled' });
