@@ -16,7 +16,8 @@ export const TICKET_PLAN_RECORD_VERSION = 1;
  * command`, then adds `pid` and `pidStartedAt` once the run has a process. A
  * settled run carries `ended` (the run ended) or `start` (the run never
  * started, or its record never got a pid). `retry` is a person's request to
- * start the ticket's plan run again.
+ * start the ticket's plan run again. `interrogatedAt`, `interrogatePid` and
+ * `interrogatePidStartedAt` record fleetd's decision panel on the written plan.
  */
 export const TicketPlanRecordSchema = z
   .object({
@@ -39,6 +40,12 @@ export const TicketPlanRecordSchema = z
     // recorded once by fleetd's ticket-plan pass; ticketPlanRun re-reads it.
     ended: z.enum(['plan-written', 'no-plan']).optional(),
     retry: z.object({ by: z.string().min(1), at: z.string().min(1) }).strict().optional(),
+    /** ISO-8601, written before fleetd starts the plan's decision panel; while set, no second panel starts. */
+    interrogatedAt: z.string().min(1).optional(),
+    /** The decision panel's process, added once the panel run has one. */
+    interrogatePid: z.number().int().positive().optional(),
+    /** Epoch milliseconds the decision panel's process started, as the process table reports it. */
+    interrogatePidStartedAt: z.number().optional(),
   })
   .strict();
 export type TicketPlanRecord = z.infer<typeof TicketPlanRecordSchema>;
