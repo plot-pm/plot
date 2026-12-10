@@ -422,6 +422,12 @@ describe('/api/fleet names the ref it read', () => {
       restarted?.cleanup();
     });
 
+    it('ran the live scan without an error', () => {
+      // A stub scan that throws leaves `fetchedAt` at its seeded value too, so
+      // the age assertion below passes on its own; this one tells them apart.
+      assert.equal(fleet.error, null);
+    });
+
     it('still dates the age from the seeded fetch, not from the one that just ran', () => {
       // A wrong implementation resets `fetchedAt` to "now" on every scan
       // regardless of `fetch_failed`, which would report an age near 0 here.

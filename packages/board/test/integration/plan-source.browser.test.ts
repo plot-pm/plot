@@ -345,6 +345,13 @@ describe('the board names the source of its plans', () => {
       await page.getByRole('heading', { name: 'Plot' }).waitFor({ timeout: 10_000 });
       await expect.poll(() => sourceLine(page).textContent(), { timeout: 10_000 })
         .toEqual(expect.stringContaining('5s ago'));
+      // Let the page's own clock tick past the server age before the cut-off,
+      // so a frozen line that falls back to the server's 5 s is told apart from
+      // one that holds the last counted value.
+      const ageOf = (text: string | null): number => Number(/· (\d+)s ago/.exec(text ?? '')?.[1] ?? -1);
+      await expect.poll(async () => ageOf(await sourceLine(page).textContent()), { timeout: 10_000 })
+        .toBeGreaterThanOrEqual(7);
+      const tickedAge = ageOf(await sourceLine(page).textContent());
 
       reachable = false;
       // A backgrounded-and-returned tab re-checks immediately, the same lever
@@ -361,8 +368,9 @@ describe('the board names the source of its plans', () => {
 
       await expect.poll(() => sourceLine(page).textContent(), { timeout: 10_000 })
         .toEqual(expect.stringContaining('(frozen)'));
-      const text = await sourceLine(page).textContent();
-      expect(text).toContain('5s ago');
+      const frozenAge = ageOf(await sourceLine(page).textContent());
+      expect(frozenAge).toBeGreaterThanOrEqual(5);
+      expect(frozenAge).toBeGreaterThanOrEqual(tickedAge);
     } finally {
       await page.close();
     }

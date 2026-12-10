@@ -2448,6 +2448,10 @@ const recordIssueAbsence = (
  * those three words onto its own three, and reads no exit code to do it. A
  * failed lookup KEEPS the last good list, the same rule `refreshPrs` follows —
  * a row vanishing on a fetch error looks like someone planned the issue.
+ *
+ * The list it keeps is that of the same connector only: rows of another
+ * connector are cleared on a failed lookup. Rows installed from a matching
+ * issue index count as rows of the index's connector.
  */
 export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry): Promise<void> {
   // Cleared on every call and set again only by `offlineIssueRowsInto`, below —
@@ -2480,7 +2484,9 @@ export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry):
   const tracker = trackerForIssues(declared.ok ? declared.value : '', gitHost, context);
   const spent = await tracker.spender();
   const connector = spent.ok ? spent.value.connector : gitHost;
-  // Rows of another connector are not this read's to keep.
+  // Rows of another connector are not this read's to keep. `kept` is null
+  // where no read of this connector has answered in this process and no index
+  // of it is installed.
   const kept = entry.issueConnector === connector ? entry.issueSets : null;
   entry.issueConnector = connector;
   entry.issueAccount = spent.ok ? spent.value.account : null;
@@ -2515,8 +2521,10 @@ export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry):
     // A failed poll clears the age and the rows together where the fallback
     // lands on neither memory nor the index — otherwise stale rows from an
     // earlier poll would sit under no age, or under an age from a source
-    // that no longer matches. `'memory'` means `entry.issues` already holds
-    // the right rows and is left alone; `'index'` just set both.
+    // that no longer matches. `'memory'` means `entry.issues` holds rows of
+    // this connector and is left alone; `'index'` just set both; `'none'`
+    // also covers an unreadable plan read with `kept` null, where
+    // `entry.issues` holds rows of an earlier connector.
     if (from === 'none') {
       entry.issues = [];
       entry.issueAt = null;
@@ -2666,6 +2674,13 @@ const issueStoreFor = (repoRoot: string): IssueIndexStore => {
  * — this function has nothing to move and reports `'memory'` so the caller
  * leaves `entry.issues` alone rather than clearing a value that is correct.
  *
+ * Where the index would answer but the plans cannot be read, the result
+ * depends on `kept`. `kept` not null means `entry.issues` holds rows of this
+ * connector, from a read or an installed index of it: the result is
+ * `'memory'`, and those rows stay under the failure line with no file age.
+ * `kept` null means `entry.issues` holds rows of an earlier connector or none:
+ * the result is `'none'`, and the caller clears them.
+ *
  * @param opts - the board's repo root and scripts directory.
  * @param entry - the cache entry a failed `refreshIssues` call is updating.
  * @param kept - the in-memory issue sets carried into this read, or `null`
@@ -2674,8 +2689,8 @@ const issueStoreFor = (repoRoot: string): IssueIndexStore => {
  *   or `'git-host'`), compared against the index file's `source`.
  * @returns `'index'` where `entry.issues` and `entry.issueAt` were just set
  *   from the file; `'memory'` where they were already correct and untouched;
- *   `'none'` where the caller should clear both, because neither this read
- *   nor an earlier one has any rows to show.
+ *   `'none'` where the caller should clear both, because no read or installed
+ *   index of this connector has rows to show.
  */
 const offlineIssueRowsInto = async (
   opts: BuildBoardOptions,
@@ -2689,7 +2704,10 @@ const offlineIssueRowsInto = async (
   if (decision.from !== 'index') return decision.from;
   const plans = await ticketPlansOf(opts, entry);
   entry.ticketPlans = plans;
-  if (plans === null) return 'memory'; // `issueAnswer` already reads `failed`; `entry.issues` is left as it was.
+  // With no plans to filter by, the index's rows cannot be shown. `entry.issues`
+  // stays only where it holds rows of this connector (`kept` not null); rows of
+  // an earlier connector, or of no read at all, are the caller's to clear.
+  if (plans === null) return kept === null ? 'none' : 'memory';
   entry.issues = inboxOf(decision.rows, new Set(plans.keys()), Date.now());
   const parsed = decision.at === null ? NaN : Date.parse(decision.at);
   entry.issueAt = Number.isNaN(parsed) ? null : parsed;
@@ -2777,7 +2795,7 @@ const readHeldIssues = async (opts: BuildBoardOptions, entry: CacheEntry): Promi
 };
 
 /** What {@link installIssueIndex} reads beside the index file. */
-interface IssueIndexReadings {
+export interface IssueIndexReadings {
   /** The source this board reads issues from, or null where the index's own `source` is taken. */
   readonly expected: 'tracker' | 'git-host' | null;
   /** How the index's tickets name their assignees, or `null`. */
@@ -2815,7 +2833,7 @@ interface IssueIndexReadings {
  * @param index - the index file, or null where it is missing or unreadable.
  * @param readings - the expected source, the ticket source, and the plan and waiting reads.
  */
-const installIssueIndex = async (
+export const installIssueIndex = async (
   entry: CacheEntry,
   index: IssueIndex | null,
   readings: IssueIndexReadings,
@@ -2830,6 +2848,10 @@ const installIssueIndex = async (
   }
   const matches = readings.expected === null || index.source === readings.expected;
   entry.issueSets = matches ? setsOf(index) : null;
+  // Rows installed from a matching index are rows of the index's connector, so
+  // a later failed live read keeps them. An index that names no connector
+  // records none.
+  if (matches && index.connector) entry.issueConnector = index.connector;
   if (!matches) {
     entry.issues = [];
     entry.issueAnswer = 'failed';
@@ -8964,9 +8986,10 @@ export async function buildFleet(
   const repo = path.basename(opts.repoRoot);
   const now = Date.now();
   const readRefAge = serverPlanRefAgeSeconds(entry.fetchedAt, now);
-  // `ageSeconds` keeps its old 0-while-cold shape for pages that still read it
-  // (`shrinkNote`'s window); `readRefAge` carries the honest null instead —
-  // see its own field below.
+  // `ageSeconds` is `readRefAge` with null read as 0, so both date the last
+  // successful fetch, not the last scan; `readRefAge` carries the honest null.
+  // `shrinkNote` takes `ageSeconds` as its window, so after a failed fetch its
+  // "disappeared in the last Ns" counts from the last successful fetch.
   const ageSeconds = readRefAge ?? 0;
   // THE FIVE READS, ASKED TOGETHER and hoisted above the literal. The two
   // plan-status reads go through `planStatusBySlug`, which reads the plan estate

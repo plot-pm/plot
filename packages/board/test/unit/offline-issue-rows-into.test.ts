@@ -5,7 +5,7 @@ import path from 'node:path';
 import { issueIndexFile } from '@plot-pm/domain/adapters';
 import { ISSUE_INDEX_VERSION, type IssueIndex } from '@plot-pm/domain';
 import { rmTree } from '../helpers.mjs';
-import { freshCacheEntry, refreshIssues } from '../../src/server/fleet.js';
+import { freshCacheEntry, installIssueIndex, refreshIssues } from '../../src/server/fleet.js';
 
 // #2384 and #2372: `offlineIssueRowsInto` must not set `entry.issueAt` on a
 // path that leaves `entry.issues` untouched, and a failed poll that lands on
@@ -136,5 +136,69 @@ describe('a failed poll clears the age and the rows together (#2372)', () => {
     expect(entry.issues).toEqual([]);
     expect(entry.issueAt).toBeNull();
     vi.unstubAllEnvs();
+  });
+});
+
+describe('a failed plan read on the index path keeps only rows of this connector (#2611)', () => {
+  /** Points the issue index at a fresh directory under `dir` and writes `index` there. */
+  const writeIndex = async (dir: string, index: IssueIndex): Promise<void> => {
+    const home = path.join(dir, 'issue-index');
+    fs.mkdirSync(home, { recursive: true });
+    vi.stubEnv('PLOT_ISSUE_INDEX_HOME', home);
+    await issueIndexFile({ home }).write(index);
+  };
+  const someRow = { number: '99', title: 'an earlier connector', url: 'u99', createdAt: '2026-10-01T00:00:00Z' };
+
+  it('clears the rows of an earlier connector', async () => {
+    const dir = fixture({ openCode: 1, withPlans: false });
+    await writeIndex(dir, indexOf(3));
+    const entry = freshCacheEntry();
+    entry.issueConnector = 'jira';
+    entry.issues = [someRow] as typeof entry.issues;
+
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
+
+    expect(entry.issueAnswer).toBe('failed');
+    expect(entry.issues).toEqual([]);
+    expect(entry.issueAt).toBeNull();
+  });
+
+  it('keeps the rows of the same connector', async () => {
+    const entry = freshCacheEntry();
+    const first = fixture({ openCode: 1 });
+    await writeIndex(first, indexOf(2));
+    await refreshIssues({ repoRoot: first, scriptsDir: first }, entry);
+    expect(entry.issues).toHaveLength(2);
+    vi.unstubAllEnvs();
+
+    const second = fixture({ openCode: 1, withPlans: false });
+    await writeIndex(second, indexOf(2));
+    await refreshIssues({ repoRoot: second, scriptsDir: second }, entry);
+
+    expect(entry.issueAnswer).toBe('failed');
+    expect(entry.issues).toHaveLength(2);
+    expect(entry.issueAt).toBeNull();
+  });
+
+  it('counts rows installed from an index as rows of its connector', async () => {
+    const entry = freshCacheEntry();
+    entry.backend = 'github';
+    await installIssueIndex(entry, indexOf(2), {
+      expected: 'git-host',
+      ticketSource: null,
+      plans: async () => new Map(),
+      plansError: 'unused',
+      waiting: async () => null as never,
+    });
+    expect(entry.issueConnector).toBe('github');
+    expect(entry.issues).toHaveLength(2);
+
+    const dir = fixture({ openCode: 1, withPlans: false });
+    await writeIndex(dir, indexOf(2));
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
+
+    expect(entry.issueAnswer).toBe('failed');
+    expect(entry.issueConnector).toBe('github');
+    expect(entry.issues).toHaveLength(2);
   });
 });
