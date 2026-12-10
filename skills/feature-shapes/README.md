@@ -18,7 +18,7 @@ Reusable / Publishable — project-agnostic. CC0, like the rest of Plot.
 
 | File | Holds |
 |---|---|
-| `SKILL.md` | The shapes, A versus O, slicing by shape, the six anti-pattern checks (one heading each), behaviour slicing, Model Guidance |
+| `SKILL.md` | The shapes, A versus O, slicing by shape, the six anti-pattern checks (one heading each), the shape gates in the Plot factory, behaviour slicing, Model Guidance |
 | `registration-example.md` | The worked example: five slice defects, two scenario defects, the three-slice corrected slicing |
 
 ## Relation to Other Skills

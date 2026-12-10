@@ -56,12 +56,31 @@ test('the caller makes the blind copy and runs duplicate-builds on it', () => {
   assert.match(text, /no shared name/);
 });
 
-test('the commitment names Position and Shape: V|A|H|I|O, and the five checks', () => {
+test('the commitment names Position and Shape: V|A|H|I|O, and the seven checks', () => {
   const text = shapePanel();
   assert.match(text, /Position: proceed \| amend \| reject/);
   assert.match(text, /Shape: V\|A\|H\|I\|O/);
-  for (const check of ['Feature Overlap', 'Kept behaviour', 'Behaviour-slicing symmetry', 'Scattered Slices', 'Feature Gap', 'Obfuscated Slices']) {
+  for (const check of ['Feature Overlap', 'Kept behaviour', 'Behaviour-slicing symmetry', 'Scattered Slices', 'Feature Gap', 'Obfuscated Slices', 'Groundwork first', 'Tracer first']) {
     assert.ok(text.includes(check), `the shape panel does not name ${check}`);
+  }
+  assert.match(text, /the seven checks below, and only those/);
+  assert.doesNotMatch(text, /five checks/);
+});
+
+test('the slicing checks read the juror letter, cite Slicing by Shape and reject', () => {
+  const text = shapePanel();
+  const six = text.split('\n').find((l) => l.startsWith('6. ')) ?? '';
+  const seven = text.split('\n').find((l) => l.startsWith('7. ')) ?? '';
+  assert.match(six, /Groundwork first/);
+  assert.match(six, /`Shape: V`/);
+  assert.match(six, /groundwork slice/);
+  assert.match(seven, /Tracer first/);
+  assert.match(seven, /`Shape: A`/);
+  assert.match(seven, /tracer/);
+  for (const line of [six, seven]) {
+    assert.match(line, /`Position: reject`/);
+    assert.match(line, /Slicing by Shape/);
+    assert.doesNotMatch(line, /author/);
   }
 });
 
@@ -117,8 +136,13 @@ test('a refused shape panel is recorded and the round continues', () => {
   assert.match(text, /round continues/);
 });
 
-test('nothing acts on the two letters', () => {
-  assert.match(shapePanel(), /Nothing acts on the two letters/);
+test('the shape panel names the gates that read the two letters', () => {
+  const text = shapePanel();
+  assert.doesNotMatch(skill(), /Nothing acts on the two letters/);
+  assert.match(text, /`shape-h`/);
+  assert.match(text, /`disagree`/);
+  assert.match(text, /person/);
+  assert.match(text, /author V, juror O on <sha>/);
 });
 
 test('the one-rubric sentence names the shape lens as its exception', () => {

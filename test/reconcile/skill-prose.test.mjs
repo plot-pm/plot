@@ -58,3 +58,53 @@ test('plot-implement step 2 branches on the exit code and reads unaskable as no 
   assert.match(unaskable, /Exit 2/);
   assert.match(unaskable, /never read it as `clean`/);
 });
+
+// The shape gates described where an author meets them. Each refusal word a
+// skill names must be a word `ApproveRefusal` holds, so a grep finds both.
+const approveRefusals = (() => {
+  const src = read('packages/domain/src/workflows/approve.ts');
+  const m = src.match(/export type ApproveRefusal =([\s\S]*?);/);
+  return new Set([...(m?.[1] ?? '').matchAll(/'([a-z-]+)'/g)].map((x) => x[1]));
+})();
+
+const challenge = read('skills/challenge-the-plan/SKILL.md');
+const shapes = read('skills/feature-shapes/SKILL.md');
+const approve = read('skills/plot-approve/SKILL.md');
+
+test('challenge-the-plan names shape-h, shape-o-examples-absent and the PLOT-UNASKED stop for a disagreement', () => {
+  assert.match(challenge, /`shape-h`/);
+  assert.match(challenge, /`shape-o-examples-absent`/);
+  assert.match(
+    challenge,
+    /`PLOT-UNASKED: The author's letter and the juror's letter disagree — which letter does the plan carry\? — stopped — [^`]+`/,
+  );
+});
+
+test('feature-shapes names the levels on, disagree and all and the two readings that move them', () => {
+  const factory = shapes.slice(shapes.indexOf('## Shape Gates in the Plot Factory'));
+  assert.notEqual(shapes.indexOf('## Shape Gates in the Plot Factory'), -1);
+  assert.match(factory, /without Plot/);
+  for (const level of ['`on`', '`disagree`', '`all`']) assert.ok(factory.includes(level), `factory half does not name ${level}`);
+  assert.match(factory, /kappa 0\.70 or more over at least 50 plans/);
+  assert.match(factory, /at least 64 plans/);
+  assert.match(factory, /jwloka/);
+});
+
+test('plot-approve names the person arm, shape-o-expert-unnamed and shape-o-examples-absent', () => {
+  assert.match(approve, /`shape-o-expert-unnamed`/);
+  assert.match(approve, /`shape-o-examples-absent`/);
+  assert.match(approve, /author V, juror O on <sha>/);
+  assert.match(approve, /`review-human`/);
+});
+
+test('each shape refusal word the three skills name is a word ApproveRefusal holds', () => {
+  assert.ok(approveRefusals.has('shape-h'), 'ApproveRefusal could not be read');
+  // Words that start with `shape-` and name a command, a lens or a file, not a refusal.
+  const notRefusals = new Set(['shape-tally', 'shape-and-slices', 'shape-drift', 'shape-round']);
+  for (const [name, text] of [['challenge-the-plan', challenge], ['feature-shapes', shapes], ['plot-approve', approve]]) {
+    for (const [, word] of text.matchAll(/`(shape-[a-z]+(?:-[a-z]+)*)`/g)) {
+      if (notRefusals.has(word)) continue;
+      assert.ok(approveRefusals.has(word), `${name} names \`${word}\`, which ApproveRefusal does not hold`);
+    }
+  }
+});

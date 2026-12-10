@@ -138,15 +138,19 @@ Position: proceed | amend | reject
 Shape: V|A|H|I|O
 ```
 
-- **Rubric:** the five checks below, and only those.
+- **Rubric:** the seven checks below, and only those.
 
 1. **Feature Overlap** — read the `### Kept behaviour` list against the code the slices touch. Does a slice change behaviour that already exists? A `Not derived:` line under `### Kept behaviour` is an open Overlap question: check the code yourself.
 2. **Behaviour-slicing symmetry** — for each scenario, does the plan name its failure? For each input, does it name its output?
 3. **Scattered Slices** — does a scenario or an aspect map to no slice?
 4. **Feature Gap** — does a scenario name only new elements and no element of the increment before it?
 5. **Obfuscated Slices** — read the `duplicate-builds` output the caller hands over, and the slices' own names for near-identical builds.
+6. **Groundwork first** — where your own commitment reads `Shape: V`, does the first slice under `## Slices` carry the shared seam, so the later slices stay independent of each other? A V plan that opens with any other slice gets `Position: reject`. The rule is [Slicing by Shape](../feature-shapes/SKILL.md#slicing-by-shape), rule 2: a groundwork slice first for V.
+7. **Tracer first** — where your own commitment reads `Shape: A`, is the first slice under `## Slices` a tracer, a thin slice through every layer that proves the technology? An A plan that opens with any other slice gets `Position: reject`. The rule is [Slicing by Shape](../feature-shapes/SKILL.md#slicing-by-shape), rule 2: a technology tracer first for A.
 
 Overlap between plans stays with the Contradiction lens, and Feature Fragment stays with the Deliverable lens.
+
+Checks 6 and 7 read the letter the juror commits, because the blind copy carries no author letter. Whether a first slice is groundwork or a tracer is a judgement, so the checks stay in this rubric and no script reads them. A `reject` refuses the approval at [`/plot-approve` step 2c](../plot-approve/SKILL.md#2c-the-panel-verdict-gate).
 
 **Brief the juror to look, not to agree.** A juror told "find overlap" finds some whether or not it exists.
 
@@ -165,7 +169,16 @@ Overlap between plans stays with the Contradiction lens, and Feature Fragment st
 
 **The `shape-` call records no round in `Rounds:`.** `/plot-panel` step 6 tells a Draft caller to record a round, and that instruction does not apply to this call. The challenge round counts once, in [Phase 5b](#phase-5b-record-the-round).
 
-**Nothing acts on the two letters.** The author's letter and the juror's letter are records. `../plot/scripts/board/plot-plan-checks.mjs shape-tally` prints them side by side, and no gate, refusal or finding reads them here. A plan that gets no Draft review gets no juror letter.
+**The approval reads the two letters.** `../plot/scripts/board/plot-plan-checks.mjs shape-tally` prints the author's letter and the juror's letter side by side, and [`/plot-approve`](../plot-approve/SKILL.md) acts on them under the `Shape gates` config key. A plan that gets no Draft review gets no juror letter. The key has three levels besides `off`, and each level adds to the one before:
+
+- `on` — the approval refuses `shape-h` where the author's letter or the juror's letter is H, and the slice-letter refusals `shape-i-slices`, `shape-slice-letter-on-i`, `shape-slice-letter-invalid` and `shape-slice-exception-not-first`. It also refuses `shape-juror-ambiguous` for a round with two juror files and `shape-juror-unreadable` for a juror file with no letter.
+- `disagree` — where the author's letter and the juror's letter differ, the approval needs a person: it refuses `review-human` with the cause `plan '<slug>' reads author V, juror O on <sha> — a person approves it`, and approves only with `--who` naming a declared handle.
+- `all` — a plan whose author letter, juror letter or slice letter is O needs a person too, also where the letters agree. After the person is named, the approval refuses `shape-o-expert-unnamed` where `## Status` names no domain expert, and `shape-o-examples-absent` where `## Design` holds no `### Domain examples` section.
+
+[Feature Shapes](../feature-shapes/SKILL.md#shape-gates-in-the-plot-factory) names who moves the key.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** run the round as above. Where the plan carries an author letter and the juror commits a letter, and the two differ, stop after the round: write the juror file and the moderation, and change nothing else. The disagreement is a person's call, and the skill picks no letter. A run with no author letter or no juror letter has no disagreement and does not stop here.
+> `PLOT-UNASKED: The author's letter and the juror's letter disagree — which letter does the plan carry? — stopped — juror file and moderation written; plan, letters and Open Points unchanged`
 
 ### Phase 3: Question Generation (4 per round)
 
@@ -775,7 +788,8 @@ The pass reads every source with `git show <commit>:<path>`, never from the work
 |-------|-----------|-------|
 | Interview rounds (Phases 3–5) | Frontier | Generating questions and weaving answers into the plan is judgment |
 | Panel (Phase 3P) | Frontier | Fan-out and reconciliation are owned by `/plot-panel` |
-| The shape panel | Frontier | The juror checks a plan against code |
+| The shape panel | Frontier | The juror checks a plan against code, and judges whether a first slice is groundwork or a tracer |
+| The shape panel, unattended stop | Small | Compare the author's letter with the juror's letter; stop on a difference |
 | Consistency pass, action 1: list the claims | Frontier | Deciding which sentences take something from outside the plan is judgment |
 | Consistency pass, action 2: judge a contradiction | Frontier | Whether a source line contradicts a plan line, and how badly, is judgment |
 | Consistency pass, action 2: read the source | Small | `git show <commit>:<path>` and quote the line |
