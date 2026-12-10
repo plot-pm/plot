@@ -1,0 +1,1 @@
+../2026-12-10-a-plan-card-names-its-declared-author.md
