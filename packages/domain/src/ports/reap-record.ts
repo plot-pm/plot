@@ -54,6 +54,8 @@ export interface ReapRecord {
    *
    * @param snapshot - what the dry run just decided.
    * @returns `answered(undefined)` on success, `failed()` on a write error.
+   *   A failed write leaves the previous record in place; the caller reads
+   *   the result through `recordOutcome` and never discards it.
    */
   write: (snapshot: ReapRecordSnapshot) => Promise<PortResult<undefined>>;
 
