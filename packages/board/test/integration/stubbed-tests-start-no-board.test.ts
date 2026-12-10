@@ -589,7 +589,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // Blocks delivery at 375 px with no content past its card. It serves its state through the catalogue and starts no board.
 // 108 → 109 on 2026-12-10: `board-load-follow-up.browser.test.ts`, for a board load that arrives during a held board request and runs
 // once after it, and a tab return that makes one board request. It routes its state at the network boundary and starts no board.
-const EXPECTED_FILES = 109;
+// 109 → 110 on 2026-12-10: `main-run-blocked.browser.test.ts`, for the run main waits behind as a row under You › Unblock at 375 px
+// with its age, its Open run link and no content past its card. It serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 110;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1015,7 +1017,8 @@ const EXPECTED_FILES = 109;
 // 788 → 789 on 2026-12-09: the one `it(` added to `release-delivery-visual.browser.test.ts`, inside a loop over 1280 px and 375 px: a 20-slice plan of the catalogue scene `a-plan-with-twenty-slices` keeps every element inside its Slices cell, its caption's left edge on the bar's, and the page without horizontal scroll. Added, not moved.
 // 789 → 790 on 2026-12-09: one `it(` added to `approve.browser.test.ts`: at 375 px a Draft plan whose author letter V and juror letter O disagree under `Shape gates: disagree` shows Approve disabled with both letters and `/plot-approve <slug> --who <handle>`, and the reason stays inside its card. Added, not moved.
 // 790 → 792 on 2026-12-10: the two `it(` in the new `board-load-follow-up.browser.test.ts` (108 → 109 files): the Archived toggle during a held board request makes one follow-up carrying `archived=1` with one board request in flight, and a hidden tab that shows again makes one board request. Added, not moved.
-const EXPECTED_TESTS = 792;
+// 792 → 793 on 2026-12-10: the one `it(` in the new `main-run-blocked.browser.test.ts` (109 → 110 files): at 375 px the run main waits behind sits under You › Unblock with its age `1h`, its Open run link to the run's address, no page scroll and no content past its card. Added, not moved.
+const EXPECTED_TESTS = 793;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

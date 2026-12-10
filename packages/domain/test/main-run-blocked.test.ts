@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BlockingRun } from '../src/entities/build.js';
+import {
+  decodeMainRunBlocking,
+  encodeMainRunBlocking,
+  MAIN_RUN_BLOCKING_VERSION,
+  type MainRunBlocking,
+} from '../src/entities/main-run-blocking.js';
 import { mainRunBlocked, mainRunBlockedLine, mainRunBlockedRow } from '../src/rules/main-run-blocked.js';
+import { activeRunsOf, type GhRun } from '../src/rules/runs-for-sha.js';
 
 const WAIT = 3_600_000;
 const NOW = Date.parse('2026-12-10T11:23:00Z');
@@ -65,5 +72,48 @@ describe('mainRunBlockedRow', () => {
       age: '1h',
       open: { label: 'Open run', url: 'https://ci/48626337709' },
     });
+  });
+});
+
+describe('mainRunBlockedRow without a parseable age', () => {
+  it('shows `?` for the age and no count where the run is the only candidate', () => {
+    const reading = mainRunBlocked([run({ startedAt: '' })], HEAD, NOW, WAIT);
+    expect(reading !== 'none' && mainRunBlockedRow(reading)).toMatchObject({ where: 'for 31bb0ab · tip ab7149c waits', age: '?' });
+    expect(reading !== 'none' && mainRunBlockedLine(reading)).toContain('has run 0 min');
+  });
+});
+
+describe('the main-run-blocking file', () => {
+  const reading: MainRunBlocking = {
+    v: MAIN_RUN_BLOCKING_VERSION,
+    branch: 'main',
+    headSha: HEAD,
+    runs: [run({})],
+    askedAt: '2026-12-10T11:23:00Z',
+  };
+
+  it('reads back what it writes', () => {
+    expect(decodeMainRunBlocking(encodeMainRunBlocking(reading))).toEqual(reading);
+  });
+
+  it('reads empty, unparseable, other-version and other-shape text as null', () => {
+    for (const text of ['', '  \n', '{', JSON.stringify({ ...reading, v: 2 }), JSON.stringify({ ...reading, extra: 1 })]) {
+      expect(decodeMainRunBlocking(text)).toBeNull();
+    }
+  });
+});
+
+describe('activeRunsOf', () => {
+  it('keeps the unconcluded runs of other commits and reads a missing id and workflow as empty', () => {
+    const runs: GhRun[] = [
+      { headSha: HEAD, conclusion: null, status: 'in_progress', startedAt: 't0', url: 'u0', databaseId: 1, workflowName: 'CI' },
+      { headSha: 'b1', conclusion: 'success', status: 'completed', startedAt: 't1', url: 'u1', databaseId: 2, workflowName: 'CI' },
+      { headSha: 'b2', conclusion: null, status: 'queued', startedAt: 't2', url: 'u2' },
+      { headSha: 'b3', conclusion: null, status: 'in_progress', startedAt: 't3', url: 'u3', databaseId: 4, workflowName: null },
+    ];
+    expect(activeRunsOf(runs, HEAD)).toEqual([
+      { id: '', sha: 'b2', workflow: '', status: 'queued', startedAt: 't2', url: 'u2' },
+      { id: '4', sha: 'b3', workflow: '', status: 'in_progress', startedAt: 't3', url: 'u3' },
+    ]);
   });
 });
