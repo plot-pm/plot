@@ -1,3 +1,4 @@
+import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -3958,6 +3959,8 @@ export const run = async (
               return answer.ok ? answer.value : 'github';
             },
             spend,
+            // fleetd's carried listing file: read at a cold start, written after each adopted host read.
+            listingFile: scanListingFile({ cwd: repoRoot }),
             // THE AGENTMONITOR'S FINDINGS, from the walk's own readings; one
             // host `pr-state` per agent end.
             findings: agentFindingsOver({ repoRoot, scriptDir: scriptsDir }, warn),
