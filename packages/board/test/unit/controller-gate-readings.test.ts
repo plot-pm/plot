@@ -498,3 +498,54 @@ describe('prHoldReadingAt reads the record from the common git dir', () => {
     expect(other.ok && other.value.kind).toBe('absent');
   });
 });
+
+describe('#2773: a quoted substitution and an unreadable glob word', () => {
+  const QUOTED = 'grep x "$(plot-dispatch.sh s)"';
+  const UNREADABLE = ['grep x "a[$(plot-dispatch.sh s)"', "'a[$(plot-dispatch.sh'"] as const;
+
+  it('refuses the quoted substitution as dispatch, naming the bundle', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-state-'));
+    try {
+      mkdirSync(join(dir, '.plot', 'state'), { recursive: true });
+      const { r } = readings({ root: { ok: true, value: dir }, linked: false });
+      const answer = await ask(r, QUOTED);
+      expect(answer.code).toBe(EXIT.refuse);
+      expect(answer.warned).toContain('plot-dispatch-command.mjs');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(UNREADABLE)('refuses %s as unreadable-word naming the word, not as could-not-answer', async (command) => {
+    const { r, reads } = readings(MAIN);
+    const answer = await ask(r, command);
+    expect(answer.code).toBe(EXIT.refuse);
+    expect(answer.warned).toContain('unreadable-word');
+    expect(answer.warned).toContain('a[$(plot-dispatch.sh');
+    expect(answer.warned).not.toContain('could not answer');
+    expect(reads.where).toBe(0);
+  });
+
+  it.each(UNREADABLE)('regression: %s is refused in a desk, with git broken and unattended, as before the change', async (command) => {
+    for (const where of [MAIN, { ...MAIN, linked: true }, new Error('git is broken')] as const) {
+      expect((await ask(readings(where).r, command)).code).toBe(EXIT.refuse);
+    }
+    vi.stubEnv('PLOT_UNATTENDED', '1');
+    expect((await ask(readings({ ...MAIN, linked: true }, { desk: true }).r, command)).code).toBe(EXIT.refuse);
+  });
+
+  it('a dispatch receipt does not clear an unreadable word', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-receipt-'));
+    try {
+      const receiptDir = join(dir, '.plot', 'state', 'action-receipts');
+      mkdirSync(receiptDir, { recursive: true });
+      writeFileSync(join(receiptDir, 'dispatch'), 'spent\n');
+      const { r } = readings({ root: { ok: true, value: dir }, linked: false });
+      const answer = await ask(r, UNREADABLE[0]);
+      expect(answer.code).toBe(EXIT.refuse);
+      expect(answer.warned).toContain('No receipt bypasses');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
