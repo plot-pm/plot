@@ -1,0 +1,1 @@
+../2026-12-10-the-default-label-refusal-names-its-own-stop.md
