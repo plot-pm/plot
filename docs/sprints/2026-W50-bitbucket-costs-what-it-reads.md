@@ -23,7 +23,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan it commits to, and only a plan slug is read as one. -->
 
 ### Should Have
-- [ ] [reap-refuses-what-it-cannot-read] The reap refuses what it cannot read (#2886) <!-- pr: #4104, branch: bug/reap-refuses-what-it-cannot-read -->
+- [x] [reap-refuses-what-it-cannot-read] The reap refuses what it cannot read (#2886) <!-- pr: #4104, branch: bug/reap-refuses-what-it-cannot-read -->
 - [ ] [the-default-label-refusal-names-its-own-stop] The default-label refusal names its own stop (#2644) <!-- pr: #4105, branch: bug/the-default-label-refusal-names-its-own-stop -->
 - [ ] [unread-branch-token-strips-trailing-markup] The unread-branch detector reads a branch token cleanly (#2859) <!-- pr: #4109, branch: bug/unread-branch-token-strips-trailing-markup -->
 
