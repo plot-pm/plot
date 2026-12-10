@@ -2,24 +2,28 @@ import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlink
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation } from '@plot-pm/domain/rules/ci-suite';
+import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation, unreadableWord } from '@plot-pm/domain/rules/ci-suite';
 import {
   carriesSpikeFlag,
   controllerGateArm,
   controllerRefusal,
   finalControllerRefusal,
   mayRunController,
+  mergeTargets,
+  prHoldMergeRefusal,
+  prHoldUnreadRefusal,
   unpinnedMergeRefusal,
   unpinnedMerges,
   withoutMessageSinks,
   withoutQuotedHeredocs,
   type ControllerGateReadings,
 } from '@plot-pm/domain/rules/controller-gate';
-import { briefPushRefusal, gatesBriefPush, pushesBriefBranch } from '@plot-pm/domain/rules/brief-push';
+import { briefPushDirs, briefPushFinding, briefPushFindingRefusal, gatesBriefPush } from '@plot-pm/domain/rules/brief-push';
 import {
   commitDirs,
   gatesMainCheckout,
   gatesStrandingReset,
+  gitCallsAny,
   gitWriteDirs,
   mainCheckoutWriteRefusal,
   makesCommit,
@@ -33,6 +37,9 @@ import { gateInsideTree, gateInsideTreeRefusal, roleDeniesCommand, roleDeniesPat
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { licensedSpike, type LicensedSpike } from '@plot-pm/domain/rules/spike';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
+import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
+import type { PortResult } from '@plot-pm/domain';
+import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 
 /**
  * The `node` entry point `plot-gates.sh` launches: one PreToolUse hook that
@@ -925,9 +932,18 @@ export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
 
 const mainCheckoutGate = mainCheckoutGateOf({ where: gitWhere });
 
+/** The repository's default branch, `''` where git does not answer. */
+const gitDefaultBranch = async (cwd: string): Promise<string> => {
+  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
+  const { shellContext } = await import('@plot-pm/domain/adapters');
+  const read = await refsGit(shellContext(cwd)).defaultBranch();
+  return read.ok ? read.value : '';
+};
+
 /** What the brief-push gate reads from the world, so a test can replace it. */
 export interface BriefPushReadings {
   readonly currentBranch: (cwd: string, scriptDir: string) => Promise<string>;
+  readonly defaultBranch: (cwd: string) => Promise<string>;
 }
 
 /** The branch `cwd` is on, `''` where git does not answer or HEAD is detached. */
@@ -938,26 +954,39 @@ const gitCurrentBranch = async (cwd: string, scriptDir: string): Promise<string>
 };
 
 /**
- * `brief-push`: refuses a `git push` that writes the branch a `--brief-only`
- * implement run briefs (`PLOT_BRIEF_ONLY=1`, `PLOT_BRIEF_BRANCH`). A remote
- * branch is a claim, so the push holds the slice with no agent behind it.
+ * `brief-push`: refuses a `git push` a `--brief-only` implement run
+ * (`PLOT_BRIEF_ONLY=1`) must not make. A remote branch is a claim, so such a
+ * push holds the slice with no agent behind it.
  *
- * Outside a brief-only run, or with no brief branch named, it allows and reads
- * nothing. `ask` reads the current branch only where the push names no branch.
+ * With `PLOT_BRIEF_BRANCH` set, it refuses a push that writes that branch.
+ * With it unset, it reads the default branch and refuses a push that writes
+ * any other branch, and refuses every push where the default branch does not
+ * read. `ask` reads the checked-out branch of each directory a push call runs
+ * in (by `cd`, `pushd` or `-C`) where that call names no refspec or names
+ * `HEAD`, and refuses such a call whose directory the text does not give.
+ * Outside a brief-only run it allows and reads nothing. A thrown read allows
+ * where a brief branch is named.
  */
 export const briefPushGateOf = (readings: BriefPushReadings): Gate => ({
   name: 'brief-push',
-  wants: (command) => gatesBriefPush(process.env) && !!process.env.PLOT_BRIEF_BRANCH && /\bpush\b/.test(command),
+  wants: (command) => gatesBriefPush(process.env) && /\bpush\b/.test(command),
   ask: async (command) => {
-    const branch = process.env.PLOT_BRIEF_BRANCH ?? '';
+    const briefBranch = process.env.PLOT_BRIEF_BRANCH ?? '';
+    const calls = gitCallsAny(command, (sub) => sub === 'push');
+    if (calls.length === 0) return null;
+    const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const current = await readings.currentBranch(process.cwd(), scriptDir);
-    return pushesBriefBranch(command, branch, current) ? briefPushRefusal(branch) : null;
+    const defaultBranch = briefBranch === '' ? await readings.defaultBranch(cwd).catch(() => '') : '';
+    const dirs = briefPushDirs(calls);
+    const branches = await Promise.all(dirs.map((dir) => readings.currentBranch(dir === null ? cwd : resolve(cwd, dir), scriptDir)));
+    const byDir = new Map(dirs.map((dir, i) => [dir, branches[i]]));
+    const finding = briefPushFinding(calls, briefBranch, defaultBranch, (dir) => byDir.get(dir) ?? '');
+    return finding === null ? null : briefPushFindingRefusal(finding);
   },
   onError: 'allow',
 });
 
-const briefPushGate = briefPushGateOf({ currentBranch: gitCurrentBranch });
+const briefPushGate = briefPushGateOf({ currentBranch: gitCurrentBranch, defaultBranch: gitDefaultBranch });
 
 /** The backend `plot-host.sh` resolves, or `''` where it does not answer. */
 const hostBackend = async (cwd: string, scriptDir: string): Promise<string> => {
@@ -989,7 +1018,47 @@ export interface ControllerReadings {
   readonly desk: (cwd: string) => boolean;
   readonly where: (cwd: string, scriptDir: string) => Promise<Where>;
   readonly backend: (cwd: string, scriptDir: string) => Promise<string>;
+  /** Reads the PR hold record of `pr` from the state home that `cwd`'s repository shares with every worktree. */
+  readonly prHold: (cwd: string, pr: number) => Promise<PortResult<PrHoldReading>>;
 }
+
+/**
+ * Reads one PR's hold record from the state home under the common git
+ * directory, so a linked worktree reads the main checkout's record.
+ *
+ * @param cwd - the working directory of the call.
+ * @param pr - the PR's number.
+ * @returns the store's reading; a failed result where the state home or the file does not read.
+ */
+export const prHoldReadingAt = async (cwd: string, pr: number): Promise<PortResult<PrHoldReading>> => {
+  const { stateHomeAtSync } = await import('@plot-pm/domain/adapters/main-checkout');
+  const { prHoldPersonFile } = await import('@plot-pm/domain/adapters/pr-hold-person/pr-hold-person-file');
+  const answer = stateHomeAtSync(cwd);
+  return 'home' in answer ? prHoldPersonFile(answer.home).read(pr) : { ok: false, why: 'failed' };
+};
+
+/**
+ * The refusals for each merge in `command` whose PR a person's hold holds, or
+ * whose hold does not read. A merge with no PR number gives nothing to read.
+ */
+const prHoldRefusals = async (readings: ControllerReadings, command: string, cwd: string, scriptDir: string): Promise<string[]> => {
+  const prs = [...new Set(mergeTargets(command).flatMap(({ pr }) => (pr === null ? [] : [pr])))];
+  const refusals: string[] = [];
+  for (const pr of prs) {
+    const read = await readings.prHold(cwd, pr);
+    if (!read.ok) {
+      refusals.push(prHoldUnreadRefusal(pr));
+      continue;
+    }
+    const hold = prPersonHold(pr, read.value);
+    if (hold.holds) refusals.push(prHoldMergeRefusal(hold, scriptDir));
+  }
+  return refusals;
+};
+
+/** The refusal for a word the gate cannot read (`unreadableWord`): final, with no receipt escape, and naming no action. */
+const unreadableWordRefusal = (word: string): string =>
+  `plot-controller-gate: refused — unreadable-word: ${JSON.stringify(word)} is a glob word the gate cannot read, and it may run a controller-owned script. Name the script without the pattern. No receipt bypasses this refusal.`;
 
 const reviewStatusRefusal = (): string =>
   'plot-controller-gate: refused — plot/review has one writer. Run plot-review.mjs <pr>; it writes the status itself. A hand-written commit-status or gh api statuses call does not count.';
@@ -1004,7 +1073,13 @@ const reviewStatusRefusal = (): string =>
  * -m`/`--message` value, the body of a heredoc the `git commit -F -` command
  * itself opens, and a `plot-state-receipt.sh --unowned-action` reason are
  * message text a process never runs, and a span that holds a substitution
- * stays); two text tests that read no git — the per-word prefilter, and
+ * stays); then, for a named call, a word `unreadableWord` names refuses as
+ * `unreadable-word`, before git is read, from any checkout and with no receipt
+ * escape; then each `gh pr merge <n>` and `plot-host.sh
+ * pr-merge <n>` reads PR `<n>`'s hold record through `readings.prHold`, and
+ * a record that holds, a hold file that does not read, or a failed read
+ * refuses before git is read, from any checkout; then two text tests that
+ * read no git — the per-word prefilter, and
  * for an unattended agent
  * (`PLOT_UNATTENDED=1`) whether the working directory or one above it holds
  * `.plot-worker.pid` or `.plot-verify.pid`; when both answer no, the call is
@@ -1047,13 +1122,25 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     // before it decides — reusing the receipt check below would let that
     // very call defeat the gate guarding it.
     if (named) {
+      const unreadable = unreadableWord(stripped);
+      if (unreadable !== null) return unreadableWordRefusal(unreadable);
       if (controllerInvocation(stripped) === 'release-approve') return finalControllerRefusal('release-approve', scriptDir);
       const httpAction = controllerHttpAction(stripped);
       if (
         httpAction === 'release' || httpAction === 'restart' || httpAction === 'loose-delete'
         || httpAction === 'needs-design' || httpAction === 'supersede' || httpAction === 'story-status'
         || httpAction === 'release-finish' || httpAction === 'release-hold' || httpAction === 'release-hold-lift'
+        || httpAction === 'pr-hold' || httpAction === 'pr-hold-lift' || httpAction === 'route-decide' || httpAction === 'ticket-plan-retry'
+        || httpAction === 'amend' || httpAction === 'edit-hold' || httpAction === 'edit-hold-lift'
       ) return finalControllerRefusal(httpAction, scriptDir);
+    }
+
+    // A merge of a held PR refuses from any checkout: before git is read for
+    // the arm and before the linked-worktree return, so a desk agent with a
+    // pinned merge meets the hold too.
+    if (named) {
+      const held = await prHoldRefusals(readings, stripped, cwd, scriptDir);
+      if (held.length > 0) return held.join('\n').trimEnd();
     }
 
     const unattended = process.env.PLOT_UNATTENDED === '1';
@@ -1105,7 +1192,8 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     const action = controllerInvocation(stripped);
     const refusals = unpinnedMerges(stripped).map((program) => unpinnedMergeRefusal(scriptDir, program));
     if (action === 'loose-delete' || action === 'needs-design' || action === 'supersede' || action === 'story-status' || action === 'release-finish'
-      || action === 'release-hold' || action === 'release-hold-lift') {
+      || action === 'release-hold' || action === 'release-hold-lift' || action === 'pr-hold' || action === 'pr-hold-lift' || action === 'route-decide' || action === 'ticket-plan-retry'
+      || action === 'amend' || action === 'edit-hold' || action === 'edit-hold-lift') {
       refusals.unshift(finalControllerRefusal(action, scriptDir));
     } else if (action !== null) {
       if (!existsSync(join(root.value, '.plot', 'state'))) {
@@ -1121,7 +1209,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
   onError: 'refuse',
 });
 
-const controllerGate = controllerGateOf({ desk: underDesk, where: gitWhere, backend: hostBackend });
+const controllerGate = controllerGateOf({ desk: underDesk, where: gitWhere, backend: hostBackend, prHold: prHoldReadingAt });
 
 /** What the role-deny gate reads from the world, so a test can replace it. */
 export interface RoleDenyReadings {
@@ -1145,14 +1233,6 @@ const nearestTreeRoot = (cwd: string): string => {
     if (parent === dir) return '';
     dir = parent;
   }
-};
-
-/** The repository's default branch, `''` where git does not answer. */
-const gitDefaultBranch = async (cwd: string): Promise<string> => {
-  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
-  const { shellContext } = await import('@plot-pm/domain/adapters');
-  const read = await refsGit(shellContext(cwd)).defaultBranch();
-  return read.ok ? read.value : '';
 };
 
 /**

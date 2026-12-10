@@ -112,15 +112,25 @@
   background: var(--delivery-dot, var(--card-track));
 }
 
-/* The strip: one 18 by 8 px block per slice, in the five-state colour map. */
+/* The strip: a bar as wide as its column. Segments form: one block per slice, at most 18 px and at least 4 px wide.
+   Proportional form: one fill per state, its flex-grow the state's count. */
 .delivery-strip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  gap: 2px;
 }
 .delivery-strip-block {
-  display: inline-block;
-  width: 18px;
+  flex: 1 1 0;
+  min-width: 4px;
+  max-width: 18px;
+  height: 8px;
+  border-radius: 2px;
+}
+.delivery-strip-fill {
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 4px;
   height: 8px;
   border-radius: 2px;
 }
@@ -254,3 +264,14 @@
 }
 .delivery-circle-working { background: var(--hue-blue-dot); border-color: var(--hue-blue-dot); }
 .delivery-circle-blocked { background: var(--hue-red-dot); border-color: var(--hue-red-dot); }
+
+/* The tier label is secondary (`tierLabelOf`): a row narrower than 36rem hides it, and its group heading still names the tier. */
+[data-delivery-row][data-tier-row] {
+  container-type: inline-size;
+  container-name: delivery-row;
+}
+@container delivery-row (max-width: 36rem) {
+  [data-tier-label][data-emphasis="secondary"] {
+    display: none;
+  }
+}

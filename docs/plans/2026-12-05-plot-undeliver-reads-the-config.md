@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2796, #2527
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/an-undelivery-writes-what-it-reports`
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-deliver-scan-test-sees-the-scan-run`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

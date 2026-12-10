@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AmendReadingsContext } from './AmendControls.js';
 import {
   type AgentRow,
   type Fleet,
@@ -52,7 +53,7 @@ const MachineSection = ({ machine }: { machine: MachineHealth }) => (
  * reading of unknown here is the same one the schema declares — a fleet that
  * dispatches nothing.
  */
-function fleetControlsOf(fleet: Fleet): { autoDispatch: boolean; parallelAgents: number; working?: number } {
+function fleetControlsOf(fleet: Fleet): { autoDispatch: boolean; parallelAgents: number; working?: number; autoAdmit?: boolean } {
   return fleet.fleetControls ?? FLEET_CONTROLS_DEFAULT;
 }
 import { DeliveryHeader } from './DeliveryHeader.js';
@@ -64,7 +65,7 @@ import { detailLines } from '../lib/agent-rows/delivery-link-targets.js';
 import { headerOf, itemRowFactsOf, rowFormsOf, switchesOf } from '../lib/agent-rows/delivery-row-facts.js';
 import { StatusPanel, type BoardStatus } from './StatusPanel.js';
 import { ReleasePersonCards } from './ReleasePersonCards.js';
-import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, WorkGridContext, YouLeadContext, type YouLead } from './TupleRow.js';
+import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, TierLabelContext, WorkGridContext, YouLeadContext, type YouLead } from './TupleRow.js';
 import { LINE_TRACKS, LineLinks, LineSlice, LineState, PlanOwner, PhaseChip, PlanName, PlanStrip, PlanTableHead, PLAN_TRACKS, ReleaseHeaderCounts, ReleaseLine } from './ReleasePlanParts.js';
 import { CleanUpMenu } from './CleanUpMenu.js';
 import { UnbookedRelease } from './UnbookedRelease.js';
@@ -124,7 +125,7 @@ import {
   writeMineStrict,
 } from '../lib/agent-rows/mine-filter.js';
 import { readingAgeLabel } from '@plot-pm/domain/rules/stale-reading';
-import { deliveryScope, mineMode, placeDelivery, REASON_DO, rowSprintMembership, youFooter, youRowCells, type VerbTone, ticketsSection, planIndexOf, workItemCells, YOU_GROUP_MARKERS, fleetSwitchRow, type DeliverySection, type YouGroup, type YouMarker } from '@plot-pm/domain';
+import { deliveryScope, mineMode, placeDelivery, planHeadAdds, planHeadLines, REASON_DO, rowSprintMembership, youFooter, youRowCells, type Cell, type VerbTone, ticketsSection, planIndexOf, workItemCells, YOU_GROUP_MARKERS, fleetSwitchRow, type DeliverySection, type YouGroup, type YouMarker } from '@plot-pm/domain';
 import { ActivityEcho, ChangeMarks, type WatchedState, activeRowKeys, changedRows, groupPace, headingPace } from '../lib/agent-rows/activity.js';
 import { ActivitySpinner } from '../lib/agent-rows/marks.js';
 import { FleetAgentMenu, fleetAgentMenuFacts, PlanActions, SliceLineActions } from '../lib/agent-rows/menus.js';
@@ -135,8 +136,7 @@ import {
   anchorOwner,
   groupAnchor,
   placeMapping,
-  planBlockShown,
-  planBlockToggleKey,
+  planBlockFold,
   releasePlanAnchor,
   FLEET_CONTROLS_ANCHOR,
   UNPLACED_ANCHOR,
@@ -159,7 +159,7 @@ import {
 } from '../lib/agent-rows/delivery-view.js';
 import { shrinkNote } from '../lib/agent-rows/actions.js';
 import { footerFact, unplacedDetails } from '../lib/agent-rows/footer-fact.js';
-import { hostAnswer, issueNote, prStatusEntry, scanHostNote } from '../lib/agent-rows/host-notes.js';
+import { hostAnswer, issueNote, prStatusEntry, scanHostNote, trackerReadingOf } from '../lib/agent-rows/host-notes.js';
 import { machineHealth, type MachineDot, type MachineHealth } from '../lib/agent-rows/machine-health.js';
 import { rowKey } from '../lib/agent-rows/row-identity.js';
 // THE ROW ESTATE, in three modules beside this one. `AgentList` is the shell:
@@ -176,11 +176,17 @@ import { SectionSummary } from './SectionSummary.js';
 import { sectionSummariesOf } from '../lib/agent-rows/section-summary.js';
 import { deliveryEmpties, EMPTY_MARK, offersScopeOff } from '../lib/agent-rows/section-empty.js';
 import { youHeaderOf } from '../lib/agent-rows/you-header.js';
-import { HeaderRow, IssueRowView, PlanRow, Row, SliceRow, type AgentListProps } from '../lib/agent-rows/rows.js';
+import type { SliceGroup } from '../lib/agent-rows/slices.js';
+import { HeaderRow, IssueRowView, PlanRow, Row, SliceRow, sliceNoteOf, type AgentListProps } from '../lib/agent-rows/rows.js';
 import { workingAgentRows, draftPlanRows, fleetRowFacts, notWorkingEntries } from '../lib/agent-rows/working-agents.js';
 import { DraftPlanRowView } from '../lib/agent-rows/draft-plan-row.js';
 import { planFileFromFleet, verificationRows } from '../lib/agent-rows/plan-level-row.js';
 import { specRows } from '../lib/agent-rows/spec-row.js';
+import { prHoldFactsOf } from '../lib/agent-rows/pr-hold-facts.js';
+import { prHoldViewOf } from '@plot-pm/domain/rules/pr-hold-person';
+import { PrHoldControl } from './PrHoldControl.js';
+import { RouteDecideControl } from './RouteDecideControl.js';
+import { TicketPlanRetryControl } from './TicketPlanRetryControl.js';
 // RE-EXPORTED, not redefined — the same allowance `splitBranch` above is given.
 // These moved out of this file when the row estate was split into three
 // modules; the unit suite and `App.tsx` import them from here, and a second
@@ -303,11 +309,13 @@ export function soleSliceFor(planName: string, slices: Slice[] | undefined): Sli
  * required to agree by a comment; the verdict made a third, and three copies of
  * a four-term boolean is where drift starts.
  *
- * A FOLD WITH EXCEPTIONS STAYS OPEN — *folding may hide repetition, never
- * exceptions* — so `hasExceptions` wins over the reader's override. The override
- * itself is keyed two ways because the DEFAULT differs: a plan of several slices
- * is folded until opened (`open:`), a plan of one is open until shut (`shut:`),
- * so one Set holds overrides rather than states.
+ * AN EXCEPTION OPENS THE FOLD BY DEFAULT AND DOES NOT LOCK IT. A plan group
+ * with an exception among its rows is open until a person shuts it, and its
+ * caret toggles `shut:`; a folded head still names the exception in its
+ * `exceptionSummary`. Without an exception, a plan of several slices is folded
+ * until opened (`open:`) and a plan of one is open until shut (`shut:`), so one
+ * Set holds overrides rather than states. `planBlockFold` answers the fold and
+ * the key together from the domain's `planHeadFold`.
  *
  * @param planHeads Whether this section draws plan heads at all. Where it does
  *   not, the rows are never folded and this is trivially true.
@@ -505,6 +513,7 @@ export function AgentList({
   passkey = null,
   lastRelease = null,
   releaseHold,
+  prHolds,
 }: AgentListProps) {
   // THE BOARD'S PLAN INDEX — every card and draft plan, keyed by file
   // basename and by slug, built once here and threaded to every row builder
@@ -655,7 +664,7 @@ export function AgentList({
 
 
   // A PLAN HEAD'S FOLD OVERRIDES, keyed `open:<block>` and `shut:<block>` —
-  // see `planBlockShown`. Not persisted: opening one plan's slices is a
+  // see `planBlockFold`. Not persisted: opening one plan's slices is a
   // momentary question, and a board reloaded several times an hour must not
   // restore it.
   const [openPlans, setOpenPlans] = useState<Set<string>>(() => new Set());
@@ -721,6 +730,7 @@ export function AgentList({
   // branch name is never consulted.
   const reader = useMemo(() => readerFrom(server), [server]);
   const ticketHref = useContext(TicketHrefContext);
+  const amendReadings = useContext(AmendReadingsContext);
   // THE EFFECTIVE «MINE» MODE — the single value every filter below reads,
   // never the raw `mineOnly`/`mineStrict` flags. Gated on `comparableLogin`
   // inside `mineMode` itself, so a disabled chip and an emptied board can never
@@ -953,6 +963,7 @@ export function AgentList({
     slicePrsOf: (planFile: string) => cardForPlanFile?.(planFile)?.facts?.progress?.slicePrs,
     plans: countedPlanFactsOf(fleet.plans),
     releaseHold,
+    prHolds,
   };
   const mapping = deliveryMapping(mappingInput);
   const view = placeMapping(mapping, fleet.slices, activeSprints, sprintScope, new Date(Date.now()), planIndex);
@@ -1003,7 +1014,7 @@ export function AgentList({
       unassignedKeys: fleet.waiting.unassignedKeys ?? [],
       assignedToOthersKeys: fleet.waiting.assignedToOthersKeys ?? [],
     },
-    answer: fleet.issueAnswer ?? null,
+    answer: trackerReadingOf(fleet),
     reader,
     source: fleet.waiting?.source ?? null,
     mine: deliveryMineOf(mode),
@@ -1336,7 +1347,7 @@ export function AgentList({
         const unplacedFolded = isFolded('section', 'not-placed', view.notPlaced.length, collapsed);
         const unplacedPace = headingPace(groupPace(view.notPlaced.flatMap((u) => u.rows), active), unplacedFolded);
         const youHead = youHeaderOf({
-          view, placement, reader, ticketAnswer: fleet.issueAnswer ?? null, phaseMap,
+          view, placement, reader, ticketAnswer: trackerReadingOf(fleet), phaseMap,
           stories: stories ?? [], cards: cards ?? [],
           releases: releaseCardView.cards, releaseRows: releaseCardView.rows, passkey, origin: typeof location === 'undefined' ? undefined : location.origin,
         });
@@ -1384,29 +1395,46 @@ export function AgentList({
           return cells === null ? undefined : <StatusPills pills={cells.status} handlers={linkHandlers} />;
         };
         // THE YOU ROW'S LEAD IS A DOMAIN PROPERTY: `youRowCells` decides the verb and what waits; this renders them.
-        const youLead = (item: PlacedItemView): YouLead | null => {
+        // The You cells of an item and the consequence phrase `planHeadLines` compares; `null` outside You.
+        const youCellsOf = (item: PlacedItemView) => {
           const placed = item.placement;
           if (placed === null || placed === undefined || placed.section !== 'you') return null;
           const facts = itemRowFactsOf(mapping, placed.id);
           const planFile = item.rows[0]?.planFile || item.draft?.planFile || '';
           const count = planFile === '' ? undefined : cardForPlanFile?.(planFile)?.sliceSummary?.slices;
+          const counted: typeof facts & { slices?: number } = count === undefined ? facts : { ...facts, slices: count };
           const sprint = rowSprintMembership({ kind: placed.kind, plan: facts.plan ?? '' }, membership, sprintView);
-          const cells = youRowCells(placed, count === undefined ? facts : { ...facts, slices: count }, sprint);
+          const cells = youRowCells(placed, counted, sprint);
           if (cells === null || cells.verb === null) return null;
+          return { placed, cells, phrase: REASON_DO[placed.reason].consequence(counted) };
+        };
+        // The consequence cell with `drop` taken out of its marks and `add` put in front; the cell itself where neither applies.
+        const consequenceWith = (cell: Cell | null, drop: string | null, add: readonly string[]): Cell | null => {
+          if (drop === null && add.length === 0) return cell;
+          const kept = (cell?.parts ?? (cell === null ? [] : [{ value: cell.value, link: null }])).filter((p) => p.value !== drop);
+          const parts = [...add.map((value) => ({ value, link: null })), ...kept];
+          return parts.length === 0 ? null : { value: parts.map((p) => p.value).join(' · '), links: cell?.links ?? [], parts };
+        };
+        // THE YOU ROW'S LEAD IS A DOMAIN PROPERTY: `youRowCells` decides the verb and what waits, and `planHeadLines`
+        // decides which consequence a plan head says once (`drop` on a slice, `add` on the head); this renders them.
+        const youLead = (item: PlacedItemView, drop: string | null = null, add: readonly string[] = []): YouLead | null => {
+          const you = youCellsOf(item);
+          if (you === null || you.cells.verb === null) return null;
+          const consequence = consequenceWith(you.cells.consequence, drop, add);
           return {
-            verb: <YouVerb verb={cells.verb.value} tone={REASON_DO[placed.reason].tone} reason={item.draft === null ? null : DRAFT_VERB_REASON} />,
-            consequence: cells.consequence === null ? <span /> : <RowCell cell={cells.consequence} handlers={linkHandlers} />,
+            verb: <YouVerb verb={you.cells.verb.value} tone={REASON_DO[you.placed.reason].tone} reason={item.draft === null ? null : DRAFT_VERB_REASON} />,
+            consequence: consequence === null ? <span /> : <RowCell cell={consequence} handlers={linkHandlers} />,
           };
         };
-        const withLead = (item: PlacedItemView, node: React.ReactNode, key?: string) => {
-          const lead = youLead(item);
+        const withLead = (item: PlacedItemView, node: React.ReactNode, key?: string, drop: string | null = null, add: readonly string[] = []) => {
+          const lead = youLead(item, drop, add);
           return lead === null ? node : <YouLeadContext.Provider key={key} value={lead}>{node}</YouLeadContext.Provider>;
         };
         const slices = fleet.slices;
         const issues = fleet.issueAnswer === 'answered' ? filteredIssues : [];
         const ticketSplit = splitTicketRows(issues, placement.tickets, placement.unplaced, scopeTicketView.findingKeys);
         const ticketInput = {
-          answer: fleet.issueAnswer ?? null,
+          answer: trackerReadingOf(fleet),
           assigned: ticketSplit.assigned,
           others: ticketSplit.others,
           unassigned: scopeTicketView.noPlan?.unassigned ?? fleet.waiting?.unassigned ?? null,
@@ -1530,6 +1558,39 @@ export function AgentList({
         );
         // The links to the agents acting on the item. A loose item's actions sit in its row's `⋯` menu.
         const itemTail = (item: PlacedItemView) => [
+          ...item.rows.flatMap((r) =>
+            r.nobody?.cause !== 'route-next-sprint' || r.pr === null
+              ? []
+              : [
+                  <li key={`route-decide-${item.anchor}-${r.pr.number}`} role="row" data-delivery-route-decide={r.pr.number} className="min-w-0 px-3 pb-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span role="gridcell" className="block min-w-0">
+                      <RouteDecideControl row={r} />
+                    </span>
+                  </li>,
+                ],
+          ),
+          ...item.rows.flatMap((r) =>
+            r.nobody?.cause !== 'ticket-plan-missing' || r.pr === null
+              ? []
+              : [
+                  <li key={`ticket-plan-retry-${item.anchor}-${r.pr.number}`} role="row" data-delivery-ticket-plan-retry={r.pr.number} className="min-w-0 px-3 pb-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span role="gridcell" className="block min-w-0">
+                      <TicketPlanRetryControl row={r} />
+                    </span>
+                  </li>,
+                ],
+          ),
+          ...item.rows.flatMap((r) => {
+            const facts = prHoldFactsOf(r);
+            if (facts === null || r.pr === null) return [];
+            return [
+              <li key={`pr-hold-${item.anchor}-${r.pr.number}`} role="row" data-delivery-pr-hold={r.pr.number} className="min-w-0 px-3 pb-1 text-xs text-slate-500 dark:text-slate-400">
+                <span role="gridcell" className="block min-w-0">
+                  <PrHoldControl pr={r.pr.number} facts={facts} hold={prHoldViewOf(mapping.prHolds, r.pr.number)} />
+                </span>
+              </li>,
+            ];
+          }),
           linkLine(`links-${item.anchor}`, item.links, '← agents:'),
         ];
         const openOf = (item: PlacedItemView) => item.rows[0]?.pr?.url || item.rows[0]?.branchUrl || '';
@@ -1593,17 +1654,46 @@ export function AgentList({
             : []),
           ...itemTail(item),
         ];
-        const sliceBody = (block: PlanBlockView, s: SliceBlockView) => {
+        // What a slice row receives to speak for itself: its sole branch row, or its grouped count and word.
+        const sliceSpeaks = (block: PlanBlockView, wg: SliceGroup) => {
+          const start = block.mode === 'start';
+          const many = wg.rows.length > 1;
+          return {
+            groupedCount: !start && many ? wg.rows.length : undefined,
+            groupedWord: !start ? wg.verdict ?? undefined : undefined,
+            soleRow: !start && !many ? wg.rows[0] : undefined,
+          };
+        };
+        // THE LINES A PLAN HEAD SAYS ONCE ARE A DOMAIN PROPERTY: `planHeadLines` decides them over the slices of a
+        // You plan block; this hands each slice row what it keeps. `null` where the block has no You head to carry them.
+        const blockLines = (block: PlanBlockView) => {
+          const head = block.head === null ? null : youCellsOf(block.head);
+          if (head === null) return null;
+          const shown = block.slices.filter((s) => s.slice !== null);
+          const said = planHeadLines(shown.map((s) => {
+            const wg = s.slice as SliceGroup;
+            const note = sliceNoteOf({ group: wg, ...sliceSpeaks(block, wg) });
+            return { note: note === '' ? null : note, consequence: youCellsOf(s.item)?.phrase ?? null };
+          }));
+          return {
+            add: planHeadAdds(said.head, head.phrase),
+            kept: new Map(shown.map((s, i) => [s.item.anchor, said.rows[i]])),
+          };
+        };
+        const sliceBody = (block: PlanBlockView, s: SliceBlockView, lines: ReturnType<typeof blockLines> = null) => {
           const wg = s.slice;
           const start = block.mode === 'start';
           const oneSlice = start && soleSliceFor(block.plan, slices) !== null;
           const many = wg !== null && wg.rows.length > 1;
+          const own = lines?.kept.get(s.item.anchor);
+          const drop = own === undefined || own.consequence !== null ? null : youCellsOf(s.item)?.phrase ?? null;
           const sliceOpen = many ? openSlices.has(sliceKeyOf(block.plan, wg.wave)) : null;
           return [
             anchorOf(s.item),
             wg === null ? null : (
               <li key={`slice-${s.item.anchor}`} className="block">
                 {withLead(s.item, <SliceRow
+                  note={own === undefined ? undefined : own.note}
                   group={wg}
                   plan={block.plan}
                   waitingDays={planWaitingDays(block)}
@@ -1616,9 +1706,7 @@ export function AgentList({
                   reslice={reslice}
                   pulse={pulse}
                   onStarting={onStarting}
-                  groupedCount={!start && many ? wg.rows.length : undefined}
-                  groupedWord={!start ? wg.verdict ?? undefined : undefined}
-                  soleRow={!start && !many ? wg.rows[0] : undefined}
+                  {...sliceSpeaks(block, wg)}
                   implement={start ? undefined : implement}
                   continueWith={start ? undefined : continueWith}
                   restartWith={start ? undefined : restartWith}
@@ -1631,7 +1719,7 @@ export function AgentList({
                   planIndex={planIndex}
                   by={byItem(s.item)}
                   pills={pillsItem(s.item)}
-                />)}
+                />, undefined, drop)}
                 {many && sliceOpen && (
                   <ul
                     role="presentation"
@@ -1648,11 +1736,14 @@ export function AgentList({
           ];
         };
         // A PLAN HEAD OVER ITS SLICES — `PlanRow`, then its slice rows nested
-        // beneath. `nestItems` decided which items it holds; `planBlockShown`
-        // decides whether they are on the page.
-        const headLead = (block: PlanBlockView, node: React.ReactNode) => (block.head === null ? node : withLead(block.head, node));
+        // beneath. `nestItems` decided which items it holds; `planBlockFold`
+        // decides whether they are on the page and which override the caret toggles.
+        const headLead = (block: PlanBlockView, node: React.ReactNode, add: readonly string[] = []) => (block.head === null ? node : withLead(block.head, node, undefined, null, add));
         const planBody = (block: PlanBlockView) => {
-          const shown = planBlockShown(block, openPlans);
+          const fold = planBlockFold(block, openPlans);
+          const shown = fold.shown;
+          const toggleKey = fold.toggleKey;
+          const lines = blockLines(block);
           const group = { plan: block.plan, planFile: block.planFile, rows: block.rows };
           return (
             <li
@@ -1670,7 +1761,7 @@ export function AgentList({
                 onOpenPlan={onOpenPlan}
                 ageMinutes={block.mode === 'progress' ? block.ageMinutes : undefined}
                 expanded={shown}
-                onToggle={shown === null ? undefined : () => togglePlan(planBlockToggleKey(block))}
+                onToggle={toggleKey === null ? undefined : () => togglePlan(toggleKey)}
                 active={block.rows.some((r) => active.has(rowKey(r)))}
                 marked={block.rows.some((r) => marked.has(rowKey(r)))}
                 card={cardForPlanFile?.(block.planFile) ?? null}
@@ -1684,7 +1775,7 @@ export function AgentList({
                 soleSlice={soleSliceFor(block.plan, slices)}
                 onStarting={onStarting}
                 planIndex={planIndex}
-              />)}
+              />, lines?.add)}
               {block.head !== null && (
                 <ul role="presentation">{itemTail(block.head)}</ul>
               )}
@@ -1694,14 +1785,25 @@ export function AgentList({
                   data-slice-list={block.plan}
                   className="ml-6 border-l border-slate-200 dark:border-slate-800"
                 >
-                  {block.slices.flatMap((s) => sliceBody(block, s))}
+                  {block.slices.flatMap((s) => sliceBody(block, s, lines))}
                   {block.loose.flatMap((item) => itemBody(item, true))}
                 </ul>
               )}
             </li>
           );
         };
+        // THE TIER LABEL — `tierLabelOf` decided it per item; every row of the block carries its plan's label.
+        const blockTier = (block: BlockView) => (
+          block.kind === 'item' ? block.item.tier
+            : block.kind === 'plan' ? (block.head ?? block.slices[0]?.item ?? block.loose[0])?.tier ?? null
+            : null
+        );
         const blockBody = (block: BlockView) => {
+          const tier = blockTier(block);
+          const body = blockRows(block);
+          return tier === null ? body : [<TierLabelContext.Provider key={`tier-${block.key}`} value={tier}>{body}</TierLabelContext.Provider>];
+        };
+        const blockRows = (block: BlockView) => {
           if (block.kind === 'loose-group') return looseGroupBody(block);
           if (block.kind !== 'plan') return itemBody(block.item);
           if (block.headed) return [planBody(block)];
@@ -1731,7 +1833,7 @@ export function AgentList({
                 <FleetAgentMenu
                   facts={fleetAgentMenuFacts(agent.entry, agent.row, agent.state, {
                     continueWith, restartWith, drop, canOpenPlan: onOpenPlan !== undefined, canReveal: onRevealBranch !== undefined,
-                  })}
+                  }, amendReadings)}
                   agent={agent.entry}
                   onActing={onStarting}
                   onOpenPlan={onOpenPlan}
@@ -1868,6 +1970,7 @@ export function AgentList({
                       <AutoSwitch name="autoReview" value={switches.autoReview} />
                       <AutoSwitch name="autoVerify" value={switches.autoVerify} />
                       <AutoSwitch name="autoDesign" value={switches.autoDesign} />
+                      <AutoSwitch name="autoAdmit" value={fleetControlsOf(fleet).autoAdmit ?? false} />
                       <ParallelAgentsStepper value={fleetControlsOf(fleet).parallelAgents} />
                     </div>
                   )}
@@ -1896,12 +1999,14 @@ export function AgentList({
                               <li key={plan.plan} data-plan-row={plan.plan} {...(anchored ? { id: releasePlanAnchor(plan.plan) } : {})} className={`delivery-row px-3 ${i > 0 ? 'delivery-row-ruled' : ''}`}>
                                 <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 sm:grid ${PLAN_TRACKS}`}>
                                   <PlanName plan={plan} open={open} onToggle={() => toggleReleasePlan(plan.plan)} onOpenPlan={onOpenPlan} />
-                                  <span data-plan-phase><PhaseChip plan={plan} /></span>
+                                  {/* Below `sm` one line, phase to menu, whose text parts truncate; from `sm` its four cells are the grid's. */}
+                                  <span data-plan-row-line className="flex w-full min-w-0 items-center gap-x-3 sm:contents">
+                                  <span data-plan-phase className="shrink-0"><PhaseChip plan={plan} /></span>
                                   <PlanStrip plan={plan} />
                                   <span className="delivery-text-muted min-w-0">
                                     {plan.owner !== '' && <PlanOwner owner={plan.owner} />}
                                   </span>
-                                  <span data-row-cell="do" className="ml-auto sm:ml-0 sm:justify-self-end">
+                                  <span data-row-cell="do" className="ml-auto shrink-0 sm:ml-0 sm:justify-self-end">
                                     <PlanActions
                                       plan={plan.plan}
                                       card={card}
@@ -1913,6 +2018,7 @@ export function AgentList({
                                       onApproving={onStarting}
                                       onStarting={onStarting}
                                     />
+                                  </span>
                                   </span>
                                 </div>
                                 {open && (
@@ -1990,7 +2096,7 @@ export function AgentList({
                             {YOU_GROUP_MARKERS[group.key as YouGroup].words}
                           </span>
                         )}
-                        {group.label}
+                        {group.heading}
                         <span className="ml-1 font-normal normal-case tracking-normal">
                           {group.count > 0 ? `(${group.tally})` : section.key === 'work-items' ? null : <><span data-group-none>— none</span> ({group.hint})</>}
                         </span>
@@ -2105,6 +2211,7 @@ export function AgentList({
                 this renders them, after the five sections. Its anchor is `#tickets`. */}
             <TicketsSectionView
               issueAnswer={fleet.issueAnswer}
+              trackerAbsence={fleet.issueAbsenceKind ?? null}
               assigned={ticketSplit.assigned}
               others={ticketSplit.others}
               unassigned={ticketInput.unassigned}

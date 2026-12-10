@@ -7,9 +7,10 @@
  */
 import { isReadSegment, programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.js';
 import { blankSpans, readShell, type ShellCommand, type ShellWord } from './shell-reading.js';
+import type { PrPersonHold } from './pr-hold-person.js';
 
 /** The actions a controller owns. */
-export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift';
+export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /**
  * Blanks the body of every single-quoted heredoc (`<<'EOF'` or `<<-'EOF'`),
@@ -204,7 +205,7 @@ export const withoutMessageSinks = (command: string): string => {
 };
 
 /** The board routes `mayRunController` watches for, so a bare `curl .../api/restart` is not filtered out before `controllerInvocation` can read its method. */
-const API_ROUTES = ['/api/release', '/api/release-approve', '/api/release-finish', '/api/restart', '/api/loose-delete', '/api/needs-design', '/api/supersede', '/api/story-status', '/api/release-hold', '/api/release-hold-lift'];
+const API_ROUTES = ['/api/release', '/api/release-approve', '/api/release-finish', '/api/restart', '/api/loose-delete', '/api/needs-design', '/api/supersede', '/api/story-status', '/api/release-hold', '/api/release-hold-lift', '/api/pr-hold', '/api/pr-hold-lift', '/api/route-decide', '/api/ticket-plan-retry', '/api/amend', '/api/edit-hold', '/api/edit-hold-lift'];
 
 /**
  * Whether a command could name a controller-owned script, call `plot-ask`, hit
@@ -268,20 +269,20 @@ const unpinnedProgram = (words: readonly string[]): MergeProgram | null => {
 /** The merge program a simple command runs, pinned or not, or `null`. */
 const anyProgram = (words: readonly string[]): MergeProgram | null => mergeCall(words)?.program ?? null;
 
-/** Each merge program `pick` reads in a command: segment by segment, then through `readShell` where no segment answers. */
-const mergesBy = (command: string, pick: (words: readonly string[]) => MergeProgram | null): MergeProgram[] => {
+/** Each answer `pick` reads in a command: segment by segment, then through `readShell` where no segment answers. */
+const mergesBy = <T>(command: string, pick: (words: readonly string[]) => T | null): T[] => {
   const segments = withoutQuotes(withoutComments(command))
     .split(/&&|\|\||[;|\n]/)
     .map((segment) => segment.trim().split(/\s+/).filter((word) => word !== ''))
     .filter((words) => words.length > 0)
     .flatMap((words) => {
-      const program = pick(words);
-      return program === null ? [] : [program];
+      const answer = pick(words);
+      return answer === null ? [] : [answer];
     });
   if (segments.length > 0) return segments;
   return (readShell(command)?.commands ?? []).flatMap((simple) => {
-    const program = pick(simple.words.map((word) => word.value ?? word.raw));
-    return program === null ? [] : [program];
+    const answer = pick(simple.words.map((word) => word.value ?? word.raw));
+    return answer === null ? [] : [answer];
   });
 };
 
@@ -311,6 +312,49 @@ export const unpinnedMerges = (command: string): MergeProgram[] => mergesBy(comm
  */
 export const mergeCalls = (command: string): MergeProgram[] => mergesBy(command, anyProgram);
 
+/** The flags of each merge program whose next word is their value. */
+const MERGE_VALUE_FLAGS: Record<MergeProgram, ReadonlySet<string>> = {
+  gh: new Set(['--match-head-commit', '-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email', '-R', '--repo']),
+  'plot-host': new Set(['--match-head']),
+};
+
+/** One merge a command runs, and the PR number it names; `pr` is `null` where its target is not a number or a `/pull/<n>` URL. */
+export interface MergeTarget {
+  readonly program: MergeProgram;
+  readonly pr: number | null;
+}
+
+/** The PR number a positional merge target names: a plain number, or the number of a `/pull/<n>` URL. */
+const targetNumber = (word: string): number | null => {
+  if (/^[1-9]\d{0,9}$/.test(word)) return Number(word);
+  const url = /\/pull\/([1-9]\d{0,9})(?:[/?#]|$)/.exec(word);
+  return url === null ? null : Number(url[1]);
+};
+
+/** The merge a simple command runs and the PR it names, or `null` where it runs no merge. */
+const mergeTarget = (words: readonly string[]): MergeTarget | null => {
+  const call = mergeCall(words);
+  if (call === null) return null;
+  const { program } = call;
+  const verb = program === 'gh' ? call.words.findIndex((w, i) => w === 'pr' && call.words[i + 1] === 'merge') + 1 : call.words.indexOf('pr-merge');
+  const rest = call.words.slice(verb + 1);
+  const positional = rest.find((word, i) => !word.startsWith('-') && !(i > 0 && MERGE_VALUE_FLAGS[program].has(rest[i - 1])));
+  return { program, pr: positional === undefined ? null : targetNumber(positional) };
+};
+
+/**
+ * The merges a command runs, pinned or not, each with the PR number it names.
+ * Commands are read exactly as {@link mergeCalls} reads them. The number is
+ * the first word after `gh pr merge` or `plot-host.sh pr-merge` that is not a
+ * flag and not the value of a flag that takes one; `--flag=value` is one
+ * word. A plain number and a URL ending `/pull/<n>` name a PR.
+ *
+ * @param command - the command line.
+ * @returns each merge in order; `pr` is `null` for a merge that names no
+ *   number (no argument, a branch name, a quoted or substituted word).
+ */
+export const mergeTargets = (command: string): MergeTarget[] => mergesBy(command, mergeTarget);
+
 /** Quotes a path for a shell, leaving a plain one bare. */
 const shellQuote = (value: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
 
@@ -329,6 +373,13 @@ const ENDPOINT: Record<ControllerAction, string> = {
   'story-status': 'POST /api/story-status {"slug":"<slug>","status":"<status>"}',
   'release-hold': 'POST /api/release-hold {"sha":"<release head>"}',
   'release-hold-lift': 'POST /api/release-hold-lift {"sha":"<held head>"}',
+  'pr-hold': 'POST /api/pr-hold {"pr":<pr>,"reason":"<reason>"}',
+  'pr-hold-lift': 'POST /api/pr-hold-lift {"pr":<pr>}',
+  'route-decide': 'POST /api/route-decide {"pr":<pr>,"sha":"<sha>","decision":"accept|fixer"}',
+  'ticket-plan-retry': 'POST /api/ticket-plan-retry {"key":"<key>"}',
+  amend: 'POST /api/amend {"branch":"<branch>","instruction":"<instruction>"}',
+  'edit-hold': 'POST /api/edit-hold {"branch":"<branch>","reason":"<reason>"}',
+  'edit-hold-lift': 'POST /api/edit-hold-lift {"branch":"<branch>"}',
 };
 
 /** The release bundle with its arguments in the order `plot-deliver.mjs` parses them. */
@@ -355,13 +406,13 @@ export const carriesSpikeFlag = (command: string): boolean =>
  * the shell route, and the text names both.
  *
  * @param action - the action the command runs; `loose-delete`, `needs-design`,
- *   `supersede`, `story-status`, `release-finish`, `release-hold` and `release-hold-lift` have no receipt escape and take {@link finalControllerRefusal} instead.
+ *   `supersede`, `story-status`, `release-finish`, `release-hold`, `release-hold-lift`, `pr-hold`, `pr-hold-lift`, `route-decide`, `ticket-plan-retry`, `amend`, `edit-hold` and `edit-hold-lift` have no receipt escape and take {@link finalControllerRefusal} instead.
  * @param scriptDir - the absolute directory holding the plot scripts.
  * @param spike - whether the command line carries `--spike`; an `approve`
  *   refusal then names the request body that carries `"spike":true`.
  * @returns the text for stderr.
  */
-export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift'>, scriptDir: string, spike = false): string => {
+export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift'>, scriptDir: string, spike = false): string => {
   const owner = action === 'release' ? 'deliver' : action === 'restart' ? 'dispatch' : action;
   const named = action === 'release-approve' ? 'plot-ask.mjs release-approve' : `plot-${owner}.sh`;
   const lines = [`plot-controller-gate: ${named} is a controller-owned action.`, '', action === 'release' ? "  The board's Release button sends:" : '  Call the controller instead:'];
@@ -403,13 +454,15 @@ export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delet
 };
 
 /** Actions refused with no receipt escape: a release approval, and the HTTP routes whose board-free bundle is the master agent's route. */
-export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift';
+export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /**
  * The refusal for `plot-ask.mjs release-approve`, or an HTTP POST to
  * `/api/release`, `/api/release-approve`, `/api/restart`, `/api/loose-delete`,
  * `/api/needs-design`, `/api/supersede`, `/api/story-status`,
- * `/api/release-finish`, `/api/release-hold` or `/api/release-hold-lift`. Unlike
+ * `/api/release-finish`, `/api/release-hold`, `/api/release-hold-lift`,
+ * `/api/pr-hold`, `/api/pr-hold-lift`, `/api/route-decide`, `/api/ticket-plan-retry`, `/api/amend`, `/api/edit-hold` or
+ * `/api/edit-hold-lift`. Unlike
  * {@link controllerRefusal}, this names only the person's route — the
  * board's button for `release`/`restart`, `plot-ask.mjs release-approve`'s
  * own bundle for `release-approve` — and offers no receipt bypass: a receipt
@@ -446,6 +499,16 @@ export const finalControllerRefusal = (action: FinalAction, scriptDir: string): 
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-finish <version>`
               : action === 'release-hold' || action === 'release-hold-lift'
                 ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <sha>`
+              : action === 'pr-hold' || action === 'pr-hold-lift'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <pr>`
+              : action === 'route-decide'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} route-decide <pr> <sha> accept|fixer`
+              : action === 'ticket-plan-retry'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ticket-plan-retry <key>`
+              : action === 'edit-hold' || action === 'edit-hold-lift'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <branch>`
+              : action === 'amend'
+                ? `node ${shellQuote(`${scriptDir}/board/plot-amend-command.mjs`)} <branch> <instruction | ->`
               : `node ${shellQuote(`${scriptDir}/board/plot-restart-command.mjs`)} <branch>`;
   if (action === 'release') {
     return [
@@ -491,6 +554,34 @@ export const unpinnedMergeRefusal = (scriptDir: string, program: MergeProgram): 
       : []),
     '',
   ].join('\n');
+
+
+/**
+ * The refusal for a merge of a PR that a person's hold holds.
+ *
+ * @param hold - the hold {@link prPersonHold} answered for the PR.
+ * @param scriptDir - the absolute directory holding the plot scripts.
+ * @returns the text for stderr, naming the PR, `by`, `since` and the reason.
+ */
+export const prHoldMergeRefusal = (hold: Extract<PrPersonHold, { holds: true }>, scriptDir: string): string =>
+  [
+    hold.word === 'person-hold'
+      ? `plot-controller-gate: refused person-hold — PR #${hold.pr} is held by ${hold.by} since ${hold.since}: ${hold.reason === '' ? '(no reason given)' : hold.reason}`
+      : `plot-controller-gate: refused pr-hold-unreadable — the hold file of PR #${hold.pr} exists and does not read.`,
+    '',
+    "  Only a person's lift ends the hold: the board's Lift button, or",
+    `      node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} pr-hold-lift ${hold.pr}`,
+    '',
+  ].join('\n');
+
+/**
+ * The refusal for a merge whose PR hold could not be read.
+ *
+ * @param pr - the PR the merge names.
+ * @returns the text for stderr.
+ */
+export const prHoldUnreadRefusal = (pr: number): string =>
+  `plot-controller-gate: refused — the hold of PR #${pr} could not be read, so the gate cannot tell whether a person holds it. A merge cannot be undone.`;
 
 
 /** What the controller gate's entry has read of git so far. */

@@ -1309,6 +1309,22 @@ export type TicketLaneRow = z.infer<typeof TicketLaneRowSchema>;
 export const IssueAnswerSchema = z.enum(['answered', 'unsupported', 'failed']);
 export type IssueAnswer = z.infer<typeof IssueAnswerSchema>;
 
+/**
+ * Why no issue list can be asked, beside an `unsupported` answer.
+ *
+ * - `no-tracker` — the repository declared `Tracker: plot`, no external
+ *   tracker, on a git host that keeps no issue list. Nothing exists to read and
+ *   nothing failed, so the board says "no tracker" and draws no warning.
+ * - `not-listed` — every other absence: a declared tracker no connector lists
+ *   here, or a repository that declared none. A list may exist that the board
+ *   cannot read.
+ *
+ * A separate field and not a fourth `IssueAnswer`: the answer still says the
+ * board could not ask, which every create-from-issue control reads.
+ */
+export const IssueAbsenceKindSchema = z.enum(['no-tracker', 'not-listed']);
+export type IssueAbsenceKind = z.infer<typeof IssueAbsenceKindSchema>;
+
 /** The Discovery tab's tickets, grouped into D7's three visible lanes. */
 export const TicketLaneGroupsSchema = z.object({
   open: z.array(TicketLaneRowSchema),
@@ -1578,6 +1594,34 @@ export const BoardSchema = z.object({
    * `.optional()`: absent means a read failed or no index exists, never "no hold".
    */
   releaseHold: ReleaseHoldViewSchema.optional(),
+  /**
+   * The person holds of the open PRs, read per request from
+   * `.plot/state/pr-hold/<pr>.json` for each OPEN row of the PR index. One
+   * entry per PR that holds: a person's hold, or a hold file that does not
+   * read. `.optional()`, and an absent entry is no reading, never "not held".
+   */
+  prHolds: z.array(z.discriminatedUnion('word', [
+    z.object({ holds: z.literal(true), word: z.literal('person-hold'), pr: z.number(), since: z.string(), by: z.string(), reason: z.string() }),
+    z.object({ holds: z.literal(true), word: z.literal('pr-hold-unreadable'), pr: z.number(), since: z.null(), by: z.null(), reason: z.literal('pr-hold-unreadable') }),
+  ])).optional(),
+  /**
+   * The edit holds of this machine's desks, read per request from
+   * `.plot/state/edit-hold/` for each branch the pulse holds a desk for. One
+   * entry per branch that holds: a person's hold, an amendment record, or a
+   * hold file that does not read. `.optional()`: absent means the state home
+   * or the pulse was unread, never "no holds"; an absent entry is no reading.
+   */
+  editHolds: z.array(z.discriminatedUnion('word', [
+    z.object({ holds: z.literal(true), word: z.literal('person-hold'), branch: z.string(), since: z.string(), by: z.string(), reason: z.string() }),
+    z.object({ holds: z.literal(true), word: z.literal('amending'), branch: z.string(), since: z.string(), by: z.string(), pr: z.number() }),
+    z.object({ holds: z.literal(true), word: z.literal('edit-hold-unreadable'), branch: z.string() }),
+  ])).optional(),
+  /**
+   * Whether this board runs under `PLOT_UNATTENDED=1`, where every person
+   * control refuses. `.optional()` for an older server; absent reads as a
+   * person's board, and the route still refuses an unattended caller.
+   */
+  unattended: z.boolean().optional(),
   /**
    * Whether the board's OWN checkout — the one every read above walked — is
    * clean (`git status --porcelain` empty). `null` where it could not be
@@ -3426,6 +3470,31 @@ export const AgentRowSchema = z.object({
    */
   fixerInFlight: z.boolean().optional(),
   /**
+   * The `nobody` line of `.plot/state/run-log.tsv` that holds on this row's open PR head, as `nobodyHolds` answers:
+   * fleetd found that no fleet actor will move the PR. `cause` is the hold reason or the fixer start refusal, `head`
+   * the PR head the line names, `at` when fleetd wrote it. Absent where the log was not read or no line holds; absent
+   * never says an actor will move the PR.
+   */
+  nobody: z.object({ cause: z.string(), head: z.string(), at: z.string() }).optional(),
+  /**
+   * The ticket and budget facts of a row held as `route-next-sprint`, from `.plot/state/tickets/<pr>.json` and
+   * `.plot/state/fixer-attempts/<pr>.json` as `routeDecideRowFacts` reads them. Set only where `nobody.cause` is
+   * `route-next-sprint`; a fact whose record was not read is absent, and the control it feeds reads `unread`.
+   */
+  routeDecide: z.object({ ticketCovers: z.boolean().optional(), budgetSpent: z.boolean().optional() }).optional(),
+  /**
+   * The facts of a row held as `ticket-plan-missing`, as `withTicketPlanRetry` reads them: `key` from
+   * `.plot/state/tickets/<pr>.json`, and `answer`, what the `ticket-plan-retry` controller would answer a person over
+   * the start record, the process table and the plan search. Set only where `nobody.cause` is `ticket-plan-missing`;
+   * a fact that was not read is absent, and the Retry control reads `unread`.
+   */
+  ticketPlanRetry: z
+    .object({
+      key: z.string().optional(),
+      answer: z.enum(['retry', 'unaskable', 'no-record', 'run-in-flight', 'plan-exists']).optional(),
+    })
+    .optional(),
+  /**
    * A worktree on this machine holds this row's branch. Read from the worktree
    * listing for a planless row only — the rows the loose-end rule asks — and absent
    * everywhere else and where the listing failed. Absent is not false.
@@ -4426,7 +4495,12 @@ const ReleaseRowSchema = z.object({ releases: z.array(z.string()).optional() });
 /** One `releaseUnbooked` answer and its source. */
 export const ReleaseUnbookedShownSchema = z.object({
   answer: z.union([
-    z.object({ version: z.string(), plans: z.array(z.string()).readonly(), sprintOpen: z.string().nullable() }),
+    z.object({
+      version: z.string(),
+      plans: z.array(z.string()).readonly(),
+      sprintOpen: z.string().nullable(),
+      sprintHeld: z.object({ slug: z.string(), musts: z.array(z.string()).readonly() }).nullable().default(null),
+    }),
     z.literal('none'),
     z.literal('unaskable'),
   ]),
@@ -4572,7 +4646,9 @@ export type DesignStatus = z.infer<typeof DesignStatusSchema>;
 /**
  * One reviewer, fixer, design or verify agent the server read from a state file
  * (`.plot/state/review-in-flight.json`, `fixer-attempts/<pr>.json`,
- * `auto-design-in-flight.json`, `auto-verify-in-flight.json`).
+ * `auto-design-in-flight.json`, `auto-verify-in-flight.json`). A reviewer run
+ * also comes from a `plot-review` run lock, `<common git dir>/plot/state/reviews/<pr>-<sha>.lock`;
+ * a lock and an in-flight entry on the same PR and head give one run.
  */
 export const RoleRunSchema = z.object({
   id: z.string(),
@@ -4591,6 +4667,8 @@ export const RoleRunSchema = z.object({
   attempt: z.number().int().positive().optional(),
   /** A fixer run's kind of finding, read from its in-flight attempt; absent from an older server and from every other role. */
   finding: z.enum(['high', 'ci', 'conflict']).optional(),
+  /** A reviewer run's head commit, possibly abbreviated; absent from an older server and from every other role. A run with no head matches no PR. */
+  head: z.string().optional(),
 });
 export type RoleRunPayload = z.infer<typeof RoleRunSchema>;
 
@@ -5031,6 +5109,12 @@ export const FleetShape = z.object({
    */
   issueAbsence: z.string().nullable().default(null),
   /**
+   * The kind of absence `issueAbsence` names. Null where none is known, which an
+   * older server and a board that has not asked yet both send, and a client
+   * then reads a bare `unsupported` answer as before.
+   */
+  issueAbsenceKind: IssueAbsenceKindSchema.nullable().default(null),
+  /**
    * The `Auto-review` key of `## Plot Config`, as the server read it. Absent
    * where the key is missing or an older server sends nothing; never defaulted.
    */
@@ -5127,13 +5211,14 @@ export const FleetShape = z.object({
        */
       machineOverride: z.boolean().optional(),
       /**
-       * The three automatic-step switches beside auto-dispatch. Optional for
+       * The four automatic-step switches beside auto-dispatch. Optional for
        * the reason `machineOverride` is: the client casts this payload, and an
        * absent switch reads as off.
        */
       autoReview: z.boolean().optional(),
       autoVerify: z.boolean().optional(),
       autoDesign: z.boolean().optional(),
+      autoAdmit: z.boolean().optional(),
       /**
        * How many workers are in WORKING — the registry size, one derivation
        * read twice.

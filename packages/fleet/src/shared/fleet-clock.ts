@@ -169,7 +169,7 @@ const recordAttempt = async (fleetState: FleetState, attempt: ScanAttempt): Prom
 };
 
 /**
- * Builds the scan the fleet's clock runs: one scan that records nothing of its own, then the bridge.
+ * Builds the scan the fleet's clock runs: one scan that writes the carried listing file, then the bridge.
  *
  * The bridge is written only after `scanOnce` returns. A scan that throws or
  * ends without a terminal pulse line leaves the previous bridge file untouched.
@@ -200,7 +200,7 @@ export const fleetScan = (
   const startedAt = now();
   await recordAttempt(fleetState, { startedAt, endedAt: null, outcome: 'running', error: null });
   try {
-    const result = await scanOnce(world, state, plan === undefined ? { record: false } : { record: false, plan });
+    const result = await scanOnce(world, state, plan === undefined ? { record: true } : { record: true, plan });
     if (await writeScan(fleetState, result, now(), prError(), startedAt)) landed = result.reading;
     else warn('plot-fleetd: bridge write refused\n');
   } catch (e) {
@@ -278,9 +278,7 @@ const adoptReaderState = (state: PrState, published: { prError: string | null; p
  * listing.
  *
  * A `failed` lock (its directory itself unwritable) skips the pass and warns
- * once per distinct cause, not once per beat, the same shape
- * `warnDefaultBranchOnce` in `registryd-main.ts` uses for its own repeating
- * condition.
+ * once per distinct cause, not once per beat.
  *
  * The lock's key is the connector `resolveBackend` resolves — `(realpath(common
  * git dir), connector)` once the adapter scopes it to this repository — read

@@ -17,6 +17,7 @@ const refsOf = (over: {
   blobsFail?: boolean;
   contains?: PortResult<readonly Containment[]>;
   commits?: Record<string, PortResult<string | null>>;
+  authors?: Record<string, PortResult<ReadonlyMap<string, string>>>;
 }): Refs & { asked: string[] } => {
   const asked: string[] = [];
   return {
@@ -32,6 +33,10 @@ const refsOf = (over: {
         : answered(new Map(shas.flatMap((sha) => (over.blobs?.[sha] === undefined ? [] : [[sha, over.blobs[sha]!] as const])))),
     containsMany: async () => over.contains ?? failed(),
     recordCommit: async (file: string) => over.commits?.[file] ?? failed(),
+    branchPlanAuthors: async (base: string, tip: string, dir: string) => {
+      asked.push(`authors ${base}..${tip} ${dir}`);
+      return over.authors?.[`${base}..${tip}`] ?? answered(new Map());
+    },
     resolve: async () => failed(),
   } as unknown as Refs & { asked: string[] };
 };
@@ -96,6 +101,37 @@ describe('readBranchPlans', () => {
     });
     const read = await readBranchPlans(refs, storeOf(), input);
     expect(read.ok && read.value.map((p) => p.path)).toEqual(['docs/plans/x.md', 'docs/plans/y.md']);
+  });
+
+  it('carries each picked plan\'s branch author, asked once per contributing branch, and \'\' where the read fails', async () => {
+    const refs = refsOf({
+      tips: answered([
+        { branch: 'feature/x', sha: 'b'.repeat(40) },
+        { branch: 'idea/broken', sha: 'c'.repeat(40) },
+        { branch: 'feature/none', sha: 'd'.repeat(40) },
+      ]),
+      contains: answered(['no', 'no', 'no']),
+      trees: {
+        [`${MAIN} docs/plans/`]: answered([]),
+        'origin/feature/x docs/plans/': answered([md('docs/plans/x1.md', '2'.repeat(40)), md('docs/plans/x2.md', '3'.repeat(40))]),
+        'origin/idea/broken docs/plans/': answered([md('docs/plans/b.md', '4'.repeat(40))]),
+        'origin/feature/none docs/plans/': answered([md('docs/plans/x1.md', '2'.repeat(40))]),
+      },
+      authors: {
+        [`${MAIN}..origin/feature/x`]: answered(new Map([['docs/plans/x1.md', 'Ada'], ['docs/plans/x2.md', 'Max Albrecht']])),
+        [`${MAIN}..origin/idea/broken`]: failed(),
+      },
+    });
+    const read = await readBranchPlans(refs, storeOf(), input);
+    expect(read.ok && read.value.map(({ path, author }) => [path, author])).toEqual([
+      ['docs/plans/x1.md', 'Ada'],
+      ['docs/plans/x2.md', 'Max Albrecht'],
+      ['docs/plans/b.md', ''],
+    ]);
+    expect(refs.asked.filter((line) => line.startsWith('authors '))).toEqual([
+      `authors ${MAIN}..origin/feature/x docs/plans/`,
+      `authors ${MAIN}..origin/idea/broken docs/plans/`,
+    ]);
   });
 
   it('answers none with no prefix and none with no branch, and fails where a listing or the parse fails', async () => {

@@ -1,4 +1,7 @@
-import type { TicketRecord } from '../entities/ticket-record.js';
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
+import type { RouteDecisionFileReading } from '../entities/route-decision.js';
+import type { TicketRecord, TicketRoute } from '../entities/ticket-record.js';
+import { fixerAttemptsExhausted, fixerReroutedOn } from './fixer-attempts.js';
 import type { ReviewCounts } from './review-verdict.js';
 
 /** The commit-status context the review writes its verdict under. */
@@ -34,28 +37,81 @@ export const ticketReading = (record: TicketRecord | 'none' | 'unreadable', head
 };
 
 /**
+ * Why a HIGH on one head may be accepted once a ticket covers the head.
+ *
+ * `budgetSpent` is true where the PR's HIGH fixer attempts are spent.
+ * `personAccepted` is true where a person's `accept` decision names the head.
+ * `rerouted` is true where the newest HIGH fixer attempt on the head that
+ * carries a reroute rerouted it to `ticket`.
+ */
+export interface AcceptedReading {
+  readonly budgetSpent: boolean;
+  readonly personAccepted: boolean;
+  readonly rerouted: boolean;
+}
+
+/**
+ * Builds the accepted reading of one head.
+ *
+ * @param attempts - the decoded attempts record, or `'none'`/`'unreadable'`;
+ *   both read as no attempt spent and no reroute.
+ * @param head - the head SHA.
+ * @param decision - the route decision file's reading, or `'unaskable'` where
+ *   the read failed; an unreadable record and a failed read accept nothing.
+ * @returns the reading.
+ */
+export const acceptedReading = (
+  attempts: FixerAttemptsRecord | 'none' | 'unreadable',
+  head: string,
+  decision: RouteDecisionFileReading | 'unaskable',
+): AcceptedReading => ({
+  budgetSpent: fixerAttemptsExhausted(attempts, 'high'),
+  personAccepted:
+    decision !== 'unaskable' &&
+    decision.kind === 'record' &&
+    head !== '' &&
+    decision.record.head === head &&
+    decision.record.decision === 'accept',
+  rerouted: fixerReroutedOn(attempts, head)?.route === 'ticket',
+});
+
+/**
+ * Whether an accepted reading accepts the head.
+ *
+ * @param reading - the head's accepted reading.
+ * @returns true where any term of the reading holds.
+ */
+export const isAccepted = (reading: AcceptedReading): boolean => reading.budgetSpent || reading.personAccepted || reading.rerouted;
+
+/**
  * The `plot/review` state a review's counts earn once a ticket may carry a HIGH.
  *
  * A HIGH is accepted only when the ticket is confirmed AND covers this head
- * AND the PR's fixer budget is spent; either alone is not enough.
+ * AND the accepted reading holds; either alone is not enough.
  *
  * @param counts - the verdict's severity counts.
  * @param ticket - the ticket record read for this head.
- * @param exhausted - whether the PR's fixer attempts are spent.
+ * @param accepted - the head's accepted reading, from {@link acceptedReading}.
  * @returns the state and a description within the host's 140-character cap.
  */
 export const reviewStatus = (
   counts: ReviewCounts,
   ticket: TicketReading,
-  exhausted: boolean,
+  accepted: AcceptedReading,
 ): { state: 'success' | 'failure'; description: string } => {
   if (counts.high === 0) return { state: 'success', description: 'no HIGH findings' };
   const base = `${counts.high} HIGH finding${counts.high === 1 ? '' : 's'}`;
-  if (exhausted && ticket.read === 'record' && ticket.ticket === 'opened' && ticket.coversHead) {
+  if (isAccepted(accepted) && ticket.read === 'record' && ticket.ticket === 'opened' && ticket.coversHead) {
     return { state: 'success', description: `${base}; ticketed ${ticket.id}`.slice(0, DESCRIPTION_CAP) };
   }
   return { state: 'failure', description: base };
 };
+
+/** One head's route on a ticket and the reason it was given. */
+export interface TicketHeadRoute {
+  readonly route: TicketRoute;
+  readonly reason: string;
+}
 
 /**
  * The body of a ticket's first issue or of a later head's comment: the same
@@ -66,11 +122,19 @@ export const reviewStatus = (
  * @param prUrl - the PR's URL.
  * @param counts - the verdict's counts.
  * @param verdictText - the reviewer's verdict text.
+ * @param route - the head's route and its reason; where absent, the body has no `Route:` line.
  * @returns the body.
  */
-export const ticketFindingsBody = (sha: string, prUrl: string, counts: ReviewCounts, verdictText: string): string =>
+export const ticketFindingsBody = (
+  sha: string,
+  prUrl: string,
+  counts: ReviewCounts,
+  verdictText: string,
+  route?: TicketHeadRoute,
+): string =>
   [
     `The reviewer found HIGH ${counts.high}, MEDIUM ${counts.medium}, LOW ${counts.low} on ${prUrl} at ${sha}.`,
+    ...(route === undefined ? [] : [`Route: ${route.route} — ${route.reason}`]),
     '',
     verdictText.trim(),
   ].join('\n');

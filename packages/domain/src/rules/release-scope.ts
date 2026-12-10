@@ -1,4 +1,5 @@
 import { normalizeVersion } from '../entities/release.js';
+import { itemsFrom } from '../entities/sprint.js';
 import { planSlug } from './auto-dispatch.js';
 import { groupChangesets, type ReleaseChangeset } from './release-prepare.js';
 import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from './release-tag.js';
@@ -6,7 +7,7 @@ import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from '
 /** The MoSCoW tier a sprint file lists a plan under. */
 export type ScopeTier = 'must' | 'should' | 'could';
 
-const TIER_STRENGTH: Record<ScopeTier, number> = { must: 3, should: 2, could: 1 };
+export const TIER_STRENGTH: Readonly<Record<ScopeTier, number>> = { must: 3, should: 2, could: 1 };
 
 /**
  * The unstruck plan slugs under the Must, Should and Could headings of a sprint file, with each one's tier.
@@ -76,7 +77,35 @@ export interface ReleaseScopeSprint {
   readonly slugs: readonly string[];
   /** The tier of each slug in `slugs`, as {@link scopeItems} reads it. */
   readonly tiers: Readonly<Record<string, ScopeTier>>;
+  /**
+   * The unticked items under Must, Should and Could that name no plan, in file
+   * order, as {@link scopeOpenItems} reads them; empty where the sprint has none.
+   */
+  readonly openItems: readonly ScopeOpenItem[];
 }
+
+/** An unticked sprint item that names no plan. */
+export interface ScopeOpenItem {
+  /** The tier the item sits under. */
+  readonly tier: ScopeTier;
+  /** The sprint's wording of the item, without a trailing `<!-- … -->` comment. */
+  readonly text: string;
+}
+
+/**
+ * The unticked items under the Must, Should and Could headings of a sprint file that name no plan.
+ *
+ * Reads the file through `itemsFrom`, so a line with no plan has one parser.
+ *
+ * @param content - the whole sprint file.
+ * @returns each item with its tier and its text, in file order; a ticked item and a Deferred item are left out.
+ */
+export const scopeOpenItems = (content: string): ScopeOpenItem[] =>
+  itemsFrom(content).flatMap((item) =>
+    item.plan !== '' || item.checked || item.tier === 'deferred'
+      ? []
+      : [{ tier: item.tier, text: item.text.replace(/\s*<!--.*-->\s*$/, '').trim() }],
+  );
 
 /** A plan file as the release scope reads it. */
 export interface ReleaseScopePlan {
@@ -126,6 +155,15 @@ export interface ReleaseTagSkipped {
   readonly reason: ReleaseTagSkip;
 }
 
+/** Why the sprint arm holds back a Delivered sprint plan: a slice of it did not first ship in this tag. */
+export type ReleaseSprintHold = 'slice-after-tag' | 'outside';
+
+/** A Delivered sprint plan the sprint arm holds back. */
+export interface ReleaseSprintHeld {
+  readonly slug: string;
+  readonly reason: ReleaseSprintHold;
+}
+
 /** The plans and sprints one release owes. */
 export interface ReleaseScope<S extends ReleaseScopeSprint> {
   /** The sprints of the release, in the order given. */
@@ -142,6 +180,18 @@ export interface ReleaseScope<S extends ReleaseScopeSprint> {
   readonly tagged: readonly string[];
   /** The plans the tag arm considered and did not book, outside {@link sprintSlugs} and {@link named}, in plan order. */
   readonly tagSkipped: readonly ReleaseTagSkipped[];
+  /**
+   * The Delivered sprint plans with no `Released:` record whose tag reading
+   * is `slice-after-tag` or `outside`, in sprint order; {@link releaseOwed}
+   * leaves them out. Empty where the tag reading is `'unaskable'`.
+   */
+  readonly sprintHeldBack: readonly ReleaseSprintHeld[];
+  /**
+   * The Delivered sprint plans with no `Released:` record whose tag reading is
+   * `no-merge-subject` or `slice-foreign`, or holds no non-deferred slice row,
+   * in sprint order; they are owed on sprint membership.
+   */
+  readonly sprintUnproven: readonly string[];
 }
 
 /** What the tag arm reads from one plan's slice merges alone. */
@@ -227,6 +277,59 @@ const tagArm = (
 };
 
 /**
+ * Whether a tag reading holds no non-deferred slice: no non-deferred PR
+ * reference, no merge or commit row, and no commit in another repository.
+ *
+ * @param reading - the plan's slice merges.
+ * @returns true where the reading has nothing for {@link tagVerdict} to place.
+ */
+const noShippedSlice = (reading: ReleaseTagPlanReading): boolean =>
+  !reading.foreignCommit && reading.merges.length === 0 && reading.references.every((row) => row.deferred);
+
+/**
+ * The sprint arm's tag check: which Delivered sprint plans the tag holds back,
+ * and which it books unproven.
+ *
+ * Reads each sprint slug whose plan has a file, reads Delivered and holds no
+ * `Released:` record, and has a reading in `slices`. A reading with no
+ * non-deferred slice is unproven. Otherwise {@link tagVerdict} decides:
+ * `in-tag` books, `no-merge-subject` and `slice-foreign` are unproven, and
+ * `slice-after-tag` and `outside` are held back. A slug with no plan, no
+ * reading, or another phase or a record is in neither list.
+ *
+ * @param version - the release version, `vN.N.N`.
+ * @param slices - the tag reading; `'unaskable'` answers two empty lists.
+ * @param plans - every plan file read.
+ * @param sprintSlugs - the sprint scope's plan slugs.
+ * @returns the held-back plans with their reason and the unproven slugs, both in sprint order.
+ */
+const sprintArm = (
+  version: string,
+  slices: ReleaseTagSlices,
+  plans: readonly ReleaseScopePlan[],
+  sprintSlugs: readonly string[],
+): Pick<ReleaseScope<ReleaseScopeSprint>, 'sprintHeldBack' | 'sprintUnproven'> => {
+  if (slices === 'unaskable') return { sprintHeldBack: [], sprintUnproven: [] };
+  const bySlug = new Map(plans.map((p) => [p.slug, p]));
+  const sprintHeldBack: ReleaseSprintHeld[] = [];
+  const sprintUnproven: string[] = [];
+  for (const slug of sprintSlugs) {
+    const plan = bySlug.get(slug);
+    const reading = slices.get(slug);
+    if (plan === undefined || reading === undefined || plan.file === '') continue;
+    if (plan.phase !== 'delivered' || plan.releasedRecord.trim() !== '') continue;
+    if (noShippedSlice(reading)) {
+      sprintUnproven.push(slug);
+      continue;
+    }
+    const { verdict } = tagVerdict(reading, version);
+    if (verdict === 'no-merge-subject' || verdict === 'slice-foreign') sprintUnproven.push(slug);
+    else if (verdict !== 'in-tag') sprintHeldBack.push({ slug, reason: verdict });
+  }
+  return { sprintHeldBack, sprintUnproven };
+};
+
+/**
  * Whether a sprint's `State:` reads closed.
  *
  * @param sprint - the sprint.
@@ -244,7 +347,13 @@ export const sprintClosed = (sprint: Pick<ReleaseScopeSprint, 'state'>): boolean
  * The named plans are the plans a removed changeset names outside those
  * sprints, through {@link namedOutsideScope}. The tagged plans are the
  * Delivered plans the tag reading places wholly in `version`'s tag, outside
- * both: see {@link tagVerdict}.
+ * both: see {@link tagVerdict}. Each Delivered sprint plan with no
+ * `Released:` record and a reading in `slices` goes through the sprint arm:
+ * `slice-after-tag` and `outside` hold it back in `sprintHeldBack`;
+ * `no-merge-subject`, `slice-foreign` and a reading with no non-deferred slice
+ * name it in `sprintUnproven`; `in-tag` names it in neither. A sprint plan
+ * with no reading, and every sprint plan where `slices` is `'unaskable'`, is
+ * in neither list.
  *
  * @param version - the release version, canonically `vN.N.N`.
  * @param tagDate - the tag's date as `YYYY-MM-DD`, or `''` where unknown; an unknown date admits every open unnamed sprint.
@@ -278,6 +387,7 @@ export const releaseScope = <S extends ReleaseScopeSprint>(
     sprintSlugs,
     named,
     ...tagArm(version, slices, plans, new Set([...sprintSlugs, ...named])),
+    ...sprintArm(version, slices, plans, sprintSlugs),
   };
 };
 
@@ -288,7 +398,8 @@ export const releaseScope = <S extends ReleaseScopeSprint>(
  * record. A plan only a changeset or the tag arm names is owed where it reads
  * Delivered and holds no record. A plan with no file is never owed, and a
  * sprint plan in any other phase is not owed; {@link sprintCloseHold} reads the
- * unfinished Must ones.
+ * unfinished Must ones. This answer does not read the tag: {@link releaseOwed}
+ * also leaves out a Delivered sprint plan the scope's `sprintHeldBack` names.
  *
  * @param plan - the plan, or `undefined` where no plan file has its slug.
  * @param inSprint - whether a sprint of the release names it.
@@ -303,17 +414,21 @@ export const releaseOwes = (plan: ReleaseScopePlan | undefined, inSprint: boolea
 /**
  * The slugs of the plans a release still owes, in scope order.
  *
+ * A sprint plan is owed where {@link releaseOwes} owes it and `sprintHeldBack`
+ * does not name it.
+ *
  * @param scope - the release's scope.
  * @param plans - every plan file read.
  * @returns the owed slugs, sprint plans first, then changeset plans, then tagged plans, each once.
  */
 export const releaseOwed = (
-  scope: Pick<ReleaseScope<ReleaseScopeSprint>, 'sprintSlugs' | 'named' | 'tagged'>,
+  scope: Pick<ReleaseScope<ReleaseScopeSprint>, 'sprintSlugs' | 'named' | 'tagged' | 'sprintHeldBack'>,
   plans: readonly ReleaseScopePlan[],
 ): string[] => {
   const bySlug = new Map(plans.map((p) => [p.slug, p]));
+  const heldBack = new Set(scope.sprintHeldBack.map((h) => h.slug));
   return [
-    ...scope.sprintSlugs.filter((slug) => releaseOwes(bySlug.get(slug), true)),
+    ...scope.sprintSlugs.filter((slug) => !heldBack.has(slug) && releaseOwes(bySlug.get(slug), true)),
     ...scope.named.filter((slug) => releaseOwes(bySlug.get(slug), false)),
     ...scope.tagged.filter((slug) => releaseOwes(bySlug.get(slug), false)),
   ];
@@ -331,22 +446,54 @@ export const sprintPlanUnfinished = (plan: ReleaseScopePlan | undefined): boolea
   plan.file === '' ||
   !['delivered', 'released', 'superseded', 'rejected'].includes(plan.phase);
 
+/** What keeps an open sprint from closing at a release finish. */
+export interface SprintCloseHold {
+  /** The slugs of the sprint's unfinished Must plans, in sprint order. */
+  readonly plans: readonly string[];
+  /** The text of each unticked Must item that names no plan, in file order. */
+  readonly items: readonly string[];
+}
+
 /**
- * The Must plans that keep an open sprint from closing at a release finish.
+ * The Must plans and Must items that keep an open sprint from closing at a release finish.
  *
- * Reads the sprint's own `slugs` and `tiers` only, never another sprint's.
+ * Reads the sprint's own `slugs`, `tiers` and `openItems` only, never another sprint's.
+ * An unticked Should or Could item holds nothing, and a ticked item is not in `openItems`.
  *
  * @param open - the open sprint the finish would close.
  * @param plans - every plan file read.
- * @returns the slugs of the sprint's unfinished Must plans, in sprint order; an empty list where nothing holds the sprint.
+ * @returns the slugs of the sprint's unfinished Must plans and the text of its unticked Must items with no plan;
+ *   the sprint is held where either list is non-empty.
  */
 export const sprintCloseHold = (
-  open: Pick<ReleaseScopeSprint, 'slugs' | 'tiers'>,
+  open: Pick<ReleaseScopeSprint, 'slugs' | 'tiers' | 'openItems'>,
   plans: readonly ReleaseScopePlan[],
-): string[] => {
+): SprintCloseHold => {
   const bySlug = new Map(plans.map((p) => [p.slug, p]));
-  return open.slugs.filter((slug) => open.tiers[slug] === 'must' && sprintPlanUnfinished(bySlug.get(slug)));
+  return {
+    plans: open.slugs.filter((slug) => open.tiers[slug] === 'must' && sprintPlanUnfinished(bySlug.get(slug))),
+    items: open.openItems.filter((item) => item.tier === 'must').map((item) => item.text),
+  };
 };
+
+/**
+ * Whether a {@link SprintCloseHold} holds the sprint open.
+ *
+ * @param hold - the hold.
+ * @returns true where it names a Must plan or a Must item.
+ */
+export const sprintHeld = (hold: SprintCloseHold): boolean => hold.plans.length > 0 || hold.items.length > 0;
+
+/**
+ * The labels of what holds a sprint open.
+ *
+ * @param hold - the hold.
+ * @returns each plan slug, then each item as `[<text>]`, the label the release gate gives an item with no plan.
+ */
+export const sprintHoldNames = (hold: SprintCloseHold): string[] => [
+  ...hold.plans,
+  ...hold.items.map((text) => `[${text}]`),
+];
 
 /**
  * A field of a sprint file's `## Status` section, as the file spells it.
@@ -369,7 +516,8 @@ export const sprintStatusField = (content: string, names: readonly string[]): st
  *
  * @param file - the sprint file's path; its slug is the file name without `.md` and without a leading `YYYY-Www-`.
  * @param content - the whole sprint file.
- * @returns the slug, the `State:` (or legacy `Phase:`), the `Start:`, the `Release:`, the scope slugs and their tiers.
+ * @returns the slug, the `State:` (or legacy `Phase:`), the `Start:`, the `Release:`, the scope slugs and their tiers,
+ *   and the unticked items with no plan through {@link scopeOpenItems}.
  */
 export const releaseScopeSprintOf = (file: string, content: string): ReleaseScopeSprint => ({
   slug: file.slice(file.lastIndexOf('/') + 1).replace(/\.md$/, '').replace(/^\d{4}-W\d{2}-/, ''),
@@ -377,4 +525,5 @@ export const releaseScopeSprintOf = (file: string, content: string): ReleaseScop
   start: sprintStatusField(content, ['Start']),
   release: sprintStatusField(content, ['Release']),
   ...scopeItems(content),
+  openItems: scopeOpenItems(content),
 });

@@ -7,7 +7,7 @@ import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { CommitStatusWrite } from '@plot-pm/domain/ports/host';
 import type { AgentRun, AgentRunRequest } from '@plot-pm/domain/ports/agent-run';
 import type { Trees } from '@plot-pm/domain';
-import { EXIT, reviewPr, reviewStatusOnly, type ReviewChange, type ReviewDeps } from '../../src/server/entry/review.js';
+import { EXIT, previousFindings, reviewPr, reviewStatusOnly, type ReviewChange, type ReviewDeps } from '../../src/server/entry/review.js';
 import { REVIEW_INLINE_DIFF_LIMIT } from '@plot-pm/domain/rules/review-verdict';
 import { bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
 
@@ -103,6 +103,10 @@ const rig = (
     roleText?: string | null;
     /** Every ref and path the role loader read. */
     reads?: string[];
+    /** Each file's modification time; a file absent here reads its insertion order. */
+    mtimes?: Map<string, number>;
+    /** The plan text per head branch; a branch absent here has no plan. */
+    plans?: Map<string, string>;
   } = {},
 ): Rig => {
   const allStatuses: CommitStatusWrite[] = [];
@@ -181,6 +185,8 @@ const rig = (
     readChange: async (_tree, base) => { changeBases.push(base); return opts.change ?? CHANGE; },
     readText: (f) => files.get(f) ?? locks.get(f) ?? null,
     listFiles: (dir) => [...files.keys()].filter((f) => path.dirname(f) === dir).map((f) => path.basename(f)),
+    modifiedMs: (f) => opts.mtimes?.get(f) ?? (files.has(f) ? [...files.keys()].indexOf(f) : null),
+    planText: async (branch) => opts.plans?.get(branch) ?? null,
     writeText: (f, t) => { written.push(f); files.set(f, t); },
     removeFile: (f) => { files.delete(f); },
     now: () => RUN,
@@ -552,6 +558,47 @@ describe('reviewPr', () => {
     expect(r.files.has(DIFF_FILE)).toBe(false);
   });
 
+  describe('a change that holds no work', () => {
+    const PASSED = 'Findings: HIGH 0, MEDIUM 0, LOW 0\n';
+    const empty = (files: string[]): ReviewChange => ({ ok: true, mergeBase: MERGE_BASE, files, diff: '' });
+
+    for (const [name, files] of [['no file', []], ['a marker alone', ['PLOT-BLOCKED.md']]] as const) {
+      it(`writes failure naming empty-change and starts no reviewer for ${name}`, async () => {
+        const r = rig(PASSED, { change: empty([...files]) });
+        const out = await reviewPr(r.deps, '7');
+        expect(out.code).toBe(3);
+        expect(r.requests).toHaveLength(0);
+        expect(r.statuses).toEqual([{
+          sha: HEAD, state: 'failure', context: 'plot/review',
+          description: 'empty-change: PR #7 changes no file',
+          targetUrl: 'https://github.com/o/r/pull/7',
+        }]);
+        expect(r.allStatuses.filter((s) => s.state === 'success')).toHaveLength(0);
+        expect(r.prComments).toHaveLength(0);
+        expect(out.lines.filter((l) => l.includes('empty-change'))).toHaveLength(1);
+        expect(r.removed).toEqual([TREE]);
+      });
+    }
+
+    it('does not carry a passed review of an earlier empty diff', async () => {
+      const files = new Map([[`${REVIEWS}/7-${MOVED}.md`, PASSED], [`${REVIEWS}/7-${MOVED}.diff`, '']]);
+      const r = rig(PASSED, { change: empty([]), files });
+      const out = await reviewPr(r.deps, '7');
+      expect(out.code).toBe(EXIT.refused);
+      expect(r.requests).toHaveLength(0);
+      expect(r.statuses.map((s) => s.state)).toEqual(['failure']);
+      expect(r.files.has(`${REVIEWS}/7-${HEAD}.md`)).toBe(false);
+    });
+
+    it('still runs the reviewer for one source file', async () => {
+      const r = rig(PASSED, { change: { ok: true, mergeBase: MERGE_BASE, files: ['src/a.ts'], diff: DIFF } });
+      const out = await reviewPr(r.deps, '7');
+      expect(out.code).toBe(EXIT.ok);
+      expect(r.requests).toHaveLength(1);
+      expect(r.statuses.map((s) => s.state)).toEqual(['success']);
+    });
+  });
+
   it('refuses when the change cannot be read: no run, no status, no comment, tree removed', async () => {
     const r = rig(FINDINGS, { change: { ok: false, why: 'git diff failed' } });
     const out = await reviewPr(r.deps, '7');
@@ -861,5 +908,70 @@ describe('the sync PR path gate in the review', () => {
     const other = rig(FINDINGS);
     other.deps.stateSync = gate(['packages/x.ts']);
     expect((await reviewPr(other.deps, '7')).code).toBe(EXIT.ok);
+  });
+});
+
+describe('the review request names the slice and the previous verdict', () => {
+  const PLAN = [
+    '# A plan', '', '## Slices', '',
+    '- `feature/x` — the slice <!-- builds: reviewRoutes, headRoute -->', '',
+    '## Done when', '', '- every finding carries a route.', '',
+  ].join('\n');
+  const OLD = '1'.repeat(40);
+  const OLDER = '2'.repeat(40);
+  const OLD_VERDICT = 'F1 HIGH leaks a token. Route: fixer — inside\nF2 MEDIUM slow. Route: drop — measured\nFindings: HIGH 1, MEDIUM 1, LOW 0\n';
+
+  it('gives a PR whose head branch a plan slice names that slice builds value and Done when', async () => {
+    const r = rig('Findings: HIGH 0, MEDIUM 0, LOW 0\n', { plans: new Map([['feature/x', PLAN]]) });
+    expect((await reviewPr(r.deps, '7')).code).toBe(EXIT.ok);
+    const prompt = r.requests[0]!.prompt;
+    expect(prompt).toContain('Slice branch: feature/x');
+    expect(prompt).toContain('Slice builds: reviewRoutes, headRoute');
+    expect(prompt).toContain('Plan "Done when":\n- every finding carries a route.');
+    expect(prompt).not.toContain('No plan names this branch');
+  });
+
+  it('gives a PR whose branch no plan names the block without slice lines and the HIGH routing instruction', async () => {
+    const r = rig('Findings: HIGH 0, MEDIUM 0, LOW 0\n');
+    expect((await reviewPr(r.deps, '7')).code).toBe(EXIT.ok);
+    const prompt = r.requests[0]!.prompt;
+    expect(prompt).not.toContain('Slice branch:');
+    expect(prompt).toContain('route every HIGH ticket or next-sprint');
+  });
+
+  it('gives a PR with an older verdict file that verdict keyed findings', async () => {
+    const files = new Map([[`${REVIEWS}/7-${OLD}.md`, OLD_VERDICT]]);
+    const r = rig('Findings: HIGH 0, MEDIUM 0, LOW 0\n', { files });
+    expect((await reviewPr(r.deps, '7')).code).toBe(EXIT.ok);
+    const prompt = r.requests[0]!.prompt;
+    expect(prompt).toContain('> F1 HIGH leaks a token. Route: fixer — inside');
+    expect(prompt).toContain('> F2 MEDIUM slow. Route: drop — measured');
+    expect(prompt).toContain('Number each new finding from F3.');
+  });
+
+  it('reads the newest other verdict of the PR by modification time, never the head own file or another PR file', () => {
+    const files = new Map([
+      [`${REVIEWS}/7-${OLDER}.md`, 'F1 HIGH older. Route: fixer — a\n'],
+      [`${REVIEWS}/7-${OLD}.md`, 'F4 LOW newest other. Route: drop — b\n'],
+      [`${REVIEWS}/7-${HEAD}.md`, 'F9 HIGH the head own. Route: fixer — c\n'],
+      [`${REVIEWS}/17-${MOVED}.md`, 'F8 HIGH another PR. Route: fixer — d\n'],
+      [`${REVIEWS}/7-${OLD}.diff`, 'F7 HIGH a diff. Route: fixer — e\n'],
+    ]);
+    const mtimes = new Map([
+      [`${REVIEWS}/7-${OLDER}.md`, 100],
+      [`${REVIEWS}/7-${OLD}.md`, 200],
+      [`${REVIEWS}/7-${HEAD}.md`, 900],
+      [`${REVIEWS}/17-${MOVED}.md`, 800],
+      [`${REVIEWS}/7-${OLD}.diff`, 700],
+    ]);
+    const deps = {
+      listFiles: (dir: string) => [...files.keys()].filter((f) => path.dirname(f) === dir).map((f) => path.basename(f)),
+      modifiedMs: (f: string) => mtimes.get(f) ?? null,
+      readText: (f: string) => files.get(f) ?? null,
+    };
+    expect(previousFindings(deps, REVIEWS, 7, HEAD)).toEqual(['F4 LOW newest other. Route: drop — b']);
+    mtimes.set(`${REVIEWS}/7-${OLDER}.md`, 300);
+    expect(previousFindings(deps, REVIEWS, 7, HEAD)).toEqual(['F1 HIGH older. Route: fixer — a']);
+    expect(previousFindings(deps, REVIEWS, 8, HEAD)).toEqual([]);
   });
 });

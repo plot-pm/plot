@@ -79,6 +79,75 @@ describe('the issue poll asks the source the domain names', () => {
     );
   });
 
+  // `Tracker: plot` says the repository keeps no external tracker. On a git host with no issue list nothing exists to
+  // read: the poll records the absence as `no-tracker`, so the board does not report a read that never happened.
+  it('records `no-tracker` for `Tracker: plot` on a Bitbucket repository, and asks nobody', async () => {
+    const dir = scripts('plot', 0);
+    const entry = freshCacheEntry();
+    entry.backend = 'bitbucket';
+
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
+
+    expect(hostCalls(dir)).toEqual([]);
+    expect(entry.issueAnswer).toBe('unsupported');
+    expect(entry.issueError).toBeNull();
+    expect(entry.issueAbsenceKind).toBe('no-tracker');
+    expect(entry.issueAbsence).toContain('the git host `bitbucket` has no issue list to read');
+  });
+
+  it('asks the git host for `Tracker: plot` on GitHub, and records no absence', async () => {
+    const dir = scripts('plot', 0);
+    const entry = freshCacheEntry();
+    entry.backend = 'github';
+
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
+
+    expect(hostCalls(dir)[0]).toBe('issue-list --paged --limit 1000');
+    expect(entry.issueAnswer).toBe('answered');
+    expect(entry.issueAbsence).toBeNull();
+    expect(entry.issueAbsenceKind).toBeNull();
+    expect(entry.issueAbsenceKind).toBeNull();
+  });
+
+  it('records `not-listed`, not `no-tracker`, for a declared tracker no connector lists', async () => {
+    const dir = scripts('linear https://linear.app/acme', 0);
+    const entry = freshCacheEntry();
+    entry.backend = 'bitbucket';
+
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
+
+    expect(entry.issueAnswer).toBe('unsupported');
+    expect(entry.issueAbsenceKind).toBe('not-listed');
+  });
+
+  it('records `not-listed` for a Bitbucket repository that declared no tracker at all', async () => {
+    const dir = scripts('', 0);
+    const entry = freshCacheEntry();
+    entry.backend = 'bitbucket';
+
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
+
+    expect(entry.issueAbsenceKind).toBe('not-listed');
+  });
+
+  it('records `not-listed` where the host adapter cannot be asked (exit 4), and keeps the failure a failure', async () => {
+    const unaskable = freshCacheEntry();
+    unaskable.backend = 'github';
+    const dir = scripts('', 4, UNASKABLE);
+    await refreshIssues({ repoRoot: dir, scriptsDir: dir }, unaskable);
+    expect(unaskable.issueAnswer).toBe('unsupported');
+    expect(unaskable.issueAbsenceKind).toBe('not-listed');
+
+    // A declared Jira tracker whose read fails is a failed read, and it carries no absence kind.
+    const failing = freshCacheEntry();
+    failing.backend = 'bitbucket';
+    const broken = scripts('jira https://acme.atlassian.net', 1, 'plot-host: the tracker did not answer');
+    await refreshIssues({ repoRoot: broken, scriptsDir: broken }, failing);
+    expect(failing.issueAnswer).toBe('failed');
+    expect(failing.issueAbsence).toBeNull();
+    expect(failing.issueAbsenceKind).toBeNull();
+  });
+
   it('keeps the adapter’s reason where the git host cannot be asked (exit 4)', async () => {
     const dir = scripts('', 4, UNASKABLE);
     const entry = freshCacheEntry();
@@ -98,6 +167,7 @@ describe('the issue poll asks the source the domain names', () => {
     const entry = freshCacheEntry();
     entry.backend = 'bitbucket';
     entry.issueAbsence = 'Open issues are not listed: stale';
+    entry.issueAbsenceKind = 'no-tracker';
 
     await refreshIssues({ repoRoot: dir, scriptsDir: dir }, entry);
 

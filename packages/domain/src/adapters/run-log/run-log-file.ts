@@ -74,8 +74,9 @@ const encodeLine = (line: RunLogLine): string =>
  *
  * **A TORN OR FOREIGN LINE CONTRIBUTES NOTHING**, the same choice every other
  * `.plot/state/` reader makes: a line that does not split into exactly seven
- * fields, or whose `step`/`outcome` is not one this file's enums declare, is
- * skipped rather than read as a guess.
+ * fields, whose `at` is empty, or whose `step` is not one this file's enum
+ * declares, is skipped rather than read as a guess. An empty `plan` is a
+ * reading: the line names a branch no plan names.
  *
  * @param rawLine - one line of the file, without its newline.
  * @returns the line, or null where it does not parse.
@@ -84,7 +85,7 @@ export const decodeRunLogLine = (rawLine: string): RunLogLine | null => {
   const fields = rawLine.split('\t').map(unescapeField);
   if (fields.length !== 7) return null;
   const [plan, branch, pr, head, step, outcome, at] = fields;
-  if (plan === '' || at === '') return null;
+  if (at === '') return null;
   const parsedStep = RunLogStepSchema.safeParse(step);
   if (!parsedStep.success) return null;
   return { plan, branch, pr, head, step: parsedStep.data, outcome, at };

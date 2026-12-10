@@ -1,0 +1,1 @@
+../2026-12-07-a-recovered-default-branch-warns-again.md

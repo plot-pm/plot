@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3905
@@ -14,6 +14,9 @@
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-release-finish-books-what-shipped`
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-sprint-plan-books-only-from-its-tag`
+- **Started:** 2026-12-06, Jan Wloka, `bug/a-release-finish-names-what-it-left`
+- **Delivered:** 2026-12-06
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 
@@ -64,11 +67,11 @@ Verified on `origin/main` at `e700e11e3` on 2026-12-05, and on this branch at `c
 
 ### Sprint arm reads the tag
 
-- `bug/a-sprint-plan-books-only-from-its-tag` — `releaseScope` applies `tagVerdict` to Delivered sprint plans, so a plan whose slices merged after the tag, or shipped in another version, is named and not booked <!-- tests: domain tests that fail before the fix: rules-release-scope.test.ts, a Delivered sprint plan with verdict slice-after-tag and one with outside are not owed by releaseOwed and are named with their reason; in-tag is owed; no-merge-subject and slice-foreign are owed with the unproven source; a missing reading and an unaskable reading are owed as today. workflows-release-finish.test.ts: a re-run of a closed sprint's version books nothing for a sprint plan delivered after the tag. release-unbooked.test.ts: releaseUnbooked and releaseFinish agree on the narrowed set. -->
+- `bug/a-sprint-plan-books-only-from-its-tag` — `releaseScope` applies `tagVerdict` to Delivered sprint plans, so a plan whose slices merged after the tag, or shipped in another version, is named and not booked <!-- tests: domain tests that fail before the fix: rules-release-scope.test.ts, a Delivered sprint plan with verdict slice-after-tag and one with outside are not owed by releaseOwed and are named with their reason; in-tag is owed; no-merge-subject and slice-foreign are owed with the unproven source; a missing reading and an unaskable reading are owed as today. workflows-release-finish.test.ts: a re-run of a closed sprint's version books nothing for a sprint plan delivered after the tag. release-unbooked.test.ts: releaseUnbooked and releaseFinish agree on the narrowed set. --> → #3948
 
 ### Finish tells the person
 
-- `bug/a-release-finish-names-what-it-left` — the finish record, the route answer and the board message carry the notes of a `booked` and an `already-released` finish, and Book as Released is disabled with its reason where the sprint is held open and nothing is owed <!-- tests: tests that fail before the fix: release-finish-record / ask-release-finish tests, an already-released finish records its notes; release-finish-route.test.ts, already-released answers its notes and detail; release-finish-wording.test.ts, a booked answer prints its notes after the booked list and already-released prints the detail; delivery-row-form.test.ts, bookReleasedAction is disabled with the held-sprint reason where plans is empty and sprintHeld is set, and enabled where sprintOpen is set and sprintHeld is null; release-unbooked.test.ts, sprintHeld names the open sprint and its unfinished Must slugs and is null where only a Should or Could is unfinished. -->
+- `bug/a-release-finish-names-what-it-left` — the finish record, the route answer and the board message carry the notes of a `booked` and an `already-released` finish, and Book as Released is disabled with its reason where the sprint is held open and nothing is owed <!-- tests: tests that fail before the fix: release-finish-record / ask-release-finish tests, an already-released finish records its notes; release-finish-route.test.ts, already-released answers its notes and detail; release-finish-wording.test.ts, a booked answer prints its notes after the booked list and already-released prints the detail; delivery-row-form.test.ts, bookReleasedAction is disabled with the held-sprint reason where plans is empty and sprintHeld is set, and enabled where sprintOpen is set and sprintHeld is null; release-unbooked.test.ts, sprintHeld names the open sprint and its unfinished Must slugs and is null where only a Should or Could is unfinished. --> → #3952
 
 ## Notes
 

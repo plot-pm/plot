@@ -177,6 +177,9 @@ export const decide = (request: Request): TransitionResult => {
         channel: request.channel,
         ...(request.slices === undefined ? {} : { slices: request.slices }),
         people: request.people,
+        // The stdin request carries no shape reading and this entry reads no
+        // tree, so it judges the arm with the gates off.
+        shape: { gates: 'off' },
       });
     case 'deliver':
       return deliver(request.plan, { on: request.on });

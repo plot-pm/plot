@@ -59,8 +59,12 @@ export interface YouHeaderGroup extends HeaderGroupBase {
   numbers: HeaderNumber[];
   /** `oldest waits 2h`, or `null` where no You item has an age. */
   oldest: string | null;
-  /** The triage count: `null` while the tracker has not answered. `text` reads `tickets unread` then, and `note` names the age of the last good rows where known. */
-  tickets: { count: number | null; text: string; note: string | null };
+  /**
+   * The triage count: `null` while the tracker has not answered. `text` reads `tickets unread` then, and `note` names
+   * the age of the last good rows where known. `absent` is true where the repository has no tracker: `count` is `0`,
+   * `text` reads `no tracker`, and nothing is unread.
+   */
+  tickets: { count: number | null; text: string; note: string | null; absent: boolean };
   /** The release approvals that cannot run, each with its reason. */
   releases: HeaderReleaseWait[];
 }
@@ -127,7 +131,7 @@ export interface HeaderSupervisor {
 export interface DeliveryHeaderInput {
   you: {
     /** `youHeader`'s counts: `blocks-delivery`, `input-to-the-fleet`, `unblock` and `tickets`. */
-    counts: readonly { key: string; count: number | null }[];
+    counts: readonly { key: string; count: number | null; absent?: 'no-tracker' }[];
     /** The wait in minutes of each You item; `null` where unread. */
     ages: readonly (number | null | undefined)[];
     /** The release approvals the cards owe (`releaseTodoEntries`). */
@@ -185,6 +189,7 @@ const youGroup = (input: DeliveryHeaderInput): YouHeaderGroup => {
   const countOf = (key: string): number | null => input.you.counts.find((c) => c.key === key)?.count ?? null;
   const numbers = YOU_NUMBERS.map(([key, words, tone]) => ({ key, count: countOf(key) ?? 0, words, tone }));
   const tickets = countOf('tickets');
+  const absent = input.you.counts.find((c) => c.key === 'tickets')?.absent === 'no-tracker';
   const unread = unreadOf(unreadCount(input, 'item'));
   const kind: HeaderKind = unread !== null || tickets === null ? 'unread'
     : numbers.every((n) => n.count === 0) && tickets === 0 ? 'clear' : 'counts';
@@ -198,8 +203,9 @@ const youGroup = (input: DeliveryHeaderInput): YouHeaderGroup => {
     oldest: oldestWaitsClause(input.you.ages),
     tickets: {
       count: tickets,
-      text: tickets === null ? 'tickets unread' : `${tickets} tickets need triage`,
+      text: absent ? 'no tracker' : tickets === null ? 'tickets unread' : `${tickets} tickets need triage`,
       note: tickets === null ? input.you.ticketNote : null,
+      absent,
     },
     releases: input.you.releases.filter((r) => !r.blocks).map((r) => ({ label: `Approve release ${r.label}`, reason: r.reason })),
   };
@@ -308,7 +314,8 @@ const machineGroup = (input: DeliveryHeaderInput): MachineHeaderGroup => {
  * reads `clear` where its three numbers are 0 and no item is unread; You also
  * needs a triage count of 0. An `unplaced` item with reason `unread` adds the
  * `! N not read` clause to both groups and makes them `unread`; a `null`
- * triage count makes You `unread` and reads `tickets unread`. A release
+ * triage count makes You `unread` and reads `tickets unread`; a repository with
+ * no tracker reads `no tracker` over a triage count of 0 and stays `clear`. A release
  * approval that cannot run (`blocks` false) adds nothing to the red number and
  * shows as a grey line with its reason.
  *

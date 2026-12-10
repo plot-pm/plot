@@ -1,5 +1,6 @@
 import { CI_WORKFLOW_DIR } from '../adapters/ci-workflow-path.js';
-import type { FixerAttemptsRecord, FixerRerunAnswer } from '../entities/fixer-attempts.js';
+import { FixerRerouteSchema, type FixerAttemptsRecord, type FixerReroute, type FixerRerunAnswer } from '../entities/fixer-attempts.js';
+import type { RoutedFinding } from './review-verdict.js';
 import { roleRunAlive, type PidCheck } from './role-run-alive.js';
 import type { RunFailureCause } from './run-failure-cause.js';
 
@@ -14,9 +15,13 @@ export const FIXER_FINDINGS_MAX = 60_000;
  * absent or `'none'` where no re-run was recorded. It carries the cause
  * `runFailureCause` read from the head's failed runs in `cause`; absent where
  * the tick read none.
+ *
+ * A HIGH start carries the head's routed findings in `routed`, as
+ * `reviewRoutes` read them from that head's verdict; absent where the tick
+ * read none.
  */
 export type FixerEvidence =
-  | { readonly kind: 'high'; readonly findings: string }
+  | { readonly kind: 'high'; readonly findings: string; readonly routed?: readonly RoutedFinding[] }
   | {
       readonly kind: 'ci-red';
       readonly failingChecks: readonly string[];
@@ -36,7 +41,15 @@ export interface FixerPromptInput {
   /** The head SHA the fixer is started for. */
   readonly head: string;
   readonly evidence: FixerEvidence;
+  /**
+   * The `builds:` value of the plan slice that names the branch; absent or
+   * `''` where no plan names the branch or the slice carries none.
+   */
+  readonly builds?: string;
 }
+
+/** The file a fixer writes in its worktree to reroute a head's HIGH findings instead of fixing them. */
+export const FIXER_REROUTE_FILENAME = 'PLOT-REROUTE';
 
 /** The prompt for one fixer run, or why none is built. */
 export type FixerPrompt =
@@ -50,7 +63,16 @@ export type FixerPrompt =
  * detached checkout of that head, and says to push with
  * `git push origin HEAD:<branch>` and never with force. A HIGH run carries the
  * review findings verbatim, cut at {@link FIXER_FINDINGS_MAX} characters with
- * a note; a CI-red run names the failing checks, or says the index named none,
+ * a note. Where the HIGH run carries routed findings, the prompt lists each
+ * HIGH and each MEDIUM routed `fixer` with its key, route and reason, and no
+ * LOW; with no routed findings, or none of those, it adds no list. A HIGH run
+ * states the reroute rule: where any fix on the head must change something
+ * outside the slice's `builds:` elements, or behaviour the plan's `Done when`
+ * does not name, the fixer fixes nothing on the head, writes
+ * {@link FIXER_REROUTE_FILENAME} with `ticket` or `next-sprint`, a colon and
+ * its reason, and ends without a commit; the rule is all or nothing per head.
+ * The rule names the slice's `builds:` value where `input.builds` carries one.
+ * A CI-red run names the failing checks, or says the index named none,
  * and says the failed jobs were re-run once and failed again where the head's
  * re-run answered `asked`, or that no re-run ran where it answered `failed`,
  * `unaskable` or `no-failed-run`. It names the cause the tick read: a step of
@@ -89,6 +111,26 @@ export const fixerPrompt = (input: FixerPromptInput): FixerPrompt => {
       '--- review findings ---',
       text,
       '--- end of review findings ---',
+    );
+    const listed = (evidence.routed ?? []).filter((f) => f.severity === 'HIGH' || (f.severity === 'MEDIUM' && f.route === 'fixer'));
+    if (listed.length > 0) {
+      lines.push(
+        '',
+        'The reviewer routed these findings. Fix each one listed here, a MEDIUM routed fixer included:',
+        ...listed.map((f) => `- ${f.key} ${f.severity}, route ${f.route}: ${f.reason}`),
+      );
+    }
+    const builds = (input.builds ?? '').trim();
+    lines.push(
+      '',
+      '--- scope rule ---',
+      ...(builds === '' ? [] : [`The slice builds: ${builds}`]),
+      `Where any fix on ${head} must change something outside the slice's \`builds:\` elements, or behaviour the plan's \`Done when\` does not name, fix nothing on ${head}.`,
+      `Instead write a file named \`${FIXER_REROUTE_FILENAME}\` at the root of your worktree. Its content is one line: \`ticket\` or \`next-sprint\`, a colon, and your reason, for example \`ticket: the fix changes the merge arm\`.`,
+      'Write `ticket` where the fix belongs in this sprint but outside this slice, and `next-sprint` where it belongs in a later sprint.',
+      `Then end without a commit and without a push. Do not commit the \`${FIXER_REROUTE_FILENAME}\` file.`,
+      `The rule is all or nothing per head: fix every HIGH finding on ${head}, or fix none and write the file. Never fix part of them and write the file; fleetd refuses a reroute beside a pushed commit.`,
+      '--- end of scope rule ---',
     );
   } else if (evidence.kind === 'conflict') {
     const base = evidence.base.trim();
@@ -153,4 +195,22 @@ export const endedFixerAttempts = (
   return record.attempts.flatMap((attempt, index) =>
     attempt.inFlight !== undefined && !roleRunAlive({ role: 'fixer', pid: String(attempt.inFlight.pid), check }) ? [index] : [],
   );
+};
+
+/**
+ * Reads the text of a {@link FIXER_REROUTE_FILENAME} file.
+ *
+ * The text is a route, a colon and a reason. The route is trimmed. The reason
+ * may hold further colons; each run of whitespace in it, a line break
+ * included, reads as one space, so the reason fits one run-log line.
+ *
+ * @param text - the file's content.
+ * @returns the reroute; `unreadable` where the text holds no colon, the route
+ *   is neither `ticket` nor `next-sprint`, or the reason is empty.
+ */
+export const parseFixerReroute = (text: string): FixerReroute | 'unreadable' => {
+  const colon = text.indexOf(':');
+  if (colon < 0) return 'unreadable';
+  const parsed = FixerRerouteSchema.safeParse({ route: text.slice(0, colon).trim(), reason: text.slice(colon + 1).replace(/\s+/g, ' ').trim() });
+  return parsed.success ? parsed.data : 'unreadable';
 };

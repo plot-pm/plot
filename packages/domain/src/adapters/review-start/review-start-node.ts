@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import type { Detached } from '../../ports/detached.js';
 import { KILL_GRACE_MS } from '../run-script.js';
-import { reviewRunLive, type ReviewRunEntry, type ReviewStart } from '../../rules/review-run.js';
+import { reviewLockPid, reviewRunLive, type ReviewRunEntry, type ReviewStart } from '../../rules/review-run.js';
 
 /** Where the live review runs are recorded, one entry per PR and head. */
 export const reviewInFlightPath = (repoRoot: string): string =>
@@ -100,6 +100,54 @@ export const readReviewRuns = (
 ): { entry: ReviewRunEntry; pidAlive: boolean }[] | null => {
   const entries = readList<ReviewRunEntry>(reviewInFlightPath(repoRoot));
   return entries === null ? null : entries.map((entry) => ({ entry, pidAlive: entry.pid > 0 && pidAlive(entry.pid) }));
+};
+
+/** Where `plot-review` keeps its run locks: `<common git dir>/plot/state/reviews/`. */
+export const reviewLocksDir = (commonDir: string): string => join(commonDir, 'plot', 'state', 'reviews');
+
+const LOCK_NAME = /^(\d+)-([0-9a-f]{7,64})\.lock$/;
+
+/**
+ * Every `plot-review` run lock in a directory, each as a review entry with whether its pid answers.
+ *
+ * A lock named `<pr>-<sha>.lock` holding `<pid>\t<run id>` gives an entry with
+ * that PR, head and pid, `mode: 'review'`, and the file's mtime as `startedAt`.
+ * Reads no liveness bound; the caller applies `reviewRunLive`.
+ *
+ * @param dir - the lock directory, {@link reviewLocksDir}.
+ * @param pidAlive - whether a pid answers.
+ * @returns one read per readable lock; `[]` where the directory cannot be read. A file with
+ *   another name, an unreadable file and a body `reviewLockPid` rejects each give no read
+ *   and leave the other locks whole.
+ */
+export const readReviewLocks = (
+  dir: string,
+  pidAlive: (pid: number) => boolean,
+): { entry: ReviewRunEntry; pidAlive: boolean }[] => {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const reads: { entry: ReviewRunEntry; pidAlive: boolean }[] = [];
+  for (const name of names) {
+    const match = LOCK_NAME.exec(name);
+    if (match === null) continue;
+    const file = join(dir, name);
+    let pid: number | null;
+    let startedAt: number;
+    try {
+      pid = reviewLockPid(readFileSync(file, 'utf8'));
+      startedAt = statSync(file).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (pid === null) continue;
+    const entry: ReviewRunEntry = { pr: Number(match[1]), head: match[2]!, pid, startedAt, mode: 'review' };
+    reads.push({ entry, pidAlive: pidAlive(pid) });
+  }
+  return reads;
 };
 
 /**

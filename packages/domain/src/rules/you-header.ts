@@ -1,5 +1,5 @@
-import type { IssueAnswer } from '../entities/issue.js';
 import type { YouGroup } from './delivery-placement.js';
+import type { TrackerReading } from './issue-source.js';
 import type { Ownership } from './ownership.js';
 import { TICKETS_ANCHOR } from './tickets-section.js';
 import type { PhaseEntry, PhaseMap } from './workflow-phases.js';
@@ -17,6 +17,8 @@ export interface YouHeaderCount {
   words: string;
   /** The DOM id the count scrolls to; `null` where nothing renders for it. */
   anchor: string | null;
+  /** Set on the ticket count where the repository has no tracker: `count` is then `0`, the tickets that exist, and `text` says so. */
+  absent?: 'no-tracker';
 }
 
 /** The three phases the strip names, by what each holds. */
@@ -61,8 +63,8 @@ export interface YouHeaderInput {
   groups: readonly { key: string; count: number }[];
   /** The tickets the placement rule gave the Tickets section. */
   tickets: readonly { ownership: Ownership }[];
-  /** Whether the tracker answered; `null` where nobody asked. */
-  ticketAnswer: IssueAnswer | null;
+  /** Whether the tracker answered, or `no-tracker` where the repository has none; `null` where nobody asked. */
+  ticketAnswer: TrackerReading | null;
   map: PhaseMap;
   /** The live stories, not Done or Archived. */
   stories: readonly StripStory[];
@@ -97,7 +99,8 @@ const entryText = (name: string | null, count: number | null): string =>
  * `todoList` marks `blocks-delivery`, so the two counts agree. A group count links to `deliveryGroupAnchor`
  * where the group has rows, to the first counted release's card where only releases count, and nowhere otherwise.
  * The ticket count is `null` while the tracker has not answered, and links to `TICKETS_ANCHOR`
- * where the Tickets section renders, which includes the absent reading.
+ * where the Tickets section renders, which includes the absent reading. A repository with no tracker
+ * has no ticket to triage: its count is `0`, it reads `no tracker` and links nowhere.
  * The strip names its three phases from `map`: the phase holding a story status, the phase holding
  * `plan:draft` or `plan:design`, and the phase holding `plan:approved`. A role the map gives no phase
  * keeps its count with no name. Every count leaves out an item whose ownership is `'theirs'`.
@@ -108,7 +111,8 @@ const entryText = (name: string | null, count: number | null): string =>
  */
 export const youHeader = (input: YouHeaderInput): YouHeader => {
   const answered = input.ticketAnswer === 'answered';
-  const tickets = answered ? input.tickets.filter((t) => !theirs(t.ownership)).length : null;
+  const noTracker = input.ticketAnswer === 'no-tracker';
+  const tickets = answered ? input.tickets.filter((t) => !theirs(t.ownership)).length : noTracker ? 0 : null;
 
   const releases = (input.releases ?? []).filter((r) => r.blocks);
   const counts: YouHeaderCount[] = input.groups.filter((g) => isYouGroup(g.key)).map((g) => {
@@ -122,13 +126,15 @@ export const youHeader = (input: YouHeaderInput): YouHeader => {
       anchor: g.count > 0 ? deliveryGroupAnchor(g.key) : owed[0]?.anchor ?? null,
     };
   });
-  counts.push({
-    key: 'tickets',
-    count: tickets,
-    text: tickets === null ? 'tickets to triage: not read' : `${tickets} tickets to triage`,
-    words: tickets === null ? 'tickets to triage: not read' : 'tickets to triage',
-    anchor: tickets === null || tickets > 0 ? TICKETS_ANCHOR : null,
-  });
+  counts.push(noTracker
+    ? { key: 'tickets', count: 0, text: 'no tracker', words: 'no tracker', anchor: null, absent: 'no-tracker' }
+    : {
+      key: 'tickets',
+      count: tickets,
+      text: tickets === null ? 'tickets to triage: not read' : `${tickets} tickets to triage`,
+      words: tickets === null ? 'tickets to triage: not read' : 'tickets to triage',
+      anchor: tickets === null || tickets > 0 ? TICKETS_ANCHOR : null,
+    });
 
   const storyEntry = holder(input.map, 'story');
   const stories = input.stories.filter((s) =>

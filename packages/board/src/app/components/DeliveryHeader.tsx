@@ -54,13 +54,18 @@ export const DeliveryHeader = ({ header, release, onJump }: { header: DeliveryHe
         {you.releases.map((r) => (
           <p key={r.label} data-header-release-wait className="delivery-text-muted">{r.label} · {r.reason}</p>
         ))}
-        <p data-header-tickets={you.tickets.count ?? 'unread'} className="delivery-text-muted">
+        <p data-header-tickets={you.tickets.absent ? 'no-tracker' : you.tickets.count ?? 'unread'} className="delivery-text-muted">
           {you.tickets.text}
-          {you.tickets.note !== null && <span data-header-tickets-note> · {you.tickets.note}</span>} ·{' '}
-          <button type="button" data-header-triage onClick={() => onJump(TICKETS_ANCHOR)} className="delivery-text-link">
-            <LinkIcon kind="ticket" />
-            triage ›
-          </button>
+          {you.tickets.note !== null && <span data-header-tickets-note> · {you.tickets.note}</span>}
+          {!you.tickets.absent && (
+            <>
+              {' '}·{' '}
+              <button type="button" data-header-triage onClick={() => onJump(TICKETS_ANCHOR)} className="delivery-text-link">
+                <LinkIcon kind="ticket" />
+                triage ›
+              </button>
+            </>
+          )}
         </p>
       </Group>
       <Group group={work} onJump={onJump}>

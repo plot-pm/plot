@@ -27,6 +27,7 @@ const readings = (over: Partial<ApproveReadings> = {}): ApproveReadings => ({
   spikeMerged: MERGED,
   slicesPushed: PUSHED,
   pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/a-plan' },
+  shape: { gates: 'off' },
   ...over,
 });
 const input = (): ApproveInput => ({ on: '2026-10-13', who: 'jwloka', channel: 'plan-PR #42 merged', people: ['jwloka'] });
@@ -99,7 +100,7 @@ describe('approve of a Design plan with a spike — the transition', () => {
     releasedRecord: '',
     spikeApprovedRecord,
   });
-  const base: TransitionInput = { on: '2026-10-13', who: 'jwloka', channel: 'plan-PR #42 merged', people: ['jwloka'], slices: SPIKE };
+  const base: TransitionInput = { on: '2026-10-13', who: 'jwloka', channel: 'plan-PR #42 merged', people: ['jwloka'], slices: SPIKE, shape: { gates: 'off' } };
   const spikeOn = '2026-10-12, jwloka, in-session';
 
   it('refuses spike-unmerged without a merge reading', () => {

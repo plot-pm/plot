@@ -20,6 +20,12 @@ import {
 } from '../src/rules/release-hold.js';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 import { mergeAt, type MergePorts } from '../src/workflows/merge.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.js';
+import { releaseHoldLiftAt } from '../src/workflows/release-hold.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const BOUND = 3_600_000;
 const MIN = 60_000;
@@ -189,6 +195,25 @@ describe('advanceReleaseHold', () => {
   });
 });
 
+describe('advanceReleaseHold over the lift the controller writes', () => {
+  it('ends the automatic hold on the head a prefix lift named, past an expired person hold on another PR', async () => {
+    let record: ReleaseHoldPersonRecord | null = person({ pr: 3700, head: HEAD_C, at: iso(T0 - 2 * BOUND) });
+    const store: ReleaseHoldPersonStore = {
+      read: async () => answered(record),
+      write: async (next) => { record = next; return answered(undefined); },
+    };
+    const auto = held();
+    expect(advanceReleaseHold(auto, pass({ person: record }), T0 + MIN, BOUND).holds).toBe(true);
+    const lifted = await releaseHoldLiftAt({
+      caller: 'person', who: 'jwloka', store,
+      rows: async () => answered([releaseRow()]), defaultBranchName: async () => answered('main'),
+      auto: async () => answered(auto), checksWaitMs: BOUND, now: () => T0 + MIN,
+    }, HEAD_A.slice(0, 9));
+    expect(lifted).toMatchObject({ ok: true, pr: 3719, head: HEAD_A });
+    expect(advanceReleaseHold(auto, pass({ person: record }), T0 + MIN, BOUND).holds).toBe(false);
+  });
+});
+
 describe('autoReleaseHold and releaseWaiting', () => {
   const rows = [releaseRow()];
 
@@ -289,6 +314,7 @@ describe('the merge arm, mergeAt and the automatic hold', () => {
         auto: { read: async () => answered(auto), write: async () => answered(undefined) },
         rows: async () => answered([releaseRow()]),
       },
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, calls };
   };

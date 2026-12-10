@@ -18,14 +18,21 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { isSyncPr, mayBeSyncPr, syncPathVerdict, type UnreadSyncGate } from '@plot-pm/domain/rules/state-sync';
 import { stateSyncGateFor, type StateSyncGate } from './state-sync-gate.js';
 import {
+  emptyChange,
   reviewerCommand,
   reviewerRoleFloor,
   reviewRequestBlock,
+  reviewSliceOf,
+  keyedFindingLines,
   reviewVerdict,
   type ReviewCounts,
 } from '@plot-pm/domain/rules/review-verdict';
+import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
+import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
+import { planForBranch } from '@plot-pm/domain/rules/plan-for-branch';
+import { findPlanForBranch } from './plan-lookup.js';
 import { carriedReview, type CarriedReview, type PriorReview } from '@plot-pm/domain/rules/review-carry';
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -71,7 +78,14 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * names the verdict file holding the findings, and the run exits
  * {@link EXIT.issueNotOpened}.
  *
- * Every refusal writes no status and exits non-zero with the reason.
+ * A change whose file list is empty, or holds only `PLOT-BLOCKED*` markers
+ * (`emptyChange`), starts no reviewer and posts no comment: the run writes
+ * `failure` with `empty-change: PR #<n> changes no file` and exits
+ * {@link EXIT.refused}. The check runs before the diff file is written and
+ * before an earlier review is carried, so a passed review of an empty diff
+ * never carries to a head that changes nothing.
+ *
+ * Every other refusal writes no status and exits non-zero with the reason.
  */
 
 /** The exit codes the caller reads. */
@@ -80,7 +94,7 @@ export const EXIT = {
   ok: 0,
   /** The arguments were unusable. */
   usage: 2,
-  /** The run refused; no status was written. */
+  /** The run refused; no status was written, except `failure` for an empty change. */
   refused: 3,
   /**
    * A status was written, and the findings were not posted: the host cannot
@@ -131,6 +145,13 @@ export interface ReviewDeps {
   readText: (file: string) => string | null;
   /** The file names in `dir`; an empty list where it does not exist or cannot be read. */
   listFiles: (dir: string) => string[];
+  /** A file's modification time in milliseconds; null where it does not exist or cannot be read. */
+  modifiedMs: (file: string) => number | null;
+  /**
+   * The text of the plan whose slices name `branch`, read through the plan
+   * lookup; null where no plan names it or the lookup did not read.
+   */
+  planText: (branch: string) => Promise<string | null>;
   writeText: (file: string, text: string) => void;
   removeFile: (file: string) => void;
   /** The current time, UTC to the second, as `2026-10-19T16:44:37Z`. */
@@ -378,6 +399,34 @@ const markPending = async (deps: ReviewDeps, pr: Pr, sha: string, lock: RunLock)
 };
 
 /**
+ * Writes `plot/review: failure` on `sha` for a change that holds no work, under
+ * the same two write-time guards as {@link finishReview}: no write over a
+ * `failure` on the head, and none over another run's `pending`.
+ *
+ * @param deps - the ports.
+ * @param pr - the pull request under review.
+ * @param sha - the reviewed head.
+ * @param lock - this run's lock, whose run id the `pending` description carries.
+ * @returns {@link EXIT.refused} with one line naming `empty-change`, or the
+ *   refusal naming the guard or the refused write.
+ */
+const emptyChangeFailure = async (deps: ReviewDeps, pr: Pr, sha: string, lock: RunLock): Promise<ReviewOutcome> => {
+  const reading = await readTrusted(deps, pr.number);
+  if (reading !== null && reading.sha === sha) {
+    if (reading.state === 'failure') return refuse(`${sha} already carries a failure status; no run replaces it`);
+    if (reading.state === 'pending' && reading.description !== `run ${lock.runId}`) {
+      return refuse(`superseded by ${reading.description || 'another run'} before the status could be written`);
+    }
+  }
+  const description = `empty-change: PR #${pr.number} changes no file`;
+  const written = await deps.host.commitStatus({
+    sha, state: 'failure', context: REVIEW_CONTEXT, description, targetUrl: pr.url,
+  });
+  if (!written.ok) return refuse(`the host did not accept the status on ${sha}`);
+  return refuse(`PR #${pr.number} ${sha} failure, ${description}; no reviewer ran`);
+};
+
+/**
  * Runs one review.
  *
  * @param deps - the ports and file operations.
@@ -397,6 +446,23 @@ const priorReviews = (deps: ReviewDeps, reviews: string, number: number, sha: st
     const diff = deps.readText(path.join(reviews, `${number}-${head}.diff`));
     return verdictText === null || diff === null ? [] : [{ head, diff, verdictText }];
   });
+};
+
+/**
+ * The keyed finding lines of PR `number`'s previous verdict: the newest
+ * `<number>-<head>.md` in `reviews` by modification time, other than the
+ * verdict of `sha`. An empty list where there is none.
+ */
+export const previousFindings = (deps: Pick<ReviewDeps, 'listFiles' | 'modifiedMs' | 'readText'>, reviews: string, number: number, sha: string): string[] => {
+  const name = new RegExp(`^${number}-([0-9a-f]{40})\\.md$`);
+  const newest = deps.listFiles(reviews)
+    .filter((file) => { const head = name.exec(file)?.[1]; return head !== undefined && head !== sha; })
+    .map((file) => ({ file, at: deps.modifiedMs(path.join(reviews, file)) }))
+    .filter((entry): entry is { file: string; at: number } => entry.at !== null)
+    .sort((a, b) => b.at - a.at || (a.file < b.file ? 1 : -1))[0];
+  if (newest === undefined) return [];
+  const text = deps.readText(path.join(reviews, newest.file));
+  return text === null ? [] : keyedFindingLines(text);
 };
 
 export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOutcome> => {
@@ -451,12 +517,14 @@ export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOut
     try {
       const change = await deps.readChange(tree, pr.base, sha);
       if (!change.ok) return refuse(`the change of PR #${pr.number} could not be read: ${change.why}`);
+      if (emptyChange(change.files)) return await emptyChangeFailure(deps, pr, sha, lock);
       const diffWrite = writeTextOutcome(deps, diffFile, change.diff);
       if (diffWrite !== null) return diffWrite;
       carried = carriedReview(sha, change.diff, priorReviews(deps, reviews, pr.number, sha));
       if (carried !== null) {
         lines.push(`plot-review: the change of PR #${pr.number} at ${sha} equals the change reviewed at ${carried.from}; no reviewer ran`);
       }
+      const planText = carried === null && pr.head !== '' ? await deps.planText(pr.head) : null;
       const request = reviewRequestBlock({
         pr: pr.number,
         headSha: sha,
@@ -465,6 +533,8 @@ export const reviewPr = async (deps: ReviewDeps, ref: string): Promise<ReviewOut
         files: change.files,
         diffPath: diffFile,
         diff: change.diff,
+        slice: planText === null ? null : reviewSliceOf(planText, pr.head),
+        previousFindings: previousFindings(deps, reviews, pr.number, sha),
       });
       if (carried === null) ran = await agentRun.run({
         worktree: tree,
@@ -705,6 +775,14 @@ const machineDeps = async (cwd: string, scriptDir: string): Promise<ReviewDeps |
         return [];
       }
     },
+    modifiedMs: (file) => {
+      try {
+        return statSync(file).mtimeMs;
+      } catch {
+        return null;
+      }
+    },
+    planText: (branch) => planTextFor(repoRoot, scriptDir, branch),
     writeText: (file, text) => {
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(`${file}.tmp`, text);
@@ -735,6 +813,42 @@ const machineDeps = async (cwd: string, scriptDir: string): Promise<ReviewDeps |
     },
     removeLock: (file) => rmSync(file, { force: true }),
   };
+};
+
+/**
+ * The text of the plan whose slices name `branch`: in the declared planning
+ * clone, whose plans are listed and parsed at `origin/<default>`, read offline,
+ * and whose text is read from the clone's checkout; or else in `Plan
+ * directory` of the checkout at `repoRoot`.
+ *
+ * @returns the text; null where no plan names the branch, or where the
+ *   clone, the plan directory, a parse or the file did not read.
+ */
+const planTextFor = async (repoRoot: string, scriptDir: string, branch: string): Promise<string | null> => {
+  const context = { repoRoot, scriptDir };
+  const source = await planningCloneGit(context).read({ offline: true });
+  if (source.kind === 'unknown') return null;
+  if (source.kind === 'source') {
+    const store = source.plans(`origin/${source.mainBranch}`);
+    const files = await store.listPlans();
+    if (!files.ok) return null;
+    const texts = new Map<string, string>();
+    for (const file of files.value) {
+      const read = await store.readText(file);
+      if (read.ok && read.value !== null && read.value.includes(branch)) texts.set(file, read.value);
+    }
+    const records = await store.readPlans([...texts.keys()]);
+    if (!records.ok) return null;
+    const found = planForBranch(records.value, branch);
+    return found === undefined ? null : (texts.get(found.file) ?? null);
+  }
+  const store = planStoreShell(context);
+  const dir = await store.config('Plan directory', 'docs/plans/');
+  const planDir = dir.ok && dir.value.trim() !== '' ? dir.value.trim() : 'docs/plans/';
+  const found = await findPlanForBranch(store, planDir, branch);
+  if (found.kind !== 'found') return null;
+  const text = await store.readText(found.plan.file);
+  return text.ok ? text.value : null;
 };
 
 /**

@@ -49,6 +49,7 @@ const recorder = (overrides: Partial<Refs> = {}) => {
     commitSubjects: note('commitSubjects', [{ at: 1, subject: 's', tree: 't', parentTree: null }]),
     changedFiles: note('changedFiles', ['src/a.ts']),
     conflictPaths: note('conflictPaths', ['src/a.ts']),
+    branchPlanAuthors: note('branchPlanAuthors', new Map([['docs/plans/x.md', 'Ada']])),
     containsMany: (pairs: ReadonlyArray<{ ancestor: string; descendant: string }>) => {
       calls.push(['containsMany', pairs]);
       return Promise.resolve(answered(pairs.map((p) => (p.ancestor === oid(66) ? 'unknown' : p.ancestor === p.descendant ? 'yes' : p.ancestor < p.descendant ? 'yes' : 'no'))));
@@ -168,6 +169,19 @@ describe('a held answer is served without asking git', () => {
     expect(cache.stats.hits).toBe(7);
   });
 
+  it('reads branchPlanAuthors once for unchanged oids, by oid, and again for a moved tip', async () => {
+    const { refs, only } = recorder();
+    const cache = freshWalkCache();
+    const wrapped = wrap(refs, cache);
+    const first = await wrapped.branchPlanAuthors(MAIN, 'origin/feature/a', 'docs/plans/');
+    cache.begin();
+    const second = await wrapped.branchPlanAuthors(MAIN, 'origin/feature/a', 'docs/plans/');
+    expect(first).toEqual(second);
+    expect(only('branchPlanAuthors')).toEqual([['branchPlanAuthors', MAIN, TIP_A, 'docs/plans/']]);
+    await wrap(refs, cache).branchPlanAuthors(MAIN, 'origin/feature/b', 'docs/plans/');
+    expect(only('branchPlanAuthors')).toHaveLength(2);
+  });
+
   it('asks git for a name or a range the snapshot does not cover, and caches nothing for it', async () => {
     const { refs, calls } = recorder();
     const cache = freshWalkCache();
@@ -182,7 +196,8 @@ describe('a held answer is served without asking git', () => {
     await wrapped.changedFiles('origin/feature/a');
     await wrapped.changedFiles('origin/feature/gone', 'main');
     await wrapped.conflictPaths('HEAD', 'origin/feature/a');
-    expect(calls).toHaveLength(10);
+    await wrapped.branchPlanAuthors(MAIN, 'origin/feature/gone', 'docs/plans/');
+    expect(calls).toHaveLength(11);
     expect(cache.size()).toBe(0);
   });
 

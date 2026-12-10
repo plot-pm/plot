@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3932
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/discovery-mine-defaults-to-strict`
 - **Started:** 2026-12-06, Jan Wloka, `bug/the-strict-control-always-shows`
 - **Delivered:** 2026-12-06
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

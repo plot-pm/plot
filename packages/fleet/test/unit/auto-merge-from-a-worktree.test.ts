@@ -5,15 +5,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PR_INDEX_VERSION } from '@plot-pm/domain';
-import { defaultBranchFile, prIndexFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
+import { defaultBranchFile, prHoldPersonFile, prIndexFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { Host } from '@plot-pm/domain/ports/host';
 
 import { runAutoMergePass } from '../../src/shared/auto-merge.js';
 import { removeTree } from '../rm-tree.mjs';
+
+// The open row's branch is in the sprint scope, so the tick walks it to the merge arm.
+vi.mock('@plot-pm/domain/adapters/sprint-scope-ref', () => ({
+  sprintScopeRef: async () => ({ read: 'scope', sprint: {}, slugs: ['x'], branches: ['feature/p3'] }),
+}));
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');
@@ -86,7 +91,18 @@ describe('runAutoMergePass from a linked worktree', () => {
     const desk = await deskOverRedMain();
     expect(fs.existsSync(path.join(desk, '.plot', 'state', 'default-branch.json'))).toBe(false);
     const out = await runAutoMergePass({ repoRoot: desk, scriptsDir: REAL_SCRIPTS, hostAdapter: host }, new Map(), NOW);
-    expect(out?.steps.map((s) => s.pr)).toEqual([3]);
+    expect(out?.steps).toEqual([{ pr: 3, step: { step: 'hold', reason: 'default-branch-red' } }]);
+    expect(out?.merged).toBeUndefined();
+  });
+
+  it('holds person-hold for a row whose hold record lies under the main checkout', async () => {
+    const desk = await deskOverRedMain();
+    const home = stateHomeAtSync(desk);
+    if (!('home' in home)) throw new Error('no state home');
+    const wrote = await prHoldPersonFile(home.home).write({ v: 1, pr: 3, act: 'hold', at: '2026-11-21T07:00:00Z', by: 'jwloka', reason: '' });
+    expect(wrote.ok).toBe(true);
+    const out = await runAutoMergePass({ repoRoot: desk, scriptsDir: REAL_SCRIPTS, hostAdapter: host }, new Map(), NOW);
+    expect(out?.steps).toEqual([{ pr: 3, step: { step: 'hold', reason: 'person-hold' } }]);
     expect(out?.merged).toBeUndefined();
   });
 

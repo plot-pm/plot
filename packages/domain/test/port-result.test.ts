@@ -37,6 +37,11 @@ describe('a port answers, breaks, or cannot be asked', () => {
     expect(failed()).not.toEqual(unaskable());
   });
 
+  it('carries a failure\'s reason only where one is given', () => {
+    expect(failed('git refused')).toEqual({ ok: false, why: 'failed', reason: 'git refused' });
+    expect(failed()).not.toHaveProperty('reason');
+  });
+
   it('narrows to the answered arm and refuses both failures', () => {
     expect(isAnswered(answered('x'))).toBe(true);
     expect(isAnswered(failed<string>())).toBe(false);

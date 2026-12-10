@@ -1,9 +1,11 @@
 import type { PortResult } from '../port-result.js';
 import type { PrIndexRow } from '../entities/pr-index.js';
+import type { ReleaseHoldRecord } from '../entities/release-hold.js';
 import { RELEASE_HOLD_PERSON_VERSION, type ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
 import type { ReleaseHoldPersonStore } from '../ports/release-hold-person.js';
+import type { RemoteShaReading } from '../ports/refs.js';
 import type { ReleaseHeadReading } from '../rules/release-head.js';
-import { holdClock, releasePersonHold, releaseRowOf } from '../rules/release-hold-person.js';
+import { holdClock, releaseLiftTarget, releasePersonHold, releaseRowOf, type ReleaseLiftSource } from '../rules/release-hold-person.js';
 import { releaseHoldable, type ReleaseHoldable } from '../rules/release-prepare.js';
 import { sameCommit } from '../rules/same-commit.js';
 import type { Caller } from './decision.js';
@@ -17,6 +19,7 @@ export type ReleaseHoldRefusal =
   | 'already-held'
   | 'nothing-held'
   | 'head-not-held'
+  | 'index-behind'
   | Exclude<ReleaseHoldable, 'holdable'>;
 
 /** What a hold or a lift answers, as one JSON line. */
@@ -36,6 +39,10 @@ export interface ReleaseHoldPorts {
   readonly rows: () => Promise<PortResult<readonly PrIndexRow[] | null>>;
   /** The default branch's name. */
   readonly defaultBranchName: () => Promise<PortResult<string>>;
+  /** fleetd's automatic hold record, read only; absent reads as no record, `failed` as unread. */
+  readonly auto?: () => Promise<PortResult<ReleaseHoldRecord | null>>;
+  /** The commit a branch on origin points at; absent reads as `unaskable`. Read only on a mismatch. */
+  readonly remoteSha?: (branch: string) => Promise<PortResult<RemoteShaReading>>;
   /** What a head changes against its merge base; absent or `null` reads as unread. */
   readonly headChanges?: (sha: string) => Promise<ReleaseHeadReading | null>;
   /** The hold's length, `Checks wait`, in milliseconds. */
@@ -51,13 +58,35 @@ const short = (sha: string | undefined): string => (sha === undefined || sha ===
 const changesOf = (ports: ReleaseHoldPorts, sha: string): Promise<ReleaseHeadReading | null> =>
   ports.headChanges === undefined ? Promise.resolve(null) : ports.headChanges(sha);
 
+/**
+ * The `index-behind` refusal where origin's release branch is at `sha` and the row names another head.
+ *
+ * @returns the refusal, or `null` where the tip is not `sha`, the row names `sha`, or the tip is unread.
+ */
+const indexBehind = async (ports: ReleaseHoldPorts, row: PrIndexRow, sha: string): Promise<ReleaseHoldResult | null> => {
+  if (ports.remoteSha === undefined || row.headSha === undefined || row.headSha === '' || sameCommit(row.headSha, sha)) return null;
+  const tip = await ports.remoteSha(row.head);
+  if (!tip.ok || tip.value === 'unknown' || !sameCommit(tip.value.sha, sha)) return null;
+  return no(
+    'index-behind',
+    `origin's ${row.head} is at ${short(tip.value.sha)}, and the PR index still reads release PR #${row.number} at ${short(row.headSha)}. `
+      + `The next PR pass reads the tip; ask again then, or name ${short(row.headSha)}. Nothing was written.`,
+  );
+};
+
+const sourcesText = (sources: readonly ReleaseLiftSource[]): string =>
+  sources.length === 0 ? 'no source names a head' : sources.map((s) => `${s.source} #${s.pr} at ${short(s.head)}`).join(', ');
+
 const UNATTENDED = 'an unattended caller does not hold or lift merges. The hold is a person\'s act, and this caller is no person.';
 
 /**
  * Holds merges into the default branch for the release head `sha`, or refuses.
  *
  * Reads, in order: the caller, the PR index rows, the default branch's name,
- * the record, the head's changes and {@link releaseHoldable}. It refuses
+ * the record, the head's changes and {@link releaseHoldable}. Where `sha` is
+ * not the OPEN release row's head, it reads origin's release branch once: a
+ * tip at `sha` refuses `index-behind`, naming both heads, and any other answer
+ * refuses `head-moved`. It refuses
  * `already-held` while a hold holds, so a second press does not move `at`.
  * On a pass it writes `{ pr, act: 'hold', head, at, by }` as one whole file,
  * with `boundMs` where the caller gave one.
@@ -78,6 +107,8 @@ export const releaseHoldAt = async (ports: ReleaseHoldPorts, sha: string, boundM
   const row = releaseRowOf(list, name.value);
   if (row === null) return no('no-release-pr', `the PR index holds no open release PR into ${name.value}. Nothing was written.`);
   if (row.headSha === undefined || !sameCommit(row.headSha, sha)) {
+    const behind = await indexBehind(ports, row, sha);
+    if (behind !== null) return behind;
     return no('head-moved', `the head of release PR #${row.number} is ${short(row.headSha)}; the caller read ${short(sha)}. Read the new head, then ask again.`);
   }
   const record = await ports.store.read();
@@ -103,13 +134,23 @@ export const releaseHoldAt = async (ports: ReleaseHoldPorts, sha: string, boundM
 };
 
 /**
- * Lifts the person hold on the head `sha`, or refuses.
+ * Lifts the release hold on the head `sha`, or refuses.
  *
- * Reads the caller, then the record. A record that is no hold refuses
- * `nothing-held`; a hold on another head refuses `head-not-held` and leaves
- * that hold in place. On a pass it writes `act: 'lift'` naming the hold's head.
+ * Reads the caller, the person record, the PR index rows, the default branch's
+ * name and fleetd's automatic record, and asks {@link releaseLiftTarget} which
+ * source names `sha`: a person hold that holds, the automatic record of the
+ * OPEN release row's PR, or that row's head. On a match it writes
+ * `{ pr, act: 'lift', head, at, by }` with the matched source's PR and full
+ * head, never the caller's sha; a lift for the row's head where nothing holds
+ * still writes, so fleetd starts no automatic hold on that head later. A person
+ * record that does not hold refuses nothing by itself. Where no source names
+ * `sha`, it reads origin's release branch once: a tip at `sha` while the row
+ * names another head refuses `index-behind`. Otherwise it refuses
+ * `nothing-held` where no source exists, `unaskable` where a source could not
+ * be read, and `head-not-held` naming every source's head. A failed person
+ * record read refuses `unaskable`.
  *
- * @param ports - the hold's ports; `rows`, `defaultBranchName` and `headChanges` are not read.
+ * @param ports - the hold's ports; `headChanges` is not read.
  * @param sha - the head the person lifts the hold on.
  * @returns the lift, or the refusal naming its reason.
  */
@@ -117,16 +158,35 @@ export const releaseHoldLiftAt = async (ports: ReleaseHoldPorts, sha: string): P
   if (ports.caller === 'unattended') return no('unattended', UNATTENDED);
   const record = await ports.store.read();
   if (!record.ok) return no('unaskable', 'the person hold file could not be read. Nothing was written.');
-  const held = record.value;
-  if (held === null || held.act !== 'hold') return no('nothing-held', 'the person hold file names no hold. Nothing was written.');
-  if (!sameCommit(held.head, sha)) {
-    return no('head-not-held', `the hold names head ${short(held.head)}; the caller named ${short(sha)}. The hold stays; nothing was written.`);
+  const rows = await ports.rows();
+  const name = await ports.defaultBranchName();
+  const auto = ports.auto === undefined ? null : await ports.auto();
+  const now = ports.now();
+  const found = releaseLiftTarget({
+    sha,
+    rows: rows.ok ? rows.value ?? [] : 'unread',
+    defaultBranchName: name.ok ? name.value : 'unaskable',
+    person: record.value,
+    auto: auto === null ? null : auto.ok ? auto.value : 'unread',
+    now,
+    boundMs: ports.checksWaitMs,
+  });
+  if (found.kind !== 'lift') {
+    const row = rows.ok && name.ok ? releaseRowOf(rows.value ?? [], name.value) : null;
+    const behind = row === null ? null : await indexBehind(ports, row, sha);
+    if (behind !== null) return behind;
+    if (found.kind === 'nothing-held') return no('nothing-held', 'no person hold holds, fleetd holds no release PR and the PR index holds no open release PR. Nothing was written.');
+    if (found.kind === 'unaskable') {
+      return no('unaskable', `the ${found.unread.join(', ')} source could not be read, and the read sources (${sourcesText(found.sources)}) do not name ${short(sha)}. Nothing was written.`);
+    }
+    return no('head-not-held', `${sourcesText(found.sources)}; the caller named ${short(sha)}. Nothing was written.`);
   }
-  const at = new Date(ports.now()).toISOString();
-  const next: ReleaseHoldPersonRecord = { v: RELEASE_HOLD_PERSON_VERSION, pr: held.pr, act: 'lift', head: held.head, at, by: ports.who };
+  const { pr, head } = found.target;
+  const at = new Date(now).toISOString();
+  const next: ReleaseHoldPersonRecord = { v: RELEASE_HOLD_PERSON_VERSION, pr, act: 'lift', head, at, by: ports.who };
   const wrote = await ports.store.write(next);
   if (!wrote.ok) return no('unaskable', 'the person hold file could not be written. The hold stays.');
-  return { ok: true, act: 'lift', pr: held.pr, head: held.head, at };
+  return { ok: true, act: 'lift', pr, head, at };
 };
 
 /**

@@ -29,10 +29,11 @@ import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import { fixerReadingOf } from '@plot-pm/domain/rules/fixer-attempts';
+import { reviewLockPid } from '@plot-pm/domain/rules/review-run';
 import { repairRoleOf, type RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
 import { readRepair } from '@plot-pm/domain/workflows/merge';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
-import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { commonGitDir } from './agent-log.js';
 import { baseUnreadLine, declaredOnce, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
 import type { ConfigReadOptions } from './config-reader.js';
@@ -196,19 +197,8 @@ export const reviewTick = (
 export const reviewLockPath = (repoRoot: string, pr: number, head: string): string =>
   path.join(commonGitDir(repoRoot) ?? path.join(repoRoot, '.git'), 'plot', 'state', 'reviews', `${pr}-${head}.lock`);
 
-/**
- * The pid a review run lock names.
- *
- * `plot-review` writes the lock as one line, `<pid>\t<run id>`.
- *
- * @param text - the lock file's text.
- * @returns the pid, or `null` where the text is not such a line.
- */
-export const reviewLockPid = (text: string): number | null => {
-  const [pid, runId] = text.trim().split('\t');
-  const parsed = Number(pid);
-  return Number.isInteger(parsed) && parsed > 0 && runId !== undefined && runId !== '' ? parsed : null;
-};
+/** The pid a review run lock names; the domain owns the lock format. */
+export { reviewLockPid };
 
 /** What the review pass reads and starts through; a test replaces each. */
 export interface ReviewPassWorld {
@@ -361,7 +351,7 @@ const logReviewStart = async (
     logged.add(key);
   }
   const line: RunLogLine = {
-    plan: '',
+    plan: await planNameOf(opts, row.head),
     branch: row.head,
     pr: String(row.number),
     head: step.head,

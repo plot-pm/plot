@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
-import { endedFixerAttempts, fixerPrompt, FIXER_FINDINGS_MAX } from '../src/rules/fixer-start.js';
+import { endedFixerAttempts, fixerPrompt, FIXER_FINDINGS_MAX, parseFixerReroute } from '../src/rules/fixer-start.js';
 
 const HEAD = 'a'.repeat(40);
 const base = { pr: 7, url: 'https://host/pr/7', branch: 'feature/x', head: HEAD };
@@ -33,6 +33,76 @@ describe('fixerPrompt', () => {
     const text = textOf(fixerPrompt({ ...base, evidence: { kind: 'high', findings } }));
     expect(text).toContain(`${'x'.repeat(FIXER_FINDINGS_MAX)}\n\n…cut at ${FIXER_FINDINGS_MAX} characters.`);
     expect(text).not.toContain('x'.repeat(FIXER_FINDINGS_MAX + 1));
+  });
+
+  describe('with routed findings', () => {
+    const findings = 'F1 HIGH x. Route: ticket — reaches the board\nF2 MEDIUM y. Route: fixer — inside the slice\nF3 LOW z. Route: drop — cosmetic';
+    const routed = [
+      { key: 'F1', severity: 'HIGH', route: 'ticket', reason: 'reaches the board' },
+      { key: 'F2', severity: 'MEDIUM', route: 'fixer', reason: 'inside the slice' },
+      { key: 'F3', severity: 'LOW', route: 'drop', reason: 'cosmetic' },
+      { key: 'F4', severity: 'MEDIUM', route: 'drop', reason: 'not worth it' },
+    ] as const;
+    const routedText = textOf(fixerPrompt({ ...base, evidence: { kind: 'high', findings, routed } }));
+
+    it('names a HIGH routed ticket with its key, route and reason', () => {
+      expect(routedText).toContain('- F1 HIGH, route ticket: reaches the board');
+    });
+
+    it('lists a MEDIUM routed fixer and no LOW', () => {
+      expect(routedText).toContain('- F2 MEDIUM, route fixer: inside the slice');
+      expect(routedText).not.toContain('- F3');
+      expect(routedText).not.toContain('- F4');
+    });
+
+    it('builds the prompt of today byte for byte with no routed list', () => {
+      const expected = [
+        'You fix pull request #7 (https://host/pr/7) on branch `feature/x`.',
+        '',
+        `fleetd started you for head ${HEAD}. Your worktree is a detached checkout of that commit.`,
+        'Commit your fix there, then push it with `git push origin HEAD:feature/x`.',
+        `Never force-push. If the branch has moved past ${HEAD}, the push fails: stop and report that.`,
+        '',
+        `The review of ${HEAD} holds at least one HIGH finding. Fix every HIGH finding below; MEDIUM and LOW findings are not yours.`,
+        '',
+        '--- review findings ---',
+        findings,
+        '--- end of review findings ---',
+        '',
+      ].join('\n');
+      const text = textOf(fixerPrompt({ ...base, evidence: { kind: 'high', findings } }));
+      expect(text.startsWith(expected)).toBe(true);
+      expect(text.slice(expected.length).startsWith('\n--- scope rule ---\n')).toBe(true);
+      expect(text).not.toContain('The reviewer routed these findings');
+    });
+  });
+
+  describe('the reroute rule', () => {
+    const high = { kind: 'high' as const, findings: 'HIGH 1: x' };
+
+    it('tells a HIGH fixer to write PLOT-REROUTE with ticket or next-sprint and end without a commit', () => {
+      const text = textOf(fixerPrompt({ ...base, evidence: high }));
+      expect(text).toContain("outside the slice's `builds:` elements, or behaviour the plan's `Done when` does not name");
+      expect(text).toContain('`PLOT-REROUTE`');
+      expect(text).toContain('`ticket` or `next-sprint`, a colon, and your reason');
+      expect(text).toContain('end without a commit and without a push');
+      expect(text).toContain('all or nothing per head');
+    });
+
+    it("names the slice's builds value where one is given, and keeps the rule without one", () => {
+      const named = textOf(fixerPrompt({ ...base, builds: 'highStep, ticketTick', evidence: high }));
+      expect(named).toContain('The slice builds: highStep, ticketTick');
+      for (const builds of [undefined, '', '  ']) {
+        const bare = textOf(fixerPrompt({ ...base, ...(builds === undefined ? {} : { builds }), evidence: high }));
+        expect(bare).not.toContain('The slice builds:');
+        expect(bare).toContain('`PLOT-REROUTE`');
+      }
+    });
+
+    it('gives a CI-red and a conflict fixer no reroute rule', () => {
+      expect(textOf(fixerPrompt({ ...base, builds: 'x', evidence: { kind: 'ci-red', failingChecks: [] } }))).not.toContain('PLOT-REROUTE');
+      expect(textOf(fixerPrompt({ ...base, builds: 'x', evidence: { kind: 'conflict', base: 'main', baseTip: 'b'.repeat(40) } }))).not.toContain('PLOT-REROUTE');
+    });
   });
 
   it('names the failing checks for a CI-red run', () => {
@@ -153,5 +223,17 @@ describe('endedFixerAttempts', () => {
   it('names nothing for a missing or unreadable record', () => {
     expect(endedFixerAttempts('none', () => 'dead')).toEqual([]);
     expect(endedFixerAttempts('unreadable', () => 'dead')).toEqual([]);
+  });
+});
+
+describe('parseFixerReroute', () => {
+  it('reads a route and a trimmed reason, and keeps further colons in the reason', () => {
+    expect(parseFixerReroute('ticket: changes the merge arm\n')).toEqual({ route: 'ticket', reason: 'changes the merge arm' });
+    expect(parseFixerReroute(' next-sprint :a: b')).toEqual({ route: 'next-sprint', reason: 'a: b' });
+    expect(parseFixerReroute('ticket: two\n  lines\n')).toEqual({ route: 'ticket', reason: 'two lines' });
+  });
+
+  it('reads an unknown route, an empty reason and a text with no colon as unreadable', () => {
+    for (const text of ['fixer: x', 'ticket:', 'ticket:   \n', 'ticket', '', 'TICKET: x']) expect(parseFixerReroute(text)).toBe('unreadable');
   });
 });

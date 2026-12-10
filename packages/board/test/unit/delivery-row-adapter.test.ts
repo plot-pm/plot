@@ -6,7 +6,7 @@ import { agentAnchor, itemAnchor } from '../../src/app/lib/agent-rows/delivery-v
 import {
   actionPlace, detailLines, linkLabel, resolveLink, type LinkContext,
 } from '../../src/app/lib/agent-rows/delivery-link-targets.js';
-import { agentRowFactsOf, itemRowFactsOf, switchesOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
+import { agentRowFactsOf, itemRowFactsOf, rowConflictAction, switchesOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
 
 const row = (over: Record<string, unknown>): AgentRow => ({
   branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'wip',
@@ -103,6 +103,7 @@ describe('linkLabel and actionPlace', () => {
     expect(actionPlace('review')).toBe('pr');
     expect(actionPlace('resolve-conflict')).toBe('pr');
     expect(actionPlace('release-approve')).toBe('pr');
+    expect(actionPlace('no-actor')).toBe('pr');
     expect(actionPlace('continue')).toBe('branch');
     expect(actionPlace('unblock')).toBe('branch');
     expect(actionPlace('approve')).toBe('plan');
@@ -291,5 +292,35 @@ describe('switchesOf', () => {
     expect(switchesOf({ fleetControls: { autoDispatch: false, autoVerify: false } }))
       .toEqual({ autoDispatch: false, autoReview: true, autoVerify: false, autoDesign: true });
     expect(switchesOf({ autoReview: false })).toMatchObject({ autoReview: false });
+  });
+});
+
+describe('the nobody reading of a row', () => {
+  const nobody = (cause: string) => ({ cause, head: 'a'.repeat(40), at: '2026-12-08T10:00:00Z' });
+  const conflicting = (over: Record<string, unknown> = {}) => row({
+    branch: 'feature/a', wave: 'A', plan: 'p', planFile: 'p.md', kind: 'slice', state: 'open', group: 'waiting-on-you',
+    pr: { number: 7, url: '', state: 'conflicts', headSha: 'a'.repeat(40) }, worker: 'none', ...over,
+  });
+
+  it('reads fixer budget spent where the row\'s nobody cause is conflict-attempts-spent', () => {
+    expect(rowConflictAction({ worker: 'none', nobody: nobody('conflict-attempts-spent') }).does).toBe('fixer budget spent');
+    expect(rowConflictAction({ worker: 'none' }).does).toBe('fixer not read');
+    expect(rowConflictAction({ worker: 'none', nobody: nobody('ci-red-attempts-spent') }).does).toBe('fixer not read');
+  });
+
+  it('carries the cause into the item reading and the row facts, and the spent conflict into the DO wording', () => {
+    const m = mapping([conflicting({ nobody: nobody('conflict-attempts-spent') })]);
+    const id = sliceItemId('p', 'A');
+    expect(m.readings.items.find((i) => i.id === id)?.nobody).toBe('conflict-attempts-spent');
+    const facts = itemRowFactsOf(m, id);
+    expect(facts.nobody).toBe('conflict-attempts-spent');
+    expect(facts.conflictAction?.does).toBe('fixer budget spent');
+  });
+
+  it('leaves the reading absent where the row carries none', () => {
+    const m = mapping([conflicting()]);
+    const id = sliceItemId('p', 'A');
+    expect(m.readings.items.find((i) => i.id === id)?.nobody).toBeUndefined();
+    expect(itemRowFactsOf(m, id).nobody).toBeUndefined();
   });
 });

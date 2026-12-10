@@ -3,6 +3,9 @@ import {
   BOARD_PHASES, ELIGIBLE_NOTE, RowKindSchema,
   type Board, type Fleet, type RowKind,
 } from '../../src/contract/schema.js';
+import { planFactsOf } from '../../src/server/plan-facts.js';
+import { stateFor } from '../fixtures/card-controls.js';
+import { withTicketFacts } from './ticket-lanes.js';
 
 /**
  * THE CATALOGUE — every state a test can ask for, by name.
@@ -1007,6 +1010,29 @@ const everyDeliverySection = (): Scenario => {
 };
 
 /**
+ * A PLAN WITH TWENTY SLICES: `every-delivery-section` with a third sprint plan, `bed-long`, whose 20 slices are 6 merged and
+ * 14 not started. Above 12 counted slices its Slices cell draws one proportional fill per state, inside its column.
+ */
+const aPlanWithTwentySlices = (): Scenario => {
+  const base = everyDeliverySection();
+  const LONG = 'bed-long';
+  const sprints = base.fleet.sprints!.map((sp) => ({
+    ...sp,
+    counts: { ...sp.counts, total: sp.counts.total + 1 },
+    members: [...sp.members, { slug: LONG, text: '', tier: 'must' as const, checked: false, known: true }],
+  }));
+  const long = Array.from({ length: 20 }, (_, i) => (i < 6
+    ? slice({ plan: LONG, name: `Row ${i + 1}`, branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 20, merge: 'merged' })
+    : slice({ plan: LONG, name: `Row ${i + 1}`, branches: [`feature/long-row-${i + 1}`], verdict: 'eligible', section: 'not-started', complete: false, planSliceCount: 20 })));
+  // A not-started slice is read from its row; without one it reads `unread` and falls outside the count.
+  const rows = Array.from({ length: 14 }, (_, i) => row({
+    branch: `feature/long-row-${i + 7}`, plan: LONG, planFile: `2026-11-01-${LONG}.md`, wave: `Row ${i + 7}`, state: 'open', group: 'not-started',
+    branchUrl: `${GH}feature/long-row-${i + 7}`, ageMinutes: 60,
+  }));
+  return { ...base, fleet: { ...base.fleet, sprints, rows: [...base.fleet.rows, ...rows], slices: [...base.fleet.slices, ...long] } };
+};
+
+/**
  * A SPRINT THAT DELIVERS AND FINDS: one Active sprint whose plan `bed-c` names ticket #51, opened PR #160 and holds a
  * refuted claim on #53. The tracker holds #51, the review finding #52 on PR #160 and #53, so the Tickets section's
  * Delivered by the sprint group shows #51 and Found during the sprint shows #52 and #53. No ticket waits for a plan.
@@ -1053,6 +1079,149 @@ const aSprintThatDeliversAndFinds = (): Scenario => {
 };
 
 /**
+ * THE BOARD AT PHONE WIDTH — the shapes the live board had on 2026-12-06 and
+ * the older scenarios lack.
+ *
+ * `the-board-fits-a-phone.browser.test.ts` measures edges at 320 and 375 px
+ * against this state. Each slice of `the-board-fits-a-phone-screen` adds the
+ * shapes its own case needs, so the scenario grows with the test file.
+ *
+ * | card | phase | why it is here |
+ * |---|---|---|
+ * | `phone-design-plan` | Design | a 60-character title, six slices, a release line |
+ * | `phone-delivered-plan` | Testing | the same shapes on a Delivered plan |
+ *
+ * The release line comes from the sprint's `Release:`. `card()` computes facts
+ * with no sprints, so `withSprintFacts` recomputes them against this sprint.
+ * `every-delivery-section` and `a-whole-small-estate` stay as they are: tests
+ * count their rows.
+ */
+const PHONE_SPRINT = sprint({
+  slug: 'plot-runs-axsy-unattended', title: 'Plot runs axsy unattended', phase: 'active', release: '2.42.0',
+  members: [
+    { slug: 'phone-design-plan', tier: 'must', checked: false },
+    { slug: 'phone-delivered-plan', tier: 'must', checked: true },
+  ],
+});
+
+const SIX_SLICES = { slices: 6, branches: 6, claimed: 0, eligible: 0, deferred: 0 };
+
+const withSprintFacts = (over: Parameters<typeof card>[0]): ReturnType<typeof card> => {
+  const built = card(over);
+  return { ...built, facts: planFactsOf(built, { state: stateFor(over ?? {}), sprints: [PHONE_SPRINT] }) };
+};
+
+const PHONE_GH = 'https://github.com/tiny/garden/tree/';
+const PHONE_PR = 'https://github.com/tiny/garden/pull/';
+
+/** The Release delivery plan of the scenario: a 40-character slug, so its name fills the row's first line. */
+const PHONE_RELEASE_PLAN = 'a-release-plan-row-takes-two-phone-lines';
+
+/**
+ * The Delivery shapes, each long enough to pass a 375 px card on `main` before the fix:
+ *
+ * | branch | section | shape |
+ * |---|---|---|
+ * | `feature/the-review-arm-reads-the-index` | You | an open PR whose review waits |
+ * | `bug/delivery-content-stays-in-its-card` | Work items, Fleet | two status pills, and an agent whose plan line carries the sprint pill |
+ * | `bug/main-repair-0a4fed7b6afc` | Work items | an open PR on an unsegmented branch link |
+ * | `bug/a-release-plan-row-takes-two-lines` | Work items | a claim held elsewhere: two long status pills |
+ * | `bug/the-release-row-keeps-two-lines` | Release delivery | a plan with a 40-character slug, an owner and a non-empty strip |
+ */
+const PHONE_DELIVERY_ROWS = () => [
+  row({
+    branch: 'feature/the-review-arm-reads-the-index', plan: 'phone-review-plan', planFile: '2026-12-06-phone-review-plan.md',
+    wave: 'Review arm', state: 'wip', group: 'waiting-on-you', branchUrl: `${PHONE_GH}feature/the-review-arm-reads-the-index`, ageMinutes: 5,
+    pr: { number: 3961, url: `${PHONE_PR}3961`, draft: false, state: 'green', open: true, ciChecks: 'green', plotReview: 'pending' },
+  }),
+  row({
+    branch: 'bug/delivery-content-stays-in-its-card', plan: 'the-board-fits-a-phone-screen', planFile: '2026-12-06-the-board-fits-a-phone-screen.md',
+    wave: 'Card edges', state: 'wip', group: 'working', worker: 'running', sprint: PHONE_SPRINT.slug, localAhead: 3,
+    branchUrl: `${PHONE_GH}bug/delivery-content-stays-in-its-card`, ageMinutes: 15,
+  }),
+  row({
+    kind: 'pr', branch: 'bug/main-repair-0a4fed7b6afc', plan: '', planFile: '', wave: '', state: 'open', group: 'waiting-on-you',
+    branchUrl: `${PHONE_GH}bug/main-repair-0a4fed7b6afc`, ageMinutes: 40,
+    pr: { number: 3962, url: `${PHONE_PR}3962`, draft: false, state: 'pending', open: true, ciChecks: 'pending', plotReview: 'pending' },
+  }),
+  row({
+    branch: 'bug/a-release-plan-row-takes-two-lines', plan: 'the-board-fits-a-phone-screen', planFile: '2026-12-06-the-board-fits-a-phone-screen.md',
+    wave: 'Release rows', state: 'wip', group: 'not-started', worker: 'elsewhere', quietKind: 'orphaned-claim',
+    branchUrl: `${PHONE_GH}bug/a-release-plan-row-takes-two-lines`, ageMinutes: 2900,
+  }),
+  row({
+    branch: 'bug/the-release-row-keeps-two-lines', plan: PHONE_RELEASE_PLAN, planFile: `2026-12-06-${PHONE_RELEASE_PLAN}.md`,
+    wave: 'Second line', state: 'wip', group: 'working', worker: 'running', assignee: 'jwloka',
+    branchUrl: `${PHONE_GH}bug/the-release-row-keeps-two-lines`, ageMinutes: 20,
+  }),
+];
+
+/** The slices of `PHONE_RELEASE_PLAN`: one merged and one open, so the plan's strip is not empty. */
+const PHONE_RELEASE_SLICES = () => [
+  slice({ plan: PHONE_RELEASE_PLAN, name: 'First line', branches: ['bug/the-release-row-takes-its-name'], verdict: 'complete', section: 'done', complete: true, merge: 'merged' }),
+  slice({ plan: PHONE_RELEASE_PLAN, name: 'Second line', branches: ['bug/the-release-row-keeps-two-lines'], verdict: 'eligible', section: 'working', complete: false, merge: 'open' }),
+];
+
+// The Discovery shapes: one story per lane, the Draft one with a `status-behind` alert and work 60/62.
+const PHONE_STORIES = () => {
+  const behind = story({
+    slug: 'the-board-fits-a-phone-screen', title: 'The board fits a phone screen at any text size and any theme', status: 'draft',
+    path: 'docs/stories/the-board-fits-a-phone-screen/STORY-the-board-fits-a-phone-screen.md',
+    plans: Array.from({ length: 62 }, (_, i) => ({ slug: `phone-${i}`, title: `Phone plan ${i}`, phase: i < 60 ? 'delivered' : 'approved' })),
+  });
+  const active = story({ slug: 'the-fleet-runs-unattended', title: 'The fleet runs unattended through a whole sprint', status: 'active' });
+  const done = story({ slug: 'plot-runs-on-node-26', title: 'Plot runs as TypeScript on Node 26', status: 'done' });
+  return {
+    stories: [behind, active, done],
+    storyLanes: [{ lane: 'Draft' as const, stories: [behind] }, { lane: 'Active' as const, stories: [active] }, { lane: 'Done' as const, stories: [done] }],
+  };
+};
+
+// A ticket whose title is 60 characters long.
+const PHONE_TICKETS = () => withTicketFacts({
+  open: [{
+    id: '4012', title: 'The story lanes squeeze into three narrow columns on a phone', url: 'https://github.com/tiny/garden/issues/4012',
+    createdAt: new Date(Date.now() - 90 * 60_000).toISOString(), body: null, status: 'Open', statusCategory: 'To Do', closedAt: null, type: null, owner: null, assignees: [], source: null,
+  }],
+  'in-progress': [],
+  done: [],
+  moreCount: 0,
+});
+
+const theBoardAtPhoneWidth = (): Scenario => ({
+  board: board({
+    ...PHONE_STORIES(),
+    tickets: PHONE_TICKETS(),
+    issueUrlBase: 'https://github.com/tiny/garden/issues/',
+    issueAnswer: 'answered',
+    sprints: [PHONE_SPRINT],
+    columns: [
+      column({
+        phase: 'Design',
+        cards: [
+          withSprintFacts({
+            slug: 'phone-design-plan', title: 'The board fits a phone screen at any text size and any theme',
+            type: 'bug', phase: 'Design', path: 'docs/plans/2026-12-06-phone-design-plan.md',
+            sprint: PHONE_SPRINT.slug, sliceSummary: SIX_SLICES,
+          }),
+        ],
+      }),
+      column({
+        phase: 'Testing',
+        cards: [
+          withSprintFacts({
+            slug: 'phone-delivered-plan', title: 'Plot runs as TypeScript on Node 26 with every helper bundled',
+            type: 'infra', phase: 'Testing', path: 'docs/plans/2026-12-06-phone-delivered-plan.md',
+            sprint: PHONE_SPRINT.slug, sliceSummary: SIX_SLICES,
+          }),
+        ],
+      }),
+    ],
+  }),
+  fleet: fleet({ rows: PHONE_DELIVERY_ROWS(), slices: PHONE_RELEASE_SLICES() }),
+});
+
+/**
  * The catalogue itself.
  *
  * Each entry is a FUNCTION, so every `open()` gets a fresh payload and one
@@ -1089,7 +1258,9 @@ export const SCENARIOS = {
   'a-whole-small-estate': aWholeSmallEstate,
   'an-empty-estate': anEmptyEstate,
   'every-delivery-section': everyDeliverySection,
+  'a-plan-with-twenty-slices': aPlanWithTwentySlices,
   'a-sprint-that-delivers-and-finds': aSprintThatDeliversAndFinds,
+  'the-board-at-phone-width': theBoardAtPhoneWidth,
 } satisfies Record<string, () => Scenario>;
 
 /** Every name the catalogue serves. */

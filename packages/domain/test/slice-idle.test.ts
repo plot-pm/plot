@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SLICE_IDLE_AFTER,
-  IDLE_MERGE_REASK_MS,
   idleEpisodeKey,
-  idleMergeReusable,
   parseSliceIdleAfter,
   sliceIdle,
   type SliceIdleReading,
   type SliceIdleWorld,
 } from '../src/rules/slice-idle.js';
+import { MERGE_REASK_MS } from '../src/rules/merge-reading.js';
 
 /**
  * `sliceIdle` — the delivery loop's once-per-stall notification rule (wave 2
@@ -98,6 +97,16 @@ describe('sliceIdle', () => {
 
     const pastBoundOfMove = movedAt + BOUND_MS + 1;
     expect(sliceIdle(world({ slices: [slice], now: () => pastBoundOfMove }))[0].idle).toBe(true);
+  });
+
+  it('a `route` line on the slice\'s branch does not move its clock — a route outcome is never `moved`', () => {
+    const slice = reading({
+      lines: [{ branch: 'feature/x', step: 'route', outcome: 'fixer HIGH F1: stays inside builds', at: new Date(FLEETD_STARTED_AT + 3_600_000).toISOString() }],
+    });
+    const now = FLEETD_STARTED_AT + BOUND_MS + 1;
+    const result = sliceIdle(world({ slices: [slice], now: () => now }));
+    expect(result[0].idle).toBe(true);
+    expect(result[0].episodeStart).toBe(sliceIdle(world({ now: () => now }))[0].episodeStart);
   });
 
   it('a recorded episode answers `isNew: false` — the once-per-stall rule', () => {
@@ -194,29 +203,8 @@ describe('parseSliceIdleAfter', () => {
   });
 });
 
-describe('idleMergeReusable', () => {
-  const at = Date.parse('2026-11-19T12:00:00.000Z');
-
-  it('reuses a merged answer at any age, because a merge cannot revert', () => {
-    expect(idleMergeReusable({ reading: 'merged', at }, at + 24 * 60 * 60 * 1000)).toBe(true);
-  });
-
-  it('reuses a not-merged or unanswered answer younger than the re-ask bound', () => {
-    expect(idleMergeReusable({ reading: 'not-merged', at }, at + IDLE_MERGE_REASK_MS - 1)).toBe(true);
-    expect(idleMergeReusable({ reading: 'unanswerable', at }, at + 60_000)).toBe(true);
-  });
-
-  it('re-asks a not-merged or unanswered answer at the bound and past it', () => {
-    expect(idleMergeReusable({ reading: 'not-merged', at }, at + IDLE_MERGE_REASK_MS)).toBe(false);
-    expect(idleMergeReusable({ reading: 'unanswerable', at }, at + IDLE_MERGE_REASK_MS + 1)).toBe(false);
-  });
-
-  it('re-asks where nothing is held, or where the held time lies ahead of the clock', () => {
-    expect(idleMergeReusable(undefined, at)).toBe(false);
-    expect(idleMergeReusable({ reading: 'not-merged', at }, at - 1)).toBe(false);
-  });
-
+describe('the merge re-ask bound', () => {
   it('keeps the re-ask bound well under the default Slice idle after', () => {
-    expect(IDLE_MERGE_REASK_MS * 4).toBeLessThanOrEqual(parseSliceIdleAfter(DEFAULT_SLICE_IDLE_AFTER)!);
+    expect(MERGE_REASK_MS * 4).toBeLessThanOrEqual(parseSliceIdleAfter(DEFAULT_SLICE_IDLE_AFTER)!);
   });
 });

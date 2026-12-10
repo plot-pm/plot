@@ -17,7 +17,7 @@ import {
 } from '@plot-pm/domain';
 import { roleCommand, type RoleAgentRef } from '@plot-pm/domain/rules/role-command';
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
-import { fixerPrompt, endedFixerAttempts, type FixerEvidence } from '@plot-pm/domain/rules/fixer-start';
+import { fixerPrompt, endedFixerAttempts, parseFixerReroute, FIXER_REROUTE_FILENAME, type FixerEvidence } from '@plot-pm/domain/rules/fixer-start';
 import type { FixerAttemptsRecord, FixerFinding, FixerInFlight, FixerRerunAnswer } from '@plot-pm/domain/entities/fixer-attempts';
 import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
 import { fixerReadingOf, fixerRerunAnswer, rerunOnHead, runnerRerunNext, FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
@@ -46,14 +46,19 @@ import {
   fixerAttemptsFile,
   freshAgentRecordFile,
   hostShell,
+  planStoreShell,
   prIndexFile,
   processesFiles,
   processesShell,
+  routeDecisionFile,
   treesGit,
 } from '@plot-pm/domain/adapters';
 import { agentRunCommand } from '@plot-pm/domain/adapters/agent-run/agent-run-command';
 import { HARNESS_LIMIT_LINES, HARNESS_START_REFUSALS } from '@plot-pm/domain/adapters/harness/limit-lines';
 import { failedStart } from '@plot-pm/domain/rules/failed-start';
+import { nobodyEpisodeKey, nobodyEpisodesOf, whoseTurn } from '@plot-pm/domain/rules/whose-turn';
+import { encodeNotifyOutcome } from '@plot-pm/domain/rules/release-prepare';
+import type { Notifier, NotifySendResult } from '@plot-pm/domain/ports/notifier';
 import { sameCommit } from '@plot-pm/domain/rules/same-commit';
 import type { WorkerState } from '@plot-pm/domain/entities/fleet';
 import { readEnding, ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
@@ -62,8 +67,18 @@ import { apiForReads } from '@plot-pm/domain/adapters/host/process-host-reads';
 import { mainCheckout } from './main-checkout.js';
 import { roleFilesAt } from './role-files.js';
 import { commonGitDir } from './agent-log.js';
-import { hostOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readConfigAsync } from './config-reader.js';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
+import { reviewRoutes, reviewSliceOf, type ReviewRoutes } from '@plot-pm/domain/rules/review-verdict';
+import { planForBranch, plansMentioning } from '@plot-pm/domain/rules/plan-for-branch';
+import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
+import { encodeRouteOutcome } from '@plot-pm/domain/rules/route-outcome';
+import { headRoute, type HeadRoute } from '@plot-pm/domain/rules/head-route';
+import { trustedReview } from '@plot-pm/domain/rules/pr-index';
+import { routeDecisionReading } from '@plot-pm/domain/rules/route-decision';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
+import type { RouteDecisionStore } from '@plot-pm/domain/ports/route-decision';
 
 /** What the fixer tick reads and acts through; a test replaces each. */
 export interface FixerTickWorld {
@@ -72,7 +87,7 @@ export interface FixerTickWorld {
   readonly worker: (opts: ActOptions) => Pick<Processes, 'workerState'>;
   readonly attempts: (
     opts: ActOptions,
-  ) => Pick<FixerAttemptsStore, 'read' | 'append' | 'markInFlight' | 'markStart' | 'markPushed' | 'markRerun' | 'markRerunCleared'>;
+  ) => Pick<FixerAttemptsStore, 'read' | 'append' | 'markInFlight' | 'markStart' | 'markPushed' | 'markRerouted' | 'markRerun' | 'markRerunCleared'>;
   /** The CI connector a `rerun` step reads and asks; the repository's declared connector by default. */
   readonly build: (opts: ActOptions) => Pick<BuildPort, 'runsForSha' | 'rerunFailed'>;
   readonly freshAgents: (opts: ActOptions) => Pick<FreshAgentRecordStore, 'rowsFor'>;
@@ -86,6 +101,11 @@ export interface FixerTickWorld {
   readonly agentSettingsFile: (main: string) => string | null;
   /** Reads a review verdict file; real `fs` by default, `null` for a file that cannot be read. */
   readonly readVerdictFile: (file: string) => string | null;
+  /**
+   * Reads a fixer worktree's `PLOT-REROUTE` file: `null` where the file is
+   * absent, `''` where it exists and cannot be read. Real `fs` by default.
+   */
+  readonly readRerouteFile?: (file: string) => string | null;
   /** The fixer run's log for one PR; `null` where it cannot be read. */
   readonly readLogFile: (file: string) => string | null;
   /** Asks the process table about one pid; `kill -0` by default. */
@@ -94,12 +114,25 @@ export interface FixerTickWorld {
   readonly starterPid: number;
   /** Starts the role agent; the `command` runner against real adapters by default. */
   readonly agentRun: (opts: ActOptions, fragment: string) => Pick<AgentRun, 'run'>;
+  /**
+   * The text of the plan whose slices name `branch`; `null` where no plan
+   * names it or the plans do not read. Where absent, a HIGH prompt names no
+   * `builds:` value.
+   */
+  readonly planText?: (opts: ActOptions, branch: string) => Promise<string | null>;
+  /** Reads a head branch's edit hold; the state home's files by default, no reading where absent. */
+  readonly editHolds?: (opts: ActOptions) => EditHoldReader;
+  /**
+   * The route decision files; the state home's files by default, `null` where
+   * the state home does not resolve. Where absent, no decision is read.
+   */
+  readonly routeDecisions?: (opts: ActOptions) => Pick<RouteDecisionStore, 'read'> | null;
 }
 
 /** The readings one tick hands {@link fixerTick} besides the PR's own. */
 export type FixerTickReadings = Omit<
   SlicePrNextReadings,
-  'row' | 'desk' | 'correctionsSpentExhausted' | 'fixer' | 'baseTip' | 'scope'
+  'row' | 'desk' | 'correctionsSpentExhausted' | 'fixer' | 'baseTip' | 'scope' | 'editHold'
 > & {
   /** The queue and machine readings a start takes its slot from; `null` reads as `queue-unread`. */
   readonly slot: MachineSlot | null;
@@ -156,6 +189,61 @@ export const fixerLockDir = (repoRoot: string, pr: number): string =>
 /** Where the review of one head leaves its verdict: `<common git dir>/plot/state/reviews/<pr>-<sha>.md`. */
 export const reviewVerdictPath = (repoRoot: string, pr: number, head: string): string =>
   path.join(commonGitDir(repoRoot) ?? path.join(repoRoot, '.git'), 'plot', 'state', 'reviews', `${pr}-${head}.md`);
+
+/** What one PR's current head verdict says of its routes. */
+export interface HeadRouteReading {
+  /** The verdict file's text; `null` where the head has no trusted HIGH, or the file is absent or unreadable. */
+  readonly text: string | null;
+  /** What `reviewRoutes` answered for `text`; `null` where `text` is `null`. */
+  readonly routes: ReviewRoutes | null;
+  /** What `headRoute` answered for `routes`. */
+  readonly route: HeadRoute;
+}
+
+/**
+ * Reads the route of a PR's current head from that head's own verdict file.
+ *
+ * Reads the file at {@link reviewVerdictPath} for `row.headSha` only, and only
+ * where the trusted `plot/review` on that head is `failure`; any other row
+ * reads no file, because the HIGH arm answers before it reads a route.
+ *
+ * @param readVerdictFile - reads a verdict file; `null` for a file that cannot be read.
+ * @param repoRoot - the repository the verdict files belong to.
+ * @param row - the PR's OPEN row.
+ * @returns the text, the routes and the head route; `unrouted` with no text
+ *   for a row with no trusted HIGH on its head, an absent or unreadable file,
+ *   and the route of a verdict that `reviewRoutes` answers `unrouted` or `refused`.
+ */
+export const readHeadRoute = (
+  readVerdictFile: (file: string) => string | null,
+  repoRoot: string,
+  row: PrIndexRow,
+): HeadRouteReading => {
+  const head = row.headSha ?? '';
+  if (head === '' || row.plotReviewSha !== head || trustedReview(row) !== 'failure') {
+    return { text: null, routes: null, route: 'unrouted' };
+  }
+  const text = readVerdictFile(reviewVerdictPath(repoRoot, row.number, head));
+  const routes = text === null ? null : reviewRoutes(text);
+  return { text, routes, route: headRoute(routes) };
+};
+
+/**
+ * Reads one PR's route decision file.
+ *
+ * @param store - the decision files; `undefined` reads no decision, `null` reads as `unaskable`.
+ * @param pr - the PR number.
+ * @returns the file's reading, `unaskable` where the read failed, or `undefined` where no store is given.
+ */
+export const readRouteDecision = async (
+  store: Pick<RouteDecisionStore, 'read'> | null | undefined,
+  pr: number,
+): Promise<RouteDecisionFileReading | 'unaskable' | undefined> => {
+  if (store === undefined) return undefined;
+  if (store === null) return 'unaskable';
+  const asked = await store.read(pr);
+  return asked.ok ? asked.value : 'unaskable';
+};
 
 /** The name every continue-lock file, guard and scratch file starts with. */
 const LOCK_REMNANT_PREFIX = path.basename(continueLockPath('/'));
@@ -274,9 +362,16 @@ const failedStartHolds = (
       (step.evidence !== 'conflict' || (attempt.finding.kind === 'conflict' && attempt.finding.baseTip === baseTip)),
   );
 
-/** One run-log line for a PR's fixer step. */
-const fixerLine = (row: PrIndexRow, head: string, step: 'fixer-start' | 'ci-rerun' | 'fixer-end', outcome: string, now: number): RunLogLine => ({
-  plan: '',
+/** One run-log line for a PR's fixer step, naming the plan that names the PR's branch. */
+const fixerLine = async (
+  opts: ActOptions,
+  row: PrIndexRow,
+  head: string,
+  step: 'fixer-start' | 'ci-rerun' | 'fixer-end',
+  outcome: string,
+  now: number,
+): Promise<RunLogLine> => ({
+  plan: await planNameOf(opts, row.head),
   branch: row.head,
   pr: String(row.number),
   head,
@@ -313,10 +408,19 @@ const failedStartOf = async (
 /**
  * Settles the attempts whose fixer process has ended.
  *
- * Removes the fixer's worktree through {@link Trees.removeOnly} where its run
- * directory exists, clears each ended attempt's in-flight mark, and logs one
- * `fixer-end` line: `moved`, or `failed:` with what did not land. An attempt
- * that ran for at least {@link FIXER_BOUND_SECONDS} adds `bound` as a cause.
+ * Reads the run directory's `PLOT-REROUTE` file, then removes the fixer's
+ * worktree through {@link Trees.removeOnly} where its run directory exists,
+ * clears each ended attempt's in-flight mark, and logs one `fixer-end` line:
+ * `moved`, `rerouted`, or `failed:` with what did not land. An attempt that
+ * ran for at least {@link FIXER_BOUND_SECONDS} adds `bound` as a cause.
+ *
+ * The file counts only for the last ended attempt, and only where that
+ * attempt answered a HIGH and started. Where the PR's head is still the
+ * attempt's head, the attempt records the reroute, the line reads `rerouted`,
+ * and one `route` line `by fixer` is written per HIGH key of the head's
+ * verdict. Where the head moved, the line reads `failed: reroute-after-commit`;
+ * where the file does not read as a route and a reason, it reads
+ * `failed: reroute-unreadable`. Neither records a reroute. Nothing is opened.
  *
  * @param world - the fixer tick's world.
  * @param opts - the repository and scripts directory.
@@ -335,10 +439,27 @@ const settleEnded = async (
 ): Promise<void> => {
   const problems: string[] = [];
   const dir = fixerRunDir(opts.repoRoot, row.number);
+  const lastIndex = ended[ended.length - 1];
+  const lastAttempt = lastIndex === undefined ? undefined : record.attempts[lastIndex];
+  const markerText =
+    lastAttempt?.finding.kind === 'high' && lastAttempt.start !== 'failed'
+      ? (world.readRerouteFile ?? readRerouteMarker)(path.join(dir, FIXER_REROUTE_FILENAME))
+      : null;
   if (fs.existsSync(dir) && !(await world.trees(opts).removeOnly(dir)).ok) problems.push('worktree-not-removed');
   const store = world.attempts(opts);
   for (const index of ended) {
     if (!(await store.markInFlight(row.number, index, null)).ok) problems.push('mark-not-cleared');
+  }
+  let rerouted = false;
+  if (markerText !== null && lastIndex !== undefined && lastAttempt !== undefined) {
+    const reroute = parseFixerReroute(markerText);
+    if (reroute === 'unreadable') problems.push('reroute-unreadable');
+    else if (row.headSha !== lastAttempt.headSha) problems.push('reroute-after-commit');
+    else if (!(await store.markRerouted(row.number, lastIndex, reroute)).ok) problems.push('reroute-not-recorded');
+    else {
+      rerouted = true;
+      if (!(await appendFixerRouteLines(world, opts, row, lastAttempt.headSha, reroute, now))) problems.push('route-lines-not-written');
+    }
   }
   for (const index of ended) {
     const attempt = record.attempts[index];
@@ -354,8 +475,61 @@ const settleEnded = async (
   if (boundHit) problems.push(`bound: the run reached ${FIXER_BOUND_SECONDS}s`);
   const refusal = await failedStartOf(world, opts, row, ended, record);
   const outcome =
-    refusal !== null ? `failed-start: ${refusal}` : problems.length === 0 ? 'moved' : `failed: ${[...new Set(problems)].join(', ')}`;
-  await runLogOf(opts).append(fixerLine(row, head, 'fixer-end', outcome, now));
+    refusal !== null
+      ? `failed-start: ${refusal}`
+      : problems.length > 0
+        ? `failed: ${[...new Set(problems)].join(', ')}`
+        : rerouted
+          ? 'rerouted'
+          : 'moved';
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'fixer-end', outcome, now));
+};
+
+/** Reads a `PLOT-REROUTE` file: `null` where it is absent, `''` where it exists and does not read. */
+const readRerouteMarker = (file: string): string | null => {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? null : '';
+  }
+};
+
+/**
+ * Appends one `route` line `by fixer` per HIGH key of the head's verdict.
+ *
+ * A reroute to `ticket` is written `same-sprint`. A verdict that is absent or
+ * that `reviewRoutes` does not answer `routed` writes no line.
+ *
+ * @returns false where an append failed.
+ */
+const appendFixerRouteLines = async (
+  world: FixerTickWorld,
+  opts: ActOptions,
+  row: PrIndexRow,
+  head: string,
+  reroute: { readonly route: 'ticket' | 'next-sprint'; readonly reason: string },
+  now: number,
+): Promise<boolean> => {
+  const text = world.readVerdictFile(reviewVerdictPath(opts.repoRoot, row.number, head));
+  const routes = text === null ? null : reviewRoutes(text);
+  if (routes === null || routes.read !== 'routed') return true;
+  const route = reroute.route === 'ticket' ? 'same-sprint' : 'next-sprint';
+  const log = runLogOf(opts);
+  for (const finding of routes.findings.filter((f) => f.severity === 'HIGH')) {
+    const outcome = encodeRouteOutcome({ route, severity: 'HIGH', key: finding.key, source: 'fixer', reason: reroute.reason });
+    if (outcome.kind !== 'text') continue;
+    const written = await log.append({
+      plan: await planNameOf(opts, row.head),
+      branch: row.head,
+      pr: String(row.number),
+      head,
+      step: 'route',
+      outcome: outcome.text,
+      at: new Date(now).toISOString(),
+    });
+    if (!written.ok) return false;
+  }
+  return true;
 };
 
 /**
@@ -376,7 +550,7 @@ const logStart = async (
     logged.add(key);
   }
   const outcome = started.started ? 'moved' : `failed: ${started.why}`;
-  await runLogOf(opts).append(fixerLine(row, head, 'fixer-start', outcome, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'fixer-start', outcome, now));
 };
 
 /** How many fixers run on pull requests other than `pr`; an unreadable record counts as one. */
@@ -475,6 +649,8 @@ export const fixerTick = async (
 ): Promise<FixerTickResult[]> => {
   const results: FixerTickResult[] = [];
   const agents = declaredOnce(world.agents(opts));
+  const editHolds = world.editHolds?.(opts);
+  const decisions = world.routeDecisions?.(opts);
   for (const row of rows) {
     let attempts = await readAttempts(world, opts, row.number);
     const ended = endedFixerAttempts(attempts, world.pidCheck);
@@ -501,6 +677,8 @@ export const fixerTick = async (
     const clock = { now: readings.now, checksWaitMs: readings.config.checksWaitMs };
     if (await clearSeenRerun(world, opts, row, attempts, clock)) attempts = await readAttempts(world, opts, row.number);
     const fixer: FixerReading = fixerReadingOf(attempts, row.headSha ?? '', tip, clock);
+    const routed = readHeadRoute(world.readVerdictFile, opts.repoRoot, row);
+    const decision = await readRouteDecision(decisions, row.number);
 
     const step = fixerPrNext({
       ...readings,
@@ -510,6 +688,9 @@ export const fixerTick = async (
       fixer,
       owner,
       ...(baseTip === undefined ? {} : { baseTip }),
+      ...(editHolds === undefined ? {} : { editHold: await editHolds(row.head) }),
+      headRoute: routed.route,
+      ...(decision === undefined ? {} : { routeDecision: routeDecisionReading(decision, row.headSha ?? '', attempts) }),
     });
     if (step.step === 'rerun' && attempts !== 'unreadable') {
       const runs = await world.build(opts).runsForSha(row.head, step.head);
@@ -555,12 +736,81 @@ export const fixerTick = async (
             (answer) => answer.admit,
           );
     const started: FixerStartOutcome = admission.admit
-      ? await startFixer(world, opts, row, step, tip, index, readings.now, logged, cause)
+      ? await startFixer(world, opts, row, step, tip, index, readings.now, logged, cause, routed.text)
       : { started: false, why: admission.why };
     await logStart(opts, row, step.head, started, logged, readings.now);
     results.push({ pr: row.number, step, started });
   }
+  await recordNobody(opts, rows, results, readings.now);
   return results;
+};
+
+/** The text of one `nobody` notification. */
+const nobodyMessage = (row: PrIndexRow, head: string, cause: string): string =>
+  `PR #${row.number} (${row.head}) at ${head.slice(0, 12)}: no fleet actor will move it (${cause}).`;
+
+/**
+ * Records each `nobody` turn of one tick: sends one notification and appends
+ * one `nobody` run-log line per episode of branch, head and cause.
+ *
+ * Reads the run log's `nobody` lines as the episodes already recorded, so a
+ * second tick on the same head and cause, and a tick after a fleetd restart,
+ * send nothing. The line's outcome is `<status>: <cause>`, where the status is
+ * `sent`, `unaskable` or `failed <code>`; a failed or `unaskable` send still
+ * appends the line. Where `opts.notifier` is absent, sends nothing and records
+ * `unaskable`. A run log that cannot be read sends and appends nothing. A
+ * failed append, and a notifier or append that throws, leave the tick's
+ * results unchanged and are reported on the console.
+ *
+ * @param opts - where the fleet acts, its run log, plan lookup and notifier.
+ * @param rows - the tick's rows, one per result and in the same order.
+ * @param results - the tick's results.
+ * @param now - epoch milliseconds of the tick; each line's `at`.
+ */
+const recordNobody = async (
+  opts: ActOptions,
+  rows: readonly PrIndexRow[],
+  results: readonly FixerTickResult[],
+  now: number,
+): Promise<void> => {
+  try {
+    const due = rows.flatMap((row, i) => {
+      const result = results[i];
+      const turn = result === undefined ? null : whoseTurn(result);
+      if (turn?.turn !== 'nobody') return [];
+      const head = result?.step.step === 'fixer' ? result.step.head : (row.headSha ?? '');
+      return [{ row, head, cause: turn.cause }];
+    });
+    if (due.length === 0) return;
+    const log = runLogOf(opts);
+    const read = await log.read();
+    if (!read.ok) {
+      console.log('plot-fleetd: the run log could not be read; no nobody notification sent');
+      return;
+    }
+    const recorded = new Set(nobodyEpisodesOf(read.value));
+    let sender: Notifier | null | undefined;
+    for (const { row, head, cause } of due) {
+      const key = nobodyEpisodeKey(row.head, head, cause);
+      if (recorded.has(key)) continue;
+      recorded.add(key);
+      sender ??= opts.notifier === undefined ? null : await opts.notifier();
+      const sent: NotifySendResult = sender === null ? { ok: false, why: 'unaskable' } : await sender.notify(nobodyMessage(row, head, cause));
+      const status = sent.ok ? 'sent' : sent.why === 'unaskable' ? 'unaskable' : `failed ${sent.code}`;
+      const appended = await log.append({
+        plan: await planNameOf(opts, row.head),
+        branch: row.head,
+        pr: String(row.number),
+        head,
+        step: 'nobody',
+        outcome: encodeNotifyOutcome(status, [cause]),
+        at: new Date(now).toISOString(),
+      });
+      if (!appended.ok) console.log(`plot-fleetd: could not append the nobody line for PR #${row.number}`);
+    }
+  } catch (e) {
+    console.log(`plot-fleetd: nobody notification failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
 };
 
 /**
@@ -606,7 +856,7 @@ const logRunnerHold = async (
   const key = `${row.number}:${head}:${reason}`;
   if (logged.has(key)) return;
   logged.add(key);
-  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', `held: ${reason}`, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', `held: ${reason}`, now));
 };
 
 /**
@@ -640,7 +890,7 @@ const rerunFailedJobs = async (
   const build = world.build(opts);
   const tag = cause === 'runner' ? { cause: 'runner' as const } : {};
   if (runs.ok && runs.value.some((run) => run.conclusion === null)) {
-    await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', 'held: run-not-concluded', now));
+    await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', 'held: run-not-concluded', now));
     return;
   }
   let unrerunnable: FixerRerunAnswer | null = null;
@@ -648,18 +898,18 @@ const rerunFailedJobs = async (
   else if (!runs.value.some(rerunnable)) unrerunnable = 'no-failed-run';
   if (unrerunnable !== null) {
     const written = await store.markRerun(row.number, { headSha: head, at, answer: unrerunnable, ...tag });
-    await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', written.ok ? `failed: ${unrerunnable}` : 'failed: record-not-written', now));
+    await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', written.ok ? `failed: ${unrerunnable}` : 'failed: record-not-written', now));
     return;
   }
   if (!(await store.markRerun(row.number, { headSha: head, at, answer: 'asked', ...tag })).ok) {
-    await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', 'failed: record-not-written', now));
+    await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', 'failed: record-not-written', now));
     return;
   }
   const asked = await build.rerunFailed(row.head, head);
   const answer = asked.ok ? 'asked' : asked.why === 'unaskable' ? 'unaskable' : 'failed';
   if (answer !== 'asked') await store.markRerun(row.number, { headSha: head, at, answer, ...tag });
   const moved = cause === 'runner' ? 'moved: asked, cause runner' : 'moved: asked';
-  await runLogOf(opts).append(fixerLine(row, head, 'ci-rerun', answer === 'asked' ? moved : `failed: ${answer}`, now));
+  await runLogOf(opts).append(await fixerLine(opts, row, head, 'ci-rerun', answer === 'asked' ? moved : `failed: ${answer}`, now));
 };
 
 /**
@@ -705,6 +955,8 @@ const findingFor = (evidence: FixerEvidence, head: string): FixerFinding =>
  * @param now - epoch milliseconds of the tick.
  * @param logged - the refusals already logged.
  * @param cause - the cause `runFailureCause` read for a CI-red start; the prompt names it.
+ * @param verdict - the head's verdict text the tick already read, `null` for an
+ *   unread file; where absent, a HIGH start reads the file itself.
  * @returns whether a process started, and its pid, or why not.
  */
 const startFixer = async (
@@ -717,6 +969,7 @@ const startFixer = async (
   now: number,
   logged: Set<string>,
   cause?: RunFailureCause,
+  verdict?: string | null,
 ): Promise<FixerStartOutcome> => {
   const main = mainCheckout(opts.repoRoot);
   const trees = world.trees(opts);
@@ -739,10 +992,14 @@ const startFixer = async (
   }
   const command = { command: agentSettings === null ? role.command : `${role.command} --settings '${agentSettings.replace(/'/g, `'\\''`)}'` };
   let evidence: FixerEvidence;
+  let builds = '';
   if (step.evidence === 'high') {
-    const findings = world.readVerdictFile(reviewVerdictPath(opts.repoRoot, row.number, step.head));
+    const findings = verdict !== undefined ? verdict : world.readVerdictFile(reviewVerdictPath(opts.repoRoot, row.number, step.head));
     if (findings === null) return { started: false, why: 'findings-unread' };
-    evidence = { kind: 'high', findings };
+    const routes = reviewRoutes(findings);
+    evidence = { kind: 'high', findings, ...(routes.read === 'routed' ? { routed: routes.findings } : {}) };
+    const planText = world.planText === undefined ? null : await world.planText(opts, row.head).catch(() => null);
+    builds = planText === null ? '' : reviewSliceOf(planText, row.head).builds;
   } else if (step.evidence === 'conflict') {
     evidence = { kind: 'conflict', base: row.base ?? '', baseTip };
   } else {
@@ -754,7 +1011,7 @@ const startFixer = async (
       ...(cause === undefined ? {} : { cause }),
     };
   }
-  const prompt = fixerPrompt({ pr: row.number, url: row.url, branch: row.head, head: step.head, evidence });
+  const prompt = fixerPrompt({ pr: row.number, url: row.url, branch: row.head, head: step.head, evidence, builds });
   if (prompt.read !== 'prompt') return { started: false, why: prompt.why };
 
   const lockDir = fixerLockDir(opts.repoRoot, row.number);
@@ -840,7 +1097,7 @@ const recordFailedStart = async (
   const prior = before.ok && before.value !== 'none' && before.value !== 'unreadable' ? before.value.attempts[index] : undefined;
   if (!(await store.markStart(row.number, index)).ok) return;
   if (prior === undefined || prior.start === 'failed' || prior.inFlight !== undefined) return;
-  await runLogOf(opts).append(fixerLine(row, prior.headSha, 'fixer-end', `failed-start: ${line}`, Date.parse(startedAt)));
+  await runLogOf(opts).append(await fixerLine(opts, row, prior.headSha, 'fixer-end', `failed-start: ${line}`, Date.parse(startedAt)));
 };
 
 /**
@@ -1045,8 +1302,57 @@ const killZero = (pid: string): PidCheck => {
   }
 };
 
+/**
+ * The text of the plan whose slices name `branch`, read from the planning
+ * clone's default branch where one is declared and from the checkout's
+ * `Plan directory` otherwise. Only the plans whose text names the branch are
+ * parsed.
+ *
+ * @returns the text; `null` where no plan names the branch, or a listing, a
+ *   parse or the file did not read.
+ */
+const planTextOf = async (opts: ActOptions, branch: string): Promise<string | null> => {
+  const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
+  const source = await planningCloneGit(context).read({ offline: true });
+  if (source.kind === 'unknown') return null;
+  if (source.kind === 'source') {
+    const store = source.plans(`origin/${source.mainBranch}`);
+    const files = await store.listPlans();
+    if (!files.ok) return null;
+    const texts: { file: string; text: string }[] = [];
+    for (const file of files.value) {
+      const read = await store.readText(file);
+      if (read.ok && read.value !== null) texts.push({ file, text: read.value });
+    }
+    const records = await store.readPlans(plansMentioning(texts, branch));
+    if (!records.ok) return null;
+    const found = planForBranch(records.value, branch);
+    return found === undefined ? null : (texts.find((t) => t.file === found.file)?.text ?? null);
+  }
+  const store = planStoreShell(context);
+  const dir = await store.config('Plan directory', 'docs/plans/');
+  const planDir = dir.ok && dir.value.trim() !== '' ? dir.value.trim() : 'docs/plans/';
+  const listed = await store.listDir(planDir);
+  if (!listed.ok) return null;
+  const texts: { file: string; text: string }[] = [];
+  for (const name of listed.value.filter((n) => n.endsWith('.md'))) {
+    const file = path.join(planDir, name);
+    const read = await store.readText(file);
+    if (read.ok && read.value !== null) texts.push({ file, text: read.value });
+  }
+  const records = await store.readPlans(plansMentioning(texts, branch));
+  if (!records.ok) return null;
+  const found = planForBranch(records.value, branch);
+  return found === undefined ? null : (texts.find((t) => t.file === found.file)?.text ?? null);
+};
+
 /** The ports built from the real adapters. */
 const defaultFixerTickWorld: FixerTickWorld = {
+  editHolds: (opts) => editHoldReader(stateHomeOfOpts(opts)),
+  routeDecisions: (opts) => {
+    const home = stateHomeOfOpts(opts);
+    return home === null ? null : routeDecisionFile(home);
+  },
   trees: (opts) => treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   host: (opts) => hostShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   worker: (opts) => processesFiles({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
@@ -1064,6 +1370,8 @@ const defaultFixerTickWorld: FixerTickWorld = {
   refs: (opts) => refsOf(opts),
   agents: (opts) => agentsFs({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }),
   readVerdictFile: readOrNull,
+  readRerouteFile: readRerouteMarker,
+  planText: planTextOf,
   readLogFile: readOrNull,
   agentSettingsFile: (main) => {
     const file = path.join(main, '.plot', 'agent-settings.json');

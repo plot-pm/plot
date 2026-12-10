@@ -8,7 +8,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.14.2
+  version: 1.14.5
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations (PRs, default branch) go through plot-host.sh (GitHub or Bitbucket).
 ---
 
@@ -440,7 +440,7 @@ process and nothing came back afterwards.
 
 **`release-approve` already runs this for every plan it books.** It books the
 sprint's scope plans and any Delivered plan outside the sprint that a changeset
-shipped under the tag names on its `plan:` line. It also books every Delivered plan whose slices first shipped in the tag: each slice's `→ #N` PR has a merge commit on the default branch or on an `origin/sprint/*` branch whose subject is the host's merge subject for that PR, and the tag is the first release tag that contains every such merge. That reading uses local git only and makes no host call. Its first note names every booked plan with its source: `sprint`, `changeset` or `tag`. It names every other Delivered
+shipped under the tag names on its `plan:` line. It also books every Delivered plan whose slices first shipped in the tag: each slice's `→ #N` PR has a merge commit on the default branch or on an `origin/sprint/*` branch whose subject is the host's merge subject for that PR, and the tag is the first release tag that contains every such merge. That reading uses local git only and makes no host call. Its first note names every booked plan with its source: `sprint`, `sprint, unproven by the tag`, `changeset` or `tag`. It names every other Delivered
 plan outside the sprint and every named plan it skipped (not Delivered, or no
 file), and prints `shipped-unread` where it could not read the release merge's
 changesets and `range-unread` where it could not read the slice merges. The note `in the tag and not booked` names each plan the tag touched and left, with its reason:
@@ -452,7 +452,11 @@ changesets and `range-unread` where it could not read the slice merges. The note
 
 Run `plot-deliver.sh --release` for a plan it named and you accept.
 
-**An unfinished sprint plan does not stop the booking.** A sprint plan with no file, or in a phase other than `delivered`, `released`, `superseded` or `rejected`, is unfinished. The finish books the Delivered plans and names each unfinished one in the note `not booked, unfinished in sprint <slug>: <slug> (<tier>, phase <phase>)`. It closes the release's open sprint unless a Must plan of that sprint is unfinished; a Should or a Could does not hold it, and a superseded or rejected Must does not hold it. A held sprint stays open with the note `sprint <slug> left open: <n> Must plan(s) unfinished: <slugs>; close it with /plot-sprint close`. No later finish closes it, so close it with `/plot-sprint close` once its Musts are decided. Where nothing remains to book and the sprint is held, the finish answers `already-released` and names the unfinished Musts.
+**A Delivered sprint plan books only from its tag.** The finish reads the same slice merges for each Delivered sprint plan with no `Released:` record. A plan whose every slice first shipped in the tag books with the source `sprint`. A plan with a slice after the tag, or with no slice in the tag, is not booked: the note `in the sprint and not in the tag: <slug> (<reason>)` names it with `slice-after-tag` or `outside`, and the next release's finish books it from its own tag. A plan with no merge subject, a slice in another repository, or no slice that is not deferred books on sprint membership with the source `sprint, unproven by the tag`. A sprint plan with no reading, and every sprint plan where the slice merges could not be read, books on membership.
+
+**An unfinished sprint plan does not stop the booking.** A sprint plan with no file, or in a phase other than `delivered`, `released`, `superseded` or `rejected`, is unfinished. The finish books the Delivered plans and names each unfinished one in the note `not booked, unfinished in sprint <slug>: <slug> (<tier>, phase <phase>)`. The same note names each unticked item with no plan, of every tier, as `[<text>] (<tier>, no plan, unticked)`. It closes the release's open sprint unless a Must plan of that sprint is unfinished or a Must item with no plan is unticked; a Should or a Could does not hold it, a ticked item does not hold it, and a superseded or rejected Must does not hold it. A held sprint stays open with the note `sprint <slug> left open: <n> Must item(s) unfinished: <names>; close it with /plot-sprint close`, where `<n>` counts plans and items and `<names>` lists each plan's slug and each item as `[<text>]`. No later finish closes it, so close it with `/plot-sprint close` once its Musts are decided. Where nothing remains to book and the sprint is held, the finish answers `already-released` and names each unfinished Must plan as `<slug> (phase <phase>)` and each unticked Must item as `[<text>] (no plan, unticked)`.
+
+**The board shows what the finish left.** After a click on *Book as Released*, the board prints the booked plans followed by the finish's notes, or, for `already-released`, the finish's detail with the unfinished Musts. The Delivery tab's `unbooked` row names `sprint <slug> held open` where unfinished Must plans hold the release's open sprint. Where no plan is owed and the sprint is held, *Book as Released* is disabled with the reason `sprint <slug> held open by unfinished Must: <slugs>; close it with /plot-sprint close`.
 
 The sprint booking pass tells the plan's tracker as part of booking it Released, the same
 `plot-issue-status.sh` / `plot-plan-state.sh --phase released` pair this step
@@ -461,7 +465,7 @@ runs by hand below. This step is the repair path: a plan still sitting at
 `plot-deliver.sh --release <version> <slug>` writes that one plan's record and
 tells its tracker, without re-running the whole booking pass.
 
-**Each finish leaves a record of its outcome.** `release-approve` and `release-finish` write `.plot/state/release-finish/v<version>.json` under the state home on this machine: the outcome (`booked`, `refused` or `already-released`), the refusal's reason, the booked slugs and the closed sprint. A later finish of the same version replaces it. The Delivery tab's `unbooked` row shows `last finish: <reason>` after a refused finish. Read that file first when a release still owes plans: it names why the last finish refused. It decides nothing; the plans' `State:` lines remain the answer to what is owed.
+**Each finish leaves a record of its outcome.** `release-approve` and `release-finish` write `.plot/state/release-finish/v<version>.json` under the state home on this machine: the outcome (`booked`, `refused` or `already-released`), the refusal's reason, the booked slugs, the notes of a `booked` or `already-released` finish, and the closed sprint. A later finish of the same version replaces it. The Delivery tab's `unbooked` row shows `last finish: <reason>` after a refused finish. Read that file first when a release still owes plans: it names why the last finish refused. It decides nothing; the plans' `State:` lines remain the answer to what is owed.
 
 **Only run this once the tag exists.** A plan marked before the tag is cut
 claims a version nobody released. Verify with `git tag --list v<version>` before
@@ -499,7 +503,10 @@ For each plan currently at `State: Delivered`:
    A write that fails is reported and never undoes or repeats the release
    record. The summary line's `tracker=<outcome>` vocabulary is unchanged;
    a second line, `summary: issues closed=<N> left-open=<M> (<reason>=<count> …)`,
-   reports the per-issue outcome.
+   reports the per-issue outcome. A released plan whose own issues cannot be
+   read writes no tracker: the call prints `tracker: skipped — could not read
+   the released plan's issues`, runs neither script for that plan, and counts
+   it once as `unreadable`.
 
 3. **Read back what the call actually did — a call sent is not a plan
    released.** A sweep over many plans issues one call per plan and moves on;

@@ -191,6 +191,8 @@ export {
 } from './default-branch/default-branch-file.js';
 export { fixerAttemptsFile, fixerAttemptsPath } from './fixer-attempts/fixer-attempts-file.js';
 export { ticketRecordFile, ticketRecordPath } from './ticket-record/ticket-record-file.js';
+export { ticketPlanRecordFile, ticketPlanRecordPath, ticketPlanRecordStem } from './ticket-plan-record/ticket-plan-record-file.js';
+export { shapeRoundRecordFile, shapeRoundRecordPath } from './shape-round-record/shape-round-record-file.js';
 
 // THE REPAIR RECORD'S FILE ADAPTER. One file under `.plot/state/`, local to
 // the machine, written by `plot-fleetd` only.
@@ -360,6 +362,19 @@ export { processExec, type ExecveHost } from './reexec/process-exec.js';
 // THE PERSON HOLD'S FILE ADAPTER. One file under `.plot/state/`, local to the
 // machine, written by the release-hold and release-hold-lift controllers only.
 export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } from './release-hold-person/release-hold-person-file.js';
+
+// THE PR HOLD'S FILE ADAPTER. One file per PR under `.plot/state/pr-hold/`, local
+// to the machine, written by the pr-hold and pr-hold-lift controllers only.
+export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.js';
+
+// THE ROUTE DECISION'S FILE ADAPTER. One file per PR under `.plot/state/route-decision/`,
+// written by the route-decide controller only; fleetd reads it.
+export { reviewVerdictFilesAt, routeDecisionAt, routeDecisionDir, routeDecisionFile } from './route-decision/route-decision-file.js';
+
+// THE EDIT HOLD'S FILE ADAPTER. Two files per branch under `.plot/state/edit-hold/`,
+// local to the machine. The edit-hold controllers write the person record;
+// fleetd reads both and writes neither.
+export { editHoldAt, editHoldDir, editHoldFile } from './edit-hold/edit-hold-file.js';
 
 // THE AUTOMATIC RELEASE HOLD'S FILE ADAPTER. One file under `.plot/state/`,
 // local to the machine, written by fleetd's merge pass only.

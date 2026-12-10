@@ -1,6 +1,16 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.js';
+import { admissionReason } from '../src/rules/admit-by-cycle.js';
 import {
+  ADMITTED_BY_CYCLE,
+  admissionLinesOf,
+  admissionTransitionOf,
+  admittedReceiptKey,
   effectivePaths,
   issueReceiptKey,
   issueTransitionOf,
@@ -686,5 +696,95 @@ describe('squashOfStateTip', () => {
   it('refuses when either tree is unreadable', () => {
     expect(squashOfStateTip('', '', [])).toBe(false);
     expect(squashOfStateTip('abc', '', [])).toBe(false);
+  });
+});
+
+const SPRINT = 'docs/sprints/2026-W50-cycle.md';
+const sprintWith = (...changes: string[]): string =>
+  `# Sprint\n\n## Status\n\n- **State:** Active\n\n### Should\n\n- [ ] [x]\n\n### Scope changes\n\n${changes.map((c) => `- ${c}`).join('\n')}\n`;
+const ADMITTED = `2026-12-09: Added [foo] to Should — ${admissionReason(12, 'bar')}`;
+
+const oidOf = (content: string): string => {
+  const bytes = Buffer.from(content, 'utf8');
+  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+};
+
+/** Judges one sprint commit as the state gate does: each transition spends its receipt or stays uncleared. */
+const gateOver = async (receipts: readonly { key: string; value: string }[], head: string, committed: string): Promise<string | null> => {
+  const root = mkdtempSync(join(tmpdir(), 'admission-gate-'));
+  try {
+    const dir = join(root, '.plot', 'state', 'state-receipts');
+    mkdirSync(dir, { recursive: true });
+    for (const { key, value } of receipts) writeFileSync(join(dir, oidOf(key)), `${key}\t${value}\n`);
+    const store = stateReceiptsFile(root, oidOf);
+    const readings = [{ path: SPRINT, kind: 'sprint' as const, head: { text: head, link: false }, committed: { text: committed, link: false } }];
+    const uncleared = [];
+    for (const transition of stateTransitionsOf(readings, 'docs/plans', 'docs/sprints')) {
+      const { key, value } = receiptOf(transition);
+      const spent = await store.spend(key, value);
+      if (!(spent.ok && spent.value)) uncleared.push(transition);
+    }
+    return stateTransitionRefusal(uncleared);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+describe('admissionTransitionOf', () => {
+  it('reads the phrase admissionReason writes', () => {
+    expect(admissionReason(12, 'bar').startsWith(ADMITTED_BY_CYCLE)).toBe(true);
+    expect(admissionLinesOf(sprintWith(ADMITTED))).toEqual([{ line: `- ${ADMITTED}`, slug: 'foo' }]);
+    expect(admittedReceiptKey(SPRINT, 'foo')).toBe(`${SPRINT}#admitted foo`);
+  });
+
+  it('refuses a gained admission line with no receipt, naming admit (fails before: the gate read State: lines only)', async () => {
+    const refusal = await gateOver([], sprintWith(), sprintWith(ADMITTED));
+    expect(refusal).toContain('admit');
+    expect(refusal).toContain('plot-sprint-member.mjs admit cycle foo');
+  });
+
+  it('passes the same line with a receipt under <sprint path>#admitted <slug>', async () => {
+    expect(await gateOver([{ key: admittedReceiptKey(SPRINT, 'foo'), value: 'admitted foo' }], sprintWith(), sprintWith(ADMITTED))).toBeNull();
+  });
+
+  it('does not clear the line with a receipt under the bare sprint path', async () => {
+    const refusal = await gateOver([{ key: SPRINT, value: 'admitted foo' }], sprintWith(), sprintWith(ADMITTED));
+    expect(refusal).toContain('admit');
+  });
+
+  it('passes a scope-change line approved by a person', async () => {
+    expect(await gateOver([], sprintWith(), sprintWith('2026-12-09: Added [foo] to Should — approved by jwloka'))).toBeNull();
+  });
+
+  it('answers one transition per gained line, and none for a kept or removed line, a plan or an unreadable copy', () => {
+    const second = `2026-12-09: Added [baz] to Should — ${admissionReason(13, 'bar')}`;
+    expect(admissionTransitionOf(SPRINT, 'sprint', sprintWith(ADMITTED), sprintWith(ADMITTED, second)).map((t) => t.after)).toEqual(['admitted baz']);
+    expect(admissionTransitionOf(SPRINT, 'sprint', sprintWith(ADMITTED), sprintWith(ADMITTED, ADMITTED))).toHaveLength(1);
+    expect(admissionTransitionOf(SPRINT, 'sprint', sprintWith(ADMITTED), sprintWith(ADMITTED))).toEqual([]);
+    expect(admissionTransitionOf(SPRINT, 'sprint', sprintWith(ADMITTED), sprintWith())).toEqual([]);
+    expect(admissionTransitionOf(PLAN, 'plan', sprintWith(), sprintWith(ADMITTED))).toEqual([]);
+    expect(admissionTransitionOf(SPRINT, 'sprint', sprintWith(), null)).toEqual([]);
+    expect(admissionTransitionOf(SPRINT, 'sprint', null, sprintWith(ADMITTED))).toHaveLength(1);
+  });
+
+  it('passes a merge that carries an admitted line from a contained parent, and names a rename source', () => {
+    const head = sprintWith();
+    const working = sprintWith(ADMITTED);
+    expect(admissionTransitionOf(SPRINT, 'sprint', head, working, null, [{ text: working, base: head, contained: true }])).toEqual([]);
+    expect(admissionTransitionOf(SPRINT, 'sprint', head, working, null, [{ text: working, base: head, contained: false }])).toHaveLength(1);
+    const renamed = admissionTransitionOf('docs/sprints/2026-W51-cycle.md', 'sprint', null, working, { path: SPRINT, head });
+    expect(renamed[0]?.renamedFrom).toBe(SPRINT);
+    expect(stateTransitionRefusal(renamed)).toContain(`(renamed from ${SPRINT})`);
+  });
+
+  it('reads a picked commit per admitted slug', () => {
+    expect(pickedTransitionOf('admitted foo', sprintWith(), sprintWith(ADMITTED))).toEqual({ before: '', after: 'admitted foo' });
+    expect(pickedTransitionOf('admitted foo', null, null)).toEqual({ before: '', after: '' });
+  });
+
+  it('names <slug> in the refusal for a line with no bracket', () => {
+    const [transition] = admissionTransitionOf(SPRINT, 'sprint', sprintWith(), sprintWith(`note — ${ADMITTED_BY_CYCLE}`));
+    expect(transition?.after).toBe('admitted ');
+    expect(stateTransitionRefusal([transition!])).toContain('admit cycle <slug> --pr <n>');
   });
 });

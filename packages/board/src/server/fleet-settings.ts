@@ -103,6 +103,7 @@ export async function handleFleetSettings(
   let autoReview: boolean | undefined;
   let autoVerify: boolean | undefined;
   let autoDesign: boolean | undefined;
+  let autoAdmit: boolean | undefined;
   try {
     autoDispatch = field(body as Record<string, unknown>, 'autoDispatch', isBoolean);
     parallelAgents = field(body as Record<string, unknown>, 'parallelAgents', isInteger);
@@ -110,6 +111,7 @@ export async function handleFleetSettings(
     autoReview = field(body as Record<string, unknown>, 'autoReview', isBoolean);
     autoVerify = field(body as Record<string, unknown>, 'autoVerify', isBoolean);
     autoDesign = field(body as Record<string, unknown>, 'autoDesign', isBoolean);
+    autoAdmit = field(body as Record<string, unknown>, 'autoAdmit', isBoolean);
   } catch (err) {
     json(400, { error: err instanceof Error ? err.message : String(err) });
     return;
@@ -122,6 +124,7 @@ export async function handleFleetSettings(
     autoReview: autoReview ?? current.autoReview,
     autoVerify: autoVerify ?? current.autoVerify,
     autoDesign: autoDesign ?? current.autoDesign,
+    autoAdmit: autoAdmit ?? current.autoAdmit,
   };
 
   try {

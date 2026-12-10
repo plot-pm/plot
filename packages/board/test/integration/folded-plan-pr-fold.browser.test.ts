@@ -108,6 +108,22 @@ function fleet(): Fleet {
       phase: 'Development', planState: 'approved', ageMinutes: 40, waitingDays: null,
       note: 'PR #241', branchUrl: `${GH}feature/lf`, pr: pr(241, 'failing'),
     }),
+
+    // ── AN EXCEPTION OPENS THE FOLD AND DOES NOT LOCK IT ──
+    // A plan over two slices, one carrying `unsliced-wave`: open by default, folded by its caret.
+    row({
+      plan: 'uncut-slice', planFile: '2026-08-15-uncut-slice.md',
+      branch: 'feature/uc-a', wave: 'Cut', group: 'waiting-on-you', state: 'wip',
+      phase: 'Development', planState: 'approved', ageMinutes: 30, waitingDays: null,
+      note: '', branchUrl: `${GH}feature/uc-a`,
+      stuck: { state: 'unsliced-wave', claimedBy: [], sliceSiblings: ['feature/uc-a', 'feature/uc-b'], conflicts: [], localAhead: 0, changedPaths: [], failingChecks: [], runHistory: [] },
+    }),
+    row({
+      plan: 'uncut-slice', planFile: '2026-08-15-uncut-slice.md',
+      branch: 'feature/uc-b', wave: 'Uncut', group: 'waiting-on-you', state: 'wip',
+      phase: 'Development', planState: 'approved', ageMinutes: 31, waitingDays: null,
+      note: '', branchUrl: `${GH}feature/uc-b`,
+    }),
   ];
   return {
     generatedAt: new Date().toISOString(),
@@ -256,6 +272,23 @@ describe('a folded plan folds its branches PR states onto its head', () => {
       if (await failToggle.getAttribute('aria-expanded') === 'true') await failToggle.click();
       const failCls = (await fold(page, 'lone-failure').getAttribute('class')) ?? '';
       expect(failCls).toContain('rose');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('a click on the caret folds a plan with an exception, and its head still names the exception', async () => {
+    const page = await open();
+    try {
+      const toggle = page.locator('[data-slice-toggle="uncut-slice"]');
+      await toggle.waitFor({ timeout: 10_000 });
+      await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('true');
+      await expect.poll(() => page.locator('[data-branch="feature/uc-b"]').count()).toBeGreaterThan(0);
+      await toggle.click();
+      await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('false');
+      await expect.poll(() => page.locator('[data-branch="feature/uc-a"]').count()).toBe(0);
+      await expect.poll(() => page.locator('[data-branch="feature/uc-b"]').count()).toBe(0);
+      expect(await planRow(page, 'uncut-slice').locator('[data-plan-exceptions]').textContent()).toContain('slice not cut');
     } finally {
       await page.close();
     }

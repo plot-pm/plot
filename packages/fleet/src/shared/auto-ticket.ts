@@ -2,17 +2,22 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import { slicePrNext, type SlicePrNextReadings, type SlicePrStep } from '@plot-pm/domain';
-import { fixerAttemptsExhausted, fixerReadingOf } from '@plot-pm/domain/rules/fixer-attempts';
+import { fixerReadingOf, fixerReroutedOn } from '@plot-pm/domain/rules/fixer-attempts';
 import { reviewVerdict, type ReviewCounts } from '@plot-pm/domain/rules/review-verdict';
 import { REVIEW_ISSUE_LABEL, reviewIssueTitle } from '@plot-pm/domain/rules/review-issue';
 import {
   REVIEW_STATUS_CONTEXT,
+  acceptedReading,
   reviewStatus,
   ticketFindingsBody,
   ticketReading,
+  type TicketHeadRoute,
 } from '@plot-pm/domain/rules/ticket';
 import { TICKET_RECORD_VERSION, type TicketRecord } from '@plot-pm/domain/entities/ticket-record';
-import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
+import type { FixerAttemptsRecord, FixerReroute } from '@plot-pm/domain/entities/fixer-attempts';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
+import type { RouteDecisionStore } from '@plot-pm/domain/ports/route-decision';
+import { routeDecisionReading } from '@plot-pm/domain/rules/route-decision';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
 import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';
@@ -21,16 +26,18 @@ import type { Tracker } from '@plot-pm/domain/ports/tracker';
 import {
   fixerAttemptsFile,
   hostShell,
+  routeDecisionFile,
   scriptsShell,
   ticketRecordFile,
   trackerForIssues,
 } from '@plot-pm/domain/adapters';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
-import { reviewVerdictPath, readFixerPass } from './auto-fixer.js';
-import { refsOf, runLogOf, scriptsOf, type ActOptions } from './action-log.js';
+import { readHeadRoute, readRouteDecision, reviewVerdictPath, readFixerPass, type HeadRouteReading } from './auto-fixer.js';
+import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
 /** The readings one tick hands {@link ticketTick} besides the PR's own. */
-export type TicketTickReadings = Omit<SlicePrNextReadings, 'row' | 'desk' | 'fixer' | 'ticket'>;
+export type TicketTickReadings = Omit<SlicePrNextReadings, 'row' | 'desk' | 'fixer' | 'ticket' | 'editHold'>;
 
 /** What one ticket pass acts on. */
 export interface TicketPassReading {
@@ -65,6 +72,13 @@ export interface TicketTickWorld {
   readonly readVerdictFile: (file: string) => string | null;
   /** Tells a person what the tick could not do; `console.error` by default. */
   readonly notify: (message: string) => void;
+  /** Reads a head branch's edit hold; the state home's files by default, no reading where absent. */
+  readonly editHolds?: (opts: ActOptions) => EditHoldReader;
+  /**
+   * The route decision files; the state home's files by default, `null` where
+   * the state home does not resolve. Where absent, no decision is read.
+   */
+  readonly routeDecisions?: (opts: ActOptions) => Pick<RouteDecisionStore, 'read'> | null;
 }
 
 /** What a ticket or status write came to. */
@@ -74,11 +88,35 @@ export type TicketActOutcome = { done: true } | { done: false; why: string };
 export interface TicketTickResult {
   readonly pr: number;
   readonly step: SlicePrStep;
-  /** Set where the step was `ticket` or `write-status` with `ticket-accepted`. */
+  /** Set where the step was `ticket`, `write-status` with `ticket-accepted`, or a `route-next-sprint` hold the tick opened a ticket for. */
   readonly acted?: TicketActOutcome;
 }
 
 const refused = (why: string): TicketActOutcome => ({ done: false, why });
+
+/** The route a ticket records for a head that reaches it after a spent fixer budget. */
+const BUDGET_SPENT_ROUTE: TicketHeadRoute = { route: 'same-sprint', reason: 'the fixer budget is spent' };
+
+/**
+ * The route a ticket records for a head. A fixer's reroute on the head comes
+ * first: `ticket` records `same-sprint` and `next-sprint` records
+ * `next-sprint`, each with the reroute's reason. Otherwise `next-sprint` with
+ * the reason of the first HIGH the reviewer routed `next-sprint`, where the
+ * head's route is `next-sprint`; the spent-budget route otherwise.
+ *
+ * @param routed - the head's route reading.
+ * @param reroute - the newest fixer reroute on the head; absent where none.
+ * @returns the route and its reason.
+ */
+const ticketRouteOf = (routed: HeadRouteReading, reroute?: FixerReroute): TicketHeadRoute => {
+  if (reroute !== undefined) return { route: reroute.route === 'ticket' ? 'same-sprint' : 'next-sprint', reason: reroute.reason };
+  if (routed.route !== 'next-sprint') return BUDGET_SPENT_ROUTE;
+  const finding = routed.routes?.read === 'routed'
+    ? routed.routes.findings.find((f) => f.severity === 'HIGH' && f.route === 'next-sprint')
+    : undefined;
+  const reason = finding?.reason ?? '';
+  return { route: 'next-sprint', reason: reason === '' ? 'the reviewer routed a HIGH next-sprint' : reason };
+};
 
 /** Counts from the head's verdict file, or the reason none could be read. */
 const countsFor = (
@@ -106,6 +144,7 @@ const countsFor = (
  * @param row - the PR's row.
  * @param head - the head the findings belong to.
  * @param now - epoch milliseconds.
+ * @param route - the head's route and reason, written into the body and into the record's `routes`.
  * @returns whether the findings reached a ticket and are recorded.
  */
 const putOnTicket = async (
@@ -114,10 +153,11 @@ const putOnTicket = async (
   row: PrIndexRow,
   head: string,
   now: number,
+  route: TicketHeadRoute,
 ): Promise<TicketActOutcome> => {
   const found = countsFor(world, opts, row.number, head);
   if ('why' in found) return refused(found.why);
-  const body = ticketFindingsBody(head, row.url, found.counts, found.text);
+  const body = ticketFindingsBody(head, row.url, found.counts, found.text, route);
   const store = world.tickets(opts);
   const read = await store.read(row.number);
   if (!read.ok || read.value === 'unreadable') return refused('record-unread');
@@ -157,6 +197,7 @@ const putOnTicket = async (
       ticket: 'opened',
       id: opened.value.id,
       heads: [head],
+      routes: { [head]: route.route },
     });
     if (!confirmed.ok) {
       world.notify(
@@ -170,7 +211,11 @@ const putOnTicket = async (
   if (record.heads.includes(head)) return { done: true };
   const commented = await tracker.issueComment(record.id, body);
   if (!commented.ok) return refused(commented.why === 'unaskable' ? 'tracker-unaskable' : 'comment-failed');
-  const next: TicketRecord = { ...record, heads: [...record.heads, head] };
+  const next: TicketRecord = {
+    ...record,
+    heads: [...record.heads, head],
+    routes: { ...record.routes, [head]: route.route },
+  };
   const kept = await store.write(row.number, next);
   return kept.ok ? { done: true } : refused('record-failed');
 };
@@ -185,7 +230,8 @@ const putOnTicket = async (
  * @param opts - the repository and scripts directory.
  * @param row - the PR's row.
  * @param head - the head to write against.
- * @param exhausted - whether the attempts are spent.
+ * @param attempts - the PR's fixer attempts record.
+ * @param decision - the PR's route decision file, or `unaskable` where it could not be read.
  * @param ticket - the record read for this head.
  * @returns whether the status was written.
  */
@@ -194,12 +240,13 @@ const writeAccepted = async (
   opts: ActOptions,
   row: PrIndexRow,
   head: string,
-  exhausted: boolean,
+  attempts: FixerAttemptsRecord | 'none' | 'unreadable',
+  decision: RouteDecisionFileReading | 'unaskable',
   ticket: ReturnType<typeof ticketReading>,
 ): Promise<TicketActOutcome> => {
   const found = countsFor(world, opts, row.number, head);
   if ('why' in found) return refused(found.why);
-  const earned = reviewStatus(found.counts, ticket, exhausted);
+  const earned = reviewStatus(found.counts, ticket, acceptedReading(attempts, head, decision));
   if (earned.state !== 'success') return refused('status-not-earned');
   const written = await world.host(opts).commitStatus({
     sha: head,
@@ -226,13 +273,30 @@ const readAttempts = async (
 };
 
 /**
+ * Whether a `route-next-sprint` hold puts its head on a ticket: where no record
+ * exists, or an opened ticket does not cover the head. A `pending` record
+ * opens nothing, as a `ticket` step does not.
+ *
+ * @param ticket - the ticket reading for the head.
+ * @returns whether to open or append.
+ */
+const opensForHold = (ticket: ReturnType<typeof ticketReading>): boolean =>
+  ticket.read === 'record' && (ticket.ticket === 'none' || (ticket.ticket === 'opened' && !ticket.coversHead));
+
+/**
  * One tick of the ticket arm over the open rows.
  *
- * For each row, reads the attempts and ticket records, asks {@link slicePrNext},
- * and acts on the one step it owns: `ticket` puts the head's findings on the
- * PR's ticket, and `write-status` with `ticket-accepted` writes the accepted
- * `success`. Every other step is returned and not acted on. A refusal is
- * logged once per PR, head and reason.
+ * For each row, reads the attempts and ticket records, the route decision and
+ * the current head's route, asks {@link slicePrNext}, and acts on the steps it
+ * owns: `ticket` puts the head's findings on the PR's ticket, a
+ * `route-next-sprint` hold whose head no ticket covers does the same, and
+ * `write-status` with `ticket-accepted` writes the accepted `success`. A head
+ * a fixer rerouted goes on the ticket with the reroute's route, `ticket`
+ * written `same-sprint`, and its reason. Otherwise a head whose route is
+ * `next-sprint` goes on the ticket with the route `next-sprint` and the
+ * reviewer's reason, and any other with `same-sprint`. Every other step is
+ * returned and not acted on. A ticket write or a refusal is logged once per
+ * PR, head and outcome.
  *
  * @param rows - the open rows.
  * @param readings - the readings that do not depend on the row.
@@ -249,24 +313,34 @@ export const ticketTick = async (
   logged: Set<string> = new Set(),
 ): Promise<TicketTickResult[]> => {
   const results: TicketTickResult[] = [];
+  const editHolds = world.editHolds?.(opts);
+  const decisions = world.routeDecisions?.(opts);
   for (const row of rows) {
     const attempts = await readAttempts(world, opts, row.number);
     const recorded = await world.tickets(opts).read(row.number);
     const record = recorded.ok ? recorded.value : 'unreadable';
     const head = row.headSha ?? '';
     const ticket = ticketReading(record, head);
+    const decision = await readRouteDecision(decisions, row.number);
+    const routed = readHeadRoute(world.readVerdictFile, opts.repoRoot, row);
+    const reroute = fixerReroutedOn(attempts, head);
     const step = slicePrNext({
       ...readings,
       row,
       desk: { dead: false, why: 'elsewhere' },
       fixer: fixerReadingOf(attempts, head),
       ticket,
+      ...(editHolds === undefined ? {} : { editHold: await editHolds(row.head) }),
+      headRoute: routed.route,
+      ...(decision === undefined ? {} : { routeDecision: routeDecisionReading(decision, head, attempts) }),
     });
     let acted: TicketActOutcome | undefined;
     if (step.step === 'ticket') {
-      acted = await putOnTicket(world, opts, row, step.head, readings.now);
+      acted = await putOnTicket(world, opts, row, step.head, readings.now, ticketRouteOf(routed, reroute));
+    } else if (step.step === 'hold' && step.reason === 'route-next-sprint' && opensForHold(ticket)) {
+      acted = await putOnTicket(world, opts, row, head, readings.now, ticketRouteOf(routed, reroute));
     } else if (step.step === 'write-status' && step.why === 'ticket-accepted') {
-      acted = await writeAccepted(world, opts, row, step.head, attempts !== 'unreadable' && fixerAttemptsExhausted(attempts, 'high'), ticket);
+      acted = await writeAccepted(world, opts, row, step.head, attempts, decision ?? { kind: 'absent' }, ticket);
     }
     if (acted === undefined) {
       results.push({ pr: row.number, step });
@@ -276,11 +350,11 @@ export const ticketTick = async (
     if (!logged.has(key)) {
       logged.add(key);
       await runLogOf(opts).append({
-        plan: '',
+        plan: await planNameOf(opts, row.head),
         branch: row.head,
         pr: String(row.number),
         head,
-        step: step.step === 'ticket' ? 'ticket-open' : 'ticket-status',
+        step: step.step === 'write-status' ? 'ticket-status' : 'ticket-open',
         outcome: acted.done ? 'moved' : `failed: ${acted.why}`,
         at: new Date(readings.now).toISOString(),
       });
@@ -322,6 +396,11 @@ const readOrNull = (file: string): string | null => {
 
 /** The ports built from the real adapters. */
 const defaultTicketTickWorld: TicketTickWorld = {
+  editHolds: (opts) => editHoldReader(stateHomeOfOpts(opts)),
+  routeDecisions: (opts) => {
+    const home = stateHomeOfOpts(opts);
+    return home === null ? null : routeDecisionFile(home);
+  },
   attempts: (opts) => fixerAttemptsFile(opts.repoRoot),
   tickets: (opts) => ticketRecordFile(opts.repoRoot),
   tracker: async (opts) => {

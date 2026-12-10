@@ -3,8 +3,8 @@
 // the host is stubbed. Run with `env -u PLOT_UNATTENDED`: the caller is passed
 // in, so the env does not decide it, but the push script reads the env.
 import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -709,6 +709,28 @@ describe('finishRelease against a real remote', () => {
       expect((await runVersion(ctx, '1.2.3')).code).toBe(1);
 
       expect(recordOf(repo, 'v1.2.3')).toMatchObject({ outcome: 'refused', reason: 'default-branch-unfetched' });
+    });
+
+    it('answers and records booking-unprepared, naming the leftover, when a live booking worktree holds the booking branch', async () => {
+      const { repo, origin, ctx } = estate({ tagged: true });
+      const before = originMain(origin);
+      const live = spawn('sleep', ['60'], { stdio: 'ignore' });
+      try {
+        const leftover = path.join(repo, '.worktrees', `.plot-release-finish-v1.2.3.${live.pid}`);
+        git(repo, 'worktree', 'add', '-q', '-B', 'plot/release-v1.2.3', leftover, 'origin/main');
+
+        const { outcome, code, err } = await runVersion(ctx, '1.2.3');
+
+        expect(code).toBe(1);
+        expect(outcome).toMatchObject({ outcome: 'refused', reason: 'booking-unprepared' });
+        expect(outcome.outcome === 'refused' ? outcome.detail : '').toContain(`a leftover booking worktree ${leftover} holds plot/release-v1.2.3 (pid ${live.pid}, alive)`);
+        expect(err).toContain('booking-unprepared');
+        expect(recordOf(repo, 'v1.2.3')).toMatchObject({ outcome: 'refused', reason: 'booking-unprepared' });
+        expect(existsSync(leftover)).toBe(true);
+        expect(originMain(origin)).toBe(before);
+      } finally {
+        live.kill();
+      }
     });
 
     describe('a PR finish that refuses before it reads a version', () => {

@@ -2,14 +2,19 @@ import { runAutoProgressPass } from './auto-progress.js';
 import { dispatchPhase, type FleetReading, type HeldSlice } from '@plot-pm/domain';
 import { mergerAppHeld } from '@plot-pm/domain/adapters';
 
-import { type ConversationHolds, runAutoMergePass } from './auto-merge.js';
+import { type ConversationHolds, type NotOpenHolds, runAutoMergePass } from './auto-merge.js';
 import { runAutoFixerPass } from './auto-fixer.js';
 import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.js';
 import { runAutoTicketPass } from './auto-ticket.js';
+import { runRouteLinesPass } from './route-lines.js';
 import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
 import { runAutoDeliverPass, type RestrictionMemo } from './auto-deliver.js';
 import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
 import { runAutoDesignPass } from './auto-design.js';
+import { runAutoTicketPlanPass } from './auto-ticket-plan.js';
+import { runAutoShapeRoundPass } from './auto-shape-round.js';
+import { runAutoCycleApprovalPass } from './auto-cycle-approval.js';
+import { runAutoAdmitPass } from './auto-admit.js';
 import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf } from './auto-dispatch.js';
 import { readAllBriefSpent } from './brief-spent.js';
 import type { ActOptions } from './action-log.js';
@@ -36,6 +41,9 @@ import { deskCleanliness, readAgentRegistryWithInfo } from './registry.js';
  * @param warn - receives a one-line reason when the pass throws.
  * @param queueHeld - the slices the queue's last tick held, or `null` before a tick has run.
  * @param stopped - true once the daemon has a stop request; dispatch, the fixer pass and the review pass then start no agent, while delivery, verification and design finish their bookkeeping.
+ * @param conversationHolds - the merge pass's conversation holds, kept by the caller for the daemon's life.
+ * @param notOpenHolds - the merge pass's `pr-not-open` holds, kept by the caller for the daemon's life.
+ * @param mergeabilityOwed - answers the PR pass's current owed mergeability map, which the merge pass hands a conflicting or host-refused PR to; read on every pass because the PR pass replaces the map.
  * @returns the function to hand to {@link fleetScan} as `after`.
  */
 export const fleetAutoWrites = (
@@ -44,6 +52,8 @@ export const fleetAutoWrites = (
   queueHeld: () => readonly HeldSlice[] | null = () => null,
   stopped: () => boolean = () => false,
   conversationHolds: ConversationHolds = new Map(),
+  notOpenHolds: NotOpenHolds = new Map(),
+  mergeabilityOwed: () => Map<number, number> = () => new Map(),
 ): ((pulse: FleetReading) => Promise<void>) => {
   // IN MEMORY, FOR THE DAEMON'S LIFE: a restart loses it, the brief either
   // landed or did not, and the next pass asks again.
@@ -75,6 +85,12 @@ export const fleetAutoWrites = (
   const reviewLockSeen: ReviewLockSeen = new Map();
   // THE TICKET REFUSALS ALREADY LOGGED, for the daemon's life: one line per PR, head and reason.
   const ticketLogged = new Set<string>();
+  const ticketPlanLogged = new Set<string>();
+  const shapeRoundLogged = new Set<string>();
+  const cycleApprovalLogged = new Set<string>();
+  // PER TICKET, when this daemon first saw its decision panel dead with no moderation.
+  const cycleApprovalDeadSince = new Map<string, number>();
+  const admitLogged = new Set<string>();
   // THE plot/main STATUS LAST WRITTEN PER PR, kept in .plot/state/main-status.json
   // so a restart writes only what changed; the reads it needs are kept for the daemon's life.
   const mainStatus = mainStatusState(opts);
@@ -120,13 +136,17 @@ export const fleetAutoWrites = (
       if (!stopped()) await runAutoReviewPass(opts, reviewLogged, undefined, undefined, undefined, reviewLockSeen);
       // A TICKET STARTS NO AGENT: it is a tracker write and a status, so a stop does not skip it.
       await runAutoTicketPass(opts, ticketLogged);
+      // A ROUTE LINE IS A RUN-LOG WRITE: a stop does not skip it.
+      await runRouteLinesPass(opts).catch((e: unknown) =>
+        warn(`plot-fleetd: route-line pass failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
       // THE plot/main STATUS STARTS NO AGENT either: a stop does not skip it.
       await runAutoMainStatusPass(opts, mainStatus).catch((e: unknown) =>
         warn(`plot-fleetd: plot/main status pass failed: ${e instanceof Error ? e.message : String(e)}`),
       );
       // ONE MERGE PER PASS, after delivery has read the merges already landed.
       // Under `--once` the scan clock does not run, so this never does either.
-      await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds);
+      await runAutoMergePass(opts, mergeRefused, undefined, undefined, mergeLogged, mergerApp, conversationHolds, notOpenHolds, mergeabilityOwed());
       // VERIFICATION GOES LAST: it takes an agent slot only when the queue
       // held no slice on `no-free-agent`, and dispatch has just had its turn.
       await runAutoVerifyPass(opts, pulse, {
@@ -144,6 +164,25 @@ export const fleetAutoWrites = (
         held: queueHeld(),
         verifying: verifyingCount(opts.repoRoot) > 0 ? new Set(['_verify']) : new Set<string>(),
       });
+      // A TICKET'S PLAN RUN IS AN AGENT, so a stop skips the pass; its settle
+      // half starts nothing and runs again on the next pass.
+      if (!stopped()) {
+        await runAutoTicketPlanPass(opts, ticketPlanLogged).catch((e: unknown) =>
+          warn(`plot-fleetd: ticket-plan pass failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+        // A SHAPE ROUND IS AN AGENT RUN, so a stop skips it with the ticket-plan pass.
+        await runAutoShapeRoundPass(opts, shapeRoundLogged).catch((e: unknown) =>
+          warn(`plot-fleetd: shape-round pass failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+        // A DECISION PANEL IS AN AGENT RUN AND AN APPROVAL MERGES, so a stop skips both.
+        await runAutoCycleApprovalPass(opts, cycleApprovalLogged, cycleApprovalDeadSince).catch((e: unknown) =>
+          warn(`plot-fleetd: cycle-approval pass failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+        // AN ADMISSION PUSHES A SPRINT COMMIT, so a stop skips it with the passes above.
+        await runAutoAdmitPass(opts, admitLogged).catch((e: unknown) =>
+          warn(`plot-fleetd: admission pass failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }
     } catch (e) {
       warn(`plot-fleetd: automatic writes failed: ${e instanceof Error ? e.message : String(e)}`);
     }

@@ -221,12 +221,13 @@ describe('plot-plan-for-branch as a process', () => {
     expect(result.stdout.toString('utf8')).toBe('');
   });
 
-  it('a branch argument given, run() reports not-found outside a repository: exits 1', () => {
+  it('a branch argument given, run() reports an unread lookup outside a repository: exits 2 with one stderr line', () => {
     const notARepo = mkdtempSync(path.join(tmpdir(), 'plot-plan-for-branch-norepo-'));
     try {
       const result = spawnSync(process.execPath, [planForBranchBundle, 'feature/x'], { cwd: notARepo });
-      expect(result.status).toBe(1);
+      expect(result.status).toBe(2);
       expect(result.stdout.toString('utf8')).toBe('');
+      expect(result.stderr.toString('utf8')).toMatch(/^plot-plan-for-branch: [^\n]+\n$/);
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }

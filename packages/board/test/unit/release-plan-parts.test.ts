@@ -9,7 +9,7 @@ import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.js';
 import { SEGMENT_CLASS } from '../../src/app/lib/agent-rows/state-classes.js';
 
 const strip = (over: Partial<Parameters<typeof PlanStrip>[0]['plan']> = {}) =>
-  renderToStaticMarkup(createElement(PlanStrip, { plan: { strip: [], stripText: '', unread: 0, ...over } }));
+  renderToStaticMarkup(createElement(PlanStrip, { plan: { strip: [], stripForm: 'segments', stripText: '', unread: 0, ...over } }));
 
 const blocks = (html: string) => [...html.matchAll(/class="delivery-strip-block ([^"]+)"/g)].map((m) => m[1]);
 
@@ -23,13 +23,32 @@ describe('the Release plan strip', () => {
     expect(html).toContain('data-strip-segment="delivered"');
     expect(html).toContain('<span class="sr-only">3 delivered</span>');
     expect(html).toContain('<span class="sr-only">2 not-started</span>');
-    expect(html).toContain('<span data-strip-text="true" class="delivery-release-strip-text">3 of 5 delivered</span>');
+    expect(html).toContain('<span data-strip-text="true" class="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">3 of 5 delivered</span>');
   });
 
   it('draws no block for an unread slice and keeps the unread words', () => {
     const html = strip({ strip: [{ state: 'delivered', count: 1 }], unread: 2 });
     expect(blocks(html)).toEqual(['delivery-state-delivered']);
-    expect(html).toContain('<span data-strip-unread="true" class="delivery-release-strip-text">2 not read</span>');
+    expect(html).toContain('<span data-strip-unread="true" class="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">2 not read</span>');
+  });
+
+  it('in segments form draws one aria-hidden block per slice', () => {
+    const html = strip({ strip: [{ state: 'delivered', count: 4 }, { state: 'being-built', count: 3 }], stripForm: 'segments' });
+    expect([...html.matchAll(/<span aria-hidden="true" class="delivery-strip-block /g)]).toHaveLength(7);
+    expect(html).not.toContain('delivery-strip-fill');
+  });
+
+  it('in proportional form draws one fill per state, each growing by its count, and no per-slice blocks', () => {
+    const html = strip({ strip: [{ state: 'delivered', count: 6 }, { state: 'not-started', count: 14 }], stripForm: 'proportional', stripText: '6 / 20 delivered' });
+    expect(blocks(html)).toEqual([]);
+    const fills = [...html.matchAll(/<span data-strip-segment="([^"]+)" class="delivery-strip-fill ([^"]+)" style="flex-grow:(\d+)">/g)]
+      .map((m) => [m[1], m[2], m[3]]);
+    expect(fills).toEqual([
+      ['delivered', SEGMENT_CLASS.delivered, '6'],
+      ['not-started', SEGMENT_CLASS['not-started'], '14'],
+    ]);
+    expect(html).toContain('<span class="sr-only">6 delivered</span>');
+    expect(html).toContain('title="6 delivered, 14 not-started"');
   });
 });
 

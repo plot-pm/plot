@@ -26,7 +26,10 @@ import {
   youStatusText,
   type DeliverySwitches,
   type ItemRowFacts,
+  noActorDo,
 } from '../src/rules/delivery-row-form.js';
+import { releaseScopeSprintOf } from '../src/rules/release-scope.js';
+import { releaseUnbooked } from '../src/rules/release-unbooked.js';
 
 const work = (group: 'at-a-gate' | 'being-built' | 'queued', agents: string[] = [], kind: ItemPlacement['kind'] = 'slice'): ItemPlacement =>
   ({ id: 'slice:a', kind, section: 'work-items', group, reason: null, agents });
@@ -522,7 +525,7 @@ describe('the remaining branches', () => {
 describe('the You row', () => {
   const all: readonly YouReason[] = [
     'draft-plan', 'plan-approval', 'spike-approval', 'release-approval', 'test-delivered-plan', 'review-pr',
-    'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'agent-died', 'loose',
+    'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'pr-held', 'agent-died', 'no-actor', 'loose',
   ];
   const kindOf = (r: YouReason): ItemPlacement['kind'] =>
     r === 'loose' ? 'branch' : ['draft-plan', 'plan-approval', 'spike-approval', 'test-delivered-plan'].includes(r) ? 'plan' : 'slice';
@@ -546,7 +549,9 @@ describe('the You row', () => {
       'fleet-stuck': ['Unblock', 'red', 'the fleet waits'],
       'merge-conflict': ['Resolve', 'red', 'the merge waits'],
       'person-comment': ['Answer', 'red', 'the merge waits'],
+      'pr-held': ['Lift', 'red', 'the merge waits'],
       'agent-died': ['Restart', 'red', 'the slice stopped'],
+      'no-actor': ['Take over', 'red', 'no fleet actor moves the PR'],
       loose: ['Release or delete', 'grey', null],
       unbooked: ['Book as Released', 'red', 'the plans stay Delivered'],
     };
@@ -560,10 +565,32 @@ describe('the You row', () => {
   it('links the verb of every reason to the row menu, never to an action', () => {
     for (const r of all) {
       const cells = youRowCells(you(r, 'blocks-delivery', [], kindOf(r)), { ...facts, slices: 2 })!;
-      const verb = r === 'merge-conflict' ? 'fixer not read' : REASON_DO[r].verb;
+      const verb = r === 'merge-conflict' ? 'fixer not read' : r === 'no-actor' ? noActorDo(facts.nobody).verb : REASON_DO[r].verb;
       expect(cells.verb, r).toEqual({ value: verb, links: [{ to: 'menu', id: 'slice:a' }] });
       expect(cells.menu!.links, r).toEqual([{ to: 'menu', id: 'slice:a' }]);
     }
+  });
+
+  it.each([
+    ['ci-red-attempts-spent', 'Fix CI', 'the fixer spent its CI attempts'],
+    ['conflict-attempts-spent', 'Resolve', 'the fixer spent its conflict attempts'],
+    ['ticket-plan-missing', 'Retry', 'no plan was written for the ticket'],
+    ['ticket-plan-unapproved', 'Approve', 'the panel did not approve the cycle plan'],
+    ['role-files-failed', 'Repair the fixer', 'fixer refused: role-files-failed'],
+    ['role-command-refused', 'Repair the fixer', 'fixer refused: role-command-refused'],
+  ])('words a no-actor row whose cause is %s as %s with its consequence', (cause, verb, consequence) => {
+    expect(noActorDo(cause)).toEqual({ verb, consequence });
+    const row = you('no-actor', 'blocks-delivery', [], 'slice');
+    const cells = youRowCells(row, { ...facts, nobody: cause, ageMinutes: 24 })!;
+    expect(cells.verb).toEqual({ value: verb, links: [{ to: 'menu', id: 'slice:a' }] });
+    expect(cells.consequence!.value).toBe(`${consequence} · 24m`);
+    expect(REASON_DO['no-actor'].consequence({ nobody: cause })).toBe(consequence);
+    expect(itemRowCells(row, { ...facts, nobody: cause })!.do).toEqual({ value: `${verb} ›`, links: [{ to: 'action', action: 'no-actor', id: 'slice:a' }] });
+    expect(itemRowCells(row, { ...facts, nobody: cause })!.status!.value).toContain('no actor');
+  });
+
+  it('words a no-actor row with no cause read as Take over', () => {
+    expect(noActorDo(undefined)).toEqual({ verb: 'Take over', consequence: 'no fleet actor moves the PR' });
   });
 
   it('words a merge conflict by what the fleet does, never as a Resolve link', () => {
@@ -680,7 +707,7 @@ describe('the You footer', () => {
 
 describe('the unbooked release row', () => {
   it('reads unbooked · <version> · <n> plans, names the plans and the open sprint, and offers Book as Released', () => {
-    expect(unbookedReleaseRow({ version: 'v2.36.0', plans: ['alpha', 'beta', 'manual'], sprintOpen: '2026-w46' })).toEqual({
+    expect(unbookedReleaseRow({ version: 'v2.36.0', plans: ['alpha', 'beta', 'manual'], sprintOpen: '2026-w46', sprintHeld: null })).toEqual({
       verb: 'Book as Released',
       tone: 'red',
       object: 'v2.36.0',
@@ -692,28 +719,64 @@ describe('the unbooked release row', () => {
   });
 
   it('shows the sprint and 0 plans where every plan is Released and the sprint is open', () => {
-    const row = unbookedReleaseRow({ version: 'v2.36.0', plans: [], sprintOpen: '2026-w46' });
+    const row = unbookedReleaseRow({ version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: null });
     expect([row.status, row.names, row.action.enabled]).toEqual(['unbooked · v2.36.0 · 0 plans', 'sprint 2026-w46 open', true]);
   });
 
   it('counts one plan in the singular', () => {
-    expect(unbookedReleaseRow({ version: 'v2.36.0', plans: ['alpha'], sprintOpen: null }).status).toBe('unbooked · v2.36.0 · 1 plan');
+    expect(unbookedReleaseRow({ version: 'v2.36.0', plans: ['alpha'], sprintOpen: null, sprintHeld: null }).status).toBe('unbooked · v2.36.0 · 1 plan');
   });
 
   it('disables the button with its reason while a request runs, or where nothing is owed', () => {
-    expect(bookReleasedAction({ version: 'v2.36.0', plans: ['alpha'], sprintOpen: null }, true))
+    expect(bookReleasedAction({ version: 'v2.36.0', plans: ['alpha'], sprintOpen: null, sprintHeld: null }, true))
       .toEqual({ label: 'Book as Released', version: 'v2.36.0', enabled: false, reason: 'booking runs' });
-    expect(bookReleasedAction({ version: 'v2.36.0', plans: [], sprintOpen: null }))
+    expect(bookReleasedAction({ version: 'v2.36.0', plans: [], sprintOpen: null, sprintHeld: null }))
       .toEqual({ label: 'Book as Released', version: 'v2.36.0', enabled: false, reason: 'nothing is owed' });
   });
 
+  it('disables the button with the held-sprint reason where no plan is owed and Must plans hold the sprint open', () => {
+    const row = unbookedReleaseRow({ version: 'v2.36.0', plans: [], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1', 'm2'] } });
+    expect(row.names).toBe('sprint 2026-w46 held open');
+    expect(row.action).toEqual({
+      label: 'Book as Released',
+      version: 'v2.36.0',
+      enabled: false,
+      reason: 'sprint 2026-w46 held open by unfinished Must: m1, m2; close it with /plot-sprint close',
+    });
+  });
+
+  it('disables the button with the held-sprint reason naming an unticked Must item where no plan is owed and only the item holds', () => {
+    const goal = 'A second person runs the Bitbucket run sheet';
+    const file = ['# Sprint: w50', '', '## Status', '- **State:** Active', '- **Release:** 2.36.0', '', '### Must Have', '- [x] [done] the plan', `- [ ] ${goal}`].join('\n');
+    const unbooked = releaseUnbooked({
+      tag: { tag: 'v2.36.0', date: '2026-11-23' },
+      sprints: [releaseScopeSprintOf('docs/sprints/2026-W50-w50.md', file)],
+      plans: [{ slug: 'done', file: 'docs/plans/2026-11-01-done.md', phase: 'released', releasedRecord: '2026-11-23, v2.36.0' }],
+      shipped: [],
+      tagSlices: new Map(),
+    });
+    if (unbooked === 'none' || unbooked === 'unaskable') throw new Error(`expected an owed release, got ${unbooked}`);
+    expect(unbooked.plans).toEqual([]);
+    expect(bookReleasedAction(unbooked)).toEqual({
+      label: 'Book as Released',
+      version: 'v2.36.0',
+      enabled: false,
+      reason: `sprint w50 held open by unfinished Must: [${goal}]; close it with /plot-sprint close`,
+    });
+  });
+
+  it('keeps the button enabled where Must plans hold the sprint and a plan is still owed', () => {
+    const row = unbookedReleaseRow({ version: 'v2.36.0', plans: ['alpha'], sprintOpen: '2026-w46', sprintHeld: { slug: '2026-w46', musts: ['m1'] } });
+    expect([row.names, row.action.enabled, row.action.reason]).toEqual(['alpha · sprint 2026-w46 held open', true, null]);
+  });
+
   it('names nothing where no plan is owed and no sprint is open', () => {
-    const row = unbookedReleaseRow({ version: 'v2.36.0', plans: [], sprintOpen: null });
+    const row = unbookedReleaseRow({ version: 'v2.36.0', plans: [], sprintOpen: null, sprintHeld: null });
     expect([row.status, row.names, row.action.enabled]).toEqual(['unbooked · v2.36.0 · 0 plans', null, false]);
   });
 
   it('names the last finish\'s refusal reason, and no line for a booked finish or no record', () => {
-    const owed = { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null };
+    const owed = { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null, sprintHeld: null };
     const at = '2026-11-24T10:00:00.000Z';
     expect(unbookedReleaseRow(owed, false, { at, outcome: 'refused', reason: 'sprint-ambiguous' }).lastFinish)
       .toBe('last finish: sprint-ambiguous');

@@ -360,13 +360,13 @@ describe('releaseCards for a version a tag already released', () => {
   });
 
   it('offers Book as Released where releaseUnbooked names Delivered plans for that tag', () => {
-    const owed = { version: 'v1.2.0', plans: ['a-plan'], sprintOpen: 's1' };
+    const owed = { version: 'v1.2.0', plans: ['a-plan'], sprintOpen: 's1', sprintHeld: null };
     expect(tagged([tag120], owed)[0]!.released).toEqual({ tag: 'v1.2.0', date: '2026-12-03', book: owed });
   });
 
   it('offers no booking where releaseUnbooked names no plan, or names another version', () => {
-    expect(tagged([tag120], { version: 'v1.2.0', plans: [], sprintOpen: 's1' })[0]!.released?.book).toBeNull();
-    expect(tagged([tag120], { version: 'v1.3.0', plans: ['a-plan'], sprintOpen: null })[0]!.released?.book).toBeNull();
+    expect(tagged([tag120], { version: 'v1.2.0', plans: [], sprintOpen: 's1', sprintHeld: null })[0]!.released?.book).toBeNull();
+    expect(tagged([tag120], { version: 'v1.3.0', plans: ['a-plan'], sprintOpen: null, sprintHeld: null })[0]!.released?.book).toBeNull();
     expect(tagged([tag120], 'unaskable')[0]!.released?.book).toBeNull();
   });
 

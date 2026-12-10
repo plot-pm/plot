@@ -2,13 +2,24 @@ import { describe, expect, it } from 'vitest';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { FixerAttemptsRecord } from '@plot-pm/domain/entities/fixer-attempts';
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { removeTree } from '../rm-tree.mjs';
+import { whoseTurn } from '@plot-pm/domain/rules/whose-turn';
 import { ticketTick, type TicketTickReadings, type TicketTickWorld } from '../../src/shared/auto-ticket.js';
 
 const HEAD = 'a'.repeat(40);
 const HEAD2 = 'b'.repeat(40);
 const NOW = 5_000_000_000;
 const FINDINGS = '- [HIGH] leaks a token\nFindings: HIGH 2, MEDIUM 1, LOW 0\n';
+
+const NEXT_SPRINT =
+  'F1 HIGH leaks a token Route: next-sprint — outside the slice\n' +
+  'Findings: HIGH 1, MEDIUM 0, LOW 0\n' +
+  'Routes: HIGH fixer 0 ticket 0 next-sprint 1; MEDIUM fixer 0 ticket 0 next-sprint 0 drop 0; LOW fixer 0 ticket 0 next-sprint 0 drop 0\n';
 
 const attempt = (n: number) => ({ headSha: HEAD, finding: { kind: 'high' as const, hash: `h${n}` } });
 const spent: FixerAttemptsRecord = { v: 1, pr: 7, attempts: [attempt(1), attempt(2)] };
@@ -45,6 +56,7 @@ interface Opts {
   verdict?: string | null;
   open?: 'opened' | 'unaskable' | 'failed' | 'may-exist';
   status?: 'ok' | 'unaskable';
+  decision?: RouteDecisionFileReading;
 }
 
 const rig = (opts: Opts = {}) => {
@@ -88,6 +100,7 @@ const rig = (opts: Opts = {}) => {
     }),
     readVerdictFile: () => (opts.verdict === undefined ? FINDINGS : opts.verdict),
     notify: (m) => calls.notes.push(m),
+    ...(opts.decision === undefined ? {} : { routeDecisions: () => ({ read: async () => ({ ok: true as const, value: opts.decision! }) }) }),
   };
   return { world, calls, record: () => record };
 };
@@ -111,6 +124,38 @@ describe('ticketTick', () => {
     ]);
   });
 
+  it('names the plan that names the branch on ticket-open and ticket-status, read back through the file adapter', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ticket-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+      const opts = { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog, planOf };
+      const r = rig();
+      await ticketTick([rowAt(HEAD)], readings, opts, r.world, new Set());
+      await ticketTick([rowAt(HEAD)], readings, opts, r.world, new Set());
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step, l.outcome])).toEqual([
+        ['2026-12-05-plan-a', 'feature/x', 'ticket-open', 'moved'],
+        ['2026-12-05-plan-a', 'feature/x', 'ticket-status', 'moved'],
+      ]);
+    } finally {
+      removeTree(home);
+    }
+  });
+
+  it('writes an empty plan on ticket-open where no plan names the branch, and the line reads back', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ticket-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const r = rig();
+      await ticketTick([rowAt(HEAD)], readings, { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog, planOf: async () => '' }, r.world, new Set());
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/x', 'ticket-open']]);
+    } finally {
+      removeTree(home);
+    }
+  });
+
   it('holds on a pending record: no second open, no success', async () => {
     const r = rig({ record: { v: 1, pr: 7, ticket: 'pending', at: 'x' } });
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
@@ -131,6 +176,33 @@ describe('ticketTick', () => {
     expect(r.record()).toMatchObject({ ticket: 'opened', heads: [HEAD, HEAD2] });
   });
 
+  it('records the first head\'s route and writes its Route line into the first issue', async () => {
+    const r = rig();
+    await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(r.record()).toEqual({ v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD], routes: { [HEAD]: 'same-sprint' } });
+    expect(r.calls.open[0]!.body).toContain('\nRoute: same-sprint — the fixer budget is spent\n');
+  });
+
+  it('appends a second head and its route without changing the first head\'s route', async () => {
+    const r = rig({ record: { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD], routes: { [HEAD]: 'next-sprint' } } });
+    await ticketTick([rowAt(HEAD2)], readings, optsFor(), r.world);
+    expect(r.record()).toEqual({
+      v: 1,
+      pr: 7,
+      ticket: 'opened',
+      id: '#12',
+      heads: [HEAD, HEAD2],
+      routes: { [HEAD]: 'next-sprint', [HEAD2]: 'same-sprint' },
+    });
+    expect(r.calls.comment[0]!.body).toContain('Route: same-sprint — the fixer budget is spent');
+  });
+
+  it('adds a later head\'s route to a record written before routes existed', async () => {
+    const r = rig({ record: { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] } });
+    await ticketTick([rowAt(HEAD2)], readings, optsFor(), r.world);
+    expect(r.record()).toEqual({ v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD, HEAD2], routes: { [HEAD2]: 'same-sprint' } });
+  });
+
   it('writes no ticket while the attempts are not spent', async () => {
     const r = rig({ attempts: 'none' });
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
@@ -144,6 +216,26 @@ describe('ticketTick', () => {
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
     expect(result!.step.step).toBe('fixer');
     expect(r.calls.open).toHaveLength(0);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('writes the accepted success on a person\'s accept with budget left and a covering ticket', async () => {
+    const covering: TicketRecord = { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] };
+    const accept: RouteDecisionFileReading = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'accept', at: '2026-12-09T08:00:00.000Z', by: 'jwloka' } };
+    const r = rig({ attempts: 'none', record: covering, decision: accept });
+    const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(result!.step).toMatchObject({ step: 'write-status', why: 'ticket-accepted' });
+    expect(result!.acted).toEqual({ done: true });
+    expect(r.calls.status).toEqual([
+      { sha: HEAD, state: 'success', context: 'plot/review', description: '2 HIGH findings; ticketed #12', targetUrl: 'https://host/pr/7' },
+    ]);
+  });
+
+  it('starts the fixer on a person\'s fixer decision whatever the ticket says', async () => {
+    const fixer: RouteDecisionFileReading = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T08:00:00.000Z', by: 'jwloka', attempts: 0 } };
+    const r = rig({ attempts: 'none', decision: fixer });
+    const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
     expect(r.calls.status).toHaveLength(0);
   });
 
@@ -175,5 +267,68 @@ describe('ticketTick', () => {
     const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
     expect(result!.acted).toEqual({ done: false, why: 'findings-unread' });
     expect(r.calls.writes).toEqual([]);
+  });
+  it('opens a next-sprint ticket for a head held route-next-sprint, and writes no accepted status', async () => {
+    const r = rig({ attempts: 'none', verdict: NEXT_SPRINT });
+    const [first] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(first!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(first!.acted).toEqual({ done: true });
+    expect(r.calls.open).toHaveLength(1);
+    expect(r.calls.open[0]!.body).toContain('\nRoute: next-sprint — outside the slice\n');
+    expect(r.record()).toMatchObject({ ticket: 'opened', heads: [HEAD], routes: { [HEAD]: 'next-sprint' } });
+
+    const [second] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(second!.acted).toBeUndefined();
+    expect(r.calls.open).toHaveLength(1);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('opens a head a fixer rerouted to ticket with same-sprint and the reroute\'s reason, over a next-sprint reviewer route, and next tick writes success', async () => {
+    const rerouted: FixerAttemptsRecord = { v: 1, pr: 7, attempts: [{ ...attempt(1), rerouted: { route: 'ticket', reason: 'changes the merge arm' } }] };
+    const r = rig({ attempts: rerouted, verdict: NEXT_SPRINT });
+    const [first] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(first!.step).toMatchObject({ step: 'ticket', head: HEAD });
+    expect(first!.acted).toEqual({ done: true });
+    expect(r.calls.open[0]!.body).toContain('\nRoute: same-sprint — changes the merge arm\n');
+    expect(r.record()).toMatchObject({ ticket: 'opened', heads: [HEAD], routes: { [HEAD]: 'same-sprint' } });
+
+    const [second] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(second!.step).toMatchObject({ step: 'write-status', why: 'ticket-accepted' });
+    expect(r.calls.status.map((s) => [s.sha, s.state])).toEqual([[HEAD, 'success']]);
+  });
+
+  it('opens a head a fixer rerouted to next-sprint with next-sprint and the reroute\'s reason, and writes no accepted status', async () => {
+    const rerouted: FixerAttemptsRecord = { v: 1, pr: 7, attempts: [{ ...attempt(1), rerouted: { route: 'next-sprint', reason: 'needs a new port' } }] };
+    const r = rig({ attempts: rerouted });
+    const [first] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(first!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(r.calls.open[0]!.body).toContain('\nRoute: next-sprint — needs a new port\n');
+    await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('keeps the hold where the open fails, logs one failed ticket-open line, and leaves nobody to move it', async () => {
+    const runLog = runLogFixture();
+    const opts = { repoRoot: '/nonexistent', scriptsDir: '/nonexistent', runLog };
+    const logged = new Set<string>();
+    const r = rig({ attempts: 'none', verdict: NEXT_SPRINT, open: 'failed' });
+    await ticketTick([rowAt(HEAD)], readings, opts, r.world, logged);
+    const [second] = await ticketTick([rowAt(HEAD)], readings, opts, r.world, logged);
+    expect(second!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(second!.acted).toMatchObject({ done: false });
+    expect(whoseTurn({ step: second!.step })).toEqual({ turn: 'nobody', cause: 'route-next-sprint' });
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.step, l.outcome.startsWith('failed: ')])).toEqual([['ticket-open', true]]);
+    expect(r.calls.status).toHaveLength(0);
+  });
+
+  it('opens the ticket with next-sprint on a person\'s accept of a held head with no ticket', async () => {
+    const accept: RouteDecisionFileReading = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'accept', at: '2026-12-09T08:00:00.000Z', by: 'jwloka' } };
+    const r = rig({ attempts: 'none', verdict: NEXT_SPRINT, decision: accept });
+    const [result] = await ticketTick([rowAt(HEAD)], readings, optsFor(), r.world);
+    expect(result!.step.step).toBe('ticket');
+    expect(r.calls.open).toHaveLength(1);
+    expect(r.calls.open[0]!.body).toContain('Route: next-sprint — outside the slice');
+    expect(r.record()).toMatchObject({ routes: { [HEAD]: 'next-sprint' } });
   });
 });

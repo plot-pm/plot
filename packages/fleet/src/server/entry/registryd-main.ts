@@ -1,7 +1,8 @@
+import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -61,7 +62,7 @@ import {
   type HostReads,
   type TrackerReads,
 } from '@plot-pm/domain/adapters';
-import { indexChange, type PrIndexRow, type ScanPlan } from '@plot-pm/domain';
+import { editHeldOnBranch, indexChange, type PrIndexRow, type ScanPlan } from '@plot-pm/domain';
 import { composeJenkins, jenkinsReads, type JenkinsComposition } from '@plot-pm/domain/adapters/build/jenkins-api';
 import { HOST_TRANSPORT_ENV, hostTransportLine } from '@plot-pm/domain/rules/host-transport';
 import { trackerTransportLine } from '@plot-pm/domain/rules/tracker-transport';
@@ -101,10 +102,12 @@ import {
   parseSliceIdleAfter,
   DEFAULT_SLICE_IDLE_AFTER,
   idleEpisodeKey,
-  idleMergeReusable,
   sliceIdle,
 } from '@plot-pm/domain/rules/slice-idle';
-import type { IdleMergeHeld, SliceIdleReading } from '@plot-pm/domain/rules/slice-idle';
+import type { SliceIdleReading } from '@plot-pm/domain/rules/slice-idle';
+import { MERGE_REASK_MS, mergeReadingReusable } from '@plot-pm/domain/rules/merge-reading';
+import type { MergeHeld } from '@plot-pm/domain/rules/merge-reading';
+import { encodeNotifiedOutcome } from '@plot-pm/domain/rules/notified-sent-at';
 import type { TempSweep } from '@plot-pm/domain/ports/temp-sweep';
 import { tempSweepDue } from '@plot-pm/domain/rules/temp-sweep';
 import { headroomFor } from '@plot-pm/domain/entities/machine';
@@ -114,6 +117,7 @@ import type { Host, MergedAnswer, PrListingRow } from '@plot-pm/domain/ports/hos
 import { earliestDeadline, ISSUE_REFRESH_MS, nextDeadline, PR_READ_BEAT_MS, settledRed, type NextDeadline } from '@plot-pm/domain';
 import type { FleetdLoop, HeldSlice, PortResult, StateHome, StateHomeAnswer } from '@plot-pm/domain';
 import { stateHomeOfOpts } from '../../shared/action-log.js';
+import { editHoldReader, type EditHoldReader } from '../../shared/edit-hold-read.js';
 import { refusalReleaseHint } from '../../shared/dispatch-command.js';
 import { answered, failed } from '@plot-pm/domain';
 import { agentFindingsOver } from '../../shared/agent-findings.js';
@@ -165,7 +169,8 @@ import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
 import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
 import { fleetAutoWrites } from '../../shared/auto-writes.js';
-import type { ConversationHolds } from '../../shared/auto-merge.js';
+import { heldPlanNames, planLinesFor, readPlanLines } from '../../shared/plan-lines.js';
+import type { ConversationHolds, NotOpenHolds } from '../../shared/auto-merge.js';
 import { verifyingCount } from '../../shared/auto-verify.js';
 import { specRunningCount } from '../../shared/auto-design.js';
 import { boundSecondsOf, boundSecondsOfKey, pidAlive } from '../../shared/fleet-run.js';
@@ -232,6 +237,7 @@ import {
   nothingDoneLines,
   type FreshAgentPorts,
   type FreshAgentAskReads,
+  type PathChangedAt,
   type FreshAgentApplied,
   type NothingDoneApplied,
   TICK_INTERVAL_MS,
@@ -255,6 +261,7 @@ import {
   QUEUE_HOLDS,
   handOverCheck,
   HAND_OVER_MAX_AGE_MS,
+  type MergedSetPlainReason,
   type QueueHold,
 } from '@plot-pm/domain/rules/queue';
 import {
@@ -267,6 +274,7 @@ import { readConfig } from '../../shared/config-reader.js';
 import { continueOnDesk, deskTranscriptHandles, type DeskContinuation, type DeskContinuationInput } from '../../shared/continuation.js';
 import { recordRoleSessions } from '../../shared/role-sessions.js';
 import { readDeskLoop } from '../../shared/desk-loop.js';
+import { warnOncePerPass } from '../../shared/warn-once.js';
 import type { Desk } from '@plot-pm/domain/ports/desk';
 import { randomUUID } from 'node:crypto';
 import type { Agents } from '@plot-pm/domain/ports/agents';
@@ -663,50 +671,74 @@ export const loopSpends = (calls: LoopCalls, tickWindowMs: number, backgroundWin
 ];
 
 /**
- * The host's merge answer for a branch, asked at most once per tick.
+ * The host's merge answer for a branch, asked at most once per tick and held
+ * across ticks.
  *
  * The supervisor world and the queue world ask the same question about the
  * same branch: `merge` for every registered agent, and `sliceHasMerged` for
  * every agent with a branch. Both read through one memo, so a busy agent costs
  * one host call per tick rather than two. A branch the PR index settles as
  * merged ({@link indexSettledMergedHeads}) is answered `merged` with no host
- * call; every other branch is asked.
+ * call. Every other branch answers from the reading the memo holds where
+ * {@link mergeReadingReusable} reuses it, and otherwise asks the host.
  */
 export interface MergeMemo {
   /**
-   * The raw port answer for `branch`. The first call in a tick asks the host;
-   * every later call in the same tick shares that call's Promise.
+   * The raw port answer for `branch`. The first call in a tick reads the index,
+   * then the held reading, then the host; every later call in the same tick
+   * shares that call's Promise.
    */
   ask(branch: string): Promise<PortResult<MergedAnswer>>;
-  /** Forgets every answer, so the next tick asks again. */
+  /**
+   * Forgets the tick's answers and the index read, so the next tick reads the
+   * index again. The held readings survive.
+   */
   clear(): void;
 }
 
 /**
  * Builds a {@link MergeMemo} over a host.
  *
- * The memo holds the PROMISE, so two concurrent readers share one call, and the
- * RAW `PortResult`, so each consumer still derives its own word from a failed
- * call. A memo of booleans would read a host outage as *not merged*.
+ * The memo holds the PROMISE within a tick, so two concurrent readers share one
+ * call, and the RAW `PortResult`, so each consumer still derives its own word
+ * from a failed call. Across ticks it holds one {@link MergeHeld} reading per
+ * branch: a `merged` reading at any age, a `not-merged` or unanswered one for
+ * {@link MERGE_REASK_MS}. A held unanswered reading is answered as a `failed`
+ * result, so no consumer reads it as `not-merged`. A branch the index settles
+ * as merged is answered `merged` with no call and leaves no held reading.
  *
  * @param host - the host to ask.
  * @param settled - reads the heads the PR index settles as merged; read once
  *   per tick, on the first `ask` after a `clear`. A failed read answers the
- *   empty set, so every branch goes to the host.
- * @returns a memo that is empty until its first `ask`.
+ *   empty set, so every branch goes to the held reading or the host.
+ * @param now - the wall clock, epoch milliseconds, that dates each held
+ *   reading and that {@link mergeReadingReusable} reads.
+ * @returns a memo that holds nothing until its first `ask`.
  */
 export const mergeMemoOver = (
   host: Pick<Host, 'prMerged'>,
   settled: () => Promise<ReadonlySet<string>> = async () => new Set(),
+  now: () => number = Date.now,
 ): MergeMemo => {
   let asked = new Map<string, Promise<PortResult<MergedAnswer>>>();
   let heads: Promise<ReadonlySet<string>> | undefined;
+  const held = new Map<string, MergeHeld>();
+  const fromHeld = (reading: MergeHeld['reading']): PortResult<MergedAnswer> =>
+    reading === 'unanswerable' ? failed<MergedAnswer>('held: the host gave no answer') : answered<MergedAnswer>(reading);
+  const readingOf = async (branch: string): Promise<PortResult<MergedAnswer>> => {
+    const at = now();
+    const kept = held.get(branch);
+    if (kept !== undefined && mergeReadingReusable(kept, at)) return fromHeld(kept.reading);
+    const answer = await host.prMerged(branch);
+    held.set(branch, { reading: prMergedReading(answer), at });
+    return answer;
+  };
   return {
     ask: (branch) => {
       const known = asked.get(branch);
       if (known !== undefined) return known;
       heads ??= settled().catch(() => new Set<string>());
-      const answer = heads.then((set) => (set.has(branch) ? answered<MergedAnswer>('merged') : host.prMerged(branch)));
+      const answer = heads.then((set) => (set.has(branch) ? answered<MergedAnswer>('merged') : readingOf(branch)));
       asked.set(branch, answer);
       return answer;
     },
@@ -742,8 +774,9 @@ export const settledMergedHeadsFrom = (host: Pick<Host, 'backend'>, index: PrInd
  *
  * @param repoRoot - the repository root.
  * @param scriptsDir - where the helper scripts are.
- * @param merges - the per-tick merge memo; `beginTick` clears it. Pass the
- *   same memo to {@link queueWorldForRepo} so both worlds share one answer.
+ * @param merges - the merge memo; `beginTick` clears its tick answers and
+ *   keeps its held readings. Pass the same memo to {@link queueWorldForRepo}
+ *   so both worlds share one answer.
  * @returns the world the tick reads through.
  */
 export const worldForRepo = (
@@ -1165,12 +1198,25 @@ export const queueWorldForRepo = (
       // own limit (`bb_state_listing`'s row-limit mode), so asking 500 there
       // would cost 10 requests per tick; 50 keeps this call at the same
       // 3-request budget `PR_REQUESTS_PER_REFRESH.bitbucket` already assumes.
+      // THE READ'S COST IS THE TALLY'S GROWTH ACROSS IT, so `req=` on the tick
+      // line counts the host calls this read made and no new counter exists.
+      const before = tally.calls;
       const backend = await host.backend();
       const limit = backend.ok && backend.value === 'bitbucket' ? 50 : 500;
       /** The heads of the listed rows the host reports as `MERGED`. */
       const mergedHeads = (rows: readonly PrListingRow[]): string[] =>
         rows.flatMap((row) => (row.state === 'MERGED' && typeof row.head === 'string' ? [row.head] : []));
-      const full = async (): Promise<MergedListing> => {
+      // THE STORE'S FLAG, READ ONCE BELOW; `none` until a store reads.
+      let storeComplete: boolean | 'none' = 'none';
+      /** The listing with the read's store flag and request count added. */
+      const done = (listing: Omit<MergedListing, 'storeComplete' | 'requests'>): MergedListing => ({
+        ...listing,
+        storeComplete,
+        requests: tally.calls - before,
+      });
+      /** How a plain listing names its path: the hourly one, or a plain one and its reason. */
+      type PlainPath = { path: 'aged' } | { path: 'plain'; plainReason: MergedSetPlainReason };
+      const full = async (how: PlainPath): Promise<Omit<MergedListing, 'storeComplete' | 'requests'>> => {
         tally.calls += 1;
         const answer = await host.prListing({ state: 'merged', limit });
         // A FAILED LISTING NAMES ITS OWN REFUSAL. `whole: false` says the set is
@@ -1183,6 +1229,7 @@ export const queueWorldForRepo = (
             whole: false,
             kind: answer.refusal?.kind ?? 'failed',
             failed: true,
+            ...how,
           };
         // A PARTIAL ANSWER KEEPS ITS ROWS AND IS NOT WHOLE. `prListing` answers
         // the rows that arrived beside its refusal, so a branch missing from
@@ -1202,10 +1249,12 @@ export const queueWorldForRepo = (
           carriedHeads = merged;
           lastWholeAt = clock();
         }
-        return { merged, whole, kind: refusal?.kind ?? null, failed: false };
+        return { merged, whole, kind: refusal?.kind ?? null, failed: false, ...how };
       };
       /** The listing with the carried heads unioned into its set. */
-      const withCarried = (listing: MergedListing): MergedListing => ({
+      const withCarried = (
+        listing: Omit<MergedListing, 'storeComplete' | 'requests'>,
+      ): Omit<MergedListing, 'storeComplete' | 'requests'> => ({
         ...listing,
         merged: new Set([...listing.merged, ...carriedHeads]),
       });
@@ -1214,25 +1263,28 @@ export const queueWorldForRepo = (
       // exposes, by the same backend word, so a store this tick's earlier
       // `prIndexRows()` read as empty (missing/incomplete/wrong-version) also
       // decides `full` here — the two readings cannot disagree.
-      if (!backend.ok) return full();
+      if (!backend.ok) return done(await full({ path: 'plain', plainReason: 'no-store' }));
       const held = await index.read(backend.value);
       const store = held.ok ? held.value : null;
+      storeComplete = store === null ? 'none' : store.complete;
       const window = mergedSetWindowFor(store, lastWholeAt, clock());
-      if (window.kind === 'full' && window.aged !== true) return full();
+      // THE REASON A PLAIN LISTING WAS ASKED, in the order the window rule refuses.
+      const plainReason: MergedSetPlainReason = store === null ? 'no-store' : !store.complete ? 'incomplete' : 'no-watermark';
+      if (window.kind === 'full' && window.aged !== true) return done(await full({ path: 'plain', plainReason }));
       // AN AGED PLAIN LISTING CATCHES A MERGE THE DELTA MISSED. The host's
       // search index updates late, so a merged PR whose `updatedAt` lies below
       // the next watermark is never in a delta. The attempt is stamped before
       // the call, so a failed or throwing call also waits an hour.
-      let aged: MergedListing | null = null;
+      let aged: Omit<MergedListing, 'storeComplete' | 'requests'> | null = null;
       if (window.kind === 'full') {
         lastWholeAt = clock();
-        aged = await full();
-        if (aged.whole) return { ...aged, kind: 'aged' };
+        aged = await full({ path: 'aged' });
+        if (aged.whole) return done({ ...aged, kind: 'aged' });
       }
       // A FAILED AGED LISTING IS NOT AN EMPTY SET: the same tick asks the
       // delta, against the same watermark the store would have answered.
       const since = window.kind === 'delta' ? window.since : sinceWatermark(store?.watermark ?? null);
-      if (since === null) return withCarried(aged ?? (await full()));
+      if (since === null) return done(withCarried(aged ?? (await full({ path: 'plain', plainReason: 'no-watermark' }))));
       tally.calls += 1;
       const answer = await host.prListing({ state: 'merged', limit, since });
       // ANY DELTA TROUBLE FALLS THROUGH TO THE FULL CALL IN THE SAME TICK.
@@ -1241,10 +1293,13 @@ export const queueWorldForRepo = (
       // answer — none of them are unioned with the stored rows. After a failed
       // aged listing, the tick asks no second plain listing: it answers the
       // failed one, with the carried heads kept.
-      if (answer.answer !== 'answered' || answer.rows.length === limit) return withCarried(aged ?? (await full()));
+      if (answer.answer !== 'answered' || answer.rows.length === limit) {
+        const reason: MergedSetPlainReason = answer.answer !== 'answered' ? 'delta-failed' : 'delta-full';
+        return done({ ...withCarried(aged ?? (await full({ path: 'plain', plainReason: reason }))), since });
+      }
       const deltaHeads = mergedHeads(answer.rows);
       const merged = new Set([...deltaHeads, ...indexMergedHeads(store?.rows ?? []), ...carriedHeads]);
-      return { merged, whole: true, kind: 'delta', failed: false };
+      return done({ merged, whole: true, kind: 'delta', failed: false, path: 'delta', since });
     },
     // A GOING VERIFY RUN HOLDS AN AGENT SLOT, so `scaleUp` counts it.
     verifying: () => verifyingCount(repoRoot),
@@ -1479,14 +1534,15 @@ export const escalationWorldForRepo = (
  * @param desksNow - every desk to judge this tick; read fresh on every call,
  *   like {@link escalationDesks} is re-derived every tick rather than held.
  * @param askMerged - asks whether a branch merged. The daemon passes the
- *   tick's merge memo, which answers a branch the PR index settles as merged
- *   with no host call. It has no default, because `desksNow` names every
- *   worktree with a branch and each unmemoized ask starts a `pr-merged` process.
+ *   merge memo, which answers a branch the PR index settles as merged with no
+ *   host call and holds every other branch's reading under
+ *   {@link mergeReadingReusable}. It has no default, because `desksNow` names
+ *   every worktree with a branch and each unmemoized ask starts a `pr-merged`
+ *   process.
  * @param tally - the host-call counter this pass increments, once per merge question asked.
- * @param now - the wall clock, epoch milliseconds; `idleMergeReusable` reads it.
- * @returns the reader the tick's idle pass reads through. It holds each
- *   branch's last merge reading and asks again only where `idleMergeReusable`
- *   refuses the held one.
+ * @returns the reader the tick's idle pass reads through. It holds no merge
+ *   reading of its own: the memo behind `askMerged` holds them, so a
+ *   `not-merged` reading is reused for {@link MERGE_REASK_MS} and not longer.
  */
 export const idleWorldForRepo = (
   repoRoot: string,
@@ -1495,23 +1551,14 @@ export const idleWorldForRepo = (
   desksNow: () => Promise<readonly { worktree: string; branch: string }[]>,
   askMerged: (branch: string) => ReturnType<Host['prMerged']>,
   tally: HostTally = { calls: 0 },
-  now: () => number = Date.now,
 ): SliceIdleReader => {
-  const held = new Map<string, IdleMergeHeld>();
-  const mergeReading = async (branch: string): Promise<IdleMergeHeld['reading']> => {
-    const at = now();
-    const known = held.get(branch);
-    if (known !== undefined && idleMergeReusable(known, at)) return known.reading;
+  const mergeReading = async (branch: string): Promise<MergeHeld['reading']> => {
     tally.calls += 1;
-    const reading = prMergedReading(await askMerged(branch));
-    held.set(branch, { reading, at });
-    return reading;
+    return prMergedReading(await askMerged(branch));
   };
   return {
     readings: async (): Promise<readonly SliceIdleReading[]> => {
       const desks = await desksNow();
-      const named = new Set(desks.map((desk) => desk.branch));
-      for (const branch of held.keys()) if (!named.has(branch)) held.delete(branch);
       const lines = await runLogFile({ cwd: repoRoot }).read();
       const allLines = lines.ok ? lines.value : [];
       const open: SliceIdleReading[] = [];
@@ -1969,53 +2016,6 @@ export const pulsePlanStore = (context: { repoRoot: string; scriptDir: string },
 };
 
 /**
- * Every plan line the estate holds, keyed by branch.
- *
- * **READ ONCE PER TICK, NOT ONCE PER AGENT, and the difference was measured.**
- * The first working daemon asked the plan store per agent and a tick over three
- * agents cost 10.0-11.5 s — against 976 ms for the same three agents without
- * it. `listPlans` + `readPlans` walks every plan file in the repository (172 on
- * this estate), so asking it per agent multiplies one full walk by the fleet.
- *
- * Read once, the walk is paid once however many agents the registry holds, and
- * the tick's cost stops growing with the estate on its most expensive term.
- *
- * @param plans - the plan store.
- * @returns branch to its plan line; empty where the plans cannot be read.
- */
-const planLinesFor = async (
-  plans: Pick<PlanStore, 'listPlans' | 'readPlans'>,
-): Promise<ReadonlyMap<string, PlanBranchLine & { plan: string }>> => {
-  const lines = new Map<string, PlanBranchLine & { plan: string }>();
-  const files = await plans.listPlans();
-  if (!files.ok) return lines;
-  const records = await plans.readPlans(files.value);
-  if (!records.ok) return lines;
-  for (const record of records.value) {
-    for (const slice of record.slices) {
-      for (const line of slice.branches) {
-        // FIRST PLAN WINS, and a branch two plans name is the estate's own
-        // `double_claims=` finding rather than this function's to resolve.
-        if (lines.has(line.branch)) continue;
-        lines.set(line.branch, {
-          // THE PLAN'S FILE NAME WITHOUT `.md`, which keys the fresh-agent record.
-          plan: basename(record.file, '.md'),
-          // NOT the plan's `prs`: that array is every PR the plan annotates
-          // anywhere, and attributing it to one line would report a branch as
-          // annotated because a sibling was. `PlanRecordBranch` carries no
-          // per-line PR numbers, so `gatesFor` drops the annotation gate — a
-          // gate run on a reading nobody took fails every correct branch.
-          prs: [],
-          deferred: line.deferred,
-          deferredReason: line.deferredReason,
-        });
-      }
-    }
-  }
-  return lines;
-};
-
-/**
  * The workspace's package names, for the changeset gate.
  *
  * Read from `pnpm-workspace.yaml`'s packages by way of each `package.json`,
@@ -2355,8 +2355,9 @@ export const notifyEscalations = async (
 /**
  * Applies the tick's `idle-notify` writes. Each message is sent through the
  * `Notifier`, all of them concurrently, so the slowest command bounds the
- * pass; each result then appends one `notified` run-log line, status `sent`,
- * `unaskable` or `failed <code>`.
+ * pass; each result then appends one `notified` run-log line whose outcome is
+ * the status `sent`, `unaskable` or `failed <code>`, then `: ` and the send
+ * time ({@link import('@plot-pm/domain/rules/notified-sent-at').encodeNotifiedOutcome}).
  *
  * **THE LINE'S `at` IS THE EPISODE'S START, NOT THE SEND TIME.** The
  * idle rule's episode key is `(branch, episodeStart)`
@@ -2375,6 +2376,7 @@ export const notifyEscalations = async (
  * @param planOf - the plan file name (without `.md`) naming a branch; `''` where none does.
  * @param write - where a sent notification is reported.
  * @param warn - where a failed append is reported.
+ * @param now - the clock the send time is read from, epoch milliseconds.
  */
 export const notifyIdleSlices = async (
   report: TickReport,
@@ -2383,11 +2385,13 @@ export const notifyIdleSlices = async (
   planOf: (branch: string) => Promise<string>,
   write: (s: string) => void,
   warn: (s: string) => void,
+  now: () => number = Date.now,
 ): Promise<void> => {
   const items = report.decision.writes.filter((item): item is IdleNotifyWrite => item.kind === 'idle-notify');
   if (items.length === 0) return;
   const sender = await notifier();
   const results = await Promise.all(items.map((item) => sender.notify(item.message)));
+  const sentAt = new Date(now()).toISOString();
   const log = runLogFile({ cwd: repoRoot });
   for (const [i, item] of items.entries()) {
     const result = results[i];
@@ -2402,7 +2406,7 @@ export const notifyIdleSlices = async (
       pr: '',
       head: '',
       step: 'notified',
-      outcome: status,
+      outcome: encodeNotifiedOutcome(status, sentAt),
       at: item.episodeStart,
     });
     if (!appended.ok) warn(`plot-fleetd: could not append to the run log for ${item.branch}\n`);
@@ -2578,6 +2582,38 @@ export const startFreshSession = async (
 };
 
 /**
+ * When one dirty path of a desk last changed, in epoch milliseconds.
+ *
+ * Takes one entry `Trees.dirtyPaths` listed: a rename reads its new path,
+ * and a quoted path is unquoted. A missing path reads through its nearest
+ * existing parent directory, whose time moves when the path is removed.
+ * The desk root's own time is never read, because the loop writes its
+ * records there after the ending.
+ *
+ * @param worktree - the desk.
+ * @param entry - one dirty path, relative to the desk.
+ * @returns the time; `'no-time'` where the nearest existing parent is the
+ *   desk root; `'unreadable'` where a stat failed for a reason other than a
+ *   missing path.
+ */
+export const pathChangedAt = async (worktree: string, entry: string): Promise<PathChangedAt> => {
+  const arrow = entry.indexOf(' -> ');
+  let path = arrow >= 0 ? entry.slice(arrow + 4) : entry;
+  if (path.length >= 2 && path.startsWith('"') && path.endsWith('"')) path = path.slice(1, -1);
+  path = path.replace(/\/+$/, '');
+  while (path !== '' && path !== '.' && path !== '/') {
+    try {
+      return (await stat(join(worktree, path))).mtimeMs;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return 'unreadable';
+    }
+    path = dirname(path);
+  }
+  return 'no-time';
+};
+
+/**
  * The desk reads {@link startFreshAgents} takes in production.
  *
  * `asks.asked` is memoized for the lifetime of this call — one call per
@@ -2604,6 +2640,8 @@ export const freshAgentDeskReads = (
   tally: HostTally = { calls: 0 },
   askMergedHeads: (branch: string) => ReturnType<Host['prMergedHeads']> = (branch) =>
     hostShell(context).prMergedHeads(branch),
+  editHolds: EditHoldReader = editHoldReader(stateHomeOfOpts({ repoRoot: context.repoRoot })),
+  indexRows: () => Promise<readonly PrIndexRow[]> = prIndexRowsOf(hostShell(context), prIndexFile({ cwd: context.repoRoot })),
 ): {
   deskFile: (worktree: string, name: string) => string | null;
   loopAlive: (worktree: string) => boolean;
@@ -2611,6 +2649,7 @@ export const freshAgentDeskReads = (
   hasMarker: (worktree: string) => Promise<boolean>;
   asks: FreshAgentAskReads;
 } => {
+  let rows: Promise<readonly PrIndexRow[]> | undefined;
   const askedMemo = new Map<string, ReturnType<EndingAskRecordStore['asked']>>();
   const askedOnce: Pick<EndingAskRecordStore, 'asked'> = {
     asked: (plan, branch, endingAt) => {
@@ -2690,6 +2729,14 @@ export const freshAgentDeskReads = (
           head.ok ? head.value : 'main',
         );
         return commits === 'unknown' ? 'unanswerable' : commits.length > 0 ? 'some' : 'none';
+      },
+      pathChangedAt: (worktree, path) => pathChangedAt(worktree, path),
+      // The index rows are read only where an amendment record names a PR, once per call.
+      editHeld: async (branch) => {
+        const reading = await editHolds(branch);
+        const needsRows = reading !== 'unaskable' && reading.amend.kind === 'record';
+        rows ??= needsRows ? indexRows() : undefined;
+        return editHeldOnBranch(reading, branch, needsRows && rows !== undefined ? await rows : []);
       },
     },
   };
@@ -3675,6 +3722,8 @@ export const run = async (
   });
   // SHARED BY THE MERGE PASS (WRITER) AND THE PR PASS (READER), for the daemon's life.
   const conversationHolds: ConversationHolds = new Map();
+  // THE MERGE PASS'S pr-not-open HOLDS, for the daemon's life.
+  const notOpenHolds: NotOpenHolds = new Map();
   const planReadPorts: NamedForeignPrsPorts = {
     // HELD CONFIG ANSWERS: the pass reads its keys from the cache, not from a `plot-config.sh` start.
     scripts: scriptsConfigCached(scripts, repoRoot),
@@ -3696,7 +3745,7 @@ export const run = async (
       // THE FOREIGN PR STORE'S ONE WRITER runs in this pass, under the reader lock.
       foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
       // A PR A PLAN RECORDS is asked on the next beat the lock is won, not at the next listing.
-      recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts)),
+      recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts), { openSweep: true }),
     },
     prState,
     { lock: prReaderLock },
@@ -3726,31 +3775,34 @@ export const run = async (
         record: recordSnapshot,
       });
   const defaultBranchWorld = composedDefault?.world ?? null;
-  // WARNS ONCE PER CAUSE: `refreshDefaultBranch` is asked every tick, and a
-  // lasting read failure would otherwise repeat the same line every tick
-  // forever. `lastDefaultBranchWarning` holds the last line passed through;
-  // an identical line is dropped, a changed one (a new cause, or the
-  // reading recovering to no warning at all) passes and replaces it.
-  let lastDefaultBranchWarning: string | null = null;
-  const warnDefaultBranchOnce = (line: string): void => {
-    if (line === lastDefaultBranchWarning) return;
-    lastDefaultBranchWarning = line;
-    warn(line);
+  // WARNS ONCE WHILE A CAUSE REPEATS: `refreshDefaultBranch` is asked every
+  // tick. A line prints where the previous pass did not hold it, so a lasting
+  // failure prints once, a pass with no failure clears every line, and a
+  // default line and a `[base <name>]` line in one pass each print once.
+  // `endPass` runs after each `readDefaultBranch` call.
+  const defaultBranchWarnings = warnOncePerPass(warn);
+  const endingPass = (read: () => Promise<void>): (() => Promise<void>) => async () => {
+    try {
+      await read();
+    } finally {
+      defaultBranchWarnings.endPass();
+    }
   };
   // THE TIP IS READ WHERE IT MAY HAVE MOVED (`tipMovedFor`). A push that
   // neither a fetch nor a merge shows is read when the held reading is next due.
   const tipMoved = tipMovedFor({ repoRoot, scriptDir: scriptsDir });
   const refreshDefault = defaultBranchWorld === null
     ? null
-    : refreshOnChange(defaultBranchWorld, tipMoved, warnDefaultBranchOnce);
+    : refreshOnChange(defaultBranchWorld, tipMoved, defaultBranchWarnings.warn);
   // EACH `sprint/*` BASE IS READ WHERE THE DEFAULT BRANCH READ ITS TIP: a pass
   // that asked nothing starts no process. A sprint tip that moves while
   // `origin/<default>` does not is read when the default branch's reading is
   // next due, at most once per half `Checks wait`.
-  const readDefaultBranch = seams.readDefaultBranch ?? (
-    refreshDefault === null || defaultBranchWorld === null || home === null
+  const readDefaultBranch = seams.readDefaultBranch !== undefined
+    ? endingPass(seams.readDefaultBranch)
+    : refreshDefault === null || defaultBranchWorld === null || home === null
       ? async (): Promise<void> => undefined
-      : refreshWithBases(
+      : endingPass(refreshWithBases(
           refreshDefault,
           () => composedDefault?.takeTips() ?? null,
           {
@@ -3767,9 +3819,8 @@ export const run = async (
               return reading.ok && record.ok;
             },
           },
-          warnDefaultBranchOnce,
-        )
-  );
+          defaultBranchWarnings.warn,
+        ));
   // THE CHANNEL IS THE LOOP'S ALONE: `--once` opens no socket, which would
   // leave a stale file behind. A bind that fails at start is one warning; the
   // daemon runs without the channel until a later PR beat binds it. The PR
@@ -3908,6 +3959,8 @@ export const run = async (
               return answer.ok ? answer.value : 'github';
             },
             spend,
+            // fleetd's carried listing file: read at a cold start, written after each adopted host read.
+            listingFile: scanListingFile({ cwd: repoRoot }),
             // THE AGENTMONITOR'S FINDINGS, from the walk's own readings; one
             // host `pr-state` per agent end.
             findings: agentFindingsOver({ repoRoot, scriptDir: scriptsDir }, warn),
@@ -3957,11 +4010,20 @@ export const run = async (
               ),
               // THE SCAN'S PLANNING CLONE, so the brief gate reads briefs where the plan lives.
               planningClone: planningCloneFor({ repoRoot, scriptDir: scriptsDir }),
+              // THE PLAN EACH RUN-LOG LINE NAMES, from the plan lines the idle notify reads.
+              planOf: heldPlanNames(() =>
+                readPlanLines(fleetPlanStore({ repoRoot, scriptDir: scriptsDir }, refsGit({ repoRoot, scriptDir: scriptsDir }))),
+              ),
+              // THE NOTIFIER THE IDLE NOTIFY SENDS THROUGH, for the fixer pass's `nobody` notification.
+              notifier,
             },
             warn,
             () => queueHolds.held,
             stop,
             conversationHolds,
+            notOpenHolds,
+            // THE PR PASS REPLACES ITS OWED MAP EVERY PASS, so the merge pass reads the current one.
+            () => prState.prMergeabilityOwed,
           ),
         ))),
         prs: passed('pr-reader', prsBeat({ readPrs: raisingPrs(seams.readPrs ?? readPrs), readDefaultBranch }, slot, retryBind)),

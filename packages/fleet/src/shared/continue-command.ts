@@ -5,25 +5,42 @@ import {
   type DeskContinuation,
 } from './continuation.js';
 import type { DeskMonitors } from '@plot-pm/domain';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import type { RunLog } from '@plot-pm/domain/ports/run-log';
+import { appendDeskActLine } from './person-line.js';
 
 const REFUSAL_DETAIL = {
   'no-pulse': 'no current fleet reading to look the branch up in',
   'pulse-partial':
     "the board's scan has not finished and the last finished scan does not name that branch; ask again after the next pulse",
   'unknown-branch': 'no plan on this board names that branch',
+  'no-worktree': 'this machine holds no worktree for that branch',
+  unattended: "an unattended caller does not amend a slice; an amendment is a person's instruction",
+  'no-pr': 'the host holds no pull request for that branch; restart or continue it instead',
+  'pr-merged': "the branch's pull request is merged; nothing is left to amend",
+  'pr-closed': "the branch's pull request is closed; reopen it before you amend it",
+  'pr-unanswerable': 'the host could not say whether the branch has an open pull request',
+  'blocked-marker': 'an unanswered PLOT-BLOCKED marker sits in the tree; continue answers it',
+  'fixer-in-flight': 'a fixer runs on the pull request now, or its record could not be read',
+  'loop-alive': 'a live agent is working a turn on this desk; stop it and ask again',
 } as const;
 
+/** The refusals that say the branch or its desk was not found, answered 404. */
+const NOT_FOUND: ReadonlySet<string> = new Set(['no-pulse', 'pulse-partial', 'unknown-branch', 'no-worktree']);
+
 /**
- * The 404 refusal for a pulse lookup that found no branch.
+ * The refusal for a reason {@link REFUSAL_DETAIL} names: 404 where the pulse
+ * lookup found no branch or no worktree, 409 otherwise.
  *
- * @param reason - the rule's answer other than `listed`.
+ * @param reason - the refusal.
+ * @param pr - the pull request the refusal is about, named first in the detail where given.
  * @returns a refusal carrying the reason's detail.
  */
-export const refusal = (reason: keyof typeof REFUSAL_DETAIL): DeskContinuation => ({
+export const refusal = (reason: keyof typeof REFUSAL_DETAIL, pr?: number): DeskContinuation => ({
   kind: 'refused',
-  status: 404,
+  status: NOT_FOUND.has(reason) ? 404 : 409,
   reason,
-  detail: REFUSAL_DETAIL[reason],
+  detail: pr === undefined ? REFUSAL_DETAIL[reason] : `#${pr}: ${REFUSAL_DETAIL[reason]}`,
 });
 
 /** What {@link continueBranch} needs. */
@@ -52,6 +69,8 @@ export interface ContinueBranchInput {
   author?: string;
   /** Starts the desk's monitor; the shell script where absent. */
   monitors?: DeskMonitors;
+  /** The run log a started run appends its `person` line to; the repository's own where absent. */
+  runLog?: RunLog;
 }
 
 /**
@@ -63,6 +82,9 @@ export interface ContinueBranchInput {
  * `no-worktree` where it lists no worktree on this machine. All four come before the `unattended` check. A
  * missing reading is unknown, so it refuses rather than starting an agent in a
  * directory it guessed.
+ *
+ * A started run appends one `person` line, `continue: <branch>`, to the run
+ * log; a failed append is reported on stderr and leaves the answer unchanged.
  *
  * @param input - the repository, the reading, the branch and the answer.
  * @returns what {@link continueOnDesk} answers, or a 404 refusal.
@@ -85,7 +107,7 @@ export const continueBranch = async (input: ContinueBranchInput): Promise<DeskCo
       detail: 'this machine holds no worktree for that branch',
     };
   }
-  return continueOnDesk({
+  const outcome = await continueOnDesk({
     opts: input.opts,
     readCfg: input.readCfg,
     caller: input.caller,
@@ -98,4 +120,5 @@ export const continueBranch = async (input: ContinueBranchInput): Promise<DeskCo
     author: input.author,
     monitors: input.monitors,
   });
+  return appendDeskActLine(input.runLog ?? runLogFile({ cwd: input.opts.repoRoot }), 'continue', input.branch, outcome);
 };

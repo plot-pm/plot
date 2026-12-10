@@ -6,6 +6,8 @@ import { StoryStatusSchema } from './story.js';
 import { TokenCountsSchema } from './slice-spend.js';
 import { PlanStatusSchema, PlanTypeSchema } from '../rules/phase.js';
 import type { HostReach } from '../rules/branch-state.js';
+import type { ShapeRefusal } from '../rules/shape-refusal.js';
+import type { ShapeLetter } from '../rules/plan-shape.js';
 import type { SpikeUnlicensed } from '../rules/spike.js';
 import type { SpikeCardState } from '../rules/spike-confirm.js';
 import type { TicketLane } from '../rules/ticket-lane.js';
@@ -122,6 +124,23 @@ const WorkUnitSchema = z.enum(['slices', 'plans']);
 // plot-state: classification — which record dated the item; each kind of item has its own.
 const SinceEventSchema = z.enum(['opened', 'updated', 'transitioned']);
 
+/** The shape refusal `approve` would answer, in its order. */
+// plot-state: classification — which shape refusal holds; one refusal never becomes another.
+const ShapeRefusalSchema = z.enum([
+  'shape-gates-unrecognised', 'shape-juror-ambiguous', 'shape-juror-unreadable', 'shape-h',
+  'shape-i-slices', 'shape-slice-letter-on-i', 'shape-slice-letter-invalid', 'shape-slice-exception-not-first',
+]);
+same<z.infer<typeof ShapeRefusalSchema>, ShapeRefusal>(true);
+
+/** Why a plan's shape owes a person. */
+// plot-state: classification — which shape fact owes a person; one cause never becomes the other.
+const ShapePersonCauseSchema = z.enum(['shape-disagree', 'shape-o']);
+
+/** A plan's shape letter. */
+// plot-state: classification — which shape a plan or its juror names; one letter never becomes another.
+const ShapeLetterSchema = z.enum(['V', 'A', 'H', 'I', 'O']);
+same<z.infer<typeof ShapeLetterSchema>, ShapeLetter>(true);
+
 /** Why an action is disabled. */
 export const ReasonSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('action-unavailable'), action: ActionKindSchema }),
@@ -130,6 +149,22 @@ export const ReasonSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('awaits-spike'), spike: RefSchema }),
   /** The plan's state does not allow the action; `state` is `null` where the state could not be read. */
   z.object({ kind: z.literal('plan-state'), state: PlanStateSchema.nullable() }),
+  /**
+   * `approve` refuses the plan's shape: the refusal, the plan's slug, and the
+   * `Shape gates` word verbatim for `shape-gates-unrecognised` (`null` for every
+   * other refusal).
+   */
+  z.object({
+    kind: z.literal('shape-refused'), refusal: ShapeRefusalSchema, slug: z.string(), value: z.string().nullable(),
+  }),
+  /**
+   * The plan's shape owes a person: the cause, the author and juror letters
+   * (`null` where none was read), and the plan's slug for the approve command.
+   */
+  z.object({
+    kind: z.literal('shape-person'), cause: ShapePersonCauseSchema,
+    author: ShapeLetterSchema.nullable(), juror: ShapeLetterSchema.nullable(), slug: z.string(),
+  }),
   z.object({ kind: z.literal('linked-from-many-stories'), stories: z.array(RefSchema) }),
   z.object({
     kind: z.literal('lineage-unknown'), relation: LineageRelationSchema, reach: UnknownReachSchema,

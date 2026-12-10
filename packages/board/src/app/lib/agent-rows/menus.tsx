@@ -33,6 +33,8 @@ import { offersChangedFiles } from './stuck.js';
 import { rowConflictAction } from './delivery-row-facts.js';
 import { isStartable, needsBrief } from './row-identity.js';
 import { WorkerLogModal } from '../../components/WorkerLogModal.js';
+import { amendFactsOf, type AmendReadings } from '../../components/AmendControls.js';
+import { amendAction, editHoldAction, editHoldViewOf } from '@plot-pm/domain/rules/amend-action';
 import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type RowMenuView, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.js';
 import { DispatchLogModal } from '../../components/DispatchLogModal.js';
 import { ChangedFilesModal } from '../../components/ChangedFilesModal.js';
@@ -1112,6 +1114,7 @@ export const ScopeTicketActions = (
  * @param row - the row of the branch the agent acts on; `null` where the payload holds none.
  * @param state - the agent's state word (`PlacedAgentView.state`).
  * @param bindings - the board's Continue, Restart and Drop answers, and whether the view opens plans and reveals branches.
+ * @param amend - the board's amend readings; absent where the caller has none, and then Amend and Hold for edit show disabled.
  * @returns the `fleet-agent` facts `rowMenuOf` reads.
  */
 export const fleetAgentMenuFacts = (
@@ -1119,22 +1122,30 @@ export const fleetAgentMenuFacts = (
   row: AgentRow | null,
   state: string,
   bindings: { continueWith?: DispatchInfo; restartWith?: DispatchInfo; drop?: DispatchInfo; canOpenPlan: boolean; canReveal: boolean },
-): FleetAgentMenuFacts => ({
-  kind: 'fleet-agent',
-  state,
-  broken: entry !== null && isBrokenState(entry.state),
-  branch: entry?.branch || row?.branch || '',
-  mergedPr: row !== null && row.state === 'merged' && row.pr !== null ? row.pr.number : null,
-  session: entry?.session ?? '',
-  openUrl: row === null ? '' : openTarget(row),
-  openLabel: row === null ? 'Open' : openLabel(row),
-  planFile: row?.planFile ?? '',
-  ...bindings,
-});
+  amend?: AmendReadings,
+): FleetAgentMenuFacts => {
+  const branch = entry?.branch || row?.branch || '';
+  const hold = amend === undefined ? undefined : editHoldAction(editHoldViewOf(amend.editHolds, branch), amend.unattended);
+  return {
+    kind: 'fleet-agent',
+    state,
+    broken: entry !== null && isBrokenState(entry.state),
+    branch,
+    mergedPr: row !== null && row.state === 'merged' && row.pr !== null ? row.pr.number : null,
+    session: entry?.session ?? '',
+    openUrl: row === null ? '' : openTarget(row),
+    openLabel: row === null ? 'Open' : openLabel(row),
+    planFile: row?.planFile ?? '',
+    ...bindings,
+    ...(amend === undefined || hold === undefined
+      ? {}
+      : { amendReason: amendAction(amendFactsOf(amend, branch, row?.worker ?? state, false)).reason, editHold: { label: hold.label, reason: hold.reason } }),
+  };
+};
 
 /**
  * Renders the `⋯` of a Fleet agent row from `rowMenuOf`'s `fleet-agent` item set, and mounts the agent panel its
- * items open. Show the agent, Continue and Restart open the agent panel, where Continue and Restart run; Drop agent
+ * items open. Show the agent, Continue, Restart, Amend and Hold for edit open the agent panel, where they run; Drop agent
  * arms and confirms through `DropAgentButton`. The renderer decides nothing: every item's `enabled`, `reason` and
  * `confirm` comes from the view.
  *
@@ -1160,6 +1171,8 @@ export const FleetAgentMenu = ({ facts, agent, onActing, onOpenPlan, onRevealBra
         return <button type="button" data-worker-log-open onClick={() => setPanelOpen(true)} aria-label={`Show the agent working on ${facts.branch}`} className={ITEM_LINK}>{item.label}</button>;
       case 'continue':
       case 'restart':
+      case 'amend':
+      case 'edit-hold':
         return <button type="button" {...{ [`data-agent-${item.action}`]: '' }} onClick={() => setPanelOpen(true)} className={ITEM_LINK}>{item.label}</button>;
       case 'open':
         return (

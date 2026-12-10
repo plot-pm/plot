@@ -61,6 +61,13 @@ export interface WorkItemReading {
   mergeConflict?: boolean;
   /** A person's comment on the PR is unanswered, bound to the PR's head and last update. */
   personComment?: boolean;
+  /**
+   * The cause of a `nobody` run-log line that holds on the open PR's head, as `nobodyHolds` answers it: no fleet
+   * actor will move the PR. Absent where the log was not read or no line holds; absence never places `no-actor`.
+   */
+  nobody?: string;
+  /** A person's hold holds the open PR, read from its hold file; never read from the draft flag. */
+  held?: boolean;
   /** The fleet cannot pass the gate holding the item alone. */
   gateUnpassable?: boolean;
   /** A slice's merged PR, or a plan in Delivered or Released, has left the fleet's hands. */
@@ -152,7 +159,9 @@ export type YouReason =
   | 'fleet-stuck'
   | 'merge-conflict'
   | 'person-comment'
+  | 'pr-held'
   | 'agent-died'
+  | 'no-actor'
   | 'loose'
   | 'unbooked';
 
@@ -228,7 +237,9 @@ const YOU_GROUP_OF: Record<YouReason, YouGroup> = {
   'fleet-stuck': 'blocks-delivery',
   'merge-conflict': 'blocks-delivery',
   'person-comment': 'blocks-delivery',
+  'pr-held': 'blocks-delivery',
   'agent-died': 'blocks-delivery',
+  'no-actor': 'blocks-delivery',
   loose: 'unblock',
   unbooked: 'unblock',
 };
@@ -246,7 +257,7 @@ const YOU_CASES = Object.fromEntries(
  */
 export const youCaseOf = (reason: YouReason): YouCase => YOU_CASES[reason];
 
-const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'agent-died', 'loose', 'unbooked'];
+const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose', 'unbooked'];
 
 /**
  * Whether a reason names an item the fleet cannot take further alone.
@@ -344,6 +355,12 @@ const mineAllows = (mode: DeliveryMine, ownership: Ownership): boolean =>
 /**
  * The person-facing case an item meets, in the order the rule checks them.
  *
+ * A person's hold of the item's PR (`held`) comes second, after an unbooked
+ * release and before the phase, the owed approvals, the blocked marker and
+ * every PR case: the hold stops every merge of the PR in every phase. A
+ * `nobody` reading with no running agent places `no-actor` after
+ * `merge-conflict`, so a conflicting PR keeps its `merge-conflict` row.
+ *
  * @param item - the item's reading.
  * @param input - the `Auto-review` key and the `Correction budget`.
  * @param live - the running agents acting on the item.
@@ -357,6 +374,7 @@ export const youCaseOfItem = (
   stopped: number,
 ): YouCase | null => {
   if (item.kind === 'release' && item.unbooked !== undefined) return YOU_CASES['unbooked'];
+  if (item.held === true) return YOU_CASES['pr-held'];
   if (item.phase === 'draft' || item.phase === 'design') return YOU_CASES['draft-plan'];
   if (item.approvalOwed === 'plan') return YOU_CASES['plan-approval'];
   if (item.approvalOwed === 'spike') return YOU_CASES['spike-approval'];
@@ -369,6 +387,7 @@ export const youCaseOfItem = (
     const failing = pr.ci === 'failed' || pr.review === 'high';
     if (item.gateUnpassable === true || (failing && spent)) return YOU_CASES['fleet-stuck'];
     if (item.mergeConflict === true && live === 0) return YOU_CASES['merge-conflict'];
+    if (item.nobody !== undefined && live === 0) return YOU_CASES['no-actor'];
     if (item.personComment === true) return YOU_CASES['person-comment'];
     if (!input.autoReview && pr.ci === 'passed' && (pr.review === 'pending' || pr.review === 'none')) {
       return YOU_CASES['review-pr'];

@@ -186,7 +186,7 @@ describe('issueOpen on a repository with no Tracker', () => {
 
   it('resolves every issueSource arm to a tracker that answers issueOpen', async () => {
     const { context } = hostThat('exit 0');
-    const viaNobody = trackerOfSource({ ask: 'nobody', reason: 'none declared' }, '', '', context);
+    const viaNobody = trackerOfSource({ ask: 'nobody', reason: 'none declared', absence: 'not-listed' }, '', '', context);
     expect(await viaNobody.issueOpen(write)).toEqual({ ok: false, why: 'unaskable', reason: 'none declared' });
     const viaGitHost = trackerOfSource({ ask: 'git-host' }, '', 'github', context);
     expect(await viaGitHost.issueOpen(write)).toEqual({
@@ -475,7 +475,7 @@ describe('trackerOfSource and trackerForIssues', () => {
 
   it('resolve a tracker no connector lists to one that asks nothing', async () => {
     const { context, argv } = hostThat('exit 0');
-    expect(await trackerOfSource({ ask: 'nobody', reason: 'r' }, 'linear', 'github', context).issueList())
+    expect(await trackerOfSource({ ask: 'nobody', reason: 'r', absence: 'not-listed' }, 'linear', 'github', context).issueList())
       .toEqual({ ok: false, why: 'unaskable', reason: 'r' });
     expect(await trackerForIssues('linear', 'github', context).issueList())
       .toMatchObject({ ok: false, why: 'unaskable', reason: expect.any(String) });

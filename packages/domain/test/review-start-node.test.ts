@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   endReviewRun,
   liveReviewRuns,
+  readReviewLocks,
   readReviewStarts,
+  reviewLocksDir,
   reviewInFlightPath,
   startReview,
   type StartReviewOptions,
@@ -133,5 +135,35 @@ describe('endReviewRun', () => {
   it('signals nothing for pid 1 or 0', () => {
     expect(endReviewRun(1)).toBe(false);
     expect(endReviewRun(0)).toBe(false);
+  });
+});
+
+describe('readReviewLocks', () => {
+  const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
+  const lock = (name: string, body: string): void => {
+    const dir = reviewLocksDir(join(root, '.git'));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, name), body);
+  };
+
+  it('reads a lock as a review entry with its PR, head, pid and file time', () => {
+    lock(`12-${SHA}.lock`, '4242\trun-1\n');
+    const reads = readReviewLocks(reviewLocksDir(join(root, '.git')), (pid) => pid === 4242);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]!.pidAlive).toBe(true);
+    expect(reads[0]!.entry).toMatchObject({ pr: 12, head: SHA, pid: 4242, mode: 'review' });
+    expect(reads[0]!.entry.startedAt).toBeGreaterThan(0);
+  });
+
+  it('skips a malformed body and a badly named lock and keeps a good lock beside them', () => {
+    lock(`12-${SHA}.lock`, 'not a lock');
+    lock('stray.lock', '4242\trun-1');
+    lock(`13-${SHA}.lock`, '4243\trun-2');
+    const reads = readReviewLocks(reviewLocksDir(join(root, '.git')), () => true);
+    expect(reads.map((r) => r.entry.pr)).toEqual([13]);
+  });
+
+  it('reads a missing directory as no lock', () => {
+    expect(readReviewLocks(reviewLocksDir(join(root, '.git')), () => true)).toEqual([]);
   });
 });

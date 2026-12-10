@@ -25,6 +25,7 @@
 // remove.
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import { PlanTicketKeys, TicketHrefContext } from './PlanTicketKeys.js';
+import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import type { TupleLink, TupleRow as TupleRowData, TupleSegment } from '../lib/tuple-row.js';
 import { splitBranch, KIND_ICON_PATH,
   LINK_ICON_PATH,
@@ -108,6 +109,13 @@ export interface YouLead {
  * `consequence` in the status slot; `null` keeps the kind word and the status.
  */
 export const YouLeadContext = createContext<YouLead | null>(null);
+
+/**
+ * The tier label of the row being rendered, `tierLabelOf`'s answer for its plan under the sprint filter. A
+ * `TupleRowView` inside a provider with a value shows the label beside the item's name; a `secondary` label hides
+ * where the row's container is narrower than `delivery.css` allows. `null` shows none.
+ */
+export const TierLabelContext = createContext<TierLabel | null>(null);
 
 export const TUPLE_TRACKS =
   'grid-cols-[1.5rem_4.5rem_minmax(12rem,auto)_1fr_8rem_minmax(0rem,auto)_4.5rem_var(--delivery-menu-track)]';
@@ -299,9 +307,9 @@ function valueAttr(link: TupleLink): Record<string, string> {
  */
 const BranchLabel = ({ name }: { name: string }) => <FoldedLabel {...splitBranch(name)} />;
 
-/** A branch name as its two halves: `head` clips, `tail` never does. Both halves are `aria-hidden`. With `wraps`, a small screen wraps the name instead. */
-const FoldedLabel = ({ head, tail, wraps = true }: { head: string; tail: string; wraps?: boolean }) => (
-  <span aria-hidden className={`flex min-w-0 font-mono text-[13px]${wraps ? ' max-sm:flex-wrap max-sm:break-all' : ''}`}>
+/** A branch name as its two halves on one line at every width: `head` clips, `tail` never does. Both halves are `aria-hidden`. */
+const FoldedLabel = ({ head, tail }: { head: string; tail: string }) => (
+  <span aria-hidden className="flex min-w-0 font-mono text-[13px]">
     <span className="truncate">{head}</span>
     {tail && <span className="shrink-0">{tail}</span>}
   </span>
@@ -309,7 +317,7 @@ const FoldedLabel = ({ head, tail, wraps = true }: { head: string; tail: string;
 
 /** A segment's label, clipped as its `fit` says. An `elided` segment shows `head` and names the whole label as its `title`. */
 const SegmentLabel = ({ segment }: { segment: TupleSegment }) => (
-  segment.fit === 'middle' ? <FoldedLabel head={segment.head} tail={segment.tail} wraps={false} />
+  segment.fit === 'middle' ? <FoldedLabel head={segment.head} tail={segment.tail} />
     : segment.fit === 'elided' ? <span data-elided-label title={segment.label} className={`min-w-0 truncate whitespace-nowrap${segment.what === 'branch' ? ' font-mono text-[13px]' : ''}`}>{segment.head}</span>
     : <span className={segment.fit === 'whole' ? 'shrink-0 whitespace-nowrap tabular-nums' : 'min-w-0 truncate'}>{segment.label}</span>
 );
@@ -835,6 +843,7 @@ export function TupleRowView({
 }) {
   const ticketHref = useContext(TicketHrefContext);
   const lead = useContext(YouLeadContext);
+  const tier = useContext(TierLabelContext);
   const workGrid = useContext(WorkGridContext) && lead === null;
   const shownStatus = lead === null ? pills : lead.consequence;
   const tupleViews = (keep: (what: TupleLink['what']) => boolean, chip = false) => linkTuplesOf(tuple.links, ticketHref)
@@ -853,6 +862,7 @@ export function TupleRowView({
       id={id}
       data-tuple-kind={tuple.kind}
       data-delivery-row=""
+      data-tier-row={tier === null ? undefined : ''}
       data-highlighted={highlighted ? 'true' : undefined}
       {...rowAttr}
       // The ring is `-inset` so it hugs the row without a track of its own, and
@@ -944,8 +954,18 @@ export function TupleRowView({
           </span>
         ) : null}
         {beside}
+        {tier !== null && (
+          <span
+            data-tier-label={tier.text}
+            data-emphasis={tier.emphasis}
+            className="delivery-tier-label min-w-0 truncate rounded-full bg-slate-100 px-1.5 py-0 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            title={`Tier ${tier.text} in the selected sprint`}
+          >
+            {tier.text}
+          </span>
+        )}
         {workGrid && (
-          <span data-item-links className="flex max-w-full shrink-0 items-baseline gap-x-2 text-xs font-normal">
+          <span data-item-links className="flex min-w-0 max-w-full sm:shrink-0 items-baseline gap-x-2 text-xs font-normal">
             {tupleViews((what) => what !== 'plan', true)}
           </span>
         )}
@@ -977,7 +997,7 @@ export function TupleRowView({
         role="gridcell"
         data-row-cell="status"
         data-tuple-status
-        className={`flex items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 ${workGrid ? 'whitespace-nowrap' : 'min-w-0 truncate'}`}
+        className={`flex items-baseline gap-2 text-xs text-slate-500 dark:text-slate-400 ${workGrid ? 'max-sm:min-w-0 sm:whitespace-nowrap' : 'min-w-0 truncate'}`}
       >
         {/* THE LEAD SLOT comes first and is reserved while the row is idle: an activity mark stands before the
             status, never inside it, and the status text keeps its place when the spinner comes or goes. */}
@@ -998,7 +1018,8 @@ export function TupleRowView({
       {/* BY — who acts on the item; for an agent, who started it. Empty where
           nobody read it, never a default word. */}
       <span role="gridcell" data-row-cell="by" className="delivery-text-muted relative flex min-w-0 items-baseline gap-1.5 text-xs">
-        {by !== undefined && by !== null && <span className="min-w-0 truncate">{by}</span>}
+        {/* Below sm the text wraps, so a link in it takes its own line rather than passing the card's edge. */}
+        {by !== undefined && by !== null && <span className="min-w-0 truncate max-sm:whitespace-normal">{by}</span>}
         {/* THE DETAILS POPOVER sits in this cell, so it costs the row no line of its own;
             it opens over the rows below. */}
         {details !== undefined && details.length > 0 && (

@@ -4140,6 +4140,30 @@ test('host: runs-for-sha on a plain job returns the matching build rather than e
     'the job is named, because that is what a reader opens');
 });
 
+test('host: runs-for-sha on a plain job matches the repository record where a shared library record names the same branch first', () => {
+  // A pipeline that loads a shared library records the library's checkout as a
+  // second `BuildData`, on a branch that can share the default branch's name.
+  // The first record naming the branch is the library's, so a sha lookup for
+  // the repository's own head matched no build and the default branch read
+  // `unknown` while its build was green.
+  const repo = makeJenkinsRepo({ instance: 'ci.test/quaweb/continuous-deploy' });
+  const hostStubs = makeStubs({ ghJson: '[]' });
+  const jen = makeJenStub({ jobsJson: 'null', viewJson: JEN_VIEW_PLAIN });
+  const builds = JSON.stringify({ builds: [
+    { number: 9, result: 'SUCCESS', building: false, timestamp: 1790000000000, url: 'https://ci.test/9/',
+      actions: [{ lastBuiltRevision: { SHA1: 'library-sha', branch: [{ name: 'develop' }] } },
+                { lastBuiltRevision: { SHA1: 'repository-sha', branch: [{ name: 'refs/remotes/origin/develop' }] } }] },
+  ] });
+  makeJenkinsRestBin(jen, builds, { job: 'quaweb/continuous-deploy' });
+  const res = runJenkinsAllowFail(['runs-for-sha', 'develop', 'repository-sha'],
+    { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
+  assert.equal(res.code, 0, res.stderr);
+  const rows = JSON.parse(res.stdout.trim());
+  assert.equal(rows.length, 1, 'the build carries the repository head, so it belongs to it');
+  assert.equal(rows[0].sha, 'repository-sha', 'the run names the commit that was asked, not the library checkout');
+  assert.equal(rows[0].conclusion, 'SUCCESS');
+});
+
 test('host: a shape nobody measured reports unknown, never failed', () => {
   // EXACTLY TWO SHAPES ARE READ, and the third answer is honest rather than
   // convenient. A `FreeStyleProject` HAS a `color` and would be readable — this
@@ -5064,7 +5088,7 @@ test('host: runs-for-sha on a plain job does not fall back to the last record wh
 // convention `headsha`'s branch-match already used for a single match — so a
 // build whose own re-run recorded two revisions for the same branch cannot
 // silently prefer the later one over the one Jenkins actually built first.
-test('host: runs-for-sha on a plain job binds the first record naming the branch when two disagree', () => {
+test('host: runs-for-sha on a plain job binds the record that holds the asked commit when two name the branch', () => {
   const repo = makeJenkinsRepo({ instance: 'ci.test/quaweb/continuous-deploy' });
   const hostStubs = makeStubs({ ghJson: '[]' });
   const jen = makeJenStub({ jobsJson: 'null', viewJson: JEN_VIEW_PLAIN });
@@ -5081,12 +5105,18 @@ test('host: runs-for-sha on a plain job binds the first record naming the branch
   const firstRes = runJenkinsAllowFail(['run-for-sha', 'feature/other', firstSha],
     { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
   assert.equal(firstRes.code, 0, firstRes.stderr);
-  assert.equal(JSON.parse(firstRes.stdout.trim()).sha, firstSha, 'the first record naming the branch binds the build');
+  assert.equal(JSON.parse(firstRes.stdout.trim()).sha, firstSha, 'the record naming the branch that holds the asked commit binds the build');
 
   const secondRes = runJenkinsAllowFail(['run-for-sha', 'feature/other', secondSha],
     { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
   assert.equal(secondRes.code, 0, secondRes.stderr);
-  assert.equal(secondRes.stdout.trim(), '', 'the second, disagreeing record does not bind the build');
+  assert.equal(JSON.parse(secondRes.stdout.trim()).sha, secondSha,
+    'a second record naming the branch binds the build where it holds the asked commit: a shared library records its own checkout first');
+
+  const otherRes = runJenkinsAllowFail(['run-for-sha', 'feature/other', 'cccccccccccccccccccccccccccccccccccc3333'],
+    { repo, hostStubs, jen, extraEnv: { PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}` } });
+  assert.equal(otherRes.code, 0, otherRes.stderr);
+  assert.equal(otherRes.stdout.trim(), '', 'a commit that no record naming the branch holds does not bind the build');
 });
 
 // `run-for-sha`/`runs-for-sha` require a non-empty sha (`${1:?$op needs a
@@ -5462,11 +5492,11 @@ const JIRA_SEARCH_OK = JSON.stringify({
   issues: [
     { key: 'PROJ-123', fields: {
       summary: 'Tickets reach the inbox', created: '2026-08-20T09:00:00.000+0000',
-      status: { name: 'Internal Approving', statusCategory: { name: 'In Progress' } },
+      status: { name: 'Internal Approving', statusCategory: { key: 'indeterminate', name: 'In Progress' } },
     } },
     { key: 'PROJ-99', fields: {
       summary: 'An older ticket', created: '2026-08-10T09:00:00.000+0000',
-      status: { name: 'To Do', statusCategory: { name: 'To Do' } },
+      status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
     } },
   ],
 });
@@ -5494,7 +5524,7 @@ test('host: issue-list jira asks for status and assignee, and NOT the whole fiel
   runJira(['issue-list'], stub);
   const argv = readFileSync(stub.argvFile, 'utf8').split('\n');
   const fields = argv.find((l) => l.startsWith('fields='));
-  assert.equal(fields, 'fields=summary,created,status,assignee,issuetype,fixVersions');
+  assert.equal(fields, 'fields=summary,created,status,assignee,issuetype,fixVersions,resolution');
   for (const refused of ['labels', 'priority', '*all', '*navigable']) {
     assert.ok(!fields.includes(refused), `issue-list must not request ${refused}`);
   }
@@ -5507,7 +5537,7 @@ test('host: issue-list jira projects no tracker state beyond the status keys and
   const body = JSON.stringify({
     issues: [{ key: 'PROJ-1', fields: {
       summary: 's', created: '2026-09-01T00:00:00.000+0000',
-      status: { name: 'In Progress', statusCategory: { name: 'In Progress' } },
+      status: { name: 'In Progress', statusCategory: { key: 'indeterminate', name: 'In Progress' } },
       assignee: { emailAddress: 'alice@acme.test', accountId: 'acc-1' },
       // Present in the payload and deliberately NOT projected.
       labels: ['urgent'], priority: { name: 'High' },
@@ -10395,7 +10425,7 @@ test('host: issue-list jira --state closed scopes by prefix, reads resolutiondat
     issues: [{ key: 'PROJ-5', fields: {
       summary: 'Shipped', created: '2026-08-01T09:00:00.000+0000',
       resolutiondate: '2026-09-02T10:00:00.000+0000',
-      status: { name: 'Done', statusCategory: { name: 'Done' } },
+      status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } },
     } }],
     nextPageToken: 'tok-2',
   });
@@ -10420,7 +10450,7 @@ test('host: issue-list jira --state closed scopes by prefix, reads resolutiondat
   // project scope exists — the lanes show every ticket of the declared
   // projects, not just the reader's own.
   assert.ok(argv.includes('jql=resolved >= "2026-09-01 08:30" AND project IN (PROJ) ORDER BY resolved DESC'));
-  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolutiondate'));
+  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolution,resolutiondate'));
   assert.ok(argv.includes('maxResults=100'));
   assert.ok(argv.includes('nextPageToken=tok-1'));
 });
@@ -10428,7 +10458,7 @@ test('host: issue-list jira --state closed scopes by prefix, reads resolutiondat
 test('host: issue-list jira --state closed with a date-only --since sends the date alone, and a last page prints no token', () => {
   const body = JSON.stringify({ issues: [{ key: 'PROJ-6', fields: {
     summary: 'Shipped', created: 'c', resolutiondate: '2026-09-03T10:00:00.000+0000',
-    status: { name: 'Done', statusCategory: { name: 'Done' } },
+    status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } },
   } }] });
   const stub = makeJiraCurlStub({ body });
   const res = runJira(['issue-list', '--state', 'closed', '--since', '2026-09-01'], stub, { PLOT_TICKET_PREFIXES: 'PROJ' });
@@ -10441,7 +10471,7 @@ test('host: issue-list jira --state closed with a date-only --since sends the da
 test('host: issue-list jira --state changed sends since as relative minutes, so the reader\'s profile zone cannot shift it', () => {
   const body = JSON.stringify({ issues: [{ key: 'PROJ-7', fields: {
     summary: 'Edited', created: 'c', updated: '2026-09-03T10:00:00.000+0000',
-    status: { name: 'To Do', statusCategory: { name: 'To Do' } },
+    status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
   } }] });
   const stub = makeJiraCurlStub({ body });
   const since = new Date(Date.now() - 90 * 60_000).toISOString();
@@ -10456,6 +10486,38 @@ test('host: issue-list jira --state changed sends since as relative minutes, so 
   // crosses a minute boundary reads one more.
   assert.ok(Number(match[1]) >= 95 && Number(match[1]) <= 97, jql);
 });
+
+// THE LIST READS CLOSED AS issue-view DOES: `statusCategory.key == "done"` or a
+// resolution, never the localised `name`. Each ticket is also asked through
+// `issue-view`, so the shared rule is proved to answer both arms alike.
+const LOCALISED = [
+  { key: 'PROJ-21', fields: { summary: 'a', created: 'c', updated: 'u1', resolutiondate: 'r1', status: { name: 'Fertig', statusCategory: { key: 'done', name: 'Fertig' } } } },
+  { key: 'PROJ-22', fields: { summary: 'b', created: 'c', updated: 'u2', status: { name: 'In Arbeit', statusCategory: { key: 'indeterminate', name: 'In Arbeit' } } } },
+  { key: 'PROJ-23', fields: { summary: 'c', created: 'c', updated: 'u3', resolutiondate: 'r3', resolution: { name: 'Erledigt' }, status: { name: 'Offen', statusCategory: { key: 'new', name: 'Offen' } } } },
+];
+
+test('host: issue-list jira --state changed reads a localised done, an in-progress and a resolved To Do by key and resolution', () => {
+  const stub = makeJiraCurlStub({ body: JSON.stringify({ issues: LOCALISED }) });
+  const res = runJira(['issue-list', '--state', 'changed', '--since', new Date(Date.now() - 60_000).toISOString()], stub, { PLOT_TICKET_PREFIXES: 'PROJ' });
+  assert.equal(res.status, 0, res.stderr);
+  const rows = res.stdout.trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.number);
+  assert.deepEqual(rows.map((r) => [r.number, r.statusCategory, r.closedAt]), [
+    ['PROJ-21', 'Done', 'r1'],
+    ['PROJ-22', 'In Progress', undefined],
+    ['PROJ-23', 'Done', 'r3'],
+  ]);
+  const fields = readFileSync(stub.argvFile, 'utf8').split('\n').find((l) => l.startsWith('fields='));
+  assert.ok(fields.split(/[=,]/).includes('resolution'), fields);
+});
+
+for (const [ticket, want] of [[LOCALISED[0], 'closed'], [LOCALISED[1], 'open'], [LOCALISED[2], 'closed']]) {
+  test(`host: issue-view jira answers ${want} for ${ticket.key}, as the list reads it`, () => {
+    const stub = makeJiraCurlStub({ body: JSON.stringify(ticket) });
+    const res = runJira(['issue-view', ticket.key], stub);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(JSON.parse(res.stdout).state, want);
+  });
+}
 
 test('host: issue-list jira --state changed without Ticket prefixes exits 4 and runs no curl', () => {
   const stub = makeJiraCurlStub({ body: JIRA_SEARCH_OK });
@@ -10506,7 +10568,7 @@ test('host: version-list exits 4 where the tracker is not Jira', () => {
 test('host: issue-list jira --fix-version scopes by project, escapes the name and prints the next token', () => {
   const name = 'kus "102" \\ x';
   const searchBody = JSON.stringify({
-    issues: [{ key: 'PROJ-8', fields: { summary: 'In the release', created: 'c', status: { name: 'Done', statusCategory: { name: 'Done' } } } }],
+    issues: [{ key: 'PROJ-8', fields: { summary: 'In the release', created: 'c', status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } } }],
     nextPageToken: 'tok-2',
   });
   const stub = makeVersionAwareCurlStub({ versions: { PROJ: [{ name }], OTHER: [{ name: 'unrelated' }] }, searchBody });
@@ -10526,7 +10588,7 @@ test('host: issue-list jira --fix-version scopes by project, escapes the name an
 // projects' issues, and a query scoped to PROJ matches PROJ's alone.
 test('host: issue-list jira --fix-version leaves out a same-named version of a project not in Ticket prefixes', () => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jira-')));
-  const issue = (key) => ({ key, fields: { summary: key, created: 'c', status: { name: 'Done', statusCategory: { name: 'Done' } } } });
+  const issue = (key) => ({ key, fields: { summary: key, created: 'c', status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } } });
   const both = Buffer.from(JSON.stringify({ issues: [issue('PROJ-1'), issue('OTHER-1')] })).toString('base64');
   const own = Buffer.from(JSON.stringify({ issues: [issue('PROJ-1')] })).toString('base64');
   const versions = Buffer.from(JSON.stringify([{ name: 'kus-portal-102' }])).toString('base64');
@@ -10729,7 +10791,7 @@ test('host: issue-list --state closed then --fix-version resolves the same way a
 function jiraIssuesBody(n, { nextPageToken } = {}) {
   const issues = Array.from({ length: n }, (_, i) => ({
     key: `PROJ-${i}`,
-    fields: { summary: `Issue ${i}`, created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } },
+    fields: { summary: `Issue ${i}`, created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } },
   }));
   return JSON.stringify(nextPageToken ? { issues, nextPageToken } : { issues });
 }
@@ -10799,7 +10861,7 @@ test('host: issue-list jira cut read prints byte-identical stdout to the uncut c
 
 test('host: issue-list jira open read is unchanged: no resolutiondate, no token line', () => {
   const body = JSON.stringify({
-    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } } }],
+    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }],
     nextPageToken: 'ignored',
   });
   const stub = makeJiraCurlStub({ body });
@@ -10811,13 +10873,13 @@ test('host: issue-list jira open read is unchanged: no resolutiondate, no token 
   assert.ok(!res.stdout.includes('nextPageToken'), res.stdout);
   assert.ok(!('closedAt' in lines[0]));
   const argv = readFileSync(stub.argvFile, 'utf8').split('\n');
-  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions'));
+  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolution'));
   assert.ok(argv.includes('maxResults=50'));
 });
 
 test('host: issue-list jira --paged open read asks 100 a page and prints the next token', () => {
   const body = JSON.stringify({
-    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } } }],
+    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }],
     nextPageToken: 'tok-2',
   });
   const stub = makeJiraCurlStub({ body });
@@ -10827,7 +10889,7 @@ test('host: issue-list jira --paged open read asks 100 a page and prints the nex
   assert.deepEqual(lines.map((l) => l.number ?? l.nextPageToken), ['PROJ-1', 'tok-2']);
   assert.ok(!('closedAt' in lines[0]));
   const argv = readFileSync(stub.argvFile, 'utf8').split('\n');
-  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions'));
+  assert.ok(argv.includes('fields=summary,created,status,assignee,issuetype,fixVersions,resolution'));
   assert.ok(argv.includes('maxResults=100'));
   assert.ok(argv.includes('nextPageToken=tok-1'));
 });
@@ -10856,7 +10918,7 @@ test('host: issue-list jira --limit 200 --paged still answers with one page and 
   // The only way a direct caller reads more than one page is --paged; a guard
   // that refused --paged too would close that path entirely.
   const body = JSON.stringify({
-    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { name: 'To Do' } } } }],
+    issues: [{ key: 'PROJ-1', fields: { summary: 'Open', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }],
     nextPageToken: 'tok-2',
   });
   const stub = makeJiraCurlStub({ body });

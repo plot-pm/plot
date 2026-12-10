@@ -29,12 +29,20 @@ import type { PortResult } from '../port-result.js';
  *   merged as, or the failure.
  * `merge-hold` — `mergeIdentity` held a slice PR's merge rather than naming an
  *   identity; the outcome names the hold reason.
+ * `nobody` — fleetd's fixer pass found that no fleet actor will move a slice
+ *   PR's head; the outcome is the send status, then `: ` and the cause.
+ * `route` — the route one finding took on one head; the outcome is
+ *   `<route> <severity>[ <key>][ by fixer]: <reason>`, read by `routeOutcome`.
+ * `person` — a person performed an act that a controller sees; the outcome is
+ *   `<act>: <detail>`, read by `personOutcome`.
+ * `admit` — fleetd's admission pass ran `admit` for a plan and it refused; the
+ *   outcome is `refused <reason>: <detail>`, read by `admitOutcome`.
  */
 // plot-state: classification — one action the delivery loop took on a slice,
 // or a notification it sent about one. A step never transitions into another:
 // a slice's next line may name any step, in any order, because the loop acts
 // on whatever the pulse shows it this tick.
-export const RunLogStepSchema = z.enum(['dispatch', 'correction', 'fresh-agent', 'deliver', 'notified', 'release-review', 'release-notified', 'fixer-start', 'ci-rerun', 'fixer-end', 'review-start', 'ticket-open', 'ticket-status', 'merge', 'merge-hold']);
+export const RunLogStepSchema = z.enum(['dispatch', 'correction', 'fresh-agent', 'deliver', 'notified', 'release-review', 'release-notified', 'fixer-start', 'ci-rerun', 'fixer-end', 'review-start', 'ticket-open', 'ticket-status', 'merge', 'merge-hold', 'nobody', 'route', 'person', 'admit']);
 export type RunLogStep = z.infer<typeof RunLogStepSchema>;
 
 /**
@@ -84,6 +92,14 @@ export interface RunLogLine {
  * (merged, checks, review state) from it — those come from the PR index and
  * the default-branch reading. Only the idle-slice rule (wave 2) reads it, and
  * only to find when a slice last moved.
+ *
+ * **TWO READERS READ `route` LINES, AND NO DECISION READS EITHER NEW STEP.**
+ * fleetd reads `route` lines to check, per PR, head and finding key, whether
+ * a line exists before it writes one; the sprint close reads `route` and
+ * `person` lines to report each finding's result and the person touches. No
+ * lifecycle decision reads a `route` or a `person` line: `highArm` reads the
+ * verdict file and the attempts record. Neither outcome is `moved`, so neither
+ * resets a slice's idle clock.
  *
  * **A LINE IS WRITTEN ONLY WHEN THE LOOP ACTS**, never on a per-tick
  * evaluation that answers the same thing every pass. A rule that logged on

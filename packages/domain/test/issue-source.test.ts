@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  issueAbsence, issueSource, sprintOwner, type HostIssueLister, type IssueLister,
+  issueAbsence, issueSource, sprintOwner, trackerReading, type HostIssueLister, type IssueLister,
 } from '../src/rules/issue-source.js';
 
 // The vendor tables are readings the caller supplies; the adapters hold the
@@ -34,6 +34,7 @@ describe('who answers the open-issue list', () => {
     // Bitbucket Cloud keeps no issues, so the adapters' host table omits it.
     expect(issueSource({ declared: '', gitHost: 'bitbucket', listers, hosts })).toEqual({
       ask: 'nobody',
+      absence: 'not-listed',
       reason: 'the git host `bitbucket` has no issue list to read; declare the issue tracker with the `Tracker` config key',
     });
   });
@@ -41,6 +42,7 @@ describe('who answers the open-issue list', () => {
   it('names the working pair where `Tracker: plot` is declared on a git host with no issue list', () => {
     expect(issueSource({ declared: 'plot', gitHost: 'bitbucket', listers, hosts })).toEqual({
       ask: 'nobody',
+      absence: 'no-tracker',
       reason:
         'the git host `bitbucket` has no issue list to read; ' +
         'declare `Tracker: jira <base URL>` with `Sprint owner: plot`',
@@ -77,6 +79,7 @@ describe('who answers the open-issue list', () => {
       .toEqual({ ask: 'tracker', scheme: 'github-issues' });
     expect(issueSource({ declared: 'github-issues', gitHost: 'bitbucket', listers, hosts })).toEqual({
       ask: 'nobody',
+      absence: 'not-listed',
       reason:
         'the declared tracker `github-issues` lists issues only where the git host is `github`, ' +
         "and this repository's git host is `bitbucket`",
@@ -86,6 +89,7 @@ describe('who answers the open-issue list', () => {
   it('never falls back to the git host for a tracker no connector lists', () => {
     expect(issueSource({ declared: 'linear https://linear.app/acme', gitHost: 'bitbucket', listers, hosts })).toEqual({
       ask: 'nobody',
+      absence: 'not-listed',
       reason: 'no connector lists issues from the declared tracker `linear`, and the git host is not asked in its place',
     });
   });
@@ -97,6 +101,69 @@ describe('who answers the open-issue list', () => {
     expect(issueSource({ declared: '', gitHost: 'github', listers, hosts: [] }).ask).toBe('nobody');
     expect(issueSource({ declared: '', gitHost: 'acme', listers, hosts: [{ backend: 'acme', assignees: { service: 'acme', match: 'host-login' } }] }))
       .toEqual({ ask: 'git-host' });
+  });
+});
+
+describe('which absence an unaskable issue list is', () => {
+  // `Tracker: plot` says the repository keeps no external tracker. Where its git host keeps no issue list either,
+  // nothing exists to read: that is `no-tracker`, and it is not a failed read.
+  it('is `no-tracker` for `Tracker: plot` on a git host with no issue list', () => {
+    const source = issueSource({ declared: 'plot', gitHost: 'bitbucket', listers, hosts });
+    expect(source.ask === 'nobody' && source.absence).toBe('no-tracker');
+    expect(issueSource({ declared: 'Plot', gitHost: 'bitbucket', listers, hosts })).toMatchObject({ ask: 'nobody', absence: 'no-tracker' });
+  });
+
+  it('asks the git host, and names no absence, for `Tracker: plot` on a git host that keeps issues', () => {
+    expect(issueSource({ declared: 'plot', gitHost: 'github', listers, hosts })).toEqual({ ask: 'git-host' });
+  });
+
+  it('asks the declared tracker, and names no absence, where Jira is declared on a git host with no issue list', () => {
+    expect(issueSource({ declared: 'jira https://acme.atlassian.net', gitHost: 'bitbucket', listers, hosts }))
+      .toEqual({ ask: 'tracker', scheme: 'jira' });
+  });
+
+  it('is `not-listed` for a declared tracker that no connector lists: a tracker exists, the board cannot read it', () => {
+    const source = issueSource({ declared: 'linear https://linear.app/acme', gitHost: 'bitbucket', listers, hosts });
+    expect(source.ask === 'nobody' && source.absence).toBe('not-listed');
+  });
+
+  it('is `not-listed` for a host-bound tracker declared on another git host', () => {
+    const source = issueSource({ declared: 'github-issues', gitHost: 'bitbucket', listers, hosts });
+    expect(source.ask === 'nobody' && source.absence).toBe('not-listed');
+  });
+
+  it('is `not-listed` where no tracker is declared at all: the repository never said it has none', () => {
+    const source = issueSource({ declared: '', gitHost: 'bitbucket', listers, hosts });
+    expect(source.ask === 'nobody' && source.absence).toBe('not-listed');
+  });
+
+  it('keeps the reason sentence the same for both absences', () => {
+    const source = issueSource({ declared: 'plot', gitHost: 'bitbucket', listers, hosts });
+    expect(source.ask === 'nobody' && source.reason).toBe(
+      'the git host `bitbucket` has no issue list to read; declare `Tracker: jira <base URL>` with `Sprint owner: plot`',
+    );
+  });
+});
+
+describe('what the board reads of the tracker', () => {
+  it('reads `no-tracker` only from an unsupported answer that carries the `no-tracker` absence', () => {
+    expect(trackerReading('unsupported', 'no-tracker')).toBe('no-tracker');
+  });
+
+  it('reads a bare unsupported answer, and one with another absence, as unsupported', () => {
+    expect(trackerReading('unsupported', null)).toBe('unsupported');
+    expect(trackerReading('unsupported', undefined)).toBe('unsupported');
+    expect(trackerReading('unsupported', 'not-listed')).toBe('unsupported');
+  });
+
+  it('never lets an absence hide a failed read or an answer', () => {
+    expect(trackerReading('failed', 'no-tracker')).toBe('failed');
+    expect(trackerReading('answered', 'no-tracker')).toBe('answered');
+  });
+
+  it('reads an unasked tracker as null', () => {
+    expect(trackerReading(null, 'no-tracker')).toBeNull();
+    expect(trackerReading(null, null)).toBeNull();
   });
 });
 

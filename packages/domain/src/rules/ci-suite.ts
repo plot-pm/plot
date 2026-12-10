@@ -104,6 +104,109 @@ const isProcessRead = (words: readonly string[]): boolean => {
   return true;
 };
 
+/** The `sed` options a print-only read may carry; `-e` takes the next word as a script. */
+const SED_PRINT_OPTIONS: ReadonlySet<string> = new Set(['-n', '--quiet', '--silent', '-E', '-r', '-e']);
+
+/** A `sed` address: a line number, `$`, or `/re/` with no `/` or `\` inside. */
+const SED_ADDRESS = String.raw`(?:\d+|\$|/[^/\\]*/)`;
+
+/** One print-only `sed` command: an optional address or address range, then `p`, `d`, `=` or `q`. */
+const SED_PRINT_COMMAND = new RegExp(String.raw`^\s*(?:${SED_ADDRESS}(?:\s*,\s*${SED_ADDRESS})?)?\s*[pd=q]\s*$`);
+
+/** The `awk` program texts that run a command, read input elsewhere, load code or write a file. */
+const AWK_UNSAFE = /system|getline|\||@|\bprintf?\b[^;{}]*>/;
+
+/** A `less` option that loads a key file, alone or in a short-option group. */
+const LESS_KEY_OPTION = /^(-[A-Za-z]*k|--lesskey-(file|src))/;
+
+/** Whether every `;`- or newline-separated command of a `sed` script is print-only. */
+const isSedPrintScript = (script: string): boolean => script.split(/[;\n]/).every((part) => part.trim() === '' || SED_PRINT_COMMAND.test(part));
+
+/**
+ * Whether a `sed` call only prints: every option is in `SED_PRINT_OPTIONS`,
+ * and every script (each `-e` value, or else the first operand) is known text
+ * of print-only commands (`isSedPrintScript`). An operand after `--` is a file.
+ */
+const isSedPrint = (args: readonly (string | null)[]): boolean => {
+  const scripts: (string | null)[] = [];
+  const operands: (string | null)[] = [];
+  let options = true;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (options && arg === '--') options = false;
+    else if (options && arg !== null && arg.startsWith('-') && arg !== '-') {
+      if (!SED_PRINT_OPTIONS.has(arg)) return false;
+      if (arg === '-e') { i += 1; if (i >= args.length) return false; scripts.push(args[i]); }
+    } else operands.push(arg);
+  }
+  if (scripts.length === 0) {
+    if (operands.length === 0) return false;
+    scripts.push(operands[0]);
+  }
+  return scripts.every((script) => script !== null && isSedPrintScript(script));
+};
+
+/**
+ * Whether an `awk` call only prints: its options are `-F <sep>`, `-F<sep>` and
+ * `-v <name>=<value>` with known values, and its program, the first operand,
+ * is known text that holds no `system`, `getline`, `|` or `@`, and no `>`
+ * after a `print` or `printf` in the same statement. A `>` comparison outside
+ * a print statement passes.
+ */
+const isAwkPrint = (args: readonly (string | null)[]): boolean => {
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i];
+    if (arg === '-F' || arg === '-v') {
+      const value = args[i + 1];
+      if (value === undefined || value === null) return false;
+      if (arg === '-v' && !/^[A-Za-z_]\w*=/.test(value)) return false;
+      i += 2;
+    } else if (arg !== null && arg.startsWith('-F') && arg.length > 2) i += 1;
+    else break;
+  }
+  const program = args[i];
+  if (program === undefined || program === null || program.startsWith('-')) return false;
+  return !AWK_UNSAFE.test(program);
+};
+
+/** Whether a `less` call only shows its files: no word starts with `+`, no key-file option, and no word of unknown value. */
+const isLessPrint = (args: readonly (string | null)[]): boolean =>
+  args.every((arg) => arg !== null && !arg.startsWith('+') && !LESS_KEY_OPTION.test(arg));
+
+/** The print-only grammar of each program `isPrintRead` admits. */
+const PRINT_READERS: Readonly<Record<string, (args: readonly (string | null)[]) => boolean>> = {
+  sed: isSedPrint,
+  awk: isAwkPrint,
+  gawk: isAwkPrint,
+  mawk: isAwkPrint,
+  nl: () => true,
+  less: isLessPrint,
+};
+
+/**
+ * Whether a simple command is a print-only read: its program is `sed`, `awk`,
+ * `gawk`, `mawk`, `nl` or `less`, and its words fit that program's closed
+ * print-only grammar (`isSedPrint`, `isAwkPrint`, `isLessPrint`; `nl` takes
+ * any word). The command must be one simple command that `readShell` reads,
+ * with no heredoc, no word that executes, and a program word that is plain
+ * text with no `=`. The words are read again with `readShell`, so the grammar
+ * sees quote-free values; a word whose value is unknown counts as `null`.
+ *
+ * @param words - one simple command, split on whitespace.
+ * @returns whether the command only prints its input.
+ */
+const isPrintRead = (words: readonly string[]): boolean => {
+  const reading = readShell(commandWords(words).join(' '));
+  if (reading === null || reading.commands.length !== 1 || reading.heredocs.length > 0) return false;
+  const [command] = reading.commands;
+  if (command.words.some((word) => word.executes)) return false;
+  const [program, ...rest] = command.words;
+  if (program === undefined || program.value === null || program.value.includes('=')) return false;
+  const name = wordBasename(program.value);
+  return Object.hasOwn(PRINT_READERS, name) && PRINT_READERS[name](rest.map((word) => word.value));
+};
+
 /**
  * The `git` subcommand of a program that starts with `git`: the first word
  * after `git` that is not a `-C <dir>` pair or `--no-pager`. Every other global
@@ -121,7 +224,8 @@ export const gitSubcommand = (program: readonly string[]): string | undefined =>
 /**
  * Whether a simple command's program is a reader: one of `READERS`,
  * `git diff|show|log|grep` (after `gitSubcommand`'s `-C <dir>` and
- * `--no-pager`), or a process-table read (`isProcessRead`).
+ * `--no-pager`), a process-table read (`isProcessRead`), or a print-only
+ * read (`isPrintRead`).
  */
 const isReader = (words: readonly string[]): boolean => {
   const program = programWords(words);
@@ -132,7 +236,7 @@ const isReader = (words: readonly string[]): boolean => {
     const sub = gitSubcommand(program);
     if (sub !== undefined && GIT_READERS.has(sub)) return true;
   }
-  return isProcessRead(words);
+  return isProcessRead(words) || isPrintRead(words);
 };
 
 /**
@@ -196,7 +300,8 @@ const bodySegments = (after: string): string[][] => {
  * command in the body is a read segment (`isReadSegment`), so its program is a
  * reader (`cmp`, `diff`, `cat`, `ls`, `grep`, `head`, `tail`, `wc`, `shasum`,
  * `sha256sum`, `stat`, `test`, `[`, `git diff|show|log|grep`, `pgrep`, `ps`,
- * `lsof`) with no substitution, no assignment or `env` prefix and no `git`
+ * `lsof`, or a print-only `sed`, `awk`, `gawk`, `mawk`, `nl` or `less` as
+ * `isPrintRead` reads it) with no substitution, no assignment or `env` prefix and no `git`
  * option that runs or writes. Any other body keeps the list, so a name in it
  * reads as a run.
  *
@@ -337,13 +442,19 @@ export const ciSuiteRefusal = (command: string, suites: readonly string[]): CiSu
  * | `curl http://localhost:4000/api/release` | `null` — GET, the default method |
  * | `curl -X POST http://localhost:4000/api/dispatch` | `null` — a different route |
  * | `grep release-approve docs/plans/*.md` | `null` — a read |
+ * | `sed -n '1,5p' plot-dispatch.sh` | `null` — a print-only read |
+ * | `awk 'NR>=1 && NR<=5' plot-dispatch.sh` | `null` — a print-only read |
+ * | `sed -n '1p;e plot-dispatch.sh x' README.md` | `'dispatch'` — `e` is not print-only |
  * | `node .../plot-approve.mjs --dry-run x` | `null` — no endpoint for this mode |
  *
  * A script named is a RUN unless its segment's program is a reader
  * (`isReadSegment`, delegating to `isReader`'s set, which includes a
  * process-table read: `pgrep`, `ps` or `lsof`, optionally after one `while` or
  * `until`, with no signal option; such a segment is a read only when every
- * other segment of its pipeline is a read) and the segment holds no
+ * other segment of its pipeline is a read; and a print-only read: `sed` whose
+ * scripts hold only `p`, `d`, `=` and `q` with line, `$` or `/re/` addresses,
+ * `awk` whose program runs, reads and writes nothing, `nl`, and `less` with
+ * no `+` command or key file) and the segment holds no
  * substitution, no assignment or `env` prefix, and no git option that runs or
  * writes. Everything else a script's basename appears in, including a loop
  * body or an unquoted heredoc line, is read as a run: that is deliberate, not
@@ -354,7 +465,16 @@ export const ciSuiteRefusal = (command: string, suites: readonly string[]): CiSu
  *
  * A glob word ending `.sh` or `.mjs` is matched as a pattern against the gated
  * basenames; it answers only where exactly one of them matches, so `*.sh` —
- * matching all three — is not a run.
+ * matching all three — is not a run. A trailing `]` that closes a class stays
+ * part of the pattern, so `plot-dispatch.s[h]` is a run. A glob word that holds
+ * an unmatched `[` or `]`, a substitution opener, or a pattern that does not
+ * compile answers no action here and never throws; `unreadableWord` names it,
+ * and the controller gate refuses it.
+ *
+ * A word's quote and substitution openers are read in sequence, so
+ * `"$(plot-dispatch.sh` and `` "`plot-approve.sh `` name their scripts. A
+ * substitution opener inside single quotes is data. A substitution in the
+ * middle of a word (`"a$(plot-dispatch.sh s)"`) is not read.
  *
  * A quoted or escaped separator splits nothing; a separator inside `$( )`, a
  * backtick or `<( )` splits, and an unreadable command splits on every
@@ -454,7 +574,7 @@ const APPROVE_MJS = 'plot-approve.mjs';
 const ASK_MJS = 'plot-ask.mjs';
 
 /** The lifecycle actions a gated script call can be. */
-export type GatedAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift';
+export type GatedAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /** The scripts a command may run, and the action each bare call is. */
 const GATED: Record<string, 'dispatch' | 'approve' | 'deliver'> = {
@@ -466,12 +586,55 @@ const GATED: Record<string, 'dispatch' | 'approve' | 'deliver'> = {
 };
 const GATED_NAMES = Object.keys(GATED);
 
-/** A word's path basename, with a glued assignment, grouping, quote or substitution prefix and trailing punctuation dropped. */
+/**
+ * The opening prefix of a word that bash removes before the word names a
+ * program: any run of `"`, `'`, `$"`, `$'` and `(`, and the substitution
+ * openers `$(`, a backtick, `<(` and `>(`, read in sequence. A substitution
+ * opener counts only outside single quotes, so `'$(plot-dispatch.sh` keeps its
+ * `$(` and stays data, and `<(` and `>(` count only outside double quotes as
+ * well. A substitution opener starts a new quoting context.
+ *
+ * @param word - one whitespace-split word, its glued assignment removed.
+ * @returns the word with that prefix removed.
+ */
+const withoutOpeners = (word: string): string => {
+  let rest = word;
+  let single = false;
+  let double = false;
+  for (;;) {
+    const quote = /^\$?(["'])/.exec(rest);
+    if (quote !== null && (quote[0].length === 1 || (!single && !double))) {
+      if (quote[1] === "'" && !double) single = !single;
+      if (quote[1] === '"' && !single) double = !double;
+      rest = rest.slice(quote[0].length);
+      continue;
+    }
+    if (rest.startsWith('(')) {
+      rest = rest.slice(1);
+      continue;
+    }
+    const opener = /^(\$\(|`|[<>]\()/.exec(rest);
+    if (opener !== null && !single && (opener[1] === '$(' || opener[1] === '`' || !double)) {
+      single = false;
+      double = false;
+      rest = rest.slice(opener[0].length);
+      continue;
+    }
+    return rest;
+  }
+};
+
+/**
+ * A word's path basename. It drops a glued assignment (`NAME=`), then the
+ * opening prefix `withoutOpeners` reads (`"$(`, `` "` ``, `$'`, `(` and the
+ * like, in sequence), then trailing `)`, `]`, `;`, `,` and quotes. A word that
+ * is nothing but openers is the empty string.
+ *
+ * @param word - one whitespace-split word.
+ * @returns the last `/`-separated part of the stripped word.
+ */
 export const wordBasename = (word: string): string => {
-  const stripped = word
-    .replace(/^[A-Za-z_][A-Za-z0-9_]*=/, '')
-    .replace(/^`|^\$?["'(]+|^[<>]\(/, '')
-    .replace(/[)\];,"']+$/, '');
+  const stripped = withoutOpeners(word.replace(/^[A-Za-z_][A-Za-z0-9_]*=/, '')).replace(/[)\];,"']+$/, '');
   // `String.split` always returns at least one element, even for `''`, so the
   // last element is never `undefined` — no fallback is reachable here.
   const parts = stripped.split('/');
@@ -479,12 +642,117 @@ export const wordBasename = (word: string): string => {
 };
 
 /**
- * A plain glob word (`*`, `?`, `[...]`) turned into a RegExp matching a
- * basename, for the one caller that needs to test it against several names.
+ * The basename `wordBasename` answers, with a trailing `]` kept where it
+ * closes a bracket class, so `plot-dispatch.s[h]` keeps its class.
  */
-const globToRegExp = (glob: string): RegExp => {
-  const escaped = glob.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  return new RegExp(`^${escaped}$`);
+const classBasename = (word: string): string => {
+  let stripped = withoutOpeners(word.replace(/^[A-Za-z_][A-Za-z0-9_]*=/, ''));
+  while (/[)\];,"']$/.test(stripped)) {
+    const head = stripped.slice(0, -1);
+    if (stripped.endsWith(']') && bracketClassOpen(head)) break;
+    stripped = head;
+  }
+  const parts = stripped.split('/');
+  return parts[parts.length - 1];
+};
+
+/**
+ * The index of the `]` that closes the bracket class opening at `at`, or `-1`.
+ * A `!` or `^` right after the `[` negates, and a `]` right after the `[` or
+ * the negation is a member, as in bash.
+ */
+const classEnd = (glob: string, at: number): number => {
+  let i = at + 1;
+  if (glob[i] === '!' || glob[i] === '^') i += 1;
+  if (glob[i] === ']') i += 1;
+  return glob.indexOf(']', i);
+};
+
+/** Whether a bracket class is still open at the end of `text`. */
+const bracketClassOpen = (text: string): boolean => {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] !== '[') continue;
+    const end = classEnd(text, i);
+    if (end < 0) return true;
+    i = end;
+  }
+  return false;
+};
+
+/** Whether every `[` of a glob closes and no `]` stands outside a class. */
+const bracketsBalanced = (glob: string): boolean => {
+  for (let i = 0; i < glob.length; i += 1) {
+    if (glob[i] === ']') return false;
+    if (glob[i] !== '[') continue;
+    const end = classEnd(glob, i);
+    if (end < 0) return false;
+    i = end;
+  }
+  return true;
+};
+
+/**
+ * A glob word (`*`, `?`, `[...]`, `[!...]`) turned into a RegExp matching a
+ * basename. Outside a class it escapes the RegExp metacharacters and reads `*`
+ * and `?` as wildcards; a class keeps its members, with `!` read as negation
+ * and a leading `]` as a member.
+ *
+ * @param glob - a glob whose brackets `bracketsBalanced` accepts.
+ * @returns the RegExp, or `null` where the pattern does not compile, as for a
+ *   reversed range such as `[z-a]`.
+ */
+const globToRegExp = (glob: string): RegExp | null => {
+  let source = '';
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i];
+    if (c === '[') {
+      const end = classEnd(glob, i);
+      let body = glob.slice(i + 1, end);
+      const negated = body.startsWith('!') || body.startsWith('^');
+      if (negated) body = body.slice(1);
+      source += `[${negated ? '^' : ''}${body.replace(/[\\\]\[]/g, '\\$&')}]`;
+      i = end;
+    } else if (c === '*') source += '.*';
+    else if (c === '?') source += '.';
+    else source += c.replace(/[.+^${}()|\\]/g, '\\$&');
+  }
+  try {
+    return new RegExp(`^${source}$`);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether a basename is a glob word that cannot be read: it ends `.sh` or
+ * `.mjs`, holds `*`, `?`, `[` or `]`, and holds an unmatched `[` or `]`, holds
+ * a substitution opener (`$(`, a backtick, `<(`, `>(`), or does not compile.
+ */
+const unreadableBase = (base: string): boolean =>
+  /\.(sh|mjs)$/.test(base) && /[*?[\]]/.test(base)
+  && (SUBSTITUTION.test(base) || !bracketsBalanced(base) || globToRegExp(base) === null);
+
+/**
+ * The first word of a command that the controller gate cannot read: a glob
+ * word that names a script by pattern and holds an unmatched `[` or `]`, a
+ * substitution opener, or a pattern that does not compile, as in
+ * `grep x "a[$(plot-dispatch.sh s)"`. It reads the words `controllerInvocation`
+ * reads — every segment that is not a read — and the pieces `gluedScript`
+ * splits a word into. Such a word may run a gated script in bash, so the gate
+ * refuses it rather than answer that it runs nothing.
+ *
+ * @param command - the command line, with any single-quoted heredoc body
+ *   already stripped.
+ * @returns the word as written, or `null` where every word reads.
+ */
+export const unreadableWord = (command: string): string | null => {
+  for (const words of nonReadSegments(command)) {
+    const runs = runsText(words);
+    for (const word of words) {
+      if ([word, ...gluedPieces(word, runs)].some((piece) => unreadableBase(wordBasename(piece)))) return word;
+    }
+  }
+  return null;
 };
 
 /**
@@ -532,6 +800,10 @@ const runsText = (words: readonly string[]): boolean => {
   return !TEXT_SHELLS.has(name) || program.slice(1).some((w) => /^-[A-Za-z]*c[A-Za-z]*$/.test(w));
 };
 
+/** The pieces of a word that `gluedScript` reads: after each `;`, `&` or `|`, or, where the program runs its argument text, between characters outside `[A-Za-z0-9_./*?[\]-]`. */
+const gluedPieces = (word: string, runs: boolean): string[] =>
+  runs ? word.split(/[^A-Za-z0-9_./*?[\]-]/) : word.split(/[;&|]/).slice(1);
+
 /**
  * The gated script a word names after a `;`, `&` or `|` inside it, as in
  * `sh -c 'PATH=x:$PATH;plot-deliver.sh y'`, where the quote keeps the
@@ -544,8 +816,7 @@ const runsText = (words: readonly string[]): boolean => {
  * @returns the first gated basename found, or `null`.
  */
 const gluedScript = (word: string, runs: boolean): string | null => {
-  const pieces = runs ? word.split(/[^A-Za-z0-9_./*?[\]-]/) : word.split(/[;&|]/).slice(1);
-  for (const piece of pieces) {
+  for (const piece of gluedPieces(word, runs)) {
     const script = scriptNamed(piece);
     if (script !== null) return script;
   }
@@ -554,13 +825,22 @@ const gluedScript = (word: string, runs: boolean): string | null => {
 
 /**
  * The gated script a word names, by exact basename or by a glob matching
- * exactly one of the three.
+ * exactly one of the gated names. A trailing `]` that closes a class stays
+ * part of the glob (`plot-dispatch.s[h]`). It never throws: a word
+ * `unreadableWord` names answers `null` here, and the gate refuses it there.
+ *
+ * @param word - one word of a segment that is not a read.
+ * @returns the gated basename, or `null`.
  */
 const scriptNamed = (word: string): string | null => {
   const base = wordBasename(word);
   if (base in GATED) return base;
-  if (/\.(sh|mjs)$/.test(base) && /[*?[\]]/.test(base)) {
-    const pattern = globToRegExp(base);
+  if (unreadableBase(base)) return null;
+  for (const glob of new Set([base, classBasename(word)])) {
+    if (!/[*?[\]]/.test(glob) || !/(\.(sh|mjs)|\])$/.test(glob)) continue;
+    if (SUBSTITUTION.test(glob) || !bracketsBalanced(glob)) continue;
+    const pattern = globToRegExp(glob);
+    if (pattern === null) continue;
     const hits = GATED_NAMES.filter((name) => pattern.test(name));
     if (hits.length === 1) return hits[0];
   }
@@ -571,7 +851,8 @@ const scriptNamed = (word: string): string | null => {
 const GIT_RUN_OPTIONS = /^(--ext-diff|--textconv|--output(=.*)?|-O.*|--open-files-in-pager(=.*)?)$/;
 
 /**
- * Whether a segment's program is a read: `isReader`'s set, with none of a
+ * Whether a segment's program is a read: `isReader`'s set, which includes a
+ * print-only `sed`, `awk`, `gawk`, `mawk`, `nl` or `less` (`isPrintRead`), with none of a
  * command or process substitution in any word, an assignment or `env` prefix,
  * or (on `git`) an option that runs or writes a program.
  */
@@ -615,7 +896,9 @@ const HTTP_PROGRAMS: ReadonlySet<string> = new Set(['curl', 'wget', 'http', 'htt
  * The board routes this gate refuses, each requiring a POST, longest
  * first so `/api/release-approve`, `/api/release-finish`, `/api/release-hold-lift`
  * and `/api/release-hold` are tried before
- * the `/api/release` prefix they would otherwise also match.
+ * the `/api/release` prefix they would otherwise also match, and
+ * `/api/pr-hold-lift` is tried before `/api/pr-hold` and
+ * `/api/edit-hold-lift` before `/api/edit-hold`.
  */
 const ROUTE_ACTION: ReadonlyArray<readonly [string, GatedAction]> = [
   ['/api/release-approve', 'release-approve'],
@@ -628,6 +911,13 @@ const ROUTE_ACTION: ReadonlyArray<readonly [string, GatedAction]> = [
   ['/api/needs-design', 'needs-design'],
   ['/api/supersede', 'supersede'],
   ['/api/story-status', 'story-status'],
+  ['/api/pr-hold-lift', 'pr-hold-lift'],
+  ['/api/pr-hold', 'pr-hold'],
+  ['/api/route-decide', 'route-decide'],
+  ['/api/ticket-plan-retry', 'ticket-plan-retry'],
+  ['/api/amend', 'amend'],
+  ['/api/edit-hold-lift', 'edit-hold-lift'],
+  ['/api/edit-hold', 'edit-hold'],
 ];
 
 /** The quote characters a URL or a method may be wrapped in, dropped before either is read. */

@@ -37,6 +37,8 @@ import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable'
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { ReleaseCardTagReadings, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
+import { liveReviewOf } from '@plot-pm/domain/rules/live-review';
+import { prHoldViewOf, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import { ticketMarkOf, ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
 import type { AgentEntry, AgentRow, DraftPlan, IssueRow, ReleaseTickets, Slice, TicketSourceShape } from '../../../contract/schema.js';
 import { ownedFromCard, ownedFromRow, ownedFromTicket, plansOfTicket, rowMineOwnership, ticketMineOwnership, type PlanOwners } from './mine-filter.js';
@@ -99,6 +101,8 @@ export interface DeliveryMapInput {
   releaseTags?: ReleaseTagsReading | undefined;
   /** The person hold of a release from the board payload; absent reads as no reading, which marks no row held. */
   releaseHold?: ReleaseHoldView | undefined;
+  /** The person holds of open PRs from the board payload's `prHolds`; absent reads as no reading, which marks no item held. */
+  prHolds?: readonly PrPersonHold[] | undefined;
   /** Whether the server read the agent registry (`fleet.registry` present); absent reads as not read, so no item says it holds no agent. */
   registryRead?: boolean | undefined;
 }
@@ -181,6 +185,8 @@ export interface DeliveryMapping {
   plans: readonly CountedPlanFacts[];
   /** The person hold of a release, as the payload carried it; `null` where it carried none. */
   releaseHold: ReleaseHoldView | null;
+  /** The person holds of open PRs, as the payload carried them; `[]` where it carried none. */
+  prHolds: readonly PrPersonHold[];
 }
 
 /** The domain index exports a different `PrReading` from `branch-state`; this names the placement rule's. */
@@ -295,7 +301,7 @@ const looseOf = (rows: readonly AgentRow[], manifests: ReadonlySet<string>): Wor
 const joinRowOf = (row: AgentRow): { branch: string; desk?: string } =>
   row.workerDesk === undefined ? { branch: row.branch } : { branch: row.branch, desk: row.workerDesk };
 
-const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined, reader: Reader, held: ReadonlySet<string> = new Set(), registryRead = false): WorkItemReading => {
+const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined, reader: Reader, held: ReadonlySet<string> = new Set(), registryRead = false, prHolds: readonly PrPersonHold[] = [], runs: readonly RoleRun[] = []): WorkItemReading => {
   const first = rows[0]!;
   const open = rows.find(hasOpenPr);
   const item: WorkItemReading = {
@@ -313,9 +319,11 @@ const rowItem = (id: string, rows: readonly AgentRow[], slice: Slice | undefined
   if (rows.every((r) => r.group === null)) return item;
   if (open !== undefined && open.pr !== null) {
     item.stage = 'pr';
-    item.pr = { ci: ciOf(open.pr), review: reviewOf(open.pr) };
+    item.pr = { ci: ciOf(open.pr), review: liveReviewOf(reviewOf(open.pr), runs, open.pr.headSha, open.pr.number) };
     if (open.pr.state === 'conflicts') item.mergeConflict = true;
     if (personCommentHolds(open.pr.personComment, open.pr)) item.personComment = true;
+    if (open.nobody !== undefined) item.nobody = open.nobody.cause;
+    if (prHoldViewOf(prHolds, open.pr.number) !== null) item.held = true;
   } else if (rows.some((r) => r.state === 'wip' || r.state === 'claimed')) {
     item.stage = 'building';
   } else if (!merged) {
@@ -403,7 +411,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
   const items: WorkItemReading[] = Object.entries(rowsByItem).map(([id, rows]) => {
     const first = rows[0]!;
     const slice = rowInSlice(first) ? sliceByKey.get(sliceKeyOf(first.plan, first.wave)) : undefined;
-    return rowItem(id, rows, slice, input.reader, heldBranches, input.registryRead === true);
+    return rowItem(id, rows, slice, input.reader, heldBranches, input.registryRead === true, input.prHolds ?? [], input.roleRuns ?? []);
   });
 
   const withRow = new Set(input.rows.map((r) => r.plan).filter((p) => p !== ''));
@@ -504,6 +512,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     slicePrsOf: input.slicePrsOf ?? (() => undefined),
     plans: input.plans ?? [],
     releaseHold: input.releaseHold ?? null,
+    prHolds: input.prHolds ?? [],
     releases: {
       targets: releaseTargets(input.sprints ?? []),
       tickets: input.releaseTickets == null ? null : input.releaseTickets,

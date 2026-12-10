@@ -5,17 +5,6 @@ on:
     branches: [main, 'sprint/**']
   push:
     branches: [main]
-    # A push whose every path lies in `syncPathSet` starts no run: plan,
-    # index, sprint, release and brief files, and the hold file.
-    # `test/reconcile/ci-push-paths-ignore.test.mjs` holds this list equal to
-    # `syncPathSet` over this repository's `## Plot Config`. The bundles under
-    # `skills/plot/scripts/board/` and `.plot/panels/` are not in it.
-    paths-ignore:
-      - 'docs/plans/**'
-      - 'docs/sprints/**'
-      - 'docs/releases/**'
-      - '.plot/briefs/**'
-      - '.plot/hold'
   # THE RELEASE PR'S CI RUN IS DISPATCHED, BECAUSE NOTHING ELSE STARTS IT.
   #
   # `validate` is a required check on `main`, and on the release PR it had
@@ -128,12 +117,10 @@ jobs:
   # answers `planDataOnly: true`, every changed path in `syncPathSet`.
   # Measured 2026-11-21: 53 of 60 pushes changed only such paths. A failed
   # API call, no green run, a base off the line, a failed ask, or any other
-  # path selects every job, and the step summary names the reason. A push
-  # whose every path matches `on.push.paths-ignore` starts no run, so its head
-  # reads `unknown`. `settledPast` lets the last settled commit cover a head
-  # up to 50 first-parent commits past it when every commit between changes
-  # only Plot paths, and the revert arm and the default-branch refresh read a
-  # run-less bookkeeping head as quiet, so fleetd merges past it. `gates` measures its push ranges from the same base (`push_base`).
+  # path selects every job, and the step summary names the reason. The
+  # workflow is never skipped on a push: a head with no run reads `unknown`,
+  # and fleetd merges nothing past it. `gates` measures its push ranges from
+  # the same base (`push_base`).
   #
   # A PATH NO CHECK REACHES SELECTS EVERY JOB, unless it is a markdown file
   # outside `skills/`. A lockfile, a workflow or an unnamed script then runs
@@ -154,7 +141,19 @@ jobs:
   #                       `packages/fleet` check (the census rows live in
   #                       `packages/fleet/test/census/`), or a changed path
   #                       under `skills/plot/scripts/`
+  #   checks              every change, except a plan-only one
   # The board and the fleet import the domain, so a domain change selects both.
+  #
+  # A PLAN-ONLY PULL REQUEST RUNS `gates` AND THE ESTATE READERS. Where
+  # `ciSelection` answers `planOnly: true` (every changed path under the plan,
+  # sprint, story or panel directories), the map reads that first and sets
+  # every job above and `checks` to `false`, except the two that
+  # `planOnlyReaders` names: `helper-contracts-*` runs its `contracts` list
+  # (`test/reconcile/parser.test.mjs`) and `corpus` runs its `corpus` list
+  # (the eight `ESTATE_CORPUS_READERS`). Both lists are empty, and so every
+  # job above is `false`, for a change limited to `docs/stories/` and
+  # `.plot/panels/`. A push drops `planOnly` and maps as described above.
+  # `gates` keeps the typechecks and the plan shape gates.
   select:
     runs-on: ubuntu-latest
     # 10 minutes. Measured 2026-11-09 on runs 42543760580 and 42542438425: 30 s
@@ -182,6 +181,8 @@ jobs:
       e2e: ${{ steps.map.outputs.e2e }}
       macos: ${{ steps.map.outputs.macos }}
       census: ${{ steps.map.outputs.census }}
+      # `false` only for a pull request whose answer reads `planOnly: true`.
+      checks: ${{ steps.map.outputs.checks }}
       # EMPTY UNLESS THE DECISION STEP SUCCEEDED, so a failed read, fetch or
       # bundle runs every selected job. A value is `reused:<40 hex>`.
       reuse_corpus: ${{ steps.reuse.outcome == 'success' && steps.reuse.outputs.reuse_corpus || '' }}
@@ -292,7 +293,7 @@ jobs:
           set -uo pipefail
           every() {
             echo "Every job runs: $1"
-            for key in corpus contracts board delivery domain fleet e2e macos census; do echo "$key=true"; done >> "$GITHUB_OUTPUT"
+            for key in corpus contracts board delivery domain fleet e2e macos census checks; do echo "$key=true"; done >> "$GITHUB_OUTPUT"
             printf 'corpus_tests=\ncontracts_tests=\n' >> "$GITHUB_OUTPUT"
             echo "Every job runs: $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -310,6 +311,13 @@ jobs:
           [ "$ASKED" = "success" ] || every "the selection step ended '$ASKED'"
           if [ "$EVENT" = "push" ] && ! jq -e '.planDataOnly == true' "$RUNNER_TEMP/selection.json" > /dev/null 2>&1; then
             every "a push that changes more than plan data since $PUSH_BASE"
+          fi
+          # `planOnly` IS FOR A PULL REQUEST ALONE: a push drops the field, so
+          # the full run on `main` keeps today's map.
+          if [ "$EVENT" = "push" ]; then
+            jq 'del(.planOnly)' "$RUNNER_TEMP/selection.json" > "$RUNNER_TEMP/selection.push.json" \
+              && mv "$RUNNER_TEMP/selection.push.json" "$RUNNER_TEMP/selection.json" \
+              || every "the push selection could not be read"
           fi
           # THE JOB MAP LIVES IN scripts/ci-job-map.jq, so the reuse read
           # below maps its diff with the same program.
@@ -2650,7 +2658,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     needs: [select, gates]
-    if: ${{ !cancelled() && needs.gates.result == 'success' }}
+    if: ${{ !cancelled() && needs.gates.result == 'success' && needs.select.outputs.checks != 'false' }}
     # A CEILING, not a target. GitHub's default is 360 minutes, which is not a
     # limit anyone waits for — a wedged step simply never returns, and the run
     # sits in `in_progress` looking like work. Measured 2026-08-19: eleven runs
@@ -3108,6 +3116,7 @@ jobs:
         env:
           GATES: ${{ needs.gates.result }}
           CHECKS: ${{ needs.checks.result }}
+          CHECKS_SELECTED: ${{ needs.select.outputs.checks }}
           HELPER_CONTRACTS_1: ${{ needs.helper-contracts-1.result }}
           HELPER_CONTRACTS_2: ${{ needs.helper-contracts-2.result }}
           HELPER_CONTRACTS_SELECTED: ${{ needs.select.outputs.contracts }}
@@ -3138,7 +3147,7 @@ jobs:
             fi
           }
           require gates "$GATES" true
-          require checks "$CHECKS" true
+          require checks "$CHECKS" "$CHECKS_SELECTED"
           require helper-contracts-1 "$HELPER_CONTRACTS_1" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require helper-contracts-2 "$HELPER_CONTRACTS_2" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require board-integration "$BOARD_INTEGRATION" "$BOARD_INTEGRATION_SELECTED" "${BOARD_INTEGRATION_REUSED:-}"

@@ -1,5 +1,7 @@
 import { type Outcome, type Write, decide, refuse } from './decision.js';
-import { approvalArm } from '../rules/approval-arm.js';
+import { approvalArm, shapeOwed, type ArmShape } from '../rules/approval-arm.js';
+import { shapeRefusal, type ApproveShape } from '../rules/shape-refusal.js';
+import { personCause, personCauseDetail, shapeLetters } from '../rules/person-cause.js';
 import { HOLD_FILE } from '../rules/hold-clear.js';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.js';
 import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.js';
@@ -27,6 +29,16 @@ export type ApproveRefusal =
   | 'reviewer-undeclared'
   | 'review-unrecognised'
   | 'slice-unnamed'
+  | 'shape-gates-unrecognised'
+  | 'shape-juror-ambiguous'
+  | 'shape-juror-unreadable'
+  | 'shape-h'
+  | 'shape-i-slices'
+  | 'shape-slice-letter-on-i'
+  | 'shape-slice-letter-invalid'
+  | 'shape-slice-exception-not-first'
+  | 'shape-o-expert-unnamed'
+  | 'shape-o-examples-absent'
   | 'spike-none'
   | 'spike-not-first'
   | 'spike-approved'
@@ -41,6 +53,8 @@ export type ApproveRefusal =
   | 'pr-head-unheld'
   | 'pr-carries-no-plan'
   | 'checkout-copy-differs';
+
+export type { ApproveShape };
 
 /** What `approve` reads about the plan it would approve. */
 export interface ApproveReadings {
@@ -100,6 +114,12 @@ export interface ApproveReadings {
   confirmSlices?: readonly NamedSlice[];
   /** What the host says about the plan PR. */
   pr: ApprovePrReading;
+  /**
+   * The `Shape gates` level and, where the gates are on, the plan's two shape
+   * letters read from the tree the plan was read from. `{ gates: 'off' }`
+   * where the config reads `off`.
+   */
+  shape: ApproveShape;
 }
 
 /** What the host answered about the branch carrying the plan. */
@@ -247,6 +267,20 @@ export interface ApproveDetail {
  * `input.channel`. A Design plan on `Review: pr` still reads its PR and merges
  * it.
  *
+ * A `draft` or `design` plan whose author letter and juror letter disagree
+ * under `Shape gates: disagree` or `all` takes the `person` arm too, and an
+ * empty `input.who` refuses `review-human` naming both letters. The shape
+ * refusals, the four slice letter refusals last, are asked after
+ * `slice-unnamed` and before the review channel, and none is asked under `Shape gates: off` or for an `approved`
+ * plan.
+ *
+ * Under `Shape gates: all` a plan whose author letter, juror letter or any
+ * slice letter is O takes the `person` arm, also where the letters agree.
+ * After the person is named, it refuses `shape-o-expert-unnamed` where
+ * `## Status` names no domain expert, and `shape-o-examples-absent` where
+ * `## Design` holds no `### Domain examples` section with a `Scenario:` line
+ * or a table row; both before any PR reading and any write.
+ *
  * `Review: in-session` decides its approval with no PR at all — such a plan carries none, so
  * the PR refusals, the PR writes and the `plan-PR #N` channel text are all
  * skipped and `input.channel` is recorded instead.
@@ -259,8 +293,13 @@ export interface ApproveDetail {
  *   against.
  * @returns a decision naming every write, or a refusal naming the rule that
  *   fired: `plan-not-found`, `plan-unparseable`, `state-terminal`,
- *   `state-unreadable`, `state-wrong`, `slice-unnamed`, `review-human`,
- *   `reviewer-undeclared`, `review-unrecognised`, `spike-unmerged`,
+ *   `state-unreadable`, `state-wrong`, `slice-unnamed`,
+ *   `shape-gates-unrecognised`, `shape-juror-ambiguous`,
+ *   `shape-juror-unreadable`, `shape-h`, `shape-i-slices`,
+ *   `shape-slice-letter-on-i`, `shape-slice-letter-invalid`,
+ *   `shape-slice-exception-not-first`, `review-human`, `reviewer-undeclared`,
+ *   `review-unrecognised`, `shape-o-expert-unnamed`,
+ *   `shape-o-examples-absent`, `spike-unmerged`,
  *   `slices-unpushed`, `pr-closed`, `pr-merge-unnamed`, `pr-absent`,
  *   `slice-on-plan-branch`, `pr-ambiguous`, `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan` or
  *   `checkout-copy-differs`.
@@ -331,6 +370,14 @@ export const approve = (
     return no('slice-unnamed', unnamedBranchDetail(slug, unnamed));
   }
 
+  // THE SHAPE IS READ BEFORE ANY PR READING AND ANY WRITE, so a refused shape
+  // never merges a plan PR. An approved plan keeps the shape it was approved
+  // with, so none of this is asked for one.
+  const shapeRefused = readings.phase === 'approved' ? undefined : shapeRefusal(slug, readings.shape, readings.branches);
+  if (shapeRefused !== undefined) return no(shapeRefused.reason, shapeRefused.detail);
+  const shape: ArmShape =
+    readings.phase === 'approved' || readings.shape.gates === 'unrecognised' ? { gates: 'off' } : readings.shape;
+
   // NONE is a pre-Plot-2 plan on an idea branch, which the skill documents as
   // `pr`. An unrecognised value is refused rather than defaulted: treating one
   // as `pr` approves a plan nobody discussed, with a commit indistinguishable
@@ -341,16 +388,11 @@ export const approve = (
   // owed. A Design plan on `Review: pr` is `person` and not `inSession`: its
   // PR still merges, and a person still approves.
   const inSession = readings.review === 'in-session';
-  const person = approvalArm(readings) === 'person';
+  const person = approvalArm(readings, shape) === 'person';
   const demandPerson = (): Outcome<ApproveDetail, ApproveRefusal> | undefined => {
     const named = input.who.trim();
     if (named === '') {
-      return no(
-        'review-human',
-        inSession
-          ? `plan '${slug}' declares 'Review: in-session' — name the reviewer with --who.`
-          : `plan '${slug}' is in the Design phase — a person approves it. Name the reviewer with --who.`,
-      );
+      return no('review-human', personCauseDetail(slug, personCause(readings, shape), shape));
     }
     if (!input.people.includes(named)) {
       return no(
@@ -377,6 +419,12 @@ export const approve = (
         `plan '${slug}' records an unrecognised 'Review:' answer ('${readings.review}'). Refusing rather than treating it as 'pr'.`,
       );
   }
+
+  // AN O PLAN NAMES ITS DOMAIN EXPERT AND ITS EXAMPLES. Asked after the
+  // person is named and before any PR reading, so a refused O plan never
+  // merges a plan PR.
+  const owedO = shapeO(slug, shape);
+  if (owedO !== undefined) return no(owedO.reason, owedO.detail);
 
   // A Design plan with a spike leaves Design only after the spike merged and
   // the rewritten slices reached the default branch. Asked before
@@ -529,6 +577,37 @@ export const approve = (
     alreadyRecorded: phaseWritten && recordWritten,
     carried,
   });
+};
+
+/**
+ * The refusal an O plan owes under `Shape gates: all` ({@link shapeOwed}):
+ * `shape-o-expert-unnamed` where the plan names no domain expert, then
+ * `shape-o-examples-absent` where it holds no domain examples. A reading with
+ * no domain record names neither.
+ *
+ * @param slug - the plan's slug.
+ * @param shape - the shape reading the arm was decided on.
+ * @returns the refusal and its detail; `undefined` where none is owed.
+ */
+const shapeO = (
+  slug: string,
+  shape: ArmShape,
+): { reason: 'shape-o-expert-unnamed' | 'shape-o-examples-absent'; detail: string } | undefined => {
+  if (shape.gates === 'off' || !shapeOwed(shape)) return undefined;
+  const domain = shape.reading.domain;
+  if (domain === undefined || domain.expert === '') {
+    return {
+      reason: 'shape-o-expert-unnamed',
+      detail: `plan '${slug}' reads ${shapeLetters(shape)} — an O plan names its domain expert. Add \`- **Domain expert:** <name>\` to \`## Status\`.`,
+    };
+  }
+  if (!domain.examples) {
+    return {
+      reason: 'shape-o-examples-absent',
+      detail: `plan '${slug}' reads ${shapeLetters(shape)} — an O plan carries domain examples. Add a \`### Domain examples\` section to \`## Design\` with a scenario or an example table.`,
+    };
+  }
+  return undefined;
 };
 
 /**

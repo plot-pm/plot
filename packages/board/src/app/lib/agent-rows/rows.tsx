@@ -1,5 +1,6 @@
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
+import type { PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
@@ -377,6 +378,8 @@ export interface AgentListProps {
   lastRelease?: { tag: string; date: string } | null;
   /** The board payload's `releaseHold`; absent where the board carried none, which shows no hold. */
   releaseHold?: ReleaseHoldView | undefined;
+  /** The board payload's `prHolds`; absent where the board carried none, which shows every open PR's Hold. */
+  prHolds?: readonly PrPersonHold[] | undefined;
 }
 
 /**
@@ -1027,6 +1030,30 @@ export function PlanRow({
  * *does opening this reveal anything*, and neither renders a control over a
  * single row the reader can already see.
  */
+/**
+ * The note a slice row shows beside its name: a held or foreign slice's reading, the sole branch's note without its
+ * PR fact, a grouped slice's count word, or the verdict's sentence. `''` where none applies.
+ *
+ * @param input - the slice, and the `soleRow`, `groupedCount` and `groupedWord` its `SliceRow` receives.
+ * @returns the note text as the row renders it.
+ */
+export const sliceNoteOf = ({ group, soleRow, groupedCount, groupedWord }: {
+  group: SliceGroup;
+  soleRow?: AgentRow;
+  groupedCount?: number;
+  groupedWord?: string;
+}): string => {
+  const reading = sliceRowReading(group.verdict, group.rows);
+  // A SLICE OF ONE INHERITS ITS BRANCH'S NOTE, since there is no branch row left to carry it.
+  const soleNote = soleRow ? noteWithoutPr(soleRow.note, soleRow.pr) : '';
+  return reading.held || reading.foreignReason !== undefined ? reading.note
+    : soleRow ? soleNote
+    : (groupedCount !== undefined
+      ? groupedNote(groupedWord, sliceDissent(group.rows))
+      : '')
+      || reading.note;
+};
+
 export function SliceRow({
   group,
   plan,
@@ -1056,7 +1083,10 @@ export function SliceRow({
   by,
   pills,
   details,
+  note,
 }: {
+  /** The note this row keeps where `planHeadLines` decided it; `null` moved it to the plan head. Absent: the row's own note. */
+  note?: string | null;
   /** The BY cell: who acts on the item. */
   by?: ReactNode;
   /** The Work items status pills; where set they stand instead of the status word. */
@@ -1153,11 +1183,6 @@ export function SliceRow({
   // its clock is the clock of the work in it. `null` where none of them has one,
   // and then `tupleFromSlice` falls back to the plan's approval clock, labelled.
   const ages = group.rows.map((r) => r.ageMinutes).filter((a): a is number => a !== null);
-  // A SLICE OF ONE INHERITS ITS BRANCH'S NOTE, since there is no branch row left
-  // to carry it: `conflicting: …`, `last commit 6h ago`, `PR #303, checks
-  // failing`. The verdict sentences are about starting, and this branch is
-  // started.
-  const soleNote = soleRow ? noteWithoutPr(soleRow.note, soleRow.pr) : '';
   // The one branch whose brief this row reports: the sole row where the caller
   // passed one, otherwise the slice's only row. See the brief line below.
   const briefRow = soleRow ?? (group.rows.length === 1 ? group.rows[0] : undefined);
@@ -1223,12 +1248,7 @@ export function SliceRow({
     // `work landed` over five live `blocked` slices that had never been touched.
     // A grouped slice with an unrecognised word is exactly the slice the verdict
     // describes, so it derives the same value a single-branch slice does.
-    reading.held || reading.foreignReason !== undefined ? reading.note
-      : soleRow ? soleNote
-      : (groupedCount !== undefined
-        ? groupedNote(groupedWord, sliceDissent(group.rows))
-        : '')
-        || reading.note;
+    note === undefined ? sliceNoteOf({ group, soleRow, groupedCount, groupedWord }) : (note ?? '');
   // An open PR on one of the slice's branches that the plan names no PR for,
   // read from the plan card's facts; `''` off-board or where none was read.
   const unrecorded = unrecordedPrWords((card ?? menuCard)?.facts, group.rows.map((r) => r.branch));

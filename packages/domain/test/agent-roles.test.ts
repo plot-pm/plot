@@ -21,6 +21,50 @@ const live = (over: Partial<RoleReadings> = {}): RoleReadings => ({
   ...over,
 });
 
+const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
+
+const lockRead = (over: { pr?: number; head?: string; startedAt?: number; pidAlive?: boolean } = {}) => ({
+  entry: { pr: over.pr ?? 7, head: over.head ?? SHA, pid: 9, startedAt: over.startedAt ?? NOW - 5000, mode: 'review' as const },
+  pidAlive: over.pidAlive ?? true,
+});
+
+const reviewers = (reviews: RoleReadings['reviews']) =>
+  roleRuns(live({ reviews, fixers: null, design: null, verify: null }));
+
+describe('roleRuns over review locks', () => {
+  it('reads a live lock with no in-flight entry as one reviewer run with its PR, head and start', () => {
+    expect(reviewers([lockRead()])).toEqual([
+      { id: 'agent:reviewer:7:abcdef1', role: 'reviewer', pr: 7, head: SHA, startedAt: NOW - 5000 },
+    ]);
+  });
+
+  it('merges a lock and an in-flight entry on the same PR and head into one run with the earlier start', () => {
+    const inFlight = { entry: { pr: 7, head: SHA, pid: 5, startedAt: NOW - 1000, mode: 'review' as const }, pidAlive: true };
+    expect(reviewers([inFlight, lockRead({ startedAt: NOW - 4000 })])).toEqual([
+      { id: 'agent:reviewer:7:abcdef1', role: 'reviewer', pr: 7, head: SHA, startedAt: NOW - 4000 },
+    ]);
+  });
+
+  it('merges heads of different length that share a prefix into one run with the longer head', () => {
+    const inFlight = { entry: { pr: 7, head: SHA.slice(0, 7), pid: 5, startedAt: NOW - 1000, mode: 'review' as const }, pidAlive: true };
+    const runs = reviewers([inFlight, lockRead({ startedAt: NOW - 2000 })]);
+    expect(runs.map((r) => [r.id, r.head, r.startedAt])).toEqual([['agent:reviewer:7:abcdef1', SHA, NOW - 2000]]);
+  });
+
+  it('keeps a lock for one PR and an in-flight entry for another as two runs', () => {
+    const inFlight = { entry: { pr: 8, head: SHA, pid: 5, startedAt: NOW - 1000, mode: 'review' as const }, pidAlive: true };
+    expect(reviewers([inFlight, lockRead({ pr: 7 })]).map((r) => r.pr)).toEqual([8, 7]);
+  });
+
+  it('reads a lock whose pid does not answer as no run', () => {
+    expect(reviewers([lockRead({ startedAt: NOW - REVIEW_START_GRACE_MS - 1, pidAlive: false })])).toEqual([]);
+  });
+
+  it('reads a lock older than the bound and the grace as no run although its pid answers', () => {
+    expect(reviewers([lockRead({ startedAt: NOW - BOUND - REVIEW_START_GRACE_MS })])).toEqual([]);
+  });
+});
+
 describe('roleRuns', () => {
   it('gives a design or verify run the branch its reading names, running or stopped, and none otherwise', () => {
     const stopped = [{ plan: 'plan-s', reason: 'r', restart: 'x', log: '/l' }];
@@ -38,6 +82,12 @@ describe('roleRuns', () => {
     expect(runs.map((r) => [r.role, r.pr ?? r.plan])).toEqual([
       ['reviewer', 7], ['fixer', 8], ['design', 'plan-d'], ['verify', 'plan-v'],
     ]);
+  });
+
+  it('takes the reviewer head from the entry and gives no other role a head', () => {
+    const runs = roleRuns(live());
+    expect(runs.find((r) => r.role === 'reviewer')!.head).toBe('abcdef123');
+    for (const run of runs.filter((r) => r.role !== 'reviewer')) expect(run).not.toHaveProperty('head');
   });
 
   it('takes the reviewer start from the entry and the fixer start from the mark', () => {

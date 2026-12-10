@@ -33,7 +33,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { commitAndPush, cutBooking, localDate, Refused, type LadderContext, type Printer } from './ladder.js';
+import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, localDate, Refused, type LadderContext, type Printer } from './ladder.js';
 import { findPlanForBranch } from './plan-lookup.js';
 import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
 
@@ -106,8 +106,9 @@ const resolveMain = async (ctx: BriefBookContext): Promise<string> => {
 /** The plan file in `tmpwt` whose slices name `branch`, as `planDir` spells it, or a refusal. */
 const findPlan = async (store: PlanStore, planDir: string, branch: string, where: string): Promise<string> => {
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
-  return found.file;
+  if (found.kind === 'unread') throw new Refused(`${found.reason}${where} — cannot tell which plan names branch '${branch}'`);
+  if (found.kind === 'none') throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
+  return found.plan.file;
 };
 
 /**
@@ -181,8 +182,9 @@ export const bookBrief = async (ctx: BriefBookContext, args: BriefBookArgs, writ
 
   // A named target is cut and pushed as given: the `State branch` route
   // belongs to the default branch only.
+  const kept = args.target === undefined ? null : await clearStaleBooking(ctx, tmpwt, bookbr);
   const added = args.target === undefined ? await cutBooking(ctx, tmpwt, bookbr, main, 'add') : await ctx.trees.addBranch(tmpwt, bookbr, `origin/${main}`);
-  if (!added.ok) throw new Refused(`could not prepare a booking worktree at ${tmpwt}`);
+  if (!added.ok) throw new Refused(kept === null ? `could not prepare a booking worktree at ${tmpwt}` : keptBookingRefusal(kept, bookbr));
   try {
     const store = ctx.planStoreAt(tmpwt);
     const planDir = ctx.source?.planDir ?? (await configured(store, 'Plan directory', 'docs/plans/'));

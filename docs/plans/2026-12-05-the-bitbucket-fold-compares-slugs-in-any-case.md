@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #2551
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-05, jwloka, plan-PR #3907 merged
 - **Started:** 2026-12-05, Jan Wloka, `bug/the-bitbucket-fold-compares-slugs-in-any-case`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

@@ -34,6 +34,11 @@ import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
 import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch-plans';
+import { panelDir } from '@plot-pm/domain/rules/panel';
+import { shapeGatesOf, type ShapeGates } from '@plot-pm/domain/rules/shape-gates';
+import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
+import type { ApproveShape } from '@plot-pm/domain/rules/shape-refusal';
+import type { PanelFile } from '@plot-pm/domain/rules/shape-tally';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
 import { sprintRecordOf, UNADMITTED_STATE as DOMAIN_UNADMITTED_STATE } from '@plot-pm/domain/rules/sprint-record';
 import { storyRecordOf, unquoteScalar as domainUnquoteScalar } from '@plot-pm/domain/rules/story-record';
@@ -120,6 +125,7 @@ import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseComplete
 import { extractTopics, type StoryDocument } from './topics.js';
 import { defaultBranchIn, stateHomeFor } from './state-home.js';
 import { releaseHoldViewFor } from './release-hold-view.js';
+import { prHoldsViewFor } from './pr-hold-view.js';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
@@ -1176,7 +1182,78 @@ const collectPlanSources = async (
 interface BranchPlan {
   path: string;
   content: string;
+  /** The git author of the commit on the branch that added the plan; `''` where none was read. */
+  author: string;
+  /**
+   * The files directly in the plan's panel directory at the branch tip the plan
+   * was read from; `null` where the listing or a file could not be read.
+   */
+  panel: readonly PanelFile[] | null;
 }
+
+/**
+ * The files directly in a plan's panel directory, `.plot/panels/<plan basename>/`,
+ * at one revision.
+ *
+ * @param refs - the refs port.
+ * @param ref - the revision the plan was read from.
+ * @param planPath - the plan's path relative to the repository root.
+ * @returns each regular file's name and text; `[]` for a missing or empty
+ *   directory; `null` where the listing or a file could not be read.
+ */
+export const panelFilesAt = async (refs: Refs, ref: string, planPath: string): Promise<PanelFile[] | null> => {
+  const dir = panelDir(path.posix.basename(planPath, '.md'));
+  const listed = await refs.listBlobs(ref, dir);
+  if (!listed.ok) return null;
+  const files: PanelFile[] = [];
+  for (const blob of listed.value) {
+    if (blob.mode === '120000' || path.posix.dirname(blob.path) !== dir) continue;
+    const shown = await refs.showFile(ref, blob.path);
+    if (!shown.ok) return null;
+    files.push({ name: path.posix.basename(blob.path), text: shown.value });
+  }
+  return files;
+};
+
+/**
+ * The files directly in a plan's panel directory in the working tree.
+ *
+ * @param repoRoot - the checkout's root.
+ * @param planPath - the plan's path relative to the repository root.
+ * @returns each regular file's name and text; `[]` for a missing directory;
+ *   `null` where the directory or a file could not be read.
+ */
+const panelFilesOnDisk = (repoRoot: string, planPath: string): PanelFile[] | null => {
+  try {
+    const dir = path.join(repoRoot, panelDir(path.basename(planPath, '.md')));
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => ({ name: entry.name, text: fs.readFileSync(path.join(dir, entry.name), 'utf8') }));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The shape reading a plan card takes for one Draft or Design plan.
+ *
+ * @param gates - the `Shape gates` level.
+ * @param planText - the plan's text.
+ * @param panel - the plan's panel files from the same tree; `null` for a failed read.
+ * @returns `unrecognised` with the word; `off` under `off`; the level and the
+ *   reading from `shapeReadingAt` under `on`, `disagree` and `all`; `undefined`
+ *   for a failed read, so the card shows no shape reason and the approval
+ *   refuses for its own reason.
+ */
+export const cardShapeOf = (
+  gates: ShapeGates, planText: string, panel: readonly PanelFile[] | null,
+): ApproveShape | undefined => {
+  if (gates.gates === 'unrecognised') return { gates: 'unrecognised', word: gates.word };
+  if (gates.gates === 'off') return { gates: 'off' };
+  if (panel === null) return undefined;
+  return { gates: gates.gates, reading: shapeReadingAt(planText, panel) };
+};
 
 /**
  * Remote-tracking refs under the configured branch prefixes, minus the default
@@ -1297,7 +1374,7 @@ const planPathsInTree = async (
  * Returns the plan CONTENT rather than a file: staging is the caller's problem,
  * and keeping it out of here is what lets the result be cached across requests.
  */
-const readBranchPlans = async (
+export const readBranchPlans = async (
   refs: Refs,
   planDir: string,
   branches: { branch: string; sha: string }[],
@@ -1332,6 +1409,8 @@ const readBranchPlans = async (
     trees.push({ branch, merged: containment, blobs: listing.ok ? listing.value : [] });
   }
   const plans: BranchPlan[] = [];
+  const authorsOf = new Map<string, ReadonlyMap<string, string>>();
+  const tipOf = new Map(branches.map(({ branch, sha }) => [branch, sha]));
   for (const { branch, path: relPath } of branchPlanSet(trees, onDefault)) {
     const blob = await refs.showFile(`origin/${branch}`, relPath);
     // An unreadable or empty blob is skipped rather than parsed, so a branch
@@ -1340,7 +1419,16 @@ const readBranchPlans = async (
     // by it: a plan file with no bytes parses to no phase, and a card with no
     // phase belongs in no column.
     if (!blob.ok || !blob.value) continue;
-    plans.push({ path: relPath, content: blob.value });
+    // One author read per branch that contributes a plan: the commits on the
+    // branch that `origin/<default>` lacks. A failed read gives no author.
+    if (!authorsOf.has(branch)) {
+      const read = await refs.branchPlanAuthors(`origin/${defaultBranch}`, `origin/${branch}`, planDir);
+      authorsOf.set(branch, read.ok ? read.value : new Map());
+    }
+    // The panel directory at the branch tip the listing named, so the juror
+    // letter comes from the branch the plan was read from.
+    const panel = await panelFilesAt(refs, tipOf.get(branch) || `origin/${branch}`, relPath);
+    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? '', panel });
   }
   return plans;
 };
@@ -2434,6 +2522,12 @@ interface EstateReads {
   openQuestions: Map<string, OpenQuestions | null>;
   /** Each Superseded plan's `Superseded:` record, verbatim, by repository-relative path. */
   superseded: Map<string, string>;
+  /**
+   * Each Draft or Design plan's shape reading, read from the tree the plan was
+   * read from, by repository-relative path. A plan with no entry has no
+   * reading: a failed read, or an estate reader that takes none.
+   */
+  shapes: Map<string, ApproveShape>;
   planAuthors: ReadonlyMap<string, string>;
   /** The sprint files the default branch carries, before the working tree adds to them. */
   refSprints: SprintCard[];
@@ -2533,6 +2627,11 @@ const readOwnEstate = async (
   // therefore not merely incomplete — it makes Draft unreachable, which is why
   // the Discovery column could never fill.
   const staged: string[] = [];
+  // Each staged branch plan's author, read from the commit on its branch that
+  // added it; `planAuthors` below takes it where the default branch has none.
+  const branchAuthors = new Map<string, string>();
+  // Each staged branch plan's panel files, read at its branch tip.
+  const branchPanels = new Map<string, readonly PanelFile[] | null>();
   try {
     if (prefixes.length > 0) {
       const branchPlans = await collectBranchPlans(
@@ -2563,6 +2662,8 @@ const readOwnEstate = async (
           fs.writeFileSync(file, plan.content, 'utf8');
           canonicalPath.set(file, plan.path);
           staged.push(file);
+          if (plan.author !== '') branchAuthors.set(plan.path, plan.author);
+          branchPanels.set(plan.path, plan.panel);
         }
       }
     }
@@ -2575,6 +2676,10 @@ const readOwnEstate = async (
   // A Draft or Design plan's open questions, read while the staged copies exist; keyed by the plan's canonical path.
   const openQuestionsByPlan = new Map<string, OpenQuestions | null>();
   const supersededByPlan = new Map<string, string>();
+  const shapesByPlan = new Map<string, ApproveShape>();
+  const shapeGates = shapeGatesOf(await readConfigAsync(opts, 'Shape gates', ''));
+  // The plans read from the default branch's tree rather than the working tree.
+  const refReadPaths = new Set(planSources.filter((src) => src.content !== undefined).map((src) => src.path));
   let metas: PlanMeta[];
   try {
     metas = await readPlanMeta(opts, [...files, ...staged]);
@@ -2595,6 +2700,17 @@ const readOwnEstate = async (
       }
       if (meta.phase !== 'delivered') {
         openQuestionsByPlan.set(rel, planOpenQuestions(text));
+        // The panel directory is read where the plan was read: its branch tip,
+        // the default branch's tree, or the working tree.
+        const panel = shapeGates.gates === 'off' || shapeGates.gates === 'unrecognised'
+          ? []
+          : branchPanels.has(rel)
+            ? branchPanels.get(rel) ?? null
+            : refReadPaths.has(rel)
+              ? await panelFilesAt(refs, `origin/${defaultBranch}`, rel)
+              : panelFilesOnDisk(repoRoot, rel);
+        const shape = cardShapeOf(shapeGates, text, panel);
+        if (shape !== undefined) shapesByPlan.set(rel, shape);
         continue;
       }
       // The Delivered record sits at the state ref where one holds the records.
@@ -2644,12 +2760,19 @@ const readOwnEstate = async (
   //
   // The author is the git author of the commit that FIRST added the plan
   // file, read off `origin/${defaultBranch}` — the same ref `collectPlanSources`
-  // already walks. A plan not yet on that ref (freshly created, still local)
-  // is simply absent from the map, and gets no `card.author` below, the same
-  // way `card.assignee` is left off a field the parser could not read.
+  // already walks. A plan that exists only on a prefixed branch takes the
+  // author `collectBranchPlans` read from the commit on that branch that added
+  // it, and only where the default branch's map has no entry for the path. A
+  // plan with neither (freshly created, still local) is absent from the map,
+  // and gets no `card.author` below, the same way `card.assignee` is left off
+  // a field the parser could not read.
   const planAuthors = await (async () => {
     const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
-    return read.ok ? read.value : new Map<string, string>();
+    const authors = new Map<string, string>(read.ok ? read.value : []);
+    for (const [planPath, author] of branchAuthors) {
+      if (!authors.has(planPath)) authors.set(planPath, author);
+    }
+    return authors;
   })();
   const ref = `origin/${defaultBranch}`;
   const sprintFiles = await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'));
@@ -2669,6 +2792,7 @@ const readOwnEstate = async (
     delivered: deliveredReadings,
     openQuestions: openQuestionsByPlan,
     superseded: supersededByPlan,
+    shapes: shapesByPlan,
     planAuthors,
     refSprints,
     refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, false), archived: refStoriesIn(storyFiles, true) },
@@ -2840,9 +2964,14 @@ const readServedEstate = async (
   const localMetas = (await readPlanMeta(opts, local.map(([, entry]) => entry.absPath)))
     .map((meta) => ({ ...meta, file: path.relative(repoRoot, meta.file) }));
   const planSourcePaths = new Set([...refPaths, ...local.map(([relPath]) => relPath)]);
-  const branchMetas = served.branchPlans
-    .filter(({ path: planPath }) => !planSourcePaths.has(planPath))
-    .map(({ path: planPath, record }) => planMetaOf(record, planPath));
+  const branchOnly = served.branchPlans.filter(({ path: planPath }) => !planSourcePaths.has(planPath));
+  const branchMetas = branchOnly.map(({ path: planPath, record }) => planMetaOf(record, planPath));
+  // A branch-only plan takes the author of the commit on its branch that
+  // added it, where the default branch's authors have no entry for the path.
+  const planAuthors = new Map(Object.entries(served.authors));
+  for (const { path: planPath, author } of branchOnly) {
+    if (author && !planAuthors.has(planPath)) planAuthors.set(planPath, author);
+  }
   const metas = [...served.plans.map((plan) => planMetaOf(plan)), ...localMetas, ...branchMetas];
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
@@ -2885,7 +3014,9 @@ const readServedEstate = async (
     delivered,
     openQuestions,
     superseded,
-    planAuthors: new Map(Object.entries(served.authors)),
+    // The served inputs carry no panel files, so this reader takes no shape reading.
+    shapes: new Map(),
+    planAuthors,
     refSprints: served.sprints.map(({ sprint }) => ({
       ...sprint,
       timebox: 'none',
@@ -2927,6 +3058,7 @@ const withPlanningClone = async (
         delivered: new Map(),
         openQuestions: new Map(),
         superseded: new Map(),
+        shapes: new Map(),
         refSprints: [],
         refStories: null,
         planningRepo: new Map(),
@@ -3098,6 +3230,10 @@ async function buildBoardOver(
   // The person hold of a release: the hold file and the PR index, both local
   // files, plus the backend word and the default branch's name. No host call.
   const releaseHold = await releaseHoldViewFor(opts, checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600')));
+
+  // The person holds of the open PRs: one file per PR, read per build, and
+  // the PR index's OPEN rows name which. No host call; no copy kept.
+  const prHolds = await prHoldsViewFor(opts);
 
   // The board's own spawn contract against the gate's. `bundleHash` rides in
   // on `opts.startBundle`, captured once at process start; everything
@@ -3342,6 +3478,10 @@ async function buildBoardOver(
       ),
       spendRead: spendLines !== null,
       directory,
+      shapeGate: (() => {
+        const shape = reads.shapes.get(relPath);
+        return shape === undefined ? null : { shape, review: meta.review, branches: meta.branches };
+      })(),
       ...(reads.planningRepo.has(relPath) ? { planningRepo: reads.planningRepo.get(relPath) } : {}),
     });
     cards.push(card);
@@ -3482,6 +3622,7 @@ async function buildBoardOver(
     topics: extractTopics(stories.map((s) => storyTopicInput(s))),
     defaultBranch: defaultBranchReading,
     ...(releaseHold === undefined ? {} : { releaseHold }),
+    prHolds,
     checkoutClean,
     spawnContract,
     // Unset until `discoveryLanes` fills them in: the Discovery lane cache
@@ -3577,9 +3718,9 @@ export interface PlanEstate {
  * plus the working tree. `fieldsBySlug` also reads every plan that exists only
  * on a branch under a configured `Branch prefixes` entry — the population
  * `buildBoard`'s cards read through `collectBranchPlans`, and served from the
- * same tip-SHA cache. A branch-only plan has no author, because
- * `refs.planAuthors` walks the default branch only; the card reads it the same
- * way.
+ * same tip-SHA cache. A branch-only plan's author is the author of the
+ * commit on its branch that added it, which `collectBranchPlans` reads through
+ * `refs.branchPlanAuthors`; the card reads it the same way.
  *
  * All answers come from one `plot-plan-meta.sh` parse, so the fleet's sprint
  * counts, its Draft plan list and its rows' owner fields cannot read two
@@ -3608,8 +3749,9 @@ async function readPlanEstate(
   // EACH PLAN'S AUTHOR, read the same way the Discovery card's `author` field
   // is: one batched `git log` walk over the default branch, keyed by the
   // repository-relative path `planAuthors` returns — the same key `relPath`
-  // below produces. A plan not yet on that ref is absent from the map, and
-  // gets no author, same as the card.
+  // below produces. A plan that exists only on a branch takes the author
+  // `collectBranchPlans` read from that branch's range, as the card does; a
+  // plan on neither is absent from both and gets no author.
   const planAuthors = await (async () => {
     const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
     return read.ok ? read.value : new Map<string, string>();
@@ -3644,7 +3786,7 @@ async function readPlanEstate(
     // plan on `idea/<slug>` owns its rows' "no PR" case (#2389), and neither
     // source above carries it. The same exclusion `buildBoard` applies: a plan
     // the working tree already supplies is not staged twice.
-    const branchOnly = new Set<string>();
+    const branchOnly = new Map<string, string>();
     const prefixes = (await readConfigAsync(opts, 'Branch prefixes', ''))
       .split(',')
       .map((p) => p.trim())
@@ -3663,7 +3805,7 @@ async function readPlanEstate(
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, plan.content, 'utf8');
       canonicalPath.set(file, plan.path);
-      branchOnly.add(plan.path);
+      branchOnly.set(plan.path, plan.author);
       files.push(file);
     }
     for (const meta of await readPlanMeta(opts, files)) {
@@ -3676,7 +3818,7 @@ async function readPlanEstate(
         if (!fieldsBySlug.has(slug)) {
           fieldsBySlug.set(slug, {
             assignee: meta.assignee,
-            author: '',
+            author: branchOnly.get(relPath) ?? '',
             approver: approverOf(meta.approved_raw),
           });
         }

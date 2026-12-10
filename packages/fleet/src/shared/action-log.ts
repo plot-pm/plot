@@ -3,6 +3,7 @@ import type { Caller, Host, PlanStore, Refs, RunLog, RunLogLine, Scripts, StateH
 import { agentLogPath } from './agent-log.js';
 import type { ConfigReadOptions } from './config-reader.js';
 import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
+import type { Notifier } from '@plot-pm/domain/ports/notifier';
 
 /** Where the fleet acts: the repository, its scripts, and optionally the ports that read/run them. */
 export interface ActOptions extends ConfigReadOptions {
@@ -20,7 +21,27 @@ export interface ActOptions extends ConfigReadOptions {
   stateHome?: StateHomeAnswer;
   /** The daemon's planning-clone reader, which the brief gate asks where briefs live. Absent reads this repository. */
   planningClone?: Pick<PlanningCloneReader, 'read'>;
+  /** Names the plan that names a branch, `''` where none does or the plans are unread. Absent names none. */
+  planOf?: (branch: string) => Promise<string>;
+  /** Answers the `Notifier` the fixer pass sends a `nobody` notification through. Absent sends none and records `unaskable`. */
+  notifier?: () => Promise<Notifier>;
 }
+
+/**
+ * The plan a run-log line names for a branch.
+ *
+ * @param opts - where the fleet acts.
+ * @param branch - the line's branch.
+ * @returns the plan's file name without `.md`; `''` where no plan names the branch, the lookup is absent, or it failed.
+ */
+export const planNameOf = async (opts: Pick<ActOptions, 'planOf'>, branch: string): Promise<string> => {
+  if (opts.planOf === undefined || branch === '') return '';
+  try {
+    return await opts.planOf(branch);
+  } catch {
+    return '';
+  }
+};
 
 /**
  * The state home these options name, where the repair record and the

@@ -1120,6 +1120,7 @@ describe('prState reads mergeability through the real script', () => {
         {
           caller: 'person',
           conversation: { prAuthor: 'author', rows: [] },
+          prHold: { kind: 'absent' },
           pr: await readPr(headRefName, statusCheckRollup),
           defaultBranch: {
             v: 1, branch: 'main', headSha: RED, head: 'red', headSince: '2026-11-03T00:00:00Z',

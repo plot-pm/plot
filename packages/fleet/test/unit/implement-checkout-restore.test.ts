@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeImplementHolder } from '@plot-pm/domain';
+import { decodeImplementHolder, encodeImplementHolder, type ImplementHolder } from '@plot-pm/domain';
+import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { boardRunsSettled } from '../../src/shared/board-run.js';
-import { IMPLEMENT_COMMAND_KEY, implementLockPath, startImplement } from '../../src/shared/implement-run.js';
+import { IMPLEMENT_COMMAND_KEY, implementLockPath, liveCheckoutRuns, startImplement } from '../../src/shared/implement-run.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // Reproduction + regression test for the 2026-10-20 incident
@@ -135,5 +136,106 @@ describe('startImplement restores the checkout', () => {
     await boardRunsSettled();
 
     assertRestored('killed mid-flight (bound-equivalent) path');
+  });
+});
+
+/** Writes a lock for `slug` that this test process holds, as a sibling run's lock reads. */
+const holdSiblingLock = (slug: string, over: Partial<ImplementHolder> = {}): string => {
+  const lock = implementLockPath(repo, slug);
+  const startedAt = processProbeSystem().startedAt(process.pid) ?? Date.now();
+  fs.writeFileSync(
+    lock,
+    encodeImplementHolder({ pid: process.pid, startedAt, pgid: null, at: Date.now(), agent: null, run: 'implement', tree: repo, ...over }),
+  );
+  return lock;
+};
+
+/** The lock a detached run leaves: its agent, here this test process, is the holder. */
+const detachedHolder = (): Partial<ImplementHolder> => {
+  const startedAt = processProbeSystem().startedAt(process.pid) ?? Date.now();
+  return { agent: { pid: process.pid, startedAt } };
+};
+
+const branchOf = (): string => git(repo, 'branch', '--show-current').trim();
+
+/** Runs `fragment` for `slug` and resolves with its log once the run has ended. */
+const runToEnd = async (slug: string, fragment: string, whileStarted: () => void = () => undefined): Promise<string> => {
+  const exitCodes: number[] = [];
+  const started = startImplement(opts(), slug, fragment, (code) => exitCodes.push(code), configured(fragment));
+  if (!('log' in started)) throw new Error(`run did not start: ${started.failure.detail}`);
+  whileStarted();
+  await vi.waitFor(() => expect(exitCodes).toHaveLength(1), { timeout: 10_000 });
+  await boardRunsSettled();
+  return fs.readFileSync(started.log, 'utf8');
+};
+
+describe('startImplement restores only its own move', () => {
+  it('counts a live lock of another plan and leaves out its own', () => {
+    holdSiblingLock('plan-b');
+    expect(liveCheckoutRuns(repo, 'plan-a')).toBe(1);
+    expect(liveCheckoutRuns(repo, 'plan-b')).toBe(0);
+  });
+
+  it('leaves out a brief run and a detached run, which never settle the checkout', () => {
+    holdSiblingLock('plan-b', { run: 'brief' });
+    holdSiblingLock('plan-c', detachedHolder());
+    expect(liveCheckoutRuns(repo, 'plan-a')).toBe(0);
+  });
+
+  it('restores its starting branch while only a brief run and a detached run hold the checkout', async () => {
+    holdSiblingLock('plan-b', { run: 'brief' });
+    holdSiblingLock('plan-c', detachedHolder());
+    const log = await runToEnd('plan-a', 'git checkout -qb bug/a ; :');
+    expect(branchOf()).toBe('main');
+    expect(log).toContain('checkout: found bug/a, restored main');
+  });
+
+  it('leaves the restore to the sibling run that ends last', async () => {
+    const go = path.join(tmp, 'go');
+    const waiting = `while [ ! -f '${go}' ]; do sleep 0.1; done ; :`;
+    const siblingCodes: number[] = [];
+    const sibling = startImplement(opts(), 'plan-b', waiting, (code) => siblingCodes.push(code), configured(waiting));
+    if (!('log' in sibling)) throw new Error(`sibling did not start: ${sibling.failure.detail}`);
+    // Not `runToEnd`: `boardRunsSettled` would wait for the sibling too. The
+    // checkout is settled before `onExit` is called.
+    const moving = 'git checkout -qb bug/a ; :';
+    const codes: number[] = [];
+    const run = startImplement(opts(), 'plan-a', moving, (code) => codes.push(code), configured(moving));
+    if (!('log' in run)) throw new Error(`run did not start: ${run.failure.detail}`);
+    await vi.waitFor(() => expect(codes).toHaveLength(1), { timeout: 10_000 });
+    expect(branchOf()).toBe('bug/a');
+    expect(fs.readFileSync(run.log, 'utf8')).toContain('checkout: found bug/a, kept (another-run)');
+    fs.writeFileSync(go, '');
+    await vi.waitFor(() => expect(siblingCodes).toHaveLength(1), { timeout: 10_000 });
+    await boardRunsSettled();
+    expect(branchOf()).toBe('main');
+    expect(fs.readFileSync(sibling.log, 'utf8')).toContain('checkout: found bug/a, restored main');
+  });
+
+  it('keeps the checkout on its move while a sibling run holds the same checkout', async () => {
+    let sibling = '';
+    const log = await runToEnd('plan-a', 'git checkout -qb bug/a ; :', () => {
+      sibling = holdSiblingLock('plan-b');
+    });
+    expect(branchOf()).toBe('bug/a');
+    expect(log).toContain('checkout: found bug/a, kept (another-run)');
+    fs.rmSync(sibling, { force: true });
+  });
+
+  it('restores the default branch for a run that started on a sibling run\'s move', async () => {
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    git(repo, 'checkout', '-qb', 'bug/a');
+    const sibling = holdSiblingLock('plan-a');
+    const log = await runToEnd('plan-b', ':', () => fs.rmSync(sibling, { force: true }));
+    expect(branchOf()).toBe('main');
+    expect(log).toContain('checkout: found bug/a, restored main');
+  });
+
+  it('names git\'s reason in the log when the restore is refused', async () => {
+    const fragment = 'git checkout -qb bug/x && echo changed > README.md && git commit -qam x && echo dirty > README.md ; :';
+    const log = await runToEnd('plan-a', fragment);
+    expect(branchOf()).toBe('bug/x');
+    expect(log).toMatch(/checkout: could not restore main: .*local changes/);
   });
 });

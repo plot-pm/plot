@@ -109,8 +109,7 @@ test('ci.yml starts a pull request run for main and sprint branches, and a push 
   assert.match(pr, /branches: \[main, 'sprint\/\*\*'\]/, 'a slice PR into a sprint branch must start a run');
   const push = triggerBlock(CI, 'push');
   assert.match(push, /branches: \[main\]/, 'the push trigger must stay main only');
-  // The branch filter, not the whole block: `paths-ignore` names `docs/sprints/**`.
-  assert.doesNotMatch(push, /^\s*branches:.*sprint/m, 'a direct push to a sprint branch must start no run');
+  assert.doesNotMatch(push, /sprint/, 'a direct push to a sprint branch must start no run');
 });
 
 test('a pull request run into a sprint branch gets the group of a pull request run into main', () => {

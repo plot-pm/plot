@@ -578,9 +578,18 @@ describe('a browser test that stubs its own state starts no board', () => {
 // 103 → 104 on 2026-12-02: `test/unit/a-card-names-its-planning-repository.test.ts`, which imports the catalogue's `card` builder
 // (`drivesAPage` counts it) to prove a clone plan's card names its repository, an own plan's card names none, and facts without the
 // field render. It renders static markup and starts no board.
-// 104 → 105 on 2026-12-06: `the-board-serves-under-a-path.browser.test.ts`, for a board behind a proxy that strips its path. It
+// 104 → 105 on 2026-12-06: `the-board-fits-a-phone.browser.test.ts`, for the app header's tab bar at 320 px with a 20 px root
+// font and the Planning tab's card edges at 375 px. It serves its state through the catalogue and starts no board.
+// 105 → 106 on 2026-12-08: `amend-controls.browser.test.ts`, for the fleet agent row menu's Amend and Hold for edit items at 375 px
+// and the agent panel's Amend controls, hold line, Lift and armed instruction field inside the panel. It serves its state through the
+// catalogue and starts no board.
+// 106 → 107 on 2026-12-08: `no-actor-under-blocks-delivery.browser.test.ts`, for a PR no fleet actor moves under You › Blocks delivery
+// with its verb and consequence at 375 px and no content past its card. It serves its state through the catalogue and starts no board.
+// 107 → 108 on 2026-12-09: `delivery-ticket-plan-retry.browser.test.ts`, for a `ticket-plan-missing` row's Retry control under You ›
+// Blocks delivery at 375 px with no content past its card. It serves its state through the catalogue and starts no board.
+// 108 → 109 on 2026-12-06: `the-board-serves-under-a-path.browser.test.ts`, for a board behind a proxy that strips its path. It
 // starts a real board for the event stream and the server's plan page under the path, and two mock boards behind one origin.
-const EXPECTED_FILES = 105;
+const EXPECTED_FILES = 109;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -992,8 +1001,21 @@ const EXPECTED_FILES = 105;
 // 767 → 770 on 2026-12-02: the three `it(` in the new `test/unit/a-card-names-its-planning-repository.test.ts` (103 → 104 files): a clone plan's card shows the clone's `owner/repo`, an own plan's card shows none, and facts with no `planningRepo` render without throwing. Added, not moved.
 // 770 → 771 on 2026-12-05: one `it(` added to `mine-filter.browser.test.ts`: with Mine on, the Release delivery section hides the plan row another person owns and keeps the reader's own, and Mine off shows both again. Added, not moved.
 // 771 → 772 on 2026-12-06: `discovery-mine-filter.browser.test.ts` splits its Mine-checked test in two: with Mine on and no strict key, Discovery hides the unassigned ticket and story and the control reads «show 2 unknown»; one press of «show N unknown» shows them again. One rewritten, one added.
-// 772 → 778 on 2026-12-06: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (104 → 105 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
-const EXPECTED_TESTS = 778;
+// 772 → 774 on 2026-12-06: the two `it(` in the new `the-board-fits-a-phone.browser.test.ts` (104 → 105 files): every view tab stays inside a 320 px viewport at a 20 px root font and takes a click, and the Planning tab at 375 px has no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
+// 774 → 775 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Delivery tab at 375 and 320 px has no page scroll, no content past its card, and every Work items status pill shows its whole words inside its cell. Added, not moved.
+// 775 → 776 on 2026-12-06: one `it(` added to `a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts`: a Draft plan block of four slices says "still in review" and "slices wait" once, on the plan head, and every slice row keeps its `Interrogate` verb and its own note. Added, not moved.
+// 776 → 777 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Discovery tab at 375 px stacks its three story lanes at least 300 px wide, with no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
+// 777 → 778 on 2026-12-07: one `it(` added to `folded-plan-pr-fold.browser.test.ts`: a click on the caret folds a plan group with an `unsliced-wave` row, and its head still names the exception. Added, not moved.
+// 778 → 781 on 2026-12-08: the three `it(` in the new `amend-controls.browser.test.ts` (105 → 106 files): at 375 px the fleet agent row menu lists Amend and Hold for edit inside the menu, and the agent panel keeps its disabled reason, hold line, Lift and armed instruction field inside the panel. Added, not moved.
+// 781 → 782 on 2026-12-08: the one `it(` added to `the-board-fits-a-phone.browser.test.ts`: with one sprint selected, a Work items row shows its tier label at 1280 px, and at 375 px the Must heading shows and no row content passes its card. Added, not moved.
+// 782 → 783 on 2026-12-08: the one `it(` in the new `no-actor-under-blocks-delivery.browser.test.ts` (106 → 107 files): at 375 px a PR whose run log names `ci-red-attempts-spent` on its head sits under Blocks delivery with Fix CI and its consequence, and no content passes its card. Added, not moved.
+// 783 → 785 on 2026-12-09: the two `it(` added to `fleet-settings.browser.test.ts`: the auto-admit switch sits beside auto-design and a click writes it, and at 375 px and 1280 px no switch label passes the Fleet card. Added, not moved.
+// 785 → 786 on 2026-12-09: one `it(` added to `no-actor-under-blocks-delivery.browser.test.ts`: at 375 px a `route-next-sprint` row shows Accept disabled with `ticket-not-covering` and Send to fixer enabled, and no content passes its card. Added, not moved.
+// 786 → 788 on 2026-12-09: the two `it(` in the new `delivery-ticket-plan-retry.browser.test.ts` (107 → 108 files): a `ticket-plan-missing` row shows its consequence and Retry disabled with `run-in-flight` at 375 px with no content past its card, and Retry enabled where the controller would retry. Added, not moved.
+// 788 → 789 on 2026-12-09: the one `it(` added to `release-delivery-visual.browser.test.ts`, inside a loop over 1280 px and 375 px: a 20-slice plan of the catalogue scene `a-plan-with-twenty-slices` keeps every element inside its Slices cell, its caption's left edge on the bar's, and the page without horizontal scroll. Added, not moved.
+// 789 → 790 on 2026-12-09: one `it(` added to `approve.browser.test.ts`: at 375 px a Draft plan whose author letter V and juror letter O disagree under `Shape gates: disagree` shows Approve disabled with both letters and `/plot-approve <slug> --who <handle>`, and the reason stays inside its card. Added, not moved.
+// 790 → 796 on 2026-12-06: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (108 → 109 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
+const EXPECTED_TESTS = 796;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

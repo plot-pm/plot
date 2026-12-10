@@ -1,5 +1,7 @@
 import { endedDeskView } from './ended-desks.js';
 import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.js';
+import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
+import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +25,7 @@ import {
   type FleetReading,
   type FleetSprint,
   type ReleaseTickets,
+  type IssueAbsenceKind,
   type IssueAnswer,
   type IssueRow,
   type MachineProcess,
@@ -105,7 +108,8 @@ import { readReleaseVersions } from '@plot-pm/domain/workflows/board-reads';
 // names. `slotsFile` is seamed by `PLOT_BUDGET_HOME`, which is how a test moves
 // it, exactly as `budgetFile` is.
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
-import { readReviewRuns } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { readReviewLocks, readReviewRuns, reviewLocksDir } from '@plot-pm/domain/adapters/review-start/review-start-node';
+import { commonGitDir } from '@plot-pm/fleet/shared/agent-log';
 import { listFixerAttempts } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
 import { roleRuns, type PlanRunsRead, type RoleRun } from '@plot-pm/domain/rules/agent-roles';
 import { fleetTokensFigure, lastRunTokens, tokensOnDay } from '@plot-pm/domain/rules/agent-run-tokens';
@@ -113,6 +117,9 @@ import type { AgentRole } from '@plot-pm/domain/rules/delivery-placement';
 import { FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
 import { REVIEW_BOUND_MS } from '@plot-pm/fleet/shared/auto-review';
 import { localDayBounds, localDayLabel, spendFor, workerBoundFor } from './agent-readings.js';
+import { runLogLinesFor, withNobody } from './run-log-read.js';
+import { withRouteDecide } from './route-decide-facts.js';
+import { ticketPlanRetryReadersFor, withTicketPlanRetry } from './ticket-plan-retry-facts.js';
 import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
 import type { PortResult } from '@plot-pm/domain';
@@ -150,6 +157,24 @@ import {
 } from '@plot-pm/fleet/shared/pr-refresh';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { closedOutcomeOf, closedSince, inboxOutcomeOf, inboxSkipped, issueIndexRowOf } from '@plot-pm/fleet/shared/issue-refresh';
+
+/** One carried listing file reader per repository, so the common git dir is resolved once. */
+const listingFiles = new Map<string, ScanListingIndexStore>();
+
+/**
+ * The carried listing file of `repoRoot`, built once per process.
+ *
+ * @param repoRoot - the repository the board serves.
+ * @returns the store; the board only reads it.
+ */
+const listingFileFor = (repoRoot: string): ScanListingIndexStore => {
+  const held = listingFiles.get(repoRoot);
+  if (held !== undefined) return held;
+  const store = scanListingFile({ cwd: repoRoot });
+  listingFiles.set(repoRoot, store);
+  return store;
+};
+
 // The PR reader moved to the fleet package; these names stay importable from
 // here because the board's tests and its payload assembly read them.
 export {
@@ -459,10 +484,10 @@ export interface CacheEntry {
    */
   listingReusedAgeMs: number | null;
   /**
-   * The GitHub listing fleetd last read through the host, or null where
-   * `listing` did not come from such a read. Read by `scanListingWindowFor`
-   * alone; the Bitbucket arm never sets it, since the shell still sweeps for
-   * itself.
+   * The listing last read through the host or adopted from fleetd's carried
+   * listing file, or null where `listing` came from neither. Both the GitHub
+   * and the Bitbucket arm of `scanOnce` set it, and `scanListingWindowFor`
+   * reads it to choose a full or a delta read.
    */
   listingHeld: CarriedListing | null;
   /**
@@ -585,6 +610,12 @@ export interface CacheEntry {
   issueError: string | null;
   /** Why the issue list cannot be asked, as the board shows it; null where unknown. */
   issueAbsence: string | null;
+  /**
+   * The kind of absence `issueAbsence` names: `no-tracker` where the repository declared no external tracker on a git
+   * host with no issue list, `not-listed` for every other absence. Set and cleared with `issueAbsence`, through
+   * {@link recordIssueAbsence}; null wherever `issueAbsence` is null.
+   */
+  issueAbsenceKind: IssueAbsenceKind | null;
   /**
    * Which of `issues`' full unplanned set WAITING ON YOU shows, decided by the
    * domain's `waitingTickets` before the `ISSUE_LIMIT` cap. `null` where the
@@ -784,6 +815,8 @@ export interface CacheEntry {
   prPendingReaskStreak: Map<number, number>;
   /** Epoch ms of each PR's last re-ask by number. */
   prReaskAt: Map<number, number>;
+  /** Mergeability re-asks each open PR is still owed after a merge into its base, by number. */
+  prMergeabilityOwed: Map<number, number>;
   /** How the limit reading was come by — `actual`, `predicted`, or `unknown`. */
   prLimitBasis: LimitBasis;
   /**
@@ -2378,6 +2411,23 @@ const waitingOver = (
 };
 
 /**
+ * Records why the open-issue list cannot be asked, or clears the reason.
+ *
+ * The sentence and its kind move together, so a kind never outlives the
+ * sentence it describes.
+ *
+ * @param entry - the cache entry the board serves the issue reading from.
+ * @param absence - the sentence the board shows and its kind; `null` where the list can be asked.
+ */
+const recordIssueAbsence = (
+  entry: CacheEntry,
+  absence: { readonly sentence: string; readonly kind: IssueAbsenceKind } | null,
+): void => {
+  entry.issueAbsence = absence === null ? null : absence.sentence;
+  entry.issueAbsenceKind = absence === null ? null : absence.kind;
+};
+
+/**
  * Open tracker issues no plan references — the board's inbox — read with no
  * fleet.
  *
@@ -2419,7 +2469,7 @@ export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry):
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(source.reason);
+    recordIssueAbsence(entry, { sentence: issueAbsence(source.reason), kind: source.absence });
     entry.waiting = null;
     return;
   }
@@ -2449,12 +2499,12 @@ export async function refreshIssues(opts: BuildBoardOptions, entry: CacheEntry):
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(reason);
+    recordIssueAbsence(entry, { sentence: issueAbsence(reason), kind: 'not-listed' });
     entry.issueSets = { answer: 'unsupported', at: stamp, failedAt: stamp, reason };
     entry.waiting = null;
     return;
   }
-  entry.issueAbsence = null;
+  recordIssueAbsence(entry, null);
   if (!said.ok) {
     const message = tracker.lastRefusal() ?? 'the issue read failed and said nothing';
     entry.issueAnswer = 'failed';
@@ -2679,7 +2729,7 @@ const readIssuesFromStore = async (
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(source.reason);
+    recordIssueAbsence(entry, { sentence: issueAbsence(source.reason), kind: source.absence });
     entry.issueSets = null;
     entry.waiting = null;
     return;
@@ -2774,7 +2824,7 @@ const installIssueIndex = async (
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = 'Open issues are not listed: the fleet has left no issue index to read.';
+    recordIssueAbsence(entry, { sentence: 'Open issues are not listed: the fleet has left no issue index to read.', kind: 'not-listed' });
     entry.waiting = null;
     return;
   }
@@ -2785,7 +2835,7 @@ const installIssueIndex = async (
     entry.issueAnswer = 'failed';
     entry.issueError =
       `the issue index holds issues from \`${index.source}\`, and this repository reads them from \`${readings.expected}\``;
-    entry.issueAbsence = null;
+    recordIssueAbsence(entry, null);
     entry.waiting = null;
     return;
   }
@@ -2793,7 +2843,7 @@ const installIssueIndex = async (
     entry.issues = [];
     entry.issueAnswer = 'unsupported';
     entry.issueError = null;
-    entry.issueAbsence = issueAbsence(index.reason ?? '');
+    recordIssueAbsence(entry, { sentence: issueAbsence(index.reason ?? ''), kind: 'not-listed' });
     entry.waiting = null;
     return;
   }
@@ -2802,13 +2852,13 @@ const installIssueIndex = async (
   if (plans === null) {
     entry.issueAnswer = 'failed';
     entry.issueError = readings.plansError;
-    entry.issueAbsence = null;
+    recordIssueAbsence(entry, null);
     entry.waiting = null;
     return;
   }
   const rows = index.rows ?? [];
   entry.issues = inboxOf(rows, new Set(plans.keys()), Date.now());
-  entry.issueAbsence = null;
+  recordIssueAbsence(entry, null);
   if (index.answer === 'failed') {
     entry.issueAnswer = 'failed';
     entry.issueError = index.reason ?? 'the issue gate failed to read open issues';
@@ -3742,7 +3792,9 @@ export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promi
     if (!owned) {
       scanned = await scanOnce(
         { repoRoot: opts.repoRoot, scripts: scriptsFor(opts), refs: refsFor(opts), backend: () => resolveBackend(entry, hostFor(opts)),
-          walk: boardScanWalk(opts) },
+          walk: boardScanWalk(opts),
+          // fleetd's carried listing file, read before the host; `record: false` writes none.
+          listingFile: listingFileFor(opts.repoRoot) },
         entry,
         {
           record: false,
@@ -3918,7 +3970,7 @@ export function freshCacheEntry(): CacheEntry {
     // a board that has not asked must not render an empty inbox as a clear
     // one, and must not stand in for a host it has not yet learned has no
     // issue read either. `createFromIssueVerdict` reads `null` as "pending".
-    issues: [], issueAnswer: null, issueError: null, issueAbsence: null, waiting: null, planMetas: null, agents: [], registry: undefined,
+    issues: [], issueAnswer: null, issueError: null, issueAbsence: null, issueAbsenceKind: null, waiting: null, planMetas: null, agents: [], registry: undefined,
     // Undefined until the first refresh asks, which is NOT `unknown`: nothing
     // has been asked yet, so the header renders nothing rather than reporting a
     // reading that was never attempted.
@@ -3929,7 +3981,7 @@ export function freshCacheEntry(): CacheEntry {
     // and a restart re-derives liveness from git rather than trusting a set.
     prs: null, prsByNumber: null, prsByHead: null, runs: new Map(), prReader: 'this board', prAt: null, prAnsweredAt: null, prError: null, appliedBridgeAt: null, prSpendPerHour: null,
     prResetAt: null, prConcurrency: PR_CONCURRENCY_START,
-    prLimit: null, prFullReadFailedAt: null, prPendingReaskStreak: new Map(), prReaskAt: new Map(),
+    prLimit: null, prFullReadFailedAt: null, prPendingReaskStreak: new Map(), prReaskAt: new Map(), prMergeabilityOwed: new Map(),
     prLimitBasis: 'unknown',
     prAccount: null, prSlotsHeld: null,
     // 0, so the first fetch happens immediately rather than a minute in.
@@ -8219,10 +8271,11 @@ export function rowsFromPulse(
       supervisionCause: null,
       // THE IDEA PLAN'S OWNER FIELDS, keyed the same way `plan: ideaSlug` above
       // is. `fieldsBySlug` carries a plan that exists only on its `idea/`
-      // branch, so these name the plan's assignee and approver; `author` is
-      // `''` for such a plan, because `planAuthors` walks the default branch
-      // only. `ownedFromRow` does not read them for this row: every row here
-      // carries a PR, and the `pr` arm wins.
+      // branch, so these name the plan's assignee, approver and author; the
+      // author of such a plan is the author of the commit on its branch that
+      // added it, read through `refs.branchPlanAuthors`. `ownedFromRow` does
+      // not read them for this row: every row here carries a PR, and the `pr`
+      // arm wins.
       assignee: fieldsBySlug?.get(ideaSlug)?.assignee ?? '',
       author: fieldsBySlug?.get(ideaSlug)?.author ?? '',
       approver: fieldsBySlug?.get(ideaSlug)?.approver ?? '',
@@ -8879,6 +8932,8 @@ const machineReadingOf = (repoRoot: string, connector: string | null) => {
 
 /**
  * The reviewer, fixer, design and verify agents, each read once from its own state file.
+ * Reviewer runs come from `review-in-flight.json` and from `plot-review`'s run locks
+ * under `<common git dir>/plot/state/reviews/`; `roleRuns` merges the two.
  * A design run carries the branch its spec run claims (`designBranch`); a verify run
  * judges a delivery commit on the default branch and carries none.
  *
@@ -8889,8 +8944,10 @@ const machineReadingOf = (repoRoot: string, connector: string | null) => {
 export const readRoleRuns = async (repoRoot: string, now: number): Promise<RoleRun[]> => {
   const design = readDesignStatus(repoRoot);
   const verify = readVerifyStatus(repoRoot);
+  const inFlight = readReviewRuns(repoRoot, pidAnswers);
+  const locks = readReviewLocks(reviewLocksDir(commonGitDir(repoRoot) ?? path.join(repoRoot, '.git')), pidAnswers);
   return roleRuns({
-    reviews: readReviewRuns(repoRoot, pidAnswers),
+    reviews: inFlight === null && locks.length === 0 ? null : [...(inFlight ?? []), ...locks],
     fixers: await listFixerAttempts(repoRoot),
     design: design === null ? null : planRunsRead(design.running, design.rows.map((row) => ({ ...row, plan: row.plan })), designBranch),
     verify: verify === null ? null : planRunsRead(verify.running, verify.rows.map((row) => ({ ...row, plan: row.slug }))),
@@ -9005,7 +9062,7 @@ export async function buildFleet(
       // `ownedFromRow` can answer whose a no-PR row is. See `PlanOwnerFields`.
       fieldsBySlug, entry.claimOnly), entry.agents)
     : [];
-  const rows = withDesks(await withFixerInFlight(pulseRows, opts.repoRoot), await treesFor(opts).list());
+  const rows = withDesks(await withTicketPlanRetry(await withRouteDecide(withNobody(await withFixerInFlight(pulseRows, opts.repoRoot), await runLogLinesFor(opts.repoRoot)), opts.repoRoot), ticketPlanRetryReadersFor(opts)), await treesFor(opts).list());
 
   // THE SECTIONS, REMEMBERED OR CARRIED FORWARD — the whole of this fix, in the
   // one place that has both the derived rows and the scan's outcome.
@@ -9218,6 +9275,7 @@ export async function buildFleet(
     heldNote: heldViewNote(entry.viewSource, opts.channelSnapshot?.().link),
     issueError: entry.issueError,
     issueAbsence: entry.issueAbsence,
+    issueAbsenceKind: entry.issueAbsenceKind,
     autoReview: settings.autoReview,
     ...(correctionBudgetValue === '' || !Number.isFinite(correctionBudgetNumber)
       ? {}

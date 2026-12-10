@@ -12,7 +12,7 @@ import { UnbookedRelease } from '../../src/app/components/UnbookedRelease.js';
 const render = (lastFinish: LastFinish | null): string =>
   renderToStaticMarkup(
     createElement(UnbookedRelease, {
-      unbooked: { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null },
+      unbooked: { version: 'v2.36.0', plans: ['alpha'], sprintOpen: null, sprintHeld: null },
       anchor: 'unbooked-v2.36.0',
       lastFinish,
     }),

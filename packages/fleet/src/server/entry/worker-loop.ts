@@ -23,6 +23,8 @@ import {
   CALLER_ENV,
   deskFs,
   hostShell,
+  planStoreShell,
+  prHoldPersonFile,
   processExec,
   processesShell,
   refsGit,
@@ -30,6 +32,7 @@ import {
   refusedSlicesFile,
   runLogFile,
   sliceSpendFile,
+  stateHomeAtSync,
   transcriptFs,
   treesGit,
   type ShellContext,
@@ -77,13 +80,17 @@ import {
 } from '@plot-pm/domain/workflows/slice-spend';
 import { recordRunLimits } from '@plot-pm/domain/workflows/run-limits';
 import type { ResetRefusal } from '@plot-pm/domain/rules/reapable';
-import type { Agents, BoundedRun, Desk, Processes, Refs, Trees, Write } from '@plot-pm/domain';
+import type { Agents, BoundedRun, Desk, PortResult, Processes, Refs, RunLogLine, Trees, Write } from '@plot-pm/domain';
 import type { AgentHandBack, AgentRun, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { RemoteHeadAnswer } from '@plot-pm/domain/ports/refs';
 import type { Reexec } from '@plot-pm/domain/ports/reexec';
+import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
+import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
+import type { StateHomeAnswer } from '@plot-pm/domain/rules/state-home';
+import { failed } from '@plot-pm/domain';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
 import { answer as promptAnswer, read as readAgentCharter } from './prompt.js';
@@ -94,6 +101,7 @@ import { performLoopWrites, type AppliedWrite, type LoopWritePorts, type LoopWri
 import { CONTINUATION_NAME } from '../../shared/continuation-name.js';
 import { roleSessions } from '../../shared/role-sessions.js';
 import { transcriptDir, transcriptHead } from '../../shared/transcript.js';
+import { heldPlanNames, readPlanLines } from '../../shared/plan-lines.js';
 import { resumeHandleUsable, type ResumeHandleReadings } from '@plot-pm/domain/rules/resume-handle';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
@@ -201,6 +209,12 @@ export interface WorkerLoopPorts extends LoopWritePorts {
   readonly host: Pick<Host, 'prState' | 'prReady'>;
   readonly transcriptQuietSeconds: (worktree: string) => Promise<number | 'unavailable'>;
   /**
+   * Names the plan that names a branch, for a run-log line written with no
+   * `PLOT_SLUG`. Answers `''` where no plan names it or the plans are unread.
+   * Absent names none.
+   */
+  readonly planOf?: (branch: string) => Promise<string>;
+  /**
    * Appends a sealed slice's spend to the checkout's slice-spend record — the
    * `slice-spend` write `performLoopWrites` leaves to its caller. Best effort:
    * a refusal leaves the seal as it is, as `record_slice_spend` does.
@@ -246,7 +260,56 @@ export interface WorkerLoopPorts extends LoopWritePorts {
    *   transcript head, `null` where no transcript is readable.
    */
   readonly resumeHandleReadings: (worktree: string, handle: string) => Pick<ResumeHandleReadings, 'roleSessions' | 'head'>;
+  /**
+   * A person's hold record of each PR, read on the pass that reaches row 13.
+   * The loop reads it and never writes it.
+   */
+  readonly prHold: Pick<PrHoldPersonStore, 'read'>;
 }
+
+/**
+ * The PR hold store under a state home. An unread state home gives a store
+ * whose every read fails, so the loop counts the PR as held.
+ *
+ * @param answer - the state home resolver's answer for the checkout.
+ * @returns the store over `.plot/state/pr-hold/` under the home, or a failing store.
+ */
+export const prHoldOf = (answer: StateHomeAnswer): Pick<PrHoldPersonStore, 'read'> =>
+  'home' in answer ? prHoldPersonFile(answer.home) : { read: async () => failed() };
+
+/**
+ * Whether a person's hold holds the PR `pr`, for `markReadyDecision`.
+ *
+ * A failed read holds, as `pr-hold-unreadable` does: a wrong `pr-ready` lets
+ * the merge arm merge a held PR, and a missed one costs one pass. A missing
+ * record and a lift hold nothing.
+ *
+ * @param store - the PR hold store.
+ * @param pr - the PR's number.
+ * @returns `true` where the PR is held or its record could not be read.
+ */
+export const prHeldOf = async (store: Pick<PrHoldPersonStore, 'read'>, pr: number): Promise<boolean> => {
+  const reading = await store.read(pr);
+  return reading.ok ? prPersonHold(pr, reading.value).holds : true;
+};
+
+/**
+ * The run-log line for a CI correction written to a desk.
+ *
+ * @param deps - the loop's slug and its plan lookup.
+ * @param branch - the corrected branch.
+ * @returns a `correction` line naming `PLOT_SLUG`, else the plan that names the branch, else `''`.
+ */
+export const correctionLine = async (
+  deps: { readonly slug?: string; readonly ports: Pick<WorkerLoopPorts, 'planOf'> },
+  branch: string,
+): Promise<RunLogLine> => {
+  let plan = deps.slug ?? '';
+  if (plan === '' && deps.ports.planOf !== undefined) {
+    plan = await deps.ports.planOf(branch).catch(() => '');
+  }
+  return { plan, branch, pr: '', head: '', step: 'correction', outcome: 'moved', at: new Date().toISOString() };
+};
 
 /**
  * Builds the real ports this loop runs against.
@@ -278,6 +341,7 @@ export const workerLoopPorts = async (
     boundedRun,
     refusedSlices: refusedSlicesFile({ cwd: context.repoRoot }),
     runLog: runLogFile({ cwd: context.repoRoot }),
+    planOf: heldPlanNames(() => readPlanLines(planStoreShell(context))),
     build,
     host,
     transcriptQuietSeconds: async (worktree: string) => quietReading(await transcript.quietSeconds(worktree)),
@@ -300,6 +364,9 @@ export const workerLoopPorts = async (
       roleSessions: roleSessions(worktree),
       head: transcriptHead(transcriptDir(worktree), handle),
     }),
+    // The loop runs in a linked worktree; the state home is the common git
+    // dir's checkout, so the loop and fleetd read one file.
+    prHold: prHoldOf(stateHomeAtSync(context.repoRoot)),
   };
 };
 
@@ -846,6 +913,31 @@ const consumeContinuation = async (resume: { readonly continuation: boolean } | 
 const continuationHeading = (text: string): string =>
   `## Continuation answer ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
 
+/** The first line that marks a continuation text as a person's amendment for a slice in review. */
+const AMENDMENT_MARKER = '<!-- plot:amendment -->';
+
+/**
+ * The heading and entry body of a continuation text that a person wrote as an
+ * amendment, or `null` for any other text.
+ *
+ * A text is an amendment where its first line is exactly
+ * `<!-- plot:amendment -->`. The heading's key is the first 12 hex digits of
+ * the SHA-256 of the whole text, marker line included, the derivation
+ * {@link continuationHeading} uses.
+ *
+ * @param text - the continuation file's text.
+ * @returns `## Amendment <key>` and the text without its marker line, or `null`
+ *   where the first line is not the marker.
+ */
+const amendmentOf = (text: string): { readonly heading: string; readonly body: string } | null => {
+  const [first, ...rest] = text.split('\n');
+  if (first !== AMENDMENT_MARKER) return null;
+  return {
+    heading: `## Amendment ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`,
+    body: rest.join('\n'),
+  };
+};
+
 /**
  * Whether `worktree`'s `PLOT-CORRECTION.md` already carries the entry for this
  * exact answer.
@@ -917,6 +1009,26 @@ export interface PassConfig {
   readonly sliceMaxTokens?: number | null;
   readonly base: string;
 }
+
+/**
+ * The mid-wait mergeability of a desk against its PR's base, read after the
+ * base is fetched from origin.
+ *
+ * @param ports - where the base is fetched and the merge is read.
+ * @param worktree - the desk whose `HEAD` is merged.
+ * @param base - the PR's base branch, without `origin/`.
+ * @returns `trees.mergeConflict`'s answer, or `null` where the fetch answered
+ *   anything but `present`, so the caller keeps its entry reading.
+ */
+const midWaitMergeability = async (
+  ports: Pick<WorkerLoopPorts, 'refs' | 'trees'>,
+  worktree: string,
+  base: string,
+): Promise<PortResult<Mergeability> | null> => {
+  const fetched = await ports.refs.fetchRemoteHead(base);
+  if (!fetched.ok || fetched.value !== 'present') return null;
+  return ports.trees.mergeConflict(worktree, base);
+};
 
 /**
  * Builds this pass's {@link AgentLoopReadings}, in the table's own order —
@@ -1000,6 +1112,7 @@ export const readPass = async (
     mergeable: null,
     prDraft: null,
     prHeadSha: undefined,
+    prHeld: false,
     lastPushSha: prompt.pushedSha,
     correctionText: '',
     // A HANDLE THE RULE REJECTS IS NOT CARRIED: a pass that ends before any
@@ -1145,7 +1258,13 @@ export const readPass = async (
   // still answers `mergeable` or `unknown` must not downgrade a mergeability
   // the host already settled on entry, since the local ref may simply be
   // behind the host's own view.
-  const midWaitMerge = enteringWait || clock.base === '' ? null : await ports.trees.mergeConflict(worktree, clock.base);
+  // THE BASE IS FETCHED FIRST (#2620): `mergeConflict` reads the local
+  // `origin/<base>`, which nothing else in this pass moves, so a merge landing
+  // on the base mid-wait stays invisible without the fetch. A fetch that does
+  // not answer `present` skips the read and keeps the entry reading: a stale
+  // `origin/<base>` can answer `conflicting` for a conflict a later base
+  // commit removed.
+  const midWaitMerge = enteringWait || clock.base === '' ? null : await midWaitMergeability(ports, worktree, clock.base);
   const mergeable = midWaitMerge !== null && midWaitMerge.ok && midWaitMerge.value === 'conflicting' ? 'conflicting' : clock.mergeable ?? 'unknown';
   clock.mergeable = mergeable;
   if (mergeable === 'conflicting') {
@@ -1153,7 +1272,7 @@ export const readPass = async (
   }
 
   if (config.checksWaitSeconds <= 0) {
-    return { ...base, pushed, prOpen, pr: prNumber, mergeable, prDraft, prHeadSha, checks: 'none', waitedSeconds };
+    return { ...base, pushed, prOpen, pr: prNumber, mergeable, prDraft, prHeadSha, prHeld: false, checks: 'none', waitedSeconds };
   }
 
   const pushedSha = prompt.pushedSha;
@@ -1171,6 +1290,8 @@ export const readPass = async (
 
   const checks = checksFromRuns({ pushedSha, run, tip, waitedSeconds, boundSeconds: config.checksWaitSeconds });
   const checksPassed = checks === 'settled' && runForPushedSha !== null ? runForPushedSha.conclusion === 'success' : null;
+  // ROW 13 alone consults the hold, so only a pass that reaches it reads the record.
+  const prHeld = checksPassed === true && prNumber !== null ? await prHeldOf(ports.prHold, prNumber) : false;
 
   return {
     ...base,
@@ -1180,6 +1301,7 @@ export const readPass = async (
     mergeable,
     prDraft,
     prHeadSha,
+    prHeld,
     lastPushSha: pushedSha,
     tip,
     checks,
@@ -1789,6 +1911,8 @@ const runPrompt = async (
   // THE SETTINGS FILE, OR THE VARIABLE UNSET: an inherited value must not
   // reach a prompt this loop resolved no settings file for.
   const settings = deps.agentSettings ?? '';
+  // AN AMENDMENT RIDES THE CONTINUATION CARRIER under its own heading.
+  const amendment = resume !== null && resume.continuation ? amendmentOf(resume.text) : null;
   const env: Record<string, string> = {
     ...promptEnvOf({
       branch: manifest.branch,
@@ -1797,7 +1921,8 @@ const runPrompt = async (
       correctionFile: join(worktree, 'PLOT-CORRECTION.md'),
       // THE ANSWER NAMES ITS OWN ENTRY: `PLOT-CORRECTION.md` only grows, so the
       // prompt names the heading a person's answer sits under; empty otherwise.
-      continuationHeading: resume !== null && resume.continuation ? continuationHeading(resume.text) : '',
+      continuationHeading: resume !== null && resume.continuation && amendment === null ? continuationHeading(resume.text) : '',
+      amendmentHeading: amendment === null ? '' : amendment.heading,
       scriptDir: deps.scriptDir ?? '',
       agentSettings: settings,
     }),
@@ -1883,9 +2008,10 @@ const runPrompt = async (
   // (#1382, #1383): the per-answer heading skips that repeat and appends every
   // different answer in the same slice.
   if (resume !== null && resume.continuation) {
-    const heading = env.PLOT_CONTINUATION_HEADING;
+    const heading = amendment === null ? continuationHeading(resume.text) : amendment.heading;
+    const body = amendment === null ? resume.text : amendment.body;
     if (!(await correctionHasContinuation(worktree, heading))) {
-      await deps.ports.desk.appendCorrection(worktree, `${heading}\n\n${resume.text}`);
+      await deps.ports.desk.appendCorrection(worktree, `${heading}\n\n${body}`);
     }
   }
   const unset = settings === '' ? ['-u', 'PLOT_REPO_ROOT', '-u', 'PLOT_AGENT_SETTINGS'] : ['-u', 'PLOT_REPO_ROOT'];
@@ -2097,16 +2223,8 @@ export const runWorkerLoop = async (deps: LoopDeps): Promise<number> => {
         readings.correctionBudget,
       );
       // FIRE-AND-FORGET, like the dispatch and deliver appends: a run-log
-      // write must never make the loop wait on it.
-      void deps.ports.runLog.append({
-        plan: deps.slug ?? '',
-        branch: resume.branch,
-        pr: '',
-        head: '',
-        step: 'correction',
-        outcome: 'moved',
-        at: new Date().toISOString(),
-      });
+      // write must never make the loop wait on it, nor on the plan lookup.
+      void correctionLine(deps, resume.branch).then((line) => deps.ports.runLog.append(line));
     }
 
     if (readings.exit?.answer === 'wait') {

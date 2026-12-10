@@ -8,7 +8,7 @@
  */
 export type PortResult<T> =
   | { ok: true; value: T }
-  | { ok: false; why: 'failed' }
+  | { ok: false; why: 'failed'; reason?: string }
   | { ok: false; why: 'unaskable'; reason?: string };
 
 /**
@@ -25,9 +25,13 @@ export const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 /**
  * Builds the result of a call that was asked and broke.
  *
- * @returns a result with `ok: false` and `why: 'failed'`.
+ * @param reason - what the source said when it broke, where it said something.
+ *   A caller reading only `why` is unaffected.
+ * @returns a result with `ok: false` and `why: 'failed'`, carrying `reason`
+ *   when one was given.
  */
-export const failed = <T>(): PortResult<T> => ({ ok: false, why: 'failed' });
+export const failed = <T>(reason?: string): PortResult<T> =>
+  reason === undefined ? { ok: false, why: 'failed' } : { ok: false, why: 'failed', reason };
 
 /**
  * Builds the result of a call this source cannot answer at all.

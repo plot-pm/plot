@@ -5,7 +5,7 @@ import { promptEnvOf, workerCommandPromptEnv } from '../src/rules/prompt-env.js'
 const GATE = {
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
   PLOT_BACKGROUND_DENY: 'Monitor,ScheduleWakeup,CronCreate,TaskStop,ListAgents',
-  PLOT_SPAWN_CONTRACT: '5',
+  PLOT_SPAWN_CONTRACT: '9',
 };
 
 describe('promptEnvOf', () => {
@@ -39,6 +39,18 @@ describe('promptEnvOf', () => {
       PLOT_WORKTREE: '/tmp/p',
       ...GATE,
     });
+  });
+
+  it('names an amendment under PLOT_AMENDMENT_HEADING and leaves PLOT_CONTINUATION_HEADING empty', () => {
+    const env = promptEnvOf({ branch: 'b', worktree: '/w', continuationHeading: '', amendmentHeading: '## Amendment 0123456789ab', agentSettings: '' });
+    expect(env.PLOT_AMENDMENT_HEADING).toBe('## Amendment 0123456789ab');
+    expect(env.PLOT_CONTINUATION_HEADING).toBe('');
+  });
+
+  it('names a continuation under PLOT_CONTINUATION_HEADING and leaves PLOT_AMENDMENT_HEADING empty', () => {
+    const env = promptEnvOf({ branch: 'b', worktree: '/w', continuationHeading: '## Continuation answer 0123456789ab', amendmentHeading: '', agentSettings: '' });
+    expect(env.PLOT_CONTINUATION_HEADING).toBe('## Continuation answer 0123456789ab');
+    expect(env.PLOT_AMENDMENT_HEADING).toBe('');
   });
 
   it('never names PLOT_MODEL, PLOT_CAPABILITIES, PLOT_HARNESS or PLOT_EFFORT', () => {

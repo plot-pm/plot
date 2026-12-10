@@ -4,6 +4,10 @@ import type { MergePorts } from '../src/workflows/merge.js';
 import type { Pr } from '../src/entities/pr.js';
 import type { PrReviewReading } from '../src/ports/host.js';
 import type { FileChange } from '../src/ports/refs.js';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -226,6 +230,7 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
       checksWaitMs: 3_600_000,
       now: () => NOW,
       caller: 'person',
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { p, reads, calls, diffed };
   };
@@ -240,6 +245,13 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
     const ask = { kind: 'issue', id: 1, login: 'max', type: 'User', time: '2026-11-09T14:32:00Z', body: 'why?' };
     const { p, calls } = ports(pr(), review(), { ok: true, value: VERSION_STEP }, 'github', { ok: true, value: { prAuthor: 'jan', rows: [ask] } });
     expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'human-comment-open' });
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a release PR a person holds as person-hold and merges nothing', async () => {
+    const { p, calls } = ports(pr());
+    const held = { ...p, prHold: { ...NO_PR_HOLD, read: async (n: number) => ({ ok: true, value: { kind: 'record', record: { v: 1, pr: n, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' } } }) } } as unknown as MergePorts;
+    expect(await releaseApproveAt(held, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'person-hold' });
     expect(calls).toEqual([]);
   });
 

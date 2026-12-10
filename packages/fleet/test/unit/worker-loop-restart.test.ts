@@ -560,6 +560,7 @@ const loopPorts = (trees: Trees, boundedRun: BoundedRun, reexec: Reexec): Worker
   recordLimits: async () => 0,
   sliceCostUsd: async () => null,
   resumeHandleReadings: () => ({ roleSessions: new Set<string>(), head: null }),
+  prHold: { read: async () => ({ ok: true, value: { kind: 'absent' } }) },
   reexec,
 });
 

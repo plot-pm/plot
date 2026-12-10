@@ -20,6 +20,7 @@ import { StoriesTab } from './components/StoriesTab.js';
 import { StoryModal } from './components/StoryModal.js';
 import { boardLinksOf } from './lib/plan.js';
 import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.js';
+import { AmendReadingsContext, type AmendReadings } from './components/AmendControls.js';
 import { BLOCKED_REASON, UnreachableOverlay } from './components/UnreachableOverlay.js';
 import { MultiSelect } from './components/ui/MultiSelect.js';
 import { listenForEvents, pollWhileShown } from './lib/event-listener.js';
@@ -1094,6 +1095,10 @@ export function App() {
   const discoveryLinks = useMemo(() => (board ? boardLinksOf(board) : undefined), [board]);
   // Every plan link below links its ticket keys through the same lookup the cards use.
   const ticketHref = useMemo<TicketHref>(() => (key) => discoveryLinks?.ticketHref(key), [discoveryLinks]);
+  const amendReadings = useMemo<AmendReadings>(
+    () => ({ rows: fleet?.rows ?? [], roleRuns: fleet?.roleRuns ?? [], editHolds: board?.editHolds, unattended: board?.unattended === true }),
+    [fleet, board],
+  );
   /** Each ticket's card facts by id, for the agent rows' menus. */
   const ticketFacts = useMemo(() => ticketFactsOf(board?.tickets), [board?.tickets]);
 
@@ -1269,6 +1274,7 @@ export function App() {
 
   return (
     <TicketHrefContext.Provider value={ticketHref}>
+    <AmendReadingsContext.Provider value={amendReadings}>
     <div className="mx-auto min-h-screen max-w-[1600px] px-4 py-4">
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-bold tracking-tight">Plot</h1>
@@ -1313,7 +1319,7 @@ export function App() {
             `restartCommand` and `port`, so this deletion adds no new dead code.
         */}
         {/* Tab order: Discovery · Planning · Delivery — strategy → artifacts → execution */}
-        <nav className="mr-auto flex gap-1" aria-label="Views">
+        <nav className="mr-auto flex min-w-0 flex-wrap gap-1" aria-label="Views">
           {([
             ['discovery', 'Discovery'],
             ['planning', 'Planning'],
@@ -1547,6 +1553,7 @@ export function App() {
               passkey={passkey}
               lastRelease={board?.lastRelease ?? null}
               releaseHold={board?.releaseHold}
+              prHolds={board?.prHolds}
             />
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
@@ -1681,6 +1688,7 @@ export function App() {
         />
       )}
     </div>
+    </AmendReadingsContext.Provider>
     </TicketHrefContext.Provider>
   );
 }

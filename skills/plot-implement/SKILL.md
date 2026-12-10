@@ -11,7 +11,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.11.2
+  version: 1.12.0
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations go through plot-host.sh (GitHub or Bitbucket).
 ---
 
@@ -49,7 +49,7 @@ before.
 | Steps | Min. Tier | Notes |
 |-------|-----------|-------|
 | 1. Locate Plan | Small | plot-plan-meta.sh lookup; under `--at <sha>`, `git cat-file -e` and `git show <sha>:<plan file>` give the text the phase test reads; the Design spike exception is one call, `plot-ask.mjs spike <slug>`, branched on its exit code (0 licensed, 1 unlicensed, 2 unaskable) |
-| 2. Staleness Preflight | Mid–Frontier | Comparing plan assumptions against repo drift is judgment |
+| 2. Staleness Preflight | Mid–Frontier | Comparing plan assumptions against repo drift is judgment; shape drift is one call, `plot-ask.mjs shape-drift <slug>`, branched on its first word and exit code (0 `clean`, `drift` or `no-reading`, 2 unaskable) |
 | 3. Branch Setup | Small | Git commands per recorded answers; `plot-fleet-scan.sh --next` picks the branch and the ref push claims it — no judgment needed. **`--brief-only` skips this step**: no checkout, no claim push, no worktree |
 | 4. Hand-off Brief | Frontier | Interpretation, not extraction: naming which alternatives a plan rejected and which assertions a naive implementation would pass without is judgment. Smaller tiers fill the header fields and the plan's own `Done when`, then say which sections they could not write. **Under `--brief-only`, writing the already-composed text to a scratch file and booking it is Small** — the judgment is in composing the brief, not in the one call that lands it |
 | 5. Record Started | Small | One Status line + commit; optional board status is a single shell command. **Under `--brief-only`, this is one call, not a commit** — step 4's `plot-brief-book.mjs` already books the `Started:` record, so nothing here writes again |
@@ -98,6 +98,11 @@ it. Gather mechanically, judge with care:
   (Ask the user if you can't check the tracker.)
 - **Assumption drift:** re-read the plan's Design assumptions against the
   current code — do the named files/functions/versions still exist?
+- **Shape drift:** ask the bundle whether the plan's shape letters changed after approval: `node ../plot/scripts/board/plot-ask.mjs shape-drift <slug>`. It compares the author letter, the juror letter of the newest shape round and every slice letter at the commit that wrote the `Approved:` line against `origin/<default>`, whatever `Shape gates` reads. Branch on the first word and the exit code, never on whether stdout is empty:
+  - **Exit 0, `drift <changes>`:** report it as drift, naming each change as the bundle printed it (`author V->O`, `juror V->H`, `slice <branch> none->V`). Under `PLOT_UNATTENDED=1`, stop with the `PLOT-UNASKED` line below.
+  - **Exit 0, `clean`:** no shape drift. It does not stop the preflight.
+  - **Exit 0, `no-reading`:** the plan held no shape letter at its approval commit, such as a plan approved before shape letters existed. It keeps its approval, and `no-reading` does not stop the preflight, attended or unattended.
+  - **Exit 2, `unaskable <why>`:** git did not read the plan or its history. Name `<why>` as a gap in the preflight; never read it as `clean`.
 
 Verdict, per the guidance principle (name the signal, advise):
 
@@ -143,7 +148,12 @@ worktree cut from `origin/<default>` and never opens the main checkout.
 `startImplement` restores whatever branch the checkout was on before the
 run once the run ends, as a backstop for a run that deviates from this
 step — not licence to check out a branch under `--brief-only`, and not the
-mechanism either step relies on to keep the checkout clean. Three runs on
+mechanism either step relies on to keep the checkout clean. A run that ends
+while an implement run for another plan holds the checkout leaves it where
+it is; a brief run or a detached board run never restores the checkout, so
+it does not count. A run that started while another run held the checkout
+restores the default branch instead of its starting branch. The run appends one
+`checkout:` line to its log that names the branch it found and what it did. Three runs on
 2026-10-26 wrote the brief and the `Started:` line directly into the main
 checkout and left byte-identical leftovers there that made
 `git merge --ff-only origin/main` refuse — the restore does not undo a
@@ -302,11 +312,12 @@ write and commit the brief there, push, then remove the worktree and the
 throwaway branch) — the same shape `plot-dispatch.sh`'s
 `write_started_record` already uses to book a `Started:` record, and the
 same shape `plot-brief-book.mjs` above runs on every call rather than only
-on a retry. **Never** recover with a bare `git reset`: a mixed reset (the
-default, with neither `--hard` nor `--soft`) moves `HEAD` without moving
-the working tree, so a later `git add -A` in that checkout would commit
-the reversal of every commit the reset skipped past. The main-checkout
-gate refuses that reset outright; the point here is to never need the
+on a retry. **Never** recover with a `git reset` that moves `HEAD`
+without `--hard`, `--keep` or `--merge`, `--soft` included: it leaves the
+working tree behind `HEAD`, so a later commit in that checkout records the
+reversal of every commit the reset skipped past. The main-checkout gate
+refuses that reset outright, and allows `git reset -- <path>` to unstage
+a file; the point here is to never need the
 refusal, by recovering a way that was always going to work.
 
 **The brief is interpretation, not extraction.** A summary of the plan is
@@ -454,7 +465,10 @@ Commit it where the plan lives (same branch in `same-branch` flow;
 default branch in direct flows — see `/plot-approve` step 4 for the
 exact push mechanics and the branch-protection fallback; the plan's
 branch otherwise). The `brief-push` gate refuses a `git push` of the
-branch the run briefs. The board derives **Ready** (approved, no
+branch the run briefs. Where the run names no brief branch, the gate
+refuses every push except one of the default branch, and refuses every
+push where the default branch does not read. Name the refspec: the gate
+refuses a bare `git push` in a directory the command does not name. The board derives **Ready** (approved, no
 `Started:`) vs **In progress** from exactly this record.
 
 **This commit follows step 4's fetch-first and rejected-push mechanics

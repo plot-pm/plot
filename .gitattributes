@@ -60,8 +60,10 @@ skills/plot/scripts/board/plot-claim-answer.mjs -merge
 skills/plot/scripts/board/plot-checkout-yield.mjs -merge
 skills/plot/scripts/board/plot-continue-command.mjs -merge
 skills/plot/scripts/board/plot-restart-command.mjs -merge
+skills/plot/scripts/board/plot-amend-command.mjs -merge
 skills/plot/scripts/board/plot-restart-stopped-command.mjs -merge
 skills/plot/scripts/board/plot-loose-delete-command.mjs -merge
+skills/plot/scripts/board/plot-pinned-delete.mjs -merge
 skills/plot/scripts/board/plot-approve.mjs -merge
 skills/plot/scripts/board/plot-approve-command.mjs -merge
 skills/plot/scripts/board/plot-deliver-command.mjs -merge
@@ -101,6 +103,7 @@ skills/plot/scripts/board/plot-bitbucket-mergeable.mjs -merge
 skills/plot/scripts/board/plot-movable.mjs -merge
 skills/plot/scripts/board/plot-old-label.mjs -merge
 skills/plot/scripts/board/plot-panel.mjs -merge
+skills/plot/scripts/board/plot-plan-checks.mjs -merge
 skills/plot/scripts/board/plot-prompt.mjs -merge
 skills/plot/scripts/board/plot-prompt-exit.mjs -merge
 skills/plot/scripts/board/plot-propose-stack.mjs -merge

@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { MergePorts } from '@plot-pm/domain/workflows/merge';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { runLogFixture } from '@plot-pm/domain/adapters';
-import { type ConversationHolds, mergeTick, type MergeRefusals } from '../../src/shared/auto-merge.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { OPEN_SWEEP_MS } from '@plot-pm/domain/rules/open-sweep';
+import { removeTree } from '../rm-tree.mjs';
+import { type ConversationHolds, mergeTick, type MergeRefusals, type NotOpenHolds } from '../../src/shared/auto-merge.js';
 
 const TIP = 'c'.repeat(40);
 const NOW = Date.parse('2026-10-30T12:00:00Z');
@@ -55,7 +60,14 @@ const readings = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never;
 
-const portsFor = (said: 'answered' | 'failed', conversations: Record<number, unknown> = {}) => {
+/** A PR hold store with no file for any PR: it holds nothing. */
+const NO_PR_HOLD = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
+
+const portsFor = (
+  said: 'answered' | 'failed',
+  conversations: Record<number, unknown> = {},
+  prHolds: Record<number, unknown> = {},
+) => {
   const calls: string[][] = [];
   const asked: number[] = [];
   const ports = {
@@ -91,6 +103,7 @@ const portsFor = (said: 'answered' | 'failed', conversations: Record<number, unk
     now: () => NOW,
     requireReading: true,
     caller: 'fleetd',
+    prHold: { ...NO_PR_HOLD, read: async (n: number) => prHolds[n] ?? { ok: true, value: { kind: 'absent' } } },
   } as unknown as MergePorts;
   return { ports, calls, asked };
 };
@@ -109,6 +122,15 @@ describe('mergeTick', () => {
     const out = await tick([row(5), row(3)], {}, ports);
     expect(calls).toEqual([['pr-merge', '3', '--match-head', head(3)]]);
     expect(out.merged).toMatchObject({ pr: 3, result: { merged: true } });
+  });
+
+  it('holds an edit-held PR as edit-held and merges the next one', async () => {
+    const { ports, calls } = portsFor('answered');
+    const editHolds = async (branch: string) =>
+      branch === 'feature/p3' ? ('unaskable' as const) : { person: { kind: 'absent' as const }, amend: { kind: 'absent' as const }, pid: 'unread' as const };
+    const out = await tick([row(3), row(5)], { editHolds }, ports);
+    expect(out.steps[0]).toEqual({ pr: 3, step: { step: 'hold', reason: 'edit-held' } });
+    expect(calls).toEqual([['pr-merge', '5', '--match-head', head(5)]]);
   });
 
   it('merges nothing on a pass right after a merge: the tip moved, the reading did not refresh', async () => {
@@ -148,6 +170,7 @@ describe('mergeTick', () => {
           ...ports,
           host: { ...ports.host, prState: async (n: number) => { const out = await prState(n); return { ...out, value: { ...out.value, base } }; } },
           defaultBranch: { read: async () => ({ ok: true, value: RED }) },
+          prHold: NO_PR_HOLD,
         } as unknown as MergePorts,
       };
     };
@@ -181,6 +204,7 @@ describe('mergeTick', () => {
           host: { ...ports.host, prState: async (n: number) => { const out = await prState(n); return { ...out, value: { ...out.value, base: SPRINT } }; } },
           defaultBranch: { read: async () => ({ ok: true, value: RED }) },
           baseBranch: () => ({ read: async () => ({ ok: true, value: base }) }),
+          prHold: NO_PR_HOLD,
         } as unknown as MergePorts,
       };
     };
@@ -302,6 +326,37 @@ describe('mergeTick action-log records', () => {
     ]);
   });
 
+  it('names the plan that names the branch on merge and merge-hold, read back through the file adapter', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-merge-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const planOf = async (branch: string) => (branch === 'feature/p3' ? '2026-12-05-plan-a' : '');
+      const o = { repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog, planOf };
+      await mergeTick([row(3)], readings({ backend: 'github', mergerApp: { read: 'absent' } }), portsFor('answered').ports, new Map(), '/nowhere', () => false, o, new Set());
+      await mergeTick([row(3)], readings({}), portsFor('answered').ports, new Map(), '/nowhere', () => false, o);
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([
+        ['2026-12-05-plan-a', 'feature/p3', 'merge-hold'],
+        ['2026-12-05-plan-a', 'feature/p3', 'merge'],
+      ]);
+    } finally {
+      removeTree(home);
+    }
+  });
+
+  it('writes an empty plan on a merge line where no plan names the branch, and the line reads back', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-merge-log-'));
+    try {
+      const runLog = runLogFile({ home });
+      const o = { repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog, planOf: async () => '' };
+      await mergeTick([row(3)], readings({}), portsFor('answered').ports, new Map(), '/nowhere', () => false, o);
+      const read = await runLog.read();
+      expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/p3', 'merge']]);
+    } finally {
+      removeTree(home);
+    }
+  });
+
   it('logs nothing for a non-merger hold', async () => {
     const { ports } = portsFor('answered');
     const o = opts();
@@ -350,6 +405,7 @@ describe('mergeTick on a red default branch', () => {
         },
       },
       checks: ['CI'],
+      prHold: NO_PR_HOLD,
     } as unknown as MergePorts;
     return { ports: withRepairHead, calls, asked };
   };
@@ -432,6 +488,7 @@ describe('mergeTick on a red sprint base', () => {
           runsForSha: async (_b: string, sha: string) => ({ ok: true, value: [{ sha, status: 'completed', conclusion: runs, url: '', workflow: 'CI' }] }),
         },
         checks: ['CI'],
+        prHold: NO_PR_HOLD,
       } as unknown as MergePorts,
     };
   };
@@ -536,5 +593,160 @@ describe('mergeTick under a person hold of the release', () => {
     const { ports, calls } = portsFor('answered');
     await tick([row(3, { base: 'main' })], { ...held, release: { rows: [RELEASE], record: { ...HOLD, act: 'lift' } } }, ports);
     expect(calls).toEqual([['pr-merge', '3', '--match-head', head(3)]]);
+  });
+});
+
+describe('mergeTick — a PR the host reports not open', () => {
+  const T0 = '2026-10-30T10:30:00Z';
+  const stamp = (n: number, updatedAt: string, over: Partial<PrIndexRow> = {}) => row(n, { updatedAt, ...over });
+  const opts = () => ({ repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog: runLogFixture() });
+  /** Ports whose host answers `state` for the PRs in `closed`, and counts every `prState` call. */
+  const answering = (closed: readonly number[], over: Record<string, unknown> = {}) => {
+    const { ports, calls } = portsFor('answered');
+    const asked: number[] = [];
+    const host = ports.host as unknown as { prState: (n: number) => Promise<{ ok: true; value: Record<string, unknown> }> };
+    const inner = host.prState;
+    host.prState = async (n: number) => {
+      asked.push(n);
+      const answer = await inner(n);
+      return { ok: true, value: { ...answer.value, ...(closed.includes(n) ? { state: 'CLOSED' } : {}), ...over } };
+    };
+    return { ports, calls, asked };
+  };
+  const pass = (rows: PrIndexRow[], ports: MergePorts, notOpen: NotOpenHolds, o?: ReturnType<typeof opts>) =>
+    mergeTick(rows, readings({}), ports, new Map(), '/nowhere', () => false, o, undefined, undefined, undefined, notOpen);
+
+  it('asks the host once per head and logs one failed: pr-not-open line', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    const o = opts();
+    for (let i = 0; i < 3; i += 1) await pass([stamp(3, T0)], ports, notOpen, o);
+    expect(asked).toEqual([3]);
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: T0, since: NOW });
+    expect(o.runLog.lines.map((l) => l.outcome)).toEqual(['failed: pr-not-open']);
+  });
+
+  it('asks again once the row’s updatedAt is newer', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([stamp(3, T0)], ports, notOpen);
+    await pass([stamp(3, '2026-10-30T11:00:00Z')], ports, notOpen);
+    expect(asked).toEqual([3, 3]);
+  });
+
+  it('asks again once the head moves', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([stamp(3, T0)], ports, notOpen);
+    const moved = stamp(3, T0, { headSha: head(9), checksSha: head(9), plotReviewSha: head(9), plotReviewCheckedSha: head(9) });
+    await pass([moved], ports, notOpen);
+    expect(asked).toEqual([3, 3]);
+  });
+
+  it('asks again once OPEN_SWEEP_MS has passed since the refusal, with the row unchanged', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map([[3, { head: head(3), at: T0, since: NOW - OPEN_SWEEP_MS + 1 }]]);
+    await pass([stamp(3, T0)], ports, notOpen);
+    expect(asked).toEqual([]);
+    notOpen.set(3, { head: head(3), at: T0, since: NOW - OPEN_SWEEP_MS });
+    await pass([stamp(3, T0)], ports, notOpen);
+    expect(asked).toEqual([3]);
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: T0, since: NOW });
+  });
+
+  it('asks again once OPEN_SWEEP_MS has passed for a row with no updatedAt', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map([[3, { head: head(3), at: '', since: NOW - OPEN_SWEEP_MS }]]);
+    await pass([row(3)], ports, notOpen);
+    expect(asked).toEqual([3]);
+  });
+
+  it('keeps the hold for a row with no updatedAt', async () => {
+    const { ports, asked } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([row(3)], ports, notOpen);
+    await pass([row(3)], ports, notOpen);
+    expect(asked).toEqual([3]);
+    expect(notOpen.get(3)).toEqual({ head: head(3), at: '', since: NOW });
+  });
+
+  it('merges the next PR while the lower one is held', async () => {
+    const { ports, calls } = answering([3]);
+    const notOpen: NotOpenHolds = new Map();
+    await pass([stamp(3, T0), stamp(5, T0)], ports, notOpen);
+    expect(calls).toEqual([]);
+    const second = await pass([stamp(3, T0), stamp(5, T0)], ports, notOpen);
+    expect(calls).toEqual([['pr-merge', '5', '--match-head', head(5)]]);
+    expect(second.merged).toMatchObject({ pr: 5, result: { merged: true } });
+  });
+
+  it('sets no hold on a head-moved refusal', async () => {
+    const { ports, asked } = answering([], { headSha: head(9) });
+    const notOpen: NotOpenHolds = new Map();
+    const first = await pass([stamp(3, T0)], ports, notOpen);
+    expect(first.merged).toMatchObject({ result: { merged: false, reason: 'head-moved' } });
+    await pass([stamp(3, T0)], ports, notOpen);
+    expect(asked).toEqual([3, 3]);
+    expect(notOpen.size).toBe(0);
+  });
+});
+
+describe('mergeTick — the hand-over of a conflicting or host-refused PR', () => {
+  const opts = () => ({ repoRoot: '/nowhere', scriptsDir: '/nowhere', runLog: runLogFixture() });
+  /** Ports whose host answers `over` on every `prState` call. */
+  const answering = (said: 'answered' | 'failed', over: Record<string, unknown> = {}) => {
+    const { ports, calls } = portsFor(said);
+    const host = ports.host as unknown as { prState: (n: number) => Promise<{ ok: true; value: Record<string, unknown> }> };
+    const inner = host.prState;
+    host.prState = async (n: number) => {
+      const answer = await inner(n);
+      return { ok: true, value: { ...answer.value, ...over } };
+    };
+    return { ports, calls };
+  };
+  const pass = (rows: PrIndexRow[], ports: MergePorts, owed: Map<number, number>, o?: ReturnType<typeof opts>) =>
+    mergeTick(rows, readings({}), ports, new Map(), '/nowhere', () => false, o, undefined, undefined, undefined, undefined, owed);
+
+  it('owes a conflicting PR three re-asks, makes no pr-merge call and logs the reason', async () => {
+    const { ports, calls } = answering('answered', { mergeable: 'conflicting' });
+    const owed = new Map<number, number>();
+    const o = opts();
+    const out = await pass([row(3)], ports, owed, o);
+    expect(out.merged).toMatchObject({ pr: 3, result: { merged: false, reason: 'conflicting' } });
+    expect(calls).toEqual([]);
+    expect([...owed]).toEqual([[3, 3]]);
+    expect(o.runLog.lines).toEqual([
+      { plan: '', branch: 'feature/p3', pr: '3', head: head(3), step: 'merge', outcome: 'failed: conflicting', at: new Date(NOW).toISOString() },
+    ]);
+  });
+
+  it('owes a host-refused PR three re-asks', async () => {
+    const { ports } = answering('failed');
+    const owed = new Map<number, number>();
+    await pass([row(3)], ports, owed);
+    expect([...owed]).toEqual([[3, 3]]);
+  });
+
+  it('owes a merged PR nothing', async () => {
+    const { ports } = answering('answered');
+    const owed = new Map<number, number>();
+    const out = await pass([row(3)], ports, owed);
+    expect(out.merged).toMatchObject({ pr: 3, result: { merged: true } });
+    expect([...owed]).toEqual([]);
+  });
+
+  it('owes a PR refused for another reason nothing', async () => {
+    const { ports } = answering('answered', { checks: 'failing' });
+    const owed = new Map<number, number>();
+    const out = await pass([row(3)], ports, owed);
+    expect(out.merged).toMatchObject({ pr: 3, result: { merged: false, reason: 'checks-not-green' } });
+    expect([...owed]).toEqual([]);
+  });
+
+  it('resets a count the PR pass already holds to three, and leaves other counts alone', async () => {
+    const { ports } = answering('answered', { mergeable: 'conflicting' });
+    const owed = new Map<number, number>([[3, 1], [9, 2]]);
+    await pass([row(3)], ports, owed);
+    expect([...owed]).toEqual([[3, 3], [9, 2]]);
   });
 });

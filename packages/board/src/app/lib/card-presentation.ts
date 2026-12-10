@@ -354,6 +354,24 @@ export const reasonWords = (reason: Reason, unavailable: PresentOptions['unavail
       return reason.state === null
         ? 'the plan\'s state is unreadable'
         : `a ${PLAN_STATE[reason.state][0]} plan cannot be superseded`;
+    case 'shape-refused': {
+      const steps: Record<typeof reason.refusal, string> = {
+        'shape-gates-unrecognised': `the 'Shape gates' config key reads '${reason.value ?? ''}', which is none of on, true, disagree, all, off, false — set it to one of the six`,
+        'shape-juror-ambiguous': `the newest shape round of '${reason.slug}' holds more than one juror file — remove the extra file, or run /challenge-the-plan again`,
+        'shape-juror-unreadable': `the newest juror file of '${reason.slug}' names no shape letter — run the shape round again; plot-panel.mjs check names the defect`,
+        'shape-h': `plan '${reason.slug}' reads H — replace it with separate plans, one shape each: run /plot-idea once per part`,
+        'shape-i-slices': `plan '${reason.slug}' is an I plan with more than two slices — merge the slices to two, or change the letter`,
+        'shape-slice-letter-on-i': `plan '${reason.slug}' is an I plan and a slice carries a letter — remove the slice letter, or change the plan's letter`,
+        'shape-slice-letter-invalid': `a slice letter of plan '${reason.slug}' is not A or O, or equals the plan's letter — write A or O, or remove it`,
+        'shape-slice-exception-not-first': `a slice letter of plan '${reason.slug}' sits after the first slice — move the lettered slice first, or split the plan`,
+      };
+      return steps[reason.refusal];
+    }
+    case 'shape-person': {
+      const letters = `${reason.author === null ? 'no author letter' : `author ${reason.author}`}, ${reason.juror === null ? 'no juror letter' : `juror ${reason.juror}`}`;
+      const why = reason.cause === 'shape-disagree' ? `the plan reads ${letters}, which disagree` : `the plan reads ${letters}, an O plan`;
+      return `${why} — a person approves it: run /plot-approve ${reason.slug} --who <handle>`;
+    }
     case 'linked-from-many-stories': return `linked from ${reason.stories.length} stories`;
     case 'lineage-unknown': return `${reason.relation} unread — ${REACH[reason.reach]}`;
   }

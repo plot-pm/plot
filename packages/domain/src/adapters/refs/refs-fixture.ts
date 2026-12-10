@@ -164,6 +164,12 @@ export interface RefsFixture {
   additions?: Readonly<Record<string, string>>;
   /** Each file's repository-relative path to its adding commit's author name. */
   authors?: Readonly<Record<string, string>>;
+  /**
+   * `<base>..<tip>` to each file's repository-relative path and the author
+   * of the commit in that range that added it, for {@link Refs.branchPlanAuthors}.
+   * A range absent here answers no file.
+   */
+  branchAuthors?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The merge commits on the default branch, newest first. */
   merges?: readonly MergeCommit[];
   /**
@@ -172,7 +178,7 @@ export interface RefsFixture {
    */
   ancestry?: Readonly<Record<string, Containment>>;
   /** The operations that fail on this estate, by port member name. */
-  failing?: readonly ('planAdditions' | 'planAuthors' | 'mergeSubjects' | 'contains' | 'containsMany' | 'commitSubjects' | 'firstParentCommits' | 'commitFiles')[];
+  failing?: readonly ('planAdditions' | 'planAuthors' | 'branchPlanAuthors' | 'mergeSubjects' | 'contains' | 'containsMany' | 'commitSubjects' | 'firstParentCommits' | 'commitFiles')[];
   /**
    * The branches whose `remoteHead` call fails, answering `unknown`.
    *
@@ -271,6 +277,7 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
   const firstParentCommitLists = fixture.firstParentCommitLists ?? {};
   const additions = fixture.additions ?? {};
   const authors = fixture.authors ?? {};
+  const branchAuthors = fixture.branchAuthors ?? {};
   const merges = fixture.merges ?? [];
   const ancestry = fixture.ancestry ?? {};
   const failing = new Set(fixture.failing ?? []);
@@ -505,6 +512,14 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
       const prefix = dir.endsWith('/') ? dir : `${dir}/`;
       return answered<ReadonlyMap<string, string>>(
         new Map(Object.entries(authors).filter(([path]) => path.startsWith(prefix))),
+      );
+    },
+
+    branchPlanAuthors: async (base, tip, dir) => {
+      if (failing.has('branchPlanAuthors')) return failed<ReadonlyMap<string, string>>();
+      const prefix = dir.endsWith('/') ? dir : `${dir}/`;
+      return answered<ReadonlyMap<string, string>>(
+        new Map(Object.entries(branchAuthors[`${base}..${tip}`] ?? {}).filter(([path]) => path.startsWith(prefix))),
       );
     },
 

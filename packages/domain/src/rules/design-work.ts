@@ -7,7 +7,7 @@ import {
   type SlotRefusalInput,
 } from './fleet-run.js';
 import { SPEC_PLACEHOLDER, specOf } from '../workflows/needs-design.js';
-import type { PrLookup } from '../ports/host.js';
+import type { MergedAnswer, PrLookup } from '../ports/host.js';
 
 /**
  * Whether a plan's `## Spec` section carries no design work yet: absent, empty,
@@ -20,6 +20,68 @@ import type { PrLookup } from '../ports/host.js';
 export const specIsEmpty = (text: string): boolean => {
   const body = specOf(text);
   return body === '' || body === SPEC_PLACEHOLDER;
+};
+
+/** A plan file read from a spec branch: its text, no plan file in the tree, or a read that failed. */
+export type SpecPlanRead =
+  | { readonly kind: 'read'; readonly text: string }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unreadable' };
+
+/** What `specRestartArm` reads about one plan's spec branch. */
+export interface SpecRestartReadings {
+  /** `claimTip`'s answer for `idea/<slug>-spec` on origin. */
+  readonly specRef: ClaimAnswer;
+  /** Whether a spec run of the plan is going on this machine. */
+  readonly runningHere: boolean;
+  /** The host's newest PR for the spec branch, or `'unknown'` where the host could not answer. */
+  readonly pr: PrLookup | 'unknown';
+  /** The plan file on the spec branch. */
+  readonly plan: SpecPlanRead;
+  /** Whether the host merged any PR for the spec branch. */
+  readonly merged: MergedAnswer;
+}
+
+/** Why `specRestartArm` performs nothing. */
+export type SpecRestartRefusal = 'unknown' | 'running' | 'open-pr' | 'merged' | 'plan-unreadable';
+
+/** What `specRestartArm` answers: the arm to perform, or the refusal. */
+export type SpecRestartArm =
+  | { readonly arm: 'start' }
+  | { readonly arm: 'delete-then-start' }
+  | { readonly arm: 'pr-opened' }
+  | { readonly arm: 'refused'; readonly reason: SpecRestartRefusal };
+
+/**
+ * The arm `plot-design restart` performs for one plan's spec branch.
+ *
+ * - `unknown` where the spec ref, or for a `work` ref the PR, cannot be read.
+ * - `running` where a spec run is going on this machine.
+ * - `start` for an `absent` ref; `delete-then-start` for a `claim-only` ref.
+ * - For a `work` ref: `open-pr` for an open PR, `merged` for a merged PR;
+ *   `pr-opened` for no PR and a written `## Spec`; `plan-unreadable` where
+ *   the plan read failed; `merged` where the host does not answer
+ *   `not-merged`; `delete-then-start` otherwise. A `missing` plan reads as
+ *   an empty spec.
+ *
+ * @param readings - the spec ref, the run, the PR, the plan and the merge answer.
+ * @returns the arm, or the refusal and its reason. Never throws.
+ */
+export const specRestartArm = (readings: SpecRestartReadings): SpecRestartArm => {
+  const refuse = (reason: SpecRestartRefusal): SpecRestartArm => ({ arm: 'refused', reason });
+  if (readings.specRef === 'unknown') return refuse('unknown');
+  if (readings.runningHere) return refuse('running');
+  if (readings.specRef === 'absent') return { arm: 'start' };
+  if (readings.specRef === 'claim-only') return { arm: 'delete-then-start' };
+  const pr = readings.pr;
+  if (pr === 'unknown') return refuse('unknown');
+  if (pr !== null && pr.state === 'OPEN') return refuse('open-pr');
+  if (pr !== null && pr.state === 'MERGED') return refuse('merged');
+  if (readings.plan.kind === 'unreadable') return refuse('plan-unreadable');
+  const written = readings.plan.kind === 'read' && !specIsEmpty(readings.plan.text);
+  if (pr === null && written) return { arm: 'pr-opened' };
+  if (readings.merged !== 'not-merged') return refuse('merged');
+  return { arm: 'delete-then-start' };
 };
 
 /** What `designWork` answers: start a spec run, retry its PR, or do nothing. */

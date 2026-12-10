@@ -27,7 +27,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { commitAndPush, cutBooking, Refused, type LadderContext, type Printer } from './ladder.js';
+import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, Refused, type LadderContext, type Printer } from './ladder.js';
 import { findPlanForBranch, planBaseFor } from './plan-lookup.js';
 import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
 
@@ -40,7 +40,7 @@ export interface RecordPrContext extends LadderContext {
   /** Names the booking worktree apart from a concurrent run's. */
   pid: number;
   /** The ref reader `planBaseFor` asks where the plan file is held. */
-  refs: Pick<Refs, 'defaultBranch' | 'fileExistsSync' | 'branchTips' | 'contains'>;
+  refs: Pick<Refs, 'defaultBranch' | 'fileExistsSync' | 'branchTips' | 'contains' | 'resolve'>;
   /** The planning clone the record goes to; absent records in this repository. */
   source?: RecordSource;
 }
@@ -78,14 +78,18 @@ export const parseRecordPrArgs = (argv: readonly string[]): RecordPrArgs | strin
  * tree: `planBaseFor` over the plan file `findPlanForBranch` finds there.
  *
  * @returns the branch without `origin/`; `''` for the default branch, and where
- *   the caller's tree holds no plan naming `branch`.
+ *   the caller's tree holds no plan naming `branch`. Throws {@link Refused}
+ *   where the caller's plan directory does not read.
  */
 const planHome = async (ctx: RecordPrContext, branch: string): Promise<string> => {
   const store = ctx.planStoreAt(ctx.repoRoot);
   const planDir = await configured(store, 'Plan directory', 'docs/plans/');
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) return '';
-  return planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.file)));
+  // An unread plan directory refuses: answering the default branch would
+  // record the PR on a base nobody read.
+  if (found.kind === 'unread') throw new Refused(`${found.reason} — cannot tell which branch the plan naming '${branch}' lives on`);
+  if (found.kind === 'none') return '';
+  return planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.plan.file)));
 };
 
 /** Reads one config key in `root`, falling back where the read fails or is empty. */
@@ -106,11 +110,12 @@ const resolveMain = async (ctx: RecordPrContext): Promise<string> => {
 /** The plan file in `tmpwt` whose slices name `branch`, as `planDir` spells it, or a refusal. */
 const findPlan = async (store: PlanStore, planDir: string, branch: string, where: string): Promise<string> => {
   const found = await findPlanForBranch(store, planDir, branch);
-  if (found === undefined) throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
-  return found.file;
+  if (found.kind === 'unread') throw new Refused(`${found.reason}${where} — cannot tell which plan names branch '${branch}'`);
+  if (found.kind === 'none') throw new Refused(`no plan in ${planDir}${where} names branch '${branch}'`);
+  return found.plan.file;
 };
 
-/** Appends ` → <repo>#<pr>` to the branch's bullet in `tmpwt` and stages it, or refuses. */
+/** Records `<pr>` on the branch's heading or bullet in `tmpwt` and stages it, or refuses. */
 const annotate = async (
   store: PlanStore,
   ctx: RecordPrContext,
@@ -126,11 +131,12 @@ const annotate = async (
     if (result.reason === 'branch-claimed-twice') {
       throw new Refused(`${rel} names ${args.branch} on lines ${result.lines.join(', ')} — refusing to pick one`);
     }
-    throw new Refused(
-      result.reason === 'already-annotated'
-        ? `${rel} already carries a PR annotation on the ${args.branch} line — refusing to add a second`
-        : `${rel} does not carry a bulleted line for ${args.branch}`,
-    );
+    const sentences = {
+      'already-annotated': `${rel} already carries a PR annotation on the ${args.branch} line — refusing to add a second`,
+      'heading-takes-no-repo': `${rel} names ${args.branch} in a heading, which reads PR: #N only — refusing to write ${repo}#${args.pr}`,
+      'branch-unaddressed': `${rel} carries no heading or bulleted line for ${args.branch} in a slice section`,
+    } as const;
+    throw new Refused(sentences[result.reason]);
   }
   const written = await store.writeText(rel, result.content);
   if (!written.ok) throw new Refused(`could not write ${rel} in ${tmpwt}`);
@@ -171,8 +177,9 @@ export const recordPr = async (ctx: RecordPrContext, args: RecordPrArgs, write: 
 
   // A named branch is cut and pushed as given: the `State branch` route
   // belongs to the default branch only, as in `plot-brief-book.mjs`.
+  const kept = named ? await clearStaleBooking(ctx, tmpwt, bookbr) : null;
   const added = named ? await ctx.trees.addBranch(tmpwt, bookbr, `origin/${main}`) : await cutBooking(ctx, tmpwt, bookbr, main, 'add');
-  if (!added.ok) throw new Refused(`could not prepare a booking worktree at ${tmpwt}`);
+  if (!added.ok) throw new Refused(kept === null ? `could not prepare a booking worktree at ${tmpwt}` : keptBookingRefusal(kept, bookbr));
   try {
     // Read inside the booking worktree, so the search sees origin/<main>'s
     // plan directory and nothing a dirty main checkout holds.

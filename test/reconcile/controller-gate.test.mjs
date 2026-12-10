@@ -14,7 +14,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -222,6 +222,11 @@ test('controller gate: plot-approve-command.mjs passes the gate in a main checko
 
 test('controller gate: plot-deliver-command.mjs passes the gate in a main checkout with no receipt', () => {
   const r = run(repo(), 'node skills/plot/scripts/board/plot-deliver-command.mjs some-slug');
+  assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
+});
+
+test('controller gate: plot-ask.mjs ticket-plan-retry passes the gate in a main checkout with no receipt', () => {
+  const r = run(repo(), 'node skills/plot/scripts/board/plot-ask.mjs ticket-plan-retry PROJ-12');
   assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
 });
 
@@ -867,12 +872,11 @@ test('controller gate: #2706 widens the reader set past ls, cat and git grep to 
   assert.equal(run(repo(), `grep -c foo ${D}`).status, 0, 'a bare grep is a read, not a run');
 });
 
-test('controller gate: sed stays refused on purpose — #2706 did not widen past isReader', () => {
-  // NOT FIXED, and the plan says so rather than implying a completeness it
-  // refused. `sed` runs with an `e` command and writes with a `w` flag, so it
-  // stays out of `READERS`; a `sed` naming a gated script is a known false
-  // positive, kept deliberately rather than widened past what was measured.
-  assert.equal(run(repo(), `sed -n '1,5p' ${D}`).status, 2, 'sed is a known false positive, kept deliberately');
+test('controller gate: a print-only sed naming a gated script is a read — #3967', () => {
+  // `isPrintRead` admits a print-only `sed` into `isReadSegment`; a `sed` that
+  // edits in place stays a run.
+  assert.equal(run(repo(), `sed -n '1,5p' ${D}`).status, 0, 'a print-only sed is a read');
+  assert.equal(run(repo(), `sed -i '' 's/a/b/' ${D}`).status, 2, 'an in-place sed is a run');
 });
 
 test('controller gate: a process-table read naming a gated bundle is a read — #2530', () => {
@@ -1004,6 +1008,8 @@ for (const [route, bundle, body] of [
   ['needs-design', /plot-needs-design\.mjs <slug>/, '{"slug":"p"}'],
   ['supersede', /plot-supersede\.mjs --by <successor> <slug>/, '{"slug":"p","by":"q"}'],
   ['story-status', /plot-story-status\.mjs <slug> <status>/, '{"slug":"p","status":"active"}'],
+  ['route-decide', /plot-ask\.mjs['"]? route-decide <pr> <sha> accept\|fixer/, '{"pr":7,"sha":"abc","decision":"accept"}'],
+  ['ticket-plan-retry', /plot-ask\.mjs['"]? ticket-plan-retry <key>/, '{"key":"PROJ-12"}'],
 ]) {
   test(`controller gate: a POST to /api/${route} is refused, names the bundle, and offers no receipt escape`, () => {
     const r = run(repo(), `curl -X POST http://localhost:4000/api/${route} -d '${body}'`);
@@ -1025,4 +1031,25 @@ test('controller gate: a quoted separator in a read does not split it, and a rea
   assert.equal(read.status, 0, `a quoted | is not a separator (stderr: ${read.stderr})`);
   const real = run(dir, 'true && bash skills/plot/scripts/plot-approve.sh x');
   assert.equal(real.status, 2, `an unquoted && still splits (stderr: ${real.stderr})`);
+});
+
+test('controller gate: a pinned merge of a held PR refuses from a linked worktree, and another PR passes', () => {
+  const dir = repo();
+  const desk = path.join(path.dirname(dir), 'desk');
+  execSync(`git worktree add -q ${JSON.stringify(desk)} -b desk`, { cwd: dir, stdio: 'pipe' });
+  // The record plot-ask.mjs pr-hold writes; its writer asks the host whether the PR is open, so this sandbox writes the file.
+  mkdirSync(path.join(dir, '.plot', 'state', 'pr-hold'), { recursive: true });
+  writeFileSync(
+    path.join(dir, '.plot', 'state', 'pr-hold', '3940.json'),
+    JSON.stringify({ v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: 'client review' }),
+  );
+  for (const command of ['gh pr merge 3940 --squash --match-head-commit deadbeef', 'bash skills/plot/scripts/plot-host.sh pr-merge 3940 --match-head deadbeef']) {
+    const held = run(desk, command);
+    assert.equal(held.status, 2, `must block ${command} (stderr: ${held.stderr})`);
+    assert.match(held.stderr, /person-hold/);
+    assert.match(held.stderr, /jwloka/);
+    assert.match(held.stderr, /pr-hold-lift 3940/);
+  }
+  const other = run(desk, 'gh pr merge 12 --squash --match-head-commit deadbeef');
+  assert.equal(other.status, 0, `another PR passes (stderr: ${other.stderr})`);
 });

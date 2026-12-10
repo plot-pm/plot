@@ -22,6 +22,7 @@ import {
   dispatchCommandArtifact,
   continueCommandArtifact,
   restartCommandArtifact,
+  amendCommandArtifact,
   looseDeleteCommandArtifact,
   restartStoppedCommandArtifact,
   deskLoopArtifact,
@@ -89,10 +90,11 @@ if (!fs.existsSync(clientHtml)) {
   process.exit(1);
 }
 
-// `@plot-pm/fleet` builds nine bundles: `plot-fleetd.mjs`,
+// `@plot-pm/fleet` builds these bundles among others: `plot-fleetd.mjs`,
 // `plot-worker-loop.mjs`, `plot-fleet-size.mjs`, `plot-prompt.mjs`,
 // `plot-dispatch-command.mjs`, `plot-continue-command.mjs`,
-// `plot-restart-command.mjs`, `plot-desk-loop.mjs` and `plot-pr-reader.mjs`. This
+// `plot-restart-command.mjs`, `plot-amend-command.mjs`, `plot-desk-loop.mjs`
+// and `plot-pr-reader.mjs`. This
 // file keeps their `shipped*` declarations, because the gates and
 // `bundles.generated.ts` derive the generated set from this file alone, and
 // copies each bundle from `packages/fleet/dist/` to its shipped path.
@@ -490,6 +492,7 @@ fs.chmodSync(shippedPrompt, 0o755);
 const shippedDispatchCommand = path.join(here, '../../skills/plot/scripts/board/plot-dispatch-command.mjs');
 const shippedContinueCommand = path.join(here, '../../skills/plot/scripts/board/plot-continue-command.mjs');
 const shippedRestartCommand = path.join(here, '../../skills/plot/scripts/board/plot-restart-command.mjs');
+const shippedAmendCommand = path.join(here, '../../skills/plot/scripts/board/plot-amend-command.mjs');
 const shippedLooseDeleteCommand = path.join(here, '../../skills/plot/scripts/board/plot-loose-delete-command.mjs');
 const shippedRestartStoppedCommand = path.join(
   here,
@@ -502,6 +505,8 @@ fs.copyFileSync(continueCommandArtifact, shippedContinueCommand);
 fs.chmodSync(shippedContinueCommand, 0o755);
 fs.copyFileSync(restartCommandArtifact, shippedRestartCommand);
 fs.chmodSync(shippedRestartCommand, 0o755);
+fs.copyFileSync(amendCommandArtifact, shippedAmendCommand);
+fs.chmodSync(shippedAmendCommand, 0o755);
 fs.copyFileSync(looseDeleteCommandArtifact, shippedLooseDeleteCommand);
 fs.chmodSync(shippedLooseDeleteCommand, 0o755);
 fs.copyFileSync(restartStoppedCommandArtifact, shippedRestartStoppedCommand);
@@ -590,6 +595,27 @@ await esbuild.build({
 
 fs.copyFileSync(panelArtifact, shippedPanel);
 fs.chmodSync(shippedPanel, 0o755);
+
+// Reads of one plan's text, for the shape tally and the panel's lens. The plan
+// arrives on stdin; the entry spawns nothing and opens nothing, so it imports
+// the narrow `@plot-pm/domain/rules/plan-shape` path and never the package root.
+const planChecksArtifact = path.join(here, 'dist/plot-plan-checks.mjs');
+const shippedPlanChecks = path.join(here, '../../skills/plot/scripts/board/plot-plan-checks.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/plan-checks.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: planChecksArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(planChecksArtifact, shippedPlanChecks);
+fs.chmodSync(shippedPlanChecks, 0o755);
 
 // A finished plan's issue status, for plot-deliver.sh and /plot-release.
 //
@@ -1499,6 +1525,28 @@ await esbuild.build({
 fs.copyFileSync(claimAnswerArtifact, shippedClaimAnswer);
 fs.chmodSync(shippedClaimAnswer, 0o755);
 
+// plot-pinned-delete.mjs — pins a remote branch's tip at
+// `refs/plot/reaped/<branch>/<sha>`, then deletes the remote branch with a
+// lease on that tip, for `plot-dispatch.sh --release`. A launcher over
+// `PinnedTips` and `Trees.deleteRemoteBranch`, with no decision of its own.
+const pinnedDeleteArtifact = path.join(here, 'dist/plot-pinned-delete.mjs');
+const shippedPinnedDelete = path.join(here, '../../skills/plot/scripts/board/plot-pinned-delete.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/pinned-delete.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: pinnedDeleteArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(pinnedDeleteArtifact, shippedPinnedDelete);
+fs.chmodSync(shippedPinnedDelete, 0o755);
+
 // What has drifted, at one scope, for /plot-reconcile.
 //
 // ONCE PER SWEEP, which an operator runs casually — that is the property the
@@ -2346,6 +2394,7 @@ const supersedeKb = (fs.statSync(shippedSupersede).size / 1024).toFixed(1);
 const storyStatusKb = (fs.statSync(shippedStoryStatus).size / 1024).toFixed(1);
 const sprintMemberKb = (fs.statSync(shippedSprintMember).size / 1024).toFixed(1);
 const claimAnswerKb = (fs.statSync(shippedClaimAnswer).size / 1024).toFixed(1);
+const pinnedDeleteKb = (fs.statSync(shippedPinnedDelete).size / 1024).toFixed(1);
 const reapKb = (fs.statSync(shippedReap).size / 1024).toFixed(1);
 const gateKb = (fs.statSync(shippedGate).size / 1024).toFixed(1);
 const bitbucketMergeableKb = (fs.statSync(shippedBitbucketMergeable).size / 1024).toFixed(1);
@@ -2403,6 +2452,7 @@ console.log(`Built plot-supersede.mjs (${supersedeKb} KB) → skills/plot/script
 console.log(`Built plot-story-status.mjs (${storyStatusKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-sprint-member.mjs (${sprintMemberKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-claim-answer.mjs (${claimAnswerKb} KB) → skills/plot/scripts/board/`);
+console.log(`Built plot-pinned-delete.mjs (${pinnedDeleteKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-reap.mjs (${reapKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-gate.mjs (${gateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-bitbucket-mergeable.mjs (${bitbucketMergeableKb} KB) → skills/plot/scripts/board/`);

@@ -11,8 +11,16 @@ import {
   heldSlots,
   judgedReviewState,
   loweredConcurrency,
+  keptMergeable,
+  mergeabilityAskNumbers,
+  mergeabilityOwedOf,
   needsReviewJudgment,
+  nextMergeabilityOwed,
+  withOwedMergeable,
   pendingOpenPrNumbers,
+  pendingReaskNumbers,
+  PR_PENDING_REASK_LIMIT,
+  PR_PENDING_REASK_SLOW_MS,
   prWindowFor,
   reactionTo,
   refreshIntervalMs,
@@ -23,6 +31,7 @@ import {
   waitExhausted,
   type LimitBasis,
   type LimitReading,
+  type MergeabilityAnswer,
   type PrAnswerKind,
   type PrIndex,
   type PrIndexRow,
@@ -77,6 +86,8 @@ export interface PrState {
   prPendingReaskStreak: Map<number, number>;
   /** Epoch ms of each PR's last re-ask by number. */
   prReaskAt: Map<number, number>;
+  /** Mergeability re-asks each open PR is still owed after a merge into its base, by number. */
+  prMergeabilityOwed: Map<number, number>;
   /** Whether the ceiling was observed or predicted. */
   prLimitBasis: LimitBasis;
   /** The account the cap is keyed by, or null. */
@@ -115,6 +126,7 @@ export const freshPrState = (): PrState => ({
   prFullReadFailedAt: null,
   prPendingReaskStreak: new Map(),
   prReaskAt: new Map(),
+  prMergeabilityOwed: new Map(),
   prLimitBasis: 'unknown',
   prAccount: null,
   prNextAt: 0,
@@ -261,9 +273,9 @@ export const PR_BACKOFF_MAX_MS = 120_000;
  * cost stays what it always was. Baking it into this static table would
  * stretch every GitHub refresh to pay for a question most refreshes never
  * ask, the over-declaring failure the paragraph above already names. What
- * bounds its real cost instead is `PR_PENDING_REASK_LIMIT`: a PR cannot be
- * re-asked more than a fixed number of consecutive times, so the worst case
- * is small and finite rather than one more request forever.
+ * bounds its real cost instead is `PR_PENDING_REASK_LIMIT` with
+ * `PR_PENDING_REASK_SLOW_MS`: once every pending PR has spent its streak, the
+ * re-ask costs at most one listing per 300 s in total.
  */
 export const PR_REQUESTS_PER_REFRESH: Record<string, number> = {
   // One `gh pr list --state all` call, whatever the states asked for; the
@@ -293,21 +305,17 @@ export const PR_REQUESTS_PER_REFRESH: Record<string, number> = {
 };
 
 /**
- * How many consecutive re-asks a stuck-`pending` open PR survives before the
- * delta slows down to asking about it by number once per
- * `PR_PENDING_REASK_SLOW_MS` instead of every delta.
+ * The pending re-ask's bounds, re-exported from `rules/pending-reask.ts`.
  *
- * A check queue that never runs would otherwise be re-asked every delta
- * forever — one more request per refresh with no answer ever arriving. 5
- * consecutive no-progress answers, at the GitHub cadence this table prices
- * above (one delta roughly every 60 s), is on the order of five minutes of
- * asking before the cadence slows; the PR is still asked, just at the slower
- * rate, however long it stays open (#2560).
+ * A stuck-`pending`, `failing` or `none` open PR is re-asked on every delta
+ * until it has `PR_PENDING_REASK_LIMIT` (5) consecutive no-progress answers.
+ * After that the re-ask slows but does not stop, and has no cutoff on how
+ * long the PR is open (#2560). All pending numbers share one schedule: one
+ * listing answers and stamps all of them, so once every streak is spent the
+ * re-ask costs at most one `pr-list --state open --rich` call per
+ * `PR_PENDING_REASK_SLOW_MS` (300 s) in total, however many PRs are pending.
  */
-export const PR_PENDING_REASK_LIMIT = 5;
-
-/** The shortest gap between re-asks once `PR_PENDING_REASK_LIMIT` is spent, in ms. */
-export const PR_PENDING_REASK_SLOW_MS = 300_000;
+export { PR_PENDING_REASK_LIMIT, PR_PENDING_REASK_SLOW_MS };
 
 /**
  * How many PRs to ask the host for. The CLI's own default is 30, which is
@@ -1613,11 +1621,25 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       // `pending` until the next full read, as long as `PR_FULL_READ_MS` (24h).
       // `failing` is included — a re-run can turn it green — and so is `none`,
       // which a check or status that reports after the read replaces.
-      const askable = pending.filter((n) => (
-        (entry.prPendingReaskStreak.get(n) ?? 0) < PR_PENDING_REASK_LIMIT
-        || startedAt - (entry.prReaskAt.get(n) ?? 0) >= PR_PENDING_REASK_SLOW_MS
-      ));
-      if (askable.length > 0) {
+      //
+      // ONE SCHEDULE FOR ALL PENDING NUMBERS: the listing answers every open PR,
+      // so where one number is due `pendingReaskNumbers` answers all of them,
+      // and the stamp below gives them one time. Once every streak is spent,
+      // the re-ask costs at most one listing per `PR_PENDING_REASK_SLOW_MS`.
+      const askable = pendingReaskNumbers(
+        pending, entry.prPendingReaskStreak, entry.prReaskAt, startedAt,
+      );
+      // A MERGE INTO A BASE MOVES NO OPEN PR'S `updatedAt` and can change its
+      // mergeability (#4033), so the open rows into a base this pass saw merged
+      // into are owed `MERGEABILITY_REASK_PASSES` re-asks. They ride the same
+      // listing, outside `pendingReaskNumbers`' schedule: the pass count bounds them.
+      const known = new Map((stored?.rows ?? []).map((row) => [row.number, row] as const));
+      for (const row of rows) known.set(row.number, row);
+      const knownRows = Array.from(known.values());
+      const moved = mergeabilityOwedOf(stored, rows);
+      const owed = mergeabilityAskNumbers(entry.prMergeabilityOwed, moved, knownRows);
+      let owedAnswers: Map<number, MergeabilityAnswer> | null = null;
+      if (askable.length > 0 || owed.size > 0) {
         try {
           for (const n of askable) entry.prReaskAt.set(n, startedAt);
           // THE LOOKUPS GO TO THE ASKED ROWS: every other open row ranks as
@@ -1633,12 +1655,24 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
           // `pending` rows as they were; the delta-merge's "keep what it did
           // not see" rule carries them forward unchanged.
           if (reasked.answer === 'answered') {
+            owedAnswers = new Map();
             const stillPending = new Set(askable);
             for (const listed of reasked.rows) {
               const pr = { ...listed } as unknown as PrRecord;
+              if (typeof pr.mergeable !== 'string' || !pr.mergeable) pr.mergeable = 'unknown';
+              if (owed.has(pr.number)) {
+                owedAnswers.set(pr.number, { state: pr.state, mergeable: pr.mergeable });
+                // AN OWED ROW TAKES ONLY THE LISTING'S `mergeable`, and an
+                // `unknown` answer keeps the stored word.
+                const held = known.get(pr.number);
+                if (stillPending.has(pr.number)) {
+                  pr.mergeable = keptMergeable(held?.mergeable, pr.mergeable);
+                } else if (held !== undefined && held.state === 'OPEN') {
+                  rows.push(withOwedMergeable(held, pr.mergeable));
+                }
+              }
               if (!stillPending.has(pr.number)) continue;
               if (typeof pr.url !== 'string') pr.url = '';
-              if (typeof pr.mergeable !== 'string' || !pr.mergeable) pr.mergeable = 'unknown';
               if (!Array.isArray(pr.failing_checks)) pr.failing_checks = [];
               if (typeof pr.author !== 'string') pr.author = '';
               withCarriedChecks(pr, storedByNumber.get(pr.number));
@@ -1680,6 +1714,10 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
           // and stops here.
         }
       }
+      // EVERY OWED COUNT DROPS BY ONE PER PASS, a failed listing included.
+      entry.prMergeabilityOwed = nextMergeabilityOwed(
+        entry.prMergeabilityOwed, moved, knownRows, owedAnswers,
+      );
     }
     // CONTENT-BASED TRIGGER: an all-unknown PR map is the shape a quota failure
     // takes when gh returns successfully. The host answered, but every PR came

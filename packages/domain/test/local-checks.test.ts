@@ -5,12 +5,15 @@ import { fileURLToPath } from 'node:url';
 import {
   ciSelection,
   corpusGlobs,
+  corpusReadersCommand,
   estateReaders,
   globToRegExp,
   localChecks,
   plotReads,
   parseList,
   parseLocalChecks,
+  planOnlyChecks,
+  ESTATE_CORPUS_READERS,
   searchTerms,
   shellWord,
   testsNaming,
@@ -522,5 +525,194 @@ describe('launcher selection', () => {
   it('with no launcher map the launcher test is not selected', () => {
     const selection = ciSelection({ changed: [WORKFLOW], generated: [], checks: BOARD_CHECKS, tests: [BATCH], corpus: [], corpusFiles: [], sync, bundles: [APPROVE] });
     expect(selection.tests).toEqual([]);
+  });
+});
+
+describe('planOnlyChecks', () => {
+  it('keeps each check with no {tests} placeholder, in order', () => {
+    const checks = parseLocalChecks('docs/** = echo plan {changed}; docs/** = node --test {tests}; ** = echo gates');
+    expect(planOnlyChecks(checks).map((check) => check.command)).toEqual(['echo plan {changed}', 'echo gates']);
+  });
+});
+
+describe('ciSelection.planOnly', () => {
+  const BUNDLE = 'skills/plot/scripts/board/board-server.mjs';
+  const sync = (planDir: string) => ({
+    planDir,
+    activeIndex: `${planDir}active/`,
+    deliveredIndex: `${planDir}delivered/`,
+    sprintDir: 'docs/sprints/',
+    releaseDir: 'docs/releases/',
+  });
+  const planOnly = (changed: readonly string[], generated: readonly string[] = [], planDir = 'docs/plans/'): boolean =>
+    ciSelection({
+      changed,
+      generated,
+      checks: CHECKS,
+      tests: [],
+      corpus: corpusGlobs(planDir, 'docs/sprints/'),
+      corpusFiles: [],
+      sync: sync(planDir),
+    } satisfies SelectionReadings).planOnly;
+
+  it('answers true for a change under the plan, sprint, story and panel directories', () => {
+    for (const changed of [
+      ['docs/plans/x.md', '.plot/panels/y.md'],
+      ['docs/plans/active/x.md'],
+      ['docs/stories/s/DESIGN.md'],
+      ['docs/sprints/s.md'],
+    ]) {
+      expect(planOnly(changed), changed.join(' ')).toBe(true);
+    }
+  });
+
+  it('answers true for a plan file beside a generated path', () => {
+    expect(planOnly(['docs/plans/x.md', BUNDLE], [BUNDLE])).toBe(true);
+  });
+
+  it('answers false for a plan file beside a script', () => {
+    expect(planOnly(['docs/plans/x.md', 'skills/plot/scripts/a.sh'])).toBe(false);
+  });
+
+  it('answers false for generated paths only, and for no path', () => {
+    expect(planOnly([BUNDLE], [BUNDLE])).toBe(false);
+    expect(planOnly([])).toBe(false);
+  });
+
+  it('answers false for a path with a `..` segment', () => {
+    expect(planOnly(['docs/plans/../x'])).toBe(false);
+  });
+
+  it('reads the plan directory from `Plan directory`', () => {
+    expect(planOnly(['docs/plans/x.md'], [], 'plans/')).toBe(false);
+    expect(planOnly(['plans/x.md'], [], 'plans/')).toBe(true);
+  });
+});
+
+describe('ciSelection.planOnlyReaders', () => {
+  const PARSER = 'test/reconcile/parser.test.mjs';
+  const tests: TestFile[] = [
+    { path: PARSER, text: '// plot-reads: docs/plans\n' },
+    { path: 'test/reconcile/other.test.mjs', text: '// reads nothing\n' },
+  ];
+  const corpusFiles: TestFile[] = [
+    ...ESTATE_CORPUS_READERS.map((file) => ({ path: file, text: '' })),
+    { path: 'packages/domain/corpus/plan-walk-readings.corpus.test.ts', text: '' },
+    { path: 'packages/domain/corpus/production.ts', text: '' },
+  ];
+  const readers = (changed: readonly string[]) => {
+    const selection = ciSelection({
+      changed,
+      generated: [],
+      checks: CHECKS,
+      tests,
+      corpus: corpusGlobs('docs/plans/', 'docs/sprints/'),
+      corpusFiles,
+      sync: {
+        planDir: 'docs/plans/',
+        activeIndex: 'docs/plans/active/',
+        deliveredIndex: 'docs/plans/delivered/',
+        sprintDir: 'docs/sprints/',
+        releaseDir: 'docs/releases/',
+      },
+    } satisfies SelectionReadings);
+    return { planOnly: selection.planOnly, ...selection.planOnlyReaders };
+  };
+  const EIGHT = [
+    'branch-claims',
+    'plan-shape-blind',
+    'plan-store',
+    'plan-walk-estate',
+    'sprint-item',
+    'sprint-score',
+    'slice-chain',
+    'slice-pr-annotation',
+  ].map((name) => `packages/domain/corpus/${name}.corpus.test.ts`);
+
+  it('names the parser and the eight corpus readers for a plan file alone', () => {
+    expect(readers(['docs/plans/x.md'])).toEqual({ planOnly: true, contracts: [PARSER], corpus: EIGHT });
+  });
+
+  it('names the eight corpus readers for a sprint file alone, and no contract test, since none marks the sprint directory', () => {
+    expect(readers(['docs/sprints/s.md'])).toEqual({ planOnly: true, contracts: [], corpus: EIGHT });
+  });
+
+  it('names no reader for a story or panel file alone', () => {
+    expect(readers(['docs/stories/s/DESIGN.md'])).toEqual({ planOnly: true, contracts: [], corpus: [] });
+    expect(readers(['.plot/panels/y.md'])).toEqual({ planOnly: true, contracts: [], corpus: [] });
+  });
+
+  it('names the readers of the plan path beside a story file', () => {
+    expect(readers(['docs/plans/x.md', 'docs/stories/s.md'])).toEqual({ planOnly: true, contracts: [PARSER], corpus: EIGHT });
+  });
+
+  it('names no reader for a change that is not plan-only', () => {
+    expect(readers(['docs/plans/x.md', 'skills/plot/scripts/a.sh'])).toEqual({ planOnly: false, contracts: [], corpus: [] });
+  });
+
+  it('leaves out a corpus reader the corpus files do not hold', () => {
+    const selection = ciSelection({
+      changed: ['docs/plans/x.md'],
+      generated: [],
+      checks: CHECKS,
+      tests,
+      corpus: corpusGlobs('docs/plans/', 'docs/sprints/'),
+      corpusFiles: [],
+      sync: {
+        planDir: 'docs/plans/',
+        activeIndex: 'docs/plans/active/',
+        deliveredIndex: 'docs/plans/delivered/',
+        sprintDir: 'docs/sprints/',
+        releaseDir: 'docs/releases/',
+      },
+    } satisfies SelectionReadings);
+    expect(selection.planOnlyReaders).toEqual({ contracts: [PARSER], corpus: [] });
+  });
+});
+
+describe('corpusReadersCommand', () => {
+  it('runs the files relative to the domain package, as the corpus job does', () => {
+    expect(
+      corpusReadersCommand([
+        'packages/domain/corpus/plan-store.corpus.test.ts',
+        'packages/domain/corpus/slice-chain.corpus.test.ts',
+      ]),
+    ).toBe(
+      'pnpm --filter @plot-pm/domain exec vitest run --config vitest.corpus.config.ts corpus/plan-store.corpus.test.ts corpus/slice-chain.corpus.test.ts',
+    );
+  });
+
+  it('answers null for no file, so nothing runs the whole tier', () => {
+    expect(corpusReadersCommand([])).toBeNull();
+  });
+});
+
+describe('ESTATE_CORPUS_READERS', () => {
+  const corpusDir = path.join(REPO, 'packages/domain/corpus');
+  const corpusTests = readdirSync(corpusDir)
+    .filter((name) => name.endsWith('.corpus.test.ts'))
+    .map((name) => `packages/domain/corpus/${name}`);
+  const ESTATE_READS = /\b(?:readEstatePlanMeta|listPlanFiles|listSprintSlugs|readSprintRelease)\b[^;]*from '\.\/production\.js'/s;
+  // The plan `a-plan-only-pr-keeps-the-estate-readers` leaves these two out
+  // of the reader set, although each imports an estate reader.
+  const LEFT_OUT = [
+    'packages/domain/corpus/plan-walk-readings.corpus.test.ts',
+    'packages/domain/corpus/sprint-item-fixture.corpus.test.ts',
+  ];
+
+  it('names a corpus test file in each entry', () => {
+    for (const entry of ESTATE_CORPUS_READERS) expect(corpusTests, entry).toContain(entry);
+  });
+
+  it('holds every corpus test that imports an estate reader, except the two the plan leaves out', () => {
+    for (const file of LEFT_OUT) expect(corpusTests, file).toContain(file);
+    const readers = corpusTests.filter((file) => {
+      const text = readFileSync(path.join(REPO, file), 'utf8');
+      return [...text.matchAll(/^import[^;]*;/gms)].some((match) => ESTATE_READS.test(match[0]));
+    });
+    expect(readers).toEqual(expect.arrayContaining(LEFT_OUT));
+    for (const file of readers.filter((name) => !LEFT_OUT.includes(name))) {
+      expect(ESTATE_CORPUS_READERS, file).toContain(file);
+    }
   });
 });

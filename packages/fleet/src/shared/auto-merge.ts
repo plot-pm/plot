@@ -22,6 +22,7 @@ import {
   prIndexFile,
   releaseHoldFile,
   releaseHoldPersonFile,
+  prHoldPersonFile,
   repairRecordFile,
   type MergerAppReader,
 } from '@plot-pm/domain/adapters';
@@ -37,7 +38,9 @@ import type { ReleaseHoldRecord } from '@plot-pm/domain/entities/release-hold';
 import type { ReleaseHoldPersonRecord } from '@plot-pm/domain/entities/release-hold-person';
 import type { ReleaseHoldStore } from '@plot-pm/domain/ports/release-hold';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
+import { type NotOpenHold, notOpenHolds } from '@plot-pm/domain/rules/merge-not-open';
 import { baseBranchRed } from '@plot-pm/domain/rules/default-branch';
+import { MERGEABILITY_REASK_PASSES } from '@plot-pm/domain/rules/mergeability-reask';
 import { shippedPathsOf } from '@plot-pm/domain/rules/bundle-commit';
 import { DEFAULT_RELEASE_DIR, syncPathSet } from '@plot-pm/domain/rules/state-sync';
 import { readUnsettled } from '@plot-pm/domain/workflows/unsettled-line';
@@ -45,10 +48,11 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import type { RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
 import { readRepair, mergeAt } from '@plot-pm/domain/workflows/merge';
-import { refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
+import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readAutoReview, REVIEW_BOUND_MS } from './auto-review.js';
 import { readConfig } from './config-reader.js';
 import { pidAlive } from './fleet-run.js';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
 
 /** The `## Plot Config` key that names the GitHub App a merge runs as. */
 export const MERGER_APP_KEY = 'Merger app';
@@ -78,6 +82,13 @@ export interface ConversationHold {
  * A PR is skipped while its head and `updatedAt` are unchanged against the hold.
  */
 export type ConversationHolds = Map<number, ConversationHold>;
+
+/**
+ * The PRs refused `pr-not-open`, for the daemon's life. A PR is skipped while
+ * its head and `updatedAt` are unchanged against the hold, or either time does
+ * not parse, and for at most `OPEN_SWEEP_MS` after the refusal.
+ */
+export type NotOpenHolds = Map<number, NotOpenHold>;
 
 /** Whether a hold still covers a row: same head commit, and the row's `updatedAt` is not newer than the hold. */
 const holds = (hold: ConversationHold | undefined, head: string, row: PrIndexRow): boolean => {
@@ -116,7 +127,7 @@ const logMergeAttempt = async (
 ): Promise<void> => {
   const outcome = result.merged ? `merged as ${identity}` : `failed: ${result.reason}`;
   const line: RunLogLine = {
-    plan: '',
+    plan: await planNameOf(opts, branch),
     branch,
     pr: String(pr),
     head,
@@ -149,7 +160,7 @@ const logMergeHold = async (
   if (logged.has(key)) return;
   logged.add(key);
   const line: RunLogLine = {
-    plan: '',
+    plan: await planNameOf(opts, row.head),
     branch: row.head,
     pr: String(row.number),
     head: row.head,
@@ -228,7 +239,14 @@ const baseRepairReadings = async (
  * Calls `mergeAt` for that one PR only; the rest wait for the next pass. The
  * controller refuses what the tick cannot see (`head-moved`, red checks, a
  * moved tip), and a refusal is not retried here. A `host-refused` outcome is
- * recorded in `refused`, and that PR at that head is not tried again.
+ * recorded in `refused`, and that PR at that head is not tried again. A
+ * `pr-not-open` outcome is recorded in `notOpen` with the row's `updatedAt`
+ * and the pass's time, and that PR is not tried again until its head or its
+ * `updatedAt` moves, or `OPEN_SWEEP_MS` (1 h) has passed. A `conflicting` or
+ * `host-refused` outcome hands the PR to the PR pass: the tick sets the PR's
+ * count in `mergeabilityOwed` to `MERGEABILITY_REASK_PASSES` (3), so the next
+ * listings re-ask its mergeability. The tick writes nothing to the index, and
+ * a merge or any other refusal sets no count.
  *
  * @param rows - the open rows.
  * @param readings - the readings that do not depend on the row.
@@ -238,19 +256,29 @@ const baseRepairReadings = async (
  *   `human-comment-unread`; the caller keeps it across passes. A held PR is
  *   skipped, and the next candidate asked in the same pass, until its head
  *   differs or its row's `updatedAt` is newer than the hold. Absent, nothing is skipped.
+ * @param notOpen - the PRs refused `pr-not-open`; the caller keeps it across
+ *   passes. A held PR is skipped, and the next candidate asked in the same
+ *   pass, until its head differs, its row's `updatedAt` is newer than the
+ *   hold, or `OPEN_SWEEP_MS` has passed since the refusal. A row with no
+ *   `updatedAt`, or an unparseable one, stays held until that bound.
+ *   Absent, nothing is skipped and nothing is recorded.
  * @param pidAlive - whether a review run's pid is alive.
  * @param opts - where the fleet acts; `undefined` logs nothing (unit tests that pass no `ActOptions`).
  * @param logged - the merge-hold keys already recorded, for the daemon's life.
  * @param recheck - reads the `Merger app` key again immediately before a merge
  *   as the App; a reading that no longer merges as the App starts no merge.
  *   Absent, the merge goes on the reading in `readings`.
+ * @param mergeabilityOwed - the PR pass's owed mergeability re-asks by PR
+ *   number; the caller owns it. Absent, a fresh map that nothing reads.
  * @returns every row's step and the merge attempt, if any.
  */
 export const mergeTick = async (
   rows: readonly PrIndexRow[],
-  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge'> & {
+  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge' | 'prHold' | 'editHold'> & {
     /** The reading kept for each non-default base among the rows, keyed by base name. */
     baseReadings?: ReadonlyMap<string, DefaultBranchReading | null>;
+    /** Reads each row's head branch's edit hold; absent reads no edit hold. */
+    editHolds?: EditHoldReader;
   },
   ports: MergePorts,
   refused: MergeRefusals,
@@ -260,12 +288,21 @@ export const mergeTick = async (
   logged: Set<string> = new Set(),
   recheck?: () => MergerAppReading,
   conversationHolds?: ConversationHolds,
+  notOpen?: NotOpenHolds,
+  mergeabilityOwed: Map<number, number> = new Map(),
 ): Promise<MergeTickResult> => {
   const repairMerge = readings.repairMerge ?? (await repairReading(rows, readings.defaultBranch, ports));
   const live = liveReviewRuns(repoRoot, pidAlive, readings.now, REVIEW_BOUND_MS);
-  const { baseReadings, ...shared } = readings;
+  const { baseReadings, editHolds, ...shared } = readings;
   const baseRepairMerges = await baseRepairReadings(rows, baseReadings, ports, readings.now);
-  const rowSteps = rows.map((row) => {
+  // A person's hold, read once per pass for every row whatever its base; a failed read holds.
+  const prHolds = await Promise.all(rows.map(async (row) => {
+    const read = await ports.prHold.read(row.number);
+    return read.ok ? read.value : ('unaskable' as const);
+  }));
+  // An edit hold, read once per pass for every row's head branch; a failed read holds.
+  const rowEditHolds = editHolds === undefined ? [] : await Promise.all(rows.map((row) => editHolds(row.head)));
+  const rowSteps = rows.map((row, i) => {
     const run = live?.find((e) => e.pr === row.number) ?? null;
     const step = slicePrNext({
       ...shared,
@@ -273,6 +310,8 @@ export const mergeTick = async (
       ...(baseRepairMerges.has(row.base ?? '') ? { baseRepairMerge: baseRepairMerges.get(row.base ?? '') } : {}),
       ...(repairMerge === undefined ? {} : { repairMerge }),
       row,
+      prHold: prHolds[i] ?? 'unaskable',
+      ...(editHolds === undefined ? {} : { editHold: rowEditHolds[i] ?? 'unaskable' }),
       reviewRun: run === null ? null : { head: run.head, pid: run.pid, startedAt: run.startedAt, live: true },
       reviewStarts: null,
     });
@@ -290,6 +329,7 @@ export const mergeTick = async (
     if (step.step !== 'merge') return { pr, step };
     if (refused.get(pr) === step.head) return { pr, step: { step: 'none', why: 'host-refused' } as SlicePrStep };
     if (holds(conversationHolds?.get(pr), step.head, row)) return { pr, step: { step: 'none', why: 'human-comment' } as SlicePrStep };
+    if (notOpenHolds(notOpen?.get(pr), { headSha: step.head, updatedAt: row.updatedAt }, readings.now)) return { pr, step: { step: 'none', why: 'pr-not-open' } as SlicePrStep };
     return { pr, step };
   });
   const pick = nextMerge(candidates);
@@ -301,6 +341,13 @@ export const mergeTick = async (
   }
   const result = await mergeAt(ports, pick.pr, pick.head);
   if (!result.merged && result.reason === 'host-refused') refused.set(pick.pr, pick.head);
+  if (!result.merged && (result.reason === 'conflicting' || result.reason === 'host-refused')) {
+    mergeabilityOwed.set(pick.pr, MERGEABILITY_REASK_PASSES);
+  }
+  if (!result.merged && result.reason === 'pr-not-open') {
+    const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;
+    notOpen?.set(pick.pr, { head: pick.head, at: row?.updatedAt ?? '', since: readings.now });
+  }
   if (!result.merged && (result.reason === 'human-comment-open' || result.reason === 'human-comment-unread')) {
     const row = rowSteps.find(({ pr }) => pr === pick.pr)?.row;
     conversationHolds?.set(pick.pr, { head: pick.head, at: laterOf(result.conversationAt, row?.updatedAt), reason: result.reason });
@@ -410,6 +457,8 @@ export const releaseHoldPass = async (
  * @param opts - where the fleet acts.
  * @param refused - the host-refused pairs, kept by the caller for the daemon's life.
  * @param conversationHolds - the conversation holds, kept by the caller for the daemon's life.
+ * @param notOpen - the `pr-not-open` holds, kept by the caller for the daemon's life.
+ * @param mergeabilityOwed - the PR pass's owed mergeability re-asks, which {@link mergeTick} hands a conflicting or host-refused PR to.
  * @param now - epoch milliseconds.
  * @param alive - whether a pid is alive.
  * @param logged - the merge-hold keys already recorded, for the daemon's life.
@@ -427,6 +476,8 @@ export const runAutoMergePass = async (
   logged: Set<string> = new Set(),
   mergerApp: MergerAppReader = mergerAppHeld(),
   conversationHolds?: ConversationHolds,
+  notOpen?: NotOpenHolds,
+  mergeabilityOwed: Map<number, number> = new Map(),
 ): Promise<MergeTickResult | null> => {
   const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
   // The conversation read is in-process only: the host this process composed
@@ -484,6 +535,8 @@ export const runAutoMergePass = async (
     requireReading: true,
     caller: 'fleetd',
     repair: repairRecordFile(home),
+    // A person's hold of one PR; fleetd reads it and never writes it.
+    prHold: prHoldPersonFile(home),
     // The composed client reads a `<workflow>/<job>` check's jobs; the script
     // reads none, so the repair exception would fold the red commit `unknown`.
     build: await buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, apiForReads(context)),
@@ -516,6 +569,8 @@ export const runAutoMergePass = async (
     {
       defaultBranchName: defaultBranch.branch,
       baseReadings,
+      // A person's edit hold and an amendment run; fleetd reads both files and never writes them.
+      editHolds: editHoldReader(home),
       newestMerged: merged[0] === undefined ? null : { mergedAt: merged[0] },
       pathSet: plotPaths,
       ...(unsettled === undefined ? {} : { unsettled }),
@@ -544,5 +599,7 @@ export const runAutoMergePass = async (
     logged,
     () => mergerApp.fresh(context),
     conversationHolds,
+    notOpen,
+    mergeabilityOwed,
   );
 };

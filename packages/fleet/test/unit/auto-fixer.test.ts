@@ -15,7 +15,7 @@ import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
 import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.js';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import { notifierFixture, runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
 import { removeTree as rmTree } from '../rm-tree.mjs';
@@ -29,6 +29,8 @@ import {
   type FixerTickWorld,
   type FixerTickReadings,
 } from '../../src/shared/auto-fixer.js';
+import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
+import { routeLinesTick } from '../../src/shared/route-lines.js';
 
 const made: string[] = [];
 afterEach(() => {
@@ -246,6 +248,13 @@ const world = (opts: WorldOptions = {}): FixerTickWorld => {
         const reruns = record.reruns ?? [];
         const last = reruns.reduce((found, r, i) => (r.headSha === head ? i : found), -1);
         records.set(pr, { ...record, reruns: reruns.map((r, i) => (i === last && r.cleared === undefined ? { ...r, cleared: at } : r)) });
+        return { ok: true, value: undefined };
+      },
+      markRerouted: async (pr, index, reroute) => {
+        const record = recordOf(pr);
+        opts.order?.push('rerouted');
+        if (record === 'none' || record === 'unreadable' || record.attempts[index] === undefined) return { ok: false, why: 'failed' };
+        records.set(pr, { ...record, attempts: record.attempts.map((a, at): FixerAttempt => (at === index && a.rerouted === undefined ? { ...a, rerouted: reroute } : a)) });
         return { ok: true, value: undefined };
       },
       markStart: async (pr, index) => {
@@ -644,10 +653,148 @@ describe('fixerTick logs each step to the run log', () => {
     expect(opts.runLog.lines.map((l) => [l.step, l.outcome])).toEqual([['fixer-start', 'failed: pr-not-open']]);
   });
 
+  it('names the plan that names the branch on fixer-start, read back through the file adapter', async () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+    await fixerTick([highRow], baseReadings, { repoRoot, scriptsDir, runLog, planOf }, world());
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step, l.outcome])).toEqual([['2026-12-05-plan-a', 'feature/x', 'fixer-start', 'moved']]);
+  });
+
+  it('writes an empty plan on fixer-start where no plan names the branch, and the line reads back', async () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    await fixerTick([highRow], baseReadings, { repoRoot, scriptsDir, runLog, planOf: async () => '' }, world());
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.branch, l.step])).toEqual([['', 'feature/x', 'fixer-start']]);
+  });
+
   it('logs nothing for a row whose step is not a fixer start', async () => {
     const opts = fixture();
     await fixerTick([baseRow], baseReadings, opts, world());
     expect(opts.runLog.lines).toEqual([]);
+  });
+});
+
+describe('fixerTick — nobody', () => {
+  const spentRecord: FixerAttemptsRecord = {
+    v: 1,
+    pr: 7,
+    attempts: [
+      { headSha: HEAD, finding: { kind: 'ci', runId: HEAD } },
+      { headSha: HEAD, finding: { kind: 'ci', runId: HEAD } },
+    ],
+  };
+  const spentWorld = () => world({ workerState: 'failed', attempts: spentRecord });
+  const nobodyOf = async (runLog: ReturnType<typeof runLogFile>) => {
+    const read = await runLog.read();
+    expect(read.ok).toBe(true);
+    return read.ok ? read.value.filter((l) => l.step === 'nobody') : [];
+  };
+  const setup = (failCode = 0) => {
+    const { repoRoot, scriptsDir } = fixture();
+    const home = path.join(repoRoot, 'run-log');
+    const sent: string[] = [];
+    const opts = {
+      repoRoot,
+      scriptsDir,
+      runLog: runLogFile({ home }),
+      planOf: async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : ''),
+      notifier: async () => notifierFixture({ sent, failCode }),
+    };
+    return { opts, home, sent };
+  };
+
+  it('appends one nobody line and sends one notification for a ci-red-attempts-spent hold, read back through the file adapter', async () => {
+    const { opts, sent } = setup();
+    const [result] = await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    expect(result!.step).toEqual({ step: 'hold', reason: 'ci-red-attempts-spent' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('#7');
+    expect(sent[0]).toContain('ci-red-attempts-spent');
+    const lines = await nobodyOf(opts.runLog);
+    expect(lines).toEqual([
+      {
+        plan: '2026-12-05-plan-a',
+        branch: 'feature/x',
+        pr: '7',
+        head: HEAD,
+        step: 'nobody',
+        outcome: 'sent: ci-red-attempts-spent',
+        at: new Date(NOW).toISOString(),
+      },
+    ]);
+  });
+
+  it('sends nothing on a second tick on the same head, and nothing after a restart reads the same log', async () => {
+    const { opts, home, sent } = setup();
+    await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 60_000 }, opts, spentWorld());
+    // A fleetd restart: new options, a new run-log instance, a new refusal set.
+    const restarted = { ...opts, runLog: runLogFile({ home }) };
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 120_000 }, restarted, spentWorld(), new Set());
+    expect(sent).toHaveLength(1);
+    expect(await nobodyOf(restarted.runLog)).toHaveLength(1);
+  });
+
+  it('sends one notification for a new head', async () => {
+    const { opts, sent } = setup();
+    await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    const moved: PrIndexRow = { ...ciRedRow, headSha: OTHER_HEAD, checksSha: OTHER_HEAD };
+    const movedRecord: FixerAttemptsRecord = {
+      ...spentRecord,
+      attempts: [...spentRecord.attempts, { headSha: OTHER_HEAD, finding: { kind: 'ci', runId: OTHER_HEAD } }],
+    };
+    await fixerTick([moved], baseReadings, opts, world({ workerState: 'failed', attempts: movedRecord }));
+    expect(sent).toHaveLength(2);
+    expect((await nobodyOf(opts.runLog)).map((l) => l.head)).toEqual([HEAD, OTHER_HEAD]);
+  });
+
+  it('appends the line for a send that fails, and the next tick sends nothing', async () => {
+    const { opts, sent } = setup(3);
+    await fixerTick([ciRedRow], baseReadings, opts, spentWorld());
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 60_000 }, opts, spentWorld());
+    expect(sent).toHaveLength(1);
+    expect((await nobodyOf(opts.runLog)).map((l) => l.outcome)).toEqual(['failed 3: ci-red-attempts-spent']);
+  });
+
+  it('writes unaskable and sends nothing where no notifier is threaded', async () => {
+    const { opts } = setup();
+    const { notifier: _none, ...bare } = opts;
+    await fixerTick([ciRedRow], baseReadings, bare, spentWorld());
+    expect((await nobodyOf(bare.runLog)).map((l) => l.outcome)).toEqual(['unaskable: ci-red-attempts-spent']);
+  });
+
+  it('notifies once for a fixer start held after a failed start', async () => {
+    const { opts, sent } = setup();
+    const record: FixerAttemptsRecord = rerunSeen(HEAD, {
+      v: 1,
+      pr: 7,
+      attempts: [{ headSha: HEAD, finding: { kind: 'ci', runId: HEAD }, start: 'failed' }],
+    });
+    const w = world({ deskPath: path.join(opts.repoRoot, 'desk'), workerState: 'failed', attempts: record });
+    const [result] = await fixerTick([ciRedRow], baseReadings, opts, w);
+    expect(result!.started).toEqual({ started: false, why: 'fixer-start-failed' });
+    expect(sent).toHaveLength(1);
+    await fixerTick([ciRedRow], { ...baseReadings, now: NOW + 60_000 }, opts, w);
+    expect(sent).toHaveLength(1);
+    expect((await nobodyOf(opts.runLog)).map((l) => l.outcome)).toEqual(['sent: fixer-start-failed']);
+  });
+
+  it('writes nothing for a hold the next tick can clear', async () => {
+    const { opts, sent } = setup();
+    await fixerTick([highRow], baseReadings, opts, world({ prState: { number: 7, state: 'CLOSED', headSha: HEAD } }));
+    expect(sent).toHaveLength(0);
+    expect(await nobodyOf(opts.runLog)).toEqual([]);
+  });
+
+  it('keeps every result where the run-log append fails', async () => {
+    const { opts, sent } = setup();
+    const failing = { ...opts, runLog: { read: async () => ({ ok: true, value: [] }), append: async () => ({ ok: false, why: 'failed' }) } as never };
+    const results = await fixerTick([ciRedRow, { ...highRow, number: 8 }], baseReadings, failing, spentWorld());
+    expect(results.map((r) => r.pr)).toEqual([7, 8]);
+    expect(sent).toHaveLength(1);
   });
 });
 
@@ -1308,6 +1455,15 @@ describe('fixerTick re-runs a red head once before a fixer starts', () => {
   const dead = (o: WorldOptions = {}): WorldOptions => ({ deskPath: path.join(os.tmpdir(), 'desk'), workerState: 'failed', ...o });
   const pendingRow: PrIndexRow = { ...ciRedRow, ciChecks: 'pending' };
 
+  it('names the plan that names the branch on ci-rerun, read back through the file adapter', async () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const runLog = runLogFile({ home: path.join(repoRoot, 'run-log') });
+    const planOf = async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : '');
+    await fixerTick([ciRedRow], baseReadings, { repoRoot, scriptsDir, runLog, planOf }, world(dead()));
+    const read = await runLog.read();
+    expect(read.ok && read.value.map((l) => [l.plan, l.step, l.outcome])).toEqual([['2026-12-05-plan-a', 'ci-rerun', 'moved: asked']]);
+  });
+
   it('writes the re-run record before it calls rerunFailed, once, with the branch and head', async () => {
     const opts = fixture();
     const order: string[] = [];
@@ -1543,5 +1699,172 @@ describe('fixerTick re-runs a runner failure and spends no fixer attempt', () =>
     const record = await recordOf(changed, opts);
     expect(record.attempts).toHaveLength(1);
     expect(fixerAttemptsSpent(record, 'ci')).toBe(1);
+  });
+});
+
+describe('fixerTick — routes', () => {
+  const ROUTES_TAIL = (h: string, m: string) =>
+    `Routes: HIGH ${h}; MEDIUM ${m}; LOW fixer 0 ticket 0 next-sprint 0 drop 0\n`;
+  const NEXT_SPRINT_HIGH =
+    'F1 HIGH leaks a token Route: next-sprint — outside the slice\n' +
+    'Findings: HIGH 1, MEDIUM 0, LOW 0\n' +
+    ROUTES_TAIL('fixer 0 ticket 0 next-sprint 1', 'fixer 0 ticket 0 next-sprint 0 drop 0');
+  const FIXER_BOTH =
+    'F1 HIGH nothing calls fixerTick Route: fixer — inside the slice\n' +
+    'F2 MEDIUM a stale comment Route: fixer — same file\n' +
+    'Findings: HIGH 1, MEDIUM 1, LOW 0\n' +
+    ROUTES_TAIL('fixer 1 ticket 0 next-sprint 0', 'fixer 1 ticket 0 next-sprint 0 drop 0');
+
+  const setup = () => {
+    const { repoRoot, scriptsDir } = fixture();
+    const sent: string[] = [];
+    const opts = {
+      repoRoot,
+      scriptsDir,
+      runLog: runLogFile({ home: path.join(repoRoot, 'run-log') }),
+      planOf: async (branch: string) => (branch === 'feature/x' ? '2026-12-05-plan-a' : ''),
+      notifier: async () => notifierFixture({ sent }),
+    };
+    return { opts, sent };
+  };
+  const linesOf = async (runLog: ReturnType<typeof runLogFile>, step: string) => {
+    const read = await runLog.read();
+    expect(read.ok).toBe(true);
+    return read.ok ? read.value.filter((l) => l.step === step) : [];
+  };
+
+  it('starts no fixer and spends no attempt on a HIGH routed next-sprint, and leaves nobody to move it', async () => {
+    const { opts } = setup();
+    const starts: Started[] = [];
+    const appendCalls: { pr: number; headSha: string }[] = [];
+    const w = world({ verdictText: NEXT_SPRINT_HIGH, agentRunStarts: starts, appendCalls });
+    const [result] = await fixerTick([highRow], baseReadings, opts, w);
+    await fixerTick([highRow], baseReadings, opts, w);
+    expect(result!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(starts).toEqual([]);
+    expect(appendCalls).toEqual([]);
+    expect((await linesOf(opts.runLog, 'nobody')).map((l) => [l.head, l.outcome.endsWith('route-next-sprint')])).toEqual([[HEAD, true]]);
+  });
+
+  it('starts one fixer for a HIGH and a MEDIUM routed fixer, names both keys, and the writer adds two route lines', async () => {
+    const { opts } = setup();
+    const starts: Started[] = [];
+    const w = world({ verdictText: FIXER_BOTH, agentRunStarts: starts });
+    const [result] = await fixerTick([highRow], baseReadings, opts, w);
+    expect(result!.started).toEqual({ started: true, pid: 9001 });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!.prompt).toContain('- F1 HIGH, route fixer: inside the slice');
+    expect(starts[0]!.prompt).toContain('- F2 MEDIUM, route fixer: same file');
+    await routeLinesTick([highRow], opts, NOW, { readVerdictFile: () => FIXER_BOTH });
+    expect((await linesOf(opts.runLog, 'route')).map((l) => l.outcome)).toEqual(['fixer HIGH F1: inside the slice', 'fixer MEDIUM F2: same file']);
+  });
+
+  it('starts the fixer on a held head with a spent budget where a person decided fixer', async () => {
+    const { opts } = setup();
+    const starts: Started[] = [];
+    const spent: FixerAttemptsRecord = {
+      v: 1,
+      pr: 7,
+      attempts: [
+        { headSha: HEAD, finding: { kind: 'high', hash: 'h1' } },
+        { headSha: HEAD, finding: { kind: 'high', hash: 'h2' } },
+      ],
+    };
+    const decision: RouteDecisionFileReading = {
+      kind: 'record',
+      record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T08:00:00.000Z', by: 'jwloka', attempts: 2 },
+    };
+    const held = await fixerTick([highRow], baseReadings, opts, world({ verdictText: NEXT_SPRINT_HIGH, attempts: spent }));
+    expect(held[0]!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    const w: FixerTickWorld = {
+      ...world({ verdictText: NEXT_SPRINT_HIGH, agentRunStarts: starts, attempts: spent }),
+      routeDecisions: () => ({ read: async () => ({ ok: true as const, value: decision }) }),
+    };
+    const [result] = await fixerTick([highRow], baseReadings, opts, w);
+    expect(result!.step).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+    expect(result!.started).toEqual({ started: true, pid: 9001 });
+    expect(starts).toHaveLength(1);
+  });
+});
+
+describe('fixerTick — a PLOT-REROUTE marker', () => {
+  const TWO_HIGH =
+    'F1 HIGH nothing calls fixerTick Route: fixer — inside the slice\n' +
+    'F2 HIGH the merge arm skips a hold Route: fixer — inside the slice\n' +
+    'Findings: HIGH 2, MEDIUM 0, LOW 0\n' +
+    'Routes: HIGH fixer 2 ticket 0 next-sprint 0; MEDIUM fixer 0 ticket 0 next-sprint 0 drop 0; LOW fixer 0 ticket 0 next-sprint 0 drop 0\n';
+
+  const endWith = async (marker: string, row: PrIndexRow, extra: Partial<WorldOptions> = {}) => {
+    const opts = fixture();
+    let check: PidCheck = 'alive';
+    const starts: Started[] = [];
+    const w = world({ verdictText: TWO_HIGH, pidCheck: () => check, agentRunStarts: starts, ...extra });
+    await fixerTick([highRow], baseReadings, opts, w);
+    fs.writeFileSync(path.join(fixerRunDir(opts.repoRoot, 7), 'PLOT-REROUTE'), marker);
+    check = 'dead';
+    const [result] = await fixerTick([row], baseReadings, opts, w);
+    const read = await w.attempts(opts).read(7);
+    const record = read.ok && typeof read.value === 'object' ? read.value : null;
+    return { opts, starts, result, record };
+  };
+  const stepsOf = (opts: ReturnType<typeof fixture>) => opts.runLog.lines.map((l) => [l.step, l.outcome]);
+
+  it('records a reroute to ticket with no new commit, writes one same-sprint line per HIGH, and starts no second fixer', async () => {
+    const { opts, starts, result, record } = await endWith('ticket: changes the merge arm\n', highRow);
+    expect(record?.attempts[0]?.rerouted).toEqual({ route: 'ticket', reason: 'changes the merge arm' });
+    expect(stepsOf(opts)).toEqual([
+      ['fixer-start', 'moved'],
+      ['route', 'same-sprint HIGH F1 by fixer: changes the merge arm'],
+      ['route', 'same-sprint HIGH F2 by fixer: changes the merge arm'],
+      ['fixer-end', 'rerouted'],
+    ]);
+    expect(starts).toHaveLength(1);
+    expect(result!.step.step).not.toBe('fixer');
+  });
+
+  it('holds the head as route-next-sprint after a reroute to next-sprint', async () => {
+    const { opts, starts, result, record } = await endWith('next-sprint: needs a new port', highRow);
+    expect(record?.attempts[0]?.rerouted).toEqual({ route: 'next-sprint', reason: 'needs a new port' });
+    expect(stepsOf(opts).filter(([step]) => step === 'route').map(([, o]) => o)).toEqual([
+      'next-sprint HIGH F1 by fixer: needs a new port',
+      'next-sprint HIGH F2 by fixer: needs a new port',
+    ]);
+    expect(result!.step).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+    expect(starts).toHaveLength(1);
+  });
+
+  it('refuses a marker beside a pushed commit and sets no field', async () => {
+    const pushed: PrIndexRow = { ...highRow, headSha: OTHER_HEAD, plotReviewSha: OTHER_HEAD, plotReviewCheckedSha: OTHER_HEAD };
+    const { opts, record } = await endWith('ticket: changes the merge arm', pushed);
+    expect(record?.attempts[0]?.rerouted).toBeUndefined();
+    expect(stepsOf(opts)).toContainEqual(['fixer-end', 'failed: reroute-after-commit']);
+    expect(stepsOf(opts).filter(([step]) => step === 'route')).toEqual([]);
+  });
+
+  it('refuses a marker with a bad route or an empty reason and sets no field', async () => {
+    for (const marker of ['later: no such route', 'ticket:   ', 'no colon at all']) {
+      const { opts, record } = await endWith(marker, highRow);
+      expect(record?.attempts[0]?.rerouted).toBeUndefined();
+      expect(stepsOf(opts)).toContainEqual(['fixer-end', 'failed: reroute-unreadable']);
+    }
+  });
+
+  it('settles a reroute on a verdict with no keys and writes no by-fixer line', async () => {
+    const { opts, record } = await endWith('ticket: changes the merge arm', highRow, { verdictText: FINDINGS });
+    expect(record?.attempts[0]?.rerouted).toEqual({ route: 'ticket', reason: 'changes the merge arm' });
+    expect(stepsOf(opts)).toEqual([
+      ['fixer-start', 'moved'],
+      ['fixer-end', 'rerouted'],
+    ]);
+  });
+
+  it('names the slice\'s builds: value in the HIGH prompt where a plan names the branch', async () => {
+    const opts = fixture();
+    const starts: Started[] = [];
+    const plan = '# A plan\n\n## Slices\n\n- `feature/x` — the fixer slice <!-- builds: the fixer arm, fixerTick -->\n';
+    const w: FixerTickWorld = { ...world({ agentRunStarts: starts }), planText: async () => plan };
+    await fixerTick([highRow], baseReadings, opts, w);
+    expect(starts[0]!.prompt).toContain('--- scope rule ---\nThe slice builds: the fixer arm, fixerTick\n');
+    expect(starts[0]!.prompt).toContain('PLOT-REROUTE');
   });
 });

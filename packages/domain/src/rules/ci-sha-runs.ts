@@ -54,10 +54,24 @@ const recordsOf = (build: unknown): Record_[] => {
   return records;
 };
 
-/** The commit a build belongs to: the record naming the branch, else the lone unnamed record's. */
-const headSha = (records: readonly Record_[], branch: string): string => {
-  const named = records.find((one) => one.branches.includes(branch));
-  if (named !== undefined && present(named.sha)) return String(named.sha);
+/** Whether a record's commit is the commit asked: whole, or as a prefix where it is seven or more lower-case hex digits. */
+const isAsked = (record: Record_, asked: string): boolean => {
+  if (asked === '' || !present(record.sha)) return false;
+  const sha = String(record.sha);
+  return sha === asked || (/^[0-9a-f]{7,}$/.test(asked) && sha.startsWith(asked));
+};
+
+/**
+ * The commit a build belongs to: the record naming the branch, else the lone unnamed record's.
+ *
+ * A pipeline that loads a shared library records the library's checkout beside the repository's own, and both
+ * can name the same branch. Where a commit is asked, the record naming the branch that holds it decides; with
+ * none asked, or none holding it, the first record naming the branch does.
+ */
+const headSha = (records: readonly Record_[], branch: string, asked: string): string => {
+  const named = records.filter((one) => one.branches.includes(branch));
+  const first = named.find((one) => isAsked(one, asked)) ?? named[0];
+  if (first !== undefined && present(first.sha)) return String(first.sha);
   if (records.every((one) => one.branches.length === 0)) {
     const last = records[records.length - 1];
     return last !== undefined && present(last.sha) ? String(last.sha) : '';
@@ -76,7 +90,8 @@ const startedAtOf = (timestamp: unknown): string =>
  *
  * A declared duplicate of the jq program in `plot-host.sh`'s `jenkins_sha_runs`,
  * held to it by `corpus/jenkins-reads.corpus.test.ts`. A build belongs to a
- * commit by its own revision record, never by its name. `NOT_BUILT` builds
+ * commit by its own revision record, never by its name; where several records name the branch, the one that
+ * holds the asked commit decides. `NOT_BUILT` builds
  * are dropped always, and `ABORTED` ones only where no commit is asked. A
  * commit matches whole, or as a prefix where it is seven or more lower-case
  * hex digits. With no commit, a `plain` listing keeps the builds whose record
@@ -98,7 +113,7 @@ export const ciRunsOf = (builds: readonly unknown[], input: CiRunsInput): CiRun[
       url: present(one.url) ? String(one.url) : '',
       startedAt: present(one.timestamp) ? startedAtOf(one.timestamp) : '',
       workflow: input.job,
-      sha: headSha(records, input.branch),
+      sha: headSha(records, input.branch, input.sha),
     };
     return { records, run };
   });

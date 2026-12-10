@@ -14,6 +14,7 @@ import {
 } from '@plot-pm/domain/adapters';
 import type { AgentRun, AgentRunEnd, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import { UNBLOCKER_BOUND_SECONDS, unblockerDue } from '@plot-pm/domain/rules/unblocker-due';
+import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
 import { QUESTION_MAX } from '../../src/shared/worker-question.js';
 import { join } from 'node:path';
 import { connect, createServer } from 'node:net';
@@ -2276,9 +2277,9 @@ describe('a tick asks the host about a branch once', () => {
 
   // The adapters these worlds build reach nothing until one is called, so a
   // path that holds no repository is enough for the members under test.
-  const worlds = (host: ReturnType<typeof countingHost>) => {
+  const worlds = (host: ReturnType<typeof countingHost>, now: () => number = Date.now) => {
     const root = mkdtempSync(join(tmpdir(), 'plot-merge-memo-'));
-    const merges = mergeMemoOver(host);
+    const merges = mergeMemoOver(host, async () => new Set(), now);
     return {
       root,
       world: worldForRepo(root, root, { calls: 0 }, merges),
@@ -2329,6 +2330,72 @@ describe('a tick asks the host about a branch once', () => {
     expect(host.asked).toEqual(['feature/other']);
   });
 
+  it('holds a not-merged reading across five ticks and asks again once the clock passes the bound', async () => {
+    const start = Date.parse('2026-12-10T12:00:00.000Z');
+    let now = start;
+    const host = countingHost(() => answered('not-merged'));
+    const memo = mergeMemoOver(host, async () => new Set(), () => now);
+    const branches = ['feature/one', 'feature/two', 'feature/three'];
+    for (let tick = 0; tick < 5; tick += 1) {
+      memo.clear();
+      now = start + tick * 60_000;
+      for (const branch of branches) expect(await memo.ask(branch)).toEqual(answered('not-merged'));
+    }
+    expect(host.asked).toEqual(branches);
+    memo.clear();
+    now = start + MERGE_REASK_MS;
+    for (const branch of branches) await memo.ask(branch);
+    expect(host.asked).toEqual([...branches, ...branches]);
+  });
+
+  it('asks once about a branch read merged, across five ticks and a clock 24 hours later', async () => {
+    const start = Date.parse('2026-12-10T12:00:00.000Z');
+    let now = start;
+    const host = countingHost(() => answered('merged'));
+    const memo = mergeMemoOver(host, async () => new Set(), () => now);
+    for (let tick = 0; tick < 5; tick += 1) {
+      memo.clear();
+      now = start + tick * 60_000;
+      expect(await memo.ask('feature/done')).toEqual(answered('merged'));
+    }
+    memo.clear();
+    now = start + 24 * 60 * 60 * 1000;
+    expect(await memo.ask('feature/done')).toEqual(answered('merged'));
+    expect(host.asked).toEqual(['feature/done']);
+  });
+
+  it('reuses an unanswered reading below the bound as unanswered, never as not-merged', async () => {
+    const start = Date.parse('2026-12-10T12:00:00.000Z');
+    let now = start;
+    const host = countingHost(() => failed());
+    const tally = { calls: 0 };
+    const memo = mergeMemoOver(host, async () => new Set(), () => now);
+    const world = worldForRepo('/nonexistent', '/nonexistent', tally, memo);
+    const queue = queueWorldForRepo('/nonexistent', '/nonexistent', tally, memo);
+    world.beginTick?.();
+    expect(await world.merge('feature/busy')).toBe('unreachable');
+    world.beginTick?.();
+    now = start + MERGE_REASK_MS - 1;
+    const held = await memo.ask('feature/busy');
+    expect(held.ok).toBe(false);
+    expect(await world.merge('feature/busy')).toBe('unreachable');
+    expect(await queue.sliceHasMerged('feature/busy')).toBe(false);
+    expect(await queue.queuedHasLanded('feature/busy')).toBe('unknown');
+    expect(host.asked).toEqual(['feature/busy']);
+  });
+
+  it('asks the host zero times about a branch the index settles as merged, tick after tick', async () => {
+    let now = Date.parse('2026-12-10T12:00:00.000Z');
+    const host = countingHost(() => answered('not-merged'));
+    const memo = mergeMemoOver(host, async () => new Set(['feature/done']), () => now);
+    for (let tick = 0; tick < 5; tick += 1) {
+      memo.clear();
+      now += MERGE_REASK_MS;
+      expect(await memo.ask('feature/done')).toEqual(answered('merged'));
+    }
+    expect(host.asked).toEqual([]);
+  });
+
   it('asks once for a branch the supervisor and the queue both read', async () => {
     const host = countingHost(() => answered('not-merged'));
     const { root, world, queue } = worlds(host);
@@ -2345,16 +2412,18 @@ describe('a tick asks the host about a branch once', () => {
     }
   });
 
-  it('asks again in the next tick, because beginTick clears the memo', async () => {
-    // A MEMO THAT NEVER CLEARS passes a one-tick test and freezes merge state
+  it('asks again in a later tick once the held reading reaches the bound', async () => {
+    // A MEMO THAT NEVER RE-ASKS passes a one-tick test and freezes merge state
     // for the life of the daemon.
+    let now = Date.parse('2026-12-10T12:00:00.000Z');
     const host = countingHost(() => answered('not-merged'));
-    const { root, world, queue } = worlds(host);
+    const { root, world, queue } = worlds(host, () => now);
     try {
       for (let tick = 0; tick < 2; tick += 1) {
         world.beginTick?.();
         await world.merge('feature/busy');
         await queue.sliceHasMerged('feature/busy');
+        now += MERGE_REASK_MS;
       }
       expect(host.asked).toEqual(['feature/busy', 'feature/busy']);
     } finally {
@@ -2512,6 +2581,10 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         whole: false,
         kind: 'throttled',
         failed: true,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
       expect(await queue.prIndexRows()).toEqual([row]);
       // TWO READS, NOT ONE: `mergedBranches` now reads the index itself, to
@@ -2542,6 +2615,10 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         whole: false,
         kind: 'failed',
         failed: false,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -2557,6 +2634,10 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -2732,6 +2813,10 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: 'delta',
         failed: false,
+        path: 'delta',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 1,
       });
       expect(tally.calls).toBe(1);
     } finally {
@@ -2791,6 +2876,11 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'delta-failed',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 2,
       });
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual([
@@ -2836,10 +2926,57 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'delta-full',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 2,
       });
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list')).length).toBe(2);
       expect(tally.calls).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('counts one request for a delta and two for a delta that reached the limit, from a shared tally', async () => {
+    // THE TALLY IS SHARED WITH OTHER LOOPS, so the count is the read's own
+    // growth of it and never its total.
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-requests-'));
+    try {
+      const fifty = Array.from({ length: 50 }, (_, i) => `{"number":${100 + i},"head":"feature/pr-${i}","state":"MERGED","draft":false,"url":"","mergeCommit":""}`).join('\n');
+      writeFileSync(join(dir, 'delta.jsonl'), '{"number":99,"head":"feature/fresh","state":"MERGED","draft":false,"url":"","mergeCommit":""}\n');
+      writeFileSync(
+        join(dir, 'plot-host.sh'),
+        [
+          '#!/usr/bin/env bash',
+          'case "$1" in',
+          '  backend) echo bitbucket ;;',
+          '  pr-list)',
+          '    if echo "$*" | grep -q -- --since; then',
+          `      cat '${join(dir, 'delta.jsonl')}'`,
+          '    else',
+          '      echo \'{"number":1,"head":"feature/one","state":"MERGED","draft":false,"url":"","mergeCommit":""}\'',
+          '    fi',
+          '    ;;',
+          'esac',
+        ].join('\n') + '\n',
+      );
+      chmodSync(join(dir, 'plot-host.sh'), 0o755);
+      const tally = { calls: 40 };
+      const queue = queueWorldForRepo(dir, dir, tally, undefined, storeOf([]));
+      await queue.mergedBranches();
+      tally.calls += 7;
+      const delta = await queue.mergedBranches();
+      expect(delta.path).toBe('delta');
+      expect(delta.requests).toBe(1);
+      writeFileSync(join(dir, 'delta.jsonl'), fifty + '\n');
+      const full = await queue.mergedBranches();
+      expect(full.path).toBe('plain');
+      expect(full.plainReason).toBe('delta-full');
+      expect(full.requests).toBe(2);
+      expect(tally.calls).toBe(51);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2869,6 +3006,10 @@ describe('mergedBranches reads a current store as a delta against the host', () 
         whole: true,
         kind: null,
         failed: false,
+        path: 'plain',
+        plainReason: 'incomplete',
+        storeComplete: false,
+        requests: 1,
       });
       const calls = readFileSync(log, 'utf8').trim().split('\n');
       expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 500']);
@@ -2940,6 +3081,9 @@ describe('mergedBranches asks the plain listing once an hour', () => {
         whole: true,
         kind: 'aged',
         failed: false,
+        path: 'aged',
+        storeComplete: true,
+        requests: 1,
       });
       expect(listings()).toEqual(['pr-list --state merged --limit 500']);
       now += MINUTE;
@@ -2948,6 +3092,10 @@ describe('mergedBranches asks the plain listing once an hour', () => {
         whole: true,
         kind: 'delta',
         failed: false,
+        path: 'delta',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 1,
       });
       expect(listings()).toEqual(['pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z']);
       now += HOUR;
@@ -2972,6 +3120,10 @@ describe('mergedBranches asks the plain listing once an hour', () => {
         whole: true,
         kind: 'delta',
         failed: false,
+        path: 'delta',
+        storeComplete: true,
+        since: '2026-10-20T12:33:56Z',
+        requests: 2,
       });
       expect(listings()).toEqual([
         'pr-list --state merged --limit 500',
@@ -3203,6 +3355,8 @@ describe('startFreshAgents', () => {
       endingAt: async () => '2026-10-05T11:00:00.000Z',
       record: { asked: async () => ({ ok: true as const, value: false }) },
       prMerged: async () => 'not-merged' as const,
+      editHeld: async () => false,
+      pathChangedAt: async () => 'no-time' as const,
     },
     budget: 2,
     ports: {

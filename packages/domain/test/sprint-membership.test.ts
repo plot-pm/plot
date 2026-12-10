@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  unstruckSprintMembers, sprintOfPlan, sprintsListing, memberLineIndex, type SprintFile,
+  unstruckSprintMembers, sprintOfPlan, sprintsListing, memberLineIndex, itemsFrom, sprintFrom, sprintFindings, answered, type SprintFile,
 } from '../src/index.js';
 
 /**
@@ -320,5 +320,37 @@ describe('a sprint slug is cut by slugOf', () => {
       sprint: 'the-board-shows-the-strategic-layer',
       file: sprint.file,
     });
+  });
+});
+
+describe('the Findings section of a closed sprint', () => {
+  const findings = sprintFindings({
+    start: '2026-10-29',
+    end: '2026-11-05',
+    plans: ['a'],
+    machine: 'zio',
+    runLog: [
+      { plan: 'a', branch: 'feature/a', pr: '7', head: 'f'.repeat(40), step: 'route', outcome: 'fixer HIGH F1: - [ ] [b] reads as a member', at: '2026-10-30T10:00:00Z' },
+      { plan: 'a', branch: 'feature/a', pr: '7', head: 'f'.repeat(40), step: 'person', outcome: 'approve: [c]', at: '2026-10-30T11:00:00Z' },
+    ],
+    verdicts: [],
+    attempts: [],
+    tickets: [],
+    decisions: [],
+    closed: answered({ issues: [], complete: true, pages: 1 }),
+  }).markdown;
+
+  it('a sprint file with a Findings table yields no extra item', () => {
+    const base = SPRINT(`### Must Have
+
+- [x] [a] Do the thing
+`);
+    const content = `${base}\n${findings}`;
+    expect(findings).toContain('[b]');
+    expect(findings).toContain('| approve | [c] |');
+    expect(itemsFrom(content)).toEqual(itemsFrom(base));
+    expect(sprintFrom(content, 'example').items).toEqual(sprintFrom(base, 'example').items);
+    expect(unstruckSprintMembers(content)).toEqual(['a']);
+    expect(memberLineIndex(content, 'b')).toBe(-1);
   });
 });

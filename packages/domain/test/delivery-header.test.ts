@@ -81,8 +81,22 @@ describe('deliveryHeader — You', () => {
       you: { ...clearYou, counts: clearYou.counts.map((c) => (c.key === 'tickets' ? { ...c, count: null } : c)), ticketNote: 'showing the rows from 5m ago' },
     })).you;
     expect(you.kind).toBe('unread');
-    expect(you.tickets).toEqual({ count: null, text: 'tickets unread', note: 'showing the rows from 5m ago' });
+    expect(you.tickets).toEqual({ count: null, text: 'tickets unread', note: 'showing the rows from 5m ago', absent: false });
     expect(you.clear).toBeNull();
+  });
+  it('reads "no tracker", clear and not unread, where the repository has no tracker', () => {
+    const counts = clearYou.counts.map((c) => (c.key === 'tickets' ? { ...c, absent: 'no-tracker' as const } : c));
+    const you = deliveryHeader(input({ you: { ...clearYou, counts, ticketNote: 'showing the rows from 5m ago' } })).you;
+    expect(you.kind).toBe('clear');
+    expect(you.clear).toBe('✓ nothing waits on you');
+    expect(you.unread).toBeNull();
+    expect(you.tickets).toEqual({ count: 0, text: 'no tracker', note: null, absent: true });
+  });
+  it('still counts the numbers where the repository has no tracker', () => {
+    const counts = input().you.counts.map((c) => (c.key === 'tickets' ? { ...c, count: 0, absent: 'no-tracker' as const } : c));
+    const you = deliveryHeader(input({ you: { ...input().you, counts } })).you;
+    expect(you.kind).toBe('counts');
+    expect(you.tickets.text).toBe('no tracker');
   });
   it('names a release approval that cannot run as a grey line with its reason and adds nothing to the red number', () => {
     const you = deliveryHeader(input({

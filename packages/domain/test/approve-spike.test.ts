@@ -35,6 +35,7 @@ const readings = (over: Partial<ApproveReadings> = {}): ApproveReadings => ({
   approvedRecord: '',
   spikeApprovedRecord: '',
   pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/a-plan' },
+  shape: { gates: 'off' },
   ...over,
 });
 const input = (over: Partial<ApproveInput> = {}): ApproveInput => ({

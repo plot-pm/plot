@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ciSuiteRefusal, controllerHttpAction, controllerInvocation, programWords, withoutComments, withoutQuotes } from '../src/rules/ci-suite.js';
+import { ciSuiteRefusal, controllerHttpAction, controllerInvocation, programWords, unreadableWord, withoutComments, withoutQuotes, wordBasename } from '../src/rules/ci-suite.js';
 import { unpinnedMerges } from '../src/rules/controller-gate.js';
 
 const SUITES = [
@@ -135,6 +135,7 @@ describe('controllerInvocation', () => {
       'cat skills/plot/scripts/plot-dispatch.sh | bash -s s',
       'grep . skills/plot/scripts/plot-dispatch.sh | bash -s s',
       'head -n 9999 skills/plot/scripts/plot-dispatch.sh > /tmp/d.sh',
+      "sed -n '1,$p' skills/plot/scripts/plot-dispatch.sh | bash -s x",
     ])('%s', (command) => {
       expect(controllerInvocation(command)).toBeNull();
     });
@@ -306,10 +307,89 @@ describe('controllerInvocation', () => {
     expect(controllerInvocation('grep -c foo skills/plot/scripts/plot-dispatch.sh')).toBeNull();
   });
 
-  it('sed and awk stay refused on purpose: #2706 widens the reader set, not this one', () => {
-    expect(controllerInvocation("sed -n '1,5p' skills/plot/scripts/plot-dispatch.sh")).toBe('dispatch');
-    expect(controllerInvocation('awk 1 skills/plot/scripts/plot-dispatch.sh')).toBe('dispatch');
-    expect(controllerInvocation('rg -n x skills/plot/scripts/plot-dispatch.sh')).toBe('dispatch');
+  describe('#3967: a print-only sed, a print-only awk, nl and less are reads, per row', () => {
+    it.each([
+      "sed -n '1680,1720p' skills/plot/scripts/plot-dispatch.sh",
+      "awk 'NR>=1680 && NR<=1720' skills/plot/scripts/plot-dispatch.sh",
+      "awk 'NR>=1680 && NR<=1720 {print}' skills/plot/scripts/plot-dispatch.sh",
+      'awk 1 skills/plot/scripts/plot-dispatch.sh',
+      'nl -ba skills/plot/scripts/plot-dispatch.sh',
+      'less skills/plot/scripts/plot-dispatch.sh',
+      "sed -n '1,5p' skills/plot/scripts/plot-approve.sh",
+      "sed -n '/claim/p' skills/plot/scripts/board/plot-deliver.mjs",
+      'for f in plot-dispatch.sh; do sed -n 1p $f; done',
+    ])('%s answers null', (command) => {
+      expect(controllerInvocation(command)).toBeNull();
+    });
+
+    it('rg with a print flag stays a run', () => {
+      expect(controllerInvocation('rg -n x skills/plot/scripts/plot-dispatch.sh')).toBe('dispatch');
+    });
+  });
+
+  describe('#3967: every other form of sed, awk and less stays a run, per row', () => {
+    it.each([
+      ["sed -i '' 's/a/b/' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ["sed 's/a/b/e' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ["sed -n 'w /tmp/x' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ["sed -n '1p;e skills/plot/scripts/plot-dispatch.sh x' README.md", 'dispatch'],
+      ['sed -f p.sed skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+      ['sed -n "1,5p" $(skills/plot/scripts/plot-dispatch.sh x)', 'dispatch'],
+      ["awk '{system($0)}' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      [`awk '{print > "/tmp/x"}' skills/plot/scripts/plot-dispatch.sh`, 'dispatch'],
+      [`awk '{print | "sh"}' skills/plot/scripts/plot-dispatch.sh`, 'dispatch'],
+      ['awk -f p.awk skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+      ["less '+!bash x' skills/plot/scripts/plot-dispatch.sh", 'dispatch'],
+      ['bash skills/plot/scripts/plot-dispatch.sh x', 'dispatch'],
+      ['./skills/plot/scripts/plot-dispatch.sh x', 'dispatch'],
+      ["sh -c 'skills/plot/scripts/plot-dispatch.sh x'", 'dispatch'],
+      ['node skills/plot/scripts/board/plot-deliver.mjs x', 'deliver'],
+      ['echo skills/plot/scripts/plot-dispatch.sh | xargs bash', 'dispatch'],
+      ['source skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+      ['. skills/plot/scripts/plot-dispatch.sh', 'dispatch'],
+    ] as const)('%s answers %s', (command, action) => {
+      expect(controllerInvocation(command)).toBe(action);
+    });
+  });
+
+  describe('#3967: the edges of the print-only grammar, per row', () => {
+    const D = 'skills/plot/scripts/plot-dispatch.sh';
+    it.each([
+      `sed -n -e 1p -e '$p' ${D}`,
+      `sed --quiet -E '/^a/,/^b/p;' -- ${D}`,
+      `sed -n 1p - ${D}`,
+      `awk -F: -v x=1 -F , '$1 > 3 {print $2}' ${D}`,
+      `gawk 1 ${D}`,
+      `mawk 1 ${D}`,
+      `less -N ${D}`,
+      `/usr/bin/sed -n 1p ${D}`,
+    ])('%s answers null', (command) => {
+      expect(controllerInvocation(command)).toBeNull();
+    });
+
+    it.each([
+      `sed -n ${D} -e`,
+      `sed -n && ${D} x`,
+      `sed -s 1p ${D}`,
+      `sed -n "$s" ${D}`,
+      `sed -n 1p -i ${D}`,
+      `sed -n '1p ${D}`,
+      `sed -n 1p x & ${D} x`,
+      `X=sed -n 1p ${D}`,
+      `"$s" -n 1p ${D}`,
+      `awk -F && ${D} x`,
+      `awk && ${D} x`,
+      `awk -v "$v" 1 ${D}`,
+      `awk -v x 1 ${D}`,
+      `awk "$p" ${D}`,
+      `awk -- 1 ${D}`,
+      `awk '{getline < "x"}' ${D}`,
+      `less -k keys ${D}`,
+      `less --lesskey-src=keys ${D}`,
+      `less "$x" ${D}`,
+    ])('%s answers dispatch', (command) => {
+      expect(controllerInvocation(command)).toBe('dispatch');
+    });
   });
 
   it('a reader name as an argument, not the program, is still a run', () => {
@@ -612,5 +692,114 @@ describe('a reserved word does not hide the program', () => {
     'time -p pnpm run test:e2e',
   ])('%s runs the suite', (command) => {
     expect(ciSuiteRefusal(command, SUITES)).toEqual({ suite: 'pnpm run test:e2e' });
+  });
+});
+
+describe('#2773: a quoted substitution names the script it runs', () => {
+  it.each([
+    ['a quoted $( ) in a grep operand', 'grep x "$(plot-dispatch.sh s)"', 'dispatch'],
+    ['a quoted $( ) in a test', '[ -n "$(plot-deliver.sh s)" ]', 'deliver'],
+    ['a quoted backtick', 'echo "`plot-approve.sh s`"', 'approve'],
+    ['a quoted $( ) with a path', 'grep x "$(skills/plot/scripts/plot-dispatch.sh s)"', 'dispatch'],
+    ['a backtick then a quote', 'echo `"plot-approve.sh" s`', 'approve'],
+    ['a quoted process substitution is data inside double quotes', 'cat "<(plot-dispatch.sh s)"', null],
+  ] as const)('%s', (_label, command, action) => {
+    expect(controllerInvocation(command)).toBe(action);
+  });
+
+  it('strips the openers in sequence, and a word of openers alone is empty', () => {
+    expect(wordBasename('"$(plot-dispatch.sh')).toBe('plot-dispatch.sh');
+    expect(wordBasename('"$(')).toBe('');
+    expect(wordBasename('"`plot-approve.sh')).toBe('plot-approve.sh');
+    expect(wordBasename('<(plot-dispatch.sh')).toBe('plot-dispatch.sh');
+  });
+
+  it('a single-quoted substitution is data: grep for the text passes [question-single-quote-data]', () => {
+    expect(controllerInvocation("grep -rn '$(plot-dispatch.sh' packages/")).toBeNull();
+    expect(controllerInvocation("grep -rn '`plot-dispatch.sh' packages/")).toBeNull();
+  });
+
+  it('gains the caller readings named in [question-caller-readings]', () => {
+    expect(unpinnedMerges('x="$(gh pr merge 5)"')).toEqual(['gh']);
+    expect(controllerInvocation('x="$(plot-ask.mjs release-approve 1 abc)"')).toBe('release-approve');
+    expect(programWords(['"$(awk', "'{print}'", 'f)"']).map(wordBasename)[0]).toBe('awk');
+  });
+
+  it('reads no substitution in the middle of a word: out of scope [question-mid-word-substitution]', () => {
+    expect(controllerInvocation('grep x "a$(plot-dispatch.sh s)"')).toBeNull();
+    expect(controllerInvocation('grep --x=$(plot-dispatch.sh s) y')).toBeNull();
+  });
+});
+
+describe('#2773: kept behaviour', () => {
+  it.each([
+    ["$'plot-dispatch.sh' x", 'dispatch'],
+    ['$"plot-deliver.sh" x', 'deliver'],
+    ["'plot-dispatch.sh' x", 'dispatch'],
+    ["''plot-dispatch.sh x", 'dispatch'],
+    ["('plot-approve.sh' x)", 'approve'],
+    ['plot-dispatch.sh x', 'dispatch'],
+    ['bash skills/plot/scripts/plot-deliver.sh x', 'deliver'],
+    ['node board/plot-approve.mjs x', 'approve'],
+    ['bash skills/plot/scripts/*dispatch.sh x', 'dispatch'],
+    ['bash skills/plot/scripts/*.sh', null],
+  ] as const)('%s', (command, action) => {
+    expect(controllerInvocation(command)).toBe(action);
+  });
+});
+
+describe('#2773: a glob word that cannot be read is named, never thrown', () => {
+  it('does not throw on an unterminated class, and names the word', () => {
+    expect(() => controllerInvocation("'a[$(plot-dispatch.sh'")).not.toThrow();
+    expect(unreadableWord("'a[$(plot-dispatch.sh'")).toBe("'a[$(plot-dispatch.sh'");
+    expect(unreadableWord('grep x "a[$(plot-dispatch.sh s)"')).toBe('"a[$(plot-dispatch.sh');
+  });
+
+  it.each([
+    ['a reversed range', 'bash plot-dispatc[z-a].sh x', 'plot-dispatc[z-a].sh'],
+    ['a reversed range on any script, pinned [question-guard-input]', 'cp tmp/[z-a].sh out/', 'tmp/[z-a].sh'],
+    ['an unmatched ]', 'bash plot-dispatch]x.sh', 'plot-dispatch]x.sh'],
+    ['an unterminated class with no substitution', 'bash [plot-dispatch.sh]', '[plot-dispatch.sh]'],
+    ['a substitution in a glob word', 'bash "*$(x).sh"', '"*$(x).sh"'],
+  ] as const)('%s', (_label, command, word) => {
+    expect(() => controllerInvocation(command)).not.toThrow();
+    expect(unreadableWord(command)).toBe(word);
+  });
+
+  it('reads every word of a plain command', () => {
+    expect(unreadableWord('plot-dispatch.sh x')).toBeNull();
+    expect(unreadableWord('bash skills/plot/scripts/*.sh')).toBeNull();
+    expect(unreadableWord('ls tmp/[z-a].sh')).toBeNull();
+  });
+
+  it.each([
+    ['a class glob holding a substitution', 'bash x[$(a]'],
+    ['a class glob with an unmatched ]', 'bash x]y[a]'],
+    ['a class glob that does not compile', 'bash x[z-a]'],
+  ])('%s names no script and is no .sh or .mjs word', (_label, command) => {
+    expect(controllerInvocation(command)).toBeNull();
+    expect(unreadableWord(command)).toBeNull();
+  });
+
+  it('finds the word inside a glued piece', () => {
+    expect(unreadableWord("sh -c 'x;a[$(plot-dispatch.sh'")).not.toBeNull();
+  });
+});
+
+describe('#2773: a bracket class keeps its meaning [question-bracket-class-row]', () => {
+  it.each([
+    ['plot-dispatch.s[h] s', 'dispatch'],
+    ['plot-dispatch.s[x] s', null],
+    ['plot-dispatch.s[!x] s', 'dispatch'],
+    ['plot-dispatch.s[!h] s', null],
+    ['plot-dispatc[]x].sh s', null],
+    ['plot-dispatc[]h].sh s', 'dispatch'],
+    ['plot-de[l]iver.sh s', 'deliver'],
+    ['a trailing ] after a closed class is stripped: plot-dispatch.s[h]] s', 'dispatch'],
+    ['a trailing ] with no class is stripped: bash plot-dispatch.sh]', 'dispatch'],
+  ] as const)('%s', (row, action) => {
+    const command = row.replace(/^.*: /, '');
+    expect(controllerInvocation(command)).toBe(action);
+    expect(unreadableWord(command)).toBeNull();
   });
 });

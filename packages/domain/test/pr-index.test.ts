@@ -9,8 +9,12 @@ import {
 } from '../src/entities/pr-index.js';
 import {
   answerKind, boundShasFor, carriedChecks, foldPrIndex, pendingOpenPrNumbers, prWindowFor,
-  needsReviewJudgment, reviewReaskPrNumbers, trustedReview, watermarkOf,
+  mergeabilityOwedOf, needsReviewJudgment, reviewReaskPrNumbers, trustedReview, watermarkOf,
 } from '../src/rules/pr-index.js';
+import {
+  MERGEABILITY_REASK_PASSES, mergeabilityAskNumbers, nextMergeabilityOwed, withOwedMergeable,
+  type MergeabilityAnswer,
+} from '../src/rules/mergeability-reask.js';
 
 /**
  * A row carrying only what every host answers, so a test adding an optional
@@ -1155,5 +1159,85 @@ describe('the writer check on a row', () => {
     const judged = open({ plotReview: 'success', plotReviewJudged: 'success', plotReviewCheckedSha: sha });
     const held = { v: PR_INDEX_VERSION, rows: [unjudged, { ...judged, number: 2, head: 'feature/b2' }] } as unknown as PrIndex;
     expect(reviewReaskPrNumbers(held, [unjudged.head, 'feature/b2'])).toEqual([1]);
+  });
+});
+
+describe('a merge into a base owes its open rows a mergeability re-ask', () => {
+  const open10 = row(10, { base: 'main', mergeable: 'mergeable' });
+  const open11 = row(11, { base: 'main' });
+  const merged11 = row(11, { base: 'main', state: 'MERGED' });
+
+  it('names main as moved and owes PR 10 where PR 11 merged into main', () => {
+    const held = store([open10, open11]);
+    const moved = mergeabilityOwedOf(held, [merged11]);
+    expect([...moved]).toEqual(['main']);
+    const due = mergeabilityAskNumbers(new Map(), moved, [open10, merged11]);
+    expect([...due]).toEqual([[10, MERGEABILITY_REASK_PASSES]]);
+  });
+
+  it('names no base for a MERGED row the store already held as MERGED', () => {
+    const held = store([open10, merged11]);
+    expect([...mergeabilityOwedOf(held, [merged11])]).toEqual([]);
+  });
+
+  it('names the base of a new MERGED row where no store was read', () => {
+    expect([...mergeabilityOwedOf(null, [merged11])]).toEqual(['main']);
+  });
+
+  it('names no base for a MERGED row with no base or an empty one', () => {
+    const answered = [row(15, { state: 'MERGED' }), row(16, { base: '', state: 'MERGED' })];
+    expect([...mergeabilityOwedOf(store([]), answered)]).toEqual([]);
+  });
+
+  it('owes only the rows into the base the merge went into', () => {
+    const sprintRow = row(12, { base: 'sprint/x' });
+    const held = store([open10, sprintRow, row(13, { base: 'sprint/x' })]);
+    const moved = mergeabilityOwedOf(held, [row(13, { base: 'sprint/x', state: 'MERGED' })]);
+    expect([...moved]).toEqual(['sprint/x']);
+    expect([...mergeabilityAskNumbers(new Map(), moved, [open10, sprintRow]).keys()]).toEqual([12]);
+  });
+
+  it('owes no draft row', () => {
+    const draft = row(14, { base: 'main', draft: true });
+    expect(mergeabilityAskNumbers(new Map(), new Set(['main']), [draft]).size).toBe(0);
+  });
+
+  const answer = (mergeable: string, state = 'OPEN'): ReadonlyMap<number, MergeabilityAnswer> =>
+    new Map([[10, { state, mergeable }]]);
+
+  it('reaches 0 after three passes', () => {
+    let owed = nextMergeabilityOwed(new Map(), new Set(['main']), [open10], answer('unknown'));
+    expect(owed.get(10)).toBe(2);
+    owed = nextMergeabilityOwed(owed, new Set(), [open10], answer('mergeable'));
+    expect(owed.get(10)).toBe(1);
+    owed = nextMergeabilityOwed(owed, new Set(), [open10], null);
+    expect(owed.has(10)).toBe(false);
+  });
+
+  it('ends at a conflicting answer', () => {
+    const owed = nextMergeabilityOwed(new Map(), new Set(['main']), [open10], answer('conflicting'));
+    expect(owed.has(10)).toBe(false);
+  });
+
+  it('ends where the row is no longer OPEN', () => {
+    const owed = new Map([[10, 2]]);
+    expect(nextMergeabilityOwed(owed, new Set(), [row(10, { base: 'main', state: 'CLOSED' })], null).has(10)).toBe(false);
+    expect(nextMergeabilityOwed(owed, new Set(), [open10], new Map()).has(10)).toBe(false);
+  });
+
+  it('resets to 3 on a new merge into the base', () => {
+    const owed = nextMergeabilityOwed(new Map([[10, 1]]), new Set(['main']), [open10], answer('unknown'));
+    expect(owed.get(10)).toBe(MERGEABILITY_REASK_PASSES - 1);
+  });
+
+  it('keeps a stored conflicting and a stored mergeable over an unknown answer', () => {
+    expect(withOwedMergeable(row(10, { mergeable: 'conflicting' }), 'unknown').mergeable).toBe('conflicting');
+    expect(withOwedMergeable(row(10, { mergeable: 'mergeable' }), 'unknown').mergeable).toBe('mergeable');
+    expect(withOwedMergeable(row(10, { mergeable: 'mergeable' }), 'conflicting').mergeable).toBe('conflicting');
+    expect(withOwedMergeable(row(10, { mergeable: 'conflicting' }), 'mergeable').mergeable).toBe('mergeable');
+  });
+
+  it('stores an unknown answer where the row holds no word', () => {
+    expect(withOwedMergeable(row(10), 'unknown').mergeable).toBe('unknown');
   });
 });

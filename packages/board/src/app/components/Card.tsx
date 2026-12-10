@@ -622,7 +622,7 @@ export const Card = ({
             emphasis === 'status' ? 'bg-(--card-panel-strong)' : 'bg-(--card-panel)',
           )}
         >
-          <div className="flex min-w-0 items-center gap-2.5" data-status-line="1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5" data-status-line="1">
             <StatePill piece={status.state} />
             {status.work !== null && <WorkView part={status.work} />}
             {!statusTwoLines && status.signals.map((part, i) => <PartView key={i} part={part} linkFor={linkFor} />)}

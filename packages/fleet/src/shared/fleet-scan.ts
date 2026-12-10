@@ -32,6 +32,8 @@ import {
   foldScanListing, readCarriedPrStates, renderScanListing, scanListingRowsOf, scanListingWindowFor,
   type CarriedListing, type ScanListingAnswer, type ScanListingFold, type ScanListingWindow,
 } from '@plot-pm/domain/rules/scan-listing';
+import { carriedListingOf, scanListingIndexOf, usableScanListing } from '@plot-pm/domain/entities/scan-listing-index';
+import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
 import { PR_FULL_READ_MS } from './pr-refresh.js';
 import type { SpendRate, SpendReader } from './spend-reader.js';
 import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
@@ -191,6 +193,12 @@ export interface ScanWorld {
    * the scan raises none.
    */
   raise?: (change: SnapshotChange) => void;
+  /**
+   * fleetd's carried listing file. A cold or due scan reads it before the
+   * host, and a `record: true` scan writes it after it adopts a host read.
+   * Absent, the scan reads and writes no file.
+   */
+  listingFile?: ScanListingIndexStore;
 }
 
 /** The ports the plan walk reads through, beside `refs` and `scripts`. */
@@ -253,7 +261,10 @@ export interface ScanOptions {
    * reading and fetches, as every scan did before a trigger started it.
    */
   plan?: ScanPlan;
-  /** Retained for callers; the in-process walk writes no bridge of its own. */
+  /**
+   * Whether this scan writes the carried listing file after it adopts a host
+   * read. fleetd's scan passes true; the board's display scan passes false.
+   */
   record: boolean;
   /** Retained for callers; the in-process walk streams no lines. */
   onLine?: (line: string) => void;
@@ -1002,6 +1013,44 @@ export const walkOnce = async (
 };
 
 /**
+ * Seeds `state` from the carried listing file where the file serves this
+ * reader and holds a newer host read than `state` does.
+ *
+ * Reads the tracked branches only where the file names a tracked set. On
+ * adoption sets `listing`, `listingHeld`, `listingAt` (the file's `at`) and
+ * `listingBranches`.
+ *
+ * @param world - what the scan reads through; a world with no `listingFile` adopts nothing.
+ * @param state - the scan state to seed.
+ * @param now - this machine's clock, epoch ms.
+ * @returns true where the file was adopted; false where it is absent,
+ *   unreadable, unusable by {@link usableScanListing}, or not newer.
+ */
+const adoptListingFile = async (world: ScanWorld, state: ScanState, now: number): Promise<boolean> => {
+  if (world.listingFile === undefined) return false;
+  const read = await world.listingFile.read();
+  if (!read.ok || read.value === null) return false;
+  const file = read.value;
+  if (state.listingAt !== null && file.at <= state.listingAt) return false;
+  const backend = await world.backend();
+  let tracked: readonly string[] | null = null;
+  if (file.tracked !== null) {
+    const listed = await world.refs.listBranches(true);
+    tracked = listed.ok ? listed.value : null;
+  }
+  const usable = usableScanListing(file, { backend, now, tracked });
+  if (usable === null) return false;
+  const held = carriedListingOf(usable);
+  const rendered = renderScanListing(held.rows, held.complete);
+  if (rendered === null) return false;
+  state.listing = rendered;
+  state.listingHeld = held;
+  state.listingAt = usable.at;
+  state.listingBranches = usable.tracked?.length ?? listedBranchCount(rendered) ?? state.listingBranches;
+  return true;
+};
+
+/**
  * Runs the fleet scan once and reads the facts that travel with its pulse.
  *
  * Spends the PR listing only where `listingSpend` permits and no listing
@@ -1025,12 +1074,18 @@ export const walkOnce = async (
  * adopted listing clears the back-off, so the refusal after a success starts
  * from the base again.
  *
+ * Where `world.listingFile` is set, a cold scan or one whose listing is due
+ * first reads the file, and adopts it where it serves this reader and holds a
+ * newer read than `state`; an adopted file spends no listing call unless the
+ * plan forces one. A scan with `options.record` writes the file after it
+ * adopts a host read; a refused read writes nothing.
+ *
  * @param world - what the scan reads through.
  * @param state - the caches carried between scans; `terminal`, `listing`,
  *   `listingAt` and `listingBranches` are mutated as above, on success or
  *   throw; `listingIntervalMs`, `listingReusedAgeMs`, `backoffUntil` and
  *   `backoffMs` record the verdict.
- * @param options - whether the script records, and a hook on every raw line.
+ * @param options - whether the scan writes the listing file, and a hook on every raw line.
  * @returns the pulse and the facts read beside it.
  * @throws where the scan fails, times out, or ends without its terminal line.
  */
@@ -1041,7 +1096,10 @@ export const scanOnce = async (
 ): Promise<ScanResult> => {
   const now = Date.now();
   const heldListing = state.listing;
-  const due = options.plan?.listing === true || state.listingAt === null || now >= state.listingAt + state.listingIntervalMs;
+  const forced = options.plan?.listing === true;
+  const timeDue = state.listingAt === null || now >= state.listingAt + state.listingIntervalMs;
+  const fromFile = (state.listing === '' || timeDue) && await adoptListingFile(world, state, now);
+  const due = forced || (!fromFile && timeDue);
   const backoff = listingBackoff({ backoffUntil: state.backoffUntil, backoffMs: state.backoffMs, now });
   let spend = true;
   let reusedAgeMs: number | null = null;
@@ -1090,6 +1148,7 @@ export const scanOnce = async (
     state.calls += 1;
     if (refusal !== undefined) listingSaid = refusal;
   };
+  let keptBranches: readonly string[] | null = null;
   if (spend && backend === 'github') {
     hostRead = await readGithubListing(world.walk.host, state.listingHeld, now, counted);
     state.listingHeld = hostRead?.next ?? null;
@@ -1111,9 +1170,13 @@ export const scanOnce = async (
       state.listingAt = Date.now();
       state.listingBranches = branches.length;
       state.listingWalked = { all: read.walked.all ?? state.listingWalked?.all ?? null, open: read.walked.open };
+      keptBranches = branches.length === 0 ? null : branches;
     } else {
       listingRefused = true;
     }
+  }
+  if (hostRead !== null && options.record && backend !== null && state.listingHeld !== null && state.listingAt !== null) {
+    await world.listingFile?.write(scanListingIndexOf(backend, state.listingAt, state.listingHeld, keptBranches));
   }
 
   // THE WALK RUNS IN THIS PROCESS. A failure or an exhausted budget throws, so

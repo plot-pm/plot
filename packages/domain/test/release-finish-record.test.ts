@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -111,6 +111,14 @@ describe('the release-finish record file', () => {
     await store.write(record({ outcome: 'already-released' }));
     const read = await store.read('v2.36.0');
     expect(read.ok && read.value?.outcome).toBe('already-released');
+  });
+
+  it('writes the notes of an already-released record to its file', async () => {
+    const h = home();
+    const held = record({ outcome: 'already-released', booked: [], notes: ['sprint w47 stays open'], sprintClosed: null });
+    expect((await releaseFinishRecordFile(h).write(held)).ok).toBe(true);
+    const written = JSON.parse(readFileSync(releaseFinishRecordPath(h, 'v2.36.0'), 'utf8'));
+    expect([written.outcome, written.notes]).toEqual(['already-released', ['sprint w47 stays open']]);
   });
 
   it('does not read a leftover temp file as a record', async () => {

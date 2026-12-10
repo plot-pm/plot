@@ -1,4 +1,4 @@
-import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight, FixerRerun } from '../entities/fixer-attempts.js';
+import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight, FixerReroute, FixerRerun } from '../entities/fixer-attempts.js';
 import type { PortResult } from '../port-result.js';
 
 /**
@@ -79,6 +79,20 @@ export interface FixerAttemptsStore {
    *   unreadable, `index` names no attempt, or the write did not land.
    */
   markPushed(pr: number, index: number, sha: string): Promise<PortResult<void>>;
+
+  /**
+   * Sets `rerouted` on one recorded attempt; every other field stays.
+   *
+   * Sets the field once: an attempt that already carries `rerouted` keeps it
+   * and reads success.
+   *
+   * @param pr - the PR number.
+   * @param index - the attempt's position in the record's `attempts`, from 0.
+   * @param reroute - the route and reason the fixer's `PLOT-REROUTE` file gave.
+   * @returns nothing on success; `failed` where the record is missing or
+   *   unreadable, `index` names no attempt, or the write did not land.
+   */
+  markRerouted(pr: number, index: number, reroute: FixerReroute): Promise<PortResult<void>>;
 
   /**
    * Records the re-run of one head's failed CI jobs: replaces the entry with

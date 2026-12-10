@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
 import { restart, type Context } from '../../src/server/entry/design.js';
 
 const SLUG = 'ship-it';
@@ -57,7 +58,10 @@ describe('design.ts restart: "written" reads the ## Spec section, not the commit
         ok: true,
         value: [{ at: 1, subject: 'spec work', tree: 't1', parentTree: 't0' }],
       }),
-      remoteSha: async () => ({ ok: true, value: 'unknown' as const }),
+      remoteSha: async (branch: string) => ({
+        ok: true,
+        value: { sha: execFileSync('git', ['-C', repo, 'rev-parse', `origin/${branch}`], { encoding: 'utf8' }).trim() },
+      }),
       showFile: async (ref: string, file: string) => ({
         ok: true,
         value: execFileSync('git', ['-C', repo, 'show', `${ref}:${file}`], { encoding: 'utf8' }),
@@ -72,6 +76,7 @@ describe('design.ts restart: "written" reads the ## Spec section, not the commit
     trees: {
       deleteRemoteBranch: async () => ({ ok: true, value: undefined }),
     },
+    pinnedTips: pinnedTipsFile({ cwd: repo, home: path.join(path.dirname(repo), 'state') }),
   });
 
   it('refuses to call the branch written when its only post-default commit leaves ## Spec empty', async () => {

@@ -812,9 +812,21 @@ export const tickLine = (report: TickReport): string => {
     // TESTED LOOSELY, BECAUSE RENDERING MUST BE TOTAL. The field is declared
     // non-optional, and a report assembled by hand can still omit it — a log
     // writer that throws takes down the tick that was reporting the problem.
+    //
+    // A WHOLE READ NAMES ITS PATH, and a plain one its reason, so the line says
+    // which read bought the answer: `whole(delta)`, `whole(aged)`,
+    // `whole(store)` or `whole(plain(<reason>))`. `store=`, `since=` and `req=`
+    // follow on every tick that read a merged set; `since=` only where a delta
+    // was asked. A hand-built report that omits them prints the old form.
     if (queue.mergedSet != null) {
-      const { state, kind } = queue.mergedSet;
-      fields.push(`merged-set=${kind === null ? state : `${state}(${kind})`}`);
+      const { state, kind, path, plainReason, storeComplete, since, requests } = queue.mergedSet;
+      const pathWord = path === 'plain' ? (plainReason === undefined ? null : `plain(${plainReason})`) : (path ?? null);
+      const cause = state === 'whole' && pathWord !== null ? pathWord : kind;
+      fields.push(`merged-set=${cause === null ? state : `${state}(${cause})`}`);
+      if (storeComplete !== undefined)
+        fields.push(`store=${storeComplete === 'none' ? 'none' : storeComplete ? 'complete' : 'incomplete'}`);
+      if (typeof since === 'string') fields.push(`since=${since}`);
+      if (typeof requests === 'number') fields.push(`req=${requests}`);
     }
     // `started=` IS OMITTED WHEN NOBODY ASKED TO SCALE, the same rule the three
     // fields above follow: `started=0` on a tick that never read a cap claims
@@ -1012,6 +1024,15 @@ export interface FreshAgentCandidateReadings {
    * for every other desk.
    */
   prOpen: PrOpenReading;
+  /** Whether a person or an amendment run holds the branch; `true` where the hold could not be read. */
+  editHeld: boolean;
+  /**
+   * Whether a dirty path changed after the ending file was written, from
+   * {@link editedAfterEndingReading}. Read for an after-prompt or take-up
+   * `holding-work` and a `bound`/`unreadable`/`quiet` ending; `false` for
+   * every other desk, where {@link endingAction} does not read it.
+   */
+  editedAfterEnding: boolean | 'unanswerable';
   /**
    * Whether the desk's own records say this ending closed a free wait rather
    * than a slice (#1917) — {@link freeWaitEnded}'s own signature, or a sealed
@@ -1179,7 +1200,46 @@ export interface FreshAgentAskReads {
    * merged PR head holds; `'unanswerable'` where git or the host could not be asked.
    */
   unpushedCommits: (worktree: string, branch: string) => Promise<UnpushedReading>;
+  /** Whether a person or an amendment run holds the branch; `true` where the hold could not be read. */
+  editHeld: (branch: string) => Promise<boolean>;
+  /**
+   * When one dirty path of the desk last changed, in epoch milliseconds.
+   * A deleted path reads through its nearest existing parent directory below
+   * the desk root; `'no-time'` where that parent is the desk root itself,
+   * and `'unreadable'` where a stat failed for a reason other than a missing
+   * path.
+   *
+   * @param worktree - the desk.
+   * @param path - one entry `Trees.dirtyPaths` listed for the desk.
+   */
+  pathChangedAt: (worktree: string, path: string) => Promise<PathChangedAt>;
 }
+
+/** When a dirty path changed, from {@link FreshAgentAskReads.pathChangedAt}. */
+export type PathChangedAt = number | 'no-time' | 'unreadable';
+
+/**
+ * Whether a dirty path changed after the ending file was written.
+ *
+ * @param endingAt - the ending file's modification time, ISO-8601, or
+ *   `null` where it could not be read.
+ * @param changedAt - one reading per dirty path the desk listed.
+ * @returns `true` where any path changed later than `endingAt`;
+ *   `'unanswerable'` where none did and a path read `'unreadable'`, or where
+ *   a path was listed and `endingAt` is unread or unparseable; `false`
+ *   otherwise, including for no listed path.
+ */
+export const editedAfterEndingReading = (
+  endingAt: string | null,
+  changedAt: readonly PathChangedAt[],
+): boolean | 'unanswerable' => {
+  if (changedAt.length === 0) return false;
+  const ending = endingAt === null ? Number.NaN : Date.parse(endingAt);
+  if (Number.isNaN(ending)) return 'unanswerable';
+  // `endingAt` carries whole milliseconds, so a path's time is compared at the same precision.
+  if (changedAt.some((at) => typeof at === 'number' && Math.floor(at) > ending)) return true;
+  return changedAt.includes('unreadable') ? 'unanswerable' : false;
+};
 
 /**
  * Reads what one tick needs about every fresh-agent candidate desk.
@@ -1235,6 +1295,16 @@ export const readFreshAgentCandidates = async (
         ? await asks.prMerged(tree.branch)
         : 'unanswerable';
     const held = await heldFiles(tree.path);
+    // ASK ONLY WHERE THE ANSWER DECIDES: `endingAction` reads
+    // `editedAfterEnding` on the `holding-work` row and the bound row. A failed
+    // listing names no path, so it compares none.
+    const editedAfterEnding =
+      (ending === 'holding-work' || isBoundEnding(ending)) && held !== null
+        ? editedAfterEndingReading(
+            endingAt,
+            await Promise.all(held.map((path) => asks.pathChangedAt(tree.path, path))),
+          )
+        : false;
     // ASK ONLY WHERE THE ANSWER DECIDES: `endingAction` reads `unpushedCommits`
     // on the `holding-work` row where the PR merged and the tree is clean.
     const unpushedCommits: UnpushedReading =
@@ -1277,6 +1347,8 @@ export const readFreshAgentCandidates = async (
       commitBeyondClaim: workDecides ? await asks.commitBeyondClaim(tree.path) : 'unanswerable',
       prOpen: workDecides ? await asks.prOpen(tree.branch) : 'unanswerable',
       freeWait,
+      editHeld: await asks.editHeld(tree.branch),
+      editedAfterEnding,
     });
   }
   return out;
@@ -1331,6 +1403,20 @@ export const markerTextFor = (reading: FreshAgentCandidateReadings): string => {
   }
 };
 
+/** The `leave` decision for an edit-held desk: no answer, no marker, no release. */
+const heldDecision = (reading: FreshAgentCandidateReadings): FreshAgentDecision => ({
+  plan: reading.plan,
+  branch: reading.branch,
+  worktree: reading.worktree,
+  verdict: 'leave',
+  answer: '',
+  runUrl: reading.runUrl,
+  escalate: false,
+  markerText: '',
+  endingAt: reading.endingAt,
+  releaseBranch: '',
+});
+
 /**
  * Decides every fresh-agent candidate this tick read.
  *
@@ -1362,6 +1448,9 @@ export const markerTextFor = (reading: FreshAgentCandidateReadings): string => {
  * real `dirtyTree`; {@link nothingDoneDecisions} answers `leave` for the same
  * desk.
  *
+ * An edit-held desk answers `leave` before `endingAction` is asked: no fresh
+ * session, no marker and no claim release.
+ *
  * @param candidates - what {@link readFreshAgentCandidates} read.
  * @param budget - the repository's `Correction budget`, for the composed answer.
  * @returns one decision per candidate, in the order given.
@@ -1372,6 +1461,7 @@ export const freshAgentDecisions = (
 ): readonly FreshAgentDecision[] =>
   candidates.map((reading) => {
     const bound = isBoundEnding(reading.ending);
+    if (reading.editHeld) return heldDecision(reading);
     const verdict = endingAction({
       ending: reading.ending,
       branch: reading.branch,
@@ -1386,6 +1476,7 @@ export const freshAgentDecisions = (
       endingAsked: reading.endingAsked,
       blockedMarker: reading.escalated,
       freeWait: bound ? reading.freeWait : false,
+      editedAfterEnding: reading.editedAfterEnding,
     });
     // THE COMPOSED ANSWER FOLLOWS WHICH ENDING FIRED, NOT JUST THE VERDICT.
     // `freshAgentAnswer`'s whole text is about a spent correction budget,
@@ -2097,6 +2188,9 @@ export const nothingDoneDecisions = async (
       // `bound`/`unreadable`/`quiet` are filtered out above, so the row that
       // reads `freeWait` never fires here either — filler, same reasoning.
       freeWait: false,
+      // NOT READ HERE: only the `holding-work` row past its take-up arm and
+      // the bound row read it, and this step applies `release-claim` alone.
+      editedAfterEnding: false,
     };
     const verdict = endingAction(readings);
     if (verdict === 'leave' && claimOnlyOnLocalEvidence(readings)) {

@@ -5,7 +5,9 @@ import path from 'node:path';
 import { hostShell, prIndexFile, scriptsShell } from '@plot-pm/domain/adapters';
 import { decodePrIndex, PR_INDEX_VERSION, type PrIndex } from '@plot-pm/domain';
 
-import { freshPrState, refreshPrs, type PrRecord, type PrState } from '../../src/shared/pr-refresh.js';
+import {
+  PR_PENDING_REASK_LIMIT, freshPrState, refreshPrs, type PrRecord, type PrState,
+} from '../../src/shared/pr-refresh.js';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // THE SUBJECT: the fleet's `refreshPrs` reads a durable store before its host
@@ -1195,6 +1197,49 @@ describe('a pending check is asked again (#1277)', () => {
       expect(onDisk(home)?.rows.find((r) => r.number === 9)?.checks).toBe('green');
     },
   );
+
+  describe('two spent PRs share one re-ask schedule (#2605)', () => {
+    const t0 = 1_700_000_000_000;
+    const pendingRow = (number: number, checks = 'pending'): string => line({
+      number, head: `feature/n${number}`, state: 'OPEN', checks,
+      updatedAt: '2026-09-20T12:00:00Z',
+    });
+
+    /** A store holding #8 and #9 pending, and an entry whose streaks are spent with stamps 150 s apart. */
+    const seedSpent = async (home: string): Promise<PrState> => {
+      await refreshAt(t0, host([pendingRow(8), pendingRow(9)]), home);
+      const entry = freshPrState();
+      entry.prPendingReaskStreak.set(8, PR_PENDING_REASK_LIMIT);
+      entry.prPendingReaskStreak.set(9, PR_PENDING_REASK_LIMIT);
+      entry.prReaskAt.set(8, t0 - 240_000);
+      entry.prReaskAt.set(9, t0 - 90_000);
+      return entry;
+    };
+
+    it('asks at most two re-asks over ten minutes of deltas', async () => {
+      const home = storeHome();
+      let entry = await seedSpent(home);
+      let reasks = 0;
+      for (let i = 1; i <= 10; i += 1) {
+        const scripts = twoFacedHost([], [pendingRow(8), pendingRow(9)]);
+        // eslint-disable-next-line no-await-in-loop -- each pass depends on the entry the previous one produced.
+        entry = await refreshAt(t0 + i * 60_000, scripts, home, entry);
+        reasks += argvOf(scripts).filter((l) => l === reaskArgv).length;
+      }
+      expect(reasks).toBeLessThanOrEqual(2);
+    });
+
+    it('folds the answer into both rows when only the older one is due', async () => {
+      const home = storeHome();
+      const entry = await seedSpent(home);
+      const scripts = twoFacedHost([], [pendingRow(8, 'green'), pendingRow(9, 'green')]);
+      await refreshAt(t0 + 60_000, scripts, home, entry);
+      expect(argvOf(scripts).filter((l) => l === reaskArgv)).toHaveLength(1);
+      const rows = onDisk(home)?.rows ?? [];
+      expect(rows.find((r) => r.number === 8)?.checks).toBe('green');
+      expect(rows.find((r) => r.number === 9)?.checks).toBe('green');
+    });
+  });
 });
 
 describe('the index records the review', () => {
@@ -1382,5 +1427,94 @@ describe('the index records the review', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1]?.startsWith(reaskArgv)).toBe(true);
     expect(onDisk(home)?.rows.find((r) => r.number === 9)?.plotReviewSha).toBe(headSha);
+  });
+});
+
+describe('a merge into a base re-asks open mergeability (#4033)', () => {
+  // A MERGE INTO A BASE MOVES NO OPEN PR'S `updatedAt`, so a delta never reads
+  // the open rows into that base again, and a stored `mergeable` stays while
+  // the host already answers `conflicting`.
+  const reaskArgv = 'pr-list --rich --state open';
+
+  /** A fake host answering the delta with `plainRows` and the open re-ask with `reaskRows`. */
+  const twoFacedHost = (plainRows: readonly string[], reaskRows: readonly string[]): string => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-pr-store-'));
+    const body = (rows: readonly string[]): string =>
+      rows.map((r) => `printf '%s\\n' ${JSON.stringify(r)}`).join('\n') || ':';
+    fs.writeFileSync(
+      path.join(dir, 'plot-host.sh'),
+      '#!/usr/bin/env bash\n'
+      + `printf '%s\\n' "$*" >> ${JSON.stringify(path.join(dir, 'argv'))}\n`
+      + 'if [ "$1" = pr-list ]; then\n'
+      + `  if [ "$*" = ${JSON.stringify(reaskArgv)} ]; then\n${body(reaskRows)}\n`
+      + `  else\n${body(plainRows)}\n  fi\n`
+      + 'fi\nexit 0\n',
+    );
+    fs.chmodSync(path.join(dir, 'plot-host.sh'), 0o755);
+    dirs.push(dir);
+    return dir;
+  };
+
+  const prListCalls = (scriptsDir: string): string[] =>
+    argvOf(scriptsDir).filter((l) => l.startsWith('pr-list'));
+
+  const open10 = (mergeable: string): string => line({
+    number: 10, head: 'feature/ten', base: 'main', mergeable, updatedAt: '2026-09-20T10:00:00Z',
+  });
+  const open11 = line({ number: 11, head: 'feature/eleven', base: 'main', updatedAt: '2026-09-20T11:00:00Z' });
+  const merged11 = line({
+    number: 11, head: 'feature/eleven', base: 'main', state: 'MERGED', updatedAt: '2026-09-20T13:00:00Z',
+  });
+
+  /** A store holding PR 10 and PR 11 OPEN into `main`, both green and mergeable. */
+  const seeded = async (extra: readonly string[] = []): Promise<string> => {
+    const home = storeHome();
+    await refresh(host([open10('mergeable'), open11, ...extra]), home);
+    expect(onDisk(home)?.rows.find((r) => r.number === 10)?.mergeable).toBe('mergeable');
+    return home;
+  };
+
+  it('asks the open listing once and stores conflicting after a merge into main', async () => {
+    const home = await seeded();
+    const scripts = twoFacedHost([merged11], [open10('conflicting')]);
+    await refresh(scripts, home, freshPrState());
+
+    const calls = prListCalls(scripts);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toBe(reaskArgv);
+    expect(onDisk(home)?.rows.find((r) => r.number === 10)?.mergeable).toBe('conflicting');
+    expect(onDisk(home)?.rows.find((r) => r.number === 11)?.state).toBe('MERGED');
+  });
+
+  it('keeps one re-ask listing where a pending re-ask runs in the same pass', async () => {
+    const pending9 = line({
+      number: 9, head: 'feature/nine', base: 'main', checks: 'pending', updatedAt: '2026-09-20T09:00:00Z',
+    });
+    const home = await seeded([pending9]);
+    const scripts = twoFacedHost(
+      [merged11],
+      [open10('conflicting'), line({
+        number: 9, head: 'feature/nine', base: 'main', checks: 'green', updatedAt: '2026-09-20T09:00:00Z',
+      })],
+    );
+    await refresh(scripts, home, freshPrState());
+
+    expect(prListCalls(scripts).filter((c) => c === reaskArgv)).toHaveLength(1);
+    expect(onDisk(home)?.rows.find((r) => r.number === 10)?.mergeable).toBe('conflicting');
+    expect(onDisk(home)?.rows.find((r) => r.number === 9)?.checks).toBe('green');
+  });
+
+  it('asks an owed row on three passes and not on the fourth, keeping the stored word over unknown', async () => {
+    const home = await seeded();
+    let entry = freshPrState();
+    const asked: number[] = [];
+    for (let pass = 0; pass < 4; pass += 1) {
+      const scripts = twoFacedHost(pass === 0 ? [merged11] : [], [open10('unknown')]);
+      entry = await refresh(scripts, home, entry);
+      asked.push(prListCalls(scripts).filter((c) => c === reaskArgv).length);
+    }
+    expect(asked).toEqual([1, 1, 1, 0]);
+    expect(onDisk(home)?.rows.find((r) => r.number === 10)?.mergeable).toBe('mergeable');
+    expect(entry.prMergeabilityOwed.size).toBe(0);
   });
 });

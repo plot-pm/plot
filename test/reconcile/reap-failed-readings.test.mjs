@@ -10,7 +10,7 @@
 // are never edited or linked.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -201,4 +201,43 @@ test('the desk the reaper runs from is never reaped', () => {
   assert.doesNotMatch(out, /^(would|reaped|FAILED)\s+feature\/reaper-runs-here\s/m, out);
   assert.match(out, /reapable=0 removed=0/, out);
   assert.ok(fs.existsSync(wt), 'the desk the reaper ran from still exists');
+});
+
+/** Runs one dry run and answers its exit code, stdout and stderr; `runReap` throws on a non-zero exit. */
+const dryRun = (cwd, bin, env = {}) => {
+  const run = spawnSync('bash', [path.join(scriptsSrc, 'plot-reap.sh'), '--dry-run'], {
+    encoding: 'utf8',
+    cwd,
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...env },
+  });
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+};
+
+test('a dry run whose record write fails exits 1, ends its summary recorded=0 and warns against --yes', () => {
+  const { tmp, repo } = makeRepo();
+  const bin = stubGh(tmp, {});
+  // A regular file where the record's directory belongs: the write cannot land.
+  const home = path.join(tmp, 'record-home');
+  fs.writeFileSync(home, 'not a directory\n');
+
+  const run = dryRun(repo, bin, { PLOT_REAP_RECORD_HOME: home });
+
+  assert.equal(run.status, 1, run.stderr);
+  const summary = run.stdout.split('\n').find((l) => l.startsWith('summary: ')) ?? '';
+  assert.match(summary, / recorded=0$/, run.stdout);
+  assert.match(run.stderr, /Do not run --yes/, run.stderr);
+  assert.ok(run.stderr.includes(path.join(home, 'reap-dry-run.json')), run.stderr);
+});
+
+test('a dry run that writes its record exits 0 and ends its summary recorded=1', () => {
+  const { tmp, repo } = makeRepo();
+  const bin = stubGh(tmp, {});
+  const home = path.join(tmp, 'record-dir');
+
+  const run = dryRun(repo, bin, { PLOT_REAP_RECORD_HOME: home });
+
+  assert.equal(run.status, 0, run.stderr);
+  const summary = run.stdout.split('\n').find((l) => l.startsWith('summary: ')) ?? '';
+  assert.match(summary, / recorded=1$/, run.stdout);
+  assert.ok(fs.existsSync(path.join(home, 'reap-dry-run.json')), 'the record exists');
 });

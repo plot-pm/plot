@@ -48,7 +48,7 @@ afterEach(() => {
  * A repository whose supervisor reads `up`, whose host logs every call, and
  * whose one plan names issue 2.
  */
-const fixture = async (tracker = '') => {
+const fixture = async (tracker = '', backend = 'github') => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-issue-index-read-'));
   temps.push(dir);
   const hosts = path.join(dir, 'hosts.log');
@@ -58,7 +58,7 @@ const fixture = async (tracker = '') => {
   };
   write('plot-fleet-scan.sh', `printf '%s\\n' ${JSON.stringify(JSON.stringify({ kind: 'reading', reading: PULSE }))}`);
   write('plot-fleetctl.sh', "echo 'summary: install=installed'\nexit 0");
-  write('plot-host.sh', `echo "$1" >> ${JSON.stringify(hosts)}\ncase "$1" in\n  backend) echo github ;;\nesac\nexit 0`);
+  write('plot-host.sh', `echo "$1" >> ${JSON.stringify(hosts)}\ncase "$1" in\n  backend) echo ${backend} ;;\nesac\nexit 0`);
   write('plot-config.sh', `if [ "$2" = Tracker ]; then printf '%s\\n' ${JSON.stringify(tracker)}; else printf '%s\\n' "$3"; fi`);
   write('plot-plan-meta.sh', 'for f in "$@"; do printf \'{"file":"%s","format":"canonical","phase":"draft","issues":["2"]}\\n\' "$f"; done');
   fs.mkdirSync(path.join(dir, 'docs', 'plans'), { recursive: true });
@@ -178,6 +178,41 @@ describe('the board reads its inbox from the issue index under a fleet (Acceptan
     expect(entry.issues).toEqual([]);
     expect(entry.issueAnswer).toBe('unsupported');
     expect(entry.issueAbsence).toContain('`linear`');
+  });
+
+  it('records `no-tracker` for `Tracker: plot` on a Bitbucket repository, and reads no index', async () => {
+    const { dir, opts, issueListed } = await fixture('plot', 'bitbucket');
+    await issueIndexFile({ cwd: dir }).write(indexOf(3));
+    const entry = await readUnderFleet(dir, opts);
+    expect(issueListed()).toBe(0);
+    expect(entry.issues).toEqual([]);
+    expect(entry.issueAnswer).toBe('unsupported');
+    expect(entry.issueAbsenceKind).toBe('no-tracker');
+  });
+
+  it('records `not-listed` for a tracker no connector lists, and for an index that says unsupported', async () => {
+    const linear = await fixture('linear');
+    await issueIndexFile({ cwd: linear.dir }).write(indexOf(3));
+    expect((await readUnderFleet(linear.dir, linear.opts)).issueAbsenceKind).toBe('not-listed');
+
+    const unsupported = await fixture();
+    await issueIndexFile({ cwd: unsupported.dir }).write(
+      indexOf(0, { answer: 'unsupported', reason: 'the git host `bitbucket` lists no issues' }),
+    );
+    expect((await readUnderFleet(unsupported.dir, unsupported.opts)).issueAbsenceKind).toBe('not-listed');
+
+    const missing = await fixture();
+    expect((await readUnderFleet(missing.dir, missing.opts)).issueAbsenceKind).toBe('not-listed');
+  });
+
+  it('records no absence kind where the index answered or failed', async () => {
+    const answered = await fixture();
+    await issueIndexFile({ cwd: answered.dir }).write(indexOf(3));
+    expect((await readUnderFleet(answered.dir, answered.opts)).issueAbsenceKind).toBeNull();
+
+    const failed = await fixture();
+    await issueIndexFile({ cwd: failed.dir }).write(indexOf(3, { answer: 'failed', reason: 'API rate limit exceeded' }));
+    expect((await readUnderFleet(failed.dir, failed.opts)).issueAbsenceKind).toBeNull();
   });
 
   it('reads issues itself when the issue-reader loop is late', async () => {

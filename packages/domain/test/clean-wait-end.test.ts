@@ -23,6 +23,7 @@ const endingReadings = (over: Partial<EndingActionReadings> = {}): EndingActionR
   endingAsked: false,
   blockedMarker: false,
   freeWait: false,
+  editedAfterEnding: false,
   ...over,
 });
 

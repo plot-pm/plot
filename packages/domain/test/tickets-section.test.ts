@@ -49,6 +49,14 @@ describe('ticketsSection', () => {
     expect(all.foldLabel).toBe('… 1 more · show');
   });
 
+  it('names a repository with no tracker as its own state, with no header and no rows', () => {
+    const s = ticketsSection(input({ answer: 'no-tracker' }));
+    expect(s.state).toBe('no-tracker');
+    expect(s.header).toBeNull();
+    expect(s.rows).toEqual([]);
+    expect(s.showAllControl).toBe(false);
+  });
+
   it('names an absent reading and carries no count of zero', () => {
     for (const [answer, state] of [['failed', 'failed'], ['unsupported', 'unsupported'], [null, 'unasked']] as const) {
       const s = ticketsSection(input({ answer }));

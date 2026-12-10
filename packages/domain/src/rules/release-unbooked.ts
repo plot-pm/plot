@@ -4,7 +4,9 @@ import type { ReleaseChangeset } from './release-prepare.js';
 import {
   releaseOwed,
   releaseScope,
+  sprintCloseHold,
   sprintClosed,
+  sprintHoldNames,
   type ReleaseScopePlan,
   type ReleaseScopeSprint,
   type ReleaseTagSlices,
@@ -38,6 +40,19 @@ export interface ReleaseUnbooked {
   readonly plans: readonly string[];
   /** The slug of a sprint of the release that is not closed, or `null`. */
   readonly sprintOpen: string | null;
+  /**
+   * The open sprint and what holds it open, where an unfinished Must plan or an unticked Must item with no plan does; `null` otherwise.
+   * A finish books the owed plans and leaves this sprint open.
+   */
+  readonly sprintHeld: SprintHeld | null;
+}
+
+/** An open sprint that unfinished Must plans or unticked Must items hold open. */
+export interface SprintHeld {
+  /** The sprint's slug. */
+  readonly slug: string;
+  /** The labels {@link sprintHoldNames} gives: each unfinished Must plan's slug in sprint order, then each unticked Must item with no plan as `[<text>]`. */
+  readonly musts: readonly string[];
 }
 
 /** The answer of {@link releaseUnbooked}. */
@@ -49,10 +64,16 @@ export type ReleaseUnbookedAnswer = ReleaseUnbooked | 'none' | 'unaskable';
  * The scope is {@link releaseScope}: every sprint whose `Release:` names the
  * tag's version, active or closed, every plan a removed changeset names,
  * whatever the plan's type, and every Delivered plan whose slices first
- * shipped in the tag. A plan is owed as {@link releaseOwed} decides.
+ * shipped in the tag. A plan is owed as {@link releaseOwed} decides: a
+ * Delivered sprint plan whose tag reading places a slice after the tag or
+ * outside it is not owed, and a sprint plan with no reading, or any sprint
+ * plan where `tagSlices` is `'unaskable'`, is owed on membership. The open
+ * sprint is held where {@link sprintCloseHold} names an unfinished Must plan
+ * or an unticked Must item with no plan from that sprint's own scope, and
+ * `sprintHeld.musts` names them through {@link sprintHoldNames}.
  *
  * @param readings - the newest tag, the sprints, the plans and the removed changesets.
- * @returns the version, the owed plans and an open sprint of the release;
+ * @returns the version, the owed plans, an open sprint of the release and the Must plans that hold it;
  *   `'none'` where no release tag exists, or where no plan is owed and every
  *   sprint of the release is closed; `'unaskable'` where the tag, sprint,
  *   plan or changeset read failed.
@@ -66,8 +87,15 @@ export const releaseUnbooked = (readings: ReleaseUnbookedReadings): ReleaseUnboo
   const version = normalizeVersion(tag.tag);
   const scope = releaseScope(version, tag.date, sprints, shipped, tagSlices, plans);
   const owed = releaseOwed(scope, plans);
-  const sprintOpen = scope.sprints.find((s) => !sprintClosed(s))?.slug ?? null;
-  return owed.length === 0 && sprintOpen === null ? 'none' : { version, plans: owed, sprintOpen };
+  const open = scope.sprints.find((s) => !sprintClosed(s));
+  if (owed.length === 0 && open === undefined) return 'none';
+  const musts = open === undefined ? [] : sprintHoldNames(sprintCloseHold(open, plans));
+  return {
+    version,
+    plans: owed,
+    sprintOpen: open?.slug ?? null,
+    sprintHeld: open === undefined || musts.length === 0 ? null : { slug: open.slug, musts },
+  };
 };
 
 /** The branch slot of every `release unbooked` finding: one per repository, whatever the version. */
@@ -141,25 +169,60 @@ export const releaseUnbookedDiff = (
  * The evidence line of a `release unbooked` finding.
  *
  * @param answer - an owed release.
- * @returns `<version>: <n> plan(s) unbooked (<slugs>)`, with `; sprint <slug> open` where a sprint is open.
+ * @returns `<version>: <n> plan(s) unbooked (<slugs>)`, with `; sprint <slug> open` where a sprint is open,
+ *   or `; sprint <slug> held open by unfinished Must: <slugs>` where Must plans hold it.
  */
 export const releaseUnbookedEvidence = (answer: ReleaseUnbooked): string =>
-  `${answer.version}: ${answer.plans.length} plan(s) unbooked${answer.plans.length === 0 ? '' : ` (${answer.plans.join(', ')})`}${answer.sprintOpen === null ? '' : `; sprint ${answer.sprintOpen} open`}`;
+  `${answer.version}: ${answer.plans.length} plan(s) unbooked${answer.plans.length === 0 ? '' : ` (${answer.plans.join(', ')})`}${sprintEvidence(answer)}`;
 
-const EVIDENCE = /^(v\d+\.\d+\.\d+): (\d+) plan\(s\) unbooked(?: \(([^)]*)\))?(?:; sprint (\S+) open)?$/;
+const sprintEvidence = (answer: ReleaseUnbooked): string => {
+  if (answer.sprintOpen === null) return '';
+  if (answer.sprintHeld === null) return `; sprint ${answer.sprintOpen} open`;
+  return `; sprint ${answer.sprintOpen} held open by unfinished Must: ${answer.sprintHeld.musts.join(', ')}`;
+};
+
+const EVIDENCE =
+  /^(v\d+\.\d+\.\d+): (\d+) plan\(s\) unbooked(?: \(([^)]*)\))?(?:; sprint (\S+) (?:open|held open by unfinished Must: (.+)))?$/;
+
+/**
+ * Splits the held-Must list of an evidence line into its labels.
+ *
+ * @param list - the labels joined by `, `: plan slugs, and items as `[<text>]`, whose text may hold `, `.
+ * @returns the labels in order; `null` where a label is empty or a bracket does not close before `, ` or the end.
+ */
+const holdLabelsOf = (list: string): string[] | null => {
+  const labels: string[] = [];
+  let rest = list;
+  while (rest !== '') {
+    const m = rest.startsWith('[') ? /^\[.*?\](?=, |$)/.exec(rest) : /^[^\s,[\]]+(?=, |$)/.exec(rest);
+    if (m === null) return null;
+    labels.push(m[0]);
+    rest = rest.slice(m[0].length);
+    if (rest.startsWith(', ')) {
+      rest = rest.slice(2);
+      if (rest === '') return null;
+    }
+  }
+  return labels;
+};
 
 /**
  * Reads an owed release back from the evidence line of a `release unbooked` finding.
  *
  * @param evidence - the finding's evidence, as {@link releaseUnbookedEvidence} wrote it.
- * @returns the owed release, or `null` where the line does not have that form or its count does not match its slugs.
+ * @returns the owed release, with `sprintHeld` where the line names held Must plans; `null` where the line does
+ *   not have that form or its count does not match its slugs.
  */
 export const releaseUnbookedOfEvidence = (evidence: string): ReleaseUnbooked | null => {
   const m = EVIDENCE.exec(evidence);
   if (m === null) return null;
   const plans = m[3] === undefined ? [] : m[3].split(', ');
   if (plans.length !== Number(m[2])) return null;
-  return { version: m[1], plans, sprintOpen: m[4] ?? null };
+  const sprintOpen = m[4] ?? null;
+  const musts = m[5] === undefined ? null : holdLabelsOf(m[5]);
+  if (m[5] !== undefined && musts === null) return null;
+  const sprintHeld = sprintOpen === null || musts === null ? null : { slug: sprintOpen, musts };
+  return { version: m[1], plans, sprintOpen, sprintHeld };
 };
 
 /** Which reading the board's `unbooked` row comes from. */

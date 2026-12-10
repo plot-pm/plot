@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,7 +10,9 @@ import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '@plot-pm/doma
 import {
   bindChannelSlot,
   deskRelayOver,
+  handOverWorldForRepo,
   indexMonitorOver,
+  mergeMemoOver,
   prsBeat,
   queueWorldForRepo,
   relayBeat,
@@ -25,6 +27,7 @@ import type { TickReport } from '../../src/server/entry/registryd.js';
 import { startFleetClock } from '../../src/shared/fleet-clock.js';
 
 import type { RunningChannel } from '../../src/shared/channel-socket.js';
+import { hostShell } from '@plot-pm/domain/adapters';
 import { removeTree } from '../rm-tree.mjs';
 import { SOCKET_TEMP_ROOT } from '../socket-root.js';
 
@@ -761,5 +764,36 @@ describe('the writers for a mode', () => {
     expect(logs.get('/logs/fleetd.err')).toEqual(['held\n']);
     expect(stdout.lines).toEqual([]);
     expect(stderr.lines).toEqual([]);
+  });
+});
+
+describe('the hand-over world asks the host past a held merge reading', () => {
+  it('asks the host on every call while the memo holds not-merged, and answers landed once the host says merged', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-hand-over-'));
+    try {
+      const log = join(dir, 'calls.log');
+      const answer = join(dir, 'answer');
+      writeFileSync(answer, 'not-merged\n');
+      writeFileSync(join(dir, 'plot-host.sh'), `#!/usr/bin/env bash\necho "$*" >> '${log}'\ncat '${answer}'\n`);
+      chmodSync(join(dir, 'plot-host.sh'), 0o755);
+      const calls = () => readFileSync(log, 'utf8').trim().split('\n').length;
+
+      const memo = mergeMemoOver(hostShell({ repoRoot: dir, scriptDir: dir }));
+      expect(await memo.ask('feature/one')).toEqual({ ok: true, value: 'not-merged' });
+      expect(calls()).toBe(1);
+
+      const handOver = handOverWorldForRepo(dir, dir);
+      expect(await handOver.queuedHasLanded('feature/one')).toBe('not-landed');
+      expect(calls()).toBe(2);
+      writeFileSync(answer, 'merged\n');
+      expect(await handOver.queuedHasLanded('feature/one')).toBe('landed');
+      expect(calls()).toBe(3);
+
+      memo.clear();
+      expect(await memo.ask('feature/one')).toEqual({ ok: true, value: 'not-merged' });
+      expect(calls()).toBe(3);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

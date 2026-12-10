@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-axsy-unattended
 - **Issue:** #3679
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-05, Jan Wloka, `bug/an-approve-refusal-reads-the-composed-host`
 - **Started:** 2026-12-05, Jan Wloka, `bug/a-list-route-refusal-names-its-cause`
 - **Delivered:** 2026-12-05
+- **Released:** 2026-12-07, v2.42.0
 
 ## Changelog
 

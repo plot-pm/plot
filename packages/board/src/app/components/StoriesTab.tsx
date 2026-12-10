@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { discoveryGroups, lanesForReader, lanesForTopic, topicCountFor } from '@plot-pm/domain';
 import type { DiscoveryShow, MineMode, Reader } from '@plot-pm/domain';
 import type { Card as PlanCardData, StoryCard, StoryLaneGroup, Topic, TicketLaneGroups, DispatchInfo, IssueAnswer } from '../../contract/schema.js';
@@ -369,10 +369,8 @@ export function StoriesTab({
       ) : null}
       {groups.stories.shows ? (
       <div
-        className="grid gap-4"
-        style={{
-          gridTemplateColumns: `repeat(${filteredLaneGroups.length}, minmax(0, 1fr))`,
-        }}
+        className="grid gap-4 sm:[grid-template-columns:repeat(var(--story-lanes),minmax(0,1fr))]"
+        style={{ '--story-lanes': filteredLaneGroups.length } as CSSProperties}
       >
         {filteredLaneGroups.map((group) => {
           const meta = STORY_LANE_META[group.lane];

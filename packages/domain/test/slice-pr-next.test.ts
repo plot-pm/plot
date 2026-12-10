@@ -7,7 +7,9 @@ import type { DefaultBranchReading } from '../src/entities/default-branch.js';
 import type { RepairMergeReading } from '../src/rules/repair-pr.js';
 import type { FixerAttemptsRecord, FixerRerun } from '../src/entities/fixer-attempts.js';
 import { fixerReadingOf } from '../src/rules/fixer-attempts.js';
+import { routeDecisionReading } from '../src/rules/route-decision.js';
 import { fleetOwner } from '../src/rules/fleet-scope.js';
+import type { EditHoldPid } from '../src/rules/edit-hold.js';
 import { ciRedArm, ciRerunArm, conflictArm, fixerPrNext, highArm, mergeArm, nextMerge, repairAdmits, restatusArm, reviewArm, reviewPendingStale, reviewPrNext, slicePrNext, type ReviewPrNextReadings, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
 
 const HEAD = 'a'.repeat(40);
@@ -319,6 +321,132 @@ describe('slicePrNext', () => {
       expect(highArm(readings({ row: null, fixer: fixerFresh }))).toEqual({ step: 'none', why: 'not-asked' });
       expect(highArm(readings({ row: noHead, fixer: fixerFresh }))).toEqual({ step: 'none', why: 'not-asked' });
     });
+
+    describe('reading the head route', () => {
+      const r = row({ plotReview: 'failure', plotReviewSha: HEAD });
+      const spent = { ...fixerFresh, highExhausted: true } as const;
+      const covering = { read: 'record', ticket: 'opened', id: '#9', coversHead: true } as const;
+
+      it('holds route-next-sprint on an unspent budget with no ticket record', () => {
+        expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+      });
+
+      it('the same with a spent budget and a ticket covering the head answers hold route-next-sprint, not write-status', () => {
+        expect(highArm(readings({ row: r, fixer: spent, ticket: covering, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+      });
+
+      it.each(['ticket', 'fixer', 'unrouted'] as const)('starts the fixer for route %s on an unspent budget', (route) => {
+        expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: route }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      });
+
+      it('starts the fixer where no route is read', () => {
+        expect(highArm(readings({ row: r, fixer: fixerFresh }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      });
+
+      it('a next-sprint route read from another head\'s verdict answers fixer', () => {
+        // The caller passes only the current head's route; another head's route reaches the arm as absent.
+        expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: undefined }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      });
+
+      it('answers none no-high for a failure on another head whatever the route says', () => {
+        const stale = row({ plotReview: 'failure', plotReviewSha: OLD });
+        expect(highArm(readings({ row: stale, fixer: fixerFresh, headRoute: 'next-sprint' }))).toEqual({ step: 'none', why: 'no-high' });
+      });
+
+      it('keeps an unread hold over a route', () => {
+        expect(highArm(readings({ row: r, fixer: { read: 'unread' }, headRoute: 'next-sprint' }))).toEqual({ step: 'hold', reason: 'unread' });
+      });
+
+      describe('reading an open route decision', () => {
+        const at = '2026-12-09T08:00:00Z';
+        const record = (decision: 'accept' | 'fixer', head = HEAD, attempts?: number) =>
+          ({ kind: 'record', record: { v: 1, pr: 7, head, decision, at, by: 'jwloka', ...(attempts === undefined ? {} : { attempts }) } }) as const;
+        const highAttempt = (status: 'started' | 'failed') => ({ headSha: HEAD, finding: { kind: 'high' }, ...(status === 'failed' ? { start: 'failed' } : {}) });
+        const attemptsOf = (...items: ReturnType<typeof highAttempt>[]) => ({ v: 1, pr: 7, attempts: items }) as unknown as FixerAttemptsRecord;
+
+        it('an accept on the head with a covering ticket writes success', () => {
+          const routeDecision = routeDecisionReading(record('accept'), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: covering, headRoute: 'next-sprint', routeDecision }))).toEqual({
+            step: 'write-status', head: HEAD, state: 'success', description: 'ticketed #9', why: 'ticket-accepted',
+          });
+        });
+
+        it('an accept with no ticket record answers the ticket step', () => {
+          const routeDecision = routeDecisionReading(record('accept'), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: { read: 'record', ticket: 'none' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'ticket', head: HEAD });
+        });
+
+        it('an accept with an unread ticket holds unread', () => {
+          const routeDecision = routeDecisionReading(record('accept'), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: { read: 'unread' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'unread' });
+        });
+
+        it('a fixer decision with no attempt since starts the fixer', () => {
+          const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+        });
+
+        it('a fixer decision closes once an attempt starts, and the hold returns', () => {
+          const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf(highAttempt('started')));
+          expect(routeDecision).toEqual({ read: 'none' });
+          expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('a failed start leaves a fixer decision open', () => {
+          const routeDecision = routeDecisionReading(record('fixer', HEAD, 0), HEAD, attemptsOf(highAttempt('failed')));
+          expect(routeDecision).toEqual({ read: 'open', head: HEAD, decision: 'fixer' });
+        });
+
+        it('a decision for another head reads none and keeps the hold', () => {
+          const routeDecision = routeDecisionReading(record('accept', OLD), HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, ticket: covering, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('an unreadable decision holds unread', () => {
+          const routeDecision = routeDecisionReading({ kind: 'unreadable' }, HEAD, attemptsOf());
+          expect(highArm(readings({ row: r, fixer: fixerFresh, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'unread' });
+        });
+      });
+
+      describe('reading the fixer reroute on the head', () => {
+        const toTicket = { ...fixerFresh, rerouted: 'ticket' } as const;
+        const toNext = { ...fixerFresh, rerouted: 'next-sprint' } as const;
+        const at = '2026-12-09T08:00:00Z';
+        const fixerDecision = { kind: 'record', record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at, by: 'jwloka', attempts: 0 } } as const;
+        const reroutedAttempts = (route: 'ticket' | 'next-sprint') =>
+          ({ v: 1, pr: 7, attempts: [{ headSha: HEAD, finding: { kind: 'high', hash: 'h' }, rerouted: { route, reason: 'changes the merge arm' } }] }) as FixerAttemptsRecord;
+
+        it('a reroute to ticket with budget left answers ticket, not fixer', () => {
+          expect(highArm(readings({ row: r, fixer: toTicket, ticket: { read: 'record', ticket: 'none' } }))).toEqual({ step: 'ticket', head: HEAD });
+        });
+
+        it('a reroute to ticket with a covering ticket writes success', () => {
+          expect(highArm(readings({ row: r, fixer: toTicket, ticket: covering }))).toEqual({
+            step: 'write-status', head: HEAD, state: 'success', description: 'ticketed #9', why: 'ticket-accepted',
+          });
+        });
+
+        it('a reroute to next-sprint holds route-next-sprint', () => {
+          expect(highArm(readings({ row: r, fixer: toNext, headRoute: 'ticket' }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('a fixer decision followed by an attempt rerouted to next-sprint holds, and a second decision is admitted', () => {
+          const routeDecision = routeDecisionReading(fixerDecision, HEAD, reroutedAttempts('next-sprint'));
+          expect(routeDecision).toEqual({ read: 'none' });
+          expect(highArm(readings({ row: r, fixer: toNext, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'hold', reason: 'route-next-sprint' });
+        });
+
+        it('a reviewer route next-sprint with a fixer decision whose attempt rerouted to ticket answers ticket', () => {
+          const routeDecision = routeDecisionReading(fixerDecision, HEAD, reroutedAttempts('ticket'));
+          expect(highArm(readings({ row: r, fixer: toTicket, ticket: { read: 'record', ticket: 'none' }, headRoute: 'next-sprint', routeDecision }))).toEqual({ step: 'ticket', head: HEAD });
+        });
+
+        it('an open person decision is read before the reroute', () => {
+          const routeDecision = { read: 'open', head: HEAD, decision: 'fixer' } as const;
+          expect(highArm(readings({ row: r, fixer: toNext, routeDecision }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+        });
+      });
+    });
   });
 
   describe('the CI-red arm (#2903)', () => {
@@ -626,6 +754,86 @@ describe('the merge arm', () => {
     expect(merging()).toEqual({ step: 'merge', head: HEAD });
   });
 
+  describe('the person hold', () => {
+    const holdOf = (act: 'hold' | 'lift'): SlicePrNextReadings['prHold'] => ({
+      kind: 'record',
+      record: { v: 1, pr: passed.number, act, at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: act === 'hold' ? 'waits on the demo' : '' },
+    });
+    const SPRINT = 'sprint/x';
+    const intoSprint = (over: Partial<SlicePrNextReadings> = {}) =>
+      merging({ row: { ...passed, base: SPRINT }, defaultBranchName: 'main', baseReading: null, ...over });
+
+    it('holds person-hold on the default-branch path and on another base', () => {
+      expect(merging({ row: { ...passed, base: 'main' }, defaultBranchName: 'main', prHold: holdOf('hold') }))
+        .toEqual({ step: 'hold', reason: 'person-hold' });
+      expect(intoSprint({ prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
+
+    it('merges the same row with a lift record and with no record', () => {
+      expect(merging({ prHold: holdOf('lift') })).toEqual({ step: 'merge', head: HEAD });
+      expect(merging({ prHold: { kind: 'absent' } })).toEqual({ step: 'merge', head: HEAD });
+      expect(intoSprint({ prHold: holdOf('lift') })).toEqual({ step: 'merge', head: HEAD });
+      expect(intoSprint({ prHold: { kind: 'absent' } })).toEqual({ step: 'merge', head: HEAD });
+    });
+
+    it('holds pr-hold-unreadable for a file that does not decode and for a failed read', () => {
+      expect(merging({ prHold: { kind: 'unreadable' } })).toEqual({ step: 'hold', reason: 'pr-hold-unreadable' });
+      expect(merging({ prHold: 'unaskable' })).toEqual({ step: 'hold', reason: 'pr-hold-unreadable' });
+      expect(intoSprint({ prHold: 'unaskable' })).toEqual({ step: 'hold', reason: 'pr-hold-unreadable' });
+    });
+
+    it('answers person-hold rather than a default-branch hold', () => {
+      const red = reading({ settled: { sha: TIP, state: 'red' }, head: 'red' });
+      expect(merging({ defaultBranch: red, prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+      expect(merging({ defaultBranch: null, prHold: holdOf('hold') })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
+  });
+
+  describe('the edit hold', () => {
+    const amendment = (pid: EditHoldPid): SlicePrNextReadings['editHold'] => ({
+      person: { kind: 'absent' },
+      amend: {
+        kind: 'record',
+        record: { v: 1, branch: BRANCH, pr: passed.number, head: HEAD, at: '2026-12-07T15:40:00Z', by: 'jwloka', pid: 4242, pidStartedAt: 'Mon Dec  7 15:40:01 2026' },
+      },
+      pid,
+    });
+    const high = row({ plotReview: 'failure', plotReviewSha: HEAD });
+    const fixer = { read: 'record', inFlight: false, highExhausted: false, ciExhausted: false, conflictExhausted: false, conflictTried: false, pushedHead: false } as const;
+
+    it('holds edit-held from mergeArm and highArm while the amendment pid lives', () => {
+      expect(mergeArm(readings({ row: passed, defaultBranch: reading() }))).toEqual({ step: 'merge', head: HEAD });
+      expect(highArm(readings({ row: high, fixer }))).toEqual({ step: 'fixer', head: HEAD, evidence: 'high' });
+      expect(mergeArm(readings({ row: passed, defaultBranch: reading(), editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(highArm(readings({ row: high, fixer, editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(highArm(readings({ row: high, fixer, headRoute: 'next-sprint', editHold: amendment('alive') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+    });
+
+    it('still holds with the pid dead while the row names the recorded head', () => {
+      expect(mergeArm(readings({ row: passed, defaultBranch: reading(), editHold: amendment('dead') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(highArm(readings({ row: high, fixer, editHold: amendment('dead') }))).toEqual({ step: 'hold', reason: 'edit-held' });
+    });
+
+    it('answers none not-passed from mergeArm once the pid is dead and the head moved, until the new head is reviewed', () => {
+      const moved = row({ headSha: OLD, checksSha: OLD, plotReview: 'success', plotReviewSha: HEAD });
+      expect(mergeArm(readings({ row: moved, defaultBranch: reading(), editHold: amendment('dead') }))).toEqual({ step: 'none', why: 'not-passed' });
+    });
+
+    it('holds edit-held for a person hold and for a failed read', () => {
+      const person: SlicePrNextReadings['editHold'] = {
+        person: { kind: 'record', record: { v: 1, branch: BRANCH, act: 'hold', at: '2026-12-07T15:30:00Z', by: 'jwloka', reason: '' } },
+        amend: { kind: 'absent' },
+        pid: 'unread',
+      };
+      expect(merging({ editHold: person })).toEqual({ step: 'hold', reason: 'edit-held' });
+      expect(merging({ editHold: 'unaskable' })).toEqual({ step: 'hold', reason: 'edit-held' });
+    });
+
+    it('lets the review arm run on a held branch', () => {
+      expect(slicePrNext(readings({ editHold: amendment('alive') }))).toEqual({ step: 'review', head: HEAD });
+    });
+  });
+
   it('answers none for a review not on the head, and for a row never asked', () => {
     expect(merging({ row: row({ plotReview: 'success', plotReviewSha: OLD }) })).toEqual({ step: 'review', head: HEAD });
     expect(merging({ row: row({ plotReview: 'failure', plotReviewSha: HEAD }) })).toMatchObject({ step: 'none' });
@@ -853,6 +1061,12 @@ describe('the merge arm', () => {
     it('still holds conflicting after admission', () => {
       expect(into({ baseRepairMerge: baseRepairMerge(), row: { ...sprintRow, mergeable: 'conflicting' } })).toEqual({ step: 'hold', reason: 'conflicting' });
     });
+    it('does not admit the base\'s repair PR a person holds', () => {
+      const prHold: SlicePrNextReadings['prHold'] = {
+        kind: 'record', record: { v: 1, pr: sprintRow.number, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' },
+      };
+      expect(into({ baseRepairMerge: baseRepairMerge(), prHold })).toEqual({ step: 'hold', reason: 'person-hold' });
+    });
     it('admits nothing for a base reading that is not red', () => {
       expect(into({ baseReading: null, baseRepairMerge: baseRepairMerge() })).toEqual({ step: 'merge', head: HEAD });
     });
@@ -882,6 +1096,13 @@ describe('the merge arm', () => {
 
     it('merges the PR the record names on a settled red', () => {
       expect(onRed()).toEqual({ step: 'merge', head: HEAD });
+    });
+
+    it('does not admit the repair PR a person holds', () => {
+      const prHold: SlicePrNextReadings['prHold'] = {
+        kind: 'record', record: { v: 1, pr: passed.number, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' },
+      };
+      expect(onRed({ prHold })).toEqual({ step: 'hold', reason: 'person-hold' });
     });
 
     it('holds default-branch-red for a PR the record does not name', () => {

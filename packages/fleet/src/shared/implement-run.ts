@@ -6,6 +6,7 @@ import {
   encodeImplementHolder,
   implementLockHeld,
   implementLockHolder,
+  settlesCheckout,
   type ImplementHolder,
   type ImplementLockHolder,
   type ImplementRunKind,
@@ -14,6 +15,8 @@ import {
   type ProcessSighting,
 } from '@plot-pm/domain';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
+import { refFilesFs } from '@plot-pm/domain/adapters/refs/ref-files-fs';
+import { checkoutRestore } from '@plot-pm/domain/rules/checkout-restore';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { agentLogPath, agentLogPathReadOnly } from './agent-log.js';
 import { markBoardRun, startBoardRun, writeState, type BoardConfigReader } from './board-run.js';
@@ -523,28 +526,100 @@ const logMainCheckoutDrift = (tree: string, before: string | null, scriptDir: st
 };
 
 /**
- * Returns `tree` to `branch`, left where {@link checkedOutBranch} found it
- * before the run started. A detached HEAD (`branch === ''`) is left alone:
- * nothing in this file ever detaches it, so there is nothing to undo.
- *
- * Only ever called on the SAME tree {@link checkedOutBranch} just read, so a
- * plain `git checkout` is enough to move `HEAD` back. It does NOT undo an
- * uncommitted write to the working tree — three runs on 2026-10-26 wrote a
- * brief and a `Started:` line directly into the main checkout and left
- * byte-identical leftovers there afterward, which this function has no part
- * that could have caught or reversed. `--brief-only` now books both through
- * `plot-brief-book.sh` in a disposable worktree instead, so this checkout
- * should see no write of either kind; this restore remains only the backstop
- * for `HEAD` itself moving, never a guarantee that the working tree is clean.
+ * Checks `branch` out in `tree`, the checkout {@link checkedOutBranch} read
+ * before the run started. A plain `git checkout`: it moves `HEAD` and does not
+ * undo an uncommitted write to the working tree.
  *
  * @param tree - the checkout to restore.
- * @param branch - what {@link checkedOutBranch} answered before the run.
+ * @param branch - the branch {@link checkoutRestore} answered; must exist.
  * @param scriptDir - the scripts directory the `Trees` port reads through.
+ * @returns `null` where git checked the branch out, else git's refusal, or
+ *   `git checkout failed` where git printed none.
  */
-const restoreCheckedOutBranch = (tree: string, branch: string | null, scriptDir: string): void => {
-  if (branch === null || branch === '') return;
+const restoreCheckedOutBranch = (tree: string, branch: string, scriptDir: string): string | null => {
   const result = treesGit({ repoRoot: tree, scriptDir }).checkoutSync(tree, branch);
-  if (!result.ok) console.error(`could not restore ${tree} to ${branch}`);
+  if (result.ok) return null;
+  return result.reason?.replace(/\s*\n\s*/g, ' ') ?? 'git checkout failed';
+};
+
+/** The lock file name {@link implementLockPath} gives a slug, with the slug captured. */
+const IMPLEMENT_LOCK_NAME = /^plot-implement-(.+)\.state\.lock$/;
+
+/**
+ * How many runs for plans other than `exceptSlug` hold their lock on this
+ * machine and settle the checkout when they end, read through
+ * {@link heldImplementLock} and {@link settlesCheckout}. A brief run and a
+ * detached run hold a lock but never settle the checkout, so they are left out:
+ * a run that keeps its move for one of them leaves nothing to restore it. An
+ * unreadable lock directory or lock counts as no run.
+ *
+ * @param repoRoot - absolute path to the repository root.
+ * @param exceptSlug - the plan slug of the asking run, left out of the count.
+ * @param deps - the implement lock's test seams.
+ * @returns the number of live sibling runs that settle the checkout.
+ */
+export const liveCheckoutRuns = (repoRoot: string, exceptSlug: string, deps: ImplementLockDeps = {}): number => {
+  let names: string[];
+  try {
+    names = fs.readdirSync(path.dirname(implementLockPath(repoRoot, exceptSlug)));
+  } catch {
+    return 0;
+  }
+  return names
+    .map((name) => IMPLEMENT_LOCK_NAME.exec(name)?.[1])
+    .filter((slug): slug is string => slug !== undefined && slug !== exceptSlug)
+    .filter((slug) => {
+      const holder = heldImplementLock(repoRoot, slug, deps);
+      return holder !== null && settlesCheckout(holder);
+    }).length;
+};
+
+/**
+ * The repository's default branch, read from `refs/remotes/origin/HEAD`; `''`
+ * where it cannot be read.
+ *
+ * @param tree - the checkout to read.
+ */
+const defaultBranchOf = (tree: string): string => {
+  const read = refFilesFs(tree).defaultBranch();
+  return read.ok ? read.value : '';
+};
+
+/**
+ * Reads the checkout's branch, asks {@link checkoutRestore} where it goes, acts
+ * on the answer, and appends one `checkout:` line to `log` that names the
+ * branch found and what happened.
+ *
+ * @param tree - the main checkout the run shared.
+ * @param scriptDir - the scripts directory the `Trees` port reads through.
+ * @param log - the implement log the board shows.
+ * @param reading - what the run read at its start, and whether a sibling holds the checkout now.
+ */
+const settleCheckout = (
+  tree: string,
+  scriptDir: string,
+  log: string,
+  reading: { startedOn: string; overlappedAtStart: boolean; siblingLive: boolean },
+): void => {
+  const endedOn = checkedOutBranch(tree, scriptDir) ?? '';
+  const answer = checkoutRestore({
+    ...reading,
+    endedOn,
+    defaultBranch: reading.overlappedAtStart ? defaultBranchOf(tree) : '',
+  });
+  const found = endedOn === '' ? '(detached)' : endedOn;
+  let line: string;
+  if (answer.kind === 'keep') {
+    line = `checkout: found ${found}, kept (${answer.reason})`;
+  } else {
+    const refusal = restoreCheckedOutBranch(tree, answer.to, scriptDir);
+    line = refusal === null ? `checkout: found ${found}, restored ${answer.to}` : `checkout: could not restore ${answer.to}: ${refusal}`;
+  }
+  try {
+    fs.appendFileSync(log, `${line}\n`, 'utf8');
+  } catch {
+    console.error(line);
+  }
 };
 
 /** What {@link startImplement} could not do before the child existed. */
@@ -646,13 +721,12 @@ export const startImplement = (
     return cannotOpen(err);
   }
 
-  // Captured before the agent runs, so a compliant `--brief-only` run (which
-  // should touch no branch at all) and a non-compliant one that checks out a
-  // slice branch anyway are both restored the same way: the checkout goes
-  // back to whatever it was on when this call started, not to the plan's
-  // default branch or to `branch`. A detached HEAD reads as `''`, which is
-  // left alone by {@link restoreCheckedOutBranch}.
+  // Captured before the agent runs and handed to `checkoutRestore` when it
+  // ends. A detached HEAD reads as `''`. A run that starts while another run
+  // holds the checkout may find it on that run's branch, so the rule then
+  // targets the default branch instead of `startedOn`.
   const startedOn = checkedOutBranch(opts.repoRoot, opts.scriptsDir);
+  const overlappedAtStart = liveCheckoutRuns(opts.repoRoot, slug, lockDeps) > 0;
   // Read alongside `startedOn`, for the same reason: compared against the
   // same checkout's status once the run ends, by {@link logMainCheckoutDrift}.
   const statusBefore = mainCheckoutStatus(opts.repoRoot, opts.scriptsDir);
@@ -687,11 +761,15 @@ export const startImplement = (
         recordImplementAgent(opts.repoRoot, slug, held, { pid, startedAt: Date.now() }, { asHolder: true }),
     },
     (record) => {
-      // Restored on every exit this callback sees — success, an agent
+      // Decided on every exit this callback sees — success, an agent
       // failure, and the `IMPLEMENT_TIMEOUT_MS` kill all end here — and
-      // before `release()`, so a second run that was waiting on the lock
-      // sees the tree already back where it started.
-      restoreCheckedOutBranch(opts.repoRoot, startedOn, opts.scriptsDir);
+      // before `release()`. A run that ends while another run holds the
+      // checkout keeps it; the run that ends last restores it.
+      settleCheckout(opts.repoRoot, opts.scriptsDir, log, {
+        startedOn: startedOn ?? '',
+        overlappedAtStart,
+        siblingLive: liveCheckoutRuns(opts.repoRoot, slug, lockDeps) > 0,
+      });
       // Logging only — it removes nothing. See {@link logMainCheckoutDrift}.
       logMainCheckoutDrift(opts.repoRoot, statusBefore, opts.scriptsDir);
       // The plan-keyed state file already records the end; the branch-keyed

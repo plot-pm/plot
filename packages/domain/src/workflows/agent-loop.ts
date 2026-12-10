@@ -272,6 +272,13 @@ export interface AgentLoopReadings {
    */
   readonly prHeadSha?: string;
   /**
+   * Whether a person's hold holds the open PR, read on the pass that reaches
+   * row 13. A hold record that does not read, and a read that fails, count as
+   * held. `false` outside the wait, where nothing consults it. Feeds
+   * {@link markReadyDecision} only: a held PR's seal carries no `pr-ready`.
+   */
+  readonly prHeld: boolean;
+  /**
    * The commit this pass's claim push (or the run's own push) last landed on
    * the remote. Compared against {@link prHeadSha} so a PR carrying someone
    * else's later commit is never marked ready.
@@ -517,6 +524,7 @@ const settled = (readings: AgentLoopReadings, branch: string): Decision<AgentLoo
         draft: readings.prDraft === true,
         headSha: readings.prHeadSha,
         lastPushSha: readings.lastPushSha,
+        held: readings.prHeld,
       })
         ? { pr: readings.pr }
         : null;
@@ -998,10 +1006,11 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
   // question: reused rather than a new counter, since a conflict resumed
   // unboundedly repeats the #1274-shaped failure mode a bound already exists
   // to prevent). Checked before {@link ciWait} so its switch gains no case
-  // for a value `ChecksFromRuns` has no slot for. `readings.checks === null`
-  // scopes this to the wait's first pass: once a real `checks` reading
-  // exists, a `conflicting` mid-wait re-read is ROW 16's `no-answer` case to
-  // read, not a reason to re-enter this correction on every later pass.
+  // for a value `ChecksFromRuns` has no slot for. `readPass` returns a
+  // `conflicting` reading before it reads `checks`, on the wait's entry pass
+  // and on every later pass alike, so `readings.checks` is `null` in both
+  // cases and this guard answers a mid-wait conflict with the same
+  // correction as one read on entry.
   if (readings.checks === null && readings.mergeable === 'conflicting') return mergeConflictCorrectionEnding(readings, branch);
 
   return ciWait(readings, branch);

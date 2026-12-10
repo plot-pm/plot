@@ -235,11 +235,25 @@ describe('reconcile — which desks are drift and which are noise', () => {
     expect(finding?.repair).toBe('');
   });
 
-  it('reports a blocked desk whose marker records no work, and names the one-shot reaper for its plan', () => {
+  it('reports a blocked desk whose marker records no work, and names the dry-run-then-yes pair', () => {
     const evidence = { ...finishedDesk().evidence, blockedMarker: true, markerRecordsWork: false };
     const [finding] = deskFindings({ ...finishedDesk(), evidence });
     expect(finding?.evidence).toBe('refused-empty');
-    expect(finding?.repair).toBe('skills/plot/scripts/plot-reap.sh --yes --plan-slug one');
+    expect(finding?.repair).toBe(
+      'skills/plot/scripts/plot-reap.sh --dry-run, then skills/plot/scripts/plot-reap.sh --yes',
+    );
+  });
+
+  it('names the pair and no --plan-slug when the branch slug differs from the plan slug', () => {
+    // This branch's plan slug differs from its branch slug, so
+    // `plot-reap --plan-slug <branch slug>` would find no plan and reap nothing.
+    const evidence = { ...finishedDesk().evidence, blockedMarker: true, markerRecordsWork: false };
+    const desk = finishedDesk({ branch: 'bug/deliver-reads-the-plan-at-the-pulse-ref' });
+    const [finding] = deskFindings({ ...desk, evidence });
+    expect(finding?.repair).toBe(
+      'skills/plot/scripts/plot-reap.sh --dry-run, then skills/plot/scripts/plot-reap.sh --yes',
+    );
+    expect(finding?.repair).not.toContain('--plan-slug');
   });
 
   it('names the dry-run-then-yes pair when the branch resolves to no plan slug', () => {

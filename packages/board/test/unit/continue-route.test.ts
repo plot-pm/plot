@@ -2982,6 +2982,9 @@ describe('the tick starts a fresh session on a desk whose ending asks for one, w
         endingAt: async () => '2026-10-08T11:00:00.000Z',
         record: { asked: async () => ({ ok: true, value: false }) },
         prMerged: async () => 'not-merged',
+        editHeld: async () => false,
+        // `a.ts` predates the ending, so no edit came after it.
+        pathChangedAt: async () => Date.parse('2026-10-08T10:00:00.000Z'),
       },
     );
     const applied = await applyFreshAgentDecisions(freshAgentDecisions(readings, 2), {

@@ -179,6 +179,8 @@ describe('the restart-stopped entry — on a repository', () => {
     expect(code).toBe(0);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ branch: 'feature/a' });
+    // A fleet start is not a person's restart of one slice, so it asks for no person line.
+    expect(calls[0]?.runLog).toBeNull();
     expect(written.join('')).toContain('feature/a: restarted pid 4242');
     const read = await fleetStoppedFile(repo).read();
     expect(read).toMatchObject({ ok: true, value: null });

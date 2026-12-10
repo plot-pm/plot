@@ -367,6 +367,10 @@
 #                                 (*Internal Approving*). `statusCategory` is
 #                                 the stable three-value vocabulary (To Do /
 #                                 In Progress / Done) a board may group on.
+#                                 Jira reads it from `statusCategory.key`,
+#                                 never the localised `name`, and prints
+#                                 `Done` for a resolved ticket under any key
+#                                 — the rule `issue-view` reads `closed` by.
 #                                 BOTH, because neither substitutes for the
 #                                 other: the name is what a person reads, the
 #                                 category is what a board decides on. EVERY
@@ -2089,7 +2093,7 @@ jenkins_sha_runs() {
     fi
     exit 4
   fi
-  printf '%s' "$body" | jq -c --arg sha "$sha" --arg job "$job" --arg branch "$branch" --arg plain "$plain" --argjson limit "$limit" 'def headsha($records): ($records | map(select(any(.branches[]; . == $branch))) | first.sha) // (if [$records[].branches[]] | length == 0 then $records | last.sha // "" else "" end);
+  printf '%s' "$body" | jq -c --arg sha "$sha" --arg job "$job" --arg branch "$branch" --arg plain "$plain" --argjson limit "$limit" 'def asked: (.sha // "") as $h | $sha != "" and ($h == $sha or (($sha | test("^[0-9a-f]{7,}$")) and ($h | startswith($sha)))); def headsha($records): ($records | map(select(any(.branches[]; . == $branch))) | ((map(select(asked)) | first.sha) // first.sha)) // (if [$records[].branches[]] | length == 0 then $records | last.sha // "" else "" end);
     [ .builds[]
       | { records: [ .actions[]? | select(.lastBuiltRevision) | .lastBuiltRevision
             | { sha: .SHA1, branches: [ .branch[]?.name // empty | sub("^(refs/remotes/|refs/heads/)"; "") | sub("^origin/"; "") ] } ],
@@ -3042,6 +3046,13 @@ jira_check() {
 # jira_curl, then jira_check: the response body on stdout, or exit 3 with the
 # reason on stderr. Every Jira op asks through this pair and through nothing else.
 jira_ask() { local raw rc; raw="$(jira_curl "$@")"; rc=$?; jira_check "$raw" "$rc"; }
+
+# THE ONE JIRA CLOSED RULE, read by `issue-list` and `issue-view`: closed when
+# `statusCategory.key` is `done` (`name` is localised, German `Fertig`) or a
+# resolution is set. `jira_category` prints the three words the `issue-list`
+# contract names from the key, and `Done` wherever the rule says closed.
+# `jiraIssueRow` (rules/jira-issue-row.ts) is its declared duplicate.
+JIRA_JQ='def jira_closed: .fields.status.statusCategory.key == "done" or .fields.resolution != null; def jira_category: if jira_closed then "Done" else {indeterminate: "In Progress", new: "To Do"}[.fields.status.statusCategory.key // ""] // "" end;'
 
 # --- pr-list truncation detection (#333) ------------------------------------
 #
@@ -5127,7 +5138,7 @@ case "$op" in
       # `search/jql` takes the same params as v3 but returns
       # `summary`/`description` as plain strings.
       max="${limit:-50}"
-      fields="summary,created,status,assignee,issuetype,fixVersions"
+      fields="summary,created,status,assignee,issuetype,fixVersions,resolution"
       if [ "$state" = closed ]; then
         # THE CLOSED READ REQUIRES `Ticket prefixes` AND READS NOT PLOT_JIRA_JQL.
         # An unscoped `resolved >=` query reads the whole instance — the hazard
@@ -5204,7 +5215,6 @@ case "$op" in
       # read that form. `url` is built from the base + /browse/<key>; Jira's
       # search payload carries no browse URL, and the base is ours to know
       # (Principle 3: this script is the one place that knows a host URL's shape).
-      base="$(tracker_base_url)"
       # `status` is the workflow's own word (*Internal Approving*) and may be
       # localised; `statusCategory` is Jira's stable three-value vocabulary
       # (To Do / In Progress / Done). BOTH are carried because neither
@@ -5216,14 +5226,14 @@ case "$op" in
       # `{"nextPageToken":"…"}`, for the adapter to strip and loop on. An open
       # read without `--paged` prints no token line: the readers of that read
       # take every line as an issue.
-      printf '%s' "$body" | jq -c --arg base "$base" --arg state "$state" --arg paged "$paged" '(.issues[]? | {
+      printf '%s' "$body" | jq -c --arg base "$(tracker_base_url)" --arg state "$state" --arg paged "$paged" "$JIRA_JQ"'(.issues[]? | {
           number: .key,
           title: (.fields.summary // ""),
           url: ($base + "/browse/" + .key),
           createdAt: (.fields.created // ""),
           status: (.fields.status.name // ""),
-          statusCategory: (.fields.status.statusCategory.name // ""), assignees: ([.fields.assignee.emailAddress // .fields.assignee.accountId] | map(select(. != null))), releases: [.fields.fixVersions[]?.name]
-        } + (if .fields.issuetype.name then {type: .fields.issuetype.name} else {} end) + (if .fields.updated then {updatedAt: .fields.updated} else {} end) + (if ($state == "closed") or ($state == "changed" and .fields.status.statusCategory.name == "Done") then {closedAt: (.fields.resolutiondate // "")} else {} end)),
+          statusCategory: jira_category, assignees: ([.fields.assignee.emailAddress // .fields.assignee.accountId] | map(select(. != null))), releases: [.fields.fixVersions[]?.name]
+        } + (if .fields.issuetype.name then {type: .fields.issuetype.name} else {} end) + (if .fields.updated then {updatedAt: .fields.updated} else {} end) + (if ($state == "closed") or ($state == "changed" and jira_closed) then {closedAt: (.fields.resolutiondate // "")} else {} end)),
         (select($paged == "1") | (.nextPageToken // empty) | {nextPageToken: .})'
     elif [ "$be" = "github" ]; then
       # `gh issue list` — not `gh api /issues`. On GitHub every PR IS an issue,
@@ -5325,14 +5335,13 @@ case "$op" in
       jira_require_config
       body_json="$(jira_ask "/rest/api/2/issue/$num" \
                -G --data-urlencode "fields=summary,description,status,resolution")" || exit $?
-      # `state`: closed when `statusCategory.key` is `done` (`name` is localised)
-      # or a resolution is set; absent is open.
-      printf '%s' "$body_json" | jq -c --arg base "$(tracker_base_url)" '{
+      # `state`: closed by `jira_closed` (JIRA_JQ, by the Jira helpers); absent is open.
+      printf '%s' "$body_json" | jq -c --arg base "$(tracker_base_url)" "$JIRA_JQ"'{
           number: .key,
           title: (.fields.summary // ""),
           body: (.fields.description // ""),
           url: ($base + "/browse/" + .key),
-          state: (if .fields.status.statusCategory.key == "done" or .fields.resolution != null then "closed" else "open" end)
+          state: (if jira_closed then "closed" else "open" end)
         }'
     elif [ "$be" = "github" ]; then
       if out="$(gh issue view "$num" --json number,title,body,url,state 2>"$HOST_ERR")"; then
