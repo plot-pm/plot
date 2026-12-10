@@ -15,6 +15,7 @@ import {
 import type { AgentRun, AgentRunEnd, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import { UNBLOCKER_BOUND_SECONDS, unblockerDue } from '@plot-pm/domain/rules/unblocker-due';
 import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
+import { prRefreshMsFor } from '../../src/shared/pr-refresh.js';
 import { QUESTION_MAX } from '../../src/shared/worker-question.js';
 import { join } from 'node:path';
 import { connect, createServer } from 'node:net';
@@ -3134,6 +3135,156 @@ describe('mergedBranches asks the plain listing once an hour', () => {
       expect(listings()).toEqual(['pr-list --state merged --limit 500 --since 2026-10-20T12:33:56Z']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('mergedBranches answers from a store the PR pass wrote within its interval', () => {
+  const SECOND = 1000;
+  const MINUTE = 60 * SECOND;
+  const START = Date.parse('2026-12-05T12:00:00Z');
+  // THE STORE'S `at` IS SET PER TEST: the PR pass rewrites it on every fold.
+  const storeAt = (at: () => number): PrIndexStore => ({
+    location: async () => answered(''),
+    read: async (connector) =>
+      answered({
+        v: PR_INDEX_VERSION,
+        connector,
+        watermark: '2026-12-05T11:58:00Z',
+        complete: true,
+        at: new Date(at()).toISOString(),
+        rows: [
+          { number: 1, head: 'feature/stored', state: 'MERGED', draft: false, checks: 'none' as const, review: '', url: '' },
+          { number: 4, head: 'feature/open', state: 'OPEN', draft: false, checks: 'none' as const, review: '', url: '' },
+        ],
+      } as never),
+    write: async () => answered(undefined),
+  });
+  // THE PLAIN LISTING NAMES `feature/carried`; THE DELTA NAMES `feature/fresh`.
+  const fakeHost = (backend: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-store-'));
+    const log = join(dir, 'calls.log');
+    writeFileSync(
+      join(dir, 'plot-host.sh'),
+      [
+        '#!/usr/bin/env bash',
+        `echo "$*" >> '${log}'`,
+        'case "$1" in',
+        `  backend) echo ${backend} ;;`,
+        '  pr-list)',
+        '    if echo "$*" | grep -q -- --since; then',
+        '      echo \'{"number":3,"head":"feature/fresh","state":"MERGED","draft":false,"url":"","mergeCommit":""}\'',
+        '    else',
+        '      echo \'{"number":2,"head":"feature/carried","state":"MERGED","draft":false,"url":"","mergeCommit":""}\'',
+        '    fi',
+        '    ;;',
+        'esac',
+      ].join('\n') + '\n',
+    );
+    chmodSync(join(dir, 'plot-host.sh'), 0o755);
+    const listings = () => {
+      const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
+      writeFileSync(log, '');
+      return calls.filter((c) => c.startsWith('pr-list'));
+    };
+    return { dir, listings };
+  };
+  /** A queue world over the fake host, a settable clock, a store `age` old and a bound. */
+  const worldOver = (backend: string, bound: number) => {
+    const host = fakeHost(backend);
+    const clock = { now: START, age: 30 * SECOND };
+    const tally = { calls: 0 };
+    const queue = queueWorldForRepo(
+      host.dir, host.dir, tally, undefined, storeAt(() => clock.now - clock.age), undefined, undefined, undefined,
+      () => clock.now, () => bound,
+    );
+    return { ...host, clock, tally, queue };
+  };
+
+  for (const backend of ['github', 'bitbucket']) {
+    it(`a ${backend} tick over a complete store 30 s old asks the host nothing and holds the stored and carried heads`, async () => {
+      const w = worldOver(backend, MINUTE);
+      try {
+        await w.queue.mergedBranches();
+        w.listings();
+        w.tally.calls = 0;
+        w.clock.now += MINUTE;
+        expect(await w.queue.mergedBranches()).toEqual({
+          merged: new Set(['feature/stored', 'feature/carried']),
+          whole: true,
+          kind: 'store',
+          failed: false,
+          path: 'store',
+          storeComplete: true,
+          requests: 0,
+        });
+        expect(w.listings()).toEqual([]);
+        expect(w.tally.calls).toBe(0);
+      } finally {
+        rmSync(w.dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it('the next tick over the same store 70 s old asks one delta', async () => {
+    const w = worldOver('github', MINUTE);
+    try {
+      await w.queue.mergedBranches();
+      w.clock.now += MINUTE;
+      expect((await w.queue.mergedBranches()).kind).toBe('store');
+      w.listings();
+      w.clock.now += 40 * SECOND;
+      w.clock.age = 70 * SECOND;
+      const answer = await w.queue.mergedBranches();
+      expect(answer.kind).toBe('delta');
+      expect(answer.requests).toBe(1);
+      expect(w.listings()).toEqual(['pr-list --state merged --limit 500 --since 2026-12-05T11:57:00Z']);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('an aged tick over a fresh store asks the plain listing', async () => {
+    const w = worldOver('github', MINUTE);
+    try {
+      expect((await w.queue.mergedBranches()).kind).toBe('aged');
+      expect(w.listings()).toEqual(['pr-list --state merged --limit 500']);
+      w.clock.now += 60 * MINUTE;
+      expect((await w.queue.mergedBranches()).kind).toBe('aged');
+      expect(w.listings()).toEqual(['pr-list --state merged --limit 500']);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a branch absent from the store reads not merged and the answer carries no pr none', async () => {
+    const w = worldOver('github', MINUTE);
+    try {
+      await w.queue.mergedBranches();
+      w.clock.now += MINUTE;
+      const answer = await w.queue.mergedBranches();
+      expect(answer.kind).toBe('store');
+      expect(answer.merged.has('feature/open')).toBe(false);
+      expect(answer.merged.has('feature/unknown')).toBe(false);
+      expect(JSON.stringify({ ...answer, merged: [...answer.merged] })).not.toMatch(/none/);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a slowed PR pass: a store older than 60 s and younger than the stretched interval answers store', async () => {
+    const stretched = prRefreshMsFor('bitbucket', { perHour: 900 });
+    expect(stretched).toBeGreaterThan(MINUTE);
+    const w = worldOver('bitbucket', stretched);
+    try {
+      await w.queue.mergedBranches();
+      w.listings();
+      w.clock.now += MINUTE;
+      w.clock.age = stretched - 5 * SECOND;
+      expect((await w.queue.mergedBranches()).kind).toBe('store');
+      expect(w.listings()).toEqual([]);
+    } finally {
+      rmSync(w.dir, { recursive: true, force: true });
     }
   });
 });

@@ -1107,6 +1107,10 @@ const queuedHasLandedOf = async (
  *   `hostShell` when absent, the composed host reads in fleetd.
  * @param clock - the current time, epoch milliseconds, that the merged set's
  *   hourly plain listing is measured against; `Date.now` when absent.
+ * @param storeMaxAgeMs - how old the PR index's `at` may be, in milliseconds,
+ *   for the merged set to answer from the store with no host call: the PR
+ *   pass's current interval, read on every tick. Absent, it answers 0 and the
+ *   store never answers alone.
  * @returns the world the queue is read through.
  */
 export const queueWorldForRepo = (
@@ -1120,6 +1124,7 @@ export const queueWorldForRepo = (
     checksWaitMsOf(await readConfigAsync({ repoRoot, scriptsDir }, 'Checks wait', '3600')),
   host: Host = hostShell({ repoRoot, scriptDir: scriptsDir }),
   clock: () => number = Date.now,
+  storeMaxAgeMs: () => number = () => 0,
 ): QueueWorld => {
   const context = { repoRoot, scriptDir: scriptsDir };
   const refs = refsGit(context);
@@ -1266,10 +1271,22 @@ export const queueWorldForRepo = (
       const held = await index.read(backend.value);
       const store = held.ok ? held.value : null;
       storeComplete = store === null ? 'none' : store.complete;
-      const window = mergedSetWindowFor(store, lastWholeAt, clock());
+      const window = mergedSetWindowFor(store, lastWholeAt, clock(), storeMaxAgeMs());
       // THE REASON A PLAIN LISTING WAS ASKED, in the order the window rule refuses.
       const plainReason: MergedSetPlainReason = store === null ? 'no-store' : !store.complete ? 'incomplete' : 'no-watermark';
       if (window.kind === 'full' && window.aged !== true) return done(await full({ path: 'plain', plainReason }));
+      // A STORE THE PR PASS WROTE WITHIN ITS OWN INTERVAL ANSWERS ALONE. The
+      // pass folded the same delta this tick would ask, so the store's MERGED
+      // rows plus the carried heads are the set, and no host call is made. A
+      // branch absent from both reads not merged per this read, never `none`.
+      if (window.kind === 'store')
+        return done({
+          merged: new Set([...indexMergedHeads(store?.rows ?? []), ...carriedHeads]),
+          whole: true,
+          kind: 'store',
+          failed: false,
+          path: 'store',
+        });
       // AN AGED PLAIN LISTING CATCHES A MERGE THE DELTA MISSED. The host's
       // search index updates late, so a merged PR whose `updatedAt` lies below
       // the next watermark is never in a delta. The attempt is stamped before
@@ -3529,7 +3546,13 @@ export const run = async (
   const memoHost = hostShell({ repoRoot, scriptDir: scriptsDir });
   const merges = mergeMemoOver(memoHost, settledMergedHeadsFrom(memoHost, prIndexFile({ cwd: repoRoot })));
   const world = worldForRepo(repoRoot, scriptsDir, tally, merges);
-  const queue = queueWorldForRepo(repoRoot, scriptsDir, tally, merges, undefined, undefined, checksWaitMs, hostReads.host);
+  // THE MERGED SET'S STORE BOUND IS THE PR PASS'S OWN CURRENT INTERVAL, which
+  // `prRefreshMsFor` stretches by the backend's cost and under rate pressure.
+  // Read at tick time: `prState` is declared below and the tick runs later.
+  const queue = queueWorldForRepo(
+    repoRoot, scriptsDir, tally, merges, undefined, undefined, checksWaitMs, hostReads.host, Date.now,
+    () => prState.prIntervalMs,
+  );
   // SHARES `tally` WITH `queue` ABOVE so a hand-over's fresh `queuedHasLanded`
   // call still counts toward the tick's host tally — but NOT `merges`: a
   // hand-over asks the host again on purpose, and the tick's memo would hand
