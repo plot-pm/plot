@@ -154,11 +154,11 @@ export const capabilities = (repoRoot: string, name: string): { text: string; re
 };
 
 /**
- * The background gate every prompt run receives, as `export` lines that
- * `plot-worker-loop.sh` evaluates: `backgroundGateEnv`, the definition the SDK
- * runner and the JS loop read, plus the spawn contract ({@link
- * spawnContractEnv}) every unattended spawn carries. Each value is
- * single-quoted for the shell.
+ * The background gate every prompt run receives, as `export` lines:
+ * `backgroundGateEnv`, the definition the SDK runner and the JS loop read,
+ * plus the spawn contract ({@link spawnContractEnv}) every unattended spawn
+ * carries. Each value is single-quoted for the shell. No caller evaluates the
+ * lines; `plot-dispatch.sh` reads only the `PLOT_SPAWN_CONTRACT` line.
  *
  * @returns one `export NAME='VALUE'` line per variable.
  */

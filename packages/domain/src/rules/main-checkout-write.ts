@@ -692,36 +692,35 @@ const commonRefusalLines = (scriptDir: string): readonly string[] => [
 ];
 
 /** A {@link SpawnContractReading} that proves a skew: see {@link provenSkew}. */
-type SkewedReading = 'absent' | { readonly number: number };
+type SkewedReading = { readonly number: number };
 
 /**
  * Whether `reading` proves this process's spawner carried a different
- * {@link SPAWN_CONTRACT} number than this gate — `absent`, or a number that
- * differs. `empty` and `unreadable` are "no information," not "stale," and
- * prove nothing: treating them as `absent` would accuse a corrupted-but-not-
- * stale environment of being a stale spawner.
+ * {@link SPAWN_CONTRACT} number than this gate: a number that differs.
+ * `absent`, `empty` and `unreadable` carry no number and prove nothing.
  *
- * Narrows to {@link SkewedReading} so {@link spawnerSkewLines} never has to
- * handle the `empty`/`unreadable` cases this function has already ruled out.
+ * Narrows to {@link SkewedReading} so {@link spawnerSkewLines} handles only a
+ * number.
+ *
+ * @param reading - the gate's reading of its own spawn contract.
+ * @returns true for a number other than {@link SPAWN_CONTRACT}, false otherwise.
  */
 const provenSkew = (reading: SpawnContractReading): reading is SkewedReading =>
-  reading === 'absent' || (typeof reading === 'object' && reading.number !== SPAWN_CONTRACT);
+  typeof reading === 'object' && reading.number !== SPAWN_CONTRACT;
 
 /**
- * The paragraph naming a proven spawn-contract skew: the spawner's number (or
- * `none` for `absent`) against this gate's, and the instruction to stop and
- * report rather than route around the refusal — the one sentence #2725's agent
- * needed and did not have (#2728).
+ * The paragraph naming a proven spawn-contract skew: the spawner's number
+ * against this gate's, the direction of the skew, and the instruction to a
+ * by-design writer to stop and report rather than route around the refusal.
  *
  * @param reading - a reading {@link provenSkew} has already proven skewed.
- * @returns the paragraph's lines, newest-spawner-direction included.
+ * @returns the paragraph's lines.
  */
 const spawnerSkewLines = (reading: SkewedReading): readonly string[] => {
-  const spawner = reading === 'absent' ? 'none' : String(reading.number);
-  const direction = reading === 'absent' || reading.number < SPAWN_CONTRACT ? 'older' : 'newer';
+  const direction = reading.number < SPAWN_CONTRACT ? 'older' : 'newer';
   return [
     '',
-    `  The process that spawned this agent carried spawn contract ${spawner}, against this gate's ${SPAWN_CONTRACT} — it`,
+    `  The process that spawned this agent carried spawn contract ${reading.number}, against this gate's ${SPAWN_CONTRACT} — it`,
     `  loaded ${direction} gate-reading code than this gate. If this run writes the main checkout BY DESIGN`,
     '  (deliver, reslice, story, auto-deliver or brief), stop and report this refusal rather than working',
     '  around it: a stale spawner is the likely cause, not a mistake in this command.',
@@ -729,15 +728,26 @@ const spawnerSkewLines = (reading: SkewedReading): readonly string[] => {
 };
 
 /**
+ * The paragraph for an `absent` reading: the run carries no spawn contract,
+ * and the two callers that leave the variable unset. It names neither as the
+ * cause and gives no instruction.
+ */
+const absentContractLines: readonly string[] = [
+  '',
+  '  This run carries no spawn contract (PLOT_SPAWN_CONTRACT is unset), so its spawner is older than spawn',
+  '  contract 1 or it runs outside Plot\'s spawn code (for example ralph-sprint.sh, a CI job, or a shell that',
+  '  exports PLOT_UNATTENDED=1).',
+];
+
+/**
  * The refusal text for a mutating git call an unattended agent
  * (`PLOT_UNATTENDED=1`) ran against the main checkout.
  *
  * A proven spawn-contract skew ({@link provenSkew}) adds a paragraph naming
- * both numbers and telling a by-design writer to stop and report rather than
- * route around the refusal — and that paragraph's case DROPS the "disposable
- * worktree" sentence below, because that sentence is what sent #2725's agent
- * around the refusal instead of reporting it (#2728). `empty`, `unreadable`
- * or an equal number add no such paragraph, and the sentence stays.
+ * both numbers and telling a by-design writer to stop and report, and drops
+ * the "disposable worktree" sentence. An `absent` reading adds a paragraph
+ * saying the run carries no spawn contract and keeps that sentence. `empty`,
+ * `unreadable` or an equal number add no paragraph and keep the sentence.
  *
  * @param scriptDir - the absolute directory holding the plot scripts, so the
  *   refusal names the desk helper by path.
@@ -749,6 +759,7 @@ export const mainCheckoutWriteRefusal = (scriptDir: string, reading: SpawnContra
   const lines = [
     ...commonRefusalLines(scriptDir),
     ...(skewed ? spawnerSkewLines(reading) : []),
+    ...(reading === 'absent' ? absentContractLines : []),
   ];
   if (!skewed) {
     lines.push(
