@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-stops-only-where-it-must
 - **Issue:** #4048
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-08, Jan Wloka, plan-PR #4049 merged
 - **Started:** 2026-12-08, Jan Wloka, `bug/a-plan-only-pr-skips-the-code-suites`
 - **Delivered:** 2026-12-09
+- **Released:** 2026-12-10, v2.45.0
 
 ## Changelog
 

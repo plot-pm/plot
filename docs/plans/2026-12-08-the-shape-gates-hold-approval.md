@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -23,6 +23,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/implement-reports-shape-drift`
 - **Started:** 2026-12-10, Jan Wloka, `feature/the-shape-lens-applies-the-slicing-rule`
 - **Delivered:** 2026-12-10
+- **Released:** 2026-12-10, v2.45.0
 
 ## Changelog
 
