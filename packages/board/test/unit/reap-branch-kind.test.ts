@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answered, failed } from '@plot-pm/domain';
 import type { Host, HostRefusal, Trees } from '@plot-pm/domain';
-import { runBranchKind, type Context } from '../../src/server/entry/reap.js';
+import { runBranchKind, runClaimKind, type Context } from '../../src/server/entry/reap.js';
 
 /**
  * What the branch kind keeps when the host's merge answer is degraded rather
@@ -95,5 +95,87 @@ describe('runBranchKind — a degraded host answer is never "unlanded work"', ()
 
     expect(out).toContain('keep');
     expect(out).toMatch(/unlanded work/);
+  });
+});
+
+describe('runBranchKind — a tip that could not be read', () => {
+  // `ctxFor` answers `refs.resolve` with `failed()`; the host answers merged.
+  const merged = () => ctxFor(hostAnswering(async () => answered('merged')));
+
+  it('keeps the row in a dry run as tip-unread and records nothing', async () => {
+    const lines: string[] = [];
+    const out = await runBranchKind(merged(), reapArgs, dryRunMode, 'main', (s) => lines.push(s));
+
+    expect(lines.join('')).toContain('the tip could not be read — tip-unread; check git rev-parse feature/x');
+    expect(out.rows).toEqual([]);
+    expect(out.swept).toBe(0);
+    expect(out.kept).toBe(1);
+  });
+
+  it('keeps a recorded row at --yes as tip-unread and names the check', async () => {
+    const lines: string[] = [];
+    const index = new Map([
+      ['branch:feature/x', { kind: 'branch' as const, identity: 'feature/x', tipSha: 'abc1234', reason: 'pr merged' }],
+    ]);
+    const out = await runBranchKind(
+      merged(),
+      { ...reapArgs, dryRun: false, yes: true },
+      { kind: 'act-recorded', index },
+      'main',
+      (s) => lines.push(s),
+    );
+
+    expect(lines.join('')).toContain('the tip could not be read — tip-unread; check git rev-parse feature/x');
+    expect(out.deleted).toBe(0);
+    expect(out.swept).toBe(0);
+  });
+});
+
+describe('runClaimKind — a tip that could not be read', () => {
+  const claimCtx = (): Context => {
+    const ctx = ctxFor(hostAnswering(async () => answered('merged'))) as unknown as Record<string, unknown>;
+    return {
+      ...ctx,
+      refs: {
+        listBranches: async () => answered(['feature/x']),
+        contains: async () => answered('no'),
+        resolve: async () => failed(),
+        commitSubjects: async () => answered([{ subject: 'plot: claim feature/x', tree: 't1', parentTree: 't1' }]),
+      },
+      plans: {
+        readPlans: async (files: readonly string[]) =>
+          answered(files.map((file) => ({ file, slices: [{ branches: [{ branch: 'feature/x', deferred: true }] }] }))),
+      },
+    } as unknown as Context;
+  };
+
+  const claimRun = async (args: typeof reapArgs, mode: Parameters<typeof runClaimKind>[2]) => {
+    const planDir = path.join(root, 'plans');
+    mkdirSync(planDir, { recursive: true });
+    writeFileSync(path.join(planDir, 'p.md'), '- feature/x <!-- deferred: later -->\n');
+    const lines: string[] = [];
+    const out = await runClaimKind(claimCtx(), args, mode, 'main', planDir, path.join(root, 'active'), (s) =>
+      lines.push(s),
+    );
+    return { out, text: lines.join('') };
+  };
+
+  it('keeps the claim in a dry run as tip-unread and records nothing', async () => {
+    const { out, text } = await claimRun(reapArgs, dryRunMode);
+
+    expect(text).toContain('the tip could not be read — tip-unread; check git rev-parse feature/x');
+    expect(out.rows).toEqual([]);
+    expect(out.swept).toBe(0);
+    expect(out.kept).toBe(1);
+  });
+
+  it('keeps a recorded claim at --yes as tip-unread', async () => {
+    const index = new Map([
+      ['claim:feature/x', { kind: 'claim' as const, identity: 'feature/x', tipSha: 'abc1234', reason: 'abandoned' }],
+    ]);
+    const { out, text } = await claimRun({ ...reapArgs, dryRun: false, yes: true }, { kind: 'act-recorded', index });
+
+    expect(text).toContain('the tip could not be read — tip-unread; check git rev-parse feature/x');
+    expect(out.deleted).toBe(0);
   });
 });

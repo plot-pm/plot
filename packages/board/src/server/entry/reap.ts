@@ -12,7 +12,7 @@ import { isStateRef } from '@plot-pm/domain/rules/write-target';
 import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
-import { reapRecordFile } from '@plot-pm/domain/adapters/reap-record/reap-record-file';
+import { REAP_RECORD_HOME_ENV, reapRecordFile } from '@plot-pm/domain/adapters/reap-record/reap-record-file';
 import { branchGivenUp } from '@plot-pm/domain/rules/branch-given-up';
 import { planPathFor } from '@plot-pm/domain/rules/phase-gate';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
@@ -27,8 +27,10 @@ import {
   type LocalBranchReadings,
 } from '@plot-pm/domain/rules/sweepable';
 import {
+  recordOutcome,
   recordedBranchVerdict,
   recordedWorktreeVerdict,
+  tipUnread,
   recordRefusal,
 } from '@plot-pm/domain/rules/recorded-reap';
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
@@ -201,6 +203,16 @@ for a different checkout is refused as foreign — both refusals act on
 NOTHING and say so, rather than falling back to the old re-decide-everything
 behaviour.
 
+The record lives at \`<common git dir>/.plot/state/reap-dry-run.json\`, or in
+\`$PLOT_REAP_RECORD_HOME\` where that is set. The dry run's \`summary:\` line
+ends \`recorded=1\` when it wrote the record and \`recorded=0\` when it did
+not; no other mode prints a \`recorded=\` field. On \`recorded=0\` the dry run
+names the cause on stderr and exits 1: do not run \`--yes\`, because it would
+act on an older record. Exit 2 is an argument or setup failure.
+
+A row whose tip could not be read is kept in every mode as \`tip-unread\`, and
+a recorded tip that could not be read refuses the row at \`--yes\`.
+
   plot-reap.sh --yes --plan-slug <slug>  # no record needed: acts only on
                                           # that plan's own branches
 
@@ -349,6 +361,16 @@ const repoIdentityOf = async (cwd: string): Promise<string | null> => {
 };
 
 /**
+ * Where the dry run's record lives: the file under `PLOT_REAP_RECORD_HOME`
+ * where set, else `<common git dir>/.plot/state/reap-dry-run.json`.
+ */
+const recordPathOf = (repoIdentity: string | null): string => {
+  const home = process.env[REAP_RECORD_HOME_ENV] ?? '';
+  if (home !== '') return path.join(home, 'reap-dry-run.json');
+  return path.join(repoIdentity ?? '<common git dir>', '.plot', 'state', 'reap-dry-run.json');
+};
+
+/**
  * How this run decides, settled once in {@link runReap} before any kind runs.
  *
  * - `dry-run` — report only; a record is written at the end.
@@ -391,6 +413,23 @@ type Printer = (s: string) => void;
 /** A table column triple, rendered with the shell's exact widths: `%-8s %-52s %s`. */
 const row = (verdict: string, label: string, why: string): string =>
   `${verdict.padEnd(8)} ${label.padEnd(52)} ${why}\n`;
+
+/** The keep reason for a row whose live tip could not be read; `ref` names what to check. */
+const tipUnreadWhy = (ref: string): string =>
+  `the tip could not be read — tip-unread; check git rev-parse ${ref}`;
+
+/**
+ * The keep reason for a recorded row a verdict refused.
+ *
+ * A recorded tip of `''` reads as its own sentence, then the other refusals;
+ * every other verdict keeps the `not in the recorded dry run:` prefix.
+ */
+const recordedKeepWhy = (refusals: readonly string[]): string => {
+  if (refusals[0] !== 'tip-unread') return `not in the recorded dry run: ${refusals.join(', ')}`;
+  const rest = refusals.slice(1);
+  const base = 'the recorded tip could not be read — tip-unread; run plot-reap --dry-run again';
+  return rest.length === 0 ? base : `${base}; ${rest.join(', ')}`;
+};
 
 /**
  * The live worker's pid at a desk, or `''`.
@@ -1045,6 +1084,14 @@ export const runWorktreeKind = async (
       continue;
     }
 
+    // An unread tip keeps the row in every mode: a dry run must not record
+    // `''`, and an act must not proceed on a tip no read returned.
+    if (tipUnread(tipSha)) {
+      write(row('keep', label, tipUnreadWhy('HEAD')));
+      counters.kept += 1;
+      continue;
+    }
+
     // Everything above is the live gate — the same readings an unrecorded
     // `--yes` always ran. What differs by mode is whether this row, having
     // passed the live gate, is actually acted on.
@@ -1066,7 +1113,7 @@ export const runWorktreeKind = async (
         tipSha,
       });
       if (!verdict.act) {
-        write(row('keep', label, `not in the recorded dry run: ${verdict.refusals.join(', ')}`));
+        write(row('keep', label, recordedKeepWhy(verdict.refusals)));
         counters.kept += 1;
         continue;
       }
@@ -1329,11 +1376,17 @@ export const runBranchKind = async (
     const tipResolved = await ctx.refs.resolve(br);
     const tipSha = tipResolved.ok ? tipResolved.value : '';
 
+    if (tipUnread(tipSha)) {
+      write(row('keep', br, tipUnreadWhy(br)));
+      counters.kept += 1;
+      continue;
+    }
+
     if (mode.kind === 'act-recorded') {
       const recorded = mode.index.get(recordKey('branch', br));
       const verdict = recordedBranchVerdict(recorded, { tipSha, checkedOut: held, defaultBranch });
       if (!verdict.act) {
-        write(row('keep', br, `not in the recorded dry run: ${verdict.refusals.join(', ')}`));
+        write(row('keep', br, recordedKeepWhy(verdict.refusals)));
         counters.kept += 1;
         continue;
       }
@@ -1439,7 +1492,7 @@ const claimDisposition = async (
 ): Promise<'abandoned' | 'unresolved'> =>
   (await branchGivenUpByPlans(ctx, planDir, activeDir, branch)) ? 'abandoned' : 'unresolved';
 
-const runClaimKind = async (
+export const runClaimKind = async (
   ctx: Context,
   args: Args,
   mode: RunMode,
@@ -1484,11 +1537,17 @@ const runClaimKind = async (
     const tipResolved = await ctx.refs.resolve(br);
     const tipSha = tipResolved.ok ? tipResolved.value : '';
 
+    if (tipUnread(tipSha)) {
+      write(row('keep', br, tipUnreadWhy(br)));
+      counters.kept += 1;
+      continue;
+    }
+
     if (mode.kind === 'act-recorded') {
       const recorded = mode.index.get(recordKey('claim', br));
       const verdict = recordedBranchVerdict(recorded, { tipSha, checkedOut: false, defaultBranch });
       if (!verdict.act) {
-        write(row('keep', br, `not in the recorded dry run: ${verdict.refusals.join(', ')}`));
+        write(row('keep', br, recordedKeepWhy(verdict.refusals)));
         counters.kept += 1;
         continue;
       }
@@ -1692,22 +1751,37 @@ const runReap = async (ctx: Context, args: Args, write: Printer, warn: Printer):
 
   if (acts(mode)) await ctx.pinnedTips.prune(PIN_MAX_AGE_MS, new Date());
 
+  let recorded: ReturnType<typeof recordOutcome> | null = null;
+  let recordIdentity: string | null = null;
   if (mode.kind === 'dry-run') {
-    const repoIdentity = await repoIdentityOf(ctx.repoRoot);
-    if (repoIdentity !== null) {
-      await ctx.reapRecord.write({
-        repoIdentity,
-        defaultBranch,
-        defaultBranchSha,
-        at: new Date().toISOString(),
-        rows: [...wt.rows, ...br.rows, ...cl.rows],
-      });
-    }
+    recordIdentity = await repoIdentityOf(ctx.repoRoot);
+    const writeResult =
+      recordIdentity !== null
+        ? await ctx.reapRecord.write({
+            repoIdentity: recordIdentity,
+            defaultBranch,
+            defaultBranchSha,
+            at: new Date().toISOString(),
+            rows: [...wt.rows, ...br.rows, ...cl.rows],
+          })
+        : null;
+    recorded = recordOutcome(recordIdentity, writeResult);
   }
 
+  const recordedField = recorded === null ? '' : ` recorded=${recorded === 'recorded' ? 1 : 0}`;
   write(
-    `summary: reapable=${wt.reap} removed=${wt.removed} kept=${wt.kept} vanished=${wt.vanished} unplaced=${wt.unplaced} cleared=${wt.cleared} branches=${br.swept} branches_deleted=${br.deleted} branches_kept=${br.kept} claims=${cl.swept} claims_deleted=${cl.deleted} claims_kept=${cl.kept} dirty_trees=${dirtyTrees} dry_run=${mode.kind === 'dry-run' ? 1 : 0}\n`,
+    `summary: reapable=${wt.reap} removed=${wt.removed} kept=${wt.kept} vanished=${wt.vanished} unplaced=${wt.unplaced} cleared=${wt.cleared} branches=${br.swept} branches_deleted=${br.deleted} branches_kept=${br.kept} claims=${cl.swept} claims_deleted=${cl.deleted} claims_kept=${cl.kept} dirty_trees=${dirtyTrees} dry_run=${mode.kind === 'dry-run' ? 1 : 0}${recordedField}\n`,
   );
+  if (recorded !== null && recorded !== 'recorded') {
+    const cause =
+      recorded === 'no-repo-identity'
+        ? 'no repo identity'
+        : `the record write failed: ${recordPathOf(recordIdentity)}`;
+    warn(
+      `plot-reap: could not record this dry run (${cause}). Do not run --yes; fix the cause, then run plot-reap --dry-run again.\n`,
+    );
+    return 1;
+  }
   return 0;
 };
 
