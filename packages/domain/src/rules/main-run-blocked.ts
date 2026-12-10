@@ -1,4 +1,5 @@
 import type { BlockingRun } from '../entities/build.js';
+import { ageValue } from './delivery-row-form.js';
 
 /** The run statuses of a run that has not concluded and that a head can wait behind. */
 export const WAITING_RUN_STATUSES: ReadonlySet<string> = new Set(['queued', 'in_progress', 'waiting', 'pending']);
@@ -78,3 +79,31 @@ export const mainRunBlocked = (
  */
 export const mainRunBlockedLine = (reading: MainRunBlockedReading): string =>
   `plot-fleetd: main's CI run ${reading.run.id} for ${reading.run.sha.slice(0, 7)} has run ${Math.floor((reading.ageMs ?? 0) / 60_000)} min; the tip ${reading.headSha.slice(0, 7)} waits behind it (${reading.run.url})`;
+
+/** The cells of the Delivery row for a named run. */
+export interface MainRunBlockedRow {
+  /** `run <id>`. */
+  object: string;
+  /** `for <sha7> · tip <sha7> waits`, with `· <n> more` where other candidates exist. */
+  where: string;
+  /** The run's status, verbatim. */
+  status: string;
+  /** The run's age as the AGE column shows it; `?` where `ageMs` is null. */
+  age: string;
+  /** The link the DO cell shows: its label and the run's address. */
+  open: { label: string; url: string };
+}
+
+/**
+ * The Delivery row of a named run under You › Unblock.
+ *
+ * @param reading - the named run, from {@link mainRunBlocked}.
+ * @returns the row's cells; the DO link is always enabled, because a person cancels the run at its address.
+ */
+export const mainRunBlockedRow = (reading: MainRunBlockedReading): MainRunBlockedRow => ({
+  object: `run ${reading.run.id}`,
+  where: `for ${reading.run.sha.slice(0, 7)} · tip ${reading.headSha.slice(0, 7)} waits${reading.count > 1 ? ` · ${reading.count - 1} more` : ''}`,
+  status: reading.run.status,
+  age: reading.ageMs === null ? '?' : ageValue(reading.ageMs / 60_000),
+  open: { label: 'Open run', url: reading.run.url },
+});

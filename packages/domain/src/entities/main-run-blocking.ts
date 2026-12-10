@@ -68,3 +68,15 @@ export const decodeMainRunBlocking = (text: string): MainRunBlocking | null => {
  * @returns the file's contents, newline-terminated.
  */
 export const encodeMainRunBlocking = (reading: MainRunBlocking): string => `${JSON.stringify(reading, null, 2)}\n`;
+
+/** The named run as the board payload carries it: `mainRunBlocked`'s answer, derived from the file on each read. */
+export const MainRunBlockedReadingSchema = z
+  .object({
+    run: BlockingRunSchema,
+    /** How long ago the run started, in milliseconds; null where `startedAt` is unparseable or in the future. */
+    ageMs: z.number().nullable(),
+    headSha: z.string(),
+    blocking: z.boolean(),
+    count: z.number(),
+  })
+  .strict();

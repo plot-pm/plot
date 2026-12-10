@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BlockingRun } from '../src/entities/build.js';
-import { mainRunBlocked, mainRunBlockedLine } from '../src/rules/main-run-blocked.js';
+import { mainRunBlocked, mainRunBlockedLine, mainRunBlockedRow } from '../src/rules/main-run-blocked.js';
 
 const WAIT = 3_600_000;
 const NOW = Date.parse('2026-12-10T11:23:00Z');
@@ -52,5 +52,18 @@ describe('mainRunBlocked', () => {
     const newer = run({ id: '2', sha: 'b2', startedAt: '2026-12-10T10:10:00Z' });
     const older = run({ id: '1', sha: 'b1', startedAt: '2026-12-10T09:00:00Z' });
     expect(mainRunBlocked([newer, older], HEAD, NOW, WAIT)).toMatchObject({ run: { id: '1' }, blocking: true, count: 2 });
+  });
+});
+
+describe('mainRunBlockedRow', () => {
+  it('names the run, both commits, the age and the run’s address', () => {
+    const reading = mainRunBlocked([run({}), run({ id: '2', sha: 'b2', startedAt: '2026-12-10T11:00:00Z' })], HEAD, NOW, WAIT);
+    expect(reading !== 'none' && mainRunBlockedRow(reading)).toEqual({
+      object: 'run 48626337709',
+      where: 'for 31bb0ab · tip ab7149c waits · 1 more',
+      status: 'in_progress',
+      age: '1h',
+      open: { label: 'Open run', url: 'https://ci/48626337709' },
+    });
   });
 });

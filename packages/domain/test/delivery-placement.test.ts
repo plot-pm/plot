@@ -788,3 +788,26 @@ describe('an unbooked release', () => {
     expect(placed.items.map((p) => [p.id, p.reason])).toEqual([['s', null]]);
   });
 });
+
+describe('the run main waits behind', () => {
+  const reading = (blocking: boolean) => ({
+    run: { id: '48626337709', sha: '31bb0ab', workflow: 'CI', status: 'in_progress', startedAt: '2026-12-10T10:00:00Z', url: 'https://ci/48626337709' },
+    ageMs: blocking ? 83 * 60_000 : 60_000,
+    headSha: 'ab7149c',
+    blocking,
+    count: 1,
+  });
+
+  it('a blocking reading places main-run-blocked under unblock', () => {
+    const placed = placeDelivery({ items: [item({ id: 'main-run-blocked:48626337709', kind: 'branch', ownership: 'unknown', mainRunBlocked: reading(true) })], agents: [] }, input());
+    expect(placed.items).toEqual([
+      { id: 'main-run-blocked:48626337709', kind: 'branch', section: 'you', group: 'unblock', marker: 'clean-up', reason: 'main-run-blocked', agents: [] },
+    ]);
+    expect(isStuckReason('main-run-blocked')).toBe(true);
+  });
+
+  it('a non-blocking one places nothing', () => {
+    const placed = placeDelivery({ items: [item({ id: 'main-run-blocked:48626337709', kind: 'branch', ownership: 'unknown', mainRunBlocked: reading(false) })], agents: [] }, input());
+    expect(placed).toMatchObject({ items: [], unplaced: [] });
+  });
+});

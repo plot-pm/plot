@@ -35,6 +35,7 @@ import { countedSlicesByPlan as domainCountedSlicesByPlan, type CountedPlanFacts
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
+import type { MainRunBlockedReading } from '@plot-pm/domain/rules/main-run-blocked';
 import type { ReleaseCardTagReadings, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
 import { liveReviewOf } from '@plot-pm/domain/rules/live-review';
@@ -97,6 +98,8 @@ export interface DeliveryMapInput {
   plans?: readonly CountedPlanFacts[] | undefined;
   /** The answer of `fleet.releaseUnbooked`; absent, `'none'` or `'unaskable'` places no `unbooked` row. */
   releaseUnbooked?: ReleaseUnbooked | 'none' | 'unaskable' | undefined;
+  /** The board payload's `mainRunBlocked`; absent places no `main-run-blocked` row. */
+  mainRunBlocked?: MainRunBlockedReading | undefined;
   /** The release tags of `fleet.releaseTags`; absent reads as unaskable, so no release card reads released. */
   releaseTags?: ReleaseTagsReading | undefined;
   /** The person hold of a release from the board payload; absent reads as no reading, which marks no row held. */
@@ -113,6 +116,13 @@ export interface DeliveryMapInput {
  * @param version - the release version, `vN.N.N`.
  */
 export const unbookedItemId = (version: string): string => `release-unbooked:${version}`;
+
+/**
+ * The work item id of the run main's head waits behind.
+ *
+ * @param runId - the CI system's id for the run.
+ */
+export const mainRunBlockedItemId = (runId: string): string => `main-run-blocked:${runId}`;
 
 /** The connector's window: `exhausted` stops a loop agent, `free` and `unknown` do not. */
 export type RateLimitReading = 'exhausted' | 'free' | 'unknown';
@@ -165,6 +175,8 @@ export interface DeliveryMapping {
   ticketsByItem: Record<string, IssueRow>;
   /** The owed release of each `unbooked` item, by item id. */
   unbookedByItem: Record<string, ReleaseUnbooked>;
+  /** The named run of each `main-run-blocked` item, by item id. */
+  mainRunBlockedByItem: Record<string, MainRunBlockedReading>;
   /** Agent id → the state-file run it stands for; a registry agent is in `agentsById` instead. */
   runsById: Record<string, RoleRun>;
   /** The connector's window, as `deliveryMapping` read it. */
@@ -443,6 +455,13 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     items.push({ id, kind: 'release', ownership: 'unknown', unbooked: owed });
   }
 
+  const mainRunBlockedByItem: Record<string, MainRunBlockedReading> = {};
+  if (input.mainRunBlocked !== undefined) {
+    const id = mainRunBlockedItemId(input.mainRunBlocked.run.id);
+    mainRunBlockedByItem[id] = input.mainRunBlocked;
+    items.push({ id, kind: 'branch', ownership: 'unknown', mainRunBlocked: input.mainRunBlocked });
+  }
+
   const joinRows = input.rows.map((row) => ({ ...joinRowOf(row), item: itemIdOfRow(row), row }));
 
   const agentsById: Record<string, RegistryAgent> = {};
@@ -505,6 +524,7 @@ const mapReadings = (input: DeliveryMapInput): DeliveryMapping => {
     agentsById,
     ticketsByItem,
     unbookedByItem,
+    mainRunBlockedByItem,
     runsById,
     rateLimit: input.rateLimit ?? 'unknown',
     bounds: input.bounds,

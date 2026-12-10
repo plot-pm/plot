@@ -554,6 +554,7 @@ describe('the You row', () => {
       'no-actor': ['Take over', 'red', 'no fleet actor moves the PR'],
       loose: ['Release or delete', 'grey', null],
       unbooked: ['Book as Released', 'red', 'the plans stay Delivered'],
+      'main-run-blocked': ['Open run', 'red', 'merges into main wait'],
     };
     for (const r of all) {
       const d = REASON_DO[r];

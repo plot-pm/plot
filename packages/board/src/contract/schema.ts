@@ -22,6 +22,7 @@ import {
   type Phase,
   type SprintState,
 } from '@plot-pm/domain';
+import { MainRunBlockedReadingSchema } from '@plot-pm/domain/entities/main-run-blocking';
 import { AgentStateSchema, AgentIdentitySchema, type AgentState, type AgentIdentity } from '@plot-pm/fleet/shared/agent-wire';
 import { CardFactsSchema, knownSchema, PlanStateSchema, RefSchema } from '@plot-pm/domain/entities/card-facts';
 
@@ -1594,6 +1595,12 @@ export const BoardSchema = z.object({
    * `.optional()`: absent means a read failed or no index exists, never "no hold".
    */
   releaseHold: ReleaseHoldViewSchema.optional(),
+  /**
+   * The run of another commit main's head waits behind, as `mainRunBlocked`
+   * derives it from `.plot/state/main-run-blocking.json` on each build.
+   * `.optional()`: absent means no file, an unread file, or no run named.
+   */
+  mainRunBlocked: MainRunBlockedReadingSchema.optional(),
   /**
    * The person holds of the open PRs, read per request from
    * `.plot/state/pr-hold/<pr>.json` for each OPEN row of the PR index. One
