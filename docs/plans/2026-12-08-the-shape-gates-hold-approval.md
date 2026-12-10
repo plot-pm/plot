@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -21,6 +21,8 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/an-o-plan-names-its-domain-examples`
 - **Started:** 2026-12-09, Jan Wloka, `feature/the-plan-card-names-the-shape-refusal`
 - **Started:** 2026-12-09, Jan Wloka, `feature/implement-reports-shape-drift`
+- **Started:** 2026-12-10, Jan Wloka, `feature/the-shape-lens-applies-the-slicing-rule`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
@@ -135,7 +137,7 @@ Story `feature-shapes`, step 3 of "Delivery order" (`[decision-delivery-order]`,
 
 ### Lens applies the slicing rule
 
-- `feature/the-shape-lens-applies-the-slicing-rule` <!-- waits: feature/a-plan-names-its-shape-lens --> — the "Shape and slices" lens rubric rejects a V plan without a groundwork first slice and an A plan without a tracer first slice; `/challenge-the-plan` replaces "nothing acts on the two letters" with the gates that read them and their levels, and stops with a `PLOT-UNASKED` line on a disagreement under `PLOT_UNATTENDED=1`; the `feature-shapes` skill's factory half states the gates, their levels, their refusals, their next steps and who moves the key; `skills/plot-approve/SKILL.md` names the shape refusals and the person arm <!-- builds: the slicing rubric of the Shape and slices lens, the factory half of feature-shapes --> <!-- tests: tests that fail first. pnpm test: the skill files parse and carry their Model Guidance rows. test/reconcile/shape-lens.test.mjs: the assertion that challenge-the-plan says nothing acts on the two letters becomes an assertion that it names shape-h and the person arm for a disagreement under disagree (fails before: the old sentence). test/reconcile/skill-prose.test.mjs: challenge-the-plan names shape-h, shape-o-examples-absent and the PLOT-UNASKED line for a disagreement (fails before: absent); skills/feature-shapes/SKILL.md names the levels on, disagree and all and the readings that move them --> → TBD
+- `feature/the-shape-lens-applies-the-slicing-rule` <!-- waits: feature/a-plan-names-its-shape-lens --> — the "Shape and slices" lens rubric rejects a V plan without a groundwork first slice and an A plan without a tracer first slice; `/challenge-the-plan` replaces "nothing acts on the two letters" with the gates that read them and their levels, and stops with a `PLOT-UNASKED` line on a disagreement under `PLOT_UNATTENDED=1`; the `feature-shapes` skill's factory half states the gates, their levels, their refusals, their next steps and who moves the key; `skills/plot-approve/SKILL.md` names the shape refusals and the person arm <!-- builds: the slicing rubric of the Shape and slices lens, the factory half of feature-shapes --> <!-- tests: tests that fail first. pnpm test: the skill files parse and carry their Model Guidance rows. test/reconcile/shape-lens.test.mjs: the assertion that challenge-the-plan says nothing acts on the two letters becomes an assertion that it names shape-h and the person arm for a disagreement under disagree (fails before: the old sentence). test/reconcile/skill-prose.test.mjs: challenge-the-plan names shape-h, shape-o-examples-absent and the PLOT-UNASKED line for a disagreement (fails before: absent); skills/feature-shapes/SKILL.md names the levels on, disagree and all and the readings that move them --> → TBD → #4096
 
 ## Notes
 

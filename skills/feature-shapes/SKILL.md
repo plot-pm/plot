@@ -127,6 +127,23 @@ Three anti-patterns concern horizontal slicing (system functionality into featur
 - **Shows as:** a slice is not end to end and reads as a task: only the data model, only the API, only the button.
 - **Check:** for each slice, name the user or caller who sees a result when it merges. A slice whose result nobody can observe is a finding.
 
+## Shape Gates in the Plot Factory
+
+This section is the Plot factory's use of the method; the method above works without Plot and needs none of it. In Plot, [`/plot-approve`](../plot-approve/SKILL.md) reads the plan's author letter and the blind juror's letter from the newest shape round of [`/challenge-the-plan`](../challenge-the-plan/SKILL.md#the-shape-panel), under the `## Plot Config` key `Shape gates`. An absent key, `off` and `false` read `off`, and the approval reads no letter. Any word other than `on`, `true`, `disagree`, `all`, `off` and `false` refuses `shape-gates-unrecognised`: set the key to one of the six.
+
+| Level | What it turns on | Refusal and next step |
+|---|---|---|
+| `on` (or `true`) | The H refusal and the slice-letter refusals of Slicing by Shape | `shape-h`: replace the plan with separate plans, one shape each. `shape-i-slices`: merge the slices to two, or change the letter. `shape-slice-letter-on-i`: remove the slice letter. `shape-slice-letter-invalid`: write `A` or `O`, or remove it. `shape-slice-exception-not-first`: move the lettered slice first, or split the plan |
+| `disagree` | `on`, and a person for a plan whose author letter and juror letter differ | `review-human` naming both letters: a person approves with `--who <handle>` |
+| `all` | `disagree`, and a person for a plan with an O letter | `shape-o-expert-unnamed`: name the domain expert in `## Status`. `shape-o-examples-absent`: add `### Domain examples` to `## Design` |
+
+**jwloka moves the key, at a sprint close, and only after reading the tally.** `../plot/scripts/board/plot-plan-checks.mjs shape-tally` gives two readings, and each moves one level:
+
+- **From `on` to `disagree`:** an author-against-juror Cohen's kappa 0.70 or more over at least 50 plans that carry both letters.
+- **From `disagree` to `all`:** a significant result of Fisher's exact test, O against the rest, over at least 64 plans whose juror letter is O.
+
+A reading that falls short keeps the level.
+
 ## Behaviour Slicing
 
 Behaviour slicing finds the scenarios a plan forgot. Pair each scenario with its counterpart and confirm that the counterpart exists:
@@ -168,3 +185,4 @@ A registration feature with five slices holds five slice defects, two scenario d
 | Classify the shape (the two A-versus-O tests) | Frontier | Judgement about where the complexity is and who resolves it; a smaller model proposes and asks a person |
 | Run the six anti-pattern checks and behaviour slicing | Frontier | Semantic gap and overlap detection against the code and earlier increments |
 | Choose the repair (split, reslice, order, tracer) | Frontier | A smaller model names the finding and asks |
+| Name a shape-gate refusal's next step | Small | Look the refusal word up in the Shape Gates table |

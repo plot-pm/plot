@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** jwloka
 - **Sprint:** the-fleet-stops-only-where-it-must
@@ -21,6 +21,7 @@
 - **Started:** 2026-12-09, Jan Wloka, `feature/admission-line-receipt`
 - **Started:** 2026-12-09, Jan Wloka, `feature/fleetd-runs-admission`
 - **Started:** 2026-12-10, Jan Wloka, `feature/cycle-plan-approval`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 
@@ -110,7 +111,7 @@ The numbers in this section come from the story [feature-shapes](../stories/feat
 
 ### Cycle plan approval
 
-- `feature/cycle-plan-approval` — with `Auto-admit` on, fleetd starts the `Interrogate command` once on a cycle plan's Draft, and on a unanimous `proceed` takes its plan PR out of draft through `Host.prReady` and runs `plot-approve.sh <slug>` under `Review: pr`; any other panel outcome writes a `nobody` line `ticket-plan-unapproved` <!-- waits: feature/fleetd-plans-same-sprint-tickets, feature/fleetd-runs-admission --> <!-- builds: fleetd's cycle-plan approval pass, cyclePlanApproval --> <!-- tests: tests that fail before the change. packages/domain/test/cycle-plan-approval.test.ts (new): a moderation and three verdict files that all name proceed answer approve (fails before: no rule exists); one amend answers unapproved; one reject answers unapproved; a verdict file with no position answers unapproved; a panel with no moderation answers wait. packages/fleet/test/unit/auto-cycle-approval.test.ts (new): a start record settled plan-written with an open draft plan PR gets one Interrogate command start and interrogatedAt before the spawn; a second pass starts no panel; a unanimous proceed calls prReady and then plot-approve.sh with PLOT_UNATTENDED=1, in that order; an amend calls neither and writes one nobody line ticket-plan-unapproved; a plan PR already out of draft gets no panel; with Auto-admit off nothing starts -->
+- `feature/cycle-plan-approval` — with `Auto-admit` on, fleetd starts the `Interrogate command` once on a cycle plan's Draft, and on a unanimous `proceed` takes its plan PR out of draft through `Host.prReady` and runs `plot-approve.sh <slug>` under `Review: pr`; any other panel outcome writes a `nobody` line `ticket-plan-unapproved` <!-- waits: feature/fleetd-plans-same-sprint-tickets, feature/fleetd-runs-admission --> <!-- builds: fleetd's cycle-plan approval pass, cyclePlanApproval --> <!-- tests: tests that fail before the change. packages/domain/test/cycle-plan-approval.test.ts (new): a moderation and three verdict files that all name proceed answer approve (fails before: no rule exists); one amend answers unapproved; one reject answers unapproved; a verdict file with no position answers unapproved; a panel with no moderation answers wait. packages/fleet/test/unit/auto-cycle-approval.test.ts (new): a start record settled plan-written with an open draft plan PR gets one Interrogate command start and interrogatedAt before the spawn; a second pass starts no panel; a unanimous proceed calls prReady and then plot-approve.sh with PLOT_UNATTENDED=1, in that order; an amend calls neither and writes one nobody line ticket-plan-unapproved; a plan PR already out of draft gets no panel; with Auto-admit off nothing starts --> → #4095
 
 ## Notes
 
