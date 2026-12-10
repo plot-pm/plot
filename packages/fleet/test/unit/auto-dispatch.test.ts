@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan } from '@plot-pm/domain';
-import { briefPath, runAutoDispatch } from '../../src/shared/auto-dispatch.js';
-import { runLogFile } from '@plot-pm/domain/adapters';
+import { briefPath, refusedBranchesOf, runAutoDispatch } from '../../src/shared/auto-dispatch.js';
+import { refusedSlicesFixture, runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLogLine, Scripts } from '@plot-pm/domain';
 import { vi } from 'vitest';
 import {
@@ -455,5 +455,16 @@ describe('runAutoDispatch writes one dispatch line per branch it marks in flight
   it('a dispatch capped by plan.max appends only the capped branches', async () => {
     const { lines } = await dispatchAndRead([{ slug: 'p', max: 1 }], twoStartable);
     expect(lines.map((l) => l.branch)).toEqual(['feature/p-a']);
+  });
+});
+
+describe('refusedBranchesOf — the dispatch candidates the refused-slice record holds', () => {
+  it('names a held candidate and leaves out a free one and a merged held one', async () => {
+    const p = pulse([['2026-12-10-p.md', 'approved', [
+      slice('W', 'eligible', [['bug/held', 'open'], ['bug/free', 'open'], ['bug/done', 'merged']]),
+    ]]]);
+    const held = await refusedBranchesOf({ repoRoot: '/nowhere' }, p, refusedSlicesFixture(['bug/held', 'bug/done']));
+    expect([...held]).toEqual(['bug/held']);
+    expect(skippedPlans(p, new Set(['bug/free']), new Set(), held)).toEqual([{ slug: 'p', reason: 'refused' }]);
   });
 });

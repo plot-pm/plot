@@ -38,3 +38,13 @@ export const refusedRetryDue = (at: string, reason: string, retries: number, now
   if (Number.isNaN(since)) return 'spent';
   return now - since >= REFUSED_RETRY_MS ? 'due' : 'waiting';
 };
+
+/**
+ * The command that ends a refused slice's hold and starts the slice again.
+ *
+ * @param slug - the plan slug.
+ * @param branch - the refused branch.
+ * @returns `node skills/plot/scripts/board/plot-dispatch-command.mjs <slug> --branch <branch>`.
+ */
+export const dispatchCommandHint = (slug: string, branch: string): string =>
+  `node skills/plot/scripts/board/plot-dispatch-command.mjs ${slug} --branch ${branch}`;

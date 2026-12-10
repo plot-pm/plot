@@ -841,6 +841,10 @@ export const firstBrieflessBranch = (
  *   writes one.
  * - `ref-held` — every branch's own ref already blocks the claim
  *   `plot-dispatch.sh` would push. Nothing to do until those refs are reaped.
+ * - `refused` — a branch's desk reset at take-up was refused, and the
+ *   `refused-slice` hold keeps it from the queue. fleetd retries a desk-reset
+ *   refusal once; after that a person runs
+ *   `plot-dispatch-command.mjs <slug> --branch <branch>`.
  * - `in-flight` — this board already dispatched them and the pulse cannot yet
  *   confirm it. The next pulse resolves it; no action.
  * - `no-eligible-wave` — the plan has no eligible slice at all. Its slices are
@@ -849,7 +853,7 @@ export const firstBrieflessBranch = (
  *   already has its own sentence, and a plan the budget never reached was not
  *   skipped for anything about the plan.
  */
-export type PlanSkipReason = 'no-brief' | 'ref-held' | 'in-flight' | 'no-eligible-wave';
+export type PlanSkipReason = 'no-brief' | 'refused' | 'ref-held' | 'in-flight' | 'no-eligible-wave';
 
 /** One plan auto-dispatch did NOT name this pulse, and the reason it did not. */
 export interface SkippedPlan {
@@ -884,6 +888,9 @@ export interface SkippedPlan {
  * @param pulse This pulse's fleet reading.
  * @param inFlight Branches dispatched but not yet confirmed — see {@link planAutoDispatch}.
  * @param missingBriefs Branches with no brief on `origin/main`.
+ * @param refused Branches the `refused-slice` record holds. Such a branch counts
+ *   under `refused` before `in-flight`, because fleetd's own dispatch keeps its
+ *   in-flight mark renewed while the hold stays.
  * @returns One entry per approved plan that offered nothing startable, in the
  *   pulse's own plan order.
  */
@@ -891,6 +898,7 @@ export const skippedPlans = (
   pulse: FleetReading,
   inFlight: Set<string>,
   missingBriefs: Set<string>,
+  refused: ReadonlySet<string> = new Set(),
 ): SkippedPlan[] => {
   const out: SkippedPlan[] = [];
   for (const plan of pulse.plans) {
@@ -903,6 +911,7 @@ export const skippedPlans = (
     let noBrief = 0;
     let held = 0;
     let flying = 0;
+    let refusedCount = 0;
     let eligibleBranches = 0;
     // Merged, claimed or deferred: counted so the totals still add up, and
     // never a reason on its own — a plan whose eligible slice holds only these
@@ -925,6 +934,7 @@ export const skippedPlans = (
         // somebody's next move.
         if (!isStartable(b.state)) unstartable += 1;
         else if (refBlocksClaim(b)) held += 1;
+        else if (refused.has(b.branch)) refusedCount += 1;
         else if (inFlight.has(b.branch)) flying += 1;
         else if (missingBriefs.has(b.branch)) noBrief += 1;
         else startable += 1;
@@ -939,7 +949,8 @@ export const skippedPlans = (
     // split evenly reports the reason somebody can act on.
     let reason: PlanSkipReason;
     if (eligibleBranches === 0) reason = 'no-eligible-wave';
-    else if (noBrief >= held && noBrief >= flying && noBrief > 0) reason = 'no-brief';
+    else if (noBrief >= refusedCount && noBrief >= held && noBrief >= flying && noBrief > 0) reason = 'no-brief';
+    else if (refusedCount >= held && refusedCount >= flying && refusedCount > 0) reason = 'refused';
     else if (held >= flying && held > 0) reason = 'ref-held';
     else if (flying > 0) reason = 'in-flight';
     // Every eligible branch is merged, claimed or deferred — the slice has work

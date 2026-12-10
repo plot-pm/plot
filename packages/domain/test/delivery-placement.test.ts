@@ -12,6 +12,8 @@ import {
   isStuckReason,
   looseActions,
   placeDelivery,
+  refusedDispatchAction,
+  refusedSliceLine,
   youCaseOf,
   type ItemPlacement,
   type YouReason,
@@ -786,5 +788,45 @@ describe('an unbooked release', () => {
   it('does not read an unbooked reading on an item that is not a release', () => {
     const placed = place([item({ id: 's', kind: 'slice', stage: 'queued', unbooked: owed })]);
     expect(placed.items.map((p) => [p.id, p.reason])).toEqual([['s', null]]);
+  });
+});
+
+describe('a spent refused slice is a person\'s item', () => {
+  const reason = 'the desk reset at take-up was refused: fatal: invalid reference: origin/main, claim: fleetd';
+  const refusedItem = (over: Partial<WorkItemReading> = {}) =>
+    item({ id: 'slice:bug/x', stage: 'queued', refusedSpent: reason, ...over });
+
+  it('places under You › Unblock with the reason `slice-refused`', () => {
+    expect(placeDelivery({ items: [refusedItem()], agents: [] }, input()).items[0])
+      .toMatchObject({ section: 'you', group: 'unblock', reason: 'slice-refused' });
+    expect(isStuckReason('slice-refused')).toBe(true);
+  });
+
+  it('does not place a refusal whose retry is not spent', () => {
+    expect(placeDelivery({ items: [item({ id: 'slice:bug/x', stage: 'queued' })], agents: [] }, input()).items[0])
+      .toMatchObject({ section: 'work-items', group: 'queued' });
+  });
+
+  it('shows the dispatch action disabled with `no brief` where the slice has none', () => {
+    expect(refusedDispatchAction({ needsBrief: true, claimable: true, agentLive: false }))
+      .toEqual({ enabled: false, reason: 'no brief' });
+  });
+
+  it('names each missing criterion and enables a startable slice', () => {
+    expect(refusedDispatchAction({ needsBrief: false, claimable: false, agentLive: false }))
+      .toEqual({ enabled: false, reason: 'slice not claimable' });
+    expect(refusedDispatchAction({ needsBrief: false, claimable: true, agentLive: true }))
+      .toEqual({ enabled: false, reason: 'agent live' });
+    expect(refusedDispatchAction({ claimable: true, agentLive: false }))
+      .toEqual({ enabled: false, reason: 'unread' });
+    expect(refusedDispatchAction({ needsBrief: false, claimable: true, agentLive: false }))
+      .toEqual({ enabled: true, reason: null });
+  });
+
+  it('names the slice, the cause and the dispatch command in the row line', () => {
+    expect(refusedSliceLine('p', 'bug/x', reason)).toBe(
+      'bug/x: the desk reset at take-up was refused: fatal: invalid reference: origin/main, claim: fleetd — ' +
+      'run node skills/plot/scripts/board/plot-dispatch-command.mjs p --branch bug/x',
+    );
   });
 });
