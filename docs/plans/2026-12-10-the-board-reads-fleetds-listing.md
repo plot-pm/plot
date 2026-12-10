@@ -66,7 +66,7 @@ CLAUDE.md's *A second consumer reads its own last whole answer plus a host delta
 
 ### One open listing per fleetd pass
 
-- `bug/one-open-listing-per-fleetd-pass` — the scan's open rows serve the PR pass's re-ask inside one fleetd pass <!-- builds: the open-listing memo in packages/fleet/src/shared/fleet-scan.ts and pr-refresh.ts, the re-ask reading it --> <!-- tests: tests that fail before the change. packages/fleet/test/unit: one fleetd pass with a pending OPEN row in the store and a delta due makes one pr-list --state open --rich call over a fake host (fails before: two); a memo older than the beat makes the re-ask ask the host; a number the memo does not hold is asked by number; a refused or partial open listing leaves the re-ask asking the host; the re-ask's mergeability-owed numbers still ride the one call --> → TBD
+- `bug/one-open-listing-per-fleetd-pass` — the scan's open rows serve the PR pass's re-ask inside one fleetd pass <!-- builds: the open-listing memo in packages/fleet/src/shared/fleet-scan.ts and pr-refresh.ts, the re-ask reading it --> <!-- tests: tests that fail before the change. packages/fleet/test/unit: one fleetd pass with a pending OPEN row in the store and a delta due makes one pr-list --state open --rich call over a fake host (fails before: two); a memo older than the beat makes the re-ask ask the host; a number the memo does not hold is asked by number; a refused or partial open listing leaves the re-ask asking the host; the re-ask's mergeability-owed numbers still ride the one call --> → TBD → #4119
 
 ## Notes
 
