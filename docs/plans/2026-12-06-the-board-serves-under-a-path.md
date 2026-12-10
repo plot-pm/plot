@@ -6,6 +6,7 @@
 
 - **State:** Draft
 - **Type:** feature
+- **Assignee:** eins78
 - **Sprint:** <!-- optional, filled when plan is added to a sprint -->
 - **Review:** pr
 - **Impl:** same branch
