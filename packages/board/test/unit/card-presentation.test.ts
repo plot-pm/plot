@@ -101,6 +101,14 @@ describe('presentCard: three sections', () => {
     });
   });
 
+  it('a plan whose assignee is its declared git author says author, and the label and tooltip say Authored by', () => {
+    const facts = planCardFacts(reading({ assignee: '', state: 'draft', gitAuthor: { value: 'Jan Wloka' } }), { 'jan wloka': 'jwloka' });
+    const s = presentCard(facts, 'plans');
+    expect(s.footer.assignees).toEqual({
+      kind: 'named', initials: 'JW', more: 0, label: 'Authored by @jwloka', detail: 'Authored by @jwloka', word: 'author',
+    });
+  });
+
   it('an unread assignee list is the same circle, named Assignee unknown', () => {
     const facts = planCardFacts(reading());
     const s = presentCard({ ...facts, ownership: { ...facts.ownership, assignees: { unknown: 'throttled' } } }, 'plans');
