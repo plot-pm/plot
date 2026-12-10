@@ -313,7 +313,7 @@ export interface NoActorDo {
  * The verb and consequence of a `no-actor` row, by the cause of the `nobody` line that placed it.
  *
  * `ci-red-attempts-spent` reads `Fix CI`, `conflict-attempts-spent` reads `Resolve`, `ticket-plan-missing` reads
- * `Retry`, and every other cause is a refused fixer start (`role-files-failed`, `role-command-refused`, …), which
+ * `Retry`, `ticket-plan-unapproved` reads `Approve`, and every other cause is a refused fixer start (`role-files-failed`, `role-command-refused`, …), which
  * reads `Repair the fixer` with the refusal in its consequence. An absent cause reads `Take over`.
  *
  * @param cause - the cause `nobodyHolds` answered; `undefined` where the row facts carry none.
@@ -324,6 +324,7 @@ export const noActorDo = (cause: string | undefined): NoActorDo => {
   if (cause === 'ci-red-attempts-spent') return { verb: 'Fix CI', consequence: 'the fixer spent its CI attempts' };
   if (cause === 'conflict-attempts-spent') return { verb: 'Resolve', consequence: 'the fixer spent its conflict attempts' };
   if (cause === 'ticket-plan-missing') return { verb: 'Retry', consequence: 'no plan was written for the ticket' };
+  if (cause === 'ticket-plan-unapproved') return { verb: 'Approve', consequence: 'the panel did not approve the cycle plan' };
   return { verb: 'Repair the fixer', consequence: `fixer refused: ${cause}` };
 };
 
