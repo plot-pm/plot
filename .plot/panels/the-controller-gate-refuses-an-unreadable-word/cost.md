@@ -1,0 +1,25 @@
+# Cost lens: the-controller-gate-refuses-an-unreadable-word
+
+Position: amend
+
+The plan is the right size: one slice, one file, one table test. The TSDoc promise is proportionate. Two of the plan's choices add false refusals that the plan does not name, and one test promise contradicts the design it tests. Fix these before approval.
+
+## Findings
+
+**MEDIUM: the sequential strip treats a single quote as an opener, so inert single-quoted text now refuses.** `[decision-strip-in-sequence]` strips any run of `"`, `'`, `` ` ``, `(`, `$(`, `<(`, `>(`. The Changelog also lists `'<(plot-dispatch.sh` as a form that reduces to a gated basename. In the shell a single-quoted `$(` never runs. `hasSubstitution` (`packages/domain/src/rules/ci-suite.ts:62-65`, used at `:692`) already keeps every segment that holds `$(` in any word, even one in single quotes, so the segment reaches `scriptNamed`. Examples: `grep -rn '$(plot-dispatch.sh' packages/` and `grep "'<(plot-deliver.sh" f`. Today both pass, because `ci-suite.ts:584` leaves `$(` on the word. After the change the gate refuses both as `dispatch` or `deliver`. Its refusal tells the agent to use `plot-dispatch-command.mjs` for a grep. An agent that greps for this exact bug pattern meets this refusal. The plan does not state this cost. Amend: strip `$(` and the backtick only after `"`, not after `'`. Or record the refusal of single-quoted data as an accepted cost, with a test row that pins it.
+
+**MEDIUM: the test promise contradicts `[decision-no-throw]`.** `[decision-no-throw]` says `a[$(plot-dispatch.sh` "compiles and matches no gated name", so `controllerInvocation` answers `null`. The slice's tests comment says that `controllerInvocation` of `'a[$(plot-dispatch.sh'` "returns an action and does not throw". The two cannot both hold, because the escaped pattern matches nothing (`ci-suite.ts:670-680`), and `gluedScript` with `runs=false` finds no piece (`:658`). The summary line repeats the error: "both words become a refusal". The word is also single-quoted data, so a refusal would be a false one. Amend: pick one answer. The cost lens prefers `null` plus no throw.
+
+**MEDIUM: the blast-radius claim is incomplete and states the wrong direction.** The Approach says that no caller "loses a reading". The risk of a wider strip is the opposite: callers GAIN readings. The caller list also leaves out `ci-suite.ts:493` (`ASK_MJS`), `ci-suite.ts:616` (`commandRunsScript`), `packages/domain/src/rules/main-checkout-write.ts:165` and `:648`, and the `plot-host.sh` test at `controller-gate.ts:256`. These callers newly match:
+- `controller-gate.ts:255`: `x="$(gh pr merge 5)"` now reads `gh` and is refused as an unpinned merge. This refusal is correct but new, and the plan does not name it.
+- `ci-suite.ts:493`: `"$(node .../plot-ask.mjs release-approve …)"` now reaches `finalControllerRefusal`, which has no receipt escape (`gate.ts:1119`). This is new and final.
+- `ci-suite.ts:641` (`runsText`): a program word `"$(awk` or `"$(python3` now reads as a text runner. `gluedScript` then splits every word on every non-name character (`:658`), so any gated name inside that segment's words is a run. This widens the refusals past the three test rows.
+- `ci-suite.ts:233` (`isReader`): `"$(cat` now reads as a reader, but `hasSubstitution` still blocks the read (`:692`). No change.
+- `main-checkout-write.ts:165` and `:648`: the doc at `:158` says quotes are removed before the read, so the risk is low. List the caller anyway.
+Amend: state the gained readings per caller, and add one row each for `gh pr merge` and `plot-ask.mjs release-approve` inside `"$( )"`.
+
+**LOW: the fail-closed guard covers almost nothing, and its refusal names `dispatch` for any script.** After `[ ]` is escaped, the only glob that still fails to compile is a reversed range such as `[z-a].sh` (`new RegExp('^[z-a]\\.sh$')` throws "Range out of order"). The guard then answers `plot-dispatch.sh` for every `.sh` or `.mjs` word, gated or not. So `cp tmp/[z-a].sh out/` refuses as `dispatch` and points to `plot-dispatch-command.mjs`. The frequency is near zero, and fail-closed is the right default for a gate. Amend: state the reachable set (a reversed range). Prefer the plan's own recommendation to put the word in the refusal detail, so that an operator sees why a non-dispatch command refuses.
+
+**LOW: the plan does not state the CI and local-check cost.** `ci-suite.ts` is bundled into the gate (`packages/board/src/server/entry/gate.ts:5`) and into `local-checks.ts`. `plot-local-checks.mjs` selects every test that names a bundle holding the changed source, plus domain `vitest related` and the board unit tests. The branch commits no bundle (`check-no-bundle-diff.sh`). This cost is proportionate to a gate fix, and a line in Notes is enough.
+
+**No finding:** `grep -r "$(date)" …` does not change, because `date` is not gated. A bare gated name in a substitution segment refuses today (`ci-suite.ts:672`), so that cost is not new. `poll-refusal.ts:47` holds a private `wordBasename` and is not affected. `local-checks.ts:209` `globToRegExp` is separate, as the plan says.
