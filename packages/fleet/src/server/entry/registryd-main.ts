@@ -101,10 +101,11 @@ import {
   parseSliceIdleAfter,
   DEFAULT_SLICE_IDLE_AFTER,
   idleEpisodeKey,
-  idleMergeReusable,
   sliceIdle,
 } from '@plot-pm/domain/rules/slice-idle';
-import type { IdleMergeHeld, SliceIdleReading } from '@plot-pm/domain/rules/slice-idle';
+import type { SliceIdleReading } from '@plot-pm/domain/rules/slice-idle';
+import { MERGE_REASK_MS, mergeReadingReusable } from '@plot-pm/domain/rules/merge-reading';
+import type { MergeHeld } from '@plot-pm/domain/rules/merge-reading';
 import { encodeNotifiedOutcome } from '@plot-pm/domain/rules/notified-sent-at';
 import type { TempSweep } from '@plot-pm/domain/ports/temp-sweep';
 import { tempSweepDue } from '@plot-pm/domain/rules/temp-sweep';
@@ -668,50 +669,74 @@ export const loopSpends = (calls: LoopCalls, tickWindowMs: number, backgroundWin
 ];
 
 /**
- * The host's merge answer for a branch, asked at most once per tick.
+ * The host's merge answer for a branch, asked at most once per tick and held
+ * across ticks.
  *
  * The supervisor world and the queue world ask the same question about the
  * same branch: `merge` for every registered agent, and `sliceHasMerged` for
  * every agent with a branch. Both read through one memo, so a busy agent costs
  * one host call per tick rather than two. A branch the PR index settles as
  * merged ({@link indexSettledMergedHeads}) is answered `merged` with no host
- * call; every other branch is asked.
+ * call. Every other branch answers from the reading the memo holds where
+ * {@link mergeReadingReusable} reuses it, and otherwise asks the host.
  */
 export interface MergeMemo {
   /**
-   * The raw port answer for `branch`. The first call in a tick asks the host;
-   * every later call in the same tick shares that call's Promise.
+   * The raw port answer for `branch`. The first call in a tick reads the index,
+   * then the held reading, then the host; every later call in the same tick
+   * shares that call's Promise.
    */
   ask(branch: string): Promise<PortResult<MergedAnswer>>;
-  /** Forgets every answer, so the next tick asks again. */
+  /**
+   * Forgets the tick's answers and the index read, so the next tick reads the
+   * index again. The held readings survive.
+   */
   clear(): void;
 }
 
 /**
  * Builds a {@link MergeMemo} over a host.
  *
- * The memo holds the PROMISE, so two concurrent readers share one call, and the
- * RAW `PortResult`, so each consumer still derives its own word from a failed
- * call. A memo of booleans would read a host outage as *not merged*.
+ * The memo holds the PROMISE within a tick, so two concurrent readers share one
+ * call, and the RAW `PortResult`, so each consumer still derives its own word
+ * from a failed call. Across ticks it holds one {@link MergeHeld} reading per
+ * branch: a `merged` reading at any age, a `not-merged` or unanswered one for
+ * {@link MERGE_REASK_MS}. A held unanswered reading is answered as a `failed`
+ * result, so no consumer reads it as `not-merged`. A branch the index settles
+ * as merged is answered `merged` with no call and leaves no held reading.
  *
  * @param host - the host to ask.
  * @param settled - reads the heads the PR index settles as merged; read once
  *   per tick, on the first `ask` after a `clear`. A failed read answers the
- *   empty set, so every branch goes to the host.
- * @returns a memo that is empty until its first `ask`.
+ *   empty set, so every branch goes to the held reading or the host.
+ * @param now - the wall clock, epoch milliseconds, that dates each held
+ *   reading and that {@link mergeReadingReusable} reads.
+ * @returns a memo that holds nothing until its first `ask`.
  */
 export const mergeMemoOver = (
   host: Pick<Host, 'prMerged'>,
   settled: () => Promise<ReadonlySet<string>> = async () => new Set(),
+  now: () => number = Date.now,
 ): MergeMemo => {
   let asked = new Map<string, Promise<PortResult<MergedAnswer>>>();
   let heads: Promise<ReadonlySet<string>> | undefined;
+  const held = new Map<string, MergeHeld>();
+  const fromHeld = (reading: MergeHeld['reading']): PortResult<MergedAnswer> =>
+    reading === 'unanswerable' ? failed<MergedAnswer>('held: the host gave no answer') : answered<MergedAnswer>(reading);
+  const readingOf = async (branch: string): Promise<PortResult<MergedAnswer>> => {
+    const at = now();
+    const kept = held.get(branch);
+    if (kept !== undefined && mergeReadingReusable(kept, at)) return fromHeld(kept.reading);
+    const answer = await host.prMerged(branch);
+    held.set(branch, { reading: prMergedReading(answer), at });
+    return answer;
+  };
   return {
     ask: (branch) => {
       const known = asked.get(branch);
       if (known !== undefined) return known;
       heads ??= settled().catch(() => new Set<string>());
-      const answer = heads.then((set) => (set.has(branch) ? answered<MergedAnswer>('merged') : host.prMerged(branch)));
+      const answer = heads.then((set) => (set.has(branch) ? answered<MergedAnswer>('merged') : readingOf(branch)));
       asked.set(branch, answer);
       return answer;
     },
@@ -747,8 +772,9 @@ export const settledMergedHeadsFrom = (host: Pick<Host, 'backend'>, index: PrInd
  *
  * @param repoRoot - the repository root.
  * @param scriptsDir - where the helper scripts are.
- * @param merges - the per-tick merge memo; `beginTick` clears it. Pass the
- *   same memo to {@link queueWorldForRepo} so both worlds share one answer.
+ * @param merges - the merge memo; `beginTick` clears its tick answers and
+ *   keeps its held readings. Pass the same memo to {@link queueWorldForRepo}
+ *   so both worlds share one answer.
  * @returns the world the tick reads through.
  */
 export const worldForRepo = (
@@ -1484,14 +1510,15 @@ export const escalationWorldForRepo = (
  * @param desksNow - every desk to judge this tick; read fresh on every call,
  *   like {@link escalationDesks} is re-derived every tick rather than held.
  * @param askMerged - asks whether a branch merged. The daemon passes the
- *   tick's merge memo, which answers a branch the PR index settles as merged
- *   with no host call. It has no default, because `desksNow` names every
- *   worktree with a branch and each unmemoized ask starts a `pr-merged` process.
+ *   merge memo, which answers a branch the PR index settles as merged with no
+ *   host call and holds every other branch's reading under
+ *   {@link mergeReadingReusable}. It has no default, because `desksNow` names
+ *   every worktree with a branch and each unmemoized ask starts a `pr-merged`
+ *   process.
  * @param tally - the host-call counter this pass increments, once per merge question asked.
- * @param now - the wall clock, epoch milliseconds; `idleMergeReusable` reads it.
- * @returns the reader the tick's idle pass reads through. It holds each
- *   branch's last merge reading and asks again only where `idleMergeReusable`
- *   refuses the held one.
+ * @returns the reader the tick's idle pass reads through. It holds no merge
+ *   reading of its own: the memo behind `askMerged` holds them, so a
+ *   `not-merged` reading is reused for {@link MERGE_REASK_MS} and not longer.
  */
 export const idleWorldForRepo = (
   repoRoot: string,
@@ -1500,23 +1527,14 @@ export const idleWorldForRepo = (
   desksNow: () => Promise<readonly { worktree: string; branch: string }[]>,
   askMerged: (branch: string) => ReturnType<Host['prMerged']>,
   tally: HostTally = { calls: 0 },
-  now: () => number = Date.now,
 ): SliceIdleReader => {
-  const held = new Map<string, IdleMergeHeld>();
-  const mergeReading = async (branch: string): Promise<IdleMergeHeld['reading']> => {
-    const at = now();
-    const known = held.get(branch);
-    if (known !== undefined && idleMergeReusable(known, at)) return known.reading;
+  const mergeReading = async (branch: string): Promise<MergeHeld['reading']> => {
     tally.calls += 1;
-    const reading = prMergedReading(await askMerged(branch));
-    held.set(branch, { reading, at });
-    return reading;
+    return prMergedReading(await askMerged(branch));
   };
   return {
     readings: async (): Promise<readonly SliceIdleReading[]> => {
       const desks = await desksNow();
-      const named = new Set(desks.map((desk) => desk.branch));
-      for (const branch of held.keys()) if (!named.has(branch)) held.delete(branch);
       const lines = await runLogFile({ cwd: repoRoot }).read();
       const allLines = lines.ok ? lines.value : [];
       const open: SliceIdleReading[] = [];
