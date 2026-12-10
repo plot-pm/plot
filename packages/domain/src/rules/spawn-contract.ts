@@ -43,7 +43,11 @@ export const spawnContractEnv = (): Readonly<Record<string, string>> => ({
   [SPAWN_CONTRACT_ENV]: String(SPAWN_CONTRACT),
 });
 
-/** What a gate reads {@link SPAWN_CONTRACT_ENV} as. */
+/**
+ * What a gate reads {@link SPAWN_CONTRACT_ENV} as. `absent` means the variable
+ * is unset: a spawner older than spawn contract 1 or a caller outside Plot's
+ * spawn code started the run, and the reading cannot tell which.
+ */
 export type SpawnContractReading =
   | 'absent'
   | 'empty'
@@ -54,12 +58,14 @@ export type SpawnContractReading =
  * Reads {@link SPAWN_CONTRACT_ENV} out of a gate's own process environment.
  *
  * **`absent` AND `empty` ARE KEPT DISTINCT even though both currently mean
- * "no contract" in practice.** `absent` means the spawner predates the
- * contract entirely — it never set the variable. `empty` means a spawner set
- * it to `''` on purpose, which no current spawner does, but the shape exists
- * for the next spawner that might clear it deliberately rather than omit it.
- * Collapsing the two would make a future "I am deliberately contract-less"
- * spawner indistinguishable from a merely stale one.
+ * "no contract" in practice.** `absent` means nothing set the variable: a
+ * spawner older than spawn contract 1, or a caller outside Plot's spawn code
+ * such as `ralph-sprint.sh`, a CI job or a shell that exports
+ * `PLOT_UNATTENDED=1`. `empty` means a spawner set it to `''` on purpose,
+ * which no current spawner does, but the shape exists for the next spawner
+ * that might clear it deliberately rather than omit it. Collapsing the two
+ * would make a future "I am deliberately contract-less" spawner
+ * indistinguishable from an unset variable.
  *
  * **`'0'` reads as `unreadable`, not as a number.** {@link SPAWN_CONTRACT}
  * starts at `1` and is a positive integer by construction, so `0` is not a

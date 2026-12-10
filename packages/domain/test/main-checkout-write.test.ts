@@ -467,18 +467,22 @@ describe('mainCheckoutWriteRefusal', () => {
     expect(text).toContain('PLOT_UNATTENDED=1');
   });
 
-  it('names both numbers and tells a by-design writer to stop and report on an absent reading', () => {
-    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', 'absent');
-    expect(skewed).toContain(String(SPAWN_CONTRACT));
-    expect(skewed).toContain('none');
-    expect(skewed).toContain('stop and report');
-    // The disposable-worktree sentence is dropped only in the proven-skew case.
-    expect(skewed).not.toContain('disposable worktree the way plot-dispatch.sh');
+  it('names the unset variable and a caller outside Plot on an absent reading, and keeps the disposable-worktree sentence', () => {
+    const absent = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', 'absent');
+    expect(absent).toContain('PLOT_SPAWN_CONTRACT');
+    expect(absent).toContain('outside Plot');
+    expect(absent).toContain('disposable worktree the way plot-dispatch.sh');
+    expect(absent).not.toContain('stale spawner');
+    expect(absent).not.toContain('stop and report');
   });
 
-  it('names the older-gate direction for an absent reading', () => {
-    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', 'absent');
+  it('names both numbers, the older-gate direction, and tells a by-design writer to stop and report on a smaller spawner number', () => {
+    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', { number: SPAWN_CONTRACT - 1 });
+    expect(skewed).toContain(String(SPAWN_CONTRACT));
+    expect(skewed).toContain(String(SPAWN_CONTRACT - 1));
     expect(skewed).toContain('older');
+    expect(skewed).toContain('stop and report');
+    expect(skewed).not.toContain('disposable worktree the way plot-dispatch.sh');
   });
 
   it('names both numbers, the newer-gate direction, and tells a by-design writer to stop and report on a larger spawner number', () => {
