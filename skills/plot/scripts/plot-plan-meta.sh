@@ -439,8 +439,7 @@ function parse_waits(s, outArr,   raw, parts, np, i, seen, n_out) {
   gsub(/`[^`]*`/, "", s)
   while (match(s, /<!--[ \t]*waits:[ \t]*/)) {
     s = substr(s, RSTART + RLENGTH)
-    raw = s
-    sub(/-->.*$/, "", raw)
+    raw = substr(s, 1, index(s "-->", "-->") - 1)
     np = split(trim(raw), parts, /[ \t]*,[ \t]*/)
     for (i = 1; i <= np; i++) {
       if (parts[i] == "") continue
@@ -449,8 +448,7 @@ function parse_waits(s, outArr,   raw, parts, np, i, seen, n_out) {
       seen[parts[i]] = 1
     }
   }
-  outArr[0] = n_out
-  return n_out
+  return outArr[0] = n_out
 }
 # The value of the LAST `<!-- key: value -->` marker on a line, trimmed, the
 # text up to its closing `-->`. `key` is a regex alternation (`deferred|moved`).
