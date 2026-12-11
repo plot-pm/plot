@@ -14,10 +14,12 @@
  *
  * **THE BUMP RULE IS BINDING, NOT ADVISORY.** Any change — in this slice or a
  * future one — that adds, removes or renames an environment variable a gate
- * reads (`PLOT_UNATTENDED`, `PLOT_MAIN_CHECKOUT_WRITER`, `PLOT_BRIEF_ONLY`,
- * `PLOT_BRIEF_BRANCH`, `PLOT_ROLE_BRANCH`, `PLOT_SPAWN_CONTRACT`), or changes which spawn sets or
- * clears one of them, MUST raise {@link SPAWN_CONTRACT} by one in the same
- * change. `test/reconcile/spawn-contract-gate.test.mjs` enforces this: it
+ * reads, or changes which spawn sets or clears one of them, MUST raise
+ * {@link SPAWN_CONTRACT} by one in the same change. The five variables
+ * {@link SPAWN_CONTRACT_SHAPE} holds are `PLOT_BRIEF_BRANCH`,
+ * `PLOT_BRIEF_ONLY`, `PLOT_MAIN_CHECKOUT_WRITER`, `PLOT_ROLE_BRANCH` and
+ * `PLOT_UNATTENDED`. `PLOT_SPAWN_CONTRACT` is not among them: it carries the
+ * number the shape is keyed to, so its setters are not part of the shape. `test/reconcile/spawn-contract-gate.test.mjs` enforces this: it
  * reads the gate-read variable names and their setter files fresh from the
  * tree and compares that against {@link SPAWN_CONTRACT_SHAPE}, which is keyed
  * to the *current* `SPAWN_CONTRACT` number. A mismatch fails the test, naming
