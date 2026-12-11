@@ -1,6 +1,7 @@
 import type { MainRunBlockedReading } from '@plot-pm/domain/rules/main-run-blocked';
 import { mainRunBlockedRow } from '@plot-pm/domain/rules/main-run-blocked';
 import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * The You › Unblock row of the CI run that main's head waits behind.
@@ -26,7 +27,7 @@ export const MainRunBlocked = ({ reading, anchor }: { reading: MainRunBlockedRea
       <span role="gridcell" data-row-cell="by" />
       <span role="gridcell" data-row-cell="age" className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-400" data-testid="main-run-blocked-age">{row.age}</span>
       <span role="gridcell" data-row-cell="do" className="flex min-w-0 flex-col items-end gap-1">
-        <a href={row.open.url} target="_blank" rel="noreferrer" data-you-verb="red" data-testid="main-run-blocked-open">{row.open.label}</a>
+        <a href={boardUrl(row.open.url)} target="_blank" rel="noreferrer" data-you-verb="red" data-testid="main-run-blocked-open">{row.open.label}</a>
       </span>
     </li>
   );
