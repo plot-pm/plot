@@ -901,7 +901,7 @@ describe('the merge arm', () => {
       ).toEqual({ step: 'merge', head: HEAD });
     });
 
-    it('holds merge-in-flight for one code commit, an unread diff and an absent reading', () => {
+    it('holds merge-in-flight for one code commit with no PR readings, an unread diff and an absent reading', () => {
       expect(trailing(['docs/plans/p.md', 'packages/a.ts'])).toEqual({ step: 'hold', reason: 'merge-in-flight' });
       expect(trailing('unknown')).toEqual({ step: 'hold', reason: 'merge-in-flight' });
       expect(trailing(['docs/plans/p.md'], { unsettled: undefined })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
@@ -931,6 +931,61 @@ describe('the merge arm', () => {
 
     it('keeps the newest-merged check', () => {
       expect(trailing(['docs/plans/p.md'], { newestMerged: { mergedAt: '2026-10-30T11:58:00Z' } })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+    });
+  });
+
+  describe('a head past the settled commit by one code commit', () => {
+    const NEWER = 'd'.repeat(40);
+    const SET = ['docs/plans/', 'skills/plot/scripts/board/x.mjs'];
+    const oneCode = { headSha: NEWER, commits: [{ sha: NEWER, files: ['packages/domain/src/a.ts'] }] };
+    const disjoint = { prPaths: ['packages/board/src/b.ts'], mergeTree: [] };
+    const stacking = (over: Partial<SlicePrNextReadings> = {}) =>
+      merging({ defaultBranch: reading({ headSha: NEWER, head: 'pending' }), pathSet: SET, unsettled: oneCode, stack: disjoint, ...over });
+
+    it('merges a disjoint PR onto a green, fresh reading', () => {
+      expect(stacking()).toEqual({ step: 'merge', head: HEAD });
+    });
+
+    it('holds default-branch-red on a red reading', () => {
+      expect(stacking({ defaultBranch: reading({ headSha: NEWER, settled: { sha: TIP, state: 'red' } }) })).toEqual({ step: 'hold', reason: 'default-branch-red' });
+    });
+
+    it('holds default-branch-stale on a stale reading', () => {
+      expect(stacking({ defaultBranch: reading({ headSha: NEWER, askedAt: '2026-10-30T10:00:00Z' }) })).toEqual({ step: 'hold', reason: 'default-branch-stale' });
+    });
+
+    it('holds stack-full for two code commits and paths-overlap for a shared path', () => {
+      const twoCode = { headSha: NEWER, commits: [{ sha: NEWER, files: ['packages/a.ts'] }, { sha: 'e'.repeat(40), files: ['packages/b.ts'] }] };
+      expect(stacking({ unsettled: twoCode })).toEqual({ step: 'hold', reason: 'stack-full' });
+      expect(stacking({ stack: { prPaths: ['packages/domain/src/a.ts'], mergeTree: [] } })).toEqual({ step: 'hold', reason: 'paths-overlap' });
+    });
+
+    it('holds merge-in-flight where the PR readings are absent or unread', () => {
+      expect(stacking({ stack: undefined })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+      expect(stacking({ pathSet: undefined })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+      expect(stacking({ stack: { prPaths: 'unread', mergeTree: [] } })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+      expect(stacking({ stack: { prPaths: ['packages/z.ts'], mergeTree: 'unread' } })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+    });
+
+    it('keeps the newest-merged check before the stack', () => {
+      expect(stacking({ newestMerged: { mergedAt: '2026-10-30T11:58:00Z' } })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
+    });
+
+    it('requires settled.sha equal to the head for a repair-admitted merge', () => {
+      const LAST_GREEN = 'e'.repeat(40);
+      const repairMerge: RepairMergeReading = {
+        record: {
+          v: 1, branch: 'main', state: 'repairing', lastGreenSha: LAST_GREEN, firstRedSha: 'f'.repeat(40),
+          redSince: '2026-10-10T00:00:00Z', candidates: [], rerun: 'asked', preRevertRerun: 'none',
+          repairPr: 7, at: '2026-10-10T00:00:00Z',
+        },
+        episode: 'open',
+        redRuns: 'red',
+      };
+      const row = { ...passed, head: `bug/main-repair-${LAST_GREEN.slice(0, 12)}` };
+      const red = (headSha: string) => reading({ headSha, head: 'red', settled: { sha: TIP, state: 'red' } });
+      expect(stacking({ row, repairMerge, defaultBranch: red(TIP) })).toEqual({ step: 'merge', head: HEAD });
+      expect(stacking({ row, repairMerge, defaultBranch: red(NEWER) })).toEqual({ step: 'hold', reason: 'merge-in-flight' });
     });
   });
 

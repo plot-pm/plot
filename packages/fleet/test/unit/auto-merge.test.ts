@@ -117,6 +117,44 @@ const tick = (
 ) => mergeTick(rows, readings(over), p, refused, '/nowhere', () => false, undefined, undefined, undefined, holds);
 
 describe('mergeTick', () => {
+  describe('a head past the settled commit by one code commit', () => {
+    const NEWER = 'd'.repeat(40);
+    const SET = ['docs/plans/', 'skills/plot/scripts/board/board-server.mjs'];
+    const behind = reading({ headSha: NEWER, head: 'pending' });
+    const stacked = (prPaths: Record<string, readonly string[]>) => {
+      const { ports, calls } = portsFor('answered');
+      const gitAsked: string[] = [];
+      Object.assign(ports, {
+        defaultBranch: { read: async () => ({ ok: true, value: behind }) },
+        plotPaths: SET,
+        refs: {
+          remoteSha: async () => ({ ok: true, value: { sha: NEWER } }),
+          defaultBranch: async () => ({ ok: true, value: 'main' }),
+          firstParentCommits: async () => ({ ok: true, value: [{ sha: NEWER, tree: '', parents: [], subject: '' }] }),
+          commitFiles: async () => ({ ok: true, value: ['packages/domain/src/a.ts'] }),
+          headChanges: async (sha: string) => {
+            gitAsked.push(sha);
+            return { ok: true, value: (prPaths[sha] ?? []).map((p) => ({ path: p, status: 'modified', hunks: [] })) };
+          },
+          conflictPaths: async () => ({ ok: true, value: [] }),
+        },
+      });
+      const unsettled = { headSha: NEWER, commits: [{ sha: NEWER, files: ['packages/domain/src/a.ts'] }] };
+      return { ports, calls, gitAsked, over: { defaultBranch: behind, pathSet: SET, unsettled } };
+    };
+
+    it('merges a disjoint PR, holds an overlapping one as paths-overlap, and reads no paths for a PR held earlier', async () => {
+      const { ports, calls, gitAsked, over } = stacked({ [head(3)]: ['packages/domain/src/a.ts'], [head(5)]: ['packages/board/src/b.ts'] });
+      const unreviewed = row(7, { plotReview: 'failure', plotReviewJudged: 'failure' });
+      const out = await tick([row(3), row(5), unreviewed], over, ports);
+      expect(out.steps.find((s) => s.pr === 3)?.step).toEqual({ step: 'hold', reason: 'paths-overlap' });
+      expect(calls).toEqual([['pr-merge', '5', '--match-head', head(5)]]);
+      // The tick reads PR 3 and PR 5 once each; mergeAt reads PR 5 again before it merges.
+      expect([...gitAsked].sort()).toEqual([head(3), head(5), head(5)].sort());
+      expect(gitAsked).not.toContain(head(7));
+    });
+  });
+
   it('merges exactly one of two mergeable PRs, the lower number', async () => {
     const { ports, calls } = portsFor('answered');
     const out = await tick([row(5), row(3)], {}, ports);

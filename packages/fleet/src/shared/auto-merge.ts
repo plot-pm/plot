@@ -47,7 +47,8 @@ import { readUnsettled } from '@plot-pm/domain/workflows/unsettled-line';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import type { RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
-import { readRepair, mergeAt } from '@plot-pm/domain/workflows/merge';
+import { readRepair, readStack, mergeAt } from '@plot-pm/domain/workflows/merge';
+import { stackLineVerdict } from '@plot-pm/domain/rules/stack-verdict';
 import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
 import { readAutoReview, REVIEW_BOUND_MS } from './auto-review.js';
 import { readConfig } from './config-reader.js';
@@ -274,7 +275,7 @@ const baseRepairReadings = async (
  */
 export const mergeTick = async (
   rows: readonly PrIndexRow[],
-  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge' | 'prHold' | 'editHold'> & {
+  readings: Omit<SlicePrNextReadings, 'row' | 'reviewRun' | 'reviewStarts' | 'baseReading' | 'baseRepairMerge' | 'prHold' | 'editHold' | 'stack'> & {
     /** The reading kept for each non-default base among the rows, keyed by base name. */
     baseReadings?: ReadonlyMap<string, DefaultBranchReading | null>;
     /** Reads each row's head branch's edit hold; absent reads no edit hold. */
@@ -302,9 +303,9 @@ export const mergeTick = async (
   }));
   // An edit hold, read once per pass for every row's head branch; a failed read holds.
   const rowEditHolds = editHolds === undefined ? [] : await Promise.all(rows.map((row) => editHolds(row.head)));
-  const rowSteps = rows.map((row, i) => {
+  const stepOf = (row: PrIndexRow, i: number, stack?: SlicePrNextReadings['stack']): SlicePrStep => {
     const run = live?.find((e) => e.pr === row.number) ?? null;
-    const step = slicePrNext({
+    return slicePrNext({
       ...shared,
       baseReading: baseReadings?.get(row.base ?? '') ?? null,
       ...(baseRepairMerges.has(row.base ?? '') ? { baseRepairMerge: baseRepairMerges.get(row.base ?? '') } : {}),
@@ -312,11 +313,22 @@ export const mergeTick = async (
       row,
       prHold: prHolds[i] ?? 'unaskable',
       ...(editHolds === undefined ? {} : { editHold: rowEditHolds[i] ?? 'unaskable' }),
+      ...(stack === undefined ? {} : { stack }),
       reviewRun: run === null ? null : { head: run.head, pid: run.pid, startedAt: run.startedAt, live: true },
       reviewStarts: null,
     });
-    return { row, pr: row.number, step };
-  });
+  };
+  // A PR held only for its own paths reads them and the merge-tree: 2 local git calls, no host call.
+  const tip = readings.defaultBranch?.headSha;
+  const lineNeedsPr = readings.unsettled !== undefined && tip !== undefined
+    && stackLineVerdict(readings.unsettled, readings.pathSet ?? []).verdict === 'needs-pr';
+  const rowSteps = await Promise.all(rows.map(async (row, i) => {
+    const first = stepOf(row, i);
+    if (!lineNeedsPr || tip === undefined || row.headSha === undefined || first.step !== 'hold' || first.reason !== 'merge-in-flight') {
+      return { row, pr: row.number, step: first };
+    }
+    return { row, pr: row.number, step: stepOf(row, i, await readStack(ports.refs, tip, row.headSha)) };
+  }));
   const steps = rowSteps.map(({ pr, step }) => ({ pr, step }));
   if (opts !== undefined) {
     await Promise.all(

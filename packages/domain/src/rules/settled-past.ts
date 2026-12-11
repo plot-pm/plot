@@ -34,6 +34,9 @@ export type UnsettledReading =
  * more than {@link ANCESTOR_WALK_DEPTH} commits; an empty set; a commit with one
  * path outside the set, a path with `..` segments or an unread diff.
  *
+ * The merge holds no longer call it: `stackVerdict` answers `settled` on
+ * the lines this answers true for, and also admits one counted code commit.
+ *
  * @param settled - the settled commit of the reading.
  * @param unsettled - the line past it.
  * @param pathSet - the entries from `syncPathSet` and the generated bundles.
