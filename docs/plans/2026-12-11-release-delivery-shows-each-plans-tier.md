@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** the-review-findings-close
 - **Issue:**
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4144 merged
 - **Started:** 2026-12-11, Jan Wloka, `feature/release-delivery-shows-each-plans-tier`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 
