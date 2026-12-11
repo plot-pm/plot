@@ -65,6 +65,32 @@ describe('stateSyncTick', () => {
     await stateSyncTick(scripts, (l) => warned.push(l))();
     expect(warned[0]).toContain('forward failed (exit 1): the origin could not be asked');
   });
+  it('logs the sync PR it opened, once', async () => {
+    const scripts = scriptsOf([ok('idle'), ok('opened', { url: 'u' })]);
+    const warned: string[] = [];
+    await stateSyncTick(scripts, (l) => warned.push(l))();
+    expect(warned).toEqual(['plot-fleetd: state-sync pr opened u\n']);
+  });
+  it('logs the sync PR it refreshed', async () => {
+    const scripts = scriptsOf([ok('idle'), ok('refreshed', { pr: 7 })]);
+    const warned: string[] = [];
+    await stateSyncTick(scripts, (l) => warned.push(l))();
+    expect(warned).toEqual(['plot-fleetd: state-sync pr refreshed #7\n']);
+  });
+  it('logs nothing for an unchanged sync PR', async () => {
+    const scripts = scriptsOf([ok('idle'), ok('none', { reason: 'unchanged' })]);
+    const warned: string[] = [];
+    await stateSyncTick(scripts, (l) => warned.push(l))();
+    expect(warned).toEqual([]);
+  });
+  it('logs each of two refreshes of one sync PR', async () => {
+    const scripts = scriptsOf([ok('idle'), ok('refreshed', { pr: 7 }), ok('idle'), ok('refreshed', { pr: 7 })]);
+    const warned: string[] = [];
+    const tick = stateSyncTick(scripts, (l) => warned.push(l));
+    await tick();
+    await tick();
+    expect(warned).toEqual(['plot-fleetd: state-sync pr refreshed #7\n', 'plot-fleetd: state-sync pr refreshed #7\n']);
+  });
 });
 
 describe('fleetDivisors', () => {
