@@ -22,7 +22,7 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 - [x] [the-default-label-refusal-names-its-own-stop] The default-label refusal names its own stop (#2644) <!-- pr: #4105, branch: bug/the-default-label-refusal-names-its-own-stop -->
 - [ ] [unread-branch-token-strips-trailing-markup] The unread-branch detector reads a branch token cleanly (#2859) <!-- pr: #4109, branch: bug/unread-branch-token-strips-trailing-markup -->
 - [x] [a-refused-desk-reset-is-retried-and-named] A refused desk reset is retried and named (#4127) <!-- pr: #4130, branch: bug/a-refused-desk-reset-is-retried-and-named -->
-- [ ] [fleetd-names-the-run-that-blocks-main] fleetd names the run that blocks main (#4129) <!-- pr: #4131, branch: bug/fleetd-names-the-run-that-blocks-main -->
+- [x] [fleetd-names-the-run-that-blocks-main] fleetd names the run that blocks main (#4129) <!-- pr: #4131, branch: bug/fleetd-names-the-run-that-blocks-main -->
 
 ### Could Have
 - [x] [drop-matches-a-desk-by-either-path-form] Drop matches a desk by either path form (#2613) <!-- pr: #4106, branch: bug/drop-matches-a-desk-by-either-path-form -->
