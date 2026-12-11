@@ -16,6 +16,7 @@
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-review-nits-of-october-are-fixed-board`
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-review-nits-of-october-are-fixed-contracts`
 - **Started:** 2026-12-11, Jan Wloka, `docs/the-review-nits-of-october-are-fixed-prose`
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-review-nits-of-october-are-fixed-domain`
 
 ## Changelog
 
