@@ -1678,6 +1678,12 @@ export const BoardSchema = z.object({
    * server; absent is drawn the same as a cold read.
    */
   issueAbsence: z.string().nullable().optional(),
+  /**
+   * The failure text where `issueAnswer` is `failed`, read from the same cache
+   * entry as `issueAnswer` above; `null` where none is known. `.optional()` for
+   * an older server; absent reads as no failure text.
+   */
+  issueError: z.string().nullable().optional(),
   /** The Discovery tab's story lanes (Draft/Active/Done/Archived). `.default([])` for an older server. */
   storyLanes: z.array(StoryLaneGroupSchema).default([]),
   /**

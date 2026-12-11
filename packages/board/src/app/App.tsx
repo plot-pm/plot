@@ -1455,6 +1455,7 @@ export function App() {
               plansUnreadable={board.plansUnreadable ?? false}
               closedAbsence={showArchived ? closedAbsence : null}
               issueAbsence={board.issueAbsence ?? null}
+              issueError={board.issueError ?? null}
               topics={board.topics ?? []}
               showArchived={showArchived}
               onShowArchived={onShowArchived}

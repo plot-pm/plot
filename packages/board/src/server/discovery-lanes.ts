@@ -81,10 +81,10 @@ const withTicketFacts = (
  * reports `plansUnreadable: true` and serves {@link lastGoodTicketLanes} instead
  * of recomputing with a degraded reading.
  *
- * **`issueAnswer`/`issueAbsence` are read from `ensureCache(opts)` directly**,
+ * **`issueAnswer`, `issueAbsence` and `issueError` are read from `ensureCache(opts)` directly**,
  * never from `ticketLaneData`'s return — that return is `null` whenever
  * `entry.issueSets === null`, which loses the `nobody`-source absence
- * sentence along with the tickets. The two facts live on the cache entry
+ * sentence and the failure text along with the tickets. The three facts live on the cache entry
  * itself, so they survive a `null` ticket read.
  *
  * @param opts - the board's repo root and scripts directory.
@@ -92,7 +92,7 @@ const withTicketFacts = (
  * @param archived - whether the Discovery tab's `?archived=1` toggle is on.
  * @param data - the request's one `ticketLaneData` answer, or null where it has none.
  * @param facts - what the ticket cards' facts read beside the lanes.
- * @returns tickets grouped by lane, stories grouped by lane, and the tracker answer.
+ * @returns tickets grouped by lane, stories grouped by lane, the tracker answer, its absence sentence and its failure text.
  */
 export const discoveryLanes = async (
   opts: BuildBoardOptions,
@@ -131,7 +131,7 @@ export const discoveryLanes = async (
       Date.now(),
     );
   if (lanes !== null && !plansUnreadable) lastGoodTicketLanes.set(keptKey, lanes);
-  const { issueAnswer, issueAbsence } = ensureCache(opts);
+  const { issueAnswer, issueAbsence, issueError } = ensureCache(opts);
   const liveStories = board.stories.map((s) => ({
     story: s,
     standing: deriveStoryStatus(s.declaredStatus, s.plans),
@@ -152,5 +152,5 @@ export const discoveryLanes = async (
   // Facts are attached after the kept lanes are stored, so a kept lane is re-derived
   // against the current plans reading and stories rather than served stale.
   const tickets = lanes !== null && data !== null ? withTicketFacts(lanes, data.plans, facts, data.directory) : lanes;
-  return { tickets, plansUnreadable, storyLanes: storyLaneGroups, issueAnswer, issueAbsence };
+  return { tickets, plansUnreadable, storyLanes: storyLaneGroups, issueAnswer, issueAbsence, issueError };
 };
