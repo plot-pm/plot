@@ -36,17 +36,25 @@ const spiked = buildCard({
 
 const row = (over: Partial<AgentRow>): AgentRow => buildRow({
   repo: 'garden', branch: 'feature/x', plan: SPIKED.slug, planFile: SPIKED.path,
-  wave: 'Setup', state: 'open', phase: 'Discovery', planState: 'draft', group: 'waiting-on-you', ageMinutes: null,
-  waitingOn: 'time', note: DRAFT_PLAN_NOTE, pr: null, branchUrl: '', waitingDays: 3,
-  localDirty: false, localLocked: false, stuck: null, verdict: 'blocked', ...over,
+  wave: 'Setup', kind: 'wave', state: 'deferred', phase: 'Discovery', planState: 'draft', group: 'waiting-on-you',
+  ageMinutes: 400, waitingOn: 'you', note: DRAFT_PLAN_NOTE, pr: null, branchUrl: '', waitingDays: 2,
+  localDirty: false, localLocked: false, stuck: null, verdict: 'eligible', ...over,
 });
 
+const SLICES: Record<string, string[]> = {
+  Setup: ['feature/setup-one', 'feature/setup-two'],
+  Rest: ['feature/rest-one', 'feature/rest-two'],
+};
+
 const fleetRows: AgentRow[] = [
-  row({ branch: 'feature/setup-one', wave: 'Setup' }),
-  row({ branch: 'feature/setup-two', wave: 'Setup' }),
-  row({ branch: 'feature/rest-one', wave: 'Rest' }),
-  row({ branch: 'feature/rest-two', wave: 'Rest' }),
+  ...Object.entries(SLICES).flatMap(([wave, branches]) => branches.map((branch) => row({ branch, wave }))),
+  row({ branch: `idea/${SPIKED.slug}`, wave: '', kind: 'plan' }),
 ];
+
+const fleetSlices = Object.entries(SLICES).map(([name, branches]) => ({
+  plan: SPIKED.slug, name, branches, verdict: 'eligible' as const, section: 'waiting-on-you' as const,
+  complete: false, planSliceCount: 2,
+}));
 
 describe('a proven tracer card and an annotated spike slice', () => {
   let cat: Catalogue;
@@ -71,7 +79,7 @@ describe('a proven tracer card and an annotated spike slice', () => {
         ],
         deliver: { available: true, reason: '' },
       }),
-      fleet: buildFleet({ rows: fleetRows }),
+      fleet: buildFleet({ rows: fleetRows, slices: fleetSlices }),
     },
     tab,
     viewport: { width: 1600, height: 1200 },
@@ -94,6 +102,9 @@ describe('a proven tracer card and an annotated spike slice', () => {
   it('shows the spike badge on a slice named Setup that holds an annotated branch', async () => {
     const page = await open('agents');
     try {
+      const plan = page.locator(`li[data-plan-row="${SPIKED.slug}"]`);
+      await plan.waitFor({ timeout: 10_000 });
+      await plan.locator('[aria-expanded]').first().click();
       const setup = page.locator('[data-slice-row="Setup"]');
       await setup.waitFor({ timeout: 10_000 });
       expect(await setup.getAttribute('data-slice-spike')).toBe('');
