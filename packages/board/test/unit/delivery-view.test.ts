@@ -154,7 +154,7 @@ describe('delivery view nesting', () => {
     it('groups plans by Release: value and counts a plan named by two sprints once', () => {
       const slices = [mergedSlice('p1', 'a'), mergedSlice('p2', 'a')];
       const rows = slices.map((s) => merged(s.plan, s.name));
-      const sprint = (release: string, members: string[]) => ({ release, ownerHandle: 'jwloka', members: members.map((slug) => ({ slug })) });
+      const sprint = (release: string, members: string[]) => ({ release, ownerHandle: 'jwloka', members: members.map((slug) => ({ slug, tier: 'must' })) });
       const v = planView(rows, slices, [sprint('2.0', ['p1']), sprint('2.0', ['p1', 'p2']), sprint('2.1', ['p2'])] as never[]);
       expect(v.releaseBlocks.map((b) => [b.release, b.plans.map((p) => p.plan)])).toEqual([['2.0', ['p1', 'p2']], ['2.1', ['p2']]]);
       expect(v.releaseBlocks[0]!.plans[0]!.owner).toBe('jwloka');
@@ -163,7 +163,7 @@ describe('delivery view nesting', () => {
     it('puts a sprint with no Owner on the no owner card of its release', () => {
       const slices = [mergedSlice('p1', 'a')];
       const rows = slices.map((s) => merged(s.plan, s.name));
-      const sprints = [{ slug: 's1', title: 'One', release: '2.0', members: [{ slug: 'p1' }] }];
+      const sprints = [{ slug: 's1', title: 'One', release: '2.0', members: [{ slug: 'p1', tier: 'must' }] }];
       const v = planView(rows, slices, sprints as never[]);
       expect(v.releaseBlocks[0]!.cards.map((c) => [c.label, c.sprints.map((x) => x.slug)])).toEqual([['no owner', ['s1']]]);
     });
@@ -400,7 +400,7 @@ describe('the domain fields the view passes on', () => {
 
   it('sets counts on a sprint block under the my-sprint scope, equal to its header figures', () => {
     const slices = [sliceOf('p', 'A', { merge: 'merged', complete: true })];
-    const sprint = { slug: 's', title: 'Title s', release: '', ownerHandle: 'me', members: [{ slug: 'p' }] };
+    const sprint = { slug: 's', title: 'Title s', release: '', ownerHandle: 'me', members: [{ slug: 'p', tier: 'must' }] };
     const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me') };
     const scope = deliveryScope(['s'], reader, [sprint]);
     const v = place([row({ branch: 'feature/p-a', plan: 'p', wave: 'A', phase: 'Testing', planState: 'delivered', state: 'merged', group: 'done' })], slices, [sprint] as never[], scope as never);
@@ -408,6 +408,41 @@ describe('the domain fields the view passes on', () => {
     expect(b.sprint).toBe('s');
     expect(figures(b)).toEqual(['1 plan', '1 of 1 slices delivered', '0 blocked', '0 at a gate', '0 being built', '0 not started']);
     expect(b.header).toContain(figures(b).join(' · '));
+  });
+
+  it('gives each plan row of a two-sprint release its tier label with the sprint slug, and null where neither sprint gives a tier', () => {
+    const slices = ['p1', 'p2', 'p3'].map((p) => sliceOf(p, 'A'));
+    const sprints = [
+      { slug: 'first-sprint', title: 'First Title', release: '2.0', ownerHandle: 'me', members: [{ slug: 'p1', tier: 'must' }, { slug: 'p3', tier: 'deferred' }] },
+      { slug: 'second-sprint', title: 'Second Title', release: '2.0', ownerHandle: 'me', members: [{ slug: 'p2', tier: 'should' }] },
+    ];
+    const rows = slices.map((s) => row({ branch: `feature/${s.plan}-a`, plan: s.plan, wave: 'A' }));
+    const b = place(rows, slices, sprints as never[]).releaseBlocks[0]!;
+    expect(b.plans.map((p) => [p.plan, p.tier])).toEqual([
+      ['p1', { text: 'first-sprint · Must', emphasis: 'secondary' }],
+      ['p3', null],
+      ['p2', { text: 'second-sprint · Should', emphasis: 'secondary' }],
+    ]);
+  });
+
+  it('gives the bare tier to a plan row of a release one sprint names', () => {
+    const slices = [sliceOf('p', 'A')];
+    const sprints = [{ slug: 'only', title: 'Only', release: '2.0', ownerHandle: 'me', members: [{ slug: 'p', tier: 'could' }] }];
+    const v = place([row({ branch: 'feature/p-a', plan: 'p', wave: 'A' })], slices, sprints as never[]);
+    expect(v.releaseBlocks[0]!.plans[0]!.tier).toEqual({ text: 'Could', emphasis: 'secondary' });
+  });
+
+  it('gives the bare tier to a plan row of a my-sprint block, though the scope holds two sprints', () => {
+    const slices = [sliceOf('p', 'A'), sliceOf('q', 'A')];
+    const sprints = [
+      { slug: 's', title: 'Title s', release: '2.0', ownerHandle: 'me', members: [{ slug: 'p', tier: 'must' }] },
+      { slug: 't', title: 'Title t', release: '2.0', ownerHandle: 'me', members: [{ slug: 'q', tier: 'should' }] },
+    ];
+    const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me') };
+    const scope = deliveryScope(['s', 't'], reader, sprints as never[]);
+    const rows = slices.map((s) => row({ branch: `feature/${s.plan}-a`, plan: s.plan, wave: 'A' }));
+    const v = place(rows, slices, sprints as never[], scope as never);
+    expect(v.releaseBlocks.map((b) => [b.sprint, b.plans.map((p) => p.tier?.text ?? null)])).toEqual([['s', ['Must']], ['t', ['Should']]]);
   });
 
   it('gives a plan row the phase and accent of its rows, and none where no row names one', () => {

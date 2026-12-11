@@ -2002,7 +2002,7 @@ export function AgentList({
                             const anchored = !anchoredPlans.has(plan.plan);
                             anchoredPlans.add(plan.plan);
                             return (
-                              <li key={plan.plan} data-plan-row={plan.plan} {...(anchored ? { id: releasePlanAnchor(plan.plan) } : {})} className={`delivery-row px-3 ${i > 0 ? 'delivery-row-ruled' : ''}`}>
+                              <li key={plan.plan} data-plan-row={plan.plan} data-tier-row={plan.tier === null ? undefined : ''} {...(anchored ? { id: releasePlanAnchor(plan.plan) } : {})} className={`delivery-row px-3 ${i > 0 ? 'delivery-row-ruled' : ''}`}>
                                 <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 sm:grid ${PLAN_TRACKS}`}>
                                   <PlanName plan={plan} open={open} onToggle={() => toggleReleasePlan(plan.plan)} onOpenPlan={onOpenPlan} />
                                   {/* Below `sm` one line, phase to menu, whose text parts truncate; from `sm` its four cells are the grid's. */}

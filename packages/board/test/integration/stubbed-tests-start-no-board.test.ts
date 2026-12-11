@@ -1021,7 +1021,8 @@ const EXPECTED_FILES = 111;
 // 790 → 792 on 2026-12-10: the two `it(` in the new `board-load-follow-up.browser.test.ts` (108 → 109 files): the Archived toggle during a held board request makes one follow-up carrying `archived=1` with one board request in flight, and a hidden tab that shows again makes one board request. Added, not moved.
 // 792 → 798 on 2026-12-10: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (109 → 110 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
 // 798 → 799 on 2026-12-11: the one `it(` in the new `main-run-blocked.browser.test.ts` (110 → 111 files): at 375 px the run main waits behind sits under You › Unblock with its age `1h`, its Open run link to the run's address, no page scroll and no content past its card. Added, not moved.
-const EXPECTED_TESTS = 799;
+// 799 → 801 on 2026-12-11: the two `it(` added to `release-delivery-visual.browser.test.ts`: with the release split over two sprints a plan row shows `<sprint slug> · <Tier>` beside its plan name at 1280 px, and at 375 px no plan row's content passes its right edge, the plan name stays visible and the tier label hides. Added, not moved.
+const EXPECTED_TESTS = 801;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

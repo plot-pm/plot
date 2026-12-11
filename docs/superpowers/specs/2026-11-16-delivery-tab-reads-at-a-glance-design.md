@@ -76,6 +76,7 @@ The overview of delivery progress, and the **one place a plan's full slice list 
 - **Header:** "<delivered> of <total> slices delivered · <n> at gates · <n> blocked · <n> plans in Testing · <n> in Development".
 - **Progress per person** (release scope only): one small card per team member with their sprint and its slice progress bar. *Writer's call*, from "any progress information is also helpful".
 - **One row per plan:** Plan · Phase · Slices · Owner.
+  - **Plan** shows a secondary tier label beside the plan name (`releaseRowTier`): the bare tier (`Must`) where one Active sprint names the block's release, `<sprint slug> · <Tier>` where several do, and no label where no sprint of the release gives the plan a tier. A `my-sprint` block holds one sprint and shows the bare tier. The label shows with the sprint filter on or off, and a row narrower than 36rem hides it.
   - **Slices** shows a **slice strip**: one block per slice, coloured by state (delivered, at a gate, building, not started), and "1 / 5 delivered".
   - The row is collapsed (▸) by default. Opened (▾), it lists every slice in order under three headings:
     - **Done:** ✓ merged, the slice, its PR, and when it merged ("merged 2 days ago").
