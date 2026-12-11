@@ -30,7 +30,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [discovery-ticket-lanes-agree-with-their-readings] Discovery ticket lanes agree with their readings (#1829) <!-- pr: #4162, branch: bug/discovery-ticket-lanes-agree-with-their-readings -->
 - [x] [the-tracker-read-cannot-lose-the-list] The tracker read cannot lose the list (#1829) <!-- pr: #4167, branch: bug/the-tracker-read-cannot-lose-the-list -->
 - [ ] [the-topic-set-is-a-domain-rule] The topic set is a domain rule (#1829) <!-- pr: #4169, branch: feature/the-topic-set-is-a-domain-rule -->
-- [ ] [story-text-reads-as-written] Story text reads as written (#1829) <!-- pr: #4168, branch: bug/story-text-reads-as-written -->
+- [x] [story-text-reads-as-written] Story text reads as written (#1829) <!-- pr: #4168, branch: bug/story-text-reads-as-written -->
 - [ ] [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] The phase parser and the double-claim sweep have corpus pairs (#1854) <!-- pr: #4163, branch: bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs -->
 
 ### Could Have
