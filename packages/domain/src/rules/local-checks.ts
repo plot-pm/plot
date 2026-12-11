@@ -387,6 +387,7 @@ export const ESTATE_CORPUS_READERS: readonly string[] = [
   'plan-shape-blind',
   'plan-store',
   'plan-walk-estate',
+  'plan-phase',
   'sprint-item',
   'sprint-score',
   'slice-chain',
