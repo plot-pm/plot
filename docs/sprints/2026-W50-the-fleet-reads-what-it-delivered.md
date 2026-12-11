@@ -30,6 +30,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [discovery-ticket-lanes-agree-with-their-readings] Discovery ticket lanes agree with their readings (#1829) <!-- pr: #4162, branch: bug/discovery-ticket-lanes-agree-with-their-readings -->
 - [ ] [the-tracker-read-cannot-lose-the-list] The tracker read cannot lose the list (#1829) <!-- pr: #4167, branch: bug/the-tracker-read-cannot-lose-the-list -->
 - [ ] [the-topic-set-is-a-domain-rule] The topic set is a domain rule (#1829) <!-- pr: #4169, branch: feature/the-topic-set-is-a-domain-rule -->
+- [ ] [story-text-reads-as-written] Story text reads as written (#1829) <!-- pr: #4168, branch: bug/story-text-reads-as-written -->
 
 ### Could Have
 - [ ] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
@@ -49,4 +50,5 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - 2026-12-11: Added [discovery-ticket-lanes-agree-with-their-readings] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 - 2026-12-11: Added [the-tracker-read-cannot-lose-the-list] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 - 2026-12-11: Added [the-topic-set-is-a-domain-rule] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [story-text-reads-as-written] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 
