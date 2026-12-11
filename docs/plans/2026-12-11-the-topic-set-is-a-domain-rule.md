@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** feature
-- **Sprint:**
+- **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1829
 - **Assignee:** jwloka
 - **Review:** pr
