@@ -3076,6 +3076,11 @@ test('plan-meta: an arrowless repository prefix also reads in the plan\'s own re
   assert.deepEqual(unreadOf('- `bug/x` — diagnostic: the slice\n- bug/x lands first'), []);
 });
 
+test('plan-meta: a dot in a claim repository matches only a dot', () => {
+  assert.deepEqual(unreadOf('- `bug/x` — the slice → owner/my.repo#1\n- bug/x is cited in my.repo'), []);
+  assert.deepEqual(branchesOf('- `bug/x` — the slice → owner/my.repo#1\n- bug/x is cited in myXrepo'), ['bug/x']);
+});
+
 test('plan-meta: a repository name with regex metacharacters never stops the parse', () => {
   assert.deepEqual(branchesOf('- `bug/x` — (siehe: unten) → owner/a(b#1\n- bug/x is cited in a(b\n- bug/y is cited'), ['bug/y']);
 });
