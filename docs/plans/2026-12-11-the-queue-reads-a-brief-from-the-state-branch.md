@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4157 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-queue-reads-a-brief-from-the-state-branch`
 
 ## Changelog
 
