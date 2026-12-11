@@ -3,6 +3,7 @@ import { RoleChip } from './RoleChip.js';
 import { LinkTupleView, type SegmentControl } from './TupleRow.js';
 import { artifactTuple, elidedSegment } from '../lib/tuple-row.js';
 import { cellArtifact, linkLabel, resolveLink, type LinkContext, type ResolvedLink } from '../lib/agent-rows/delivery-link-targets.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** What the tab does when a link is clicked. */
 export interface LinkHandlers {
@@ -43,7 +44,7 @@ const Linked = ({ resolved, handlers, children }: { resolved: ResolvedLink; hand
     case 'none':
       return <span>{children}</span>;
     case 'href':
-      return <a data-row-link href={resolved.href} target="_blank" rel="noopener noreferrer" className={TARGET_CLASS}>{children}</a>;
+      return <a data-row-link href={boardUrl(resolved.href)} target="_blank" rel="noopener noreferrer" className={TARGET_CLASS}>{children}</a>;
     case 'anchor': {
       const hidden = handlers.hiddenReason?.(resolved.id) ?? null;
       if (hidden !== null) {

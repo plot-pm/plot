@@ -7,6 +7,7 @@ import { cn } from '../lib/utils.js';
 import type {
   CardSections, Dot, Hue, IconKind, KindIcon, Part, Piece, PresentedAction, PresentedAssignees, PrView, Tone,
 } from '../lib/card-presentation.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** Where a piece naming another item links, or `null` to leave it as text. */
 export interface RefLink {
@@ -126,7 +127,7 @@ const LinkView = ({ link, children, className, attrs, title }: {
   link: RefLink; children: ReactNode; className?: string; attrs?: Record<string, string>; title?: string;
 }) => (
   <a
-    href={link.href}
+    href={boardUrl(link.href)}
     title={title ?? link.title}
     {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
     onClick={(e) => {
@@ -514,7 +515,7 @@ export const Card = ({
             </>
           )}
           <a
-            href={titleHref}
+            href={boardUrl(titleHref)}
             data-plan-ref
             data-card-title
             title={header.label}

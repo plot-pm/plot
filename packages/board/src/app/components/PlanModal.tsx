@@ -48,7 +48,7 @@ export function PlanModal({ card, story, onClose, onShowInBoard, onOpenStory }: 
     <DocModal
       label="Plan"
       ariaLabel={`Plan: ${prefix}${card.title}`}
-      href={planRoute(card.path)}
+      route={planRoute(card.path)}
       frameTitle={`Plan: ${label}`}
       onShowInBoard={onShowInBoard && (() => onShowInBoard(card))}
       onClose={onClose}

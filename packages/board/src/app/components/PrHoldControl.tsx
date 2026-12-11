@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { prHoldAction, prHoldRowLine, type PrHoldRowFacts, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** The props of {@link PrHoldControl}. */
 export interface PrHoldControlProps {
@@ -45,8 +46,8 @@ export const PrHoldControl = ({ pr, facts, hold, fetcher = fetch }: PrHoldContro
 
   const onClick = () => {
     if (!action.enabled) return;
-    if (action.control === 'lift') void send('/api/pr-hold-lift', { pr });
-    else if (state.kind === 'armed') void send('/api/pr-hold', { pr, reason: state.reason });
+    if (action.control === 'lift') void send(boardUrl('/api/pr-hold-lift'), { pr });
+    else if (state.kind === 'armed') void send(boardUrl('/api/pr-hold'), { pr, reason: state.reason });
     else setState({ kind: 'armed', reason: '' });
   };
 

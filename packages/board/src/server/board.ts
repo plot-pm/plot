@@ -4084,7 +4084,29 @@ export interface RenderPlanOptions {
    * direct-URL view (no param) keeps the titlebar for navigation.
    */
   embed?: boolean;
+  /**
+   * The board's root relative to where the page is shown, as
+   * {@link documentRootOf} gives it; the back link and the rewritten document
+   * links start with it. Defaults to `./` for an embedded copy and `../` otherwise.
+   */
+  root?: string;
 }
+
+/**
+ * The board's root, relative to where a document page is shown.
+ *
+ * A proxy can serve the board under a path it strips, so the server cannot name
+ * the root absolutely. The full page resolves its links against its own
+ * address, one or more segments below the root; the embedded copy is shown in
+ * the board page's `srcdoc` and resolves against the board page.
+ *
+ * @param pathname - the request's path below the board's root: `/plan/<file>`,
+ *   `/story/<slug>`, `/design/<story>%2F<doc>` or `/design/<story>/<doc>`.
+ * @param embed - whether the request asked for the embedded copy (`?embed=1`).
+ * @returns `./` for the embedded copy; otherwise one `../` per segment below the route prefix.
+ */
+export const documentRootOf = (pathname: string, embed: boolean): string =>
+  embed ? './' : '../'.repeat(Math.max(1, pathname.split('/').length - 2));
 
 /**
  * Markdown → the standalone, theme-aware page both viewer routes serve.
@@ -4094,18 +4116,18 @@ export interface RenderPlanOptions {
  * the shell is a second place for the front-matter strip or the titlebar to
  * drift. `fallbackTitle` is used only when the document has no `# ` heading.
  */
-function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean): string {
+function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean, root: string): string {
   let body = marked.parse(stripFrontMatter(md), { async: false }) as string;
-  // Post-process HTML to rewrite relative plan/story links to absolute routes
+  // Rewrite relative plan/story links to their board routes, under `root`.
   body = body.replace(/href="([^"]+)"/g, (match, href) => {
     const rewritten = planRouteOfDocLink(href);
-    return rewritten !== href ? `href="${rewritten}"` : match;
+    return rewritten !== href ? `href="${root}${rewritten.slice(1)}"` : match;
   });
   const heading = md.match(/^#\s+(.+)$/m);
   const title = heading ? heading[1].trim() : fallbackTitle;
   const titlebar = embed
     ? ''
-    : '<header class="plan-titlebar"><a class="plan-back" href="/">← Board</a></header>';
+    : `<header class="plan-titlebar"><a class="plan-back" href="${root}">← Board</a></header>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -4127,11 +4149,11 @@ function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean): 
 export async function renderPlanPage(
   opts: BuildBoardOptions,
   filename: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   const md = await readPlanMarkdown(opts, filename);
   if (md === null) return null;
-  return renderMarkdownPage(md, filename, embed);
+  return renderMarkdownPage(md, filename, embed, root);
 }
 
 /**
@@ -4146,7 +4168,7 @@ export async function renderPlanPage(
 export async function renderStoryPage(
   opts: BuildBoardOptions,
   slug: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   const file = await resolveStoryFile(opts, slug);
   if (!file) return null;
@@ -4158,7 +4180,7 @@ export async function renderStoryPage(
     // rather than a 500 — the answer a reader can act on.
     return null;
   }
-  return renderMarkdownPage(md, slug, embed);
+  return renderMarkdownPage(md, slug, embed, root);
 }
 
 /**
@@ -4174,7 +4196,7 @@ export async function renderStoryPage(
 export async function renderDesignDocPage(
   opts: BuildBoardOptions,
   docPath: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   // Parse the path: <story-slug>/<design-doc-name>
   const parts = docPath.split('/');
@@ -4203,7 +4225,7 @@ export async function renderDesignDocPage(
     return null;
   }
 
-  return renderMarkdownPage(md, docName, embed);
+  return renderMarkdownPage(md, docName, embed, root);
 }
 
 /**

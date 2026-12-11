@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RowMenuItem, RowMenuView } from '../lib/agent-rows/delivery-view.js';
 import { LooseDeleteButton } from './LooseDeleteButton.js';
 import { ReleaseClaimButton } from './ReleaseClaimButton.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** The menu of the grouped Unblock row, as the view-model built it. */
 export type CleanUpMenuView = Extract<RowMenuView, { kind: 'branches' }>;
@@ -50,7 +51,7 @@ const LooseItem = ({ branch, item, open }: { branch: string; item: RowMenuItem; 
   return (
     <div role="menuitem" data-menu-item={item.action} className="px-2 py-1">
       {item.action === 'open' && (
-        <a href={open} target="_blank" rel="noreferrer" data-open-link aria-label={`Open ${branch} on the git host`} className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">
+        <a href={boardUrl(open)} target="_blank" rel="noreferrer" data-open-link aria-label={`Open ${branch} on the git host`} className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">
           {item.label}
         </a>
       )}

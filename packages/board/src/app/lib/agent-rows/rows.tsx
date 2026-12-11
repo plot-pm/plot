@@ -44,6 +44,7 @@ import { WorkerLogModal } from '../../components/WorkerLogModal.js';
 import { PlanTicketKeys } from '../../components/PlanTicketKeys.js';
 import { DispatchLogModal } from '../../components/DispatchLogModal.js';
 import { ChangedFilesModal } from '../../components/ChangedFilesModal.js';
+import { boardUrl } from '../board-path.js';
 
 /**
  * Whether a row holds commits its remote has never seen.
@@ -418,7 +419,7 @@ export function PlanLink({
     <PlanTicketKeys keys={answer.keys}>
       {!answer.href ? answer.slug : (
         <a
-          href={answer.href}
+          href={boardUrl(answer.href)}
           onClick={handle}
           rel="noreferrer"
           className="text-blue-600 hover:underline dark:text-blue-400"

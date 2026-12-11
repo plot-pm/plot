@@ -5,6 +5,7 @@ import { storyHref } from '../lib/plan.js';
 import { presentCard } from '../lib/card-presentation.js';
 import { PlanReference } from './PlanReference.js';
 import { DocModal } from './DocModal.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * Whether a link target may become an `href`: an `http:` or `https:` URL, or a
@@ -43,7 +44,7 @@ export const renderMarkdown = (text: string): string =>
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, linkText: string, href: string) => {
       const rewrittenHref = planRouteOfDocLink(href);
       if (!linkableHref(rewrittenHref)) return linkText;
-      return `<a href="${rewrittenHref}" class="text-cyan-600 hover:underline dark:text-cyan-400">${linkText}</a>`;
+      return `<a href="${boardUrl(rewrittenHref)}" class="text-cyan-600 hover:underline dark:text-cyan-400">${linkText}</a>`;
     })
     // Then apply markdown formatting
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -146,7 +147,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
       <DocModal
         label="Design Doc"
         ariaLabel={`Design: ${viewingDesignDoc}`}
-        href={designDocHref(story, viewingDesignDoc)}
+        route={designDocHref(story, viewingDesignDoc)}
         frameTitle={`Design: ${viewingDesignDoc}`}
         onClose={onClose}
       >
@@ -170,7 +171,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
       <DocModal
         label="Plan"
         ariaLabel={`Plan: ${viewingPlan.title}`}
-        href={planRoute(viewingPlan.path)}
+        route={planRoute(viewingPlan.path)}
         frameTitle={`Plan: ${planReference({ file: viewingPlan.path, slug: viewingPlan.slug, issues: viewingPlan.issues ?? [] }, planIndex).label}`}
         onShowInBoard={onShowInBoard && (() => onShowInBoard(story))}
         onClose={onClose}
@@ -193,7 +194,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
     <DocModal
       label="Story"
       ariaLabel={`Story: ${story.title || story.slug}`}
-      href={storyHref(story)}
+      route={storyHref(story)}
       frameTitle={`Story: ${story.slug}`}
       onShowInBoard={onShowInBoard && (() => onShowInBoard(story))}
       onClose={onClose}

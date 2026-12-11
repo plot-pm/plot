@@ -3,6 +3,7 @@ import { releaseHoldMessage, type ReleaseHoldResult } from '@plot-pm/domain/work
 import type { AgentRow } from '../../contract/schema.js';
 import { assertWith, refusalWording } from './passkey.js';
 import { challenge, post } from './passkey-client.js';
+import { boardUrl } from './board-path.js';
 
 /**
  * The release PR's reading as the domain rule takes it.
@@ -49,7 +50,7 @@ const CALLS: ReleaseApproveCalls = { post, challenge, assertWith };
  * @returns the sentence to show: the approval, or the refusal in words.
  */
 export const approveRelease = async (pr: number, sha: string, calls: ReleaseApproveCalls = CALLS): Promise<string> => {
-  const held = await calls.post('/api/release-hold', { sha, ceremony: true });
+  const held = await calls.post(boardUrl('/api/release-hold'), { sha, ceremony: true });
   const hold = held.body as Partial<ReleaseHoldResult>;
   const took = held.status === 200 && hold.ok === true;
   if (!took && !(hold.ok === false && hold.reason === 'already-held')) {
@@ -59,11 +60,11 @@ export const approveRelease = async (pr: number, sha: string, calls: ReleaseAppr
   try {
     assertion = await calls.assertWith(await calls.challenge({ action: 'release-approve', pr, sha }));
   } catch (err) {
-    if (took) await calls.post('/api/release-hold-lift', { sha: hold.ok === true ? hold.head : sha }).catch(() => undefined);
+    if (took) await calls.post(boardUrl('/api/release-hold-lift'), { sha: hold.ok === true ? hold.head : sha }).catch(() => undefined);
     const why = err instanceof Error ? err.message : String(err);
     return why.startsWith('Not approved') ? why : `Not approved: ${why}`;
   }
-  const done = await calls.post('/api/release-approve', { pr, sha, assertion, hold: took });
+  const done = await calls.post(boardUrl('/api/release-approve'), { pr, sha, assertion, hold: took });
   if (done.status === 200 && done.body.approved) {
     return `Release PR #${pr} approved with passkey ${String(done.body.credentialId ?? '')}.`;
   }

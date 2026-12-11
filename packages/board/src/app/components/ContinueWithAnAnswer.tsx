@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ContinueRefusal } from '@plot-pm/domain';
 import { BOARD_ANSWER_AUTHOR } from '../../contract/schema.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * The control that answers a stopped agent — **named as a continuation, and the
@@ -150,7 +151,7 @@ export function ContinueWithAnAnswer({
   const send = () => {
     if (answer.trim() === '' || phase.at === 'sending') return;
     setPhase({ at: 'sending' });
-    fetcher('/api/continue', {
+    fetcher(boardUrl('/api/continue'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branch, answer, author: BOARD_ANSWER_AUTHOR }),

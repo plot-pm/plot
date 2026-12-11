@@ -4,6 +4,7 @@ import type { AmendPr } from '@plot-pm/domain/rules/amend-target';
 import type { EditHold } from '@plot-pm/domain/rules/edit-hold';
 import type { AgentRow, RoleRunPayload } from '../../contract/schema.js';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** What the board holds for the amend controls: the fleet rows, the role runs, the edit holds, and the unattended flag. */
 export interface AmendReadings {
@@ -102,13 +103,13 @@ export const AmendControls = ({ branch, worker, readings, fetcher = fetch }: Ame
   const onAmend = () => {
     if (!amend.enabled) return;
     if (armed.kind !== 'amend') setArmed({ kind: 'amend', instruction: '' });
-    else if (armed.instruction.trim() !== '') void send('amend', '/api/amend', { branch, instruction: armed.instruction });
+    else if (armed.instruction.trim() !== '') void send('amend', boardUrl('/api/amend'), { branch, instruction: armed.instruction });
   };
 
   const onHold = () => {
     if (!holdControl.enabled) return;
-    if (holdControl.control === 'lift') void send('hold', '/api/edit-hold-lift', { branch });
-    else if (armed.kind === 'hold') void send('hold', '/api/edit-hold', { branch, reason: armed.reason });
+    if (holdControl.control === 'lift') void send('hold', boardUrl('/api/edit-hold-lift'), { branch });
+    else if (armed.kind === 'hold') void send('hold', boardUrl('/api/edit-hold'), { branch, reason: armed.reason });
     else setArmed({ kind: 'hold', reason: '' });
   };
 
