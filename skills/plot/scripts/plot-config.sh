@@ -20,9 +20,10 @@
 #     - **Plan directory:** `docs/plans/` (with a backticked value + prose note)
 #     - **Branch prefixes:** `idea/` (plans), `feature/`, `bug/`   (list + prose)
 # Backticks (markdown decoration) and `(...)` (human prose) are stripped from
-# the value, and a comma gains one following space. `get-raw` strips the
-# backticks only, for a key whose value is a pattern — `Shipped code paths`
-# holds an extended regex, where `(` and `,` are syntax. Lines
+# the value, and a comma gains one following space. `get-raw` keeps `(` and
+# `,`, for a key whose value is a pattern — `Shipped code paths` holds an
+# extended regex, where both are syntax. A value that opens with a backtick
+# span reads as that span alone, and every other backtick is dropped. Lines
 # outside the `## Plot Config` section never match (no prose false positives),
 # and neither do HTML-commented example lines.
 #
@@ -572,7 +573,9 @@ if [ -n "$config_file" ]; then
   #     - **Plan directory:** `docs/plans/` (date-prefixed, never moved)
   #     - **Branch prefixes:** `idea/` (plans), `feature/`, `bug/`, `docs/`
   # reads without truncating a multi-value list to its first backtick span.
-  # `get-raw` strips only the backticks, so a regex keeps its groups and quantifiers.
+  # `get-raw` keeps parentheses and commas, so a regex keeps its groups and
+  # quantifiers: a value that opens with a backtick span reads as that span
+  # alone, and every other backtick is dropped.
   value=$(printf '%s\n' "$section" \
     | grep -m1 -iE "^[[:space:]]*[-*]?[[:space:]]*\**${key}[:*]" \
     | sed -E '
