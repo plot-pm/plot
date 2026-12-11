@@ -32,6 +32,9 @@ import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer
  *
  * plot-state-sync.mjs --pr [--caller fleetd|command]
  * # one JSON line: {"done":"opened"|"refreshed"|"none"|"unknown"|"failed", ...}
+ * #   opened carries "url", refreshed carries "pr"; none carries "reason", and
+ * #   "fleet-owns-it" also carries "pr": the open sync PR's number, null where
+ * #   the host answered none, absent where the host did not answer
  * # exit 0 — opened, refreshed or nothing to do
  * # exit 1 — an ask failed (unknown) or the host refused the write
  * # exit 4 — no `State branch` key is declared; nothing was done

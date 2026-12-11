@@ -255,8 +255,9 @@ export type SyncPrDecision =
  * is never a second `open`: it is `refresh` where the count ahead differs from
  * the last refresh recorded for that pull request, and `none` (`unchanged`)
  * where it equals it, so a 60 s tick posts nothing between changes. The command
- * caller yields to a live fleet, so fleetd stays the one opener; where it
- * cannot tell, it does not act.
+ * caller yields to a live fleet (`fleet-owns-it`), so fleetd stays the one
+ * opener; where it cannot tell, it does not act. `syncPrAt` reports the open
+ * sync pull request beside `fleet-owns-it`, from the same `open` reading.
  *
  * @param reading - the readings.
  * @returns the decision; an unread input is `unknown`, never `none`.
