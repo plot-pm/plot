@@ -137,7 +137,7 @@ Verified on `origin/main` at `13bfe341f` on 2026-12-10 and re-read at `4f27712ec
 
 ### Skills and docs
 
-- `docs/the-review-nits-of-october-are-fixed-prose` — `/plot-reject` gets its merged PR numbers from `pr-merge-dest` and writes `unaskable` on a failed lookup, `/challenge-the-plan` defines `$PLAN_FILE`, and the docs name the `State:` field, the declared phases and `plot-fleetd` <!-- builds: plot-reject, plot-implement, challenge-the-plan and plot SKILL.md text, MANIFESTO.md and intro-to-using-plot.md wording, the plot-board README, docs/review-status-rollout.md and docs/board-entity-properties.md; changeset plot patch with plot-reject, plot-implement, challenge-the-plan and plot at patch --> <!-- tests: none beyond check-skill-script-paths.sh and the skill-parse test; the changes are prose, and plot-reject names pr-merge-dest, which exists in plot-host.sh -->
+- `docs/the-review-nits-of-october-are-fixed-prose` — `/plot-reject` gets its merged PR numbers from `pr-merge-dest` and writes `unaskable` on a failed lookup, `/challenge-the-plan` defines `$PLAN_FILE`, and the docs name the `State:` field, the declared phases and `plot-fleetd` <!-- builds: plot-reject, plot-implement, challenge-the-plan and plot SKILL.md text, MANIFESTO.md and intro-to-using-plot.md wording, the plot-board README, docs/review-status-rollout.md and docs/board-entity-properties.md; changeset plot patch with plot-reject, plot-implement, challenge-the-plan and plot at patch --> <!-- tests: none beyond check-skill-script-paths.sh and the skill-parse test; the changes are prose, and plot-reject names pr-merge-dest, which exists in plot-host.sh --> → #4139
 
 ### Domain and fleet
 
