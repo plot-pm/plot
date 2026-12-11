@@ -30,7 +30,7 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 - [ ] [the-review-nits-of-october-are-fixed] The review nits of October are fixed (#2896) <!-- pr: #4111, branch: bug/the-review-nits-of-october-are-fixed-board -->
 - [x] [a-plan-card-names-its-declared-author] A plan card names its declared author <!-- pr: #4112, branch: bug/a-plan-card-names-its-declared-author -->
 - [ ] [the-board-serves-under-a-path] The board serves under a path <!-- pr: #4126, branch: feature/the-board-serves-under-a-path -->
-- [ ] [main-takes-a-second-merge-before-the-first-settles] Main takes a second merge before the first settles (#4128) <!-- pr: #4132, branch: bug/main-takes-a-second-merge-before-the-first-settles -->
+- [x] [main-takes-a-second-merge-before-the-first-settles] Main takes a second merge before the first settles (#4128) <!-- pr: #4132, branch: bug/main-takes-a-second-merge-before-the-first-settles -->
 
 ### Deferred
 
