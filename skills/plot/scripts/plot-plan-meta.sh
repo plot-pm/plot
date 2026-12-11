@@ -1014,7 +1014,7 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
   # heading already wrote: the flag is set whenever this line claims
   # deferred, but the reason is overwritten only when this line carries one.
   if (!overlay || is_deferred) deferred_of[n] = is_deferred ? "true" : "false"
-  if (!overlay || defer_note != "") deferred_why[n] = defer_note
+  if (!overlay || (is_deferred && defer_note != "")) deferred_why[n] = is_deferred ? defer_note : ""
   if (!overlay || $0 ~ /<!--[ \t]*spike[ \t]*-->/) spike_of[n] = ($0 ~ /<!--[ \t]*spike[ \t]*-->/) ? 1 : 0
   # Claim reflection, written by the worker after its ref push succeeds. This
   # is a reflection, not the claim: git refs remain authoritative.
