@@ -14,7 +14,7 @@
 
 ## Changelog
 
-- Each plan row of the Release delivery table shows its tier beside the plan name. A release with one sprint shows the bare tier, `Must`. A release with several sprints shows `<sprint title> · <Tier>`. A plan that no sprint of the release lists under Must, Should or Could shows no label.
+- Each plan row of the Release delivery table shows its tier beside the plan name. A release with one sprint shows the bare tier, `Must`. A release with several sprints shows `<sprint slug> · <Tier>`, for example `the-review-findings-close · Should`. A plan that no sprint of the release lists under Must, Should or Could shows no label.
 - The label is secondary: a row without room hides it, and no text crosses the row's edge at 375 px.
 - Row order and grouping stay as they are.
 
@@ -40,14 +40,14 @@ Verified on `origin/main` at `8ccfc7312` on 2026-12-11:
 
 - **`[decision-shows-always]` The Release delivery table shows the tier whenever a plan has one, with no filter condition.** `[decision-label-only-while-filtered]` shows the label only while the sprint filter is on because the Delivery tab lists plans of every sprint and no sprint, and a label there would repeat on every row of an unfiltered tab. The Release delivery table is a release view: its scope is the release, whose sprints are known, and the tier is the fact that gates it. The two decisions differ in what the view lists, and neither contradicts the other. The delivered plan stays as written.
 - **`[decision-one-rule]` The domain decides the label.** A new arrow function `releaseRowTier` in `packages/domain/src/rules/sprint-tier.ts` takes the plan slug, the sprints of the block and returns the label text or `null`. It calls `tierOfRow` with the block's sprint slugs as the selection, so one rule holds the strongest-tier, deferred and unknown-member behaviour. `placeMapping` passes the result through `PlanRowView` as `tier: TierLabel | null`, marked `secondary` by `tierLabelOf`'s shape. The component renders the text and decides nothing.
-- **`[decision-sprint-name-only-when-several]` The sprint name shows only where the block's release names more than one Active sprint.** One sprint gives the bare tier. Several give `<sprint title> · <Tier>` through `tierOfRow`'s existing wording. A `my-sprint` block holds one sprint and its heading names it, so its rows show the bare tier.
+- **`[decision-sprint-name-only-when-several]` The sprint name shows only where the block's release names more than one Active sprint.** One sprint gives the bare tier. Several give `<sprint slug> · <Tier>`: `releaseRowTier` names the sprint by its slug, not its title, as the maintainer decided on 2026-12-11; `tierOfRow`'s title wording on the Delivery tab stays unchanged. A `my-sprint` block holds one sprint and its heading names it, so its rows show the bare tier.
 - **`[decision-no-tier-no-label]` A plan in no sprint of the release shows no label.** This holds for the plan a release no Active sprint names, a deferred or struck member, and a member whose plan the board did not find. `tierOfRow` already answers `null` for each.
 - **`[decision-label-is-secondary]` The label hides before it crosses its box.** The label is information and not a control, so the maintainer's earlier instruction applies: it may drop where the row lacks room. The plan row sets `data-tier-row` and the label carries `data-tier-label` and `data-emphasis="secondary"`, so the existing container rule in `delivery.css` hides it below 36rem. The plan name, Phase, Slices and Owner cells keep their tracks. Nothing crosses the row's edge at 375 px, asserted in the browser.
 - **`[decision-no-grouping]` Rows keep their order and are not grouped by tier.** The table lists plans in release order and the strip shows state, so a tier heading would split a sprint's plans from each other. The label gives the tier without moving a row.
 
 ### Open Questions
 
-- [ ] `[question-sprint-wording]` The sprint title is long, for example `The review findings close · Should`, and the row loses the label below 36rem. The maintainer wrote `review-findings · Should` as the example. Recommendation: use the title, as `tierOfRow` does now, and shorten only where the maintainer names a short form per sprint.
+- [x] `[question-sprint-wording]` Use the sprint slug, for example `the-review-findings-close · Should` (decided by jwloka 2026-12-11). The title is longer and reads as prose; the slug is the sprint's identifier and matches the sprint file.
 - [ ] `[question-plan-in-two-sprints]` A plan listed in both sprints of the release shows the stronger tier and the name of the sprint that gives it, as the Delivery tab does. Recommendation: keep that, because the Must is the fact that gates the release.
 - [ ] `[question-label-place]` The label sits beside the plan name in the first cell. It could sit in the Phase cell instead. Recommendation: beside the name, where a person scans for the plan.
 
