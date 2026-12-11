@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** feature
-- **Sprint:**
+- **Sprint:** the-review-findings-close
 - **Issue:**
 - **Assignee:** jwloka
 - **Review:** pr
