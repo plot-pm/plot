@@ -8,7 +8,7 @@ import { deliveryEmpties } from '../../src/app/lib/agent-rows/section-empty.js';
 
 const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me; them = Them') };
 const sprint = (slug: string, owner: string, members: string[]) => ({
-  slug, title: `Title ${slug}`, release: '', ownerHandle: owner, members: members.map((m) => ({ slug: m })),
+  slug, title: `Title ${slug}`, release: '', ownerHandle: owner, members: members.map((m) => ({ slug: m, tier: 'must' })),
 });
 // p1 and p2 are the reader's through the sprint Owner, p3 is somebody else's, p4 names no owner.
 const mine = sprint('mine', 'me', ['p1', 'p2']);
