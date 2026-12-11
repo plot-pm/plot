@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4156 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/verify-runs-the-installed-plot-in-an-adopting-repository`
 
 ## Changelog
 
