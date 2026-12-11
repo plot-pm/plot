@@ -142,7 +142,7 @@ const tagReadsOnly = (args: readonly string[]): boolean => {
     }
     const option = word.split('=')[0];
     if (TAG_WRITE_OPTIONS.has(option)) return false;
-    if (/^-[a-zA-Z]+$/.test(word) && [...TAG_WRITE_LETTERS].some((letter) => hasShortFlag(word, letter))) return false;
+    if ([...TAG_WRITE_LETTERS].some((letter) => hasShortFlag(word, letter))) return false;
     if (TAG_VALUE_OPTIONS.has(option) && !word.includes('=')) i += 1;
     if (TAG_LIST_FILTERS.has(option) || option === '--list' || /^-n\d*$/.test(word) || hasShortFlag(word, 'l')) listing = true;
   }
