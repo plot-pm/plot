@@ -149,6 +149,12 @@ describe('topicSet bounds', () => {
     expect(topicSet(stories, [], 3)).toHaveLength(3);
   });
 
+  it('takes no term from a slug whose every word is short or a slug stop word', () => {
+    const topics = topicSet([story({ slug: 'a-b-c', title: 'x' }), story({ slug: 'release-notes', title: 'y' })], [], 20);
+    expect(topics.map((t) => t.topic)).not.toContain('');
+    expect(topics.flatMap((t) => t.storySlugs)).not.toContain('a-b-c');
+  });
+
   it('returns [] for empty input', () => {
     expect(topicSet([], [], 12)).toEqual([]);
   });

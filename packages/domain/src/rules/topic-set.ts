@@ -204,9 +204,7 @@ const bigramsOf = (text: string): string[] => {
     const second = words[i + 1]!;
     if (STOP_WORDS.has(first) && !BIGRAM_MODIFIERS.has(first)) continue;
     if (STOP_WORDS.has(second)) continue;
-    if (BIGRAM_MODIFIERS.has(first) || (!STOP_WORDS.has(first) && !STOP_WORDS.has(second))) {
-      bigrams.push(`${first} ${second}`);
-    }
+    bigrams.push(`${first} ${second}`);
   }
   return bigrams;
 };
