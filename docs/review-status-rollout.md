@@ -8,13 +8,12 @@ for this repository's own rollout. The section [The `plot/main` check](#the-plot
 
 ## What writes the status today
 
-Four call sites write `plot/review` once a PR's head is ready to merge:
+Three call sites write `plot/review` once a PR's head is ready to merge:
 
 | PR kind | Writer | State |
 |---|---|---|
 | A PR reviewed by `plot-review` | `skills/plot/scripts/board/plot-review.mjs` | `success` (no HIGH finding) or `failure` (one or more), `target_url` always the PR; findings of any severity go into one marked PR comment, never a follow-up issue |
 | The plan-PR merge (`/plot-approve`) | `packages/board/src/server/entry/approve.ts` | `success`, description `approved by <who>` |
-| A ladder bookkeeping micro-PR (`/plot-approve`, `/plot-deliver`) | `packages/board/src/server/entry/ladder.ts`'s `commitAndPush` | `success`, description `bookkeeping: <rung>` |
 | A release PR (`changeset-release/`) | fleetd's release tick, `packages/fleet/src/shared/release-tick.ts`, through `startReview` on the release head | the review's `success` or `failure`; the tick also starts it while the sprint holds an undelivered plan (stage `waiting-scope`), and with `Auto-review` off it logs `skipped: auto-review-off` and starts nothing |
 
 Generated bundle commits are never PRs (`main` builds its own bundles after

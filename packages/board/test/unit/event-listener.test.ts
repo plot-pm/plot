@@ -144,14 +144,14 @@ describe('listenForEvents', () => {
 
 /** A browser's `EventSource`, `BroadcastChannel` and Web Locks, held in one place per test. */
 const fakeBrowser = () => {
-  const sources: (EventSourceLike & { closed: boolean })[] = [];
+  const sources: (EventSourceLike & { closed: boolean; url: string })[] = [];
   const channels: { name: string; onmessage: ((event: unknown) => void) | null }[] = [];
   const holders = new Map<string, Promise<unknown>>();
   class FakeEventSource {
     onmessage: ((event: unknown) => void) | null = null;
     onerror: ((event: unknown) => void) | null = null;
     closed = false;
-    constructor() {
+    constructor(readonly url: string) {
       sources.push(this);
     }
     close(): void {
@@ -239,6 +239,31 @@ describe('openSharedEventSource', () => {
     first.close();
     await settle();
     expect(sources).toHaveLength(1);
+  });
+
+  it('keeps the stream address and the shared name of a board at /', async () => {
+    const { sources, channels } = fakeBrowser();
+    vi.stubGlobal('location', { pathname: '/' });
+    openSharedEventSource();
+    await settle();
+    expect(sources.map((s) => s.url)).toEqual(['/api/events']);
+    expect(channels.map((c) => c.name)).toEqual(['plot-board-events']);
+  });
+
+  it('gives two boards behind one origin a stream each, under their own paths', async () => {
+    const { sources, channels } = fakeBrowser();
+    vi.stubGlobal('location', { pathname: '/boards/a/' });
+    const first = openSharedEventSource();
+    vi.stubGlobal('location', { pathname: '/boards/b' });
+    const second = openSharedEventSource();
+    const heard: unknown[][] = [[], []];
+    first.onmessage = (event) => heard[0].push((event as { data: unknown }).data);
+    second.onmessage = (event) => heard[1].push((event as { data: unknown }).data);
+    await settle();
+    expect(sources.map((s) => s.url)).toEqual(['/boards/a/api/events', '/boards/b/api/events']);
+    expect(channels.map((c) => c.name)).toEqual(['plot-board-events:/boards/a/', 'plot-board-events:/boards/b/']);
+    sources[0].onmessage?.({ data: 'a' });
+    expect(heard).toEqual([['a'], []]);
   });
 
   it('opens a stream of its own without Web Locks', () => {

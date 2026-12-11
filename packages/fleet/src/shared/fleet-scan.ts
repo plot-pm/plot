@@ -25,6 +25,7 @@ import type { FleetState } from '@plot-pm/domain/ports/fleet-state';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { indexSettledMergedTips } from '@plot-pm/domain/rules/known-pr';
 import type { StoreReadTimes } from '@plot-pm/domain/rules/stale-reading';
+import type { OpenListingMemo } from '@plot-pm/domain/rules/open-listing-memo';
 import { githubListingPages } from '@plot-pm/domain/rules/listing-page';
 import { branchUrlBase as branchUrlBaseOf } from '@plot-pm/domain/rules/branch-url';
 import { HOST_BRANCH_URL_SCHEMES } from '@plot-pm/domain/adapters/host/host-branch-urls';
@@ -142,6 +143,14 @@ export interface ScanState {
   walkCache?: WalkCache;
   /** The desk reads held between scans, in this process only; absent, every desk is read each scan. */
   deskHold?: DeskHold;
+  /**
+   * The rows of the last answered `pr-list --state open --rich` call a
+   * recording scan made, with the time of the read, held in this process
+   * only. Null where the last open call refused or answered partial, and
+   * absent where no recording scan has asked one. The PR pass's re-ask reads
+   * it through `openMemoAnswer`.
+   */
+  openMemo?: OpenListingMemo | null;
 }
 
 /**
@@ -163,6 +172,7 @@ export const freshScanState = (): ScanState => ({
   calls: 0,
   walkCache: freshWalkCache(),
   deskHold: freshDeskHold(),
+  openMemo: null,
 });
 
 /** What a scan reads through; every spawn goes through `scripts` or `refs`. */
@@ -555,23 +565,35 @@ export const scanPrListLimit = (env: NodeJS.ProcessEnv = process.env): number =>
  * @param query - the listing query.
  * @param onCall - called once the host has answered, win or lose, with the
  *   refusal's words where it refused.
+ * @param keep - where present, receives the host's raw rows and the time of
+ *   the read for a whole answer, and null for a refused, partial or
+ *   unreadable one.
  * @returns the rows and the asked state's completeness word, or
  *   `verdict: 'failed'` with no rows where the call failed, could not be
  *   asked, or listed a row with no head or state.
  */
+/** Receives the open-listing memo a scan's open call leaves, or null where it left none. */
+type KeepOpenMemo = (memo: OpenListingMemo | null) => void;
+
 const askPrListing = async (
   host: Host,
   query: PrListingQuery,
   onCall: (refusal?: string) => void,
+  keep?: KeepOpenMemo,
 ): Promise<ScanListingAnswer> => {
   const listing = await host.prListing(query);
   if (listing.answer === 'failed' || listing.answer === 'unaskable') {
+    keep?.(null);
     onCall(listing.refusal?.said ?? 'pr-list failed and said nothing');
     return { verdict: 'failed', rows: [], complete: 'possibly-truncated' };
   }
   onCall();
   const rows = scanListingRowsOf(listing.rows);
-  if (rows === null) return { verdict: 'failed', rows: [], complete: 'possibly-truncated' };
+  if (rows === null) {
+    keep?.(null);
+    return { verdict: 'failed', rows: [], complete: 'possibly-truncated' };
+  }
+  keep?.(listing.answer === 'answered' ? { at: Date.now(), rows: listing.rows } : null);
   return {
     verdict: listing.answer === 'partial' ? 'partial' : 'ok',
     rows,
@@ -592,6 +614,7 @@ const askPrListing = async (
  * @param now - this machine's clock, in epoch milliseconds.
  * @param onCall - called once per real `pr-list` call made — the scan's own
  *   tally of requests spent, since a refused delta retries as a full read.
+ * @param keep - where present, receives each open call's memo.
  * @returns the rendered listing and the listing to hold for the next read,
  *   or null where the full read was refused too or a row has no branch name.
  */
@@ -600,10 +623,11 @@ const readGithubListing = async (
   held: CarriedListing | null,
   now: number,
   onCall: (refusal?: string) => void,
+  keep?: KeepOpenMemo,
 ): Promise<{ rendered: string; next: CarriedListing } | null> => {
   const limit = scanPrListLimit();
   const attempt = async (window: ScanListingWindow, base: CarriedListing | null) => {
-    const open = await askPrListing(host, { state: 'open', limit, rich: true }, onCall);
+    const open = await askPrListing(host, { state: 'open', limit, rich: true }, onCall, keep);
     const since = window.kind === 'delta' ? { since: window.since } : {};
     const rest = await askPrListing(host, { state: 'all', limit, ...since }, onCall);
     return foldScanListing(base, open, rest);
@@ -650,6 +674,8 @@ const readGithubListing = async (
  *   already told before this call was made.
  * @param onCall - called once per real `pr-list` call made — the scan's own
  *   tally of requests spent, since a refused delta retries as a full read.
+ * @param keep - where present, receives each open call's memo, before the
+ *   rows are narrowed to `branches`.
  * @returns the rendered listing, the listing to hold for the next read, the
  *   window actually read, and the rows its walks read; or null where the full
  *   read was refused too or a row has no branch name.
@@ -661,6 +687,7 @@ const readBitbucketListing = async (
   now: number,
   window: ScanListingWindow,
   onCall: (refusal?: string) => void,
+  keep?: KeepOpenMemo,
 ): Promise<{ rendered: string; next: CarriedListing; window: ScanListingWindow; walked: BitbucketWalked } | null> => {
   const limit = scanPrListLimit();
   const tracked = new Set(branches);
@@ -668,13 +695,13 @@ const readBitbucketListing = async (
     tracked.size === 0 ? answer : { ...answer, rows: answer.rows.filter((row) => tracked.has(row.head)) };
   let walked: BitbucketWalked = { all: null, open: 0 };
   const full = async (): Promise<ScanListingFold> => {
-    const open = await askPrListing(host, { state: 'open', rich: true, limit }, onCall);
+    const open = await askPrListing(host, { state: 'open', rich: true, limit }, onCall, keep);
     const rest = await askPrListing(host, { state: 'all', limit }, onCall);
     walked = { all: rest.rows.length, open: open.rows.length };
     return foldScanListing(null, onTracked(open), onTracked(rest));
   };
   const delta = async (since: string): Promise<ScanListingFold> => {
-    const open = await askPrListing(host, { state: 'open', rich: true, limit }, onCall);
+    const open = await askPrListing(host, { state: 'open', rich: true, limit }, onCall, keep);
     const rest = await askPrListing(host, { state: 'all', since }, onCall);
     walked = { all: null, open: open.rows.length };
     return foldScanListing(held, open, rest);
@@ -1149,8 +1176,11 @@ export const scanOnce = async (
     if (refusal !== undefined) listingSaid = refusal;
   };
   let keptBranches: readonly string[] | null = null;
+  // ONLY A RECORDING SCAN KEEPS THE OPEN MEMO: fleetd's PR pass reads it in
+  // this process, and the board's display scan has no pass to serve.
+  const keep: KeepOpenMemo | undefined = options.record ? (memo) => { state.openMemo = memo; } : undefined;
   if (spend && backend === 'github') {
-    hostRead = await readGithubListing(world.walk.host, state.listingHeld, now, counted);
+    hostRead = await readGithubListing(world.walk.host, state.listingHeld, now, counted, keep);
     state.listingHeld = hostRead?.next ?? null;
     if (hostRead !== null) {
       state.listing = hostRead.rendered;
@@ -1162,7 +1192,7 @@ export const scanOnce = async (
   } else if (spend && backend === 'bitbucket') {
     const tracked = await world.refs.listBranches(true);
     const branches = tracked.ok ? tracked.value : [];
-    const read = await readBitbucketListing(world.walk.host, branches, state.listingHeld, now, bitbucketWindow, counted);
+    const read = await readBitbucketListing(world.walk.host, branches, state.listingHeld, now, bitbucketWindow, counted, keep);
     state.listingHeld = read?.next ?? null;
     if (read !== null) {
       hostRead = read;

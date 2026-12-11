@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** eins78
 - **Approved:** 2026-12-10, jwloka, plan-PR #4126 merged
@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
+- **Delivered:** 2026-12-11
 
 ## Changelog
 

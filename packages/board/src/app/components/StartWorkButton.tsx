@@ -5,6 +5,7 @@ import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
 import { useReasonTooltip } from './ui/reason-tooltip.js';
 import { ActionMessage, ActionMessageTarget } from './ui/action-message.js';
 import { noteDispatched, useDispatchNotice } from '../lib/dispatch-notice.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * WHAT THE BUTTON WATCHES — the count its own action moves.
@@ -269,7 +270,7 @@ export function StartWorkButton({ card, dispatch, pulse, onStarting, branch }: S
     // there; the claim race is the real safety net.
     setState({ kind: 'starting', since: pulse });
     try {
-      const res = await fetch('/api/dispatch', {
+      const res = await fetch(boardUrl('/api/dispatch'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: dispatchBody(card.slug, branch),

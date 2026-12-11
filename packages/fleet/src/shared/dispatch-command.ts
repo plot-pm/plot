@@ -8,6 +8,7 @@ import {
 import { dispatchReadingForPulses, type FleetReading } from '@plot-pm/domain';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { RefusedSliceRecord, SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
+import type { RefusedRetryMarks } from '@plot-pm/domain/ports/refused-retries';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { Caller, PortResult } from '@plot-pm/domain';
 import { originPlanHome } from './origin-desk.js';
@@ -286,6 +287,8 @@ export type RefusalRelease =
 export interface RefusalReleaseInput {
   /** The refused-slice record. */
   record: RefusedSliceRecord;
+  /** fleetd's retry marks, cleared with the hold; none cleared where absent. */
+  marks?: RefusedRetryMarks;
   /** The run log the receipt goes to. */
   runLog: RunLog;
   /** The plan the branch belongs to. */
@@ -304,8 +307,10 @@ export interface RefusalReleaseInput {
  * Reads the branch's refusal first. Where the record holds a line and the
  * caller is `person`, removes the line through
  * {@link RefusedSliceRecord.release} and appends one `dispatch` receipt to the
- * run log naming the branch, the removed session and the caller. Writes
- * nothing for any other caller, for an absent line, or where the read fails.
+ * run log naming the branch, the removed session and the caller, and clears
+ * the branch's retry mark in `marks`, so a later refusal is retried once
+ * again. Writes nothing for any other caller, for an absent line, or where the
+ * read fails. A failed clear of the mark does not undo the release.
  * A failed receipt append does not undo the release.
  *
  * @param input - the record, the run log, the branch and the caller.
@@ -319,6 +324,7 @@ export const releaseRefusedSlice = async (input: RefusalReleaseInput): Promise<R
   if (input.caller !== 'person') return { kind: 'kept', caller: input.caller, refusal };
   const released = await input.record.release(input.branch);
   if (!released.ok) return { kind: 'failed', refusal };
+  if (input.marks !== undefined) await input.marks.clear(input.branch).catch(() => undefined);
   await input.runLog
     .append(refusalReleaseLine(input.slug, input.branch, refusal.session, input.caller, (input.now?.() ?? new Date()).toISOString()))
     .catch(() => undefined);

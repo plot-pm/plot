@@ -98,6 +98,8 @@ export {
   type RefusedSlicesFileOptions,
 } from './refused-slices/refused-slices-file.js';
 export { refusedSlicesFixture, type RefusedSlicesFixture } from './refused-slices/refused-slices-fixture.js';
+export { refusedRetriesFile, type RefusedRetriesFileOptions } from './refused-retries/refused-retries-file.js';
+export { refusedRetriesFixture, type RefusedRetriesFixture } from './refused-retries/refused-retries-fixture.js';
 
 export { stateSyncFile, STATE_SYNC_HOME_ENV, type StateSyncFileOptions } from './state-sync-record/state-sync-file.js';
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { refusedSlicesFile, refusedSlicesFixture, runLogFixture } from '@plot-pm/domain/adapters';
+import { refusedRetriesFixture, refusedSlicesFile, refusedSlicesFixture, runLogFixture } from '@plot-pm/domain/adapters';
 import { whyNotReady, type QueuedSlice } from '@plot-pm/domain/rules/queue';
 import type { Scripts, StartOptions } from '@plot-pm/domain';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
@@ -72,6 +72,15 @@ describe('releaseRefusedSlice', () => {
     expect(runLog.lines).toEqual([
       { plan: SLUG, branch: BRANCH, pr: '', head: '', step: 'dispatch', outcome: 'moved: released refusal, session sess-1, by person', at: '2026-12-02T12:00:00.000Z' },
     ]);
+  });
+
+  it("clears fleetd's retry mark with a person's release, and keeps it for a fleetd dispatch", async () => {
+    const record = refusedSlicesFixture([BRANCH]);
+    const marks = refusedRetriesFixture([BRANCH, NEIGHBOUR]);
+    await releaseRefusedSlice({ record, marks, runLog: runLogFixture(), slug: SLUG, branch: BRANCH, caller: 'fleetd' });
+    expect(marks.branches).toEqual([BRANCH, NEIGHBOUR]);
+    await releaseRefusedSlice({ record, marks, runLog: runLogFixture(), slug: SLUG, branch: BRANCH, caller: 'person' });
+    expect(marks.branches).toEqual([NEIGHBOUR]);
   });
 
   it.each(['unattended', 'fleetd'] as const)('keeps the line for a %s dispatch and logs nothing', async (caller) => {

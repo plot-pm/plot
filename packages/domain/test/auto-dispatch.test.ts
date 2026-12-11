@@ -1453,6 +1453,17 @@ describe('skippedPlans — the plan-level skip says why', () => {
     )).toEqual([{ slug: 'p', reason: 'in-flight' }]);
   });
 
+  it('names `refused` when the only eligible branch is refused and in flight', () => {
+    // The planner's own fleetd hand-over keeps the refused line and renews the
+    // in-flight mark every pulse, so `in-flight` alone would name no move.
+    expect(skippedPlans(
+      p([slice('W', 'eligible', [['feature/a', 'open']])]),
+      new Set(['feature/a']),
+      new Set(),
+      new Set(['feature/a']),
+    )).toEqual([{ slug: 'p', reason: 'refused' }]);
+  });
+
   it('names `no-eligible-wave` when no wave is eligible at all', () => {
     expect(skippedPlans(
       p([slice('W', 'blocked', [['feature/a', 'open']])]),

@@ -66,6 +66,12 @@ export interface AgentLoopReadings {
    */
   readonly takeUpRefused: TakeUpRefusal | null;
   /**
+   * What git said when the take-up write in {@link takeUpRefused} was refused:
+   * the refusing step's first stderr line, as the port's `reason` carries it.
+   * `''` where no write was refused or the port gave no reason.
+   */
+  readonly takeUpCause: string;
+  /**
    * The ref a desk reset cuts the branch from when it does not exist locally:
    * `origin/<default branch>`, as the shell's `reset_desk` uses. Read at
    * take-up only.
@@ -322,6 +328,14 @@ export type LocalChecksReading =
       /** The last lines of that command's output. */
       readonly tail: string;
     };
+
+/**
+ * The clause a refusal's sentence carries for its git cause.
+ *
+ * @param cause - the refusing step's stderr line; `''` where none is known.
+ * @returns `: <cause>`, or `''` for an empty cause.
+ */
+const causeClause = (cause: string): string => (cause === '' ? '' : `: ${cause}`);
 
 /** The take-up write that was refused, as {@link AgentLoopReadings.takeUpRefused} names it. */
 export type TakeUpRefusal = 'desk-reset' | 'commit' | 'push';
@@ -678,14 +692,14 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
                 kind: 'refused-slice',
                 branch,
                 session: readings.session,
-                reason: `the desk reset at take-up was refused, claim: ${readings.claim ?? 'unknown'}`,
+                reason: `the desk reset at take-up was refused${causeClause(readings.takeUpCause)}, claim: ${readings.claim ?? 'unknown'}`,
               },
             ]
           : [];
       return decide('agent-loop', [...refusal, { kind: 'assignment-clear', session: readings.session }], {
         branch,
         exitCode: null,
-        note: `the ${readings.takeUpRefused} at take-up was refused, claim: ${readings.claim ?? 'unknown'}; the assignment is cleared`,
+        note: `the ${readings.takeUpRefused} at take-up was refused${causeClause(readings.takeUpCause)}, claim: ${readings.claim ?? 'unknown'}; the assignment is cleared`,
       });
     }
     const ownBranch = onOwnBranch(readings.deskBranch, branch);

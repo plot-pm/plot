@@ -93,7 +93,7 @@ describe('both dispatch callers show the refusal detail', () => {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
         else if (/\.tsx?$/.test(entry.name)) {
-          if (fs.readFileSync(full, 'utf8').includes("fetch('/api/dispatch'")) {
+          if (fs.readFileSync(full, 'utf8').includes("fetch(boardUrl('/api/dispatch')")) {
             found.push(path.relative(appDir, full));
           }
         }

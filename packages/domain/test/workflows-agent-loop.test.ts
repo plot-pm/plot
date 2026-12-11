@@ -28,6 +28,7 @@ const freeLoop: AgentLoopReadings = {
   registration: 'unset',
   claim: null,
   takeUpRefused: null,
+  takeUpCause: '',
   base: 'origin/main',
   continuation: null,
   running: null,
@@ -230,6 +231,18 @@ describe('agentLoop — row 4: an assignment', () => {
       kind: 'refused-slice',
       reason: 'the desk reset at take-up was refused, claim: held-by-agent',
     });
+  });
+
+  it('carries the git cause in the refused-slice reason when the desk reset was refused', () => {
+    const cause = "fatal: 'bug/x' is already used by worktree at '/tmp/other'";
+    const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, takeUpRefused: 'desk-reset', takeUpCause: cause, claim: null });
+    expect(result.writes[0]).toEqual({
+      kind: 'refused-slice',
+      branch: BRANCH,
+      session: SESSION,
+      reason: `the desk reset at take-up was refused: ${cause}, claim: unknown`,
+    });
+    expect(result.detail.note).toContain(cause);
   });
 
   it.each(['commit', 'push'] as const)('clears the assignment and writes nothing else when the %s was refused', (refused) => {

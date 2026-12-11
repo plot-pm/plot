@@ -1565,12 +1565,13 @@ jobs:
       # root-owned (`sudo apt-get` creates it), and `actions/cache`'s tar
       # always runs as the unprivileged runner user on BOTH save and restore.
       # A cache hit restores into a user-owned staging directory first, and the
-      # "Install Playwright system packages" step below `sudo cp`s it into and
-      # back out of the real apt directory, because `tar` cannot write there
-      # directly. So the cache here targets `~/.cache/playwright-apt`, owned by
-      # the runner user throughout. Keyed on the resolved Playwright version,
-      # like the browser cache: the set of packages `install-deps` wants
-      # follows that version, not the lockfile.
+      # "Install Playwright system packages" step below `sudo cp`s it into the
+      # real apt directory, because `tar` cannot write there directly, and the
+      # "Stage this run's apt packages for the cache" step `sudo cp`s this run's
+      # packages back out. So the cache here targets `~/.cache/playwright-apt`,
+      # owned by the runner user throughout. Keyed on the resolved Playwright
+      # version, like the browser cache: the set of packages `install-deps`
+      # wants follows that version, not the lockfile.
       #
       # THE KEY NAMES THE PACKAGE SET, NOT ONLY THE VERSION. An exact-key hit
       # never saves again, so a key that tracked the Playwright version alone

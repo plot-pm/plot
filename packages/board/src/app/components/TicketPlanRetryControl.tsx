@@ -2,6 +2,7 @@ import { useContext, useState } from 'react';
 import { ticketPlanRetryAction } from '@plot-pm/domain/rules/ticket-plan-retry-action';
 import type { AgentRow } from '../../contract/schema.js';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
+import { boardUrl } from '../lib/board-path.js';
 import { AmendReadingsContext } from './AmendControls.js';
 
 /** The props of {@link TicketPlanRetryControl}. */
@@ -35,7 +36,7 @@ export const TicketPlanRetryControl = ({ row, unattended, fetcher = fetch }: Tic
   const send = async () => {
     setState({ kind: 'sending' });
     try {
-      const res = await fetcher('/api/ticket-plan-retry', {
+      const res = await fetcher(boardUrl('/api/ticket-plan-retry'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key }),

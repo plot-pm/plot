@@ -1,5 +1,6 @@
 import type { Issue } from '../../entities/issue.js';
 import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.js';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.js';
 import type { TrackerSpender } from '../../ports/tracker.js';
 import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.js';
 import type { ClosedIssues, IssueOpenOutcome, IssueRead } from '../../ports/tracker.js';
@@ -235,6 +236,8 @@ export interface TrackerShell {
 export const trackerReads = (shell: TrackerShell, env: Readonly<Record<string, string>>) => {
   const host = scriptPath(shell.context, 'plot-host.sh');
   const run = { cwd: shell.context.repoRoot, env };
+  // The rows one request of this connector carries: `gh` pages at GH_PAGE_ROWS.
+  const pageRows = shell.connector === 'github' ? GH_PAGE_ROWS : ISSUE_PAGE_ROWS;
 
   /**
    * Why the last call did not answer — the port's `lastRefusal`.
@@ -270,9 +273,10 @@ export const trackerReads = (shell: TrackerShell, env: Readonly<Record<string, s
    * `complete: false` there; it also stops, incomplete, when a page makes no
    * progress, so a tracker repeating its token cannot loop it.
    *
-   * `pages` is the larger of the script calls made and
-   * `ceil(rows / ISSUE_PAGE_ROWS)`, because one `gh` call spends one request
-   * per page inside its process.
+   * `pages` is the larger of the script calls made and `ceil(rows / page)`,
+   * where `page` is `GH_PAGE_ROWS` for the `github` connector, because one
+   * `gh` call spends one request per page inside its process, and
+   * `ISSUE_PAGE_ROWS` for every other connector.
    *
    * Exit 4 answers `unaskable` carrying the script's stated reason. Any page
    * that fails fails the whole read, because rows from the pages before it
@@ -303,7 +307,7 @@ export const trackerReads = (shell: TrackerShell, env: Readonly<Record<string, s
     return answered({
       issues: kept,
       complete: token === null && issues.length < limit,
-      pages: Math.max(1, calls, Math.ceil(kept.length / ISSUE_PAGE_ROWS)),
+      pages: Math.max(1, calls, Math.ceil(kept.length / pageRows)),
     });
   };
 

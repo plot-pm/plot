@@ -147,7 +147,7 @@ into a reported failure on a loaded machine.
 
 - **Not fleet control.** That is [`/plot-fleet`](../plot-fleet/). `DESIGN-process.md`
   §1: the two systems share a machine and no process-tree edge, so neither may
-  become a dependency of the other. This script never reads `plot-registryd`,
+  become a dependency of the other. This script never reads `plot-fleetd`,
   never asks launchd anything, and never calls `plot-fleetctl.sh`.
 - **Not an estate report.** `/plot-pulse` answers what the plans hold; nothing
   here derives a wave state.

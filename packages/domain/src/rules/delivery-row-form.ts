@@ -270,6 +270,7 @@ const REASON_STATUS: Record<YouReason, string> = {
   'agent-died': 'agent died',
   'no-actor': 'no actor',
   loose: 'loose',
+  'slice-refused': 'refused',
   unbooked: 'unbooked',
   'main-run-blocked': 'CI waits',
 };
@@ -348,6 +349,7 @@ export const REASON_DO: Record<YouReason, ReasonDo> = {
   'agent-died': { verb: 'Restart', action: 'restart', tone: 'red', consequence: fixed('the slice stopped') },
   'no-actor': { verb: noActorDo(undefined).verb, action: 'no-actor', tone: 'red', consequence: ({ nobody }) => noActorDo(nobody).consequence },
   loose: { verb: 'Release or delete', action: 'release-or-delete', tone: 'grey', consequence: () => null },
+  'slice-refused': { verb: 'Dispatch', action: 'dispatch', tone: 'red', consequence: fixed('the slice stays held') },
   unbooked: { verb: 'Book as Released', action: 'release-finish', tone: 'red', consequence: fixed('the plans stay Delivered') },
   'main-run-blocked': { verb: 'Open run', action: 'open-run', tone: 'red', consequence: fixed('merges into main wait') },
 };

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { successorCandidates, successorEntry } from '@plot-pm/domain/rules/supersede-successor';
 import type { Card } from '../../contract/schema.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Supersede* — a person marks a plan Superseded by the plan that replaces it.
@@ -48,7 +49,7 @@ export const SupersedeButton = ({ card, planSlugs = [], onActing }: SupersedeBut
     setState({ kind: 'running', by });
     onActing?.(true);
     try {
-      const res = await fetch('/api/supersede', {
+      const res = await fetch(boardUrl('/api/supersede'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug: card.slug, by }),

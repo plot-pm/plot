@@ -38,6 +38,7 @@ import {
   freshAgentRecordFile,
   endingAskRecordFile,
   refusedSlicesFile,
+  refusedRetriesFile,
   runLogFile,
   deskFs,
   agentsFs,
@@ -93,6 +94,8 @@ import { startWatchSet, type RunningWatchSet } from '../../shared/watch-set.js';
 import { startSafetyNet } from '../../shared/safety-net.js';
 import { tickWake } from '../../shared/tick-wake.js';
 import type { SliceRefusal, RefusedSliceRecord } from '@plot-pm/domain/ports/refused-slices';
+import type { RefusedRetryMarks } from '@plot-pm/domain/ports/refused-retries';
+import { refusedRetryDue } from '@plot-pm/domain/rules/refused-retry';
 import type { NotifyWrite, IdleNotifyWrite, UnblockWrite } from '@plot-pm/domain/workflows/decision';
 import {
   parseQuestionEscalation,
@@ -1083,6 +1086,59 @@ const queuedHasLandedOf = async (
 };
 
 /**
+ * The queue's `refused` reading, which also retries a desk-reset refusal once.
+ *
+ * Answers whether the record holds the branch. An unreadable record reads as
+ * nothing refused, as a missing one does. Where the record holds the branch
+ * and {@link refusedRetryDue} answers `due` for its refusal and its retry
+ * mark, marks the branch, releases its line, and answers `false`, so the
+ * same tick offers the slice to a free agent. The mark is written before the
+ * release, so a failed release keeps the hold and never retries twice.
+ *
+ * A retry mark that cannot be read or written keeps the hold and is named
+ * through `warn`, never read as a spent retry in silence.
+ *
+ * @param record - the refused-slice record.
+ * @param marks - the retry marks.
+ * @param clock - the current time, epoch milliseconds.
+ * @param warn - where the retry, and a failed read or write of the marks or the release, is named.
+ * @returns the reading, by branch.
+ */
+export const refusedHoldWithRetry =
+  (
+    record: RefusedSliceRecord,
+    marks: RefusedRetryMarks,
+    clock: () => number,
+    warn: (line: string) => void,
+  ) =>
+  async (branch: string): Promise<boolean> => {
+    const held = await record.has(branch);
+    if (!held.ok || !held.value) return false;
+    const read = await record.refusal(branch);
+    if (!read.ok || read.value === null) return true;
+    const { at, reason } = read.value;
+    if (refusedRetryDue(at, reason, 0, clock()) !== 'due') return true;
+    const retries = await marks.retries(branch);
+    if (!retries.ok) {
+      warn(`plot-fleetd: refused ${branch} — the retry marks (refused-retries.tsv) are unreadable; the hold stays\n`);
+      return true;
+    }
+    if (refusedRetryDue(at, reason, retries.value, clock()) !== 'due') return true;
+    const marked = await marks.mark(branch);
+    if (!marked.ok) {
+      warn(`plot-fleetd: refused ${branch} — the retry mark could not be written; the hold stays\n`);
+      return true;
+    }
+    const released = await record.release(branch);
+    if (!released.ok) {
+      warn(`plot-fleetd: refused ${branch} — the retry could not release the hold; it stays\n`);
+      return true;
+    }
+    warn(`plot-fleetd: refused ${branch} — released once for a retry (${reason}); a second refusal stays held\n`);
+    return false;
+  };
+
+/**
  * Builds the world the QUEUE is read through.
  *
  * A SECOND WORLD RATHER THAN MORE MEMBERS ON THE SUPERVISOR'S, because the two
@@ -1112,6 +1168,9 @@ const queuedHasLandedOf = async (
  *   for the merged set to answer from the store with no host call: the PR
  *   pass's current interval, read on every tick. Absent, it answers 0 and the
  *   store never answers alone.
+ * @param retryMarks - the retry marks {@link refusedHoldWithRetry} reads and
+ *   writes; the file beside the refused-slice record when absent.
+ * @param warn - where a retry's failed read or write is named; nowhere when absent.
  * @returns the world the queue is read through.
  */
 export const queueWorldForRepo = (
@@ -1126,8 +1185,11 @@ export const queueWorldForRepo = (
   host: Host = hostShell({ repoRoot, scriptDir: scriptsDir }),
   clock: () => number = Date.now,
   storeMaxAgeMs: () => number = () => 0,
+  retryMarks: RefusedRetryMarks = refusedRetriesFile({ cwd: repoRoot }),
+  warn: (line: string) => void = () => {},
 ): QueueWorld => {
   const context = { repoRoot, scriptDir: scriptsDir };
+  const refusedHold = refusedHoldWithRetry(refusedSlices, retryMarks, clock, warn);
   const refs = refsGit(context);
   const plans = fleetPlanStore(context, refs);
   // THE MERGED SET'S MEMORY, HELD FOR THE LIFE OF THIS WORLD AND NOWHERE ELSE.
@@ -1396,12 +1458,7 @@ export const queueWorldForRepo = (
       // an agent waiting on a person who has not answered.
       return !answer.ok || answer.value.length > 0;
     },
-    refused: async (branch) => {
-      // AN UNREADABLE RECORD READS AS NOTHING REFUSED, as a missing one does:
-      // the hold ends when the line is gone, and nothing ages it out.
-      const answer = await refusedSlices.has(branch);
-      return answer.ok && answer.value;
-    },
+    refused: refusedHold,
     refusal: async (branch) => {
       // UNREADABLE READS AS NO DETAIL: the hold itself comes from `refused`.
       const answer = await refusedSlices.refusal(branch);
@@ -3552,7 +3609,7 @@ export const run = async (
   // Read at tick time: `prState` is declared below and the tick runs later.
   const queue = queueWorldForRepo(
     repoRoot, scriptsDir, tally, merges, undefined, undefined, checksWaitMs, hostReads.host, Date.now,
-    () => prState.prIntervalMs,
+    () => prState.prIntervalMs, undefined, warn,
   );
   // SHARES `tally` WITH `queue` ABOVE so a hand-over's fresh `queuedHasLanded`
   // call still counts toward the tick's host tally — but NOT `merges`: a
@@ -3769,6 +3826,8 @@ export const run = async (
       foreign: foreignPrWorld(foreignPrIndexFile({ cwd: repoRoot }), namedForeignPrsOf(planReadPorts)),
       // A PR A PLAN RECORDS is asked on the next beat the lock is won, not at the next listing.
       recorded: recordedPrWorld(recordedPrNumbersOf(planReadPorts), { openSweep: true }),
+      // THE SCAN'S OPEN ROWS SERVE THE DELTA'S RE-ASK, in this process only.
+      openMemo: () => scanState.openMemo ?? null,
     },
     prState,
     { lock: prReaderLock },

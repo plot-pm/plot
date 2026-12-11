@@ -285,6 +285,7 @@ const FIELD_SOURCES: Readonly<Record<string, Source>> = {
   calls: SCANNER,
   walkCache: SCANNER,
   deskHold: SCANNER,
+  openMemo: SCANNER,
   agents: {
     gap: 'readAgentRegistryWithInfo synthesizes an entry per unregistered desk and asks liveness, cleanliness and transcript usage per entry; the registry reading holds the manifests alone',
   },

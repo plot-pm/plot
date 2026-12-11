@@ -1,4 +1,5 @@
 import { post } from './passkey-client.js';
+import { boardUrl } from './board-path.js';
 
 /**
  * The sentence a "Book as Released" click shows for the route's answer.
@@ -32,6 +33,6 @@ export const releaseFinishWording = (status: number, body: Record<string, unknow
  * @returns the sentence to show.
  */
 export const finishReleaseVersion = async (version: string): Promise<string> => {
-  const done = await post('/api/release-finish', { version });
+  const done = await post(boardUrl('/api/release-finish'), { version });
   return releaseFinishWording(done.status, done.body);
 };

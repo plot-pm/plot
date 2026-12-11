@@ -4,7 +4,7 @@ import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { channelAddressFor, installObjectsReader, machineSystem, shellContext } from '@plot-pm/domain/adapters';
 import { isAnswered, logMissNotFound } from '@plot-pm/domain';
-import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, startBundleFor, type BuildBoardOptions } from './board.js';
+import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, startBundleFor, type BuildBoardOptions } from './board.js';
 import { fleetSnapshotArrived, issuesClosedReading, watchFleet } from './fleet.js';
 import { fleetState } from './controllers/fleet-state.js';
 import { probeAppKeysAtBoardStart } from './app-key-probe.js';
@@ -981,7 +981,7 @@ async function handleRequest(
       // documents (plan basenames / story slugs), so traversal (`../`) cannot
       // escape the configured directory: it simply matches no entry and 404s.
       const name = decodeURIComponent(url.pathname.slice(markdownRoute.prefix.length));
-      const html = await markdownRoute.render(opts, name, { embed });
+      const html = await markdownRoute.render(opts, name, { embed, root: documentRootOf(url.pathname, embed) });
       if (html === null) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(`${markdownRoute.label} not found`);

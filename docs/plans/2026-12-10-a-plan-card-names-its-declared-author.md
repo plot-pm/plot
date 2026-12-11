@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:**
@@ -14,6 +14,7 @@
 - **Rounds:** 3
 - **Approved:** 2026-12-10, jwloka, plan-PR #4112 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/a-plan-card-names-its-declared-author`
+- **Delivered:** 2026-12-10
 
 ## Changelog
 

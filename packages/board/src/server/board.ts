@@ -1192,8 +1192,11 @@ const collectPlanSources = async (
 interface BranchPlan {
   path: string;
   content: string;
-  /** The git author of the commit on the branch that added the plan; `''` where none was read. */
-  author: string;
+  /**
+   * The git author of the commit on the branch that added the plan; `''` where
+   * the read answered and no commit added it, `undefined` where the read failed.
+   */
+  author: string | undefined;
   /**
    * The files directly in the plan's panel directory at the branch tip the plan
    * was read from; `null` where the listing or a file could not be read.
@@ -1419,7 +1422,7 @@ export const readBranchPlans = async (
     trees.push({ branch, merged: containment, blobs: listing.ok ? listing.value : [] });
   }
   const plans: BranchPlan[] = [];
-  const authorsOf = new Map<string, ReadonlyMap<string, string>>();
+  const authorsOf = new Map<string, ReadonlyMap<string, string> | null>();
   const tipOf = new Map(branches.map(({ branch, sha }) => [branch, sha]));
   for (const { branch, path: relPath } of branchPlanSet(trees, onDefault)) {
     const blob = await refs.showFile(`origin/${branch}`, relPath);
@@ -1430,15 +1433,15 @@ export const readBranchPlans = async (
     // phase belongs in no column.
     if (!blob.ok || !blob.value) continue;
     // One author read per branch that contributes a plan: the commits on the
-    // branch that `origin/<default>` lacks. A failed read gives no author.
+    // branch that `origin/<default>` lacks. A failed read leaves the author undefined.
     if (!authorsOf.has(branch)) {
       const read = await refs.branchPlanAuthors(`origin/${defaultBranch}`, `origin/${branch}`, planDir);
-      authorsOf.set(branch, read.ok ? read.value : new Map());
+      authorsOf.set(branch, read.ok ? read.value : null);
     }
     // The panel directory at the branch tip the listing named, so the juror
     // letter comes from the branch the plan was read from.
     const panel = await panelFilesAt(refs, tipOf.get(branch) || `origin/${branch}`, relPath);
-    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? '', panel });
+    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? (authorsOf.get(branch) === null ? undefined : ''), panel });
   }
   return plans;
 };
@@ -2539,6 +2542,13 @@ interface EstateReads {
    */
   shapes: Map<string, ApproveShape>;
   planAuthors: ReadonlyMap<string, string>;
+  /**
+   * The repository-relative paths of the plans whose author read failed: every
+   * default-branch plan where `refs.planAuthors` failed, and every branch-only
+   * plan whose branch's author read failed. A working-tree-only plan is never
+   * in it.
+   */
+  authorsUnread: ReadonlySet<string>;
   /** The sprint files the default branch carries, before the working tree adds to them. */
   refSprints: SprintCard[];
   /** The stories the default branch carries, live and archived; null where the ref could not be read. */
@@ -2640,6 +2650,8 @@ const readOwnEstate = async (
   // Each staged branch plan's author, read from the commit on its branch that
   // added it; `planAuthors` below takes it where the default branch has none.
   const branchAuthors = new Map<string, string>();
+  // Each staged branch plan whose branch's author read failed.
+  const branchAuthorsUnread = new Set<string>();
   // Each staged branch plan's panel files, read at its branch tip.
   const branchPanels = new Map<string, readonly PanelFile[] | null>();
   try {
@@ -2672,7 +2684,8 @@ const readOwnEstate = async (
           fs.writeFileSync(file, plan.content, 'utf8');
           canonicalPath.set(file, plan.path);
           staged.push(file);
-          if (plan.author !== '') branchAuthors.set(plan.path, plan.author);
+          if (plan.author === undefined) branchAuthorsUnread.add(plan.path);
+          else if (plan.author !== '') branchAuthors.set(plan.path, plan.author);
           branchPanels.set(plan.path, plan.panel);
         }
       }
@@ -2776,14 +2789,15 @@ const readOwnEstate = async (
   // plan with neither (freshly created, still local) is absent from the map,
   // and gets no `card.author` below, the same way `card.assignee` is left off
   // a field the parser could not read.
-  const planAuthors = await (async () => {
-    const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
-    const authors = new Map<string, string>(read.ok ? read.value : []);
-    for (const [planPath, author] of branchAuthors) {
-      if (!authors.has(planPath)) authors.set(planPath, author);
-    }
-    return authors;
-  })();
+  const authorsRead = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
+  const planAuthors = new Map<string, string>(authorsRead.ok ? authorsRead.value : []);
+  for (const [planPath, author] of branchAuthors) {
+    if (!planAuthors.has(planPath)) planAuthors.set(planPath, author);
+  }
+  const authorsUnread = new Set([
+    ...(authorsRead.ok ? [] : planSources.filter((src) => !src.local).map((src) => src.path)),
+    ...branchAuthorsUnread,
+  ]);
   const ref = `origin/${defaultBranch}`;
   const sprintFiles = await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'));
   const refSprints = [...sprintFiles].flatMap(([relPath, content]) => {
@@ -2804,6 +2818,7 @@ const readOwnEstate = async (
     superseded: supersededByPlan,
     shapes: shapesByPlan,
     planAuthors,
+    authorsUnread,
     refSprints,
     refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, false), archived: refStoriesIn(storyFiles, true) },
     checkoutClean,
@@ -2978,9 +2993,13 @@ const readServedEstate = async (
   const branchMetas = branchOnly.map(({ path: planPath, record }) => planMetaOf(record, planPath));
   // A branch-only plan takes the author of the commit on its branch that
   // added it, where the default branch's authors have no entry for the path.
+  // An absent `author` is a failed read of its branch's authors.
   const planAuthors = new Map(Object.entries(served.authors));
+  const authorsUnread = new Set<string>();
   for (const { path: planPath, author } of branchOnly) {
-    if (author && !planAuthors.has(planPath)) planAuthors.set(planPath, author);
+    if (planAuthors.has(planPath)) continue;
+    if (author === undefined) authorsUnread.add(planPath);
+    else if (author !== '') planAuthors.set(planPath, author);
   }
   const metas = [...served.plans.map((plan) => planMetaOf(plan)), ...localMetas, ...branchMetas];
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
@@ -3027,6 +3046,7 @@ const readServedEstate = async (
     // The served inputs carry no panel files, so this reader takes no shape reading.
     shapes: new Map(),
     planAuthors,
+    authorsUnread,
     refSprints: served.sprints.map(({ sprint }) => ({
       ...sprint,
       timebox: 'none',
@@ -3478,6 +3498,7 @@ async function buildBoardOver(
     const spikeBranch = spikeOf(meta.slices)?.branch;
     factsExtras.set(relPath, {
       state: meta.phase,
+      authorUnread: reads.authorsUnread.has(relPath),
       records: {
         designRaw: meta.design_raw,
         approvedRaw: meta.approved_raw,
@@ -3827,7 +3848,7 @@ async function readPlanEstate(
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, plan.content, 'utf8');
       canonicalPath.set(file, plan.path);
-      branchOnly.set(plan.path, plan.author);
+      branchOnly.set(plan.path, plan.author ?? '');
       files.push(file);
     }
     for (const meta of await readPlanMeta(opts, files)) {
@@ -4085,7 +4106,29 @@ export interface RenderPlanOptions {
    * direct-URL view (no param) keeps the titlebar for navigation.
    */
   embed?: boolean;
+  /**
+   * The board's root relative to where the page is shown, as
+   * {@link documentRootOf} gives it; the back link and the rewritten document
+   * links start with it. Defaults to `./` for an embedded copy and `../` otherwise.
+   */
+  root?: string;
 }
+
+/**
+ * The board's root, relative to where a document page is shown.
+ *
+ * A proxy can serve the board under a path it strips, so the server cannot name
+ * the root absolutely. The full page resolves its links against its own
+ * address, one or more segments below the root; the embedded copy is shown in
+ * the board page's `srcdoc` and resolves against the board page.
+ *
+ * @param pathname - the request's path below the board's root: `/plan/<file>`,
+ *   `/story/<slug>`, `/design/<story>%2F<doc>` or `/design/<story>/<doc>`.
+ * @param embed - whether the request asked for the embedded copy (`?embed=1`).
+ * @returns `./` for the embedded copy; otherwise one `../` per segment below the route prefix.
+ */
+export const documentRootOf = (pathname: string, embed: boolean): string =>
+  embed ? './' : '../'.repeat(Math.max(1, pathname.split('/').length - 2));
 
 /**
  * Markdown → the standalone, theme-aware page both viewer routes serve.
@@ -4095,18 +4138,18 @@ export interface RenderPlanOptions {
  * the shell is a second place for the front-matter strip or the titlebar to
  * drift. `fallbackTitle` is used only when the document has no `# ` heading.
  */
-function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean): string {
+function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean, root: string): string {
   let body = marked.parse(stripFrontMatter(md), { async: false }) as string;
-  // Post-process HTML to rewrite relative plan/story links to absolute routes
+  // Rewrite relative plan/story links to their board routes, under `root`.
   body = body.replace(/href="([^"]+)"/g, (match, href) => {
     const rewritten = planRouteOfDocLink(href);
-    return rewritten !== href ? `href="${rewritten}"` : match;
+    return rewritten !== href ? `href="${root}${rewritten.slice(1)}"` : match;
   });
   const heading = md.match(/^#\s+(.+)$/m);
   const title = heading ? heading[1].trim() : fallbackTitle;
   const titlebar = embed
     ? ''
-    : '<header class="plan-titlebar"><a class="plan-back" href="/">← Board</a></header>';
+    : `<header class="plan-titlebar"><a class="plan-back" href="${root}">← Board</a></header>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -4128,11 +4171,11 @@ function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean): 
 export async function renderPlanPage(
   opts: BuildBoardOptions,
   filename: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   const md = await readPlanMarkdown(opts, filename);
   if (md === null) return null;
-  return renderMarkdownPage(md, filename, embed);
+  return renderMarkdownPage(md, filename, embed, root);
 }
 
 /**
@@ -4147,7 +4190,7 @@ export async function renderPlanPage(
 export async function renderStoryPage(
   opts: BuildBoardOptions,
   slug: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   const file = await resolveStoryFile(opts, slug);
   if (!file) return null;
@@ -4159,7 +4202,7 @@ export async function renderStoryPage(
     // rather than a 500 — the answer a reader can act on.
     return null;
   }
-  return renderMarkdownPage(md, slug, embed);
+  return renderMarkdownPage(md, slug, embed, root);
 }
 
 /**
@@ -4175,7 +4218,7 @@ export async function renderStoryPage(
 export async function renderDesignDocPage(
   opts: BuildBoardOptions,
   docPath: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   // Parse the path: <story-slug>/<design-doc-name>
   const parts = docPath.split('/');
@@ -4204,7 +4247,7 @@ export async function renderDesignDocPage(
     return null;
   }
 
-  return renderMarkdownPage(md, docName, embed);
+  return renderMarkdownPage(md, docName, embed, root);
 }
 
 /**

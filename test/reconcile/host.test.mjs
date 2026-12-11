@@ -10740,7 +10740,7 @@ ${cases}
 esac; done
 if [ -z "$body" ]; then
   case "$*" in
-    *page-token*) body='${toB64(secondPageBody)}' ;;
+    *nextPageToken=*) body='${toB64(secondPageBody)}' ;;
     *) body='${toB64(firstPageBody)}' ;;
   esac
 fi
@@ -10755,12 +10755,14 @@ test('host: issue-list jira --fix-version runs the existence check once across a
   const stub = makePagedVersionAwareCurlStub({
     versions: { PROJ: [{ name: 'kus-portal-102' }] },
     firstPageBody: jiraIssuesBody(1, { nextPageToken: 'tok-2' }),
-    secondPageBody: jiraIssuesBody(1),
+    secondPageBody: JSON.stringify({ issues: [{ key: 'PROJ-77', fields: { summary: 'Second page', created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } } }] }),
   });
   const first = runJira(['issue-list', '--fix-version', 'kus-portal-102', '--limit', '1'], stub, { PLOT_TICKET_PREFIXES: 'PROJ' });
   assert.equal(first.status, 0, first.stderr);
   const second = runJira(['issue-list', '--fix-version', 'kus-portal-102', '--limit', '1', '--page-token', 'tok-2'], stub, { PLOT_TICKET_PREFIXES: 'PROJ' });
   assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /PROJ-77/, 'the second page is served and its rows appear in the answer');
+  assert.doesNotMatch(second.stdout, /PROJ-0/, 'the first page is not served for a page-token call');
   const versionCalls = readFileSync(stub.argvFile, 'utf8').split('===\n').filter((c) => c.includes('/project/PROJ/versions')).length;
   assert.equal(versionCalls, 1, 'the second page must not repeat the existence check');
 });

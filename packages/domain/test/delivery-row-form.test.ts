@@ -526,6 +526,7 @@ describe('the You row', () => {
   const all: readonly YouReason[] = [
     'draft-plan', 'plan-approval', 'spike-approval', 'release-approval', 'test-delivered-plan', 'review-pr',
     'blocked-marker', 'fleet-stuck', 'merge-conflict', 'person-comment', 'pr-held', 'agent-died', 'no-actor', 'loose',
+    'slice-refused',
   ];
   const kindOf = (r: YouReason): ItemPlacement['kind'] =>
     r === 'loose' ? 'branch' : ['draft-plan', 'plan-approval', 'spike-approval', 'test-delivered-plan'].includes(r) ? 'plan' : 'slice';
@@ -553,6 +554,7 @@ describe('the You row', () => {
       'agent-died': ['Restart', 'red', 'the slice stopped'],
       'no-actor': ['Take over', 'red', 'no fleet actor moves the PR'],
       loose: ['Release or delete', 'grey', null],
+      'slice-refused': ['Dispatch', 'red', 'the slice stays held'],
       unbooked: ['Book as Released', 'red', 'the plans stay Delivered'],
       'main-run-blocked': ['Open run', 'red', 'merges into main wait'],
     };

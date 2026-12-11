@@ -5,6 +5,7 @@ import {
   type EventWindow,
   type WelcomeState,
 } from '@plot-pm/domain';
+import { boardScoped, boardUrl } from './board-path.js';
 
 /** The slice of `EventSource` the listener uses, so a test can substitute one. */
 export interface EventSourceLike {
@@ -32,9 +33,6 @@ export interface EventListenerOptions {
   /** The least gap between two refetches; defaults to {@link PAGE_REFETCH_WINDOW_MS}. */
   windowMs?: number;
 }
-
-const EVENTS_URL = '/api/events';
-const SHARE_NAME = 'plot-board-events';
 
 /**
  * Whether a page in this visibility state holds a stream and polls.
@@ -105,13 +103,18 @@ export const pollWhileShown = (page: PageLike | undefined, poll: () => void, ms:
  * the stream. Closing a tab that still waits aborts its lock request, so the
  * browser never grants the lock to it. A browser without either API gets a
  * stream of its own.
+ *
+ * The lock and the channel are per origin, so under a path both carry the
+ * page's base (`boardScoped`): two boards behind one origin each hold a stream.
  */
 export const openSharedEventSource = (): EventSourceLike => {
+  const url = boardUrl('/api/events');
+  const shareName = boardScoped('plot-board-events');
   if (typeof BroadcastChannel === 'undefined' || typeof navigator === 'undefined' || !navigator.locks) {
     // The DOM's handler type is narrower than the listener's; both are called with a message event.
-    return new EventSource(EVENTS_URL) as unknown as EventSourceLike;
+    return new EventSource(url) as unknown as EventSourceLike;
   }
-  const relay = new BroadcastChannel(SHARE_NAME);
+  const relay = new BroadcastChannel(shareName);
   const shared: EventSourceLike = { onmessage: null, onerror: null, close: () => undefined };
   const waiting = new AbortController();
   let closed = false;
@@ -119,9 +122,9 @@ export const openSharedEventSource = (): EventSourceLike => {
   let real: EventSource | undefined;
   relay.onmessage = (event) => shared.onmessage?.(event);
   navigator.locks
-    .request(SHARE_NAME, { signal: waiting.signal }, () => {
+    .request(shareName, { signal: waiting.signal }, () => {
       if (closed) return undefined;
-      real = new EventSource(EVENTS_URL);
+      real = new EventSource(url);
       real.onmessage = (event) => {
         relay.postMessage(event.data);
         shared.onmessage?.(event);

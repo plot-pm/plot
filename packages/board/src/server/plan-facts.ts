@@ -57,6 +57,11 @@ export interface PlanFactsExtras {
    * `null` where the build took none, which leaves Approve as the controls set it.
    */
   shapeGate?: PlanShapeGateReading | null;
+  /**
+   * Whether the build's read of the plan's git author failed; `true` makes
+   * `gitAuthor` unknown, and absent or `false` passes `card.author`.
+   */
+  authorUnread?: boolean;
 }
 
 const NO_RECORDS: PlanRecordsReading = {
@@ -137,6 +142,7 @@ export const planFactsOf = (card: CardFields, extras: PlanFactsExtras = {}): Car
     notPushed: card.notPushed === true,
     ...(extras.planningRepo === undefined ? {} : { planningRepo: extras.planningRepo }),
     shapeGate: extras.shapeGate ?? null,
+    gitAuthor: extras.authorUnread === true ? { unknown: 'failed' } : { value: card.author ?? '' },
   }, extras.directory ?? {});
 };
 

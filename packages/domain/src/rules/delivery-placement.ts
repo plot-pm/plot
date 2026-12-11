@@ -1,6 +1,7 @@
 import type { Ownership } from './ownership.js';
 import type { MainRunBlockedReading } from './main-run-blocked.js';
 import type { ReleaseUnbooked } from './release-unbooked.js';
+import { dispatchCommandHint } from './refused-retry.js';
 
 /**
  * The sections of the Delivery tab, top to bottom, and the groups inside the
@@ -93,6 +94,11 @@ export interface WorkItemReading {
   unbooked?: ReleaseUnbooked;
   /** The run of another commit the default branch's head waits behind, from `mainRunBlocked`: set only on the item that stands for it. */
   mainRunBlocked?: MainRunBlockedReading;
+  /**
+   * The `refused-slice` hold's reason, set only where the hold stays after fleetd's one retry
+   * (`refusedRetryDue` answers `spent`). Absent where nobody read the record or the retry is still owed.
+   */
+  refusedSpent?: string;
   /** The registry and the item's agent join were both read, so an item no agent acts on holds none. Absent where either was not read. */
   agentsRead?: true;
 }
@@ -166,6 +172,7 @@ export type YouReason =
   | 'agent-died'
   | 'no-actor'
   | 'loose'
+  | 'slice-refused'
   | 'unbooked'
   | 'main-run-blocked';
 
@@ -245,6 +252,7 @@ const YOU_GROUP_OF: Record<YouReason, YouGroup> = {
   'agent-died': 'blocks-delivery',
   'no-actor': 'blocks-delivery',
   loose: 'unblock',
+  'slice-refused': 'unblock',
   unbooked: 'unblock',
   'main-run-blocked': 'unblock',
 };
@@ -262,7 +270,7 @@ const YOU_CASES = Object.fromEntries(
  */
 export const youCaseOf = (reason: YouReason): YouCase => YOU_CASES[reason];
 
-const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose', 'unbooked', 'main-run-blocked'];
+const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose', 'slice-refused', 'unbooked', 'main-run-blocked'];
 
 /**
  * Whether a reason names an item the fleet cannot take further alone.
@@ -271,7 +279,8 @@ const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'm
  * move with the fold of Review a result into Blocks delivery.
  *
  * @param reason - the reason an item sits under You.
- * @returns true for `blocked-marker`, `fleet-stuck`, `merge-conflict`, `agent-died`, `loose`, `unbooked` and `main-run-blocked`.
+ * @returns true for `blocked-marker`, `fleet-stuck`, `merge-conflict`, `no-actor`, `agent-died`, `loose`,
+ *   `slice-refused`, `unbooked` and `main-run-blocked`.
  */
 export const isStuckReason = (reason: YouReason): boolean => STUCK_REASONS.includes(reason);
 
@@ -353,6 +362,52 @@ export const looseActions = (item: Pick<WorkItemReading, 'kind' | 'loose'>): Loo
   return { delete: accepted, release: { ...refused(LOOSE_REFUSAL.work), where: null } };
 };
 
+/** What the dispatch action of a refused slice reads; each fact is absent where nobody read it. */
+export interface RefusedDispatchReading {
+  /** The slice has no brief on the brief home. */
+  needsBrief?: boolean;
+  /** The slice is startable and no ref blocks its claim. */
+  claimable?: boolean;
+  /** A running agent works on the slice. */
+  agentLive?: boolean;
+}
+
+/** The refusal words of a refused slice's dispatch action. */
+export const REFUSED_DISPATCH_REFUSAL = {
+  agentLive: 'agent live',
+  noBrief: 'no brief',
+  notClaimable: 'slice not claimable',
+  unread: 'unread',
+} as const;
+
+/**
+ * The dispatch action of a `slice-refused` row, which the row always shows.
+ *
+ * @param reading - the slice's brief, claim and agent facts.
+ * @returns enabled where the slice has a brief, is claimable and no agent runs on it; otherwise disabled with
+ *   `agent live`, `no brief` or `slice not claimable`, in that order, and `unread` where a fact was not read.
+ */
+export const refusedDispatchAction = (reading: RefusedDispatchReading): LooseAction => {
+  if (reading.agentLive === true) return refused(REFUSED_DISPATCH_REFUSAL.agentLive);
+  if (reading.needsBrief === true) return refused(REFUSED_DISPATCH_REFUSAL.noBrief);
+  if (reading.claimable === false) return refused(REFUSED_DISPATCH_REFUSAL.notClaimable);
+  if (reading.agentLive === undefined || reading.needsBrief === undefined || reading.claimable === undefined) {
+    return refused(REFUSED_DISPATCH_REFUSAL.unread);
+  }
+  return accepted;
+};
+
+/**
+ * The line of a `slice-refused` row: the slice, the hold's cause and the command that dispatches it again.
+ *
+ * @param slug - the plan slug.
+ * @param branch - the refused branch.
+ * @param reason - the `refused-slice` hold's reason.
+ * @returns `<branch>: <reason> — run <dispatchCommandHint>`.
+ */
+export const refusedSliceLine = (slug: string, branch: string, reason: string): string =>
+  `${branch}: ${reason} — run ${dispatchCommandHint(slug, branch)}`;
+
 /** Whether a Mine mode shows a ticket of this ownership; no other item asks it. */
 const mineAllows = (mode: DeliveryMine, ownership: Ownership): boolean =>
   mode === 'off' || (mode === 'strict' ? ownership === 'mine' : ownership !== 'theirs');
@@ -389,6 +444,7 @@ export const youCaseOfItem = (
   if (item.testOwed === true) return YOU_CASES['test-delivered-plan'];
   if (item.delivered === true) return null;
   if (item.blockedMarker === true) return YOU_CASES['blocked-marker'];
+  if (item.refusedSpent !== undefined) return YOU_CASES['slice-refused'];
   const pr = item.pr;
   if (item.stage === 'pr' && pr !== undefined) {
     const spent = (item.corrections ?? 0) >= input.correctionBudget;

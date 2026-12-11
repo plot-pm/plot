@@ -3,7 +3,7 @@ import { askForBrief, askForBriefLogPath, briefAskPrompt, briefCommand } from '.
 import { readBriefSpent, removeBriefSpent, writeBriefSpent } from './brief-spent.js';
 import { recordActionReceipt } from './action-receipt.js';
 import type { FleetSettings } from './fleet-settings-store.js';
-import { prIndexFile, refsGit, shellContext } from '@plot-pm/domain/adapters';
+import { prIndexFile, refsGit, refusedSlicesFile, shellContext } from '@plot-pm/domain/adapters';
 import {
   LIVE_STATES,
   isAnswered,
@@ -26,10 +26,12 @@ import {
   skippedClaimedBranches,
   dispatchCandidates,
   skippedPlans,
+  dispatchCommandHint,
   firstBrieflessBranch,
   startableBranches,
   type AutoDispatchPlan,
   type FleetReading,
+  type RefusedSliceRecord,
   type Machine as MachineEntity,
 } from '@plot-pm/domain';
 import type { AgentEntry } from './registry.js';
@@ -52,6 +54,27 @@ export const openPrHeadsOf = async (opts: ActOptions): Promise<ReadonlySet<strin
   const store = await prIndexFile({ cwd: opts.repoRoot }).read(backend.value);
   if (!store.ok || store.value === null) return new Set();
   return new Set(store.value.rows.filter((row) => row.state === 'OPEN').map((row) => row.head));
+};
+
+/**
+ * The dispatch candidates of this pulse that the `refused-slice` record holds.
+ *
+ * @param opts - the repository.
+ * @param pulse - this pulse's fleet reading.
+ * @param record - the refused-slice record; the file under the common git dir by default.
+ * @returns the held branches; a branch whose read fails is left out.
+ */
+export const refusedBranchesOf = async (
+  opts: Pick<ActOptions, 'repoRoot'>,
+  pulse: FleetReading,
+  record: RefusedSliceRecord = refusedSlicesFile({ cwd: opts.repoRoot }),
+): Promise<ReadonlySet<string>> => {
+  const out = new Set<string>();
+  for (const branch of dispatchCandidates(pulse, new Set())) {
+    const held = await record.has(branch);
+    if (held.ok && held.value) out.add(branch);
+  }
+  return out;
 };
 
 /**
@@ -273,6 +296,7 @@ export function maybeAutoDispatch(
   briefSpent: Set<string> = new Set(),
   briefHome?: BriefHome,
   openPr: ReadonlySet<string> = new Set(),
+  refused: ReadonlySet<string> = new Set(),
 ): Set<string> {
   // THE ASK RECORD IS MUTATED, NOT RETURNED, and that is the one asymmetry in
   // this signature. The in-flight set is returned because its contents are
@@ -522,12 +546,22 @@ export function maybeAutoDispatch(
   // `no-eligible-wave` asks for nothing — which is what makes a plan skipped
   // for briefs distinguishable from one skipped for anything else.
   if (controls.autoDispatch) {
-    const skipped = skippedPlans(pulse, allInFlight, missingBriefs);
+    const skipped = skippedPlans(pulse, allInFlight, missingBriefs, refused);
     if (skipped.length > 0) {
       console.log(
         `auto-dispatch: skipping plan(s) with nothing startable: ` +
         `${skipped.map((p) => `${p.slug} (${p.reason})`).join(', ')}`,
       );
+    }
+    // A REFUSED SLICE NAMES THE COMMAND THAT ENDS ITS HOLD: fleetd's own
+    // dispatch keeps the hold, so only a person's dispatch starts the slice.
+    for (const plan of pulse.plans) {
+      for (const wave of plan.slices) {
+        for (const b of wave.branches) {
+          if (!refused.has(b.branch)) continue;
+          console.log(`auto-dispatch: ${b.branch} is held as refused; run ${dispatchCommandHint(planSlug(plan.file), b.branch)}`);
+        }
+      }
     }
 
     // ASK FOR THE BRIEF THE SKIP ABOVE JUST NAMED.

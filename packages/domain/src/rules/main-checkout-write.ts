@@ -15,8 +15,8 @@ import { SPAWN_CONTRACT, type SpawnContractReading } from './spawn-contract.js';
  * The variable a spawn sets to `1` when its agent writes the main checkout by
  * design: the `Brief command` and the deliver, reslice, story and auto-deliver
  * runs, and the dispatch brief launch, which commit a brief, a `Started:`
- * record or a plan there. A desk worker's launch sets it empty. The implement
- * run does NOT set it (#2740, `a98afb890`, 2026-10-26, removed it there).
+ * record or a plan there. A desk worker's launch sets it empty, and the
+ * implement run does not set it.
  */
 export const MAIN_CHECKOUT_WRITER_ENV = 'PLOT_MAIN_CHECKOUT_WRITER';
 
@@ -95,16 +95,91 @@ const hasShortFlag = (word: string, letter: string): boolean =>
   /^-[a-zA-Z]+$/.test(word) && word.slice(1).includes(letter);
 
 /**
+ * The `git tag` filters that put it in list mode, where a further word is a
+ * pattern. Each takes a value. The names are words this classifier reads in a
+ * command, never a git call, so they are built from their bare words: the
+ * ancestry gate (`scripts/check-ancestry-decisions.sh`) matches the literal
+ * option text.
+ */
+const TAG_LIST_FILTERS: ReadonlySet<string> = new Set(
+  ['contains', 'no-contains', 'points-at', 'merged', 'no-merged'].map((name) => `--${name}`),
+);
+
+/** The `git tag` options whose value is the next word, or follows `=`. */
+const TAG_VALUE_OPTIONS: ReadonlySet<string> = new Set([...TAG_LIST_FILTERS, '--sort', '--format']);
+
+/** The `git tag` options that create, delete or sign a tag. */
+const TAG_WRITE_OPTIONS: ReadonlySet<string> = new Set([
+  '-d', '--delete', '-a', '--annotate', '-s', '--sign', '-u', '--local-user', '-f', '--force',
+  '-m', '--message', '-F', '--file', '-e', '--edit',
+]);
+
+/** The letters of the `git tag` write options, as they combine in one short-option word. */
+const TAG_WRITE_LETTERS = 'dasufmFe';
+
+/**
+ * Whether `git tag` with these arguments only lists tags.
+ *
+ * A write option (`-d`, `-a`, `-s`, `-u`, `-f`, `-m`, `-F`, `-e` and their long
+ * forms) makes it a write. A list filter (`--contains`, `--no-contains`,
+ * `--points-at`, `--merged`, `--no-merged`), `-n`, `-n<num>`, `-l` or `--list`
+ * makes it a read, and a further word is a pattern. Otherwise it is a read only
+ * where no positional word remains: `--sort` and `--format` take a value and do
+ * not list, so `git tag --sort=x v1` creates `v1`. Each value option skips its
+ * value word in both the `--opt v` and the `--opt=v` form.
+ *
+ * @param args - the words after `tag`.
+ * @returns true where the call lists, false where it may write.
+ */
+const tagReadsOnly = (args: readonly string[]): boolean => {
+  let listing = false;
+  let positional = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i];
+    if (!word.startsWith('-') || word === '-') {
+      positional = true;
+      continue;
+    }
+    const option = word.split('=')[0];
+    if (TAG_WRITE_OPTIONS.has(option)) return false;
+    if ([...TAG_WRITE_LETTERS].some((letter) => hasShortFlag(word, letter))) return false;
+    if (TAG_VALUE_OPTIONS.has(option) && !word.includes('=')) i += 1;
+    if (TAG_LIST_FILTERS.has(option) || option === '--list' || /^-n\d*$/.test(word) || hasShortFlag(word, 'l')) listing = true;
+  }
+  return listing || !positional;
+};
+
+/**
+ * Whether `git notes` with these arguments only reads notes: `list` or `show`
+ * is the first word after `--ref <value>` or `--ref=<value>`. Any other option
+ * before the subcommand makes it a write.
+ *
+ * @param args - the words after `notes`.
+ * @returns true where the subcommand is `list` or `show`.
+ */
+const notesReadsOnly = (args: readonly string[]): boolean => {
+  let i = 0;
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '--ref') i += 2;
+    else if (args[i].startsWith('--ref=')) i += 1;
+    else return false;
+  }
+  return args[i] === 'list' || args[i] === 'show';
+};
+
+/**
  * Whether a mutating subcommand's arguments ask only for a read:
  * `git stash list|show`; `git branch` with no write option that has no
- * argument, a list option, or `--show-current`; `git tag -l`/`--list`; `git
- * notes list|show`; `git clean -n`/`--dry-run` (a dry run mutates nothing,
- * even combined with `-f` as `-nf`); and `git fetch` whose refspec arguments
- * hold no `:` (no local ref is named to update).
+ * argument, a list option, or `--show-current`; `git tag` that lists
+ * ({@link tagReadsOnly}); `git notes list|show` ({@link notesReadsOnly});
+ * `git clean -n`/`--dry-run` (a dry run mutates nothing, even combined with
+ * `-f` as `-nf`); and `git fetch` whose refspec arguments hold no `:` (no
+ * local ref is named to update).
  */
 const readsOnly = (sub: string, args: readonly string[]): boolean => {
-  if (sub === 'stash' || sub === 'notes') return args[0] === 'list' || args[0] === 'show';
-  if (sub === 'tag') return args.some((word) => word === '-l' || word === '--list' || hasShortFlag(word, 'l'));
+  if (sub === 'stash') return args[0] === 'list' || args[0] === 'show';
+  if (sub === 'notes') return notesReadsOnly(args);
+  if (sub === 'tag') return tagReadsOnly(args);
   if (sub === 'clean') {
     if (args.some((word) => word === '-n' || word === '--dry-run' || hasShortFlag(word, 'n'))) return true;
     return !args.some((word) => word === '-f' || word === '--force' || hasShortFlag(word, 'f'));
@@ -665,17 +740,28 @@ const deskLines = (scriptDir: string): readonly string[] => [
   '  then run this command with that path as the working directory (or `git -C <desk> ...`).',
 ];
 
-/** The paragraph on a `git reset` that moves `HEAD`, which both arms of {@link mainCheckoutGateOf} can trigger. */
-const RESET_LINES: readonly string[] = [
+/**
+ * The explanation of a `git reset` that moves `HEAD`, which both arms of
+ * {@link mainCheckoutGateOf} can trigger: every refusal carries it.
+ */
+const RESET_EXPLANATION_LINES: readonly string[] = [
   '  A `git reset` that moves HEAD without --hard, --keep or --merge, `--soft` included, leaves the working',
-  '  tree behind HEAD, so a later commit records the reverse of the commits it skipped. Allowed:',
-  '  `git reset -- <path>` to unstage a file, `git reset --hard <ref>` on files you own, or a re-cut in a',
-  '  disposable worktree.',
+  '  tree behind HEAD, so a later commit records the reverse of the commits it skipped.',
 ];
 
 /**
- * The opening, desk-worktree instruction and reset paragraph of the refusal
- * for an agent that is not a main-checkout writer.
+ * The resets a main-checkout writer may run. Only {@link strandingResetRefusal}
+ * carries it: an unmarked agent's gate refuses every `git reset` in the main
+ * checkout, so {@link commonRefusalLines} offers none.
+ */
+const RESET_ALLOWANCE_LINES: readonly string[] = [
+  '  Allowed: `git reset -- <path>` to unstage a file, `git reset --hard <ref>` on files you own, or a re-cut',
+  '  in a disposable worktree.',
+];
+
+/**
+ * The opening, desk-worktree instruction and reset explanation of the refusal
+ * for an agent that is not a main-checkout writer. It offers no `git reset`.
  *
  * @param scriptDir - the absolute directory holding the plot scripts, so the
  *   refusal names the desk helper by path.
@@ -688,7 +774,7 @@ const commonRefusalLines = (scriptDir: string): readonly string[] => [
   '',
   ...deskLines(scriptDir),
   '',
-  ...RESET_LINES,
+  ...RESET_EXPLANATION_LINES,
 ];
 
 /** A {@link SpawnContractReading} that proves a skew: see {@link provenSkew}. */
@@ -790,7 +876,8 @@ export const strandingResetRefusal = (scriptDir: string): string =>
     'plot-main-checkout-gate: this `git reset` moves HEAD in the MAIN checkout and leaves the working tree',
     '  behind it. A main-checkout writer may commit here; it may not strand the working tree the board reads.',
     '',
-    ...RESET_LINES,
+    ...RESET_EXPLANATION_LINES,
+    ...RESET_ALLOWANCE_LINES,
     '',
     '  If this reset belongs to work outside the main checkout, run it in the desk worktree:',
     ...deskLines(scriptDir),

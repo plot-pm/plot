@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import type { Card, DispatchInfo } from '../../contract/schema.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /**
  * *Needs design* — a person moves a Draft plan to Design.
@@ -39,7 +40,7 @@ export const NeedsDesignButton = ({ card, availability, onActing }: NeedsDesignB
     setState({ kind: 'running' });
     onActing?.(true);
     try {
-      const res = await fetch('/api/needs-design', {
+      const res = await fetch(boardUrl('/api/needs-design'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug: card.slug }),

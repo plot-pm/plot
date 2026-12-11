@@ -126,6 +126,23 @@ describe('mutatesGitState', () => {
     'git tag --list',
     'git notes list',
     'git notes show abc123',
+    'git tag',
+    'git tag --contains X',
+    "git tag --contains X 'v*'",
+    'git tag --contains=X',
+    'git tag --no-contains X',
+    'git tag --merged main',
+    'git tag --no-merged main',
+    'git tag --points-at HEAD',
+    'git tag --sort=-v:refname --list',
+    'git tag --format x -l',
+    'git tag -n',
+    'git tag -n3',
+    'git tag -ln',
+    'git notes --ref=x list',
+    'git notes --ref x list',
+    'git notes --ref x show abc123',
+    'git notes --ref x list add',
     'git clean -n',
     'git clean --dry-run',
     'git fetch origin main',
@@ -138,6 +155,17 @@ describe('mutatesGitState', () => {
     'git tag -d v1.0',
     'git notes add -m x',
     'git notes remove abc123',
+    'git tag v1',
+    'git tag -d v1',
+    'git tag -a v1 -m x',
+    'git tag --sort=x v1',
+    'git tag --sort x v1',
+    'git tag --format=x v1',
+    'git tag -f v1',
+    'git tag -fa v1 -m x',
+    'git notes --ref list add',
+    'git notes --ref=x add -m y',
+    'git notes --no-such-option list',
     'git clean -f',
     'git clean -fd',
     'git clean -fx',
@@ -504,6 +532,24 @@ describe('mainCheckoutWriteRefusal', () => {
     expect(unskewed).toContain('disposable worktree the way plot-dispatch.sh');
   });
 
+  it.each([
+    ['absent', 'absent' as const],
+    ['empty', 'empty' as const],
+    ['unreadable', 'unreadable' as const],
+    ['equal', equalReading],
+    ['skewed', { number: SPAWN_CONTRACT + 1 }],
+  ])('offers no git reset the gate would refuse for %s', (_label, reading) => {
+    const refusal = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', reading);
+    expect(refusal).not.toContain('git reset -- <path>');
+    expect(refusal).not.toContain('git reset --hard');
+    expect(refusal).toContain('moves HEAD without --hard, --keep or --merge');
+  });
+
+  it('carries no disposable-worktree sentence on a proven skew', () => {
+    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', { number: SPAWN_CONTRACT - 1 });
+    expect(skewed).not.toContain('disposable worktree');
+  });
+
   it('contains none of the stop/restart/kill/bootout command words, in any reading', () => {
     for (const reading of ['absent', 'empty', 'unreadable', { number: 1 }, { number: SPAWN_CONTRACT }, { number: 999 }] as const) {
       const t = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', reading);
@@ -525,6 +571,7 @@ describe('strandingResetRefusal', () => {
     expect(text).toContain('/repo/skills/plot/scripts/plot-desk-root.sh');
     expect(text).toContain('moves HEAD without --hard, --keep or --merge, `--soft` included');
     expect(text).toContain('git reset -- <path>');
+    expect(text).toContain('git reset --hard <ref>');
   });
 
   it('carries no spawner-marker sentence', () => {
@@ -533,7 +580,7 @@ describe('strandingResetRefusal', () => {
   });
 
   it('contains none of the stop/restart/kill/bootout command words', () => {
-    for (const word of FORBIDDEN) expect(text).not.toContain(word);
+    for (const word of FORBIDDEN) expect(text).not.toMatch(word);
   });
 });
 

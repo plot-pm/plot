@@ -124,31 +124,6 @@ export function PlanSourceLine({
   // than a fault in this run, the same reason a repo with no remote is reported
   // and not scolded. The sentence is the domain's, so what this board claims
   // about its own reach is asserted in a unit test rather than written here.
-  // Own clock, same shape as the Delivery footer's (`AgentList.tsx:577-601`):
-  // the server's age is true at the moment it was read and stale a second
-  // later, so this ticks forward on the page's own clock rather than
-  // re-printing a server number that ages in place.
-  //
-  // `receivedAtMs` resets to now whenever a NEW `ageSeconds` value arrives —
-  // identity-compared, so a resting poll that keeps returning the same number
-  // (a scan that has not run again yet) does not restart the clock from a
-  // value it already ticked past. It does not advance while `frozen`: a dead
-  // server stops sending new values, so the ref simply stops being reset, and
-  // the displayed age holds at whatever it last reached.
-  const receivedAtRef = useRef(Date.now());
-  const lastAgeRef = useRef(ageSeconds);
-  if (ageSeconds !== lastAgeRef.current) {
-    lastAgeRef.current = ageSeconds;
-    receivedAtRef.current = Date.now();
-  }
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (frozen || ageSeconds === null) return;
-    const id = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(id);
-  }, [frozen, ageSeconds]);
-  const displayAgeSeconds = pagePlanRefAgeSeconds(ageSeconds, receivedAtRef.current, frozen ? receivedAtRef.current : now);
-
   const ciName = ciDisplayName(ci);
   const checksLine = checksUnaskable ? (
     <p
@@ -162,6 +137,31 @@ export function PlanSourceLine({
         : `Checks not asked — ${ciName} reports none for any pull request here.`}
     </p>
   ) : null;
+
+  // Own clock, same shape as the Delivery footer's (`AgentList.tsx:577-601`):
+  // the server's age is true at the moment it was read and stale a second
+  // later, so this ticks forward on the page's own clock rather than
+  // re-printing a server number that ages in place.
+  //
+  // `receivedAtMs` resets to now whenever a NEW `ageSeconds` value arrives —
+  // identity-compared, so a resting poll that keeps returning the same number
+  // (a scan that has not run again yet) does not restart the clock from a
+  // value it already ticked past. It does not advance while `frozen`: the
+  // interval stops, so `now` holds the last tick, and the displayed age holds
+  // at the value it last counted.
+  const receivedAtRef = useRef(Date.now());
+  const lastAgeRef = useRef(ageSeconds);
+  if (ageSeconds !== lastAgeRef.current) {
+    lastAgeRef.current = ageSeconds;
+    receivedAtRef.current = Date.now();
+  }
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (frozen || ageSeconds === null) return;
+    const id = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, [frozen, ageSeconds]);
+  const displayAgeSeconds = pagePlanRefAgeSeconds(ageSeconds, receivedAtRef.current, now);
 
   const recordLines = (
     <>

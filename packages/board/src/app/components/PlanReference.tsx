@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { PlanReferenceAnswer } from '@plot-pm/domain';
 import { PlanTicketKeys } from './PlanTicketKeys.js';
+import { boardUrl } from '../lib/board-path.js';
 
 /** The keys a plain click checks before it may be intercepted — matches `TupleRow.tsx`'s own anchor handler. */
 interface ClickModifiers {
@@ -81,7 +82,7 @@ export function PlanReference({
     <span className="flex min-w-0 items-baseline">
       <PlanTicketKeys keys={answer.keys}>
         <a
-          href={answer.href}
+          href={boardUrl(answer.href)}
           data-tuple-link="plan"
           data-plan-ref
           title={title}

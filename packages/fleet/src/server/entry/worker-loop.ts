@@ -1074,6 +1074,7 @@ export const readPass = async (
     registration: 'registered',
     claim: null,
     takeUpRefused: null,
+    takeUpCause: '',
     // A SPRINT SLICE IS CUT FROM ITS SPRINT BRANCH: the supervisor records the
     // slice's base in the manifest at hand-over.
     base: sliceBaseRef(manifest.base, config.base),
@@ -1405,6 +1406,19 @@ export const takeUpRefusalOf = (applied: readonly AppliedWrite[]): TakeUpRefusal
 };
 
 /**
+ * What the port said when the take-up write a pass stopped on was refused.
+ *
+ * @param applied - what `performLoopWrites` answered.
+ * @returns the refused write's `reason` on one line, or `''` where the last
+ *   write landed or its port gave no reason.
+ */
+export const takeUpCauseOf = (applied: readonly AppliedWrite[]): string => {
+  const last = applied.at(-1);
+  if (last === undefined || last.result.ok) return '';
+  return (last.result.reason ?? last.reason ?? '').replace(/\s+/g, ' ').trim();
+};
+
+/**
  * The operator's line for a refused take-up write, in the shell's words where
  * the shell has them (`plot-worker-loop.sh`, the claim push's `case`).
  *
@@ -1412,6 +1426,7 @@ export const takeUpRefusalOf = (applied: readonly AppliedWrite[]): TakeUpRefusal
  * @param claim - what `claimAnswer` said; read for a refused push only.
  * @param branch - the branch the take-up was for.
  * @param worktree - the desk.
+ * @param cause - what git said for a refused desk reset; `''` where none is known.
  * @returns one line.
  */
 export const takeUpLine = (
@@ -1419,9 +1434,10 @@ export const takeUpLine = (
   claim: ClaimHolderAnswer | null,
   branch: string,
   worktree: string,
+  cause = '',
 ): string => {
   const free = 'the assignment is cleared and the agent goes free';
-  if (refused === 'desk-reset') return `plot-worker-loop: could not reset the desk at ${worktree} onto ${branch}; ${free}`;
+  if (refused === 'desk-reset') return `plot-worker-loop: could not reset the desk at ${worktree} onto ${branch}${cause === '' ? '' : ` — ${cause}`}; ${free}`;
   if (refused === 'commit') return `plot-worker-loop: could not commit the claim for ${branch} at ${worktree}; ${free}`;
   switch (claim) {
     case 'held-by-agent':
@@ -2174,8 +2190,9 @@ export const runWorkerLoop = async (deps: LoopDeps): Promise<number> => {
     if (refused !== null) {
       const branch = readings.assignedBranch;
       const claim = refused === 'push' ? await readClaimAnswer(deps.ports, branch, readings.base, readings.session) : null;
-      deps.log(takeUpLine(refused, claim, branch, worktree));
-      const cleared = agentLoop({ ...readings, takeUpRefused: refused, claim });
+      const cause = takeUpCauseOf(applied);
+      deps.log(takeUpLine(refused, claim, branch, worktree, cause));
+      const cleared = agentLoop({ ...readings, takeUpRefused: refused, takeUpCause: cause, claim });
       await performLoopWrites(loopWritesOf(cleared.writes, deps.sdk !== undefined), deps.ports, worktree);
     }
 
