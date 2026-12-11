@@ -1,7 +1,10 @@
+/** The plural the earlier vocabulary used for slices, as it appears in story and ticket prose. */
+const LEGACY_SLICES_WORD = 'waves';
+
 /** Words that carry no meaning as a topic, and that end no bigram. */
 const STOP_WORDS = new Set([
   // Plot implementation terms (too specific to the tool itself)
-  'plan', 'plans', 'branch', 'branches', 'wave', 'waves', 'sprint', 'sprints',
+  'plan', 'plans', 'branch', 'branches', 'wave', LEGACY_SLICES_WORD, 'sprint', 'sprints',
   'story', 'stories', 'board', 'agent', 'agents', 'fleet', 'dispatch',
   'ref', 'refs', 'scan', 'pulse', 'claim', 'claims', 'worktree', 'worktrees',
   'skill', 'skills', 'spoke', 'spokes', 'hub', 'phase', 'phases',
