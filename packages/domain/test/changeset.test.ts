@@ -492,3 +492,91 @@ describe('parseChangeset — the shapes a bumps block can take', () => {
     });
   });
 });
+
+describe('checkChangeset — the root level holds the highest skill bump', () => {
+  const ROOT = 'plot';
+  const DESCRIPTION = 'A description that is comfortably long enough to pass the floor.';
+
+  /** A changeset with the given frontmatter lines and skill bumps. */
+  const leveled = (front: string[], skills: string[]) =>
+    [
+      '---',
+      ...front,
+      '---',
+      '',
+      DESCRIPTION,
+      '',
+      OPEN,
+      'bumps:',
+      '  skills:',
+      ...skills.map((line) => `    ${line}`),
+      CLOSE,
+      '',
+    ].join('\n');
+
+  it('refuses a patch root under a minor skill bump, naming skill and both levels', () => {
+    const problems = checkChangeset(
+      leveled(["'plot': patch"], ['plot-dispatch: minor']),
+      WORKSPACE,
+      ROOT,
+    );
+    expect(problems).toEqual([
+      { refusal: 'plot-level-below-bumps', detail: 'plot-dispatch: minor > plot: patch' },
+    ]);
+  });
+
+  it('accepts a root level equal to or above the highest skill bump', () => {
+    expect(checkChangeset(leveled(["'plot': minor"], ['plot-dispatch: minor']), WORKSPACE, ROOT)).toEqual([]);
+    expect(checkChangeset(leveled(["'plot': minor"], ['plot-dispatch: patch']), WORKSPACE, ROOT)).toEqual([]);
+    expect(checkChangeset(leveled(["'plot': major"], ['plot-dispatch: minor']), WORKSPACE, ROOT)).toEqual([]);
+  });
+
+  it('accepts the well-formed patch fixture', () => {
+    expect(checkChangeset(wellFormed, WORKSPACE, ROOT)).toEqual([]);
+  });
+
+  it('refuses a skill bump with no root entry, naming the level none', () => {
+    const problems = checkChangeset(
+      leveled(["'@plot-pm/board': patch"], ['plot: patch']),
+      WORKSPACE,
+      ROOT,
+    );
+    expect(problems).toEqual([
+      { refusal: 'plot-level-below-bumps', detail: 'plot: patch > plot: none' },
+    ]);
+  });
+
+  it('refuses on the highest level of a mixed block and names that skill', () => {
+    const problems = checkChangeset(
+      leveled(["'plot': patch"], ['plot: patch', 'plot-deliver: major', 'plot-idea: minor']),
+      WORKSPACE,
+      ROOT,
+    );
+    expect(problems).toEqual([
+      { refusal: 'plot-level-below-bumps', detail: 'plot-deliver: major > plot: patch' },
+    ]);
+  });
+
+  it('accepts a block with no skills whatever the frontmatter says', () => {
+    expect(checkChangeset(leveled(["'@plot-pm/board': patch"], []), WORKSPACE, ROOT)).toEqual([]);
+  });
+
+  it('sets no floor from a skill level outside patch, minor and major', () => {
+    expect(checkChangeset(leveled(["'@plot-pm/board': patch"], ['plot: minr']), WORKSPACE, ROOT)).toEqual([]);
+  });
+
+  it('checks no floor when no root package is given', () => {
+    expect(checkChangeset(leveled(["'plot': patch"], ['plot-dispatch: major']), WORKSPACE)).toEqual([]);
+  });
+});
+
+describe('parseChangeset — the frontmatter levels', () => {
+  it('reads each package level with quotes stripped from name and level', () => {
+    const text = ['---', "'plot': 'minor'", '"@plot-pm/board": "patch"', '---', '', 'body'].join('\n');
+    expect(parseChangeset(text).levels).toEqual({ plot: 'minor', '@plot-pm/board': 'patch' });
+  });
+
+  it('yields no levels when there is no frontmatter', () => {
+    expect(parseChangeset('just prose, no frontmatter at all\n').levels).toEqual({});
+  });
+});
