@@ -129,6 +129,6 @@ describe('the board reads the default-branch reading from its estate', () => {
     const controller = fs.readFileSync(path.join(HERE, '../../src/server/controllers/board-answer.ts'), 'utf8');
     expect(src).toMatch(/boardAnswer\(opts, estate, HOST,/);
     expect(src).toMatch(/const estate = estateFromEnv\(opts\);/);
-    expect(controller).toMatch(/boardState\(boardQueryFor\(opts, estate\)\)/);
+    expect(controller).toMatch(/boardState\(\{ \.\.\.boardQueryFor\(opts, estate\), tickets \}\)/);
   });
 });
