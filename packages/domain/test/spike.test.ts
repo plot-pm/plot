@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { licensedSpike, spikeOf, spikeSliceOf } from '../src/rules/spike.js';
+import { isSliceSpike, licensedSpike, spikeOf, spikeSliceOf } from '../src/rules/spike.js';
 
 describe('spikeOf', () => {
   it('names the annotated branch and its slice', () => {
@@ -78,5 +78,28 @@ describe('licensedSpike', () => {
 
   it('checks the record before the marker', () => {
     expect(reason('2026-10-12, jwloka, in-session', [{ branches: [{ branch: 'feature/a' }] }])).toBe('spike-record-branchless');
+  });
+});
+
+describe('isSliceSpike', () => {
+  it('holds for a slice named Tracer with no annotated branch', () => {
+    expect(isSliceSpike('Tracer', [{ branch: 'feature/a' }])).toBe(true);
+  });
+
+  it('holds for a slice named Setup that holds a branch with spike: true', () => {
+    expect(isSliceSpike('Setup', [{ branch: 'feature/a', spike: false }, { branch: 'feature/b', spike: true }])).toBe(true);
+  });
+
+  it('does not hold for a slice with neither the name nor an annotated branch', () => {
+    expect(isSliceSpike('Setup', [{ branch: 'feature/a', spike: false }, { branch: 'feature/b' }])).toBe(false);
+    expect(isSliceSpike('', [])).toBe(false);
+  });
+
+  it.each(['Tracer', 'tracer', 'Spike', 'Tracer bullet', 'Spike bullets', '  Tracer  '])('reads the name %j as a spike', (name) => {
+    expect(isSliceSpike(name, [])).toBe(true);
+  });
+
+  it.each(['Implementation', 'Shaped', 'Tracer-adjacent refactor', 'post-spike cleanup'])('reads the name %j as no spike', (name) => {
+    expect(isSliceSpike(name, [])).toBe(false);
   });
 });

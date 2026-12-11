@@ -40,6 +40,26 @@ export const spikeOf = (slices: readonly SpikeSlice[]): Spike | undefined => {
   return found.length === 1 ? found[0] : undefined;
 };
 
+/** The slice names that mark a slice as a spike, matched case-insensitively on the whole name. */
+export const SPIKE_SLICE_NAMES = ['tracer', 'spike'] as const;
+
+/**
+ * Whether a slice is a spike.
+ *
+ * Holds where the slice's name, trimmed and lowercased, is `tracer` or `spike`,
+ * alone or followed by `bullet` or `bullets`, or where any of its branches
+ * carries `spike: true`. A branch with no `spike` flag counts as unannotated.
+ *
+ * @param name - the slice's heading, or `''` where it names none.
+ * @param branches - the slice's branches.
+ * @returns true where the name or a branch marks the slice as a spike.
+ */
+export const isSliceSpike = (name: string, branches: readonly SpikeBranch[]): boolean => {
+  const n = name.trim().toLowerCase();
+  return SPIKE_SLICE_NAMES.some((s) => n === s || n === `${s} bullet` || n === `${s} bullets`) ||
+    branches.some((b) => b.spike === true);
+};
+
 /**
  * The position of the slice that holds a plan's spike, among the slices a
  * caller shows, or nothing.

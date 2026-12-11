@@ -8,6 +8,7 @@ import {
   phaseColumns,
   planningColumns,
   phaseOfPlan,
+  TRACER_DESIGN_STATES,
   revealsReleased,
   phaseOfStory,
   phaseWorkflows,
@@ -108,6 +109,15 @@ describe('phaseOfPlan — a tracer plan', () => {
 
   it('keeps a deliverable tracer plan in Design', () => {
     expect(phaseOfPlan(DEFAULT_PHASE_MAP, { state: 'approved', deliverable: true, tracer: true })).toBe('Design');
+  });
+
+  it.each(['rejected', 'superseded', 'unknown'])('reads a %s tracer plan in no phase, as a plain plan reads', (state) => {
+    expect(phaseOfPlan(DEFAULT_PHASE_MAP, { state, tracer: true })).toBeNull();
+    expect(phaseOfPlan(DEFAULT_PHASE_MAP, { state, tracer: true })).toBe(phaseOfPlan(DEFAULT_PHASE_MAP, { state }));
+  });
+
+  it('lists the four states a tracer plan reads in Design', () => {
+    expect(TRACER_DESIGN_STATES).toEqual(['draft', 'design', 'approved', 'delivered']);
   });
 
   it('leaves a released tracer plan in Released', () => {

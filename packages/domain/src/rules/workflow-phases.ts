@@ -135,11 +135,19 @@ export interface PlanPhaseReadings {
 }
 
 /**
+ * The plan states in which a tracer plan reads in the phase holding `plan:design`.
+ *
+ * A tracer plan in any other state reads in the phase holding that state, or in no phase.
+ */
+export const TRACER_DESIGN_STATES = ['draft', 'design', 'approved', 'delivered'] as const;
+
+/**
  * The phase a plan reads in.
  *
- * A tracer plan reads in the phase holding `plan:design` in every state but `released`, and in
- * its state's own phase when no phase holds that. A deliverable plan reads in the phase holding `plan:delivered`, and in its state's own phase
- * when no phase holds that.
+ * A tracer plan in one of {@link TRACER_DESIGN_STATES} reads in the phase holding `plan:design`,
+ * and in its state's own phase when no phase holds that. A tracer plan in any other state reads
+ * in the phase holding that state, or in none. A deliverable plan reads in the phase holding
+ * `plan:delivered`, and in its state's own phase when no phase holds that.
  *
  * @param map - the declared phases.
  * @param readings - the plan's state and deliverability.
@@ -148,7 +156,7 @@ export interface PlanPhaseReadings {
 export const phaseOfPlan = (map: PhaseMap, readings: PlanPhaseReadings): string | null => {
   const holding = (state: string): string | null =>
     map.find((entry) => (entry.plan as readonly string[]).includes(state))?.name ?? null;
-  if (readings.tracer && readings.state !== 'released') {
+  if (readings.tracer && (TRACER_DESIGN_STATES as readonly string[]).includes(readings.state)) {
     const design = holding('design');
     if (design !== null) return design;
   }

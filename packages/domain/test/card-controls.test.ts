@@ -53,21 +53,38 @@ describe('cardControls', () => {
     expect(cardControls({ state: 'approved', status, started: true }).readyToStart).toBe(false);
   });
 
+  it.each(STATUSES)('deliver follows the status: %s', (status) => {
+    const expected = status === 'deliverable' || status === 'proven';
+    for (const state of [...STATES, 'rejected', 'superseded', 'none']) {
+      for (const started of [false, true]) {
+        expect(cardControls({ state, status, started }).deliver).toBe(expected);
+      }
+    }
+  });
+
+  it.each<PlanStatus>(['approved', 'in-progress', 'delivered', 'withdrawn'])('offers no Deliver on a %s plan', (status) => {
+    expect(cardControls({ state: 'approved', status, started: true }).deliver).toBe(false);
+  });
+
+  it.each<PlanStatus>(['deliverable', 'proven'])('offers Deliver on a %s plan', (status) => {
+    expect(cardControls({ state: 'approved', status, started: true }).deliver).toBe(true);
+  });
+
   it('offers Approve, Interrogate and the rounds badge on a Design plan', () => {
     expect(cardControls({ state: 'design', status: 'open', started: false })).toEqual({
-      approve: true, needsDesign: false, interrogate: true, roundsBadge: true, dispatch: false, readyToStart: false, approveSpike: false, confirmSlices: false, spikeState: null, spikeUnlicensed: null,
+      approve: true, needsDesign: false, interrogate: true, roundsBadge: true, dispatch: false, readyToStart: false, approveSpike: false, confirmSlices: false, deliver: false, spikeState: null, spikeUnlicensed: null,
     });
   });
 
   it('offers needsDesign and the rounds badge on a Draft plan', () => {
     expect(cardControls({ state: 'draft', status: 'draft', started: false })).toEqual({
-      approve: true, needsDesign: true, interrogate: true, roundsBadge: true, dispatch: false, readyToStart: false, approveSpike: false, confirmSlices: false, spikeState: null, spikeUnlicensed: null,
+      approve: true, needsDesign: true, interrogate: true, roundsBadge: true, dispatch: false, readyToStart: false, approveSpike: false, confirmSlices: false, deliver: false, spikeState: null, spikeUnlicensed: null,
     });
   });
 
   it('offers nothing on a state the workflow does not know', () => {
     expect(cardControls({ state: 'weird', status: 'draft', started: false })).toEqual({
-      approve: false, needsDesign: false, interrogate: false, roundsBadge: false, dispatch: false, readyToStart: false, approveSpike: false, confirmSlices: false, spikeState: null, spikeUnlicensed: null,
+      approve: false, needsDesign: false, interrogate: false, roundsBadge: false, dispatch: false, readyToStart: false, approveSpike: false, confirmSlices: false, deliver: false, spikeState: null, spikeUnlicensed: null,
     });
   });
 });
@@ -76,6 +93,11 @@ describe('CardControlsSchema', () => {
   it('reads a payload written before needsDesign existed as needsDesign: false', () => {
     const older = { approve: true, interrogate: true, roundsBadge: true, dispatch: false, readyToStart: false };
     expect(CardControlsSchema.parse(older).needsDesign).toBe(false);
+  });
+
+  it('reads a payload written before deliver existed as deliver: false', () => {
+    const older = { approve: false, interrogate: false, roundsBadge: false, dispatch: false, readyToStart: false };
+    expect(CardControlsSchema.parse(older).deliver).toBe(false);
   });
 
   it('has no commission field', () => {
