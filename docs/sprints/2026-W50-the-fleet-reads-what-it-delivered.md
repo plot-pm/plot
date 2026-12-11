@@ -21,6 +21,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 
 ### Should Have
 - [ ] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
+- [ ] [the-struck-population-test-pins-no-live-count] The struck-population test pins no live count (#4152) <!-- pr: #4154, branch: bug/the-struck-population-test-pins-no-live-count -->
 
 ### Could Have
 
