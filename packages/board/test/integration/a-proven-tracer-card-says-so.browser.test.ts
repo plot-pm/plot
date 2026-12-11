@@ -102,14 +102,15 @@ describe('a proven tracer card and an annotated spike slice', () => {
   it('shows the spike badge on a slice named Setup that holds an annotated branch', async () => {
     const page = await open('agents');
     try {
-      const plan = page.locator(`li[data-plan-row="${SPIKED.slug}"]`);
+      const section = page.locator('ul[role="grid"][aria-label^="Input to the fleet"]');
+      const plan = section.locator(`li[data-plan-row="${SPIKED.slug}"]`);
       await plan.waitFor({ timeout: 10_000 });
       await plan.locator('[aria-expanded]').first().click();
-      const setup = page.locator('[data-slice-row="Setup"]');
+      const setup = section.locator('[data-slice-row="Setup"]');
       await setup.waitFor({ timeout: 10_000 });
       expect(await setup.getAttribute('data-slice-spike')).toBe('');
       expect(await setup.locator('[data-slice-kind="spike"]').textContent()).toBe('spike');
-      const rest = page.locator('[data-slice-row="Rest"]');
+      const rest = section.locator('[data-slice-row="Rest"]');
       expect(await rest.getAttribute('data-slice-spike')).toBeNull();
       expect(await rest.locator('[data-slice-kind="spike"]').count()).toBe(0);
     } finally { await page.close(); }
