@@ -10,6 +10,7 @@ import {
   phaseGateRefusal,
   phaseWordOf,
   planPathFor,
+  knownPhaseOf,
   planPhaseOf,
   slugOfBranch,
   unpushedPlanNote,
@@ -53,8 +54,26 @@ describe('planPhaseOf', () => {
     expect(planPhaseOf('---\nphase: Design\nphase: Approved\n---\n')).toBe('design');
   });
 
-  it('answers null for a plan that names no phase', () => {
-    expect(planPhaseOf('# P\n\nno status\n')).toBeNull();
+  it('answers NONE for a plan that names no phase', () => {
+    expect(planPhaseOf('# P\n\nno status\n')).toBe('NONE');
+  });
+
+  it('answers UNKNOWN for a ## Status value with no known word, and does not read front matter', () => {
+    expect(planPhaseOf('---\nstatus: draft\n---\n# P\n\n## Status\n\n- **State:** TBD\n')).toBe('UNKNOWN');
+  });
+
+  it('reads State over an earlier Phase line', () => {
+    expect(planPhaseOf('# P\n\n## Status\n\n- **Phase:** Draft\n- **State:** Approved\n')).toBe('approved');
+  });
+
+  it('skips a fenced ## Status example and reads front matter', () => {
+    expect(planPhaseOf('---\nstatus: approved\n---\n# P\n\n```\n## Status\n\n- **State:** Draft\n```\n')).toBe('approved');
+  });
+
+  it('maps UNKNOWN and NONE to null for a caller that reads a phase or nothing', () => {
+    expect(knownPhaseOf('UNKNOWN')).toBeNull();
+    expect(knownPhaseOf('NONE')).toBeNull();
+    expect(knownPhaseOf('design')).toBe('design');
   });
 });
 

@@ -1,5 +1,5 @@
 import type { TicketRecord } from '../entities/ticket-record.js';
-import { planPhaseOf } from './phase-gate.js';
+import { knownPhaseOf, planPhaseOf } from './phase-gate.js';
 import { ADMITTED_BY_CYCLE, issuesOf } from './state-transition.js';
 import { activeSprintOf, ticketRecordOf } from './sprint-ticket-record.js';
 import { unstruckSprintMembers, type SprintFile } from './sprint-membership.js';
@@ -83,7 +83,7 @@ export const admissionReason = (pr: number, item: string): string => `${ADMITTED
 export const admitByCycle = (r: AdmitReadings): AdmitVerdict => {
   const refuse = (reason: AdmitRefusalReason, detail: string): AdmitVerdict => ({ outcome: 'refused', reason, detail });
 
-  const phase = planPhaseOf(r.planText);
+  const phase = knownPhaseOf(planPhaseOf(r.planText));
   if (phase !== 'approved') {
     return refuse('plan-not-approved', `plan '${r.slug}' is ${phase ?? 'in no phase'}; only an Approved plan joins a running sprint.`);
   }
