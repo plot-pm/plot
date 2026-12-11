@@ -1,10 +1,33 @@
 import type { Action, CardFacts, Known, Ref } from '../entities/card-facts.js';
-import { resolvePerson, type PersonDirectory } from '../entities/person.js';
+import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.js';
+import type { TicketSource } from './ownership.js';
 import type { PlanStatus } from './phase.js';
 import { storyIsLive } from './story-issue.js';
 import type { TicketLane } from './ticket-lane.js';
 import type { TicketLaneRow } from './ticket-lanes.js';
 import { planAnswersTicket, type TicketPlan } from './ticket-phase.js';
+
+/**
+ * The handles a ticket card names for its assignees. A host-login assignee
+ * resolves through the directory and otherwise reads as written. A
+ * `tracker-account` assignee resolves through its `<prefix><account>`
+ * spelling and is left out where the directory does not declare it, since
+ * that spelling is an email address or an opaque account ID.
+ *
+ * @param assignees - the row's assignees, as the tracker spells them.
+ * @param source - how the source writes them; `null` reads them as written.
+ * @param directory - the declared `People` spellings.
+ * @returns the handles to show, in the row's order.
+ */
+const shownAssignees = (
+  assignees: readonly string[], source: TicketSource | null, directory: PersonDirectory,
+): string[] => {
+  if (source?.match !== 'tracker-account') return assignees.map((name) => resolvePerson(name, directory).handle);
+  return assignees
+    .map((name) => `${source.prefix}${name.trim()}`)
+    .filter((spelling) => declaresSpelling(spelling, directory))
+    .map((spelling) => resolvePerson(spelling, directory).handle);
+};
 
 /** What `ticketCardFacts` reads of one ticket. */
 export interface TicketCardFactsReadings {
@@ -98,7 +121,7 @@ export const ticketCardFacts = (readings: TicketCardFactsReadings, directory: Pe
 
   const ticket: Ref = { kind: 'ticket', key: row.id, title: row.title, lane };
   const opened = isoDate(row.createdAt);
-  const assignees = row.assignees.map((name) => resolvePerson(name, directory).handle);
+  const assignees = shownAssignees(row.assignees, row.source, directory);
 
   return {
     identity: { kind: 'ticket', id: row.id, key: row.id, title: row.title, summary: null, type: null, opens: ticket, alerts: [] },

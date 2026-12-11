@@ -168,6 +168,26 @@ describe('ticketCardFacts lineage and progress', () => {
     expect(out.ownership.assignees).toEqual({ value: ['jwloka'] });
   });
 
+  it('shows a declared Jira account by its handle and leaves an undeclared one out', () => {
+    const jira = { service: 'jira', match: 'tracker-account', prefix: 'jira:' } as const;
+    const out = ticketCardFacts(
+      { lane: 'open', row: row({ assignees: ['a@x.io', 'b@x.io'], source: jira }), plans: { value: [] }, stories: { value: [] } },
+      { 'jira:b@x.io': 'max' },
+    );
+    expect(out.ownership.assignees).toEqual({ value: ['max'] });
+    const none = ticketCardFacts(
+      { lane: 'open', row: row({ assignees: ['5b10ac8d82e05b22cc7d4ef5'], source: jira }), plans: { value: [] }, stories: { value: [] } },
+    );
+    expect(none.ownership.assignees).toEqual({ value: [] });
+    expect(none.ownership.assignedFrom).toBeNull();
+  });
+
+  it('shows an undeclared host login as written', () => {
+    const github = { service: 'github', match: 'host-login' } as const;
+    const out = ticketCardFacts({ lane: 'open', row: row({ assignees: ['someone'], source: github }), plans: { value: [] }, stories: { value: [] } });
+    expect(out.ownership.assignees).toEqual({ value: ['someone'] });
+  });
+
   it('reads no opened date and no assignment for a ticket with no date, an undated value, or no assignee', () => {
     for (const createdAt of [null, 'yesterday']) {
       const out = facts({ row: row({ createdAt }) });
