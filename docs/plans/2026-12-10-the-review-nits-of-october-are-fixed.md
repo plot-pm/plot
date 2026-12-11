@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4111 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-review-nits-of-october-are-fixed-board`
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-review-nits-of-october-are-fixed-contracts`
+- **Started:** 2026-12-11, Jan Wloka, `docs/the-review-nits-of-october-are-fixed-prose`
 
 ## Changelog
 
