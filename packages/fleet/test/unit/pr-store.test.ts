@@ -72,6 +72,13 @@ const fakeHost = (rows: readonly string[], code = 0, stderr = ''): string => {
     + 'if [ "$1" = pr-list ]; then\n'
     + `${body}\n`
     + (stderr ? `  printf '%s\\n' ${JSON.stringify(stderr)} >&2\n` : '')
+    // A CLEAN ANSWER CLAIMS ITS PAGE WHOLE, as `plot-host.sh`'s
+    // `pr_list_report_complete` does for a page below its limit. A page with no
+    // claim reads `possibly-truncated`, and a full read that the adapter doubts
+    // folds as truncated rather than whole.
+    + (code === 0 && stderr === ''
+      ? `  for s in all open merged closed declined; do printf '%s\\n' "plot-host: github pr-list state=$s page complete" >&2; done\n`
+      : '')
     + `  exit ${code}\nfi\nexit 0\n`,
   );
   fs.chmodSync(path.join(dir, 'plot-host.sh'), 0o755);
@@ -301,6 +308,28 @@ describe('a partial answer merges rather than replaces', () => {
     fs.writeFileSync(file, JSON.stringify({ ...held, wholeAt: '2026-01-01T00:00:00Z' }));
     await refresh(host([line()]), home);
     expect(onDisk(home)?.rows.map((r) => r.number)).toEqual([1]);
+  });
+
+  it('keeps the rows past the cut where a full read stopped at its limit, and stores it as truncated', async () => {
+    const home = storeHome();
+    await refresh(host([line(), line({ number: 2, head: 'feature/two', state: 'MERGED' })]), home);
+    const file = path.join(home, 'github.json');
+    const held = decodePrIndex(fs.readFileSync(file, 'utf8'))!;
+    fs.writeFileSync(file, JSON.stringify({ ...held, wholeAt: '2026-01-01T00:00:00Z' }));
+    const cut = 'plot-host: github pr-list state=all possibly truncated (1 rows, requested limit 1 unprovable)';
+    await refresh(host([line({ number: 3, head: 'feature/three' })], 0, cut), home);
+    const folded = onDisk(home);
+    expect(folded?.rows.map((r) => r.number)).toEqual([1, 2, 3]);
+    expect(folded?.complete).toBe(false);
+    expect(folded?.truncated).toBe(true);
+  });
+
+  it('stores a full read that claims its page whole as complete, with no truncated key', async () => {
+    const home = storeHome();
+    await refresh(host([line()]), home);
+    const folded = onDisk(home);
+    expect(folded?.complete).toBe(true);
+    expect(folded !== null && 'truncated' in folded).toBe(false);
   });
 });
 

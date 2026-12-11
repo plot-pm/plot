@@ -3020,6 +3020,58 @@ describe('mergedBranches reads a current store as a delta against the host', () 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('asks a Bitbucket delta, not the 50-row listing, over a truncated store with 50 merged rows', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-truncated-'));
+    const log = join(dir, 'calls.log');
+    try {
+      writeFileSync(
+        join(dir, 'plot-host.sh'),
+        [
+          '#!/usr/bin/env bash',
+          `echo "$*" >> '${log}'`,
+          'case "$1" in',
+          '  backend) echo bitbucket ;;',
+          '  pr-list) echo \'{"number":99,"head":"feature/fresh","state":"MERGED","draft":false,"url":"","mergeCommit":""}\' ;;',
+          'esac',
+        ].join('\n') + '\n',
+      );
+      chmodSync(join(dir, 'plot-host.sh'), 0o755);
+      const merged = Array.from({ length: 50 }, (_, i) => row(i + 1, `feature/m${i + 1}`, 'MERGED'));
+      const tally = { calls: 0 };
+      const queue = queueWorldForRepo(dir, dir, tally, undefined, storeOf(merged, { complete: false, truncated: true }));
+      await primed(queue, tally, log);
+      const answer = await queue.mergedBranches();
+      expect(answer.kind).toBe('delta');
+      expect(answer.merged.has('feature/fresh')).toBe(true);
+      expect(answer.merged.has('feature/m1')).toBe(true);
+      expect(answer.merged.has('feature/never-listed')).toBe(false);
+      const calls = readFileSync(log, 'utf8').trim().split('\n');
+      expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 50 --since 2026-10-20T12:33:56Z']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('asks the 50-row Bitbucket listing over a truncated store with 49 merged rows', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'registryd-merged-truncated-short-'));
+    const log = join(dir, 'calls.log');
+    try {
+      writeFileSync(
+        join(dir, 'plot-host.sh'),
+        ['#!/usr/bin/env bash', `echo "$*" >> '${log}'`, 'case "$1" in', '  backend) echo bitbucket ;;', '  pr-list) exit 0 ;;', 'esac'].join('\n') + '\n',
+      );
+      chmodSync(join(dir, 'plot-host.sh'), 0o755);
+      const merged = Array.from({ length: 49 }, (_, i) => row(i + 1, `feature/m${i + 1}`, 'MERGED'));
+      const queue = queueWorldForRepo(dir, dir, { calls: 0 }, undefined, storeOf(merged, { complete: false, truncated: true }));
+      await primed(queue, { calls: 0 }, log);
+      await queue.mergedBranches();
+      const calls = readFileSync(log, 'utf8').trim().split('\n');
+      expect(calls.filter((c) => c.startsWith('pr-list'))).toEqual(['pr-list --state merged --limit 50']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('mergedBranches asks the plain listing once an hour', () => {
