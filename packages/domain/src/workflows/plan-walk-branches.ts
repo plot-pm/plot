@@ -1,7 +1,7 @@
 import { mergeSubjectForms } from '../adapters/host/merge-subjects.js';
 import type { Pr } from '../entities/pr.js';
 import { answered, failed, type PortResult } from '../port-result.js';
-import type { Host, HostRefusal } from '../ports/host.js';
+import type { Host, HostRefusal, PrLookup } from '../ports/host.js';
 import type { Containment, Refs } from '../ports/refs.js';
 import {
   branchState,
@@ -25,6 +25,7 @@ import { indexSettlesBranch } from '../rules/known-pr.js';
 import { foreignPrKey } from '../rules/foreign-pr-store.js';
 import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.js';
 import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.js';
+import { slicePrNumber } from '../rules/slice-pr-number.js';
 
 /** How many merge commits the subject lookup walks, as the shell scan caps it. */
 const MERGE_WALK = 20000;
@@ -302,6 +303,14 @@ const readingOfPr = (pr: Pr | null): PrReading => {
  * A PR LISTING THE CALLER HOLDS REPLACES THE HOST CALL. With `input.prs`
  * the stage calls no `Host.prList`; see {@link BranchStageInput.prs}.
  *
+ * THE PER-NAME HOST QUESTIONS are bounded by names the listing cannot answer:
+ * a branch with no remote ref, a prerequisite, and the PR a refless native
+ * slice's line names (`→ #N` or `PR: #N`, read by `slicePrNumber`). The named
+ * PR is asked by number, once per walk, even where the listing is complete,
+ * and only a `MERGED` answer whose head is the slice's branch moves `pr`. A
+ * squashed slice whose line names no PR still reads `open` from a complete
+ * listing; `→ commit <sha>` on its line proves it.
+ *
  * THE STORES ANSWER FIRST. A branch the PR index settles as merged, and a
  * foreign PR the foreign PR store holds, read `MERGED` before the listing,
  * the memo or the host; see {@link BranchStageInput.indexSettled} and
@@ -436,6 +445,7 @@ export const readBranchReadings = async (
   // prerequisite (its plan may be delivered and its ref gone). A branch with a
   // ref is never asked here, so a recreated name cannot inherit an earlier
   // merge. Each name is asked once per walk; a failed ask reads `unreadable`.
+  // The PR a refless slice's line names is asked by number, below.
   const asked = new Map<string, PrReading>();
   const mayAsk = input.askAbsent === true && !offline && backend !== 'none';
   const askHost = async (branch: string): Promise<PrReading> => {
@@ -452,6 +462,21 @@ export const readBranchReadings = async (
     if (!mayAsk || (listed && prListComplete && input.askAlways !== true)) return prFor(branch);
     return askHost(branch);
   };
+  // A REFLESS SLICE ASKS THE PR ITS LINE NAMES, by number: a squash merge
+  // deletes the ref and leaves no merge commit, and a complete listing that
+  // lists per tracked branch omits the name. Each number is asked once per
+  // walk, under the same gate as `askHost`. Only a `MERGED` answer whose head
+  // is the slice's own branch counts; any other answer proves nothing.
+  const askedNumbers = new Map<number, PortResult<PrLookup>>();
+  const namedPrMerged = async (branch: string, number: number): Promise<boolean> => {
+    let answer = askedNumbers.get(number);
+    if (answer === undefined) {
+      answer = await host.prState(number);
+      askedNumbers.set(number, answer);
+    }
+    return answer.ok && answer.value !== null && answer.value.head === branch && readingOfPr(answer.value) === 'MERGED';
+  };
+
   // THE STORE IS READ FIRST, for every name of this repository. A settled
   // merged row answers `MERGED` with no listing read and no host question; a
   // name with a ref is settled only where a merged row's head is its tip, so a
@@ -609,12 +634,13 @@ export const readBranchReadings = async (
         // A branch the index settles reads `MERGED` and asks nothing. Else a
         // branch with a ref answers from the list alone; a merge subject or a
         // landed commit already proves a refless one, so neither is asked. A
-        // foreign branch is never asked of this repository's host.
-        const pr: PrReading = ownStored
-          ? 'MERGED'
-          : refTip === null && !proven && !commitsLanded && foreignRepo === null
-            ? await askedPrFor(line.branch)
-            : prFor(line.branch);
+        // foreign branch is never asked of this repository's host. A refless
+        // native branch the walk does not read as merged asks the PR its line
+        // names, even where the listing is complete.
+        const refless = !ownStored && refTip === null && !proven && !commitsLanded && foreignRepo === null;
+        let pr: PrReading = ownStored ? 'MERGED' : refless ? await askedPrFor(line.branch) : prFor(line.branch);
+        const named = refless && pr !== 'MERGED' && mayAsk && line.line !== undefined ? slicePrNumber(line.line) : null;
+        if (named !== null && (await namedPrMerged(line.branch, named))) pr = 'MERGED';
         branches.push({
           plan: record.file,
           branch: line.branch,

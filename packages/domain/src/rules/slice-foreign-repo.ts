@@ -21,7 +21,7 @@ const CODE_SPAN = /(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g;
  * @returns the line with every `<!-- … -->` and every terminated code span
  *   replaced by a space.
  */
-const unquoted = (line: string): string => line.replace(COMMENT, ' ').replace(CODE_SPAN, ' ');
+export const unquoted = (line: string): string => line.replace(COMMENT, ' ').replace(CODE_SPAN, ' ');
 
 const same = (a: string, b: string | null): boolean => b !== null && a.toLowerCase() === b.toLowerCase();
 
