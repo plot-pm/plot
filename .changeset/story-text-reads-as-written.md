@@ -6,7 +6,4 @@ The board reads a story's text as the file states it. A quoted front-matter valu
 
 <!--
 plan: docs/plans/2026-12-11-story-text-reads-as-written.md
-bumps:
-  skills:
-    plot: patch
 -->
