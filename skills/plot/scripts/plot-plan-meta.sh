@@ -1120,13 +1120,32 @@ function record_unread_branch_item(   utok) {
   unread_branch_item_branch[n_unread_branch_items] = utok
   unread_branch_item_line[n_unread_branch_items] = trim($0)
 }
-# Records claim B of the current line under the key (repository, branch). The
-# repository is the repo of a `→ owner/repo#N` arrow, else the word before the
-# colon of `— <repo>:`, else "", the own repository of the plan.
+# Records claim B of the current line under the key (repository, branch). A
+# `→ owner/repo#N` arrow puts the claim in repo; a `→ #N` arrow puts it in "",
+# the own repository of the plan. With no arrow, a `— <repo>:` prefix whose
+# word is a lowercase repository name (`— billing:`, `— ewz-kus-contracts:`)
+# puts the claim in that repository AND in "": the prefix alone does not tell
+# a repository from a label (`— diagnostic:`). `— #1355:`, `— Domain:` and a
+# backticked `` — `x.sh:89` `` are no repository names, so the claim reads in "".
 function note_claim(b,   r) {
+  r = ""
   if (match($0, /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) { r = substr($0, RSTART, RLENGTH - 1); sub(/.*\//, "", r) }
-  else if (match($0, /— [^ :]+:/)) { r = substr($0, RSTART, RLENGTH - 1); sub(/^— /, "", r) }
+  else if ($0 !~ /→ #[0-9]/ && match($0, /— [a-z0-9][a-z0-9._-]*:/)) {
+    r = substr($0, RSTART, RLENGTH - 1); sub(/^— /, "", r)
+    claim_repo[""] = claim_key["" SUBSEP b] = 1
+  }
   claim_repo[r] = claim_key[r SUBSEP b] = 1
+}
+# 1 when S holds R as a whole word: no [A-Za-z0-9_-] directly before or after
+# it. Compares with index(), so a repository name is never read as a regex.
+function holds_word(s, r,   p, off, a, z) {
+  off = 0
+  while ((p = index(substr(s, off + 1), r)) > 0) {
+    p += off; a = substr(s, p - 1, 1); z = substr(s, p + length(r), 1)
+    if (a !~ /[A-Za-z0-9_-]/ && z !~ /[A-Za-z0-9_-]/) return 1
+    off = p
+  }
+  return 0
 }
 # The repository a non-claim item names: a claim repository it names as a
 # whole word; else "\001", a repository no claim names, where it holds an
@@ -1134,7 +1153,7 @@ function note_claim(b,   r) {
 function item_repo(s,   r) {
   gsub("(^|[^A-Za-z0-9_/-])(" PREFIXES ")/[^ \t,)`:]+", " ", s)
   s = " " s " "
-  for (r in claim_repo) if (r != "" && s ~ ("[^A-Za-z0-9_-]" r "[^A-Za-z0-9_-]")) return r
+  for (r in claim_repo) if (r != "" && holds_word(s, r)) return r
   return (s ~ /[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+|[A-Za-z0-9]+(-[A-Za-z0-9]+)+/) ? "\001" : ""
 }
 # The longest wave name that still reads as a label, not prose. A JUDGEMENT, not

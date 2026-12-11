@@ -3065,6 +3065,21 @@ test('plan-meta: a claim line naming its repository clears an item naming that r
   assert.deepEqual(unreadOf('- `bug/y` — billing: the slice\n- bug/y is cited here in billing'), []);
 });
 
+test('plan-meta: a claim prefix that names no repository reads in the plan\'s own repository', () => {
+  assert.deepEqual(unreadOf('- `bug/x` — #1355: the slice\n- bug/x lands first'), []);
+  assert.deepEqual(unreadOf('- `bug/x` — Domain: the slice\n- bug/x lands first'), []);
+  assert.deepEqual(unreadOf('- `bug/x` — `plot-fleetctl.sh:89` changes\n- bug/x lands first'), []);
+  assert.deepEqual(unreadOf('- `bug/x` — the slice → #4 — note: later\n- bug/x lands first'), []);
+});
+
+test('plan-meta: an arrowless repository prefix also reads in the plan\'s own repository', () => {
+  assert.deepEqual(unreadOf('- `bug/x` — diagnostic: the slice\n- bug/x lands first'), []);
+});
+
+test('plan-meta: a repository name with regex metacharacters never stops the parse', () => {
+  assert.deepEqual(branchesOf('- `bug/x` — (siehe: unten) → owner/a(b#1\n- bug/x is cited in a(b\n- bug/y is cited'), ['bug/y']);
+});
+
 test('plan-meta: a claim in a later slice clears an earlier item, in both dialects', () => {
   assert.deepEqual(unreadOf('### One (Branch: bug/v)\n\n- bug/w comes next\n\n### Two (Branch: bug/w)\n\nSecond.', '## Waves'), []);
   assert.deepEqual(unreadOf('- bug/w comes next\n- `bug/w` — the claim'), []);
