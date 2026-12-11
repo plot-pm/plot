@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4167 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-tracker-read-cannot-lose-the-list`
 
 ## Changelog
 
