@@ -20,6 +20,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [a-changeset-floors-its-plot-level] A changeset floors its plot level (#4153) <!-- pr: #4155, branch: bug/a-changeset-floors-its-plot-level -->
 
 ### Should Have
+- [ ] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
 
 ### Could Have
 
