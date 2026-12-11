@@ -435,6 +435,17 @@ describe('matchQueue — one slice to one agent', () => {
     expect(match.held).toEqual([{ branch: 'feature/a', hold: 'no-brief', waitsOn: [], waitHeld: '', assignedTo: '' }]);
   });
 
+  it('carries the ref a no-brief hold read the brief at', () => {
+    const match = matchQueue({
+      slices: [slice({ branch: 'feature/a', briefPresent: false, briefAt: 'origin/main:.plot/briefs/a.md' })],
+      agents: [agent('s1')],
+    });
+
+    expect(match.held).toEqual([
+      { branch: 'feature/a', hold: 'no-brief', waitsOn: [], waitHeld: '', assignedTo: '', briefAt: 'origin/main:.plot/briefs/a.md' },
+    ]);
+  });
+
   it('takes agents in registry order and slices in plan order', () => {
     // The pass is a function of its readings and ranks nothing: two daemons
     // reading one estate reach one answer, and which work matters is the

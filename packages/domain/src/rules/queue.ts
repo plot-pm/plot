@@ -45,6 +45,11 @@ export interface QueuedSlice {
    */
   briefPresent: boolean;
   /**
+   * The `<ref>:<path>` the brief was read at, where the reader names it;
+   * absent otherwise. The `no-brief` hold prints it.
+   */
+  briefAt?: string;
+  /**
    * Whether the slice may be started at all — the fleet scan's `isClaimable`.
    *
    * Taken as a value for the reason every other reading here is: the verdict
@@ -549,6 +554,8 @@ export interface HeldSlice {
   assignedTo: string;
   /** Who refused it, why and when where `hold` is `'refused'` and the record names them; absent otherwise. */
   refusal?: SliceRefusal;
+  /** The `<ref>:<path>` the brief was read at where `hold` is `'no-brief'` and the reading names it; absent otherwise. */
+  briefAt?: string;
 }
 
 /** What one matching pass made of the queue. */
@@ -821,6 +828,7 @@ export const matchQueue = (readings: QueueReadings): QueueMatch => {
         waitHeld: hold === 'waits' ? slice.waitHeld : '',
         assignedTo: hold === 'assigned' ? slice.assignedTo : '',
         ...(hold === 'refused' && slice.refusal !== undefined ? { refusal: slice.refusal } : {}),
+        ...(hold === 'no-brief' && slice.briefAt !== undefined ? { briefAt: slice.briefAt } : {}),
       });
       continue;
     }
@@ -942,7 +950,7 @@ const prerequisiteAnswer = (
  */
 export type QueuedBranch = Omit<
   QueuedSlice,
-  'briefPresent' | 'landed' | 'priorUnknown' | 'refused' | 'assignedTo'
+  'briefPresent' | 'briefAt' | 'landed' | 'priorUnknown' | 'refused' | 'assignedTo'
 > & {
   /** The plan's slice this branch belongs to, zero-based, in plan order. */
   slice: number;

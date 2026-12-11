@@ -499,6 +499,18 @@ describe('where a tick’s report goes', () => {
     expect(text).not.toContain('undefined');
   });
 
+  it('names the ref and path a no-brief hold read, in the words plot-dispatch.sh prints', () => {
+    const out: string[] = [];
+    reportTick(
+      heldReport([
+        { branch: 'bug/a', hold: 'no-brief', ...plain, briefAt: 'refs/remotes/origin/plot/state:.plot/briefs/a.md' },
+      ]),
+      (s) => out.push(s),
+      () => {},
+    );
+    expect(out.join('')).toContain('held on no-brief (1):\n    bug/a — no brief at refs/remotes/origin/plot/state:.plot/briefs/a.md\n');
+  });
+
   it('leaves the other holds\' lines unchanged beside a refused one', () => {
     const out: string[] = [];
     reportTick(
@@ -4364,5 +4376,92 @@ describe('a tick asks the dirt only of a tree nothing claims', () => {
     expect([main.dirtyCount, planned.dirtyCount, loose.dirtyCount, detached.dirtyCount]).toEqual([0, 0, 3, 3]);
     expect(planned).toMatchObject({ planNamed: true, plan: '2026-11-15-a-plan' });
     expect(loose).toMatchObject({ planNamed: false, plan: '' });
+  });
+});
+
+describe('the queue reads a brief at the ref plot-dispatch.sh reads it at (#4143)', () => {
+  const SCRIPTS = new URL('../../../../skills/plot/scripts', import.meta.url).pathname;
+  const run = (cwd: string, ...args: string[]): void => {
+    execFileSync('git', args, { cwd, stdio: 'ignore' });
+  };
+  const roots: string[] = [];
+  afterAll(() => {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  });
+
+  /**
+   * A bare origin and a clone of it. `onMain` books the brief on `main`,
+   * `onState` on `plot/state`, `onSprint` on `sprint/s`; the clone fetches.
+   */
+  const estate = (where: { onMain?: boolean; onState?: boolean; onSprint?: boolean; stateRef?: boolean }): string => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'plot-brief-ref-')));
+    roots.push(root);
+    const bare = join(root, 'origin.git');
+    const author = join(root, 'author');
+    const local = join(root, 'local');
+    run(root, 'init', '-q', '--bare', '-b', 'main', bare);
+    run(root, 'clone', '-q', bare, author);
+    run(author, 'config', 'user.email', 't@t');
+    run(author, 'config', 'user.name', 't');
+    const book = (branch: string, brief: boolean): void => {
+      run(author, 'checkout', '-q', '-B', branch, 'main');
+      if (brief) {
+        mkdirSync(join(author, '.plot/briefs'), { recursive: true });
+        writeFileSync(join(author, '.plot/briefs/alpha.md'), '# Brief\n');
+        run(author, 'add', '.plot/briefs/alpha.md');
+      }
+      run(author, 'commit', '-q', '--allow-empty', '-m', `book on ${branch}`);
+      run(author, 'push', '-q', 'origin', branch);
+    };
+    writeFileSync(join(author, 'f.txt'), 'x\n');
+    run(author, 'add', 'f.txt');
+    run(author, 'commit', '-q', '-m', 'init');
+    run(author, 'push', '-q', 'origin', 'main');
+    if (where.onState || where.stateRef) book('plot/state', where.onState === true);
+    if (where.onSprint) book('sprint/s', true);
+    if (where.onMain) book('main', true);
+    run(root, 'clone', '-q', bare, local);
+    run(local, 'fetch', '-q', 'origin');
+    return local;
+  };
+  const worldOf = (local: string, stateBranch: string) =>
+    queueWorldForRepo(local, SCRIPTS, { calls: 0 }, undefined, undefined, undefined, undefined, undefined, Date.now,
+      () => 0, undefined, () => {}, async () => stateBranch);
+
+  it('answers true where the state ref holds the brief and origin/main does not', async () => {
+    const world = worldOf(estate({ onState: true }), 'plot/state');
+    expect(await world.briefPresent('feature/alpha', '')).toBe(true);
+    expect(await world.briefAt!('feature/alpha', '')).toBe('refs/remotes/origin/plot/state:.plot/briefs/alpha.md');
+  });
+
+  it('answers true where only origin/main holds the brief', async () => {
+    const world = worldOf(estate({ onMain: true, stateRef: true }), 'plot/state');
+    expect(await world.briefPresent('feature/alpha', '')).toBe(true);
+  });
+
+  it('answers false where neither holds it, and names origin/main as the ref read', async () => {
+    const world = worldOf(estate({ stateRef: true }), 'plot/state');
+    expect(await world.briefPresent('feature/alpha', '')).toBe(false);
+    expect(await world.briefAt!('feature/alpha', '')).toBe('origin/main:.plot/briefs/alpha.md');
+  });
+
+  it('reads origin/main where no State branch is declared', async () => {
+    const local = estate({ onState: true });
+    expect(await worldOf(local, '').briefPresent('feature/alpha', '')).toBe(false);
+    expect(await worldOf(estate({ onMain: true }), '').briefPresent('feature/alpha', '')).toBe(true);
+  });
+
+  it('reads origin/main where the declared state ref is absent from the clone', async () => {
+    const world = worldOf(estate({ onMain: true }), 'plot/state');
+    expect(await world.briefPresent('feature/alpha', '')).toBe(true);
+    expect(await world.briefAt!('feature/alpha', '')).toBe('origin/main:.plot/briefs/alpha.md');
+  });
+
+  it('reads the sprint ref for a slice with a non-empty base', async () => {
+    const world = worldOf(estate({ onSprint: true, onState: true }), 'plot/state');
+    expect(await world.briefPresent('feature/alpha', 'sprint/s')).toBe(true);
+    expect(await world.briefAt!('feature/alpha', 'sprint/s')).toBe('origin/sprint/s:.plot/briefs/alpha.md');
+    const without = worldOf(estate({ onState: true }), 'plot/state');
+    expect(await without.briefPresent('feature/alpha', 'sprint/s')).toBe(false);
   });
 });
