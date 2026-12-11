@@ -1327,6 +1327,19 @@ describe('readBranchReadings — a refless slice asks the PR its line names', ()
     expect(asked).toEqual(['7']);
   });
 
+  it('asks a number two slices name once, and settles only the slice whose branch is its head', async () => {
+    const { host, asked } = merged();
+    const answer = await readBranchReadings(
+      world({ merges: [] }),
+      host,
+      estateOf(NAMED, line('feature/again', { line: '- `feature/again` — again → #7' })),
+      { ...INPUT, askAbsent: true, prs: { kind: 'listed', listing: complete() } },
+    );
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(asked).toEqual(['7']);
+    expect(answer.value.branches.map((b) => b.readings.pr)).toEqual(['MERGED', 'none']);
+  });
+
   it('reads merged over a stale OPEN listing row', async () => {
     const { host, asked } = merged();
     const readings = await stage(host, { prs: { kind: 'listed', listing: complete('feature_gone\tOPEN\t-\t-\n') } });
