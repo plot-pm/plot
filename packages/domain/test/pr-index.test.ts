@@ -361,8 +361,12 @@ describe('an unreadable store is nothing to start from', () => {
     // VERSION 9 ADDS NO FIELD: Bitbucket rows start to carry `base`. A v8
     // file, whose Bitbucket rows carry none, fails the literal parse, so the
     // next PR beat makes a full read instead of waiting 24 h for one.
-    expect(PR_INDEX_VERSION).toBe(9);
-    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 9 }))).not.toBeNull();
+    //
+    // VERSION 10 ADDS `truncated`; a v9 file fails the literal parse, so a
+    // reader built before it never reads a truncated store as whole.
+    expect(PR_INDEX_VERSION).toBe(10);
+    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 10 }))).not.toBeNull();
+    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 9 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 7 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 5 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 6 }))).toBeNull();
