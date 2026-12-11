@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Finding } from '@plot-pm/domain';
-import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters';
+import { startChannel, subscribe, type RunningChannel, type Subscribed } from '@plot-pm/domain/adapters';
 import { startEventHub, type EventHub } from '../../src/server/channel-events.js';
 
 /**
@@ -161,27 +161,41 @@ describe('GET /api/events', () => {
 
   it('sends nothing for a heartbeat', async () => {
     const address = socketPath();
-    let beats = 0;
     channel = await startChannel({ address, heartbeatMs: 10 });
-    hubOn(address);
+    hubOn(address, { windowMs: 80 });
     const port = await startHttp();
     const client = open(port);
     await until(() => client.events.length === 1);
-    const before = Date.now();
-    await until(() => Date.now() - before > 120);
-    beats = client.events.length;
-    expect(beats).toBe(1);
+    // A second subscriber hears the heartbeats the channel sends the hub too,
+    // so three of them are the receipt that the hub received three.
+    let heard = 0;
+    const beats: Subscribed = subscribe({ address, subscriber: 'test', purpose: { kind: 'everything' } }, (message) => {
+      if (message.type === 'heartbeat') heard += 1;
+    });
+    try {
+      await until(() => heard >= 3);
+    } finally {
+      beats.close();
+    }
+    // A finding after the heartbeats is the receipt that they sent nothing.
+    channel.publish(finding(99));
+    await until(() => client.events.length >= 2);
+    expect(client.events.map((e) => JSON.parse(e).type)).toEqual(['welcome', 'finding']);
   });
 
   it('answers 200 text/event-stream with no event when there is no channel', async () => {
-    hubOn(socketPath());
+    const address = socketPath();
+    hubOn(address);
     const port = await startHttp();
     const client = open(port);
     await until(() => client.status() !== undefined);
-    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(client.status()).toBe(200);
     expect(client.type()).toContain('text/event-stream');
-    expect(client.events).toEqual([]);
+    // A channel that starts afterwards sends the welcome; as the first event,
+    // it is the receipt that the stream was open and silent before.
+    channel = await startChannel({ address });
+    await until(() => client.events.length >= 1);
+    expect(client.events.map((e) => JSON.parse(e).type)).toEqual(['welcome']);
   });
 
   it('hears a channel that starts after the board', async () => {
