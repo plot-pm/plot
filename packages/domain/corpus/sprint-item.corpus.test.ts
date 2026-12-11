@@ -411,6 +411,16 @@ describe('the sprint-item readers on a fixture estate with a known strike count'
  * the finding it was written to produce. The count is updated deliberately,
  * with the new line named; neither reader was touched.
  *
+ * The live count is history, not a pin. Measured 2026-09-29: 5 lines. The
+ * sixth, `pr-and-issue-reads-still-use` in `2026-W45-ship-2-32-0.md`, was
+ * struck on 2026-11-09 by 82b8b73ec. Measured 2026-12-10: 15 lines, nine of
+ * them the plans moved from `bitbucket-costs-what-it-reads` to
+ * `the-review-findings-close`. Measured 2026-12-11: 18 lines, the three new
+ * ones the Musts of `bitbucket-costs-what-it-reads` moved the same way. Each
+ * move failed every PR that selected the corpus tier with no code change, so
+ * the live test asserts a floor of one and the fixture estate holds the exact
+ * count.
+ *
  * Whether the TypeScript readers should learn the strike-through is a follow-up
  * decision; it changes what a slug MEANS, not what an item is.
  *
