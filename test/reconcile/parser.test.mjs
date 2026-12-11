@@ -3009,6 +3009,89 @@ test('plan-meta: a line naming an excluded token before a real one still reports
   assert.equal(meta.unread_branch_items[0].branch, 'bug/the-real-branch');
 });
 
+// Issue #2859: a token loses its trailing punctuation and markup, every token
+// on an item is read, and a token a claim reads under the key (repository,
+// branch) is cleared. A claim anywhere in the plan clears an item.
+const unreadOf = (body, section = '## Slices') => parseSource(
+  `# Plan\n\n## Status\n\n- **Phase:** Draft\n- **Type:** bug\n\n${section}\n\n${body}\n`,
+).unread_branch_items;
+const branchesOf = (body, section) => unreadOf(body, section).map((i) => i.branch);
+
+test('plan-meta: a trailing period, bold, italic and quotes strip from the token', () => {
+  assert.deepEqual(branchesOf('- Umsetzung: bug/foo.'), ['bug/foo']);
+  assert.deepEqual(branchesOf('- **bug/foo** in repo'), ['bug/foo']);
+  assert.deepEqual(branchesOf('- *bug/foo* italic'), ['bug/foo']);
+  assert.deepEqual(branchesOf('- "bug/foo" quoted'), ['bug/foo']);
+  assert.deepEqual(branchesOf('- **bug/foo**.'), ['bug/foo']);
+});
+
+test('plan-meta: typographic quotes strip from the token', () => {
+  assert.deepEqual(branchesOf('- „bug/de“'), ['bug/de']);
+  assert.deepEqual(branchesOf('- «bug/ch» zitiert.'), ['bug/ch']);
+});
+
+test('plan-meta: the first token is reported where an item names two unclaimed branches', () => {
+  assert.deepEqual(branchesOf('- see bug/foo, then bug/bar)'), ['bug/foo']);
+});
+
+test('plan-meta: globs, file paths and idea/ tokens stay unread after the strip', () => {
+  for (const line of ['- bug/*', '- bug/foo-*', '- every bug/fix* branch', '- see bug/pref* for all',
+    '- see docs/plans/x.md', '- see bug/foo.bar', '- idea/x.']) {
+    assert.deepEqual(unreadOf(line), [], line);
+  }
+});
+
+test('plan-meta: a bold glob reads as its stem (the known residue)', () => {
+  assert.deepEqual(branchesOf('- **bug/fix***'), ['bug/fix']);
+});
+
+test('plan-meta: a markdown link keeps its link reading', () => {
+  assert.deepEqual(branchesOf('- [bug/foo](https://x)'), ['bug/foo](https']);
+});
+
+test('plan-meta: an item naming the branch its heading claims gives none', () => {
+  assert.deepEqual(unreadOf('### X (Branch: bug/x)\n\n- bug/x replaces the old reader', '## Waves'), []);
+});
+
+test('plan-meta: a claimed token is skipped and the next unclaimed token is reported', () => {
+  assert.deepEqual(unreadOf('- `bug/x` — the claim\n- bug/x replaces the reader, see bug/y in billing'), [
+    { wave: '', branch: 'bug/y', line: '- bug/x replaces the reader, see bug/y in billing' },
+  ]);
+  assert.deepEqual(unreadOf('- `bug/x` — one\n- `bug/w` — two\n- bug/x and bug/w'), []);
+  assert.deepEqual(branchesOf('- `bug/x` — the claim\n- bug/z is named here'), ['bug/z']);
+});
+
+test('plan-meta: a claim line naming its repository clears an item naming that repository', () => {
+  assert.deepEqual(unreadOf('- `bug/y` — billing: the slice\n- bug/y is cited here in billing'), []);
+});
+
+test('plan-meta: a claim in a later slice clears an earlier item, in both dialects', () => {
+  assert.deepEqual(unreadOf('### One (Branch: bug/v)\n\n- bug/w comes next\n\n### Two (Branch: bug/w)\n\nSecond.', '## Waves'), []);
+  assert.deepEqual(unreadOf('- bug/w comes next\n- `bug/w` — the claim'), []);
+});
+
+test('plan-meta: a claim and an item with no repository read the plan\'s own repository', () => {
+  assert.deepEqual(unreadOf('- `bug/x` — the claim\n- bug/x replaces the old reader'), []);
+});
+
+test('plan-meta: a claim in another repository does not clear an item naming no repository', () => {
+  assert.deepEqual(branchesOf('- `bug/x` — ewz-kus-contracts: the slice → owner/ewz-kus-contracts#1\n- bug/x replaces the old reader'),
+    ['bug/x']);
+});
+
+const CLAIM_3853 = (repo) => `- \`${BRANCH_3853}\` — ${repo}: the slice → owner/${repo}#1`;
+
+test('plan-meta: the 3853 lines with one claim for contracts report the other five repositories', () => {
+  const items = unreadOf(`- \`infra/ewzkus-3853-build-identitaet\` — the one claimed branch → #3722\n${LINES_3853}\n${CLAIM_3853('ewz-kus-contracts')}`);
+  assert.ok(items.length >= 5, `got ${items.length}`);
+  assert.ok(!items.some((i) => i.line.includes('contracts')), 'the claimed repository is cleared');
+  for (const item of items) assert.equal(item.branch, BRANCH_3853);
+});
+
+test('plan-meta: the 3853 lines with one claim per repository give none', () => {
+  assert.deepEqual(unreadOf(`${LINES_3853}\n${REPOS_3853.map(CLAIM_3853).join('\n')}`), []);
+});
+
 test('plan-meta: a missing file carries an empty unread_branch_items', () => {
   const out = execFileSync('bash', [parser, path.join(tmpdir(), 'no-such-plan-2026.md')], { encoding: 'utf8' });
   assert.deepEqual(JSON.parse(out).unread_branch_items, []);
