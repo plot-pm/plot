@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { doneTickets, DONE_LANE_LIMIT } from '../src/rules/ticket-lane.js';
 import type { TicketPlan } from '../src/rules/ticket-phase.js';
 import {
+  ownerOf,
   ticketLanes,
   typeOf,
   type TicketLaneGroups,
@@ -52,9 +53,22 @@ describe('ticketLanes type and owner', () => {
     expect(lane(r, { source: jira, directory: { 'jira:a@x.io': 'jwloka' } })?.owner).toBe('jwloka');
   });
 
-  it('shows an undeclared assignee as written', () => {
+  it('shows an undeclared host login as written', () => {
     expect(lane(row('1', { assignees: ['Someone-Else'] }), { source: github, directory: {} })?.owner).toBe('Someone-Else');
-    expect(lane(row('P-1', { assignees: ['a@x.io'] }), { source: jira, directory: {} })?.owner).toBe('a@x.io');
+  });
+
+  it('names no owner for a Jira account the directory does not declare', () => {
+    expect(lane(row('P-1', { assignees: ['a@x.io'] }), { source: jira, directory: {} })?.owner).toBeNull();
+    expect(lane(row('P-1', { assignees: ['5b10ac8d82e05b22cc7d4ef5'] }), { source: jira, directory: { 'jira:b@x.io': 'max' } })?.owner).toBeNull();
+  });
+
+  it('keeps an undeclared Jira account on the row, unmasked, for the Mine filter', () => {
+    expect(lane(row('P-1', { assignees: ['a@x.io'] }), { source: jira, directory: {} })?.assignees).toEqual(['a@x.io']);
+  });
+
+  it('names a declared Jira account beside an undeclared one by its handle', () => {
+    const r = row('P-1', { assignees: ['a@x.io', 'b@x.io'] });
+    expect(lane(r, { source: jira, directory: { 'jira:b@x.io': 'max' } })?.owner).toBe('max');
   });
 
   it('resolves a host login through the directory', () => {
@@ -99,6 +113,19 @@ describe('ticketLanes type and owner', () => {
   it('carries no owner where nobody is assigned', () => {
     expect(lane(row('1', { assignees: [] }))?.owner).toBeNull();
     expect(lane(row('1'))?.owner).toBeNull();
+  });
+});
+
+describe('ownerOf with a reader', () => {
+  const jira = { service: 'jira', match: 'tracker-account', prefix: 'jira:' } as const;
+  const directory = { 'jira:me@x.io': 'jwloka', jwloka: 'jwloka' };
+
+  it("names the reader's handle where the reader's own Jira account is assigned", () => {
+    expect(ownerOf(['me@x.io'], { source: jira, directory }, { hostUser: 'jwloka', directory })).toBe('jwloka');
+  });
+
+  it('names no owner where the Jira account is neither the reader nor declared', () => {
+    expect(ownerOf(['other@x.io'], { source: jira, directory }, { hostUser: 'jwloka', directory })).toBeNull();
   });
 });
 
