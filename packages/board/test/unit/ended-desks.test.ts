@@ -189,7 +189,7 @@ describe('a desk the harness refused every write to, in Waiting on you', () => {
     expect(agent!.ended).toEqual({
       section: 'waiting-on-you',
       owesPerson: true,
-      note: 'agent was refused every write — check the worker command\'s permissions',
+      note: 'agent was refused tool calls it tried — check the worker command\'s permissions',
     });
     expect(waiting([agent!])).toHaveLength(1);
   });
