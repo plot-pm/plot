@@ -16,6 +16,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 
 ### Must Have
 - [ ] [verify-runs-the-installed-plot-in-an-adopting-repository] Verify runs the installed Plot in an adopting repository (#4147) <!-- pr: #4156, branch: bug/verify-runs-the-installed-plot-in-an-adopting-repository -->
+- [ ] [a-refless-slice-asks-its-named-pr] A refless slice asks its named PR (#4142) <!-- pr: #4160, branch: bug/a-refless-slice-asks-its-named-pr -->
 
 ### Should Have
 
