@@ -47,7 +47,6 @@ Verified on `origin/main` at `ca979a6b9` on 2026-12-11. The issue holds and no m
 ### Open Questions
 
 - [ ] `[question-absent-level]` A changeset with skill bumps and no entry for the root package at all (only `'@plot-pm/board'`) contributes no plot bump. Does it refuse as `none` below the lowest skill level, or only when a level exists and is too low? Recommendation: refuse. A skill bump with no plugin bump ships a skill version the plugin version never announces, which is the same defect as the measured one.
-- [ ] `[question-patch-floor]` A `patch` skill bump under `'plot': patch` passes by the order. The slice confirms no changeset mixes a `patch` skill bump with a missing frontmatter entry in the template (`.changeset/_template` carries both `'plot': patch` and `plot: patch`). Recommendation: keep the template as is.
 - [ ] `[question-ratchet]` The refusal is a hard failure from the first run. `.changeset/` holds no pending file on `origin/main`, so no ratchet is needed. The slice re-measures the pending count when it branches. Recommendation: hard failure, no allowed count.
 
 ## Slices
