@@ -34,7 +34,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] The phase parser and the double-claim sweep have corpus pairs (#1854) <!-- pr: #4163, branch: bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs -->
 
 ### Could Have
-- [ ] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
+- [x] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
 
 ### Deferred
 
