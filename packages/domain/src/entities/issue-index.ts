@@ -12,10 +12,9 @@ import { z } from 'zod';
 export const ISSUE_INDEX_VERSION = 2;
 
 /**
- * Rows in one page of an issue read, as `plot-host.sh` names it
- * (`ISSUE_PAGE_ROWS`): Jira's `maxResults` on a paged read, and the rows `gh`
- * fetches per request inside its one process. A read of N rows spends at least
- * `ceil(N / ISSUE_PAGE_ROWS)` requests.
+ * Rows in one page of a Jira issue read, as `plot-host.sh` names it
+ * (`ISSUE_PAGE_ROWS`): Jira's `maxResults` on a paged read. A Jira read of N
+ * rows spends at least `ceil(N / ISSUE_PAGE_ROWS)` requests.
  */
 export const ISSUE_PAGE_ROWS = 100;
 

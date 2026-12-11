@@ -2547,8 +2547,7 @@ describe('runWorkerLoop on the command runner — a continuation resumes the blo
   it('does not re-append an identical second answer in the same slice — correctionHasContinuation de-dups by heading', async () => {
     const r = rig(
       { ...ASSIGNED, resumeId: 'h-1' },
-      [{ status: 1 }, { status: 1 }, {}],
-      { config: { ...rigConfig(), maxStartRetries: 1 } },
+      [{}, {}],
     );
     const baseDesk = r.ports.desk;
     Object.assign(r.ports, {
@@ -2565,18 +2564,20 @@ describe('runWorkerLoop on the command runner — a continuation resumes the blo
     const file = path.join(r.wt, '.plot-worker.continue.md');
     fs.writeFileSync(file, 'use fetch');
 
-    expect(await runWorkerLoop(r.deps)).toBe(1);
+    await runWorkerLoop(r.deps);
     expect(r.deskCalls.appendedCorrections).toEqual([{ worktree: r.wt, correction: continuationEntry('use fetch') }]);
+    expect(fs.existsSync(file)).toBe(false);
 
     // The same text again — `PLOT-CORRECTION.md` already carries this heading,
     // so `correctionHasContinuation` must skip the append rather than
     // duplicating it.
     fs.writeFileSync(file, 'use fetch');
-    r.write({ ...r.read(), attempts: 0 });
+    r.write({ ...r.read(), branch: BRANCH });
     r.runs.length = 0;
 
     await runWorkerLoop(r.deps);
 
+    expect(r.runs).toHaveLength(1);
     expect(r.deskCalls.appendedCorrections).toEqual([{ worktree: r.wt, correction: continuationEntry('use fetch') }]);
   });
 });

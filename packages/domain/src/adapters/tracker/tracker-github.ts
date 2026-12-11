@@ -1,5 +1,5 @@
 import type { Issue } from '../../entities/issue.js';
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.js';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
 import type {
@@ -139,7 +139,8 @@ export interface InProcessReads {
  * for the same call: the rows through `githubIssueRow` and `issueOf`;
  * `complete` where the last page named no further page and the rows number
  * fewer than the limit; and `pages` as the larger of 1 and the listing pages
- * read, which is `ceil(rows / ISSUE_PAGE_ROWS)` for every answer `gh` gives.
+ * read, which is `ceil(rows / GH_PAGE_ROWS)` for every answer `gh` gives,
+ * because `gh` reads `GH_PAGE_ROWS` rows per request.
  * A refusal answers `failed` and records GitHub's message for `lastRefusal`
  * and the whole refusal for `lastHostRefusal`. An origin with no GitHub
  * `owner/repo` answers `unaskable` and sends no request.
@@ -165,7 +166,7 @@ export const githubInProcessReads = (api: GithubApi, refuse: (refusal: HostRefus
     return answered({
       issues,
       complete: answer.ended && issues.length < limit,
-      pages: Math.max(1, answer.pages, Math.ceil(issues.length / ISSUE_PAGE_ROWS)),
+      pages: Math.max(1, answer.pages, Math.ceil(issues.length / GH_PAGE_ROWS)),
     });
   };
   return {
