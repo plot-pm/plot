@@ -62,7 +62,7 @@
 #
 # IT TOUCHES THE SUPERVISOR NOWHERE. `DESIGN-process.md` §1: fleet control and
 # the board are independent systems that share a machine, and the two process
-# trees share no edge. This script never reads `plot-registryd`, never asks
+# trees share no edge. This script never reads `plot-fleetd`, never asks
 # launchd anything, and never calls `plot-fleetctl.sh`.
 #
 # AND IT ANSWERS NO ESTATE QUESTION. Which waves are eligible and which branches

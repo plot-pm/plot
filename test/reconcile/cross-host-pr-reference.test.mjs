@@ -1,33 +1,12 @@
-// Reproduction for #2158: a plan repository whose `Git host` is Bitbucket,
-// declaring `Impl: other repo`, with slice lines `→ owner/repo#N` naming
-// merged PRs in a GitHub repository.
+// A plan repository whose `Git host` is Bitbucket, declaring `Impl: other
+// repo`, with a slice line `→ owner/repo#N` naming a merged PR in a GitHub
+// repository. `plot-impl-status.sh` must list that PR, and `plot-deliver.sh`
+// must accept the slice.
 //
-// THE CAUSE, MEASURED NOT GUESSED (plan `## Motivation`, brief). `plot-host.sh`
-// selects ONE backend per checkout (`$PLOT_HOST`, else the `Git host` key).
-// `plot-impl-status.sh:320` asks `plot-host.sh pr-state "$NUM" --repo "$REPO"`
-// for a cross-repo annotation, but `--repo` only ever reaches the backend the
-// checkout already committed to: `-R <repo>` for the `gh` arm, the repository
-// argument for the `bb` arm. A GitHub reference on a Bitbucket checkout
-// therefore reaches `bb`, which finds no such PR, and the call degrades to
-// `state NONE`. `plot-deliver.sh` carries the same blindness one layer down:
-// its merge check falls through to `host.prMerged(branch)` — no `--repo` at
-// all — which asks the SAME fixed backend for a branch that, under
-// `Impl: other repo`, never lived in this checkout to begin with.
-//
-// WHY BOTH `gh` AND `bb` ARE STUBBED, AND WHY THEY MUST DISAGREE (brief,
-// "Settled decisions"). The `bb` stub answers *no such PR* for the reference;
-// the `gh` stub answers *merged*. A fixture where both arms agree would pass
-// with the bug in place — see the memory *Mutation fixtures must make the
-// arms disagree*. Only `plot-host.sh` is left unstubbed: stubbing it would
-// hide the very backend-selection defect under test, and
-// `scripts/check-host-cli-callers.sh` keeps `gh`/`bb` calls out of every other
-// script, so these two binaries are the only legitimate seam.
-//
-// THE TEST PINS BEHAVIOUR, NOT THE MECHANISM. The fix may add a `## Plot
-// Config` key or a `host:` prefix on the reference (plan `## Design`, Open
-// Questions) — this file names neither. It writes a plain `Git host:
-// bitbucket` checkout with an ordinary `→ owner/repo#N` annotation and asserts
-// only the observable outcome.
+// The `gh` stub answers *merged* for the reference, and the `bb` stub answers
+// *no such PR* and logs every call. A fixture where both arms agree would pass
+// with the bug in place. Only `plot-host.sh` is left unstubbed, because it
+// selects the backend under test.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -78,7 +57,9 @@ printf '{}'
 function stubBb() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-bb-'));
   ctx.push(dir);
+  const log = path.join(dir, 'bb.log');
   fs.writeFileSync(path.join(dir, 'bb'), `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "${log}"
 if [[ "$*" == *"--version"* ]]; then echo "bb version 1.9.0"; exit 0; fi
 if [[ "$*" == *"pr list --help"* ]]; then echo '--json'; exit 0; fi
 if [ "$1" = "api" ]; then printf '{"values":[]}'; exit 0; fi
@@ -87,8 +68,24 @@ if [[ "$*" == *"pr list"* ]]; then printf '[]'; exit 0; fi
 printf '{}'
 `);
   fs.chmodSync(path.join(dir, 'bb'), 0o755);
-  return dir;
+  return { dir, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []) };
 }
+
+// Runs fn with PLOT_HOST=github and PLOT_HOST_FORCE_REST=1 in this process's
+// environment, which runScript inherits, and restores both afterwards.
+const withGithubInherited = (fn) => {
+  const saved = { PLOT_HOST: process.env.PLOT_HOST, PLOT_HOST_FORCE_REST: process.env.PLOT_HOST_FORCE_REST };
+  process.env.PLOT_HOST = 'github';
+  process.env.PLOT_HOST_FORCE_REST = '1';
+  try {
+    return fn();
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+};
 
 /**
  * A Bitbucket plan repository, `Impl: other repo`, whose one slice names a
@@ -141,6 +138,8 @@ function runScript(script, args, { cwd, path: binPath }) {
   const env = { ...process.env, PATH: `${binPath}:${process.env.PATH}` };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;
+  delete env.PLOT_HOST;
+  delete env.PLOT_HOST_FORCE_REST;
   env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-tmp-'));
   env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-home-'));
   env.PLOT_PR_INDEX_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-prindex-'));
@@ -157,9 +156,9 @@ test(
     const repo = makeRepo();
     const gh = stubGh();
     const bb = stubBb();
-    const binPath = `${gh}:${bb}`;
+    const binPath = `${gh}:${bb.dir}`;
 
-    const out = runScript(implStatus, ['a-split-home-plan'], { cwd: repo, path: binPath });
+    const out = withGithubInherited(() => runScript(implStatus, ['a-split-home-plan'], { cwd: repo, path: binPath }));
     const json = JSON.parse(out);
 
     assert.equal(
@@ -169,6 +168,7 @@ test(
     );
     assert.equal(json.prs?.[0]?.number, PR_NUMBER);
     assert.equal(json.prs?.[0]?.state, 'MERGED');
+    assert.ok(bb.calls().length > 0, 'the Git host key, not an inherited PLOT_HOST, selects the backend: bb must be asked');
   },
 );
 
@@ -178,12 +178,12 @@ test(
     const repo = makeRepo();
     const gh = stubGh();
     const bb = stubBb();
-    const binPath = `${gh}:${bb}`;
+    const binPath = `${gh}:${bb.dir}`;
 
     let failed = false;
     let output = '';
     try {
-      output = runScript(deliver, ['a-split-home-plan'], { cwd: repo, path: binPath });
+      output = withGithubInherited(() => runScript(deliver, ['--dry-run', 'a-split-home-plan'], { cwd: repo, path: binPath }));
     } catch (e) {
       failed = true;
       output = `${e.stdout || ''}${e.stderr || ''}`;
@@ -194,12 +194,6 @@ test(
       false,
       `expected delivery to accept the merged slice, got a refusal naming the branch as unmerged: ${output}`,
     );
+    assert.ok(bb.calls().length > 0, 'the Git host key, not an inherited PLOT_HOST, selects the backend: bb must be asked');
   },
 );
-
-// VALIDATED DURING AUTHORING, NOT COMMITTED HERE: with `bb` routed to agree
-// with `gh` (both answering MERGED, by the same Bitbucket-shaped JSON
-// `plot-host.sh`'s bb arm actually parses), both cases above pass — proving
-// the fixture tests the diagnosed cause rather than an unrelated mistake. See
-// the brief's "Done when": restore the stub from git after confirming this,
-// rather than leaving the masking fixture in the committed test.

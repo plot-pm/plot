@@ -4978,10 +4978,10 @@ case "$op" in
     # ONE MORE CALL, ONLY FOR A CONCLUDED FAILURE (#1295): `gh run view --json
     # jobs` is the only place a 0-step job (no runner ever picked up the run)
     # shows up, apart from a real failure. A run still going or that
-    # succeeded costs no extra call. A second consumer reads the same `jobs`
-    # field since 2026-10-20: `checks-verdict.ts`'s `runWasNotAcquired` and its
-    # cancellation-fingerprint logic tell a genuine timeout from a near-instant
-    # supersession by reading these same per-job step conclusions.
+    # succeeded costs no extra call. `checks-verdict.ts`'s `runWasTimedOut`
+    # also reads this `jobs` field: from each job's step conclusions and its
+    # elapsed time it tells a job that hit its `timeout-minutes` from a
+    # near-instant supersession.
     _gh_db_id=$(printf '%s' "$_gh_match" | jq -r 'if (.conclusion == "failure" or .conclusion == "cancelled") then .databaseId else "" end')
     _gh_match=$(printf '%s' "$_gh_match" | jq -c 'del(.databaseId)') || exit 4
     [ -z "$_gh_db_id" ] && { printf '%s' "$_gh_match"; exit 0; }
@@ -5187,9 +5187,9 @@ case "$op" in
       # `99999999999999999999` too, and bash's `-gt` only holds signed 64-bit
       # integers — past that it prints "integer expected" to stderr and the
       # whole `&&` chain reads as false, so the oversized value reached Jira's
-      # `maxResults` unbounded (measured by hand). A run of 16+ digits is
-      # outside that range regardless of value, so it refuses on digit count
-      # alone, never reaching a comparison `-gt` cannot make; 1-15 digits is
+      # `maxResults` unbounded. A run of 16 or more digits exceeds 100 whatever
+      # its digits, so it refuses on digit count alone and never reaches a
+      # comparison `-gt` cannot make for 20 or more digits; 1-15 digits is
       # always representable and falls through to the ordinary `-gt` check.
       if [ -n "$paged" ]; then max="${limit:-$ISSUE_PAGE_ROWS}"; [ "$max" -le "$ISSUE_PAGE_ROWS" ] || max="$ISSUE_PAGE_ROWS"
       elif [[ "$max" =~ ^[0-9]{16,}$ ]] || { [[ "$max" =~ ^[0-9]+$ ]] && [ "$max" -gt "$ISSUE_PAGE_ROWS" ]; }; then usage_refused "--limit $limit exceeds one Jira page ($ISSUE_PAGE_ROWS); pass --paged to read it a page at a time"

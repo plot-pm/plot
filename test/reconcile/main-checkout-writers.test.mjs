@@ -220,5 +220,6 @@ test('HEAD mover: plot-open-pr.sh never writes to the plan file or resets any br
     .join('\n');
   assert.doesNotMatch(nonCommentText, /git\b.*\bcommit\b|git reset|update-ref|branch -f/, 'plot-open-pr.sh must perform no local git writes');
   assert.match(nonCommentText, /plot-host\.sh/, 'plot-open-pr.sh must call plot-host.sh outside of comments');
-  assert.match(nonCommentText, /args=\(pr-create\b|plot-host\.sh.*pr-create/, 'plot-open-pr.sh must ask plot-host.sh to open the PR, not merely mention pr-create in prose');
+  assert.match(nonCommentText, /args=\(pr-create\b/, 'plot-open-pr.sh must assign pr-create to args');
+  assert.ok(nonCommentText.includes('plot-host.sh" "${args[@]}"'), 'plot-open-pr.sh must call plot-host.sh with args, not merely mention pr-create in prose');
 });
