@@ -16,6 +16,7 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 
 ### Must Have
 - [x] [reap-refuses-what-it-cannot-read] The reap refuses what it cannot read (#2886) <!-- pr: #4104, branch: bug/reap-refuses-what-it-cannot-read -->
+- [x] [fleetd-reuses-a-not-merged-reading] fleetd reuses a not-merged reading (#4098) <!-- pr: #4101, branch: bug/fleetd-reuses-a-not-merged-reading -->
 
 ### Should Have
 - [x] [the-controller-gate-refuses-an-unreadable-word] The controller gate refuses an unreadable word (#2773) <!-- pr: #4108, branch: bug/the-controller-gate-refuses-an-unreadable-word -->
@@ -44,4 +45,5 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 - 2026-12-10: Added [fleetd-names-the-run-that-blocks-main] to Should — a hung main CI run blocked every merge for 85 min (#4129); approved by jwloka 2026-12-10, no panel
 - 2026-12-10: Added [main-takes-a-second-merge-before-the-first-settles] to Could — merges ran at about 2.4 per hour on 2026-12-10 (#4128); approved by jwloka 2026-12-10, no panel
 - 2026-12-11: Added [release-delivery-shows-each-plans-tier] to Could — the release view does not show which plan is a Must of which sprint; approved by jwloka 2026-12-11
+- 2026-12-11: Added [fleetd-reuses-a-not-merged-reading] to Must — moved from bitbucket-costs-what-it-reads: one active sprint per release, decided by jwloka 2026-12-11
 
