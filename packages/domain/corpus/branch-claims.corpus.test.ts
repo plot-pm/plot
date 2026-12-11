@@ -13,10 +13,12 @@ import { listPlanFiles, readPlanMeta, type Estate } from './production.js';
  * `branchClaims` against `plot-plan-meta.sh`: do they name the same branches
  * for every plan under `docs/plans/`?
  *
- * Both read the branches a plan's slice sections claim. `plot-plan-meta.sh`
+ * Both read the branches a plan's slice sections claim, and the PR numbers
+ * their arrows name outside comments and code spans (`unquoted`). `plot-plan-meta.sh`
  * claims a list line only when its token starts with a `Branch prefixes` entry;
  * `branchClaims` takes the same entries as a parameter. The subject is the plan's
- * slug and the compared reading is the sorted set of branch names.
+ * slug and the compared readings are the sorted sets of branch names and of PR
+ * numbers.
  *
  * ON A DISAGREEMENT THE BRANCH STOPS. Adjusting either side to make this pass is
  * the one move forbidden (`docs/shell-and-domain.md`).
@@ -70,6 +72,27 @@ const KNOWN_DIVERGENCES: ReadonlyMap<string, { rule: string[]; shell: string[] }
   ],
 ]);
 
+/**
+ * Plans whose PR readings differ for a reason other than quoting, with both
+ * readings. `plot-plan-meta.sh` reads an arrow on a wrapped continuation line of
+ * a list item and on any list line of the old shape; `branchClaims` reads claim
+ * lines only. `branchClaims` reads `→ #N` after a `(Branch: …)` heading, and
+ * `plot-plan-meta.sh` reads only the heading's `PR: #N`. Declared so that a
+ * change to either side fails this file.
+ */
+const KNOWN_PR_DIVERGENCES: ReadonlyMap<string, { rule: string[]; shell: string[] }> = new Map([
+  ['fleet-knows-what-collides', { rule: [], shell: ['144', '154', '156'] }],
+  ['board-survives-its-agents', { rule: [], shell: ['166', '170', '172'] }],
+  ['dispatch-hands-over-work', { rule: [], shell: ['158', '159', '167'] }],
+  ['waves-name-themselves', { rule: [], shell: ['330', '367'] }],
+  ['the-registry-supervises-its-agents', { rule: ['609'], shell: ['609', '629'] }],
+  ['the-board-says-slice', { rule: [], shell: ['678', '680', '682'] }],
+  ['the-domain-owns-the-agent-lifecycle', { rule: ['695', '699'], shell: ['679', '685', '686', '689', '692', '695', '699'] }],
+  ['the-workflow-owns-the-word-phase', { rule: ['711', '739'], shell: ['711', '721', '739', '757', '776'] }],
+  ['the-ci-key-carries-its-instance', { rule: [], shell: ['853', '855'] }],
+  ['a-slice-waits-on-every-branch-it-names', { rule: ['1253', '1265'], shell: ['1265'] }],
+]);
+
 const slugOf = (file: string): string => file.replace(/^.*\//, '').replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '');
 
 const sorted = (names: Iterable<string>): string[] => [...new Set(names)].sort();
@@ -82,6 +105,13 @@ const shellBranches = (record: Record<string, unknown>): string[] => {
     ...waves.flatMap((wave) => (wave.branches ?? []).map((b) => b.branch)),
   ]);
 };
+
+/** The PR numbers `branchClaims` reads, as sorted strings; the shell keeps no repository. */
+const rulePrs = (text: string): string[] =>
+  sorted(branchClaims(text, prefixes).flatMap((c) => (c.reference === null ? [] : [String(c.reference.number)])));
+
+/** The PR numbers `plot-plan-meta.sh` read, as sorted strings. */
+const shellPrs = (record: Record<string, unknown>): string[] => sorted(((record.prs ?? []) as unknown[]).map(String));
 
 const prefixes = parseBranchPrefixes(
   execFileSync('bash', [`${ROOT}/skills/plot/scripts/plot-config.sh`, 'get', 'Branch prefixes', ''], {
@@ -114,6 +144,46 @@ describe('branchClaims against plot-plan-meta.sh', () => {
       compareField(found, `branchclaims-vs-plan-meta :: ${slug}`, 'branches', rule, shell);
     });
     expect(found.map(report)).toEqual([]);
+  });
+
+  it('names the same PRs for every plan', () => {
+    expect(records.length).toBe(files.length);
+    const found: Disagreement[] = [];
+    files.forEach((file, i) => {
+      const rule = rulePrs(readFileSync(`${ROOT}/${file}`, 'utf8'));
+      const slug = slugOf(file);
+      const shell = shellPrs(records[i]!);
+      const known = KNOWN_PR_DIVERGENCES.get(slug);
+      if (known !== undefined) {
+        expect({ rule, shell }, `${slug} diverges as declared`).toEqual(known);
+        return;
+      }
+      compareField(found, `branchclaims-vs-plan-meta :: ${slug}`, 'prs', rule, shell);
+    });
+    expect(found.map(report)).toEqual([]);
+  });
+
+  it('reads no PR from an arrow quoted in a comment or a code span, on either side', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-branch-claims-'));
+    try {
+      const file = join(dir, '2026-12-11-quoting.md');
+      const text = [
+        '# Q', '', '## Status', '', '- **State:** Approved', '- **Type:** bug', '',
+        '## Slices', '', '### One', '',
+        '- `bug/a` — reads `→ #7` and `→ owner/other#8` <!-- tests: quotes → owner/other#1 --> → #4145',
+        '- `bug/b` — a stray ` tick → #12',
+        '- `bug/c` — <!-- a ` b --> → #13',
+        '',
+      ].join('\n');
+      writeFileSync(file, text);
+      const [record] = readPlanMeta(estate, [file]);
+      const found: Disagreement[] = [];
+      compareField(found, 'branchclaims-vs-plan-meta :: quoting', 'prs', rulePrs(text), shellPrs(record!));
+      expect(found.map(report)).toEqual([]);
+      expect(rulePrs(text)).toEqual(['12', '13', '4145']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it.each(REFUSED_SLUGS)('reads %s, which a file-list line made refuse', (slug) => {

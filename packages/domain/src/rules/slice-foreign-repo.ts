@@ -1,4 +1,4 @@
-import { LIST_CLAIM, REFERENCE, type CrossRepoReference } from './cross-repo-reference.js';
+import { LIST_CLAIM, REFERENCE, unquoted, type CrossRepoReference } from './cross-repo-reference.js';
 import { hostAndPathOfRemote } from './remote-url.js';
 
 /** `<owner>/<repo>:` at the start of a claim line's description, after its separator. */
@@ -6,22 +6,6 @@ const PREFIX = /^\s*(?:[—–-]|:)?\s*([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+):/;
 
 /** HTML comments on a claim line: `<!-- deferred: … -->`, `<!-- waits: … -->` and the rest. */
 const COMMENT = /<!--[\s\S]*?-->/g;
-
-/** A code span on one line: a backtick run to the next backtick run of the same length. */
-const CODE_SPAN = /(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g;
-
-/**
- * A claim line's text with its HTML comments and code spans removed: the text a
- * reference is read from.
- *
- * Comments go first, so a backtick inside a comment never opens a span past it.
- * An unterminated backtick run opens no span, and the text after it stays.
- *
- * @param line - one claim line of a plan, verbatim.
- * @returns the line with every `<!-- … -->` and every terminated code span
- *   replaced by a space.
- */
-const unquoted = (line: string): string => line.replace(COMMENT, ' ').replace(CODE_SPAN, ' ');
 
 const same = (a: string, b: string | null): boolean => b !== null && a.toLowerCase() === b.toLowerCase();
 
