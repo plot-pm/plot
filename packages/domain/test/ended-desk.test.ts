@@ -174,7 +174,7 @@ describe('endedDeskPlacement', () => {
     expect(endedDeskPlacement({ ending: denied, exit: null, merged: true, dirty: false, unlanded: false, blockedQuestion: false, boundSeconds: 28800 })).toEqual({
       section: 'waiting-on-you',
       owesPerson: true,
-      note: 'agent was refused every write — check the worker command\'s permissions',
+      note: 'agent was refused tool calls it tried — check the worker command\'s permissions',
     });
   });
 

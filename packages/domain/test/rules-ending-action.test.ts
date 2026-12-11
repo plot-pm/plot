@@ -380,6 +380,13 @@ describe('needsPersonMarker', () => {
     expect(text).toContain('exit 1: Session ID is already in use');
   });
 
+  it('names refused tool calls and the permissions for permission-denied, never "every write"', () => {
+    const text = needsPersonMarker('permission-denied', 'infra/x', 'tool calls were refused');
+    expect(text).toContain('was refused tool calls it tried');
+    expect(text).toContain("fix the worker command's permissions");
+    expect(text).not.toMatch(/every write/);
+  });
+
   it('names a spent spend-limit and asks whether to continue', () => {
     const text = needsPersonMarker('spend-limit', 'infra/x', 'Agent max spend reached: $12.00');
     expect(text).toContain('spend limit');

@@ -253,8 +253,12 @@ export const settingsFilesOf =
     );
   };
 
-/** The `PreToolUse` matcher that asks {@link pollRefusal} before every tool call. */
-const pollRefusalHook = (): HookCallbackMatcher => ({
+/**
+ * The `PreToolUse` matcher that asks {@link pollRefusal} before every tool call.
+ *
+ * @param denied - the run's set; the hook adds the `tool_use_id` of each call it denies.
+ */
+const pollRefusalHook = (denied: Set<string>): HookCallbackMatcher => ({
   hooks: [
     async (input) => {
       if (input.hook_event_name !== 'PreToolUse') return {};
@@ -266,6 +270,7 @@ const pollRefusalHook = (): HookCallbackMatcher => ({
         path,
       });
       if (reason === null) return {};
+      if (input.tool_use_id) denied.add(input.tool_use_id);
       return {
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
@@ -383,19 +388,31 @@ type StreamReading = {
 };
 
 /**
- * Whether the result message's `permission_denials` names a refused tool
- * call.
+ * Whether the result message's `permission_denials` names a tool call refused
+ * by anything other than this adapter's poll hook.
  *
  * The SDK's doc comment on `SDKPermissionDeniedMessage` calls the result's
- * array "the authoritative record" — it covers both an interactive deny and
- * the bare `-p` / no-`canUseTool` case, where an 'ask' decision is terminal
- * and this is the only signal either shape leaves. `undefined` (no result
- * message arrived at all) answers `unanswerable`, same as the `command`
- * runner: a run this adapter never saw a result for is a question never put,
- * not a question answered `no`.
+ * array "the authoritative record" of refused calls, and it lists calls a
+ * `PreToolUse` hook denied as well. An entry whose `tool_use_id` is in
+ * `hookDenied` is left out of the count; an entry with any other id, or with
+ * no id, counts.
+ *
+ * @param denials - the result's `permission_denials`, or `undefined` where no result message arrived.
+ * @param hookDenied - the `tool_use_id`s the poll hook denied in this run.
+ * @returns `yes` where an entry counts, `no` where none does, and
+ *   `unanswerable` where `denials` is `undefined`.
  */
-const permissionDenialsOf = (denials: readonly unknown[] | undefined): PermissionDenialReading =>
-  denials === undefined ? 'unanswerable' : denials.length > 0 ? 'yes' : 'no';
+const permissionDenialsOf = (
+  denials: readonly unknown[] | undefined,
+  hookDenied: ReadonlySet<string>,
+): PermissionDenialReading => {
+  if (denials === undefined) return 'unanswerable';
+  const counted = denials.filter((denial) => {
+    const id = (denial as { tool_use_id?: unknown } | null)?.tool_use_id;
+    return typeof id !== 'string' || !hookDenied.has(id);
+  });
+  return counted.length > 0 ? 'yes' : 'no';
+};
 
 /**
  * An `AgentRun` that runs the request through the Claude Agent SDK.
@@ -441,11 +458,12 @@ export const agentRunSdk = (deps: AgentRunSdkDeps): AgentRun => ({
     let child: SpawnedProcess | null = null;
     const abortController = new AbortController();
     const protocol = handBackProtocolFor(request.role);
+    const hookDenied = new Set<string>();
     const options: Options = {
       cwd: request.worktree,
       env: agentRunEnv(deps.inheritedEnv, request.env),
       disallowedTools: disallowed,
-      hooks: { PreToolUse: [pollRefusalHook()] },
+      hooks: { PreToolUse: [pollRefusalHook(hookDenied)] },
       pathToClaudeCodeExecutable: deps.pathToClaudeCodeExecutable,
       spawnClaudeCodeProcess: (spawnOptions) => {
         child = deps.spawnClaudeCodeProcess(spawnOptions);
@@ -604,7 +622,7 @@ export const agentRunSdk = (deps: AgentRunSdkDeps): AgentRun => ({
       turns: seen.turns,
       limitReadings,
       account,
-      permissionDenials: permissionDenialsOf(seen.permissionDenials),
+      permissionDenials: permissionDenialsOf(seen.permissionDenials, hookDenied),
       ...(seen.finalText === undefined ? {} : { finalText: seen.finalText }),
     });
   },
