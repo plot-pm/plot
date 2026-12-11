@@ -6,7 +6,7 @@ This guide walks you through Plot's lifecycle once, end to end, so you know what
 
 ## Using Plot
 
-Work moves through four activities, each producing an artifact the next one
+Work moves through five activities, each producing an artifact the next one
 consumes:
 
 | | Turns | Into |

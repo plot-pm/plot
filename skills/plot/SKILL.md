@@ -217,7 +217,7 @@ The Release phase includes an RC verification loop. Testing is a board phase, no
 - `/plot-release` requires delivered plans — cannot release undelivered work; verifies readiness but does not execute release steps without user confirmation
 - `/plot-reject` requires plan to be in Delivered phase — cannot reject Draft or Approved plans
 - `/plot` detects orphan impl branches (no approved plan) — prevents coding without context
-- Phase field in plan files is machine-readable — every command checks current phase before acting
+- `State:` field in plan files is machine-readable — every command checks current phase before acting
 
 ## Branch Safety (Worktree Compatibility)
 
@@ -414,12 +414,12 @@ If CI is flaky or irrelevant to this PR, the human decides whether to merge anyw
 
 ### Plan file Phase is out of sync
 
-If the Phase field doesn't match reality (e.g., plan says "Draft" but PR is merged):
+If the `State:` field doesn't match reality (e.g., plan says "Draft" but PR is merged):
 
 ```bash
 git fetch origin main
 git checkout -b plot/fix-phase-<slug> origin/main
-# Fix the Phase field in docs/plans/YYYY-MM-DD-<slug>.md
+# Fix the `State:` field in docs/plans/YYYY-MM-DD-<slug>.md
 git add docs/plans/YYYY-MM-DD-<slug>.md
 git commit -m "plot: fix phase for <slug>"
 scripts/plot-push-main.sh plot/fix-phase-<slug> main

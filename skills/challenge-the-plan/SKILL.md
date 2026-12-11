@@ -71,7 +71,12 @@ two engines.
 
 ### Phase 1: Plan Discovery
 
-1. Resolve plan file (from argument or auto-detect)
+1. Resolve plan file (from argument or auto-detect), and record its path for
+   the later phases:
+
+   ```bash
+   PLAN_FILE=<resolved plan path>
+   ```
 2. Read plan content
 3. Parse structure to identify sections, decisions, and assumptions
 4. Check for an existing "Open Points" section (indicates a previous session)
@@ -534,8 +539,9 @@ git symbolic-ref -q HEAD >/dev/null 2>&1 && echo attached || echo detached
 
 - **attached** → an ordinary branch checkout: the `## Plot Config` checkout,
   which the board uses only for a plan that neither an open plan PR nor the
-  default branch holds. Commit locally as this skill always has. Nothing
-  below applies.
+  default branch holds. Stage the plan file with `git add -- "$PLAN_FILE"`,
+  commit it with `git commit -q -m "challenge-the-plan: round <N>"`, and
+  push nothing. Nothing below applies.
 - **detached** → the branch to push to is the one the board named. `POST /api/interrogate` cuts this worktree at the tip of the plan PR that carries the plan (`idea/<slug>` or a batch PR such as `idea/batch-<first-slug>`), or at the default branch when only the default branch holds the plan, and names that branch in the prompt and in `PLOT_INTERROGATE_BRANCH`. Without that variable, find which remote branch HEAD came from, skipping the `origin/HEAD` alias:
 
   ```bash

@@ -101,7 +101,7 @@ This principle is a rule, not a gate: nothing can force an agent to genuinely do
 Plot's states (below) are **states of a plan**. Cutting across them are five
 *activities* (the board's phases), each turning one durable artifact into the next:
 
-| Activity | Turns | Into | Plot phase |
+| Activity | Turns | Into | Plan state |
 |---|---|---|---|
 | **Discovery** | a request, a bug report, an idea | a story (`docs/stories/`) — or straight to a plan, for small work | *before* Draft |
 | **Design** | a story or a request | a plan, reviewed before any code exists | Draft → Approved |
@@ -115,7 +115,7 @@ a story can gather context for weeks before any plan exists, and several plans
 can hang off one story. It is optional: small, well-understood work goes
 straight to Design.
 
-A fifth artifact runs alongside rather than between: the **session log**,
+A further artifact runs alongside rather than between: the **session log**,
 which records how something was decided — including the alternatives that were
 rejected and why. A plan says what will be built and is frozen on approval; a
 log says what was decided and stays amendable, can be superseded, and outlives
