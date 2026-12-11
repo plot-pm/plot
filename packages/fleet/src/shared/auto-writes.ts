@@ -15,7 +15,7 @@ import { runAutoTicketPlanPass } from './auto-ticket-plan.js';
 import { runAutoShapeRoundPass } from './auto-shape-round.js';
 import { runAutoCycleApprovalPass } from './auto-cycle-approval.js';
 import { runAutoAdmitPass } from './auto-admit.js';
-import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf } from './auto-dispatch.js';
+import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf, refusedBranchesOf } from './auto-dispatch.js';
 import { readAllBriefSpent } from './brief-spent.js';
 import type { ActOptions } from './action-log.js';
 import { readMachine, readOnce } from './machine-reading.js';
@@ -119,7 +119,7 @@ export const fleetAutoWrites = (
         const eligible = controls.autoDispatch && pulse.plans.some(
           (p) => dispatchPhase(p.phase) && p.slices.some((w) => w.verdict === 'eligible'),
         );
-        own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits, undefined, briefEnds, briefSpent, await briefHomeOf(opts), controls.autoDispatch ? await openPrHeadsOf(opts) : new Set());
+        own = maybeAutoDispatch(opts, pulse, controls, entries, own, eligible ? await machine() : undefined, briefsAsked, briefWaits, undefined, briefEnds, briefSpent, await briefHomeOf(opts), controls.autoDispatch ? await openPrHeadsOf(opts) : new Set(), controls.autoDispatch ? await refusedBranchesOf(opts, pulse) : new Set());
       }
       await runAutoDeliverPass(opts, pulse, undefined, deliverHeldLogged, deliverCarried, deliverRestriction);
       await runAutoProgressPass(opts, pulse, progressSent);

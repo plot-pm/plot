@@ -14,6 +14,7 @@ vi.mock('../../src/shared/auto-dispatch.js', () => ({
   },
   briefHomeOf: async () => undefined,
   openPrHeadsOf: async () => new Set<string>(),
+  refusedBranchesOf: async () => new Set<string>(),
 }));
 vi.mock('../../src/shared/auto-deliver.js', () => ({
   runAutoDeliverPass: () => { calls.push('deliver'); },

@@ -540,11 +540,17 @@ export interface Trees {
    * that path is `checkoutYield`'s (`rules/checkout-yield.ts`), reached today
    * through `plot-checkout-yield.mjs`, and is out of this write's contract.
    *
+   * **TWO STEPS REFUSE, AND THE REASON NAMES WHICH.** `checkout --detach
+   * <base>` refusing answers `failed` with that step's stderr; both branch
+   * checkouts refusing answers `failed` with the stderr of the second,
+   * `checkout <branch>`. The reason is the first non-blank stderr line, at most
+   * 200 characters, and is absent where git wrote none.
+   *
    * @param path - the worktree to reset, absolute.
    * @param branch - the branch to check it out onto.
    * @param base - what the branch is cut from when it does not exist locally.
    * @returns nothing; a failure means the checkout was refused — never a
-   *   destructive fallback.
+   *   destructive fallback — and carries git's cause as its `reason`.
    */
   resetOnto(path: string, branch: string, base: string): Promise<PortResult<void>>;
 

@@ -22,8 +22,12 @@ export interface SliceRefusal {
  * reap that measured it.
  *
  * **A SET, NOT A LOG.** A branch appears at most once. A person's dispatch
- * ends the hold through {@link RefusedSliceRecord.release}, and nothing ages
- * it out; the next refusal of that branch writes the line again.
+ * ends the hold through {@link RefusedSliceRecord.release}. fleetd's tick also
+ * releases a desk-reset refusal once, `REFUSED_RETRY_MS` after it was
+ * recorded, and marks the branch in `refused-retries.tsv`
+ * (`rules/refused-retry.ts`); a refusal of the marked branch, or a refusal
+ * naming a branch another worktree holds, stays until a person dispatches it.
+ * The next refusal of a released branch writes the line again.
  *
  * **READ BY BRANCH, NEVER BY WORKTREE.** `rules/queue.ts`'s `refused` reading
  * asks this record about a branch, because the desk that refused it may carry

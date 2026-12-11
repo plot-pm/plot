@@ -113,6 +113,8 @@ export interface TreesFixture {
   mergeConflicts?: Readonly<Record<string, Mergeability>>;
   /** Paths where `resetOnto` refuses — the checkout-failure case. */
   resetRefusedAt?: readonly string[];
+  /** The git stderr line `resetOnto` answers as its `reason` at a refused path; none where absent. */
+  resetRefusalCause?: Readonly<Record<string, string>>;
   /** Paths where `resetBranch` refuses — the checkout-failure case. */
   resetBranchRefusedAt?: readonly string[];
   /** Paths where `checkoutSync` refuses — the checkout-failure case. */
@@ -323,7 +325,7 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     listSync: () => answered(worktrees),
 
     resetOnto: async (path, branch, base): Promise<PortResult<void>> => {
-      if ((fixture.resetRefusedAt ?? []).includes(path)) return failed<void>();
+      if ((fixture.resetRefusedAt ?? []).includes(path)) return failed<void>(fixture.resetRefusalCause?.[path]);
       fixture.calls?.resets.push({ path, branch, base });
       return answered(undefined);
     },

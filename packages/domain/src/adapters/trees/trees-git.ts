@@ -65,6 +65,21 @@ const ADD_BRANCH_ATTEMPTS = 5;
 /** The wait before each repeat of `git worktree add`, multiplied by the attempt number. */
 const ADD_BRANCH_BACKOFF_MS = 50;
 
+/** The longest cause a refusal carries, in characters. */
+const REFUSAL_CAUSE_MAX = 200;
+
+/**
+ * The cause a refused git step reports: the first non-blank line of its stderr,
+ * at most {@link REFUSAL_CAUSE_MAX} characters.
+ *
+ * @param stderr - what the refused git step wrote to stderr.
+ * @returns the line, or `undefined` where stderr held none.
+ */
+export const refusalCause = (stderr: string): string | undefined => {
+  const line = stderr.split('\n').map((l) => l.trim()).find((l) => l !== '');
+  return line === undefined ? undefined : line.slice(0, REFUSAL_CAUSE_MAX);
+};
+
 /**
  * Whether a failed `git worktree add` lost a race with a sibling `worktree add` in the same
  * repository, and a repeat can succeed.
@@ -711,7 +726,7 @@ export const treesGit = (
 
       // STEP 1 — the base, detached.
       const detach = await git(['checkout', '--detach', base]);
-      if (detach.code !== 0) return failed<void>();
+      if (detach.code !== 0) return failed<void>(refusalCause(detach.stderr));
 
       // STEP 2 — the slice's branch: created where it does not exist yet,
       // attached where it does. Never `-B`, which would move an existing
@@ -724,8 +739,9 @@ export const treesGit = (
       // BOTH CHECKOUTS FAILED — most often another worktree holds the branch.
       // That is `checkoutYield`'s question, not this operation's: it answers
       // `failed` and goes no further, matching the write's own second line of
-      // defence rather than the shell's yield-and-retry fallback.
-      return failed<void>();
+      // defence rather than the shell's yield-and-retry fallback. The second
+      // checkout's stderr is the cause: it names the worktree holding the branch.
+      return failed<void>(refusalCause(attach.stderr));
     },
 
     commit: async (path, message): Promise<PortResult<void>> => {

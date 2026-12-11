@@ -41,6 +41,7 @@ import {
   positive,
   readClaimAnswer,
   resolveAgentSettings,
+  takeUpCauseOf,
   takeUpLine,
   takeUpRefusalOf,
   idleVerdict,
@@ -765,6 +766,15 @@ describe('runWorkerLoop — a prompt', () => {
     expect(r.logs).toContain(`plot-worker-loop: could not reset the desk at ${r.wt} onto ${BRANCH}; the assignment is cleared and the agent goes free`);
   });
 
+  it('names the git cause of a refused desk reset in the line and the refused-slice record', async () => {
+    const r = rig(ASSIGNED, [], { config: { ...rigConfig(), waitBudgetSeconds: 100 } });
+    const cause = "fatal: 'x' is already used by worktree at '/desks/other'";
+    const trees: Trees = { ...r.ports.trees, resetOnto: async () => ({ ok: false, why: 'failed', reason: cause }) };
+    r.deps = { ...r.deps, ports: { ...r.ports, trees } };
+    expect(await runWorkerLoop(r.deps)).toBe(124);
+    expect(r.logs).toContain(`plot-worker-loop: could not reset the desk at ${r.wt} onto ${BRANCH} — ${cause}; the assignment is cleared and the agent goes free`);
+  });
+
   it.each([
     ['held-by-agent', 'REGISTRY LOCK VIOLATION'],
     ['stale-claim', `release it with plot-dispatch.sh --release ${BRANCH}`],
@@ -827,6 +837,14 @@ describe('a refused take-up', () => {
     expect(takeUpRefusalOf([{ write, result: { ok: false, why: 'failed' } }])).toBe('push');
     const other = { kind: 'declaration', worktree: '/w', branch: BRANCH, status: 'ok', summary: '' } as const;
     expect(takeUpRefusalOf([{ write: other, result: { ok: false, why: 'failed' } }])).toBeNull();
+  });
+
+  it('reads the cause of the refused write from the port, then the applier, on one line', () => {
+    expect(takeUpCauseOf([])).toBe('');
+    expect(takeUpCauseOf([{ write, result: { ok: true, value: undefined } }])).toBe('');
+    expect(takeUpCauseOf([{ write, result: { ok: false, why: 'failed', reason: 'fatal:  no\n such ref' } }])).toBe('fatal: no such ref');
+    expect(takeUpCauseOf([{ write, result: { ok: false, why: 'failed' }, reason: 'refused by the applier' }])).toBe('refused by the applier');
+    expect(takeUpCauseOf([{ write, result: { ok: false, why: 'failed' } }])).toBe('');
   });
 
   it('words a refused claim commit, and an unknown claim as the absent-branch line', () => {
