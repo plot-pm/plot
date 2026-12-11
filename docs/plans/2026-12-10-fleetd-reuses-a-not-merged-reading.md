@@ -6,7 +6,7 @@
 
 - **State:** Delivered
 - **Type:** bug
-- **Sprint:** bitbucket-costs-what-it-reads
+- **Sprint:** 
 - **Issue:** #4098
 - **Assignee:** jwloka
 - **Review:** pr
