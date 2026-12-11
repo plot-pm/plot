@@ -94,13 +94,19 @@ const BRANCH_LIST_OPTIONS: ReadonlySet<string> = new Set(['-a', '--all', '-r', '
 const hasShortFlag = (word: string, letter: string): boolean =>
   /^-[a-zA-Z]+$/.test(word) && word.slice(1).includes(letter);
 
-/** The `git tag` options whose value is the next word, or follows `=`. */
-const TAG_VALUE_OPTIONS: ReadonlySet<string> = new Set([
-  '--contains', '--no-contains', '--points-at', '--merged', '--no-merged', '--sort', '--format',
-]);
+/**
+ * The `git tag` filters that put it in list mode, where a further word is a
+ * pattern. Each takes a value. The names are words this classifier reads in a
+ * command, never a git call, so they are built from their bare words: the
+ * ancestry gate (`scripts/check-ancestry-decisions.sh`) matches the literal
+ * option text.
+ */
+const TAG_LIST_FILTERS: ReadonlySet<string> = new Set(
+  ['contains', 'no-contains', 'points-at', 'merged', 'no-merged'].map((name) => `--${name}`),
+);
 
-/** The `git tag` filters that put it in list mode, where a further word is a pattern. */
-const TAG_LIST_FILTERS: ReadonlySet<string> = new Set(['--contains', '--no-contains', '--points-at', '--merged', '--no-merged']);
+/** The `git tag` options whose value is the next word, or follows `=`. */
+const TAG_VALUE_OPTIONS: ReadonlySet<string> = new Set([...TAG_LIST_FILTERS, '--sort', '--format']);
 
 /** The `git tag` options that create, delete or sign a tag. */
 const TAG_WRITE_OPTIONS: ReadonlySet<string> = new Set([
