@@ -791,6 +791,7 @@ reporting why. Run `./scripts/check-changeset-packages.sh` locally to check.
 The plugin version in the three metadata files (`package.json`,
 `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) follows from
 the same release, at least as high as the largest skill bump in it.
+`./scripts/check-changeset-packages.sh` holds that floor per changeset: it refuses `plot-level-below-bumps` where the `'plot'` frontmatter level is below the highest level in the `bumps:` block, or where the frontmatter names no `'plot'` entry and the block names a skill.
 
 > This section described manual bumps until 2026-08-17, when the practice was
 > measured against it: the last six changes to the plugin version all came from
