@@ -105,9 +105,10 @@ const planText = (delivered) => `# The plan
  * @param options.delivered whether the plan's `Delivered:` is ever filled.
  * @param options.toolsCommitted whether `origin/main` carries the real bundles.
  * @param options.pushRejects whether `plot-push-main.sh` on `origin/main` is the counting stub; how many pushes it rejects is `PLOT_STUB_PUSH_REJECTS` at run time.
+ * @param options.installed whether the running Plot is an install outside the repository: `origin/main` then holds no bundle, and `plugin` names the install's root.
  * @returns the paths and commits a test asserts on, and `cleanup`.
  */
-const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false } = {}) => {
+const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false, installed = false } = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-verify-run-'));
   const dir = path.join(root, 'work');
   const remote = path.join(root, 'origin.git');
@@ -157,11 +158,23 @@ const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false 
   const driftSha = commit(dir, 'a later edit');
 
   const real = (name) => fs.readFileSync(path.join(scripts, 'board', name), 'utf8');
-  for (const name of ['plot-local-checks.mjs', 'plot-verify.mjs']) {
+  for (const name of installed ? [] : ['plot-local-checks.mjs', 'plot-verify.mjs']) {
     if (name === 'plot-local-checks.mjs' && !toolsCommitted) continue;
     write(dir, `${SCRIPTS_REL}/board/${name}`, real(name));
   }
-  if (toolsCommitted) {
+  const plugin = path.join(fs.realpathSync(root), 'plugin');
+  if (installed) {
+    // The install sits outside the repository, as a plugin cache does: its own
+    // scripts, its own host stub and both real bundles; the repository holds none.
+    g(dir, 'rm', '-q', '--cached', `${SCRIPTS_REL}/board/plot-local-checks.mjs`);
+    fs.rmSync(path.join(dir, SCRIPTS_REL, 'board'), { recursive: true, force: true });
+    commit(dir, 'the repository vendors no bundle');
+    fs.cpSync(path.join(dir, SCRIPTS_REL), path.join(plugin, SCRIPTS_REL), { recursive: true });
+    for (const name of ['plot-local-checks.mjs', 'plot-verify.mjs']) write(plugin, `${SCRIPTS_REL}/board/${name}`, real(name));
+    write(plugin, 'package.json', '{ "name": "plot", "version": "9.8.7" }\n');
+    g(dir, 'push', '-q', 'origin', 'main');
+    g(dir, 'fetch', '-q', 'origin');
+  } else if (toolsCommitted) {
     commit(dir, 'build the bundles');
   } else {
     // The running bundle must exist on disk; origin/main never holds it.
@@ -170,7 +183,7 @@ const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false 
   }
   g(dir, 'push', '-q', 'origin', 'main');
   g(dir, 'fetch', '-q', 'origin');
-  fs.chmodSync(path.join(dir, SCRIPTS_REL, 'board', 'plot-verify.mjs'), 0o755);
+  if (!installed) fs.chmodSync(path.join(dir, SCRIPTS_REL, 'board', 'plot-verify.mjs'), 0o755);
 
   write(bin, 'pnpm', STUB_PNPM);
   fs.chmodSync(path.join(bin, 'pnpm'), 0o755);
@@ -182,13 +195,14 @@ const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false 
     mergeSha,
     deliverySha,
     driftSha,
+    plugin,
     cleanup: () => removeTree(root),
   };
 };
 
-/** Runs the sandbox's own `plot-verify.mjs`. */
-const verify = (box, args, env = {}) => {
-  const run = spawnSync('node', [path.join(box.dir, SCRIPTS_REL, 'board', 'plot-verify.mjs'), ...args], {
+/** Runs the sandbox's own `plot-verify.mjs`, or the one under `root`. */
+const verify = (box, args, env = {}, root = box.dir) => {
+  const run = spawnSync('node', [path.join(root, SCRIPTS_REL, 'board', 'plot-verify.mjs'), ...args], {
     cwd: box.dir,
     encoding: 'utf8',
     env: {
@@ -521,14 +535,63 @@ test('prepare refuses fetch-failed where origin cannot be fetched', () => {
   }
 });
 
-test('prepare refuses tools-unavailable where origin/main holds no plot-verify.mjs', () => {
+test('prepare refuses tools-unavailable, naming both places, where neither origin/main nor the install holds the bundles', () => {
   const box = sandbox({ toolsCommitted: false });
   try {
+    // origin/main holds only the stub plot-local-checks.mjs; the running install holds no plot-local-checks.mjs.
+    fs.rmSync(path.join(box.dir, SCRIPTS_REL, 'board', 'plot-local-checks.mjs'));
     const prepared = verify(box, ['prepare', SLUG]);
     assert.notEqual(prepared.code, 0);
-    assert.match(prepared.err, /tools-unavailable: .*plot-verify\.mjs/);
+    const real = fs.realpathSync(box.dir);
+    assert.ok(prepared.err.includes(`tools-unavailable: origin/main holds no ${path.join(real, '.plot/state/verify', SLUG, 'tools', SCRIPTS_REL, 'board', 'plot-verify.mjs')}`), prepared.err);
+    assert.ok(prepared.err.includes(`and the installed Plot at ${real} holds no ${path.join(real, SCRIPTS_REL, 'board', 'plot-local-checks.mjs')}`), prepared.err);
     assert.equal(fs.existsSync(runDir(box)), false);
     assert.equal(g(box.dir, 'worktree', 'list').split('\n').filter((l) => /state\/verify|plot\/verify-/.test(l)).length, 0);
+  } finally {
+    box.cleanup();
+  }
+});
+
+test('an installed Plot outside the repository prepares, claims, folds and records in place', () => {
+  const box = sandbox({ installed: true });
+  try {
+    const prepared = verify(box, ['prepare', SLUG], {}, box.plugin);
+    assert.equal(prepared.code, 0, prepared.err);
+    assert.equal(fs.existsSync(path.join(runDir(box), 'tools')), false, 'no tools tree');
+    assert.equal(verifyTrees(box), 1, 'only pin/ is a tree');
+    assert.match(prepared.out, new RegExp(`^tools-root: ${box.plugin}$`, 'm'));
+    assert.match(prepared.out, new RegExp(`summary: pin=${box.deliverySha} delivery=${box.deliverySha} tools=9\\.8\\.7 `));
+    assert.doesNotMatch(prepared.err, /hand over/);
+    const facts = JSON.parse(fs.readFileSync(path.join(runDir(box), 'run.json'), 'utf8'));
+    assert.equal(facts.toolsSource, 'installed');
+    assert.equal(facts.toolsRoot, box.plugin);
+    assert.equal(facts.tools, '9.8.7');
+
+    const list = path.join(box.dir, 'list.txt');
+    fs.writeFileSync(list, `${PLAN}\n`);
+    const pin = path.join(runDir(box), 'pin');
+    const checks = spawnSync('node', [path.join(box.plugin, SCRIPTS_REL, 'board/plot-local-checks.mjs'), '--files', list], {
+      cwd: pin, encoding: 'utf8',
+    });
+    assert.match(checks.stdout, /echo check-plan .*2026-10-01-the-plan\.md/, checks.stderr);
+
+    const claims = verify(box, ['claims', SLUG, box.deliverySha], {}, box.plugin);
+    assert.equal(claims.code, 0, claims.err);
+    assert.equal(claims.out.trimEnd().split('\n').length, 3);
+    assert.doesNotMatch(claims.err, /hand over/);
+
+    jurors(box, { a: SUPPORTED, b: SUPPORTED, c: SUPPORTED });
+    const folded = verify(box, ['fold', SLUG], {}, box.plugin);
+    assert.equal(folded.code, 0, folded.err);
+    assert.doesNotMatch(folded.err, /hand over/);
+    assert.equal(folded.out.trimEnd().split('\n').length, 3);
+
+    const recorded = verify(box, ['record', SLUG], {}, box.plugin);
+    assert.equal(recorded.code, 0, recorded.err + recorded.out);
+    assert.doesNotMatch(recorded.err, /hand over/);
+    assert.match(onMain(box, PLAN), new RegExp(`judged at ${box.deliverySha.slice(0, 7)} with tools at 9\\.8\\.7, 3 supported, 0 refuted`));
+    assert.equal(fs.existsSync(runDir(box)), false);
+    assert.equal(verifyTrees(box), 0);
   } finally {
     box.cleanup();
   }

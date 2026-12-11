@@ -596,7 +596,7 @@ Each output line is one dependent plan: its phase, then its file. If a line show
 
 ## Verify mode
 
-`/plot-deliver --verify <slug> [--at <sha>]` judges the claims of a plan that is already Delivered, at the commit that delivered it or at `--at`, and records the result. It delivers nothing, releases no ref and touches no `State:` line. The fleet starts the same run through `Verify command`; both read this section from the **tools tree** (`origin/<default branch>`, fetched by `prepare`), never from an installed copy or from the pinned tree.
+`/plot-deliver --verify <slug> [--at <sha>]` judges the claims of a plan that is already Delivered, at the commit that delivered it or at `--at`, and records the result. It delivers nothing, releases no ref and touches no `State:` line. The fleet starts the same run through `Verify command`. Both read this section and run the tools from the **tools root** that `prepare` prints, never from the pinned tree. The tools root is the tools tree at `origin/<default branch>` where that branch holds Plot's bundles at the running bundle's own path (`vendored`), and the installed Plot that runs `prepare` where it does not (`installed`).
 
 Steps 1-9 do not run in Verify mode. Two of them are reused with different inputs: step 2's phase check runs inverted (below) and step 5's panel runs with a per-claim commitment list.
 
@@ -623,19 +623,19 @@ A plan with `Tracer: yes` is never verified (`[decision-tracer-is-a-full-plan]` 
 node ../plot/scripts/board/plot-verify.mjs prepare <slug> [--at <sha>]
 ```
 
-`prepare` builds `tools/` and `pin/` under `.plot/state/verify/<slug>/`, installs dependencies in `pin/`, and prints a `summary:` line with the judged commit. Exit 1 is a refusal that names its reason (`fetch-failed`, `tools-unavailable`, `pin-not-found`, `install-failed`); stop and report it. `prepare` moves the juror files of an earlier run, `.plot/panels/<slug>/verify-*.md`, to `verify-<n>-*.md`, and `fold` reads no file named that way, so the record holds only this run's judgement. From here every command comes from the `tools/` tree. `--at <sha>` changes the judged commit, and the record's "judged at" field names it.
+`prepare` builds `pin/` under `.plot/state/verify/<slug>/`, installs dependencies in `pin/`, and prints a `summary:` line with the judged commit and a `tools-root:` line. For a `vendored` run it also builds `tools/` there, and `tools-root:` names that tree. For an `installed` run it builds no `tools/`, and `tools-root:` names the installed Plot's root. Keep the `tools-root:` path as `<tools root>` for V4 to V6. Exit 1 is a refusal that names its reason (`fetch-failed`, `tools-unavailable`, `pin-not-found`, `install-failed`); stop and report it. `tools-unavailable` names the path it checked in the tools tree and the path it checked in the installed Plot. `prepare` moves the juror files of an earlier run, `.plot/panels/<slug>/verify-*.md`, to `verify-<n>-*.md`, and `fold` reads no file named that way, so the record holds only this run's judgement. From here every command comes from `<tools root>`. `--at <sha>` changes the judged commit, and the record's "judged at" field names it.
 
 ### V4. Read the claims
 
 ```bash
-node .plot/state/verify/<slug>/tools/skills/plot/scripts/board/plot-verify.mjs claims <slug> <judged sha>
+node <tools root>/skills/plot/scripts/board/plot-verify.mjs claims <slug> <judged sha>
 ```
 
 The command prints one numbered line per claim. N is the number of lines. A plan with no claims stops the run: there is nothing to judge.
 
 ### V5. Run the panel
 
-Read the tools tree's `/plot-panel` text, `<repository root>/.plot/state/verify/<slug>/tools/skills/plot-panel/SKILL.md`, by its absolute path, and run the panel it describes. Do not use an installed `/plot-panel`. Give it the plan as Subject, the step 5 lenses, the step 5 rubric, and **Prefix `verify-`**. The Commitment is a list of labels:
+Read the tools' `/plot-panel` text, `<tools root>/skills/plot-panel/SKILL.md`, by its absolute path, and run the panel it describes. Do not use a `/plot-panel` from another place. Give it the plan as Subject, the step 5 lenses, the step 5 rubric, and **Prefix `verify-`**. The Commitment is a list of labels:
 
 ```
 Position, Evidence, Claim-1, Claim-2, …, Claim-N
@@ -649,7 +649,7 @@ Position, Evidence, Claim-1, Claim-2, …, Claim-N
 ### V6. Record
 
 ```bash
-node .plot/state/verify/<slug>/tools/skills/plot/scripts/board/plot-verify.mjs record <slug>
+node <tools root>/skills/plot/scripts/board/plot-verify.mjs record <slug>
 ```
 
 `record` folds the juror files into one verdict per claim, books the `Verified:` line and the `## Verification` section through a booking worktree, and removes the trees. A juror file that names no position for a claim refuses the fold and writes no record. Print the `summary:` line it produced, which names the number of claims and the number refuted.
