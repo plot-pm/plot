@@ -10396,6 +10396,50 @@ test('host: issue-list github --state closed searches by close date, asks no sor
   assert.equal(argv[argv.indexOf('--json') + 1], 'number,title,url,createdAt,assignees,issueType,milestone,closedAt,labels');
 });
 
+// --- issue-list github: a `gh` too old for `issueType` -------------------
+//
+// A `gh` that does not know `issueType` refuses the whole `--json` call, so a
+// single attempt lost every row. The stub keys on the `--json` argument, never
+// on call order: a stub that failed the first call and answered the second
+// would also pass an adapter that retried on any failure.
+const issueTypeGhStub = (stubs, { other = null } = {}) => {
+  const log = path.join(stubs.dir, 'issue-calls');
+  const rows = JSON.stringify([{ number: 9, title: 'Old gh', url: 'u9', createdAt: 'c9', assignees: [{ login: 'alice' }] }]);
+  writeFileSync(path.join(stubs.dir, 'gh'),
+    `#!/usr/bin/env bash\n` +
+    `echo "$*" >> "${log}"\n` +
+    (other === null ? '' : `echo '${other}' >&2; exit 1\n`) +
+    `for a in "$@"; do case "$a" in *issueType*) echo 'Unknown JSON field: "issueType"' >&2; exit 1 ;; esac; done\n` +
+    `printf '%s' '${rows}'\n`);
+  chmodSync(path.join(stubs.dir, 'gh'), 0o755);
+  return log;
+};
+
+test('host: issue-list github asks again without issueType where gh does not know the field', () => {
+  const stubs = makeStubs();
+  const log = issueTypeGhStub(stubs);
+  const res = runGh(['issue-list'], stubs);
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(JSON.parse(res.stdout.trim()), {
+    number: 9, title: 'Old gh', url: 'u9', createdAt: 'c9',
+    status: 'open', statusCategory: 'To Do', assignees: ['alice'], releases: [],
+  });
+  const calls = readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /--json number,title,url,createdAt,assignees,issueType,milestone$/);
+  assert.match(calls[1], /--json number,title,url,createdAt,assignees,milestone$/);
+});
+
+test('host: issue-list github asks once where gh fails for a reason other than issueType', () => {
+  const stubs = makeStubs();
+  const log = issueTypeGhStub(stubs, { other: 'API rate limit exceeded for user ID 1' });
+  const res = runGh(['issue-list'], stubs);
+  assert.notEqual(res.status, 0);
+  assert.equal(res.stdout, '');
+  assert.match(res.stderr, /rate limit/);
+  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 1);
+});
+
 test('host: issue-list github open rows carry no closedAt and ask for none', () => {
   const stubs = makeStubs({ ghJson: JSON.stringify([{ number: 1, title: 't', url: 'u', createdAt: 'c' }]) });
   const res = runGh(['issue-list'], stubs);
