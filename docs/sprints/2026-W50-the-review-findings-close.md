@@ -27,7 +27,7 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 ### Could Have
 - [x] [drop-matches-a-desk-by-either-path-form] Drop matches a desk by either path form (#2613) <!-- pr: #4106, branch: bug/drop-matches-a-desk-by-either-path-form -->
 - [x] [a-board-load-during-a-request-runs-after-it] A board load during a request runs after it (#2649) <!-- pr: #4107, branch: bug/a-board-load-during-a-request-runs-after-it -->
-- [ ] [the-review-nits-of-october-are-fixed] The review nits of October are fixed (#2896) <!-- pr: #4111, branch: bug/the-review-nits-of-october-are-fixed-board -->
+- [x] [the-review-nits-of-october-are-fixed] The review nits of October are fixed (#2896) <!-- pr: #4111, branch: bug/the-review-nits-of-october-are-fixed-board -->
 - [x] [a-plan-card-names-its-declared-author] A plan card names its declared author <!-- pr: #4112, branch: bug/a-plan-card-names-its-declared-author -->
 - [x] [the-board-serves-under-a-path] The board serves under a path <!-- pr: #4126, branch: feature/the-board-serves-under-a-path -->
 - [x] [main-takes-a-second-merge-before-the-first-settles] Main takes a second merge before the first settles (#4128) <!-- pr: #4132, branch: bug/main-takes-a-second-merge-before-the-first-settles -->
