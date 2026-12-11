@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** bitbucket-costs-what-it-reads
 - **Issue:** #4099
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-merged-set-read-names-its-window`
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-merged-set-reads-the-fresh-store`
 - **Started:** 2026-12-10, Jan Wloka, `bug/a-large-bitbucket-store-narrows-the-merged-set`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 

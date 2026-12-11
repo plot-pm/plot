@@ -16,7 +16,7 @@ A one-day Bitbucket run on 2026-12-09 measured about 310 host requests per hour 
 
 ### Must Have
 - [x] [fleetd-reuses-a-not-merged-reading] fleetd reuses a not-merged reading (#4098) <!-- pr: #4101, branch: bug/fleetd-reuses-a-not-merged-reading -->
-- [ ] [the-merged-set-reads-the-fresh-store] The merged set reads the fresh store (#4099) <!-- pr: #4102, branch: bug/a-large-bitbucket-store-narrows-the-merged-set -->
+- [x] [the-merged-set-reads-the-fresh-store] The merged set reads the fresh store (#4099) <!-- pr: #4102, branch: bug/a-large-bitbucket-store-narrows-the-merged-set -->
 - [x] [the-board-reads-fleetds-listing] The board reads fleetd's listing (#4100) <!-- pr: #4103, branch: bug/one-open-listing-per-fleetd-pass -->
 - [x] ~~[the-controller-gate-refuses-an-unreadable-word]~~ The controller gate refuses an unreadable word (#2773) <!-- pr: #4108, branch: bug/the-controller-gate-refuses-an-unreadable-word -->
 
