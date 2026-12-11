@@ -94,12 +94,12 @@ export interface VerificationFacts {
   readonly delivery: string;
   /** The commit the claims were judged at. */
   readonly judged: string;
-  /** The commit the run's tools came from. */
+  /** The commit the run's tools came from, or the installed Plot's version. */
   readonly tools: string;
 }
 
-/** The seven-character form of a commit name. */
-const short = (sha: string): string => sha.slice(0, 7);
+/** The seven-character form of a commit name; any other value, such as a version, stays whole. */
+const short = (sha: string): string => (/^[0-9a-f]{8,}$/.test(sha) ? sha.slice(0, 7) : sha);
 
 /**
  * Renders the value of the plan's `Verified:` record.
