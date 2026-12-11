@@ -505,12 +505,11 @@ function mask_code(s,   out, n, tick, shut) {
 # The text a PR arrow is read from: every terminated `<!-- … -->` on the line
 # becomes a space, then mask_code() drops its code spans. An arrow quoted in a
 # comment or a span names no PR. Comments go first, so a backtick inside one
-# opens no span. The domain's `unquoted` (rules/cross-repo-reference.ts) holds
-# the same rule; corpus/branch-claims.corpus.test.ts holds the pair.
-function unquoted(s,   i, j) {
-  while ((i = index(s, "<!--")) > 0 && (j = index(substr(s, i + 4), "-->")) > 0) s = substr(s, 1, i - 1) " " substr(s, i + j + 6)
-  return mask_code(s)
-}
+# opens no span. The pattern is the shortest comment: its body holds no `-->`,
+# which awk's longest match needs spelt out. The domain's `unquoted`
+# (rules/cross-repo-reference.ts) holds the same rule, and
+# corpus/branch-claims.corpus.test.ts holds the pair.
+function unquoted(s) { gsub(/<!--([^-]|-[^-]|--+[^->])*--+>/, " ", s); return mask_code(s) }
 # First known phase token wins; NONE if empty; UNKNOWN otherwise.
 function norm_phase(raw,   lower, toks, n, i, t) {
   if (raw == "") return "NONE"
@@ -1138,8 +1137,7 @@ function record_unread_branch_item(   utok) {
 # Both patterns admit only [A-Za-z0-9._-], so the key escapes `.` as `[.]` and
 # item_repo() reads it as a regex that matches the name and nothing else.
 function note_claim(b,   r, s) {
-  s = unquoted($0)
-  if (match(s, /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr(s, RSTART, RLENGTH - 1)
+  if (match(s = unquoted($0), /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr(s, RSTART, RLENGTH - 1)
   else if (s !~ /→ #[0-9]/ && match(s, /— [a-z0-9][a-z0-9._-]*:/)) {
     r = substr(s, RSTART, RLENGTH - 1)
     claim_repo[""] = claim_key["" SUBSEP b] = 1
