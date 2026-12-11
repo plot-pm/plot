@@ -502,6 +502,15 @@ function mask_code(s,   out, n, tick, shut) {
   }
   return out s
 }
+# The text a PR arrow is read from: every terminated `<!-- … -->` on the line
+# becomes a space, then mask_code() drops its code spans. An arrow quoted in a
+# comment or a span names no PR. Comments go first, so a backtick inside one
+# opens no span. The domain's `unquoted` (rules/cross-repo-reference.ts) holds
+# the same rule; corpus/branch-claims.corpus.test.ts holds the pair.
+function unquoted(s,   i, j) {
+  while ((i = index(s, "<!--")) > 0 && (j = index(substr(s, i + 4), "-->")) > 0) s = substr(s, 1, i - 1) " " substr(s, i + j + 6)
+  return mask_code(s)
+}
 # First known phase token wins; NONE if empty; UNKNOWN otherwise.
 function norm_phase(raw,   lower, toks, n, i, t) {
   if (raw == "") return "NONE"
@@ -1050,7 +1059,7 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
   ordered_b[n] = b
   # Commits merge like waits: a list item adds its own to those of the heading,
   # minus any ref both lines already name, in first-seen order.
-  c = commit_list($0)
+  c = commit_list(unquoted($0))
   if (overlay && commits_of[n] != "") { m = split(c, parts, ","); for (j = 1; j <= m; j++) if (parts[j] != "" && index("," commits_of[n] ",", "," parts[j] ",") == 0) commits_of[n] = commits_of[n] "," parts[j] } else commits_of[n] = c
 }
 # `→ #N` and `→ owner/repo#N` are both annotations: /plot-deliver instructs
@@ -1066,13 +1075,13 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
 # DEFER (optional) files every PR on this line as deferred: a heading-shape list
 # item passes the deferral of its branch, which the heading line may carry alone.
 function extract_prs(raw, defer,   line, p) {
-  line = raw
+  line = unquoted(raw)
   while (match(line, /→ ([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]+/)) {
     p = substr(line, RSTART, RLENGTH); sub(/^.*#/, "", p)
     prs[++n_prs] = p; if (defer || raw ~ /<!--[ \t]*(deferred|moved)[ \t]*(:|-->)/) dprs[++n_dprs] = p
     line = substr(line, RSTART + RLENGTH)
   }
-  line = raw
+  line = unquoted(raw)
   while (match(line, /→#[0-9]+/)) { malformed_prs[++n_malformed_prs] = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH) }
 }
 # The branch-prefixed tokens on a NON-CLAIM list item, read for
@@ -1128,10 +1137,11 @@ function record_unread_branch_item(   utok) {
 # backticked `` — `x.sh:89` `` are no repository names, so the claim reads in "".
 # Both patterns admit only [A-Za-z0-9._-], so the key escapes `.` as `[.]` and
 # item_repo() reads it as a regex that matches the name and nothing else.
-function note_claim(b,   r) {
-  if (match($0, /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr($0, RSTART, RLENGTH - 1)
-  else if ($0 !~ /→ #[0-9]/ && match($0, /— [a-z0-9][a-z0-9._-]*:/)) {
-    r = substr($0, RSTART, RLENGTH - 1)
+function note_claim(b,   r, s) {
+  s = unquoted($0)
+  if (match(s, /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr(s, RSTART, RLENGTH - 1)
+  else if (s !~ /→ #[0-9]/ && match(s, /— [a-z0-9][a-z0-9._-]*:/)) {
+    r = substr(s, RSTART, RLENGTH - 1)
     claim_repo[""] = claim_key["" SUBSEP b] = 1
   }
   sub(/^(→ [^\/]*\/|— )/, "", r)

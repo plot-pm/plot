@@ -4,8 +4,9 @@
  * A claim line is a list item `- \`<branch>\` …` or a heading carrying
  * `(Branch: <branch>`. A reference on a claim line is `→ #N` or
  * `→ owner/repo#N`, or `PR: #N` or `PR: owner/repo#N`; a line may carry
- * several. Only the `## Slices`, `## Branches` and `## Waves` sections are
- * read, and fenced code is skipped. `plot-impl-status.sh` reads these claims
+ * several. A reference inside an HTML comment or a code span is quoted, not
+ * named, and is not read ({@link unquoted}). Only the `## Slices`, `## Branches`
+ * and `## Waves` sections are read, and fenced code is skipped. `plot-impl-status.sh` reads these claims
  * through `board/plot-slice-claims.mjs`; `deliverabilityOf` reads the
  * cross-repo ones through {@link crossRepoReferences}.
  */
@@ -43,6 +44,28 @@ export const HEADING_CLAIM = /^#{3,}\s.*\(Branch:\s*([A-Za-z0-9_./-]+)/;
 const CROSS_REPO_REFERENCE = /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#[0-9]+|\bPR:\s*[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#[0-9]+/;
 /** A PR reference, `→ #N`, `→ owner/repo#N` or `PR: …`: the repository in group 1 (absent for this one), the number in group 2. Global. */
 export const REFERENCE = /(?:→ |\bPR:\s*)(?:([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+))?#([0-9]+)/g;
+
+/** HTML comments on a claim line: `<!-- deferred: … -->`, `<!-- tests: … -->` and the rest. */
+const COMMENT = /<!--[\s\S]*?-->/g;
+
+/** A code span on one line: a backtick run to the next backtick run of the same length. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g;
+
+/**
+ * A claim line's text with its HTML comments and code spans removed: the text a
+ * PR reference is read from.
+ *
+ * Comments go first, so a backtick inside a comment never opens a span past it.
+ * An unterminated backtick run opens no span, and the text after it stays. An
+ * unterminated `<!--` is not a comment, and the text after it stays.
+ * `plot-plan-meta.sh` applies the same rule in shell, and
+ * `corpus/branch-claims.corpus.test.ts` holds the pair.
+ *
+ * @param line - one claim line of a plan, verbatim.
+ * @returns the line with every `<!-- … -->` and every terminated code span
+ *   replaced by a space. It does not fail.
+ */
+export const unquoted = (line: string): string => line.replace(COMMENT, ' ').replace(CODE_SPAN, ' ');
 
 /** The `Branch prefixes` default, without the trailing slash. */
 export const DEFAULT_BRANCH_PREFIXES: readonly string[] = ['idea', 'feature', 'bug', 'docs', 'infra'];
@@ -105,6 +128,9 @@ export const sectionLines = (content: string): readonly SectionLine[] => {
  * `<prefix>/` for a prefix in `prefixes`, or when the line names a PR in another
  * repository (`→ owner/repo#N`), whose branch may use a prefix this repository
  * does not declare. A heading claim (`(Branch: <name>)`) needs no prefix.
+ * PR references and the cross-repo claim test read the line through
+ * {@link unquoted}: an arrow inside an HTML comment or a code span names no PR
+ * and makes no claim. The claim token itself is read from the raw line.
  *
  * @param content - the whole plan file.
  * @param prefixes - the `Branch prefixes` entries, without the trailing slash; defaults to {@link DEFAULT_BRANCH_PREFIXES}.
@@ -119,13 +145,13 @@ export const branchClaims = (
   for (const { line } of sectionLines(content)) {
     const listed = LIST_CLAIM.exec(line)?.[1];
     const branch =
-      listed !== undefined && (hasPrefix(listed) || CROSS_REPO_REFERENCE.test(line))
+      listed !== undefined && (hasPrefix(listed) || CROSS_REPO_REFERENCE.test(unquoted(line)))
         ? listed
         : HEADING_CLAIM.exec(line)?.[1];
     if (branch === undefined) continue;
     const refs = found.get(branch) ?? new Map<string, SliceReference>();
     found.set(branch, refs);
-    for (const match of line.matchAll(REFERENCE)) {
+    for (const match of unquoted(line).matchAll(REFERENCE)) {
       const reference = { repo: match[1] ?? '', number: Number(match[2]) };
       refs.set(`${reference.repo}#${reference.number}`, reference);
     }
@@ -139,7 +165,8 @@ export const branchClaims = (
  * Every cross-repo reference each branch's claim lines name.
  *
  * A branch claimed in several repositories gets one reference per repository.
- * A same-repo `#N` is not a cross-repo reference and is left out.
+ * A same-repo `#N` is not a cross-repo reference and is left out, and so is
+ * a reference inside an HTML comment or a code span ({@link branchClaims}).
  *
  * @param content - the whole plan file.
  * @returns every reference per branch name, in line order; a branch whose lines name none is absent.
