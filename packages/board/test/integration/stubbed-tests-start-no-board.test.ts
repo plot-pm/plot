@@ -593,7 +593,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // starts a real board for the event stream and the server's plan page under the path, and two mock boards behind one origin.
 // 110 → 111 on 2026-12-11: `main-run-blocked.browser.test.ts`, for the run main waits behind as a row under You › Unblock at 375 px
 // with its age, its Open run link and no content past its card. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 111;
+// 111 → 112 on 2026-12-11: `a-proven-tracer-card-says-so.browser.test.ts`, for the word `proven` and Deliver on a proven tracer card in Design,
+// and the spike badge on a slice that holds an annotated branch under another name. It serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 112;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1022,7 +1024,8 @@ const EXPECTED_FILES = 111;
 // 792 → 798 on 2026-12-10: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (109 → 110 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
 // 798 → 799 on 2026-12-11: the one `it(` in the new `main-run-blocked.browser.test.ts` (110 → 111 files): at 375 px the run main waits behind sits under You › Unblock with its age `1h`, its Open run link to the run's address, no page scroll and no content past its card. Added, not moved.
 // 799 → 801 on 2026-12-11: the two `it(` added to `release-delivery-visual.browser.test.ts`: with the release split over two sprints a plan row shows `<sprint slug> · <Tier>` beside its plan name at 1280 px, and at 375 px no plan row's content passes its right edge, the plan name stays visible and the tier label hides. Added, not moved.
-const EXPECTED_TESTS = 801;
+// 801 → 803 on 2026-12-11: the two `it(` in the new `a-proven-tracer-card-says-so.browser.test.ts` (111 → 112 files): a proven tracer card in Design shows `proven` and offers Deliver, and a slice named Setup that holds a `<!-- spike -->` branch shows the spike badge while its sibling shows none. Added, not moved.
+const EXPECTED_TESTS = 803;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
