@@ -123,7 +123,7 @@ import { dispatchLogExists } from './dispatch.js';
 import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.js';
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
 import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
-import { extractTopics, type StoryDocument } from './topics.js';
+import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
 import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
 import { releaseHoldViewFor } from './release-hold-view.js';
 import { prHoldsViewFor } from './pr-hold-view.js';
@@ -2124,7 +2124,7 @@ function listDesignDocs(storyDir: string): string[] {
  * Parse a story file to extract all metadata and content sections.
  * Story files use story-tracking's YAML front matter.
  */
-function parseStoryFile(absPath: string, slug: string, relPath: string, storyDir: string): StoryCardInput | null {
+function parseStoryFile(absPath: string, slug: string, relPath: string, storyDir: string): StoryInput | null {
   let content: string;
   try {
     content = fs.readFileSync(absPath, 'utf8');
@@ -2163,7 +2163,7 @@ export function parseStoryContent(
   slug: string,
   relPath: string,
   storyDir: string,
-): StoryCardInput | null {
+): StoryInput | null {
   // THE DOMAIN'S PARSE, `storyRecordOf`, which fleetd's `stories` reading
   // calls too. Design docs are listed from disk here.
   const story = storyRecordOf(content, slug, relPath, listDesignDocs(storyDir), STORY_LEGACY_ISSUE_KEY);
@@ -2248,10 +2248,13 @@ export const collectStoryCards = async (
   return storyCardsOver(repoRoot, storyDir, allPlans, archived, refFiles === null ? null : refStoriesIn(refFiles, archived), context);
 };
 
+/** A parsed story file: the card's input and the whole `## Objective` section, which the card does not carry. */
+export type StoryInput = StoryCardInput & { objectiveText: string };
+
 /** One story file a ref carries, parsed, with no design documents listed. */
 export interface RefStory {
   slug: string;
-  input: StoryCardInput;
+  input: StoryInput;
   /** The plan slugs the story's plan table names. */
   tablePlans: readonly string[];
 }
@@ -2295,11 +2298,12 @@ const storyCardsOver = (
   archived: boolean,
   fromRef: readonly RefStory[] | null,
   context?: StoryFactsContext,
-): { stories: StoryCard[]; refRead: boolean } => {
+): { stories: StoryCard[]; refRead: boolean; topicStories: TopicStory[] } => {
   const root = archived
     ? path.join(repoRoot, storyDir, 'archived')
     : path.join(repoRoot, storyDir);
   const stories: StoryCard[] = [];
+  const topicStories: TopicStory[] = [];
   const takenSlugs = new Set<string>();
 
   // Build a map of story slug -> plans for efficient lookup
@@ -2397,9 +2401,11 @@ const storyCardsOver = (
 
     // Parse through Zod to apply defaults and validate
     const parsed = StoryCardSchema.safeParse(fullInput);
-    if (parsed.success) stories.push(parsed.data);
+    if (!parsed.success) continue;
+    stories.push(parsed.data);
+    topicStories.push(storyTopicInput({ ...parsed.data, objectiveText: input.objectiveText }));
   }
-  return { stories, refRead: fromRef !== null };
+  return { stories, refRead: fromRef !== null, topicStories };
 };
 
 /** A story as the default branch holds it: its committed file and what it states. */
@@ -2475,23 +2481,10 @@ const resolveStoryFile = async (
 };
 
 /**
- * One story card as {@link extractTopics}'s `StoryDocument` input: title and
- * plan titles as before, plus the story's own body text (the `objective` and
- * `design` sections `parseStoryContent` already extracted from the file) so a
- * term that appears only in a story's prose — not its title, slug, or plan
- * titles — still surfaces as a topic.
- *
- * Exported so `index.ts` can rebuild the full topic list with tickets folded
- * in, from the same story shape this walker already used.
+ * A board build before its topic set: `topicStories` holds the live stories as
+ * the topic set reads them, and `boardState` replaces it with `topics`.
  */
-export function storyTopicInput(s: StoryCard): StoryDocument {
-  return {
-    slug: s.slug,
-    title: s.title || s.slug.replace(/-/g, ' '),
-    planTitles: (s.plans || []).map((p) => p.title || p.slug.replace(/-/g, ' ')),
-    content: [s.objective, s.design].filter(Boolean).join('\n\n'),
-  };
-}
+export type BuiltBoard = Omit<Board, 'topics'> & { topicStories: readonly TopicStory[] };
 
 /**
  * Build the board JSON: plans (via the plan-format helper) grouped into the
@@ -2499,7 +2492,7 @@ export function storyTopicInput(s: StoryCard): StoryDocument {
  * Plans whose phase is not a board phase (rejected / superseded / legacy) are
  * omitted, matching the previous walker.
  */
-export async function buildBoard(opts: BuildBoardOptions): Promise<Board> {
+export async function buildBoard(opts: BuildBoardOptions): Promise<BuiltBoard> {
   const { refs, cache } = await heldRefsFor(opts);
   cache?.begin();
   const board = await buildBoardOver(opts, refs, undefined, await planningCloneOf(opts));
@@ -3123,7 +3116,7 @@ const withPlanningClone = async (
  * @param served - the inputs `boardInputsFrom` answered for the snapshot.
  * @returns the board, in the shape `buildBoard` returns.
  */
-export const buildBoardFrom = async (opts: BuildBoardOptions, served: BoardInputs): Promise<Board> => {
+export const buildBoardFrom = async (opts: BuildBoardOptions, served: BoardInputs): Promise<BuiltBoard> => {
   // NO `begin`/`sweep`: this build reads few cached entries, and a sweep after
   // it would drop the parses and listings the PR beat's `planMetasAtDefault`
   // holds in the same cache, so the next beat would read and parse them again.
@@ -3161,7 +3154,7 @@ async function buildBoardOver(
   refs: Refs,
   served: BoardInputs | undefined,
   clone: PlanningCloneAnswer,
-): Promise<Board> {
+): Promise<BuiltBoard> {
   // SIX INDEPENDENT CONFIG READS, ASKED TOGETHER. Each is its own
   // `plot-config.sh` spawn and none needs another's answer, so awaiting them
   // in sequence would serialise five ~58 ms waits for nothing. They are off
@@ -3657,12 +3650,8 @@ async function buildBoardOver(
     archivedStories,
     // The ticket → story index, from the stories committed on the default branch.
     ticketStories: ticketStoriesOf(allStories, live.refRead && archivedRead.refRead, metas, issueContext),
-    // Computed from `stories` alone here, with no tickets: the issue-index
-    // cache this walker has no dependency on (see the comment below) holds the
-    // tracker rows a complete topic cloud also needs. index.ts recomputes this
-    // with tickets folded in once `ticketLaneData` has answered, the same
-    // split `tickets`/`plansUnreadable`/`storyLanes` already follow.
-    topics: extractTopics(stories.map((s) => storyTopicInput(s))),
+    // The live stories as the topic set reads them; `boardState` builds `topics` from them.
+    topicStories: live.topicStories,
     defaultBranch: defaultBranchReading,
     ...(releaseHold === undefined ? {} : { releaseHold }),
     ...(mainRunBlockedReading === undefined ? {} : { mainRunBlocked: mainRunBlockedReading }),

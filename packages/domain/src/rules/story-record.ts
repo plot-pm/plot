@@ -60,7 +60,8 @@ export const designDocsIn = (paths: readonly string[], dir: string): string[] =>
  * @param relPath - the file's path relative to the repository root.
  * @param designDocs - the `DESIGN-*.md` basenames beside the file.
  * @param legacyIssueKey - the front-matter key read for the ticket where `issue:` names none.
- * @returns the story, with `tablePlans` the plan slugs its plan table names. The title falls back to the first `# ` heading, then to
+ * @returns the story, with `tablePlans` the plan slugs its plan table names, `objectiveText` the whole `## Objective` section and
+ *   `objective` that section cut to about 200 characters. The title falls back to the first `# ` heading, then to
  *   `slug`. A `status:` the domain does not admit reads as `UNKNOWN`.
  */
 export const storyRecordOf = (
@@ -93,6 +94,7 @@ export const storyRecordOf = (
     issue = storyIssueValue(fieldValue('issue'), fieldValue(legacyIssueKey));
   }
   if (title === '') title = /^# (.+)$/m.exec(content)?.[1]?.trim() ?? slug;
+  const objectiveText = unquoteScalar(sectionOf(content, 'Objective'));
   return {
     slug,
     title,
@@ -102,7 +104,8 @@ export const storyRecordOf = (
     author,
     created,
     updated,
-    objective: truncated(unquoteScalar(sectionOf(content, 'Objective')), 200),
+    objective: truncated(objectiveText, 200),
+    objectiveText,
     design: sectionOf(content, 'Design'),
     path: relPath,
     designDocs: [...designDocs],

@@ -1,5 +1,5 @@
-import { isAnswered } from '@plot-pm/domain';
-import { buildBoard, buildBoardFrom, refsFor, type BuildBoardOptions } from '../board.js';
+import { isAnswered, topicSet, type TopicTicket } from '@plot-pm/domain';
+import { buildBoard, buildBoardFrom, refsFor, type BuildBoardOptions, type BuiltBoard } from '../board.js';
 import { boardInputsToServe, buildFleet } from '../fleet.js';
 import type { Board, Column, Fleet } from '../../contract/schema.js';
 
@@ -49,6 +49,12 @@ export interface FleetStateQuery {
   opts: BuildBoardOptions;
   /** Where to read from. Defaults to the real repository. */
   estate?: EstateSource;
+  /**
+   * The tracker's open and closed tickets, which `topics` reads beside the
+   * stories. Absent or `[]` builds `topics` from the stories alone: `boardAnswer`
+   * passes none where no issue cache exists, and `plot-ask.mjs board` passes none.
+   */
+  tickets?: readonly TopicTicket[];
 }
 
 /**
@@ -144,7 +150,7 @@ const refsToken = async (opts: BuildBoardOptions): Promise<string> => {
 
 /** One estate's in-flight build, and the refs token read when it started. */
 interface InFlightBuild {
-  promise: Promise<Board>;
+  promise: Promise<BuiltBoard>;
   startedAt: string;
 }
 
@@ -190,12 +196,13 @@ const inFlight = new Map<string, InFlightBuild>();
  * callers with different estates never share a build — only `realEstateSource`
  * calls ever overlap on `inFlight`.
  *
- * @param query where to read the estate from
- * @returns the board answer
+ * @param query where to read the estate from, and the tickets the topic set reads
+ * @returns the board answer, its `topics` built from the live stories and `query.tickets`
  */
 export const boardState = async ({
   opts,
   estate = realEstateSource,
+  tickets = [],
 }: FleetStateQuery): Promise<FleetStateAnswer> => {
   // ONE READ, THEN THE SUBSTITUTION. This spread the result of `buildBoard`
   // and then called `estate.columns(opts)` — which, for the real source, IS
@@ -214,7 +221,7 @@ export const boardState = async ({
   // A MOCK ESTATE NEVER JOINS `inFlight` — only the real source's build is
   // worth sharing, and a test or a fixture caller building its own `opts` must
   // get its own answer every time.
-  let built: Board;
+  let built: BuiltBoard;
   if (estate === realEstateSource) {
     const key = keyFor(opts);
     // ON `snapshot`, THE BUILD IS KEYED BY THE SNAPSHOT AND READS FROM IT: no
@@ -242,7 +249,10 @@ export const boardState = async ({
   } else {
     built = await buildBoard(opts);
   }
-  return { ...built, columns: estate.columns(opts, built) };
+  // The topic set is built here rather than in the shared build, because each caller passes its own tickets.
+  const { topicStories, ...rest } = built;
+  const board: Board = { ...rest, topics: topicSet(topicStories, tickets, 12) };
+  return { ...board, columns: estate.columns(opts, board) };
 };
 
 /**

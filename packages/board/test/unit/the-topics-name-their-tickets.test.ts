@@ -1,114 +1,124 @@
-import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { extractTopics, type StoryDocument, type TicketDocument } from '../../src/server/topics.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const story = (overrides: Partial<StoryDocument>): StoryDocument => ({
-  slug: 'a-story',
-  title: 'a story',
-  planTitles: [],
-  ...overrides,
+import { removeTree } from '../rm-tree.mjs';
+import type { TicketLaneData } from '../../src/server/fleet.js';
+
+/** The ticket lane data `ticketLaneData` answers, and the `topicSet` call count. */
+const seam = vi.hoisted(() => ({ data: null as TicketLaneData | null, topicCalls: 0 }));
+
+vi.mock('@plot-pm/domain', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@plot-pm/domain')>();
+  return {
+    ...real,
+    topicSet: (...a: Parameters<typeof real.topicSet>) => {
+      seam.topicCalls += 1;
+      return real.topicSet(...a);
+    },
+  };
 });
 
-const ticket = (overrides: Partial<TicketDocument>): TicketDocument => ({
-  number: '1',
-  title: 'a ticket',
-  ...overrides,
+vi.mock('../../src/server/fleet.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/fleet.js')>();
+  return { ...real, ticketLaneData: async () => seam.data };
 });
 
-describe('extractTopics with tickets', () => {
-  it('surfaces a topic matched only by tickets, with empty storySlugs', () => {
-    const stories = [story({ slug: 'alpha-story', title: 'the alpha story' })];
-    const tickets = [ticket({ number: '42', title: 'merge-queue breaks on retry' })];
+import { boardAnswer } from '../../src/server/controllers/board-answer.js';
+import { mockEstate } from '../../src/server/estate.js';
+import { stopFleetRefresh } from '../../src/server/fleet.js';
 
-    const topics = extractTopics(stories, tickets, 20);
-    const found = topics.find((t) => t.topic === 'merge-queue');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');
 
-    expect(found).toBeDefined();
-    expect(found?.storySlugs).toEqual([]);
-    expect(found?.ticketKeys).toEqual(['42']);
+const made: string[] = [];
+const git = (cwd: string, ...args: string[]): void => {
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, stdio: 'ignore' });
+};
+
+const STORY = (slug: string, title: string): string =>
+  `---\ntitle: ${title}\nstatus: active\n---\n\n# ${title}\n\n## Objective\n\nThe ${title} objective.\n`;
+
+/** A repository whose `origin/main` holds three stories, two of them naming `merge-queue`. */
+const estate = () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-topic-tickets-'));
+  made.push(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(repo, 'CLAUDE.md'), '# P\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n');
+  fs.mkdirSync(path.join(repo, 'docs/plans'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'docs/plans/.keep'), '');
+  const stories: Array<[string, string]> = [
+    ['alpha', 'alpha merge-queue retry'],
+    ['beta', 'beta merge-queue backoff'],
+    ['gamma', 'gamma release notes'],
+  ];
+  for (const [slug, title] of stories) {
+    fs.mkdirSync(path.join(repo, `docs/stories/${slug}`), { recursive: true });
+    fs.writeFileSync(path.join(repo, `docs/stories/${slug}/STORY-${slug}.md`), STORY(slug, title));
+  }
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'stories');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  return { repoRoot: repo, scriptsDir: REAL_SCRIPTS };
+};
+
+const row = (number: string, title: string, closedAt?: string) => ({
+  number,
+  title,
+  url: '',
+  ...(closedAt === undefined ? {} : { closedAt }),
+});
+
+const laneData = (): TicketLaneData => ({
+  open: [row('41', 'merge-queue drops a retry'), row('42', 'dispatch timeout')],
+  closed: [row('43', 'merge-queue stalls', new Date().toISOString())],
+  plans: new Map(),
+  categoryStated: false,
+  ticketSource: null,
+  directory: {},
+});
+
+/** Every ticket lane row id in the answer. */
+const laneIds = (tickets: unknown): string[] =>
+  Object.values((tickets ?? {}) as Record<string, unknown>)
+    .flatMap((lane) => (Array.isArray(lane) ? lane : []))
+    .map((r: { id: string }) => r.id);
+
+afterEach(() => {
+  stopFleetRefresh();
+  seam.data = null;
+  seam.topicCalls = 0;
+  for (const dir of made.splice(0)) removeTree(dir);
+});
+
+describe('the topics name their tickets', () => {
+  it('names ticketKeys that equal the ticket lane row ids, from one topicSet call', async () => {
+    seam.data = laneData();
+    const answer = await boardAnswer(estate(), mockEstate(), 'localhost', 7777, false);
+
+    const ids = laneIds(answer.tickets);
+    expect(ids.sort()).toEqual(['41', '42', '43']);
+    const keys = answer.topics.flatMap((t) => t.ticketKeys);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) expect(ids).toContain(key);
+    const mergeQueue = answer.topics.find((t) => t.topic === 'merge-queue');
+    expect(mergeQueue?.ticketKeys.sort()).toEqual(['41', '43']);
+    expect(mergeQueue?.storySlugs.sort()).toEqual(['alpha', 'beta']);
+    expect(seam.topicCalls).toBe(1);
   });
 
-  it('excludes a term in every story AND every ticket, keeps one in every story but only some tickets', () => {
-    const stories = [
-      story({ slug: 'one', title: 'merge queue one' }),
-      story({ slug: 'two', title: 'merge queue two' }),
-    ];
-    const tickets = [
-      ticket({ number: '1', title: 'merge queue fails' }),
-      ticket({ number: '2', title: 'merge queue flakes' }),
-      ticket({ number: '3', title: 'unrelated dispatch wave issue' }),
-    ];
+  it('builds the topics from the stories alone where no issue cache exists', async () => {
+    seam.data = null;
+    const answer = await boardAnswer(estate(), mockEstate(), 'localhost', 7777, false);
 
-    const topics = extractTopics(stories, tickets, 20);
-
-    // present in every story (2/2) and in 2 of 3 tickets is not the same as
-    // present in every ROW: 2 stories + 2 of 3 tickets = 4 of 5.
-    const mergeQueue = topics.find((t) => t.topic === 'merge queue');
-    expect(mergeQueue).toBeDefined();
-    expect(mergeQueue?.count).toBe(4);
-  });
-
-  it('drops a term present in every story and every ticket', () => {
-    const stories = [
-      story({ slug: 'one', title: 'universal term one' }),
-      story({ slug: 'two', title: 'universal term two' }),
-    ];
-    const tickets = [
-      ticket({ number: '1', title: 'universal term alpha' }),
-      ticket({ number: '2', title: 'universal term beta' }),
-    ];
-
-    const topics = extractTopics(stories, tickets, 20);
-    expect(topics.find((t) => t.topic === 'universal term')).toBeUndefined();
-  });
-
-  it('sums story and ticket matches into one count', () => {
-    const stories = [
-      story({ slug: 'one', title: 'shared topic one' }),
-      story({ slug: 'two', title: 'shared topic two' }),
-      story({ slug: 'three', title: 'no match here' }),
-    ];
-    const tickets = [
-      ticket({ number: '1', title: 'shared topic ticket' }),
-      ticket({ number: '2', title: 'no match either' }),
-    ];
-
-    const topics = extractTopics(stories, tickets, 20);
-    const found = topics.find((t) => t.topic === 'shared topic');
-
-    expect(found).toBeDefined();
-    expect(found?.count).toBe(3);
-    expect(found?.storySlugs.sort()).toEqual(['one', 'two']);
-    expect(found?.ticketKeys).toEqual(['1']);
-  });
-
-  it('reads terms from story content independently of title, slug, and plan titles', () => {
-    const stories = [
-      story({
-        slug: 'alpha',
-        title: 'alpha story',
-        planTitles: ['alpha plan'],
-        content: 'this story is about body-only-term in its design notes',
-      }),
-      story({
-        slug: 'beta',
-        title: 'beta story',
-        planTitles: ['beta plan'],
-        content: 'another mention of body-only-term here too',
-      }),
-      // A third, unrelated story so the term is not present in EVERY story —
-      // otherwise the "every row" exclusion (correctly) drops it as noise.
-      story({ slug: 'gamma', title: 'gamma story', planTitles: ['gamma plan'] }),
-    ];
-
-    const topics = extractTopics(stories, [], 20);
-    const found = topics.find((t) => t.topic === 'body-only-term');
-
-    expect(found).toBeDefined();
-    expect(found?.storySlugs.sort()).toEqual(['alpha', 'beta']);
-  });
-
-  it('returns [] for no stories and no tickets', () => {
-    expect(extractTopics([], [])).toEqual([]);
+    expect(answer.tickets).toBeNull();
+    expect(answer.topics.flatMap((t) => t.ticketKeys)).toEqual([]);
+    expect(answer.topics.find((t) => t.topic === 'merge-queue')?.storySlugs.sort()).toEqual(['alpha', 'beta']);
+    expect(seam.topicCalls).toBe(1);
   });
 });
