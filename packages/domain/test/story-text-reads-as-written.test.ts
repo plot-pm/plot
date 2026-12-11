@@ -95,5 +95,6 @@ describe('isLiveStoryPath', () => {
     expect(isLiveStoryPath('docs/stories/archived/STORY-x.md', 'docs/stories')).toBe(false);
     expect(isLiveStoryPath('docs/stories/x/archived/STORY-x.md', 'docs/stories')).toBe(false);
     expect(isLiveStoryPath('docs/stories/STORY-x.md', 'docs/stories')).toBe(false);
+    expect(isLiveStoryPath('other/stories/x/STORY-x.md', 'docs/stories')).toBe(false);
   });
 });
