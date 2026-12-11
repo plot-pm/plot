@@ -1409,8 +1409,10 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     for (const gate of GATES) process.stdout.write(`${gate.name}\n`);
     return EXIT.allow;
   }
-  // SERVES WAVE 2 ONLY — this wave never calls it. A reader asks an installed
-  // gate's own number without loading its whole module graph (#2728).
+  // Prints this gate's SPAWN_CONTRACT number and runs no gate. The board's
+  // payload (`spawnContractReadingFor`) and its `spawner` status command ask
+  // the installed gate through `gateContractFile`, and compare the answer with
+  // the number the board or fleetd started with.
   if (argv.includes('--spawn-contract')) {
     process.stdout.write(`${SPAWN_CONTRACT}\n`);
     return EXIT.allow;

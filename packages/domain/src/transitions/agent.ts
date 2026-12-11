@@ -424,19 +424,19 @@ export interface EndingAttributionInput {
  * count is what ended it, the same shape `unstarted` and `limited` already
  * establish for a non-zero prompt exit and a harness's own usage limit.
  *
- * **`permission-denied` IS THE TWELFTH.** A turn ended with the harness
- * reporting a tool call refused and no commit beyond the claim — the loop's
- * own reading of the run's permission denials, not a clock or a monitor. It is
- * kept apart from `nothing-done` because the repair differs: a fresh session
- * meets the same refused permissions rather than an agent that found nothing
- * to do.
- *
  * **`nothing-done` IS THE ELEVENTH.** A turn exited `ran` with the claim
  * commit still its only commit, no PR open and no marker — the loop's own
  * ROW 12a reading, not a clock or a monitor. `#1274` is the ending this value
  * exists to give a name: the old table sealed this case as if the slice had
  * finished, leaving the claimed ref stuck behind a seal that freed the loop
  * but never released it.
+ *
+ * **`permission-denied` IS THE TWELFTH.** A turn ended with the harness
+ * reporting a tool call refused and no commit beyond the claim — the loop's
+ * own reading of the run's permission denials, not a clock or a monitor. It is
+ * kept apart from `nothing-done` because the repair differs: a fresh session
+ * meets the same refused permissions rather than an agent that found nothing
+ * to do.
  *
  * The check survives every enum change because it reads STRINGS: an ending file
  * on a desk is bytes until something validates them, and a worker of an older

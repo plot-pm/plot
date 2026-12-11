@@ -85,7 +85,7 @@ describe('PlanStore reads this repository’s plans', () => {
     expect(unknown).toEqual([]);
     // And the estate really does hold a lifecycle phase somewhere, so this is
     // not vacuous. Any lifecycle phase counts: an estate whose every plan is
-    // released or withdrawn is a finished estate, not an unread one, while a
+    // released, rejected or superseded is a finished estate, not an unread one, while a
     // parser that read nothing reports only `NONE` and `UNKNOWN`.
     expect(
       plans.value.some((plan) => plan.phase !== 'NONE' && plan.phase !== 'UNKNOWN'),

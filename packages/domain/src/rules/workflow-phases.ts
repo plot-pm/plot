@@ -51,7 +51,8 @@ const refuse = (entry: string, reason: string): PhaseMapResult => ({ ok: false, 
  *
  * Entries are separated by `;` and each is `<name> = <member>, <member>, …`. A member is
  * `plan:<state>` or `story:<status>`; `story:*` stands for every status. Blank entries are
- * ignored. Any other malformed entry is refused, naming the entry and the reason.
+ * ignored. A phase name holding a comma is refused. Any other malformed entry is refused,
+ * naming the entry and the reason.
  *
  * @param value - the config value.
  * @returns the phases in declared order, or the first refusal.
@@ -70,6 +71,7 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
     if (at < 0) return refuse(raw, 'missing "=" between the phase name and its members');
     const name = raw.slice(0, at).trim();
     if (!name) return refuse(raw, 'the phase name is empty');
+    if (name.includes(',')) return refuse(raw, `the phase name "${name}" holds a comma, which separates members`);
     if (names.has(name)) return refuse(raw, `the phase "${name}" is declared twice`);
     names.add(name);
     const members = raw.slice(at + 1).split(',').map((member) => member.trim());

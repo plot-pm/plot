@@ -65,11 +65,19 @@ describe('parsePhaseMap', () => {
     ['an unknown plan state', 'Design = plan:bogus', 'not a plan state'],
     ['an unknown story status', 'Design = story:bogus', 'not a story status'],
     ['a repeated phase name', 'A = plan:draft; A = plan:approved', 'declared twice'],
+    ['a comma in the phase name', 'Build, Test = plan:approved', 'comma'],
   ])('refuses %s, naming the entry', (_label, value, reason) => {
     const found = refusal(value);
     expect(found.reason).toContain(reason);
     expect(value).toContain(found.entry);
     expect(found.entry).not.toBe('');
+  });
+
+  it('refuses a phase name holding a comma, naming the entry rather than splitting it', () => {
+    const found = refusal('Build, Test = plan:approved');
+    expect(found.entry).toBe('Build, Test = plan:approved');
+    expect(found.reason).toContain('comma');
+    expect(found.reason).toContain('Build, Test');
   });
 
   it('refuses an empty value', () => {
