@@ -18,6 +18,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [verify-runs-the-installed-plot-in-an-adopting-repository] Verify runs the installed Plot in an adopting repository (#4147) <!-- pr: #4156, branch: bug/verify-runs-the-installed-plot-in-an-adopting-repository -->
 - [ ] [a-refless-slice-asks-its-named-pr] A refless slice asks its named PR (#4142) <!-- pr: #4160, branch: bug/a-refless-slice-asks-its-named-pr -->
 - [ ] [a-changeset-floors-its-plot-level] A changeset floors its plot level (#4153) <!-- pr: #4155, branch: bug/a-changeset-floors-its-plot-level -->
+- [ ] [the-queue-reads-a-brief-from-the-state-branch] The queue reads a brief from the state branch (#4143) <!-- pr: #4157, branch: bug/the-queue-reads-a-brief-from-the-state-branch -->
 
 ### Should Have
 - [ ] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
@@ -33,4 +34,5 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 ## Notes
 
 ### Scope Changes
+- 2026-12-11: Added [the-queue-reads-a-brief-from-the-state-branch] to Must — triaged 2026-12-11; approved by jwloka (plan PR #4157)
 
