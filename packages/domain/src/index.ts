@@ -62,6 +62,7 @@ export * from './rules/mergeability-reask.js';
 export * from './rules/plan-walk-estate.js';
 export * from './workflows/plan-walk-estate.js';
 export * from './rules/story-date.js';
+export * from './rules/story-path.js';
 export * from './rules/reapable.js';
 export * from './rules/recorded-reap.js';
 export * from './rules/channel.js';
