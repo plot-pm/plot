@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #2547
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4165 merged
 - **Started:** 2026-12-11, Jan Wloka, `bug/a-poll-hook-refusal-counts-as-no-denial`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 
