@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4161 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-board-says-when-its-index-or-stream-fails`
 
 ## Changelog
 
