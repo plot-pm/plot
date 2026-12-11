@@ -1,4 +1,5 @@
 ---
+'plot': patch
 '@plot-pm/board': patch
 ---
 
