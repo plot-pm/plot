@@ -52,6 +52,12 @@ describe('annotateSlicePr', () => {
     expect(result).toEqual({ outcome: 'refused', reason: 'already-annotated' });
   });
 
+  it('annotates a line whose comment and code span only quote an arrow', () => {
+    const line = '- `bug/foo` — reads `→ #7` <!-- tests: a line that quotes → owner/other#1 -->';
+    const result = annotateSlicePr(['## Slices', '', line].join('\n'), 'bug/foo', '43');
+    expect(result).toEqual({ outcome: 'annotated', content: ['## Slices', '', `${line} → #43`].join('\n') });
+  });
+
   it('refuses a cross-repo annotation already present', () => {
     const content = ['## Slices', '', '- `bug/foo` — do the thing → owner/repo#42'].join('\n');
     const result = annotateSlicePr(content, 'bug/foo', '43');
