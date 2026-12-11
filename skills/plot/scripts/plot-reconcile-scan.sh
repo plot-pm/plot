@@ -271,6 +271,10 @@
 #                                 its own counter, `unread_branch_items=`, and
 #                                 /plot-deliver's gate reads it from ABOVE the
 #                                 marker rather than through `attention=`.
+#                                 An item is silent where it carries
+#                                 `<!-- deferred: … -->` or `<!-- moved -->`,
+#                                 or where a claim in the repository it names
+#                                 reads every branch token on it.
 #
 # Configuration is read via plot-config.sh from the adopting project's
 # `## Plot Config` (Plan directory, Active index, Delivered index, Branch
@@ -319,6 +323,8 @@ cfg() { "$script_dir/plot-config.sh" get "$1" "${2:-}"; }
 # returning the count on stdout: the per-item lines ARE this function's
 # printed report, so a caller cannot capture the count with $(...) without
 # swallowing them too.
+# Prints TEXT through %b, or FALLBACK and a newline where TEXT is empty.
+print_or() { if [ -n "$1" ]; then printf '%b' "$1"; else echo "$2"; fi; }
 report_unread_pairs() {
   local field=$1 keys=$2 fmt=$3 none_msg=$4 f k1 k2 k3
   REPORT_UNREAD_PAIRS_N=0
@@ -1141,7 +1147,7 @@ for _d in ${IDX_DANGLING+"${IDX_DANGLING[@]}"}; do
 done
 
 echo "== 1. Phase<->symlink drift =="
-[ -n "$drift_out" ] && printf '%b' "$drift_out" || echo "  (none — all plot-managed plans consistent)"
+print_or "$drift_out" "  (none — all plot-managed plans consistent)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1247,7 +1253,7 @@ while IFS="$US" read -r f st _raw _alt _alt_raw branches prs _ptype _psprint; do
     n_mnd=$((n_mnd + 1))
   fi
 done <<< "$plan_rows"
-[ -n "$mnd_out" ] && printf '%b' "$mnd_out" || echo "  (none)"
+print_or "$mnd_out" "  (none)"
 # Degradation and truncation are STATED, never silent — a check that quietly
 # skipped is indistinguishable from a check that found nothing, and "silence
 # reads as health" is the exact defect this section was fixed for.
@@ -1404,7 +1410,7 @@ if [ "$section3_suppressed" = 1 ]; then
   echo "  without the open-PR list. Re-run once the git host answers."
   # stale= stays 0 — nobody measured it.
 else
-  [ -n "$stale_out" ] && printf '%b' "$stale_out" || echo "  (none)"
+  print_or "$stale_out" "  (none)"
   if [ -n "$claims_out" ]; then
     echo
     echo "  -- claims (empty branches taken by a worker) --"
@@ -1441,7 +1447,7 @@ for _i in ${IDX_ACTIVE_TARGETS+"${!IDX_ACTIVE_TARGETS[@]}"}; do
     n_conc=$((n_conc + 1))
   done
 done
-[ -n "$cd_out" ] && printf '%b' "$cd_out" || echo "  (no active plans with resolvable impl branches)"
+print_or "$cd_out" "  (no active plans with resolvable impl branches)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1449,7 +1455,7 @@ echo
 # ---------------------------------------------------------------------------
 
 echo "== 5. Needs attention (malformed / non-conforming / broken pointers) =="
-[ -n "$attention_out" ] && printf '%b' "$attention_out" || echo "  (none)"
+print_or "$attention_out" "  (none)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1470,10 +1476,14 @@ echo
 # item — so a plan with no OTHER way to read the branch would silently pass
 # delivery with that branch unverified. Reporting it below the marker would
 # be the shape #3853 and #3819 both measured.
+#
+# The parser drops an item carrying `<!-- deferred: … -->` or
+# `<!-- moved -->`, and an item whose every branch token a claim reads under
+# the key (repository, branch); the fallback line names all of these.
 echo "== 24c. Unread branch items (a list item names a branch no claim reads — BLOCKS delivery) =="
 report_unread_pairs unread_branch_items '.branch, .line, .branch' \
-  "  %s — branch '%s' is named by a list item no claim reads: %s\n    rewrite: either a claim line (- \`%s\` — <repo>: ... -> owner/repo#N) or <!-- deferred: <reason> -->\n    delivery refuses until this line changes\n" \
-  "(none — every list item naming a branch is a claim or a deferral)"
+  "  %s — branch '%s' is named by a list item no claim reads: %s\n    rewrite: either a claim line (- \`%s\` — <repo>: ... -> owner/repo#N) or <!-- deferred: <reason> --> or <!-- moved -->\n    delivery refuses until this line changes\n" \
+  "(none — every list item naming a branch is a claim, a deferral, a move, or names only branches a claim in its repository reads)"
 n_unread_branch_items=$REPORT_UNREAD_PAIRS_N
 echo
 
@@ -1581,7 +1591,7 @@ if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && com
           | node "$script_dir/board/plot-slice-chain.mjs"))
 elif [ -n "$plan_json" ]; then echo "  (not evaluated — board/plot-slice-chain.mjs or node is missing)"
 fi
-[ -n "$unsliced_out" ] && printf '%b' "$unsliced_out" || echo "  (none — every slice holds a single branch)"
+print_or "$unsliced_out" "  (none — every slice holds a single branch)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1637,7 +1647,7 @@ if [ -n "$plan_json" ]; then
     | jq -r 'select(.phase != "NONE") | .file as $f
              | .long_wave_names[]? | [$f, .] | join("")')
 fi
-[ -n "$prose_out" ] && printf '%b' "$prose_out" || echo "  (none — every slice name is a label)"
+print_or "$prose_out" "  (none — every slice name is a label)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1776,15 +1786,15 @@ fi
 # The three headings. Section 9 is deliberately NOT worded as drift: it reports
 # a shape that a healthy estate produces, and a reader acts on the wording.
 echo "== 9. Unplanned sprint members (reported, not drift — a slice may ship as a PR with no plan) =="
-[ -n "$unplanned_members_out" ] && printf '%b' "$unplanned_members_out" || echo "  (none — every sprint member names a plan)"
+print_or "$unplanned_members_out" "  (none — every sprint member names a plan)"
 echo
 
 echo "== 10. Sprint field unset (plan listed by a sprint carries no Sprint: field) =="
-[ -n "$sprint_unset_out" ] && printf '%b' "$sprint_unset_out" || echo "  (none — every listed plan names its sprint)"
+print_or "$sprint_unset_out" "  (none — every listed plan names its sprint)"
 echo
 
 echo "== 11. Sprint mismatch (plan's Sprint: names a different sprint) =="
-[ -n "$sprint_mismatch_out" ] && printf '%b' "$sprint_mismatch_out" || echo "  (none — every listed plan agrees with its sprint)"
+print_or "$sprint_mismatch_out" "  (none — every listed plan agrees with its sprint)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1802,7 +1812,7 @@ echo
 # missing is the browsing convenience, and the printed command is `optional:`
 # for that reason — section 1's are `fix:`.
 echo "== 12. Index drift (convenience — nothing depends on these) =="
-[ -n "$index_out" ] && printf '%b' "$index_out" || echo "  (none — the convenience indexes match the plans)"
+print_or "$index_out" "  (none — the convenience indexes match the plans)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1871,7 +1881,7 @@ if [ -d "$SPRINT_DIR" ]; then
   done
 fi
 
-[ -n "$stale_tally_out" ] && printf '%b' "$stale_tally_out" || echo "  (none — every unchecked item's plan is still open)"
+print_or "$stale_tally_out" "  (none — every unchecked item's plan is still open)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1979,7 +1989,7 @@ if [ -n "$plan_json" ]; then
         | [ ($per_plan[0].branch), ($per_plan | map(.slug + " (" + .wave + ")") | join(", ")), ($per_plan | length | tostring) ]
         | join($US)')
 fi
-[ -n "$double_out" ] && printf '%b' "$double_out" || echo "  (none — every branch is claimed by exactly one plan)"
+print_or "$double_out" "  (none — every branch is claimed by exactly one plan)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2070,7 +2080,7 @@ if [ -n "$plan_json" ]; then
         select(.phase == "draft" or .phase == "design") | select(has("rounds"))
         | [.file, (.rounds | tostring)] | join($US)')
 fi
-[ -n "$rounds_out" ] && printf '%b' "$rounds_out" || echo "  (none — no Draft or Design plan has been amended since the round it records)"
+print_or "$rounds_out" "  (none — no Draft or Design plan has been amended since the round it records)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2152,7 +2162,7 @@ if [ -d "$SPRINT_DIR" ]; then
     esac
   done
 fi
-[ -n "$sprint_idx_out" ] && printf '%b' "$sprint_idx_out" || echo "  (none — every sprint's phase matches the index)"
+print_or "$sprint_idx_out" "  (none — every sprint's phase matches the index)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2246,7 +2256,7 @@ if [ -d "$SPRINT_DIR" ]; then
     n_sprint_ship=$((n_sprint_ship + 1))
   done
 fi
-[ -n "$sprint_ship_out" ] && printf '%b' "$sprint_ship_out" || echo "  (none — no open sprint's release has shipped)"
+print_or "$sprint_ship_out" "  (none — no open sprint's release has shipped)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2381,7 +2391,7 @@ if [ -n "$plan_json" ]; then
   done < <(printf '%s\n' "$plan_json" \
     | jq -r 'select(.phase == "draft" or .phase == "approved") | .file')
 fi
-[ -n "$stated_out" ] && printf '%b' "$stated_out" || echo "  (none — every live slice claiming a wait carries the annotation)"
+print_or "$stated_out" "  (none — every live slice claiming a wait carries the annotation)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2501,7 +2511,7 @@ else
     n_unclaimed=$((n_unclaimed + 1))
   done <<< "$all_branches"
 
-  [ -n "$unclaimed_out" ] && printf '%b' "$unclaimed_out" || echo "  (none — every branch with changes is named by a plan or carried by a PR)"
+  print_or "$unclaimed_out" "  (none — every branch with changes is named by a plan or carried by a PR)"
 fi
 echo
 
@@ -2630,7 +2640,7 @@ else
     n_merged_refs=$((n_merged_refs + 1))
   done <<< "$all_branches"
 
-  [ -n "$merged_ref_out" ] && printf '%b' "$merged_ref_out" || echo "  (none — no remote ref outlives its merged PR)"
+  print_or "$merged_ref_out" "  (none — no remote ref outlives its merged PR)"
   if [ "$MERGED_PR_TRUNCATED" = 1 ]; then
     echo "  note: merged-PR list hit its limit of ${MERGED_PR_TRUNCATED_COUNT:-$MERGED_PR_LIMIT} — older merged PRs were"
     echo "        not examined; a ref whose PR merged long ago may still be missed here."
@@ -3010,7 +3020,7 @@ else
     n_no_changeset=$((n_no_changeset + 1))
   done < <(git log --merges -n "$CHANGESET_MERGE_WINDOW" --format='%H' "$nc_ref" 2>/dev/null)
 
-  [ -n "$nc_out" ] && printf '%b' "$nc_out" || echo "  (none — every merge that shipped code in this window carried a changeset)"
+  print_or "$nc_out" "  (none — every merge that shipped code in this window carried a changeset)"
   echo "  window: the last $nc_seen merge commit(s) on $nc_ref (raise with PLOT_CHANGESET_MERGE_WINDOW)."
   if [ "$nc_squashed" -gt 0 ]; then
     echo "  note: $nc_squashed of them are single-parent (squash) merges — a squash has no merged"
@@ -3256,7 +3266,7 @@ else
   done 3<<< "$oi_claims"
 
   if [ "$oi_host_failed" -eq 0 ]; then
-    [ -n "$oi_out" ] && printf '%b' "$oi_out" || echo "  (none — every issue a finished plan names is closed)"
+    print_or "$oi_out" "  (none — every issue a finished plan names is closed)"
     [ "$oi_scheme" != jira ] || [ -z "$oi_keyless" ] || echo "  not checked: $(printf '%s' "$oi_keyless" | awk -F', ' '{print NF}') finished plan(s) name no Jira key — $oi_keyless"
   fi
 fi
@@ -3297,7 +3307,7 @@ if [ -n "$plan_json" ]; then
     | jq -r 'select(.phase != "NONE") | .file as $f
              | .unread_branch_headings[]? | [$f, .] | join("\u001f")')
 fi
-[ -n "$unread_out" ] && printf '%b' "$unread_out" || echo "  (none — every heading that names a branch was read)"
+print_or "$unread_out" "  (none — every heading that names a branch was read)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -3524,7 +3534,7 @@ done <<< "$plan_rows"
 unbooked=$(node "$script_dir/board/plot-release-unbooked.mjs" "$MAIN" 2>/dev/null) || unbooked="  (not evaluated — board/plot-release-unbooked.mjs could not be run)"
 n_unrel=$((n_unrel + $(grep -c '^    consider:' <<<"$unbooked")))
 [ -n "$unbooked" ] && unrel_out+="$unbooked\n"
-[ -n "$unrel_out" ] && printf '%b' "$unrel_out" || echo "  (none)"
+print_or "$unrel_out" "  (none)"
 # SILENCE WOULD BE THE WORSE BUG. An empty section reads as "nothing to report",
 # and this section exists precisely because "cannot tell" and "nothing wrong"
 # must not look the same — its own `no PR annotation` arm above says so. The
