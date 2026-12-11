@@ -280,9 +280,14 @@ describe('the three sprint-item readers agree about what an item is', () => {
     // Measured 2026-12-10: 15 lines. The nine new ones are the plans moved from
     // `bitbucket-costs-what-it-reads` to `the-review-findings-close` when the
     // sprint was split, each struck in the sprint it left.
+    //
+    // Measured 2026-12-11: 18 lines. The three new ones are the Musts of
+    // `bitbucket-costs-what-it-reads`, moved to `the-review-findings-close` so
+    // that one sprint is active for release 2.46.0, each struck in the sprint
+    // it left.
     const byKey = new Map(tsSide.map((it) => [`${it.sprint}#${it.ordinal}`, it]));
     const struck = shellSide.filter((it) => it.text.startsWith('~~'));
-    expect(struck).toHaveLength(15);
+    expect(struck).toHaveLength(18);
     for (const it of struck) {
       const other = byKey.get(`${it.sprint}#${it.ordinal}`);
       expect(other, subjectOf(it)).toBeDefined();
