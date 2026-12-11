@@ -1,5 +1,6 @@
 import type { Issue } from '../../entities/issue.js';
 import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.js';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.js';
 import type { LimitReading } from '../../entities/limit.js';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
 import {
@@ -105,8 +106,16 @@ export interface TrackerFixture {
   spender?: TrackerSpender;
 }
 
-/** The requests a read of `rows` rows spends: one per started page, at least 1. */
-const pagesOf = (rows: number): number => Math.max(1, Math.ceil(rows / ISSUE_PAGE_ROWS));
+/**
+ * The requests a read of `rows` rows spends: one per started page, at least 1.
+ *
+ * @param rows - the rows the read answered.
+ * @param connector - the connector the fixture names; `github` pages at
+ *   `GH_PAGE_ROWS` rows, every other connector at `ISSUE_PAGE_ROWS`.
+ * @returns the requests spent.
+ */
+const pagesOf = (rows: number, connector: string): number =>
+  Math.max(1, Math.ceil(rows / (connector === 'github' ? GH_PAGE_ROWS : ISSUE_PAGE_ROWS)));
 
 /**
  * A `Tracker` that answers from values, reaching nothing.
@@ -125,6 +134,7 @@ const pagesOf = (rows: number): number => Math.max(1, Math.ceil(rows / ISSUE_PAG
  */
 export const trackerFixture = (fixture: TrackerFixture = {}): Tracker => {
   const issues = fixture.issues ?? [];
+  const connector = fixture.spender?.connector ?? 'fixture';
   const written = fixture.written ?? [];
   const opened = fixture.opened ?? [];
   const commented = fixture.commented ?? [];
@@ -145,13 +155,13 @@ export const trackerFixture = (fixture: TrackerFixture = {}): Tracker => {
       const closed = issues
         .filter((issue) => issue.closedAt !== null && issue.closedAt >= since)
         .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
-      return answered({ issues: closed.slice(0, limit), complete: closed.length < limit, pages: pagesOf(Math.min(closed.length, limit)) });
+      return answered({ issues: closed.slice(0, limit), complete: closed.length < limit, pages: pagesOf(Math.min(closed.length, limit), connector) });
     },
 
     // Every fixture issue with no `closedAt`, in fixture order.
     issueListOpen: async (limit): Promise<PortResult<IssueRead>> => {
       const open = issues.filter((issue) => issue.closedAt === null);
-      return answered({ issues: open.slice(0, limit), complete: open.length < limit, pages: pagesOf(Math.min(open.length, limit)) });
+      return answered({ issues: open.slice(0, limit), complete: open.length < limit, pages: pagesOf(Math.min(open.length, limit), connector) });
     },
 
     // Every fixture issue with an `updatedAt` at or after `since`, in fixture
@@ -159,13 +169,13 @@ export const trackerFixture = (fixture: TrackerFixture = {}): Tracker => {
     // with none never wins a fold (`foldIssueRows`).
     issueListChanged: async (since, limit): Promise<PortResult<IssueRead>> => {
       const changed = issues.filter((issue) => issue.updatedAt !== undefined && issue.updatedAt >= since);
-      return answered({ issues: changed.slice(0, limit), complete: changed.length < limit, pages: pagesOf(Math.min(changed.length, limit)) });
+      return answered({ issues: changed.slice(0, limit), complete: changed.length < limit, pages: pagesOf(Math.min(changed.length, limit), connector) });
     },
 
     issueListInbox: async (limit): Promise<PortResult<IssueRead>> => {
       if (fixture.inbox === undefined) return unaskable('this fixture has no inbox configured');
       const inbox = fixture.inbox;
-      return answered({ issues: inbox.slice(0, limit), complete: inbox.length < limit, pages: pagesOf(Math.min(inbox.length, limit)) });
+      return answered({ issues: inbox.slice(0, limit), complete: inbox.length < limit, pages: pagesOf(Math.min(inbox.length, limit), connector) });
     },
 
     issueView: async (id): Promise<PortResult<Issue>> => {
@@ -188,7 +198,7 @@ export const trackerFixture = (fixture: TrackerFixture = {}): Tracker => {
         ...version,
         issues: withVersion.slice(0, limit),
         complete: withVersion.length < limit,
-        pages: pagesOf(Math.min(withVersion.length, limit)) + 1,
+        pages: pagesOf(Math.min(withVersion.length, limit), connector) + 1,
       });
     },
 
@@ -206,7 +216,7 @@ export const trackerFixture = (fixture: TrackerFixture = {}): Tracker => {
       if (fixture.issueListWithTitleFails === true) return failed();
       const matching = (fixture.titled?.[label] ?? []).filter((issue) => issue.title.includes(titleHas));
       const found = matching.slice(0, limit);
-      return answered({ issues: found, complete: found.length < limit, pages: pagesOf(found.length) });
+      return answered({ issues: found, complete: found.length < limit, pages: pagesOf(found.length, connector) });
     },
 
     issueComment: async (id, body, marker): Promise<PortResult<IssueCommentOutcome>> => {
