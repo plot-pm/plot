@@ -8,7 +8,7 @@ import {
   type PrIndexRow,
 } from '../src/entities/pr-index.js';
 import {
-  answerKind, boundShasFor, carriedChecks, foldPrIndex, pendingOpenPrNumbers, prWindowFor,
+  answerKind, boundShasFor, carriedChecks, foldPrIndex, fullReadLimited, pendingOpenPrNumbers, prWindowFor,
   mergeabilityOwedOf, needsReviewJudgment, reviewReaskPrNumbers, trustedReview, watermarkOf,
 } from '../src/rules/pr-index.js';
 import {
@@ -361,8 +361,12 @@ describe('an unreadable store is nothing to start from', () => {
     // VERSION 9 ADDS NO FIELD: Bitbucket rows start to carry `base`. A v8
     // file, whose Bitbucket rows carry none, fails the literal parse, so the
     // next PR beat makes a full read instead of waiting 24 h for one.
-    expect(PR_INDEX_VERSION).toBe(9);
-    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 9 }))).not.toBeNull();
+    //
+    // VERSION 10 ADDS `truncated`; a v9 file fails the literal parse, so a
+    // reader built before it never reads a truncated store as whole.
+    expect(PR_INDEX_VERSION).toBe(10);
+    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 10 }))).not.toBeNull();
+    expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 9 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 7 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 5 }))).toBeNull();
     expect(decodePrIndex(JSON.stringify({ ...store([row(1)]), v: 6 }))).toBeNull();
@@ -1239,5 +1243,70 @@ describe('a merge into a base owes its open rows a mergeability re-ask', () => {
 
   it('stores an unknown answer where the row holds no word', () => {
     expect(withOwedMergeable(row(10), 'unknown').mergeable).toBe('unknown');
+  });
+});
+
+describe('a whole read cut at its row limit', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = '2026-09-21T11:00:00Z';
+  const held = store([row(1, { state: 'MERGED' }), row(2, { state: 'MERGED' }), row(3)]);
+
+  it('keeps the held rows past the cut and stores complete: false, truncated: true', () => {
+    const folded = foldPrIndex(held, { connector: 'bitbucket', kind: 'whole', limited: true, at, rows: [row(3, { state: 'MERGED' })] });
+    expect(folded.rows.map((r) => r.number)).toEqual([1, 2, 3]);
+    expect(folded.rows.find((r) => r.number === 3)?.state).toBe('MERGED');
+    expect(folded.complete).toBe(false);
+    expect(folded.truncated).toBe(true);
+    expect(folded.wholeAt).toBe(at);
+  });
+
+  it('stores complete: false over no held store', () => {
+    const folded = foldPrIndex(null, { connector: 'bitbucket', kind: 'whole', limited: true, at, rows: [row(3)] });
+    expect(folded.complete).toBe(false);
+    expect(folded.truncated).toBe(true);
+  });
+
+  it('writes no truncated key for a whole read that saw every row, also over a truncated store', () => {
+    const folded = foldPrIndex(store(held.rows, { complete: false, truncated: true }), { connector: 'bitbucket', kind: 'whole', at, rows: [row(3)] });
+    expect(folded.rows.map((r) => r.number)).toEqual([3]);
+    expect(folded.complete).toBe(true);
+    expect('truncated' in folded).toBe(false);
+  });
+
+  it('keeps truncated and complete: false through a delta', () => {
+    const folded = foldPrIndex(store(held.rows, { complete: false, truncated: true }), { connector: 'bitbucket', kind: 'delta', at, rows: [row(4)] });
+    expect(folded.rows.map((r) => r.number)).toEqual([1, 2, 3, 4]);
+    expect(folded.complete).toBe(false);
+    expect(folded.truncated).toBe(true);
+  });
+
+  it('drops truncated through a partial answer', () => {
+    const folded = foldPrIndex(store(held.rows, { complete: false, truncated: true }), { connector: 'bitbucket', kind: 'partial', at, rows: [row(4)] });
+    expect(folded.complete).toBe(false);
+    expect('truncated' in folded).toBe(false);
+  });
+
+  it('round-trips through the encoding', () => {
+    const folded = foldPrIndex(held, { connector: 'bitbucket', kind: 'whole', limited: true, at, rows: [row(3)] });
+    expect(decodePrIndex(encodePrIndex(folded))).toEqual(folded);
+  });
+
+  it('is narrowed against while its whole read is fresh, and read whole once that read is due', () => {
+    const truncated = store(held.rows, { complete: false, truncated: true, watermark: '2026-09-21T10:30:00Z', at, wholeAt: at });
+    const now = Date.parse('2026-09-21T12:00:00Z');
+    expect(prWindowFor(truncated, now, DAY)).toEqual({ since: '2026-09-21T10:30:00Z', kind: 'delta' });
+    expect(prWindowFor(truncated, now + DAY, DAY)).toEqual({ since: null, kind: 'whole' });
+  });
+
+  it('reads whole where the store is incomplete and not truncated', () => {
+    const partial = store(held.rows, { complete: false, watermark: '2026-09-21T10:30:00Z', at, wholeAt: at });
+    expect(prWindowFor(partial, Date.parse('2026-09-21T12:00:00Z'), DAY).kind).toBe('whole');
+  });
+
+  it('counts as limited where the adapter doubts its answer and returned rows', () => {
+    expect(fullReadLimited('possibly-truncated', 50)).toBe(true);
+    expect(fullReadLimited(undefined, 50)).toBe(true);
+    expect(fullReadLimited('whole', 50)).toBe(false);
+    expect(fullReadLimited('possibly-truncated', 0)).toBe(false);
   });
 });

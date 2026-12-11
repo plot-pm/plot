@@ -9,7 +9,7 @@ import { z } from 'zod';
  * unparseable by construction, which is the fallback the store is required to
  * take.
  */
-export const PR_INDEX_VERSION = 9;
+export const PR_INDEX_VERSION = 10;
 
 /**
  * One PR as the store holds it — exactly what the host answered, and nothing
@@ -205,6 +205,14 @@ export const PrIndexSchema = z
     watermark: z.string().nullable(),
     /** Whether the store holds every PR the host has up to its watermark. */
     complete: z.boolean(),
+    /**
+     * Present, and `true`, where the store's last full read stopped at its row
+     * limit: the store then reads `complete: false` and holds the rows that read
+     * returned plus the rows it held before. Absent where the last full read
+     * returned every row, and on a store no full read has replaced. A `partial`
+     * fold removes it.
+     */
+    truncated: z.literal(true).optional(),
     /** When this machine wrote the file, ISO-8601 — for an operator, not a window. */
     at: z.string(),
     /**

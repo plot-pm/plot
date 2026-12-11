@@ -26,7 +26,7 @@ const heldRow: PrIndexRow = {
   plotReview: 'failure', plotReviewSha: HEAD, plotReviewJudged: 'failure', plotReviewCheckedSha: HEAD,
 };
 
-const indexOf = (...rows: PrIndexRow[]): PrIndex => ({ v: 9, connector: 'github', watermark: null, complete: true, at: '', rows } as unknown as PrIndex);
+const indexOf = (...rows: PrIndexRow[]): PrIndex => ({ v: 10, connector: 'github', watermark: null, complete: true, at: '', rows } as unknown as PrIndex);
 
 const VERDICT = (route: 'next-sprint' | 'fixer') => [
   `F1 HIGH leaks a token. Route: ${route} — the fix crosses the sprint`,

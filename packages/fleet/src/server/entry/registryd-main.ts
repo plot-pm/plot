@@ -1334,7 +1334,9 @@ export const queueWorldForRepo = (
       const held = await index.read(backend.value);
       const store = held.ok ? held.value : null;
       storeComplete = store === null ? 'none' : store.complete;
-      const window = mergedSetWindowFor(store, lastWholeAt, clock(), storeMaxAgeMs());
+      // A TRUNCATED STORE NARROWS ONCE IT HOLDS AS MANY MERGED ROWS AS THE PLAIN
+      // LISTING IT REPLACES ASKS, so the plain listing's own `limit` is the bound.
+      const window = mergedSetWindowFor(store, lastWholeAt, clock(), storeMaxAgeMs(), limit);
       // THE REASON A PLAIN LISTING WAS ASKED, in the order the window rule refuses.
       const plainReason: MergedSetPlainReason = store === null ? 'no-store' : !store.complete ? 'incomplete' : 'no-watermark';
       if (window.kind === 'full' && window.aged !== true) return done(await full({ path: 'plain', plainReason }));

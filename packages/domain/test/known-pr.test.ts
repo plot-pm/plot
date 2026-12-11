@@ -196,6 +196,55 @@ describe('mergedSetWindowFor', () => {
       expect(mergedSetWindowFor(aged(SECOND), recentWhole, NOW)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
     });
   });
+
+  describe('a truncated store', () => {
+    const SECOND = 1_000;
+    const BOUND = 60 * SECOND;
+    const recentWhole = NOW - 10 * MINUTE;
+    /** `merged` MERGED rows plus one OPEN row, so the count is of MERGED rows only. */
+    const rowsOf = (merged: number): PrIndexRow[] => [
+      ...Array.from({ length: merged }, (_, i) => row(i + 1, `feature/m${i + 1}`, 'MERGED')),
+      row(merged + 1, 'feature/open', 'OPEN'),
+    ];
+    const truncated = (merged: number, over: Partial<PrIndex> = {}): PrIndex =>
+      store({ connector: 'bitbucket', complete: false, truncated: true, rows: rowsOf(merged), ...over });
+
+    it('answers delta where it holds 50 MERGED rows and the plain listing asks 50', () => {
+      expect(mergedSetWindowFor(truncated(50), recentWhole, NOW, 0, 50)).toEqual({ kind: 'delta', since: '2026-10-20T12:33:56Z' });
+    });
+
+    it('answers full where it holds 49 MERGED rows and the plain listing asks 50', () => {
+      expect(mergedSetWindowFor(truncated(49), recentWhole, NOW, 0, 50)).toEqual({ kind: 'full' });
+    });
+
+    it('does not count a draft MERGED row', () => {
+      const rows = [...rowsOf(49), row(99, 'feature/draft', 'MERGED', true)];
+      expect(mergedSetWindowFor(truncated(0, { rows }), recentWhole, NOW, 0, 50)).toEqual({ kind: 'full' });
+    });
+
+    it('answers full for complete: false with no truncated field, whatever its MERGED rows', () => {
+      const { truncated: _absent, ...partial } = truncated(60);
+      expect(mergedSetWindowFor(partial as PrIndex, recentWhole, NOW, 0, 50)).toEqual({ kind: 'full' });
+    });
+
+    it('answers full where it carries no watermark', () => {
+      expect(mergedSetWindowFor(truncated(60, { watermark: null }), recentWhole, NOW, 0, 50)).toEqual({ kind: 'full' });
+    });
+
+    it('answers full with no minimum given', () => {
+      expect(mergedSetWindowFor(truncated(60), recentWhole, NOW)).toEqual({ kind: 'full' });
+    });
+
+    it('answers full aged where the last whole listing is an hour old, before the store answer', () => {
+      const fresh = truncated(50, { at: new Date(NOW - 30 * SECOND).toISOString() });
+      expect(mergedSetWindowFor(fresh, NOW - 61 * MINUTE, NOW, BOUND, 50)).toEqual({ kind: 'full', aged: true });
+    });
+
+    it('answers store where it is fresh and the last whole listing is recent', () => {
+      const fresh = truncated(50, { at: new Date(NOW - 30 * SECOND).toISOString() });
+      expect(mergedSetWindowFor(fresh, recentWhole, NOW, BOUND, 50)).toEqual({ kind: 'store' });
+    });
+  });
 });
 
 describe('landedSource', () => {

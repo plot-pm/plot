@@ -242,7 +242,8 @@ export type MergedSetWindow =
  *
  * A sibling of {@link import('./pr-index.js').prWindowFor}, not a call to it.
  * Both refuse on a missing store, a missing or empty watermark, and
- * `complete: false`. This rule then asks two age questions, in this order. A
+ * `complete: false`. A store with `complete: false` and `truncated: true` is
+ * accepted where it holds at least `minMerged` MERGED rows. This rule then asks two age questions, in this order. A
  * store that can be narrowed against still answers `full` once the caller's
  * last whole plain listing is {@link MERGED_SET_WHOLE_MAX_MS} old or older, or
  * where the caller has none recorded; this check comes first, so a fresh store
@@ -256,6 +257,9 @@ export type MergedSetWindow =
  * @param now - the caller's current time, epoch milliseconds.
  * @param storeMaxAgeMs - how old the store's `at` may be and still answer
  *   `store`, in milliseconds, exclusive. 0, the default, never answers `store`.
+ * @param minMerged - how many MERGED rows a store with `truncated: true` must
+ *   hold to be narrowed against: the row count of the plain listing the read
+ *   replaces. The default accepts no truncated store.
  * @returns `full` where the store cannot be narrowed against; `full` with
  *   `aged: true` where the store can be narrowed against and `lastWholeAt` is
  *   null or at least {@link MERGED_SET_WHOLE_MAX_MS} before `now`; `store`
@@ -269,10 +273,11 @@ export const mergedSetWindowFor = (
   lastWholeAt: number | null,
   now: number,
   storeMaxAgeMs = 0,
+  minMerged = Number.POSITIVE_INFINITY,
 ): MergedSetWindow => {
   const full: MergedSetWindow = { kind: 'full' };
   if (held === null) return full;
-  if (!held.complete) return full;
+  if (!held.complete && !(held.truncated === true && held.rows.filter(isMergedRow).length >= minMerged)) return full;
   const since = sinceWatermark(held.watermark);
   if (since === null) return full;
   if (lastWholeAt === null || now - lastWholeAt >= MERGED_SET_WHOLE_MAX_MS) return { kind: 'full', aged: true };

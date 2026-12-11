@@ -7,6 +7,7 @@ import {
   carriedChecks,
   concurrencyBound,
   foldPrIndex,
+  fullReadLimited,
   checkedReview,
   heldSlots,
   judgedReviewState,
@@ -1312,11 +1313,15 @@ const withPersonComments = (
  * @param rows - the rows the host returned this pass.
  * @param complete - whether the answer covered every state asked about.
  * @param store - the repository's PR store.
+ * @param holds - the person comments to stamp on the folded rows, by PR number.
+ * @param limited - whether a `whole` answer stopped at its row limit; see
+ *   `PrIndexUpdate.limited`.
  * @returns the store as it was folded and written, or null where it could not be.
  */
 export const writePrStore = async (
   connector: string, rows: readonly PrIndexRow[], kind: PrAnswerKind, store: PrIndexStore,
   holds?: ReadonlyMap<number, { readonly head: string; readonly at: string; readonly reason: string }>,
+  limited = false,
 ): Promise<PrIndex | null> => {
   try {
     const held = await store.read(connector);
@@ -1328,6 +1333,7 @@ export const writePrStore = async (
       connector,
       rows,
       kind,
+      ...(limited ? { limited: true } : {}),
       // THIS MACHINE'S CLOCK, AND ONLY FOR AN OPERATOR READING THE FILE. The
       // watermark is taken from the ROWS by `foldPrIndex` and never from here.
       at: new Date().toISOString(),
@@ -1845,7 +1851,11 @@ export const refreshPrs = async (world: PrWorld, entry: PrState): Promise<void> 
       // found no store to write already falls back to below.
       await judgeReviews(world.host, rows);
       const fenced = (await world.fenceFold?.()) === false;
-      const folded = fenced ? null : await writePrStore(backend, rows, kind, prStore, world.conversationHolds?.());
+      // A FULL READ CUT AT ITS ROW LIMIT folds as `truncated`, never as whole:
+      // the adapter's completeness word for the asked state says whether the
+      // walk saw the end.
+      const limited = kind === 'whole' && fullReadLimited(said.complete[query.state], said.rows.length);
+      const folded = fenced ? null : await writePrStore(backend, rows, kind, prStore, world.conversationHolds?.(), limited);
       // THE FOREIGN PR STORE IS WRITTEN ON THE SAME PATH, by the same holder of
       // the reader lock, and never where the fence refused.
       if (!fenced && world.foreign !== undefined) await refreshForeignPrStore(world.foreign, host, backend, askListing, clock());

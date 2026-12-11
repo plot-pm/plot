@@ -66,9 +66,27 @@ export interface PrIndexUpdate {
   rows: readonly PrIndexRow[];
   /** What kind of answer this was — see {@link PrAnswerKind}. */
   kind: PrAnswerKind;
+  /**
+   * Whether a `whole` answer stopped at its row limit, so rows older than the
+   * cut exist that it did not return. Absent means false. Read only where
+   * `kind` is `whole`.
+   */
+  limited?: boolean;
   /** When this machine wrote the store, ISO-8601. */
   at: string;
 }
+
+/**
+ * Whether a full read's listing stopped at its row limit.
+ *
+ * @param complete - the listing's completeness word for the state it was asked.
+ * @param rows - how many rows the listing returned.
+ * @returns true where the word is `possibly-truncated` and at least one row
+ *   came back; false for `whole`, for an absent word with no rows, and for an
+ *   empty answer, which holds no cut.
+ */
+export const fullReadLimited = (complete: 'whole' | 'possibly-truncated' | undefined, rows: number): boolean =>
+  rows > 0 && complete !== 'whole';
 
 /**
  * The kind of answer a window and a partial sentence amount to.
@@ -139,17 +157,25 @@ export const answerKind = (
  * full read's clock: `at` moves on every fold, so measuring the daily full read
  * against `at` would stop it ever falling due on a healthy board.
  *
+ * **A `whole` ANSWER WITH `limited: true` MERGES AND IS NOT WHOLE.** It keeps
+ * every held row it did not return, writes `complete: false` and
+ * `truncated: true`, and advances `wholeAt`. A `delta` keeps `truncated`; a
+ * `partial` fold and a `whole` fold without `limited` remove it. The fold never
+ * writes `truncated: false`.
+ *
  * @param held - the store as it was read, or null where there was none.
  * @param update - what this refresh learned.
  * @returns the store to write.
  */
 export const foldPrIndex = (held: PrIndex | null, update: PrIndexUpdate): PrIndex => {
   const whole = update.kind === 'whole';
+  const limited = whole && update.limited === true;
   const rows = new Map<number, PrIndexRow>();
   // A `delta` AND A `partial` KEEP WHAT THEY DID NOT SEE. A `whole` answer
   // starts empty, so a PR the host no longer lists leaves the store rather than
-  // outliving it — the one answer that can see a deletion.
-  if (!whole && held !== null) {
+  // outliving it — the one answer that can see a deletion. A `whole` answer cut
+  // at its row limit did not list the rows past the cut, so it keeps them too.
+  if ((!whole || limited) && held !== null) {
     for (const row of held.rows) rows.set(row.number, row);
   }
   // The answer's rows overwrite whatever was held for the same number: the host
@@ -171,10 +197,13 @@ export const foldPrIndex = (held: PrIndex | null, update: PrIndexUpdate): PrInde
     v: PR_INDEX_VERSION,
     connector: update.connector,
     watermark: watermarkOf(merged),
-    complete: wholenessAfter(held, update.kind),
+    complete: limited ? false : wholenessAfter(held, update.kind),
     at: update.at,
     rows: merged,
   };
+  // `truncated` is set by a limited `whole` fold, carried by a `delta`, and
+  // removed by a `partial` fold and by a `whole` fold that read every row.
+  if (limited || (update.kind === 'delta' && held?.truncated === true)) index.truncated = true;
   // A `whole` fold stamps the full read's clock; every other kind carries the
   // one it found, and a store that never held one still holds none. Assigned
   // conditionally rather than as `undefined`, so `encodePrIndex` omits the key
@@ -485,6 +514,10 @@ export interface PrFullReadFailure {
  * against this machine's own `now`, so neither introduces skew; the watermark is
  * the HOST's and answers a different question entirely.
  *
+ * **A TRUNCATED STORE IS NARROWED AGAINST LIKE A WHOLE ONE.** A store with
+ * `truncated: true` answers a delta until its `wholeAt` is due; the delta keeps
+ * it `complete: false`, so the store never reads whole.
+ *
  * **A STORE WITH NO `wholeAt` IS DUE.** No full read is on record, so there is
  * no evidence of one, and the safe direction is the expensive one.
  *
@@ -522,7 +555,7 @@ export const prWindowFor = (
   const full: PrWindow = { since: null, kind: 'whole' };
   if (held === null) return full;
   if (held.watermark === null || held.watermark === '') return full;
-  if (!held.complete) {
+  if (!held.complete && held.truncated !== true) {
     // A FAILURE INSIDE ITS GRACE FALLS BACK TO A DELTA, exactly as the
     // age-due branch below does — see the class comment above. With no
     // failure on record, or one outside the grace, the refusal holds.
