@@ -91,10 +91,11 @@ export const PlanTableHead = () => (
  *
  * Each of the plan's ticket keys is its own ticket segment, and the plan segment after them links to `plan.href`. A plain click on
  * the slug calls `onOpenPlan` and, where it answers `true`, keeps the page; a modified click or another button keeps the browser's
- * own handling. Where `href` is `''`, the slug is plain text. The `title` carries `plan.label`, the keys and the slug.
+ * own handling. Where `href` is `''`, the slug is plain text. The `title` carries `plan.label`, the keys and the slug. Where
+ * `plan.tier` holds a label, its text follows the tuple; a row narrower than 36rem hides it.
  */
 export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
-  plan: Pick<PlanRowView, 'plan' | 'label' | 'keys' | 'planFile' | 'href'>;
+  plan: Pick<PlanRowView, 'plan' | 'label' | 'keys' | 'planFile' | 'href'> & Partial<Pick<PlanRowView, 'tier'>>;
   open: boolean;
   onToggle: () => void;
   onOpenPlan?: ((planFile: string) => boolean) | undefined;
@@ -119,6 +120,16 @@ export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
         onOpenPlan={onOpenPlan}
         controls={segments.map((segment) => (segment.what === 'plan' ? { extraAttr: { link: hook } } : undefined))}
       />
+      {plan.tier != null && (
+        <span
+          data-tier-label={plan.tier.text}
+          data-emphasis={plan.tier.emphasis}
+          className="delivery-tier-label min-w-0 shrink truncate rounded-full bg-slate-100 px-1.5 py-0 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          title={`Tier ${plan.tier.text} in the release's sprints`}
+        >
+          {plan.tier.text}
+        </span>
+      )}
     </span>
   );
 };

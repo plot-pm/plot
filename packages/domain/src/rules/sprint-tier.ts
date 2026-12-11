@@ -1,5 +1,5 @@
 /**
- * The tier label of a Delivery tab row, the grouping mode of its Work items
+ * The tier label of a Delivery tab row and of a Release delivery plan row, the grouping mode of its Work items
  * section, and the text of a tier heading, while the sprint filter is on.
  *
  * @concept sprint-tier
@@ -82,6 +82,29 @@ export const tierOfRow = (
   }
   if (best === null) return null;
   return selected.length === 1 ? tierWord(best.tier) : `${best.title} · ${tierWord(best.tier)}`;
+};
+
+/** One sprint of a Release delivery block, as {@link releaseRowTier} reads it. */
+export interface ReleaseTierSprint {
+  /** The sprint's slug, which the label names. */
+  readonly slug: string;
+  readonly members: readonly TierMember[];
+}
+
+/**
+ * The tier label of one plan row of the Release delivery table.
+ *
+ * With one sprint in the block the label is the bare tier: `Must`, `Should` or
+ * `Could`. With two or more it is `<sprint slug> · <Tier>`, by the rule of
+ * {@link tierOfRow} over the block's sprints, the sprint named by its slug.
+ *
+ * @param plan - the row's plan slug.
+ * @param sprints - the Active sprints of the block: those whose release is the block's release, or the one sprint of a `my-sprint` block.
+ * @returns the label text, or `null` where no sprint of the block gives the plan a tier.
+ */
+export const releaseRowTier = (plan: string, sprints: readonly ReleaseTierSprint[]): string | null => {
+  const bySlug = new Map<string, TierSprint>(sprints.map((sp) => [sp.slug, { title: sp.slug, members: sp.members }]));
+  return tierOfRow(plan, [...bySlug.keys()], bySlug);
 };
 
 /**

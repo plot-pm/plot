@@ -265,8 +265,9 @@
 .delivery-circle-working { background: var(--hue-blue-dot); border-color: var(--hue-blue-dot); }
 .delivery-circle-blocked { background: var(--hue-red-dot); border-color: var(--hue-red-dot); }
 
-/* The tier label is secondary (`tierLabelOf`): a row narrower than 36rem hides it, and its group heading still names the tier. */
-[data-delivery-row][data-tier-row] {
+/* The tier label is secondary (`tierLabelOf`, `releaseRowTier`): a row narrower than 36rem hides it, and its group heading or sprint still names the tier. */
+[data-delivery-row][data-tier-row],
+[data-plan-row][data-tier-row] {
   container-type: inline-size;
   container-name: delivery-row;
 }

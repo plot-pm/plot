@@ -1,6 +1,6 @@
 // The tier label, grouping mode and tier heading of the Delivery tab's sprint filter.
 import { describe, it, expect } from 'vitest';
-import { tierGrouping, tierHeading, tierOfRow, type TierSprint } from '../src/rules/sprint-tier.js';
+import { releaseRowTier, tierGrouping, tierHeading, tierOfRow, type ReleaseTierSprint, type TierSprint } from '../src/rules/sprint-tier.js';
 import type { CountedSlice } from '../src/rules/slice-states.js';
 
 const sprints = new Map<string, TierSprint>([
@@ -55,6 +55,31 @@ describe('tierOfRow', () => {
   it('answers null for a member the board did not find', () => {
     const lost = new Map<string, TierSprint>([['s', { title: 'S', members: [{ slug: 'p', tier: 'must', known: false }] }]]);
     expect(tierOfRow('p', ['s'], lost)).toBeNull();
+  });
+});
+
+describe('releaseRowTier', () => {
+  const first: ReleaseTierSprint = { slug: 'bitbucket-costs-what-it-reads', members: [{ slug: 'alpha', tier: 'must' }, { slug: 'both', tier: 'must' }, { slug: 'gone', tier: 'deferred' }, { slug: 'lost', tier: 'must', known: false }] };
+  const second: ReleaseTierSprint = { slug: 'the-review-findings-close', members: [{ slug: 'beta', tier: 'should' }, { slug: 'both', tier: 'should' }] };
+
+  it('answers the bare tier for a block of one sprint', () => {
+    expect(releaseRowTier('alpha', [first])).toBe('Must');
+  });
+
+  it('names the sprint by its slug for a block of two sprints', () => {
+    expect(releaseRowTier('beta', [first, second])).toBe('the-review-findings-close · Should');
+  });
+
+  it('answers the Must and its sprint slug for a plan under Must in one sprint and Should in the other', () => {
+    expect(releaseRowTier('both', [first, second])).toBe('bitbucket-costs-what-it-reads · Must');
+    expect(releaseRowTier('both', [second, first])).toBe('bitbucket-costs-what-it-reads · Must');
+  });
+
+  it('answers null for a plan in no sprint, a deferred member and a member the board did not find', () => {
+    expect(releaseRowTier('nowhere', [first, second])).toBeNull();
+    expect(releaseRowTier('gone', [first, second])).toBeNull();
+    expect(releaseRowTier('lost', [first])).toBeNull();
+    expect(releaseRowTier('alpha', [])).toBeNull();
   });
 });
 

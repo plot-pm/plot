@@ -65,7 +65,7 @@ import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import { countedSlicesByPlan, type PlanCountedSlice } from '@plot-pm/domain/rules/counted-slices';
 import { createFromIssueVerdict } from '@plot-pm/domain/rules/create-from-issue';
 import { NO_TICKET_ROW_REASON, type ScopeRowMenu } from '@plot-pm/domain/rules/scope-tickets';
-import { tierGrouping, type TierPlanReading, type TierSprint } from '@plot-pm/domain/rules/sprint-tier';
+import { releaseRowTier, tierGrouping, type ReleaseTierSprint, type TierPlanReading, type TierSprint } from '@plot-pm/domain/rules/sprint-tier';
 import { TIER_GROUP_ORDER, tierGroupHeading, tierGroupOf, tierLabelOf, type TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import { createPlanRefusal } from '../card-presentation.js';
 import { armedLabel as approveConfirm } from '../../components/ApproveButton.js';
@@ -806,6 +806,8 @@ export interface PlanRowView extends PlanRowFacts {
   label: string;
   /** The plan's ticket keys, each linked to its ticket before the plan link, which prints `plan` alone. */
   keys: readonly PlanLinkKey[];
+  /** `releaseRowTier`'s label over the block's sprints, marked `secondary`; `null` where no sprint of the block gives the plan a tier. */
+  tier: TierLabel | null;
 }
 
 /** One figure of the Release delivery header line, with the anchor of the plan row its link scrolls to. */
@@ -1222,7 +1224,7 @@ export const deliveryView = (
     ownerReadings.set(plan, readings);
     return readings;
   };
-  const planRow = (plan: string): PlanRowView => {
+  const planRow = (plan: string, blockSprints: readonly ReleaseTierSprint[]): PlanRowView => {
     const own = counted.filter((s) => s.plan === plan);
     const facts = own.map(factsOf);
     const ids = Object.fromEntries(own.map((s) => [s.name, sliceItemId(s.plan, s.name)]));
@@ -1234,7 +1236,8 @@ export const deliveryView = (
     const phase = rows.find((r) => r.phase !== null && r.phase !== '')?.phase ?? null;
     const href = planFile === '' ? '' : planRoute(planFile);
     const { label, keys } = planReference({ file: planFile || undefined, slug: plan }, planIndex);
-    return { ...planRowFacts(plan, planOwner(ownerReadingsOf(plan, wholeRows), mapping.directory), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys };
+    const tierText = releaseRowTier(plan, blockSprints);
+    return { ...planRowFacts(plan, planOwner(ownerReadingsOf(plan, wholeRows), mapping.directory), facts, { phase, ...(now === undefined ? {} : { now }) }), anchors, itemIds: ids, planFile, href, label, keys, tier: tierText === null ? null : { text: tierText, emphasis: 'secondary' } };
   };
   const scopeFacts = { kind: scope.kind, sprints: scope.sprints.map((sp) => ({ slug: sp.slug, title: sp.title, members: (sp.members ?? []).map((m) => m.slug) })) };
   const sprintGroups = sprintDeliveryGroups(scopeFacts, approved);
@@ -1250,7 +1253,8 @@ export const deliveryView = (
     return rows.filter((row) => releasePlanShown(ownerReadings.get(row.plan) ?? {}, reader, releaseMode));
   };
   const sprintBlocks = sprintGroups.flatMap((g): ReleaseBlockView[] => {
-    const all = g.plans.map(planRow);
+    const groupSprints = sprints.filter((sp) => sp.slug === g.sprint);
+    const all = g.plans.map((p) => planRow(p, groupSprints));
     const plans = shownRows(all, sprintOwners);
     if (all.length > 0 && plans.length === 0) return [];
     const strip = stripStateCounts(plans);
@@ -1258,7 +1262,8 @@ export const deliveryView = (
     return [{ release: '', sprint: g.sprint, name: sprintGroups.length > 1 ? g.name : '', header, counts: headerCountParts(headerCounts(plans), strip), plans, cards: [] }];
   });
   const releaseScoped = releaseBlocks(sprints.map((sp) => ({ release: sp.release, members: sp.members.map((m) => m.slug) })), approved).flatMap((b): ReleaseBlockView[] => {
-    const all = b.plans.filter((p) => approved.includes(p)).map(planRow);
+    const releaseSprints = sprints.filter((sp) => (sp.release ?? '') === b.release);
+    const all = b.plans.filter((p) => approved.includes(p)).map((p) => planRow(p, releaseSprints));
     const plans = shownRows(all, releaseOwners);
     if (all.length > 0 && plans.length === 0) return [];
     const strip = stripStateCounts(plans);
