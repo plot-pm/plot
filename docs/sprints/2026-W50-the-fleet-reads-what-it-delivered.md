@@ -24,6 +24,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
 - [ ] [the-struck-population-test-pins-no-live-count] The struck-population test pins no live count (#4152) <!-- pr: #4154, branch: bug/the-struck-population-test-pins-no-live-count -->
 - [ ] [a-poll-hook-refusal-counts-as-no-denial] A poll-hook refusal counts as no denial (#2547) <!-- pr: #4165, branch: bug/a-poll-hook-refusal-counts-as-no-denial -->
+- [ ] [the-board-says-when-its-index-or-stream-fails] The board says when its index or stream fails (#1832) <!-- pr: #4161, branch: bug/the-board-says-when-its-index-or-stream-fails -->
 
 ### Could Have
 - [ ] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
@@ -37,4 +38,5 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 ### Scope Changes
 - 2026-12-11: Added [the-queue-reads-a-brief-from-the-state-branch] to Must — triaged 2026-12-11; approved by jwloka (plan PR #4157)
 - 2026-12-11: Added [a-poll-hook-refusal-counts-as-no-denial] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [the-board-says-when-its-index-or-stream-fails] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 
