@@ -55,7 +55,7 @@ No other test of the corpus tier reads the struck count: the grep for `toHaveLen
 
 ### The struck test counts a fixture
 
-- `bug/the-struck-population-test-pins-no-live-count` — the live struck test asserts a non-empty population and a resolved slug on both sides, and a fixture sprint directory carries the exact count <!-- builds: the assertion change and comment in packages/domain/corpus/sprint-item.corpus.test.ts, a fixture under packages/domain/corpus/fixtures/sprint-item-struck/docs/sprints/ --> <!-- tests: the fixture test fails before the change, because no fixture exists and the live test is the only count; a manual check adds a struck line to a sprint file and the corpus tier stays green; a reader that stops matching `~~` makes the fixture test fail -->
+- `bug/the-struck-population-test-pins-no-live-count` — the live struck test asserts a non-empty population and a resolved slug on both sides, and a fixture sprint directory carries the exact count <!-- builds: the assertion change and comment in packages/domain/corpus/sprint-item.corpus.test.ts, a fixture under packages/domain/corpus/fixtures/sprint-item-struck/docs/sprints/ --> <!-- tests: the fixture test fails before the change, because no fixture exists and the live test is the only count; a manual check adds a struck line to a sprint file and the corpus tier stays green; a reader that stops matching `~~` makes the fixture test fail --> → #4174
 
 ## Notes
 
