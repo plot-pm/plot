@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1831
 - **Assignee:** jwloka
 - **Review:** pr

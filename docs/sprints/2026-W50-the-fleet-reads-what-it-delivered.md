@@ -26,6 +26,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [a-poll-hook-refusal-counts-as-no-denial] A poll-hook refusal counts as no denial (#2547) <!-- pr: #4165, branch: bug/a-poll-hook-refusal-counts-as-no-denial -->
 - [ ] [the-board-says-when-its-index-or-stream-fails] The board says when its index or stream fails (#1832) <!-- pr: #4161, branch: bug/the-board-says-when-its-index-or-stream-fails -->
 - [ ] [the-brief-indicator-ends-when-the-brief-lands] The brief indicator ends when the brief lands (#1832) <!-- pr: #4166, branch: bug/the-brief-indicator-ends-when-the-brief-lands -->
+- [ ] [a-tracer-plans-phase-and-deliverable-live-in-the-domain] A tracer plan's phase and deliverable live in the domain (#1831) <!-- pr: #4164, branch: bug/a-tracer-plans-phase-and-deliverable-live-in-the-domain -->
 
 ### Could Have
 - [ ] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
@@ -41,4 +42,5 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - 2026-12-11: Added [a-poll-hook-refusal-counts-as-no-denial] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 - 2026-12-11: Added [the-board-says-when-its-index-or-stream-fails] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 - 2026-12-11: Added [the-brief-indicator-ends-when-the-brief-lands] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [a-tracer-plans-phase-and-deliverable-live-in-the-domain] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 
