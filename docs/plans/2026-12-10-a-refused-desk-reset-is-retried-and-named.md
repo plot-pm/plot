@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #4127
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-10, jwloka, plan-PR #4130 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/a-refused-desk-reset-is-retried-and-named`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 

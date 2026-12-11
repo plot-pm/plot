@@ -21,7 +21,7 @@ A triage on 2026-12-10 checked 33 open review-finding issues against main and ke
 - [x] [the-controller-gate-refuses-an-unreadable-word] The controller gate refuses an unreadable word (#2773) <!-- pr: #4108, branch: bug/the-controller-gate-refuses-an-unreadable-word -->
 - [x] [the-default-label-refusal-names-its-own-stop] The default-label refusal names its own stop (#2644) <!-- pr: #4105, branch: bug/the-default-label-refusal-names-its-own-stop -->
 - [ ] [unread-branch-token-strips-trailing-markup] The unread-branch detector reads a branch token cleanly (#2859) <!-- pr: #4109, branch: bug/unread-branch-token-strips-trailing-markup -->
-- [ ] [a-refused-desk-reset-is-retried-and-named] A refused desk reset is retried and named (#4127) <!-- pr: #4130, branch: bug/a-refused-desk-reset-is-retried-and-named -->
+- [x] [a-refused-desk-reset-is-retried-and-named] A refused desk reset is retried and named (#4127) <!-- pr: #4130, branch: bug/a-refused-desk-reset-is-retried-and-named -->
 - [ ] [fleetd-names-the-run-that-blocks-main] fleetd names the run that blocks main (#4129) <!-- pr: #4131, branch: bug/fleetd-names-the-run-that-blocks-main -->
 
 ### Could Have
