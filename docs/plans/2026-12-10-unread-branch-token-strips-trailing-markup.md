@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #2859
@@ -14,6 +14,7 @@
 - **Rounds:** 2
 - **Approved:** 2026-12-10, jwloka, plan-PR #4109 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/unread-branch-token-strips-trailing-markup`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 
