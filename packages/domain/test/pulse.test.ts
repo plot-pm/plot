@@ -178,6 +178,31 @@ describe('doubleClaimedBranches — a branch belongs to one plan', () => {
     ]));
     expect(collisions.get('feature/x')).toEqual(['alpha', 'gamma']);
   });
+
+  it('reports no claim when every claimant reads a terminal phase', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      { ...plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x')])]), phase: 'delivered' },
+      { ...plan('2026-01-02-beta.md', [slice('S', [branch('feature/x')])]), phase: 'superseded' },
+    ]));
+    expect(collisions.size).toBe(0);
+  });
+
+  it('names a live plan and a released plan that claim one branch', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x')])]),
+      { ...plan('2026-01-02-beta.md', [slice('S', [branch('feature/x')])]), phase: 'released' },
+    ]));
+    expect([...collisions]).toEqual([['feature/x', ['alpha', 'beta']]]);
+  });
+
+  it('does not count a plan with no phase as a claimant', () => {
+    const collisions = doubleClaimedBranches(pulse([
+      plan('2026-01-01-alpha.md', [slice('S', [branch('feature/x')])]),
+      { ...plan('2026-01-02-beta.md', [slice('S', [branch('feature/x')])]), phase: '' },
+      { ...plan('2026-01-03-gamma.md', [slice('S', [branch('feature/x')])]), phase: 'NONE' },
+    ]));
+    expect(collisions.size).toBe(0);
+  });
 });
 
 describe('readingLoss — what the fleet stopped seeing', () => {
