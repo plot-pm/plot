@@ -1,3 +1,5 @@
+import type { BlockingRun } from '../entities/build.js';
+
 /** One workflow run as `gh run list --json headSha,conclusion,status,startedAt,url,databaseId,workflowName` exports it. */
 export interface GhRun {
   readonly headSha: string;
@@ -42,4 +44,28 @@ export const runsForShaOf = (runs: readonly GhRun[], sha: string): RunForShaRow[
       conclusion: (one.conclusion ?? '') === '' ? null : one.conclusion,
       url: one.url,
       startedAt: one.startedAt,
+    }));
+
+/**
+ * Every run of another commit that has not concluded, in the listing's order.
+ *
+ * A declared duplicate of the `runs-active` jq program in `plot-host.sh`;
+ * `corpus/runs-active.corpus.test.ts` holds the two to one answer. A run whose
+ * `status` is `completed`, and every run of `headSha`, is dropped. A missing
+ * run id reads as `''` and a missing workflow name as `''`.
+ *
+ * @param runs - the branch's runs, newest first, as `gh` exports them.
+ * @param headSha - the head whose own runs are left out.
+ * @returns the unconcluded runs of other commits; `[]` where none exists.
+ */
+export const activeRunsOf = (runs: readonly GhRun[], headSha: string): BlockingRun[] =>
+  runs
+    .filter((one) => one.headSha !== headSha && one.status !== 'completed')
+    .map((one) => ({
+      id: one.databaseId === undefined ? '' : String(one.databaseId),
+      sha: one.headSha,
+      workflow: one.workflowName ?? '',
+      status: one.status,
+      startedAt: one.startedAt,
+      url: one.url,
     }));

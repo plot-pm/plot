@@ -9,12 +9,12 @@ import {
 } from '@plot-pm/domain/adapters';
 import type { Host, PlanStore, Refs, StateHomeAnswer } from '@plot-pm/domain';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
 
 import type { EstateSource, FleetStateQuery } from './controllers/fleet-state.js';
 import { realEstateSource } from './controllers/fleet-state.js';
 import type { BuildBoardOptions } from './board.js';
-import { defaultBranchIn, stateHomeFor } from './state-home.js';
+import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
 import { mockCards, mockFleet, mockPlans, mockPulse, mockRequested } from './mock-fleet.js';
 
 /**
@@ -53,6 +53,8 @@ export interface Estate {
    * makes the swap invisible to whatever reads it.
    */
   defaultBranch: DefaultBranchStore;
+  /** The runs the default branch's head waits behind, fleetd's file beside `defaultBranch`, for the same reason. */
+  mainRunBlocking: MainRunBlockingStore;
   /**
    * The same estate in the shape the synchronous board still reads it.
    *
@@ -88,6 +90,7 @@ export const realEstate = (opts: EstateOptions): Estate => {
     host: hostShell(context),
     prIndex: prIndexFile({ cwd: opts.repoRoot }),
     defaultBranch: defaultBranchIn(stateHomeFor(opts)),
+    mainRunBlocking: mainRunBlockingIn(stateHomeFor(opts)),
     source: realEstateSource,
   };
 };
@@ -131,6 +134,12 @@ export const mockEstate = (): Estate => {
     defaultBranch: {
       read: async () => ({ ok: true, value: null }),
       write: async () => ({ ok: true, value: undefined }),
+    },
+    // No file, so no row: a mock board names no run main waits behind.
+    mainRunBlocking: {
+      read: async () => ({ ok: true, value: null }),
+      write: async () => ({ ok: true, value: undefined }),
+      remove: async () => ({ ok: true, value: undefined }),
     },
     // `fleet` answers a resolved promise because the port made the real one
     // awaited; the fixture reads nothing and waits for nothing, which is
@@ -176,8 +185,12 @@ export const estateFromEnv = (
  */
 export const boardQueryFor = (
   opts: BuildBoardOptions,
-  estate: Pick<Estate, 'defaultBranch' | 'source'>,
+  estate: Pick<Estate, 'defaultBranch' | 'source'> & Partial<Pick<Estate, 'mainRunBlocking'>>,
 ): FleetStateQuery => ({
-  opts: { ...opts, defaultBranchStore: estate.defaultBranch },
+  opts: {
+    ...opts,
+    defaultBranchStore: estate.defaultBranch,
+    ...(estate.mainRunBlocking === undefined ? {} : { mainRunBlockingStore: estate.mainRunBlocking }),
+  },
   estate: estate.source,
 });

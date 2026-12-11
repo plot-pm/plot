@@ -225,3 +225,24 @@ export interface WorkflowShaRun extends ShaRun {
    */
   failingJobs?: readonly string[];
 }
+
+/**
+ * One run of another commit that has not concluded, as `blockingRuns` lists it.
+ *
+ * A run a waiting head can queue behind in a concurrency group. It carries the
+ * run's id, because a person cancels a run by id or by its address.
+ */
+export interface BlockingRun {
+  /** The CI system's id for the run, as text. */
+  id: string;
+  /** The commit the run is for. */
+  sha: string;
+  /** The workflow's name; `''` where the CI system did not name it. */
+  workflow: string;
+  /** What the run is doing, verbatim from the CI system. */
+  status: string;
+  /** When it started, ISO-8601 as the CI system reported it; `''` when absent. */
+  startedAt: string;
+  /** The run's address; `''` renders as plain text. */
+  url: string;
+}

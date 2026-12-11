@@ -1571,6 +1571,7 @@ export function App() {
               passkey={passkey}
               lastRelease={board?.lastRelease ?? null}
               releaseHold={board?.releaseHold}
+              mainRunBlocked={board?.mainRunBlocked}
               prHolds={board?.prHolds}
             />
           ) : (

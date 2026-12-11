@@ -3,6 +3,7 @@ import {
   baseRepairFile,
   defaultBranchFile,
   editHoldFile,
+  mainRunBlockingFile,
   prHoldPersonFile,
   releaseFinishRecordFile,
   releaseHoldPersonFile,
@@ -12,7 +13,7 @@ import {
 } from '@plot-pm/domain/adapters';
 import type { StateHomeAnswer } from '@plot-pm/domain';
 import { failed } from '@plot-pm/domain';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
 import type { EditHoldStore } from '@plot-pm/domain/ports/edit-hold';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
 import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
@@ -55,6 +56,22 @@ const unreadRepairRecord: RepairRecordStore = {
  */
 export const defaultBranchIn = (answer: StateHomeAnswer): DefaultBranchStore =>
   'home' in answer ? defaultBranchFile(answer.home) : unreadDefaultBranch;
+
+/** A main-run-blocking store over no file: every call fails. */
+const unreadMainRunBlocking: MainRunBlockingStore = {
+  read: async () => failed(),
+  write: async () => failed<void>(),
+  remove: async () => failed<void>(),
+};
+
+/**
+ * The store of the runs the default branch's head waits behind, under a state home.
+ *
+ * @param answer - the resolved state home.
+ * @returns the file store, or a store whose calls fail where the home is unread.
+ */
+export const mainRunBlockingIn = (answer: StateHomeAnswer): MainRunBlockingStore =>
+  'home' in answer ? mainRunBlockingFile(answer.home) : unreadMainRunBlocking;
 
 /**
  * The repair record's store under a state home.

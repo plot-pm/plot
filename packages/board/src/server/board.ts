@@ -89,7 +89,8 @@ import {
   type OpenQuestions,
   lastRelease,
 } from '@plot-pm/domain';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
+import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
+import { mainRunBlockedFromFile } from '@plot-pm/domain/rules/main-run-blocked';
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { GateContractReader } from '@plot-pm/domain/ports/gate-contract';
 import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
@@ -123,7 +124,7 @@ import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
 import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
 import { extractTopics, type StoryDocument } from './topics.js';
-import { defaultBranchIn, stateHomeFor } from './state-home.js';
+import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
 import { releaseHoldViewFor } from './release-hold-view.js';
 import { prHoldsViewFor } from './pr-hold-view.js';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
@@ -233,6 +234,11 @@ export interface BuildBoardOptions {
    * fixture store takes no filesystem, and fleetd stays the only writer.
    */
   defaultBranchStore?: DefaultBranchStore;
+  /**
+   * Where the runs the default branch's head waits behind are read from.
+   * Absent means this repository's `.plot/state/main-run-blocking.json`.
+   */
+  mainRunBlockingStore?: MainRunBlockingStore;
   /**
    * Where the gate's own `--spawn-contract` answer is read from. Absent means
    * the three-tier plugin-registry lookup against this repository.
@@ -500,6 +506,10 @@ export const spendRecordFor = (opts: BuildBoardOptions): SliceSpendRecord =>
  */
 export const defaultBranchStoreFor = (opts: BuildBoardOptions): DefaultBranchStore =>
   opts.defaultBranchStore ?? defaultBranchIn(stateHomeFor(opts));
+
+/** Where this board reads the runs the default branch's head waits behind, as {@link defaultBranchStoreFor} does. */
+export const mainRunBlockingStoreFor = (opts: BuildBoardOptions): MainRunBlockingStore =>
+  opts.mainRunBlockingStore ?? mainRunBlockingIn(stateHomeFor(opts));
 
 /**
  * Where this board reads the gate's own `--spawn-contract` answer from.
@@ -3249,7 +3259,19 @@ async function buildBoardOver(
 
   // The person hold of a release: the hold file and the PR index, both local
   // files, plus the backend word and the default branch's name. No host call.
-  const releaseHold = await releaseHoldViewFor(opts, checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600')));
+  const checksWaitMs = checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600'));
+  const releaseHold = await releaseHoldViewFor(opts, checksWaitMs);
+
+  // The run main's head waits behind, derived from fleetd's file on each
+  // build. Absent where the file is missing, does not decode, the read
+  // failed, names no run, was asked longer than `Checks wait` ago, or names a
+  // head other than the default-branch reading's.
+  const mainRunBlockedReading = await (async () => {
+    const read = await mainRunBlockingStoreFor(opts).read();
+    if (!read.ok || read.value === null) return undefined;
+    const reading = mainRunBlockedFromFile(read.value, defaultBranchReading?.headSha, Date.now(), checksWaitMs);
+    return reading === 'none' ? undefined : reading;
+  })();
 
   // The person holds of the open PRs: one file per PR, read per build, and
   // the PR index's OPEN rows name which. No host call; no copy kept.
@@ -3643,6 +3665,7 @@ async function buildBoardOver(
     topics: extractTopics(stories.map((s) => storyTopicInput(s))),
     defaultBranch: defaultBranchReading,
     ...(releaseHold === undefined ? {} : { releaseHold }),
+    ...(mainRunBlockedReading === undefined ? {} : { mainRunBlocked: mainRunBlockedReading }),
     prHolds,
     checkoutClean,
     spawnContract,

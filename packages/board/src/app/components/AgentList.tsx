@@ -69,6 +69,7 @@ import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, TierLabelContext, WorkGridCont
 import { LINE_TRACKS, LineLinks, LineSlice, LineState, PlanOwner, PhaseChip, PlanName, PlanStrip, PlanTableHead, PLAN_TRACKS, ReleaseHeaderCounts, ReleaseLine } from './ReleasePlanParts.js';
 import { CleanUpMenu } from './CleanUpMenu.js';
 import { UnbookedRelease } from './UnbookedRelease.js';
+import { MainRunBlocked } from './MainRunBlocked.js';
 import { defaultBranchStatus } from '@plot-pm/domain/rules/default-branch';
 import { releaseHoldStatus } from '@plot-pm/domain/rules/release-hold-person';
 import { checkoutHealthStatus } from '@plot-pm/domain/rules/checkout-health';
@@ -514,6 +515,7 @@ export function AgentList({
   lastRelease = null,
   releaseHold,
   prHolds,
+  mainRunBlocked,
 }: AgentListProps) {
   // THE BOARD'S PLAN INDEX — every card and draft plan, keyed by file
   // basename and by slug, built once here and threaded to every row builder
@@ -964,6 +966,7 @@ export function AgentList({
     plans: countedPlanFactsOf(fleet.plans),
     releaseHold,
     prHolds,
+    mainRunBlocked,
   };
   const mapping = deliveryMapping(mappingInput);
   const view = placeMapping(mapping, fleet.slices, activeSprints, sprintScope, new Date(Date.now()), planIndex);
@@ -1628,7 +1631,10 @@ export function AgentList({
             </span>
           </li>,
         ];
-        const itemBody = (item: PlacedItemView, inPlan = false) => item.unbooked !== null ? [
+        const itemBody = (item: PlacedItemView, inPlan = false) => item.mainRunBlocked !== null ? [
+          anchorOf(item),
+          <MainRunBlocked key={`main-run-blocked-${item.mainRunBlocked.run.id}`} reading={item.mainRunBlocked} anchor={item.anchor} />,
+        ] : item.unbooked !== null ? [
           anchorOf(item),
           <UnbookedRelease key={`unbooked-${item.unbooked.version}`} unbooked={item.unbooked} anchor={item.anchor} lastFinish={fleet.releaseUnbooked?.lastFinish ?? null} />,
         ] : [

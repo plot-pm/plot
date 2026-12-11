@@ -1,4 +1,5 @@
 import type { Ownership } from './ownership.js';
+import type { MainRunBlockedReading } from './main-run-blocked.js';
 import type { ReleaseUnbooked } from './release-unbooked.js';
 import { dispatchCommandHint } from './refused-retry.js';
 
@@ -91,6 +92,8 @@ export interface WorkItemReading {
   loose?: LooseReading;
   /** A merged release that still owes bookings: set only on a `release` item, absent where nobody read it. */
   unbooked?: ReleaseUnbooked;
+  /** The run of another commit the default branch's head waits behind, from `mainRunBlocked`: set only on the item that stands for it. */
+  mainRunBlocked?: MainRunBlockedReading;
   /**
    * The `refused-slice` hold's reason, set only where the hold stays after fleetd's one retry
    * (`refusedRetryDue` answers `spent`). Absent where nobody read the record or the retry is still owed.
@@ -170,7 +173,8 @@ export type YouReason =
   | 'no-actor'
   | 'loose'
   | 'slice-refused'
-  | 'unbooked';
+  | 'unbooked'
+  | 'main-run-blocked';
 
 export type ItemPlacement =
   | { id: string; kind: ItemKind; section: 'you'; group: YouGroup; marker: YouMarker; reason: YouReason; agents: string[] }
@@ -250,6 +254,7 @@ const YOU_GROUP_OF: Record<YouReason, YouGroup> = {
   loose: 'unblock',
   'slice-refused': 'unblock',
   unbooked: 'unblock',
+  'main-run-blocked': 'unblock',
 };
 
 const YOU_CASES = Object.fromEntries(
@@ -265,7 +270,7 @@ const YOU_CASES = Object.fromEntries(
  */
 export const youCaseOf = (reason: YouReason): YouCase => YOU_CASES[reason];
 
-const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose', 'slice-refused', 'unbooked'];
+const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose', 'slice-refused', 'unbooked', 'main-run-blocked'];
 
 /**
  * Whether a reason names an item the fleet cannot take further alone.
@@ -275,7 +280,7 @@ const STUCK_REASONS: readonly YouReason[] = ['blocked-marker', 'fleet-stuck', 'm
  *
  * @param reason - the reason an item sits under You.
  * @returns true for `blocked-marker`, `fleet-stuck`, `merge-conflict`, `no-actor`, `agent-died`, `loose`,
- *   `slice-refused` and `unbooked`.
+ *   `slice-refused`, `unbooked` and `main-run-blocked`.
  */
 export const isStuckReason = (reason: YouReason): boolean => STUCK_REASONS.includes(reason);
 
@@ -410,6 +415,8 @@ const mineAllows = (mode: DeliveryMine, ownership: Ownership): boolean =>
 /**
  * The person-facing case an item meets, in the order the rule checks them.
  *
+ * An item that stands for a run the default branch waits behind places
+ * `main-run-blocked` where the run blocks and nothing otherwise; it comes first.
  * A person's hold of the item's PR (`held`) comes second, after an unbooked
  * release and before the phase, the owed approvals, the blocked marker and
  * every PR case: the hold stops every merge of the PR in every phase. A
@@ -428,6 +435,7 @@ export const youCaseOfItem = (
   live: number,
   stopped: number,
 ): YouCase | null => {
+  if (item.mainRunBlocked !== undefined) return item.mainRunBlocked.blocking ? YOU_CASES['main-run-blocked'] : null;
   if (item.kind === 'release' && item.unbooked !== undefined) return YOU_CASES['unbooked'];
   if (item.held === true) return YOU_CASES['pr-held'];
   if (item.phase === 'draft' || item.phase === 'design') return YOU_CASES['draft-plan'];
@@ -570,6 +578,8 @@ export const placeDelivery = (readings: DeliveryReadings, input: DeliveryInput):
     }
 
     const you = youCaseOfItem(item, input, live, stopped);
+    // A run inside `Checks wait` is no row and no gap in the readings.
+    if (you === null && item.mainRunBlocked !== undefined) continue;
     if (you === null && looseOf(item) === 'unread') {
       unplaced.push({ id: item.id, subject: 'item', reason: 'unread' });
       continue;

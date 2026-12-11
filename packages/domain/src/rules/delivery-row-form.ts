@@ -272,6 +272,7 @@ const REASON_STATUS: Record<YouReason, string> = {
   loose: 'loose',
   'slice-refused': 'refused',
   unbooked: 'unbooked',
+  'main-run-blocked': 'CI waits',
 };
 
 /** The tone of a You row's verb: red where delivery waits, amber where the fleet waits on input, grey for clean-up. */
@@ -350,6 +351,7 @@ export const REASON_DO: Record<YouReason, ReasonDo> = {
   loose: { verb: 'Release or delete', action: 'release-or-delete', tone: 'grey', consequence: () => null },
   'slice-refused': { verb: 'Dispatch', action: 'dispatch', tone: 'red', consequence: fixed('the slice stays held') },
   unbooked: { verb: 'Book as Released', action: 'release-finish', tone: 'red', consequence: fixed('the plans stay Delivered') },
+  'main-run-blocked': { verb: 'Open run', action: 'open-run', tone: 'red', consequence: fixed('merges into main wait') },
 };
 
 /**
