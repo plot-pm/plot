@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4165 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/a-poll-hook-refusal-counts-as-no-denial`
 
 ## Changelog
 
