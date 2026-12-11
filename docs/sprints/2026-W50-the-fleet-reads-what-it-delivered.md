@@ -24,6 +24,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [the-struck-population-test-pins-no-live-count] The struck-population test pins no live count (#4152) <!-- pr: #4154, branch: bug/the-struck-population-test-pins-no-live-count -->
 
 ### Could Have
+- [ ] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
 
 ### Deferred
 
