@@ -83,6 +83,20 @@ Skip branches marked with `<!-- deferred: ... -->`.
 
 This step only reports. It decides nothing: the refusal rules live in `plot-undeliver.sh` (step 4), and this step never pre-empts them. Keep `unaskable` apart from `none` — an unreachable host is not an unmerged branch.
 
+For each branch that read `found`, ask the host for the numbers of its merged PRs:
+
+```bash
+bash ../plot/scripts/plot-host.sh pr-merge-dest <branch-name>
+```
+
+It prints one `number<TAB>base<TAB>sha<TAB>mergedAt` line per merged PR, so one branch can give several numbers. Read the exit code, not the emptiness of the output:
+
+- Exit 0 with lines: the first field of each line is a merged PR number.
+- Exit 0 with no line: the host answered and holds no numbered merged PR for the branch. The GitHub arm keeps only PRs with a `mergeCommit`, so a `found` branch can give no line. Record the branch as unnumbered.
+- Exit 3: the host could not answer. Record the branch as unaskable for its numbers. Never read this as an empty list.
+
+Steps 5 and 7 and the automation output show these numbers and nothing else.
+
 Report to the user:
 
 - **N** branches total in plan (excluding deferred)
@@ -122,20 +136,15 @@ If the plan has a `Sprint:` field in its Status section, find the corresponding 
 **Update the HTML comment annotation** with what the plan file does not hold:
 
 ```markdown
-- [ ] [slug] description <!-- reason: <reason>, merged: #54 #55, remaining: branch-a branch-b branch-c -->
+- [ ] [slug] description <!-- reason: <reason>, merged: #54 #55, unnumbered: branch-d, remaining: branch-a branch-b branch-c -->
 ```
 
 Where:
-- `merged:` lists the PR numbers behind the branches step 3 read `found`
+- `merged:` lists the PR numbers that step 3's `pr-merge-dest` lookups printed. Write `merged: unaskable` where every lookup exited 3. Where only some lookups exited 3, list the numbers of the others and add `unaskable: <branch>` for each branch whose lookup exited 3. An empty `merged:` means only that the host answered and no PR merged.
+- `unnumbered:` names each branch that step 3 read `found` and for which `pr-merge-dest` printed no line. Omit the key where no branch is unnumbered.
 - `remaining:` lists the branch names step 3 read `none`
 
-**No `status:` key.** The plan file carries `State: Rejected` and a dated
-`Rejected:` record, and that is what every reader now asks:
-`plot-sprint-release.sh` reads the phase through `plot-plan-meta.sh` and scores
-the item `withdrawn`. Writing the word here as well would be a second answer to
-one question — and measured 2026-09-08 it was never even written: 67 annotated
-lines on the estate and **zero** carried `status: rejected`, so the reader
-looking for it found nothing while the plan file said so plainly.
+**No `status:` key.** The plan file holds the state, and every reader asks the plan file. After `plot-undeliver.sh` the plan carries `State: Approved`, a dated `Rejected:` record, and its index entry in `active/`. `plot-sprint-release.sh` reads the state through `plot-plan-meta.sh`: for an `Approved` plan with no `delivered/` entry, `plan_delivery` answers `false`, so the unticked item scores `open`. The score `withdrawn` is only for a plan whose state reads `Rejected` or `Superseded`. The scoring follows the plan's state, so a `status:` key here would be a second answer to one question.
 
 If the plan has no `Sprint:` field, skip this step.
 
@@ -164,7 +173,7 @@ Print:
 - **Reason:** <reason>
 - **Plan file:** docs/plans/YYYY-MM-DD-<slug>.md (unchanged location)
 - **Index:** moved from `delivered/` back to `active/`
-- **Branches built:** M/N (list merged PRs: #54, #55)
+- **Branches built:** M/N (merged PRs: #54, #55; branch-e: merged PRs: unaskable; unnumbered: branch-d)
 - **Branches remaining:** K (list: branch-a, branch-b, branch-c)
 - **Sprint item:** unchecked with rejection metadata
 - **RC tags:** preserved (not deleted)
@@ -172,6 +181,8 @@ Print:
 
 **Next:** Build remaining branches, then re-deliver with `/plot-deliver <slug>`.
 ```
+
+Fill the list of merged PRs from step 3's `pr-merge-dest` lookups. For a branch whose lookup exited 3, write `<branch>: merged PRs: unaskable`, so an empty list never reads as none merged. Name each unnumbered branch after `unnumbered:`, and omit that part where there is none.
 
 **Tip:** Run `/plot` to see overall status and what to do next.
 
@@ -188,6 +199,7 @@ When the conversation context indicates automation (see `/plot` for detection ru
   "status": "rejected",
   "reason": "<reason>",
   "prs_merged": [{"number": 54}, {"number": 55}],
+  "prs_merged_unaskable": ["<branch>"],
   "branches_remaining": ["branch-a", "branch-b"],
   "sprint": "<sprint-slug>",
   "next_action": "/plot-deliver",
@@ -195,3 +207,5 @@ When the conversation context indicates automation (see `/plot` for detection ru
   "progress": {"draft": true, "approved": true, "delivered": false, "released": false}
 }
 ```
+
+`prs_merged` holds the numbers that step 3's `pr-merge-dest` lookups printed for the branches whose lookup answered, and is never `null`: an empty array means the host answered and no numbered PR merged. `prs_merged_unaskable` names each branch whose lookup exited 3, and is an empty array where none did.

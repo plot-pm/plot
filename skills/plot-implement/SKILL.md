@@ -291,7 +291,7 @@ then compare against the `HEAD` you are about to commit on.
 
 **Check after the fetch, before writing anything: if `origin/<default
 branch>` already holds a brief at `.plot/briefs/<branch-suffix>.md` (the
-same path named above), write no second commit for this slug.** A check
+same path named above), write no second commit for this branch.** A check
 run before the fetch would read a stale ref and miss a brief another run
 just pushed — the exact gap this paragraph exists to close. A brief
 already on the remote means some other run finished this step first, and
