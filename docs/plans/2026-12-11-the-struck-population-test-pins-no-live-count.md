@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4154 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-struck-population-test-pins-no-live-count`
 
 ## Changelog
 
