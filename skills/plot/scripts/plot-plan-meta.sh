@@ -183,7 +183,8 @@
 #                  repo part is matched but not retained: callers ask which PRs
 #                  are a plan's evidence, and plot-host.sh resolves where each
 #                  one lives. An absent PR contributes nothing — not "", not 0 —
-#                  the same rule `Issue:` follows.
+#                  the same rule `Issue:` follows. An arrow inside an HTML
+#                  comment or a code span is quoted and adds nothing (unquoted).
 #   deferred_prs   PR numbers read from a branch line or slice heading that
 #                  carries a `deferred:`/`moved:` annotation, in document order.
 #                  Every one is also in `prs`. The release record reads the last
