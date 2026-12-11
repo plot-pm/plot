@@ -504,7 +504,7 @@ function mask_code(s,   out, n, tick, shut) {
 # becomes a space, then mask_code() drops its code spans. An arrow quoted in a
 # comment or a span names no PR. Comments go first, so a backtick inside one
 # opens no span. The pattern is the shortest comment: its body holds no `-->`,
-# which awk's longest match needs spelt out. The domain's `unquoted`
+# which the longest match of awk needs spelt out. The domain rule `unquoted`
 # (rules/cross-repo-reference.ts) holds the same rule, and
 # corpus/branch-claims.corpus.test.ts holds the pair.
 function unquoted(s) { gsub(/<!--([^-]|-[^-]|--+[^->])*--+>/, " ", s); return mask_code(s) }
