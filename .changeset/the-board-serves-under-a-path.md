@@ -1,4 +1,5 @@
 ---
+'plot': minor
 '@plot-pm/board': minor
 ---
 
