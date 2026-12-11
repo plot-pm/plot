@@ -1800,6 +1800,22 @@ describe('dispatchReading — what a pulse says about starting a plan', () => {
     expect(dispatchReading(read('approved', [held('w', [['a', 'waiting', ['x']]], 'blocked')]), 'p')).toEqual({ kind: 'no-branch' });
   });
 
+  it('names the first brief-less branch where the caller passes the missing briefs', () => {
+    const pulse = read('approved', [held('w', [['a', 'open'], ['b', 'open']])]);
+    expect(dispatchReading(pulse, 'p', new Set(['b']))).toEqual({ kind: 'branch', branch: 'b' });
+    expect(dispatchReadingFor(pulse, 'p', undefined, new Set(['b']))).toEqual({ kind: 'branch', branch: 'b' });
+  });
+
+  it('answers briefed where every startable branch has its brief', () => {
+    const pulse = read('approved', [held('w', [['a', 'open'], ['b', 'open']])]);
+    expect(dispatchReading(pulse, 'p', new Set())).toEqual({ kind: 'briefed', branches: ['a', 'b'] });
+  });
+
+  it('keeps held and no-branch where nothing is startable, whatever the missing briefs', () => {
+    expect(dispatchReading(read('approved', [held('w', [['a', 'waiting', ['x']]])]), 'p', new Set(['a'])).kind).toBe('held');
+    expect(dispatchReading(read('approved', [held('w', [['m', 'merged']])]), 'p', new Set())).toEqual({ kind: 'no-branch' });
+  });
+
   it('agrees with sliceHold on one fixture', () => {
     const slices = [held('w', [['m', 'merged'], ['a', 'waiting', ['x']]])];
     const reading = dispatchReading(read('approved', slices), 'p');

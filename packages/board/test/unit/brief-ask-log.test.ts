@@ -69,10 +69,10 @@ const touchAt = (file: string, ms: number): void => {
 describe('briefAskLogPaths names every asker, by its own path function', () => {
   it('covers the dispatch script, the board asker, and the implement route', () => {
     const root = repo();
-    const paths = briefAskLogPaths(root, BRANCH_SLUG, PLAN_SLUG);
+    const paths = briefAskLogPaths(root, BRANCH, PLAN_SLUG);
 
     expect(paths).toContain(DISPATCH_SCRIPT_ASK_LOG(BRANCH_SLUG));
-    expect(paths).toContain(path.relative(root, askForBriefLogPath(root, PLAN_SLUG)));
+    expect(paths).toContain(path.relative(root, askForBriefLogPath(root, PLAN_SLUG, BRANCH)));
     expect(paths).toContain(path.relative(root, implementLogPath(root, PLAN_SLUG)));
     expect(paths).toHaveLength(3);
   });
@@ -205,8 +205,8 @@ describe('briefFailed reads the recorded exit, never a process', () => {
     write(implementLogPath(root, PLAN_SLUG));
     write(implementStatePath(root, PLAN_SLUG), '1');
     touchAt(implementStatePath(root, PLAN_SLUG), now - 100_000);
-    write(askForBriefLogPath(root, PLAN_SLUG));
-    touchAt(askForBriefLogPath(root, PLAN_SLUG), now);
+    write(askForBriefLogPath(root, PLAN_SLUG, BRANCH));
+    touchAt(askForBriefLogPath(root, PLAN_SLUG, BRANCH), now);
 
     expect(briefFailed(root, BRANCH, PLAN_SLUG)).toBeNull();
   });
@@ -306,7 +306,7 @@ describe('a writer given a branch is attributed to that branch only', () => {
 describe('spent reads fleetd\'s spent file for the branch', () => {
   it('reads a spent file as spent, with its end count and a repository-relative log', () => {
     const root = repo();
-    const log = askForBriefLogPath(root, PLAN_SLUG);
+    const log = askForBriefLogPath(root, PLAN_SLUG, BRANCH);
     writeBriefSpent(root, { branch: BRANCH, slug: PLAN_SLUG, ends: 2, log });
     expect(briefReading(root, BRANCH, PLAN_SLUG).spent).toEqual({ ends: 2, log: path.relative(root, log) });
   });
@@ -320,5 +320,87 @@ describe('spent reads fleetd\'s spent file for the branch', () => {
     const root = repo();
     writeBriefSpent(root, { branch: 'feature/a-brief-the-fleet-writes-shows-as-asked', slug: PLAN_SLUG, ends: 2, log: '' });
     expect(briefReading(root, BRANCH, PLAN_SLUG).spent).toBeNull();
+  });
+});
+
+describe('the board asker keeps one log per branch', () => {
+  const B = 'feature/the-second-slice';
+  const C = 'feature/the-third-slice';
+
+  it('reads no ask for a sibling whose brief the board did not ask for', () => {
+    const root = repo();
+    write(askForBriefLogPath(root, PLAN_SLUG, B));
+
+    expect(briefReading(root, B, PLAN_SLUG).askedAt).not.toBeNull();
+    expect(briefReading(root, C, PLAN_SLUG).askedAt).toBeNull();
+  });
+
+  it('keeps a failure of one branch when its sibling is asked later', () => {
+    const root = repo();
+    const now = Date.now();
+    write(implementLogPath(root, PLAN_SLUG));
+    write(implementBranchRecordPath(root, PLAN_SLUG), B);
+    write(implementBranchStatePath(root, PLAN_SLUG, B), '1');
+    touchAt(implementLogPath(root, PLAN_SLUG), now - 60_000);
+    touchAt(implementBranchStatePath(root, PLAN_SLUG, B), now - 60_000);
+    write(askForBriefLogPath(root, PLAN_SLUG, C));
+    touchAt(askForBriefLogPath(root, PLAN_SLUG, C), now);
+
+    expect(briefReading(root, B, PLAN_SLUG).failed).toBe(path.relative(root, implementLogPath(root, PLAN_SLUG)));
+    expect(briefReading(root, C, PLAN_SLUG).askedAt).toBe(fs.statSync(askForBriefLogPath(root, PLAN_SLUG, C)).mtimeMs);
+  });
+
+  it('keeps two logs and two state files for branches with the same last segment', () => {
+    const root = repo();
+    expect(askForBriefLogPath(root, PLAN_SLUG, 'feature/x')).not.toBe(askForBriefLogPath(root, PLAN_SLUG, 'bug/x'));
+    expect(implementBranchStatePath(root, PLAN_SLUG, 'feature/x')).not.toBe(implementBranchStatePath(root, PLAN_SLUG, 'bug/x'));
+    write(askForBriefLogPath(root, PLAN_SLUG, 'feature/x'));
+
+    expect(briefReading(root, 'feature/x', PLAN_SLUG).askedAt).not.toBeNull();
+    expect(briefReading(root, 'bug/x', PLAN_SLUG).askedAt).toBeNull();
+  });
+});
+
+describe('the reading ends when the brief lands', () => {
+  const FIRST = 'feature/the-first-slice';
+  const NONE = { askedAt: null, failed: null, writing: false, spent: null };
+  const deadPid = (): number => spawnSync(process.execPath, ['-e', '']).pid;
+  const runGiven = (root: string, state: string): void => {
+    write(implementLogPath(root, PLAN_SLUG));
+    write(implementBranchRecordPath(root, PLAN_SLUG), FIRST);
+    write(implementBranchStatePath(root, PLAN_SLUG, FIRST), state);
+  };
+
+  it('reads nothing for a present brief whose writer recorded `running` and died', () => {
+    const root = repo();
+    runGiven(root, `running ${deadPid()}`);
+
+    expect(briefReading(root, FIRST, PLAN_SLUG, () => true)).toEqual(NONE);
+    expect(briefReading(root, FIRST, PLAN_SLUG, () => false).failed).not.toBeNull();
+  });
+
+  it('reads nothing for a present brief whose writer recorded 1', () => {
+    const root = repo();
+    runGiven(root, '1');
+
+    expect(briefReading(root, FIRST, PLAN_SLUG, () => true)).toEqual(NONE);
+  });
+
+  it('keeps the reading where the brief was not read', () => {
+    const root = repo();
+    runGiven(root, '1');
+
+    expect(briefReading(root, FIRST, PLAN_SLUG, () => null).failed).not.toBeNull();
+  });
+
+  it('reads no brief for a branch with no ask', () => {
+    const root = repo();
+    let asked = 0;
+    briefReading(root, FIRST, PLAN_SLUG, () => {
+      asked += 1;
+      return true;
+    });
+
+    expect(asked).toBe(0);
   });
 });

@@ -14,6 +14,7 @@ import { removeTree as rmTree } from '../rm-tree.mjs';
 // checkout of the repository. The desk is made with a real `git worktree add`.
 
 const SLUG = 'a-plan-with-one-lock';
+const BRANCH = 'feature/a-plan-with-one-lock';
 
 let tmp: string;
 let repo: string;
@@ -66,16 +67,16 @@ describe('a brief run and an implement for one slug', () => {
     expect(first).toHaveProperty('log');
     const log = implementLogPath(repo, SLUG);
     fs.writeFileSync(log, 'the implement wrote this\n');
-    const asked = askForBrief(opts(), 'true', SLUG, 'write the brief');
+    const asked = askForBrief(opts(), 'true', SLUG, BRANCH, 'write the brief');
     expect(asked).toBeNull();
-    expect(fs.existsSync(askForBriefLogPath(repo, SLUG))).toBe(false);
+    expect(fs.existsSync(askForBriefLogPath(repo, SLUG, BRANCH))).toBe(false);
     expect(fs.readFileSync(log, 'utf8')).toBe('the implement wrote this\n');
     await boardRunsSettled();
   });
 
   it('refuse an implement while a brief holds the lock, and leave the brief log whole', async () => {
-    const briefLog = askForBriefLogPath(repo, SLUG);
-    const asked = askForBrief(opts(), 'sleep 1; true', SLUG, 'write the brief');
+    const briefLog = askForBriefLogPath(repo, SLUG, BRANCH);
+    const asked = askForBrief(opts(), 'sleep 1; true', SLUG, BRANCH, 'write the brief');
     expect(asked).toBe(briefLog);
     fs.writeFileSync(briefLog, 'the brief wrote this\n');
     const second = startImplement(opts(), SLUG, 'true', undefined, configured('Implement command', 'true'));
@@ -86,7 +87,7 @@ describe('a brief run and an implement for one slug', () => {
   });
 
   it('releases the lock when the brief run ends', async () => {
-    expect(askForBrief(opts(), 'true', SLUG, 'write the brief')).not.toBe('');
+    expect(askForBrief(opts(), 'true', SLUG, BRANCH, 'write the brief')).not.toBe('');
     // The run's end handler releases the lock; the wait polls for the release.
     await vi.waitFor(() => expect(fs.existsSync(implementLockPath(repo, SLUG))).toBe(false), { timeout: 5_000 });
   });
@@ -97,7 +98,7 @@ describe('a brief run and an implement for one slug', () => {
       implementLockPath(repo, SLUG),
       encodeImplementHolder({ pid: 999999, startedAt: 1, pgid: null, at: Date.now(), agent: null, run: 'implement', tree: repo }),
     );
-    expect(askForBrief(opts(), 'true', SLUG, 'write the brief')).toBe(askForBriefLogPath(repo, SLUG));
+    expect(askForBrief(opts(), 'true', SLUG, BRANCH, 'write the brief')).toBe(askForBriefLogPath(repo, SLUG, BRANCH));
     await boardRunsSettled();
   });
 });

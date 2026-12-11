@@ -17,6 +17,7 @@ import {
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { refFilesFs } from '@plot-pm/domain/adapters/refs/ref-files-fs';
 import { checkoutRestore } from '@plot-pm/domain/rules/checkout-restore';
+import { branchKey } from '@plot-pm/domain/rules/branch-key';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { agentLogPath, agentLogPathReadOnly } from './agent-log.js';
 import { markBoardRun, startBoardRun, writeState, type BoardConfigReader } from './board-run.js';
@@ -67,11 +68,28 @@ export const implementStatePath = (repoRoot: string, slug: string): string =>
 
 /**
  * Where the outcome of the run that briefed ONE branch is recorded, beside the
- * plan-keyed {@link implementStatePath}. Written only for a run that was given a
- * branch; it holds `running <pid>` while the run lives and the exit code after.
+ * plan-keyed {@link implementStatePath}, keyed on {@link branchKey} of the full
+ * branch name. Written only for a run that was given a branch; it holds
+ * `running <pid>` while the run lives and the exit code after.
  */
 export const implementBranchStatePath = (repoRoot: string, slug: string, branch: string): string =>
-  agentLogPath(repoRoot, 'implement', `${slug}.${branch.split('/').pop() ?? branch}`, 'state');
+  agentLogPath(repoRoot, 'implement', `${slug}.${branchKey(branch)}`, 'state');
+
+/**
+ * Removes the state file {@link implementBranchStatePath} names. A missing
+ * file and a failed removal leave nothing to report.
+ *
+ * @param repoRoot - absolute path to the repository root.
+ * @param slug - the plan slug.
+ * @param branch - the branch the run briefed.
+ */
+export const removeImplementBranchState = (repoRoot: string, slug: string, branch: string): void => {
+  try {
+    fs.rmSync(implementBranchStatePath(repoRoot, slug, branch), { force: true });
+  } catch {
+    /* the next pass removes it */
+  }
+};
 
 /**
  * Where the branch the plan-keyed run was given is named. Absent for a run that
@@ -156,16 +174,44 @@ export const implementLockPath = (repoRoot: string, slug: string): string =>
   `${implementStatePath(mainCheckout(repoRoot), slug)}.lock`;
 
 /**
- * Where the `Brief command` run for one plan writes its log. `brief-ask.ts`
- * re-exports it as `askForBriefLogPath`, and `brief-ask-log.ts` reads the same
- * path through it, so the writer and the readers share one spelling.
+ * Where the `Brief command` run for one branch of a plan writes its log, keyed
+ * on {@link branchKey} of the full branch name. `brief-ask.ts` re-exports it as
+ * `askForBriefLogPath`, and `brief-ask-log.ts` reads the same path through it,
+ * so the writer and the readers share one spelling.
  *
  * @param repoRoot - absolute path to the repository root.
  * @param slug - the plan slug.
+ * @param branch - the branch the run writes the brief for.
  * @returns the log's absolute path.
  */
-export const briefLogPath = (repoRoot: string, slug: string): string =>
-  path.join(repoRoot, `.plot-brief-${slug}.log`);
+export const briefLogPath = (repoRoot: string, slug: string, branch: string): string =>
+  path.join(repoRoot, `.plot-brief-${slug}.${branchKey(branch)}.log`);
+
+/** The prefix every {@link briefLogPath} of one plan starts with. */
+const briefLogPrefix = (slug: string): string => `.plot-brief-${slug}.`;
+
+/**
+ * The newest brief log of one plan in `tree`, or `null` where none exists or
+ * the directory cannot be read.
+ *
+ * @param tree - the checkout the brief run works in.
+ * @param slug - the plan slug.
+ * @returns the log's absolute path, or `null`.
+ */
+const newestBriefLog = (tree: string, slug: string): string | null => {
+  let newest: { file: string; at: number } | null = null;
+  try {
+    for (const name of fs.readdirSync(tree)) {
+      if (!name.startsWith(briefLogPrefix(slug)) || !name.endsWith('.log')) continue;
+      const file = path.join(tree, name);
+      const at = fs.statSync(file).mtimeMs;
+      if (newest === null || at > newest.at) newest = { file, at };
+    }
+  } catch {
+    return null;
+  }
+  return newest?.file ?? null;
+};
 
 /**
  * The checkout path a lock records and compares: the real path where it
@@ -465,13 +511,13 @@ export const implementLockRefusal = (
   const tree = holder?.tree ?? repoRoot;
   const log = {
     implement: implementLogPath(repoRoot, slug),
-    brief: briefLogPath(tree, slug),
+    brief: newestBriefLog(tree, slug),
     desk: agentLogPathReadOnly(tree, 'implement', slug, 'log'),
     unknown: null,
   }[kind];
   const detail = {
     implement: `an implement for \`${slug}\` is already running — see ${log}`,
-    brief: `a brief run for \`${slug}\` holds its implement lock — see ${log}`,
+    brief: `a brief run for \`${slug}\` holds its implement lock${log === null ? '' : ` — see ${log}`}`,
     desk: `an implement for \`${slug}\` is already running in ${tree} — see ${log}`,
     unknown: `an implement or brief run for \`${slug}\` holds its implement lock`,
   }[kind];
