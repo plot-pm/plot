@@ -90,7 +90,7 @@ import {
   lastRelease,
 } from '@plot-pm/domain';
 import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
-import { mainRunBlocked } from '@plot-pm/domain/rules/main-run-blocked';
+import { mainRunBlockedFromFile } from '@plot-pm/domain/rules/main-run-blocked';
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { GateContractReader } from '@plot-pm/domain/ports/gate-contract';
 import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
@@ -3264,11 +3264,12 @@ async function buildBoardOver(
 
   // The run main's head waits behind, derived from fleetd's file on each
   // build. Absent where the file is missing, does not decode, the read
-  // failed, or it names no run.
+  // failed, names no run, was asked longer than `Checks wait` ago, or names a
+  // head other than the default-branch reading's.
   const mainRunBlockedReading = await (async () => {
     const read = await mainRunBlockingStoreFor(opts).read();
     if (!read.ok || read.value === null) return undefined;
-    const reading = mainRunBlocked(read.value.runs, read.value.headSha, Date.now(), checksWaitMs);
+    const reading = mainRunBlockedFromFile(read.value, defaultBranchReading?.headSha, Date.now(), checksWaitMs);
     return reading === 'none' ? undefined : reading;
   })();
 

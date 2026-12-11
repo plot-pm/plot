@@ -7,7 +7,7 @@ import {
   MAIN_RUN_BLOCKING_VERSION,
   type MainRunBlocking,
 } from '../src/entities/main-run-blocking.js';
-import { mainRunBlocked, mainRunBlockedLine, mainRunBlockedRow } from '../src/rules/main-run-blocked.js';
+import { mainRunBlocked, mainRunBlockedFromFile, mainRunBlockedLine, mainRunBlockedRow } from '../src/rules/main-run-blocked.js';
 import { activeRunsOf, type GhRun } from '../src/rules/runs-for-sha.js';
 
 const WAIT = 3_600_000;
@@ -55,10 +55,37 @@ describe('mainRunBlocked', () => {
     }
   });
 
+  it('Go’s zero time reads as no start time and never outranks a started run', () => {
+    // Run 124 of corpus/fixtures/github-runs-for-sha/several-workflows.json: queued, not started.
+    const queued = run({ id: '124', sha: 'b54cda2', status: 'queued', startedAt: '0001-01-01T00:00:00Z' });
+    expect(mainRunBlocked([queued], HEAD, NOW, WAIT)).toMatchObject({ run: { id: '124' }, ageMs: null, blocking: false, count: 1 });
+    const started = run({ id: '130', sha: '8ff3473', startedAt: '2026-12-10T11:00:00Z' });
+    expect(mainRunBlocked([started, queued], HEAD, NOW, WAIT)).toMatchObject({ run: { id: '130' }, ageMs: 23 * 60_000, blocking: false, count: 2 });
+  });
+
   it('with two blockers the oldest is named and the count is two', () => {
     const newer = run({ id: '2', sha: 'b2', startedAt: '2026-12-10T10:10:00Z' });
     const older = run({ id: '1', sha: 'b1', startedAt: '2026-12-10T09:00:00Z' });
     expect(mainRunBlocked([newer, older], HEAD, NOW, WAIT)).toMatchObject({ run: { id: '1' }, blocking: true, count: 2 });
+  });
+});
+
+describe('mainRunBlockedFromFile', () => {
+  const file = { headSha: HEAD, runs: [run({})], askedAt: '2026-12-10T11:00:00Z' };
+
+  it('names the run where the file is current', () => {
+    expect(mainRunBlockedFromFile(file, HEAD, NOW, WAIT)).toEqual(mainRunBlocked(file.runs, HEAD, NOW, WAIT));
+  });
+
+  it('names no run where askedAt is older than Checks wait or does not parse', () => {
+    for (const askedAt of ['2026-12-10T10:22:59Z', '', 'not a time']) {
+      expect(mainRunBlockedFromFile({ ...file, askedAt }, HEAD, NOW, WAIT)).toBe('none');
+    }
+  });
+
+  it('names no run where the file names a head other than the current reading’s, or there is no reading', () => {
+    expect(mainRunBlockedFromFile(file, 'ffff0000', NOW, WAIT)).toBe('none');
+    expect(mainRunBlockedFromFile(file, undefined, NOW, WAIT)).toBe('none');
   });
 });
 

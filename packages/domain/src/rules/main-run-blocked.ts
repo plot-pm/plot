@@ -1,4 +1,5 @@
 import type { BlockingRun } from '../entities/build.js';
+import type { MainRunBlocking } from '../entities/main-run-blocking.js';
 import { ageValue } from './delivery-row-form.js';
 
 /** The run statuses of a run that has not concluded and that a head can wait behind. */
@@ -8,7 +9,7 @@ export const WAITING_RUN_STATUSES: ReadonlySet<string> = new Set(['queued', 'in_
 export interface MainRunBlockedReading {
   /** The oldest unconcluded run of another commit. */
   readonly run: BlockingRun;
-  /** How long ago the run started, in milliseconds; null where `startedAt` is unparseable or in the future. */
+  /** How long ago the run started, in milliseconds; null where `startedAt` is unparseable, at or before epoch 0, or in the future. */
   readonly ageMs: number | null;
   /** The head that waits. */
   readonly headSha: string;
@@ -23,7 +24,8 @@ export interface MainRunBlockedReading {
  *
  * A candidate is a run whose commit is not `headSha` and whose status is in
  * {@link WAITING_RUN_STATUSES}. The named run is the candidate with the oldest
- * parseable `startedAt`; a candidate whose `startedAt` is unparseable or in the
+ * parseable `startedAt`; a candidate whose `startedAt` is unparseable, Go's
+ * zero time `0001-01-01T00:00:00Z` (any time at or before epoch 0), or in the
  * future is named only where no other candidate has a parseable one. The named
  * run is `blocking` where it started longer than `checksWaitMs` ago.
  *
@@ -55,7 +57,11 @@ export const mainRunBlocked = (
     .filter((run) => run.sha !== headSha && WAITING_RUN_STATUSES.has(run.status))
     .map((run) => {
       const started = run.startedAt === '' ? NaN : Date.parse(run.startedAt);
-      const ageMs = Number.isFinite(started) && started <= now ? now - started : null;
+      // Go's zero time `0001-01-01T00:00:00Z` parses to a negative epoch: `gh
+      // run list` and `githubRuns` both write it for a run that has not
+      // started. No CI run starts before 1970, so a start at or before epoch 0
+      // reads as no start time.
+      const ageMs = Number.isFinite(started) && started > 0 && started <= now ? now - started : null;
       return { run, ageMs };
     });
   if (candidates.length === 0) return 'none';
@@ -69,6 +75,34 @@ export const mainRunBlocked = (
     blocking: named.ageMs !== null && named.ageMs > checksWaitMs,
     count: candidates.length,
   };
+};
+
+/**
+ * Names the blocking run from the main-run-blocking file, where the file is current.
+ *
+ * The file is current where its `askedAt` parses, is not older than
+ * `checksWaitMs`, and its `headSha` equals the head of the current
+ * default-branch reading. This follows the `default-branch.json` precedent: a
+ * reading older than `Checks wait` counts as no reading. The refresh keeps the
+ * file after a failed read, so without this bound a run a person cancelled
+ * stays named until the next successful ask.
+ *
+ * @param file - the decoded main-run-blocking file.
+ * @param currentHeadSha - the head of the current default-branch reading; undefined where there is none.
+ * @param now - the current time, epoch milliseconds.
+ * @param checksWaitMs - the `Checks wait` bound, in milliseconds.
+ * @returns `none` where the file is not current or names no run; otherwise {@link mainRunBlocked}'s reading.
+ */
+export const mainRunBlockedFromFile = (
+  file: Pick<MainRunBlocking, 'headSha' | 'runs' | 'askedAt'>,
+  currentHeadSha: string | undefined,
+  now: number,
+  checksWaitMs: number,
+): 'none' | MainRunBlockedReading => {
+  if (currentHeadSha === undefined || file.headSha !== currentHeadSha) return 'none';
+  const asked = Date.parse(file.askedAt);
+  if (!Number.isFinite(asked) || now - asked > checksWaitMs) return 'none';
+  return mainRunBlocked(file.runs, file.headSha, now, checksWaitMs);
 };
 
 /**
