@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #4148
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4158 merged
 - **Started:** 2026-12-11, Jan Wloka, `bug/a-quoted-pr-arrow-names-no-pr`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 

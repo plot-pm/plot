@@ -21,7 +21,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [ ] [the-queue-reads-a-brief-from-the-state-branch] The queue reads a brief from the state branch (#4143) <!-- pr: #4157, branch: bug/the-queue-reads-a-brief-from-the-state-branch -->
 
 ### Should Have
-- [ ] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
+- [x] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
 - [ ] [the-struck-population-test-pins-no-live-count] The struck-population test pins no live count (#4152) <!-- pr: #4154, branch: bug/the-struck-population-test-pins-no-live-count -->
 - [ ] [a-poll-hook-refusal-counts-as-no-denial] A poll-hook refusal counts as no denial (#2547) <!-- pr: #4165, branch: bug/a-poll-hook-refusal-counts-as-no-denial -->
 - [ ] [the-board-says-when-its-index-or-stream-fails] The board says when its index or stream fails (#1832) <!-- pr: #4161, branch: bug/the-board-says-when-its-index-or-stream-fails -->
