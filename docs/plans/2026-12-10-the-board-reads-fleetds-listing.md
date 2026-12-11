@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #4100
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-board-reads-fleetds-listing`
 - **Started:** 2026-12-10, Jan Wloka, `bug/one-open-listing-per-fleetd-pass`
 - **Delivered:** 2026-12-11
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #2896
@@ -18,6 +18,7 @@
 - **Started:** 2026-12-11, Jan Wloka, `docs/the-review-nits-of-october-are-fixed-prose`
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-review-nits-of-october-are-fixed-domain`
 - **Delivered:** 2026-12-11
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 

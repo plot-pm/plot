@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #4128
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4132 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/main-takes-a-second-merge-before-the-first-settles`
 - **Delivered:** 2026-12-11
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 

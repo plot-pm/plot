@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #2613
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4106 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/drop-matches-a-desk-by-either-path-form`
 - **Delivered:** 2026-12-10
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:**
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4112 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/a-plan-card-names-its-declared-author`
 - **Delivered:** 2026-12-10
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 

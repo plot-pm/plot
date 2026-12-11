@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #2644
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-10, jwloka, plan-PR #4105 merged
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-default-label-refusal-names-its-own-stop`
 - **Delivered:** 2026-12-10
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 

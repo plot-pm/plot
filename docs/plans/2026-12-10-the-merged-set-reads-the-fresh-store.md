@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-review-findings-close
 - **Issue:** #4099
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-10, Jan Wloka, `bug/the-merged-set-reads-the-fresh-store`
 - **Started:** 2026-12-10, Jan Wloka, `bug/a-large-bitbucket-store-narrows-the-merged-set`
 - **Delivered:** 2026-12-11
+- **Released:** 2026-12-11, v2.46.0
 
 ## Changelog
 
