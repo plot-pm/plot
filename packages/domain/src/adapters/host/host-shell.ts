@@ -679,13 +679,18 @@ export const hostShell = (
     prsOfCommit: async (): Promise<PortResult<readonly Pr[]>> =>
       unaskable('the PRs-of-a-commit read is in-process only and needs a host credential'),
 
-    // BITBUCKET KEEPS NO WRITER, so it answers `''` without reading config:
-    // `checkedReview` reads that as unchecked. `plot-review-writer.mjs` reads
-    // `Review app` from `origin/<default>` and never from the working tree.
+    // BITBUCKET KEEPS NO WRITER. Its statuses claim one through the operator
+    // marker (`bitbucketReview`), so `plot-review-writer.mjs bitbucket` reads
+    // `Review identity` and answers `review account` under `separate`, else
+    // `''`, which `checkedReview` reads as unchecked. Any other backend
+    // answers `''` without reading config. `plot-review-writer.mjs` reads the
+    // config from `origin/<default>` and never from the working tree.
     reviewWriter: async (): Promise<PortResult<string>> => {
       const be = await answers.backend(host, context.repoRoot);
-      if (be.code === EXIT_OK && asText(be.stdout) !== 'github') return answered('');
-      const run = await runScripted('node', [scriptPath(context, 'plot-review-writer.mjs')], inRepo);
+      const word = be.code === EXIT_OK ? asText(be.stdout) : 'github';
+      if (word !== 'github' && word !== 'bitbucket') return answered('');
+      const args = word === 'bitbucket' ? ['bitbucket'] : [];
+      const run = await runScripted('node', [scriptPath(context, 'plot-review-writer.mjs'), ...args], inRepo);
       return resultOf(run, asText);
     },
 

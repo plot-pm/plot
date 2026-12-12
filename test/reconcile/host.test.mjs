@@ -76,7 +76,7 @@ const offlineGit = (dir) => {
   chmodSync(path.join(dir, 'git'), 0o755);
 };
 
-function makeStubs({ ghJson = '{}', bbJson = '{}', ghFail = null, bbFail = null, bbReviewSha = null } = {}) {
+function makeStubs({ ghJson = '{}', bbJson = '{}', ghFail = null, bbFail = null, bbReviewSha = null, bbReviewDescription = '' } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-')));
   offlineGit(dir);
   const ghStub = (json, fail) => {
@@ -118,7 +118,7 @@ ${bbReviewSha == null ? '' : `# pr-review's two paged reads: a green plot/review
 # real answer instead of the raw PR object this stub otherwise returns for
 # any unmatched call.
 if [[ "\$*" == *"/commit/${bbReviewSha}/statuses"* ]]; then
-  printf '{"values":[{"key":"plot/review","state":"SUCCESSFUL"}]}'
+  printf '%s' '${JSON.stringify({ values: [{ key: 'plot/review', state: 'SUCCESSFUL', description: bbReviewDescription }] }).replace(/'/g, `'\\''`)}'
   exit 0
 fi
 if [[ "\$*" == *"/comments"* ]]; then
@@ -3597,13 +3597,10 @@ test('host: pr-state bitbucket with --with-checks reads the same bound checks as
 
 // --- the merge controller asks pr-state for checks ---------------------------
 
-test('host: plot-ask merge on bitbucket under jenkins reads the bound green check and merges', async () => {
-  // `mergeAt` refuses unless `checks` reads `green`, and `pr-state` reads
-  // Bitbucket checks only under `--with-checks`. Without the flag from the
-  // `Host.prState` adapter every Bitbucket + Jenkins merge refused
-  // `checks-not-green` (#2619). The merge also reads the PR's conversation,
-  // which is in-process only: a credential and a stand-in API answer it, and
-  // the child runs async because the stand-in lives in this process.
+// Runs `plot-ask.mjs merge 5 <BB_SHORT>` in a Bitbucket + Jenkins sandbox whose
+// `plot/review` status carries `reviewDescription`. `prepare` runs on the
+// sandbox after its `origin` remote is added.
+const askBitbucketMerge = async ({ reviewDescription = '', prepare = () => {} } = {}) => {
   const requests = [];
   const server = createServer((req, res) => {
     requests.push(req.url);
@@ -3618,7 +3615,7 @@ test('host: plot-ask merge on bitbucket under jenkins reads the bound green chec
     };
     delete env.JENKINS_INSTANCE;
     delete env.PLOT_SCRIPTS_DIR;
-    const hostStubs = makeStubs({ bbJson: JSON.stringify(BB_SHORT_PR), bbReviewSha: BB_SHORT });
+    const hostStubs = makeStubs({ bbJson: JSON.stringify(BB_SHORT_PR), bbReviewSha: BB_SHORT, bbReviewDescription: reviewDescription });
     const jen = makeJenStub({
       jobsJson: JEN_JOBS,
       apiAnswers: jenkinsApiAnswersForBranches(['feature/red'], { body: jenkinsBuildsFor(JENKINS_FULL, 'SUCCESS') }),
@@ -3627,6 +3624,7 @@ test('host: plot-ask merge on bitbucket under jenkins reads the bound green chec
     const ask = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-ask.mjs');
     const cwd = makeJenkinsRepo({ gitHost: 'bitbucket' });
     execFileSync('git', ['remote', 'add', 'origin', 'git@bitbucket.org:myws/myrepo.git'], { cwd });
+    prepare(cwd);
     const res = await new Promise((resolve) => {
       const child = spawn('node', [ask, 'merge', '5', BB_SHORT], { cwd, env });
       let stdout = '';
@@ -3636,15 +3634,45 @@ test('host: plot-ask merge on bitbucket under jenkins reads the bound green chec
       child.on('close', (status) => resolve({ status, stdout, stderr }));
     });
     assert.notEqual(res.stdout.trim(), '', res.stderr);
-    const out = JSON.parse(res.stdout.trim().split('\n').pop());
-    assert.equal(out.merged, true, `the bound check is green, so the merge goes through:\n${res.stdout}\n${res.stderr}`);
-    assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(argvOf(hostStubs.bbArgv).slice(0, 3), ['pr', 'merge', '5']);
-    assert.ok(apiCalls(jen.callsFile).length > 0, 'the merge path asked Jenkins for the head');
-    assert.ok(requests.some((u) => /\/comments/.test(u)), `the merge read the PR comments: ${JSON.stringify(requests)}`);
+    return { res, out: JSON.parse(res.stdout.trim().split('\n').pop()), hostStubs, jen, requests };
   } finally {
     server.close();
   }
+};
+
+test('host: plot-ask merge on bitbucket under jenkins reads the bound green check and merges', async () => {
+  // `mergeAt` refuses unless `checks` reads `green`, and `pr-state` reads
+  // Bitbucket checks only under `--with-checks`. Without the flag from the
+  // `Host.prState` adapter every Bitbucket + Jenkins merge refused
+  // `checks-not-green` (#2619). The merge also reads the PR's conversation,
+  // which is in-process only: a credential and a stand-in API answer it, and
+  // the child runs async because the stand-in lives in this process.
+  const { res, out, hostStubs, jen, requests } = await askBitbucketMerge();
+  assert.equal(out.merged, true, `the bound check is green, so the merge goes through:\n${res.stdout}\n${res.stderr}`);
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(argvOf(hostStubs.bbArgv).slice(0, 3), ['pr', 'merge', '5']);
+  assert.ok(apiCalls(jen.callsFile).length > 0, 'the merge path asked Jenkins for the head');
+  assert.ok(requests.some((u) => /\/comments/.test(u)), `the merge read the PR comments: ${JSON.stringify(requests)}`);
+});
+
+test('host: plot-ask merge on bitbucket counts a plot/review status written as the operator account', async () => {
+  // With no `Review identity`, a status that carries the operator marker is
+  // the review: the writer reads unchecked, as before the fallback existed.
+  const { res, out, hostStubs } = await askBitbucketMerge({ reviewDescription: 'no HIGH findings (operator account)' });
+  assert.equal(out.merged, true, `an operator-written review counts without 'Review identity: separate':\n${res.stdout}\n${res.stderr}`);
+  assert.deepEqual(argvOf(hostStubs.bbArgv).slice(0, 3), ['pr', 'merge', '5']);
+});
+
+test('host: plot-ask merge on bitbucket under Review identity: separate refuses a status written as the operator account', async () => {
+  const separate = (cwd) => {
+    writeFileSync(path.join(cwd, 'CLAUDE.md'), readFileSync(path.join(cwd, 'CLAUDE.md'), 'utf8') + '- **Review identity:** separate\n');
+    execFileSync('git', ['add', 'CLAUDE.md'], { cwd });
+    execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=t', 'commit', '-q', '-m', 'config'], { cwd });
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd });
+  };
+  const { res, out } = await askBitbucketMerge({ reviewDescription: 'no HIGH findings (operator account)', prepare: separate });
+  assert.equal(out.merged, false, `${res.stdout}\n${res.stderr}`);
+  assert.equal(out.reason, 'review-foreign-writer');
 });
 
 // --- the merge re-read never asks Jenkins, and head-moved still fires correctly ---

@@ -140,6 +140,19 @@ describe('extractHostNotices — plot-host notices split from the real failure t
   });
 });
 
+describe('extractHostNotices — the operator fallback of the Bitbucket status write', () => {
+  it('extracts the operator-account notice in full, for each credential and source', () => {
+    for (const what of ['BB_EMAIL and BB_TOKEN', 'BB_ACCESS_TOKEN']) {
+      for (const from of ['the environment', '.env', "the main checkout's .env"]) {
+        const text = `commit-status writes as the operator account (${what} read from ${from}); set BITBUCKET_REVIEW_USER and BITBUCKET_REVIEW_APP_PASSWORD for a separate review account, or declare 'Review identity: separate'`;
+        const { notices, remainder } = extractHostNotices(`plot-host: ${text}\nplot-host: commit-status — HTTP 401 writing plot/review on abc`);
+        expect(notices).toEqual([{ text }]);
+        expect(remainder).toBe('plot-host: commit-status — HTTP 401 writing plot/review on abc');
+      }
+    }
+  });
+});
+
 describe('prStatusLevel — the plan\'s three-level table', () => {
   it('info: fresh cache, no refusal', () => {
     expect(prStatusLevel(null, 30, INTERVAL_S)).toBe('info');

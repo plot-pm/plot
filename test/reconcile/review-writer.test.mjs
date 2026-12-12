@@ -150,3 +150,74 @@ test('a working-tree Review app with another id does not replace the pushed one'
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, 'plot-review[bot]\n');
 });
+
+// --- Bitbucket: `Review identity` ------------------------------------------
+//
+// Bitbucket keeps no writer. A status written as the operator says so in its
+// description, and `bitbucket` mode answers the writer `Review identity`
+// trusts: `review account` under `separate`, nothing otherwise (unchecked, so
+// a status written as the operator counts).
+
+/** A clone whose `origin/main` declares `pushed` as `Review identity`; `work` is written to the working tree only. */
+const identityRepo = ({ pushed, work = null }) => {
+  const dir = repo({ pushed: null });
+  const line = (value) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${value === null ? '' : `- **Review identity:** ${value}\n`}`;
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), line(pushed));
+  git(dir, 'commit', '-q', '--allow-empty', '-am', 'declare the review identity');
+  git(dir, 'push', '-q', 'origin', 'main');
+  git(dir, 'fetch', '-q', 'origin');
+  if (work !== null) fs.writeFileSync(path.join(dir, 'CLAUDE.md'), line(work));
+  return dir;
+};
+
+const runBitbucket = (cwd) => new Promise((resolve) => {
+  const child = spawn('node', [script, 'bitbucket'], { cwd, env: { ...process.env, GITHUB_API_URL: apiUrl } });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (d) => { stdout += d; });
+  child.stderr.on('data', (d) => { stderr += d; });
+  child.on('close', (status) => resolve({ status, stdout, stderr }));
+});
+
+test('bitbucket: Review identity: separate answers the review account', async () => {
+  const r = await runBitbucket(identityRepo({ pushed: 'separate' }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'review account\n');
+});
+
+test('bitbucket: an absent key, or operator, answers nothing: a status written as the operator counts', async () => {
+  for (const pushed of [null, 'operator', 'Operator']) {
+    const r = await runBitbucket(identityRepo({ pushed }));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, '', String(pushed));
+  }
+});
+
+test('bitbucket: a word other than separate or operator exits 4 naming it', async () => {
+  const r = await runBitbucket(identityRepo({ pushed: 'seperate' }));
+  assert.equal(r.status, 4);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /'Review identity' reads 'seperate'/);
+});
+
+test('bitbucket: the working tree does not choose the identity: the pushed value is read', async () => {
+  const loose = await runBitbucket(identityRepo({ pushed: 'separate', work: 'operator' }));
+  assert.equal(loose.stdout, 'review account\n', 'a desk cannot loosen the check');
+  const strict = await runBitbucket(identityRepo({ pushed: null, work: 'separate' }));
+  assert.equal(strict.stdout, '');
+});
+
+test('bitbucket: the Review app key is not read and GET /app is not asked', async () => {
+  const r = await runBitbucket(repo({ pushed: `1234 ${path.join(os.tmpdir(), 'plot-no-such-key.pem')}` }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+});
+
+test('bitbucket: with no origin/<default> ref it answers nothing: no committed config declares separate', async () => {
+  // GitHub mode refuses here, because a Review app login is a real writer
+  // check. Bitbucket keeps no writer, and before `Review identity` existed its
+  // reading was unchecked without reading config; a missing ref keeps that.
+  const r = await runBitbucket(repo({ pushed: null, push: false }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+});

@@ -3,12 +3,22 @@
 // Read by the host adapter's `reviewWriter`; `checkedReview` judges a
 // `pr-review` reading against it.
 //
-//   plot-review-writer.mjs
+//   plot-review-writer.mjs [bitbucket]
 //       Prints the login and exits 0. Prints nothing and exits 0 where the
 //       default branch's config declares no `Review app` key (the reading is
 //       unchecked). Exits 4, naming the cause on stderr, where `origin/<default>`
 //       does not exist, the key is malformed or resolves to a key file that cannot be
 //       read, the JWT does not sign, or `GET /app` does not answer.
+//
+//       With `bitbucket`, reads `Review identity` instead, from the same
+//       committed config: prints `review account` (the writer
+//       `bitbucketReview` gives a status without the operator marker) where it
+//       reads `separate`, nothing where it is absent, empty or `operator` (the
+//       reading is unchecked, so a status written as the operator counts), and
+//       exits 4 naming any other word, and prints nothing where no
+//       `origin/<default>` ref exists. Bitbucket keeps no writer, so this is
+//       the one check it has: under `separate`, a status that says it was
+//       written as the operator is foreign.
 //
 // THE TRUST ANCHOR IS THE COMMITTED CONFIG ON THE DEFAULT BRANCH. `Review app`
 // is read through `git show origin/<default>:CLAUDE.md`, then `AGENTS.md`, and
@@ -43,27 +53,45 @@ const defaultRef = () => {
   return [head, 'origin/main', 'origin/master'].find((ref) => ref && git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`) !== null);
 };
 
-/** The `Review app` value inside a `## Plot Config` section, or null. */
-const reviewAppOf = (text) => {
+/** The value of `key` inside a `## Plot Config` section, or null. */
+const configValueOf = (text, key) => {
   let inSection = false;
+  const pattern = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${key}:(?:\\*\\*)?\\s*(.*)$`, 'i');
   for (const line of text.split('\n')) {
     if (/^##\s/.test(line)) inSection = /^##\s+Plot Config\b/i.test(line);
     if (!inSection) continue;
-    const m = /^\s*(?:[-*]\s+)?(?:\*\*)?Review app:(?:\*\*)?\s*(.*)$/i.exec(line);
+    const m = pattern.exec(line);
     if (m) return m[1].replace(/`/g, '').replace(/\([^)]*\)/g, '').trim();
   }
   return null;
 };
 
 const ref = defaultRef();
+const bitbucket = process.argv[2] === 'bitbucket';
+// Bitbucket keeps no writer, and its reading was unchecked before `Review
+// identity` existed, so no ref to read the key from answers unchecked.
+if (!ref && bitbucket) process.exit(0);
 if (!ref) refuse('no origin/<default> ref to read `Review app` from');
 
-let declared = null;
-for (const file of ['CLAUDE.md', 'AGENTS.md']) {
-  const text = git('show', `${ref}:${file}`);
-  declared = text === null ? null : reviewAppOf(text);
-  if (declared !== null) break;
+/** The committed value of `key` on `ref`: CLAUDE.md first, then AGENTS.md; null where neither declares it. */
+const committed = (key) => {
+  for (const file of ['CLAUDE.md', 'AGENTS.md']) {
+    const text = git('show', `${ref}:${file}`);
+    const value = text === null ? null : configValueOf(text, key);
+    if (value !== null) return value;
+  }
+  return null;
+};
+
+if (bitbucket) {
+  const identity = committed('Review identity') ?? '';
+  const word = identity.toLowerCase();
+  if (word === 'separate') process.stdout.write('review account\n');
+  else if (word !== '' && word !== 'operator') refuse(`'Review identity' reads '${identity}' on ${ref}; it takes separate or operator`);
+  process.exit(0);
 }
+
+const declared = committed('Review app');
 if (declared === null || declared === '') process.exit(0);
 
 const [appId, key] = declared.split(/\s+/);

@@ -427,8 +427,18 @@ describe('reviewWriter', () => {
     expect(answer).toEqual({ ok: true, value: '' });
   });
 
-  it('answers an empty login on a backend that keeps no writer, without running the script', async () => {
-    const answer = await hostShell(withWriter('bitbucket', "console.log('plot-review[bot]');")).reviewWriter();
+  it('asks the script with `bitbucket` on Bitbucket and answers what it prints', async () => {
+    const answer = await hostShell(withWriter('bitbucket', "console.log(process.argv[2] === 'bitbucket' ? 'review account' : 'wrong');")).reviewWriter();
+    expect(answer).toEqual({ ok: true, value: 'review account' });
+  });
+
+  it('answers an empty login on Bitbucket where the script prints nothing: no Review identity is declared', async () => {
+    const answer = await hostShell(withWriter('bitbucket', '')).reviewWriter();
+    expect(answer).toEqual({ ok: true, value: '' });
+  });
+
+  it('answers an empty login on a backend with no writer reading, without running the script', async () => {
+    const answer = await hostShell(withWriter('gitlab', "console.log('plot-review[bot]');")).reviewWriter();
     expect(answer).toEqual({ ok: true, value: '' });
   });
 

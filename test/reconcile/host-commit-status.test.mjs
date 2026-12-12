@@ -311,11 +311,11 @@ const fakeBitbucket = async ({ statusCode = 201 } = {}) => {
  * argv then runs the real interpreter. No `curl` stub: the write goes through
  * `fetch` inside the Node process, not a child.
  */
-const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git' } = {}) => {
+const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git', config = '' } = {}) => {
   const root = scratch('plot-host-commit-status-bb-');
   execFileSync('git', ['init', '-q', root]);
   execFileSync('git', ['-C', root, 'remote', 'add', 'origin', remote]);
-  fs.writeFileSync(path.join(root, 'CLAUDE.md'), '## Plot Config\n\n');
+  fs.writeFileSync(path.join(root, 'CLAUDE.md'), `## Plot Config\n\n${config}`);
   if (withEnv.dotenv) fs.writeFileSync(path.join(root, '.env'), withEnv.dotenv);
 
   const bin = path.join(root, 'bin');
@@ -340,6 +340,11 @@ const bbCommitStatus = (box, args, api, extra = {}) =>
         PATH: `${box.bin}:${process.env.PATH}`,
         PLOT_HOST: 'bitbucket',
         BITBUCKET_API_BASE: api,
+        // The operator's own credential stays out unless a test names it, so
+        // a developer's shell never decides which account a test writes as.
+        BB_ACCESS_TOKEN: '',
+        BB_EMAIL: '',
+        BB_TOKEN: '',
         ...extra,
       },
     });
@@ -391,8 +396,8 @@ test('commit-status (bitbucket): reads the credential from this repository\'s .e
  * `.env` is untracked, so it exists only where `withEnv.dotenv`/`worktreeEnv`
  * write it — the main root, the worktree, or both.
  */
-const bbWorktreeSandbox = ({ withEnv = {}, worktreeEnv, remote = 'git@bitbucket.org:myws/myrepo.git' } = {}) => {
-  const box = bbSandbox({ withEnv, remote });
+const bbWorktreeSandbox = ({ withEnv = {}, worktreeEnv, remote = 'git@bitbucket.org:myws/myrepo.git', config = '' } = {}) => {
+  const box = bbSandbox({ withEnv, remote, config });
   execFileSync('git', ['-C', box.root, 'config', 'user.email', 't@t']);
   execFileSync('git', ['-C', box.root, 'config', 'user.name', 't']);
   fs.writeFileSync(path.join(box.root, 'seed.txt'), 'seed\n');
@@ -638,3 +643,153 @@ test('commit-status (bitbucket): a missing argument exits 1 before the credentia
   assert.equal(got.code, 1);
   assert.equal(api.requests.length, 0);
 });
+
+// --- Bitbucket: the operator fallback -------------------------------------
+//
+// Where neither BITBUCKET_REVIEW_* variable is set, the status is written with
+// the operator's credential that Plot's Bitbucket host calls use (BB_ACCESS_TOKEN,
+// else BB_EMAIL and BB_TOKEN), named on stderr and marked in the description.
+// `Review identity: separate` restores the refusal.
+
+const OPERATOR = { BB_EMAIL: 'operator@example.com', BB_TOKEN: 'atlassian-api-token-secret' };
+const OPERATOR_BASIC = `Basic ${Buffer.from(`${OPERATOR.BB_EMAIL}:${OPERATOR.BB_TOKEN}`).toString('base64')}`;
+const NO_DEDICATED = { BITBUCKET_REVIEW_USER: '', BITBUCKET_REVIEW_APP_PASSWORD: '' };
+
+test('commit-status (bitbucket): the dedicated account wins over the operator credential, unmarked and with no notice', async () => {
+  const box = bbSandbox();
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { ...BB_CRED, ...OPERATOR, BB_ACCESS_TOKEN: 'access-token-secret' });
+  assert.equal(got.code, 0, got.err);
+  assert.equal(api.requests[0].auth, `Basic ${Buffer.from('review-bot:app-pw-secret').toString('base64')}`);
+  assert.equal(JSON.parse(api.requests[0].body).description, 'build is green');
+  assert.doesNotMatch(got.err, /operator account/);
+});
+
+test('commit-status (bitbucket): with no dedicated pair, writes as the operator (BB_EMAIL and BB_TOKEN), says so, and marks the description', async () => {
+  const box = bbSandbox();
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...OPERATOR });
+  assert.equal(got.code, 0, got.err);
+  assert.equal(api.requests.length, 1);
+  assert.equal(api.requests[0].auth, OPERATOR_BASIC, 'an email and Atlassian API token, sent as Basic');
+  assert.deepEqual(JSON.parse(api.requests[0].body), {
+    state: 'SUCCESSFUL',
+    key: 'plot/review',
+    name: 'plot/review',
+    description: 'build is green (operator account)',
+    url: 'https://example.com/run/1',
+  });
+  assert.match(got.err, /plot-host: commit-status writes as the operator account \(BB_EMAIL and BB_TOKEN read from the environment\)/);
+});
+
+test('commit-status (bitbucket): BB_ACCESS_TOKEN wins over the email pair, as in the host client, and is sent as Bearer', async () => {
+  const box = bbSandbox();
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...OPERATOR, BB_ACCESS_TOKEN: 'access-token-secret' });
+  assert.equal(got.code, 0, got.err);
+  assert.equal(api.requests[0].auth, 'Bearer access-token-secret');
+  assert.match(got.err, /operator account \(BB_ACCESS_TOKEN read from the environment\)/);
+  assert.match(JSON.parse(api.requests[0].body).description, / \(operator account\)$/);
+});
+
+test('commit-status (bitbucket): the operator pair is read from the main checkout\'s .env where the environment has none', async () => {
+  const box = bbWorktreeSandbox({ withEnv: { dotenv: `BB_EMAIL=${OPERATOR.BB_EMAIL}\nBB_TOKEN=${OPERATOR.BB_TOKEN}\n` } });
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus({ ...box, root: box.worktree }, ARGS, api.url, NO_DEDICATED);
+  assert.equal(got.code, 0, got.err);
+  assert.equal(api.requests[0].auth, OPERATOR_BASIC);
+  assert.match(got.err, /operator account \(BB_EMAIL and BB_TOKEN read from the main checkout's \.env\)/);
+});
+
+test('commit-status (bitbucket): a dedicated pair in .env still wins over the operator in the environment', async () => {
+  const box = bbSandbox({ withEnv: { dotenv: `BITBUCKET_REVIEW_USER=${BB_CRED.BITBUCKET_REVIEW_USER}\nBITBUCKET_REVIEW_APP_PASSWORD=${BB_CRED.BITBUCKET_REVIEW_APP_PASSWORD}\n` } });
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...OPERATOR });
+  assert.equal(got.code, 0, got.err);
+  assert.equal(api.requests[0].auth, `Basic ${Buffer.from('review-bot:app-pw-secret').toString('base64')}`);
+  assert.equal(JSON.parse(api.requests[0].body).description, 'build is green');
+});
+
+test('commit-status (bitbucket): half a dedicated pair refuses rather than falling back to the operator', async () => {
+  const box = bbSandbox();
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { BITBUCKET_REVIEW_USER: 'review-bot', BITBUCKET_REVIEW_APP_PASSWORD: '', ...OPERATOR });
+  assert.equal(got.code, 4);
+  assert.match(got.err, /half of the dedicated pair/);
+  assert.equal(api.requests.length, 0);
+});
+
+test('commit-status (bitbucket): Review identity: separate restores exit 4 with the operator credential present', async () => {
+  const box = bbSandbox({ config: '- **Review identity:** separate\n' });
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...OPERATOR, BB_ACCESS_TOKEN: 'access-token-secret' });
+  assert.equal(got.code, 4);
+  assert.match(got.err, /Review identity: separate/);
+  assert.match(got.err, /BITBUCKET_REVIEW_USER/);
+  assert.match(got.err, /BITBUCKET_REVIEW_APP_PASSWORD/);
+  assert.doesNotMatch(got.err, /writes as the operator account/);
+  assert.equal(api.requests.length, 0, 'no API call before the refusal');
+});
+
+test('commit-status (bitbucket): Review identity: separate keeps the dedicated account working', async () => {
+  const box = bbSandbox({ config: '- **Review identity:** separate\n' });
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, { ...BB_CRED, ...OPERATOR });
+  assert.equal(got.code, 0, got.err);
+  assert.equal(api.requests[0].auth, `Basic ${Buffer.from('review-bot:app-pw-secret').toString('base64')}`);
+});
+
+test('commit-status (bitbucket): Review identity: operator is the default, and an unknown word exits 4 naming it', async () => {
+  const declared = bbSandbox({ config: '- **Review identity:** operator\n' });
+  const api = await fakeBitbucket();
+  const ok = await bbCommitStatus(declared, ARGS, api.url, { ...NO_DEDICATED, ...OPERATOR });
+  assert.equal(ok.code, 0, ok.err);
+  assert.equal(api.requests[0].auth, OPERATOR_BASIC);
+
+  const typo = bbSandbox({ config: '- **Review identity:** seperate\n' });
+  const api2 = await fakeBitbucket();
+  const got = await bbCommitStatus(typo, ARGS, api2.url, { ...NO_DEDICATED, ...OPERATOR });
+  assert.equal(got.code, 4);
+  assert.match(got.err, /'Review identity' reads 'seperate'/);
+  assert.equal(api2.requests.length, 0);
+});
+
+test('commit-status (bitbucket): no dedicated pair and no operator credential exits 4 naming every variable', async () => {
+  const box = bbSandbox();
+  const api = await fakeBitbucket();
+  const got = await bbCommitStatus(box, ARGS, api.url, NO_DEDICATED);
+  assert.equal(got.code, 4);
+  for (const name of ['BITBUCKET_REVIEW_USER', 'BITBUCKET_REVIEW_APP_PASSWORD', 'BB_ACCESS_TOKEN', 'BB_EMAIL', 'BB_TOKEN']) {
+    assert.match(got.err, new RegExp(name));
+  }
+  assert.equal(api.requests.length, 0);
+});
+
+test('commit-status (bitbucket): the operator credential never appears in stdout, stderr, a child argv or any file the run leaves', async () => {
+  const state = scratch('plot-host-commit-status-bb-state-');
+  for (const extra of [OPERATOR, { BB_ACCESS_TOKEN: 'access-token-secret' }]) {
+    const box = bbSandbox();
+    const api = await fakeBitbucket();
+    const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...extra, XDG_STATE_HOME: state, PLOT_STATE_DIR: state });
+    assert.equal(got.code, 0, got.err);
+    const secrets = [extra.BB_TOKEN, extra.BB_ACCESS_TOKEN, extra.BB_EMAIL].filter(Boolean);
+    const left = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.name === '.git') continue;
+        if (entry.isDirectory()) walk(full);
+        else left.push(fs.readFileSync(full, 'utf8'));
+      }
+    };
+    walk(box.root);
+    walk(state);
+    for (const secret of secrets) {
+      assert.ok(!got.out.includes(secret), 'a credential reached stdout');
+      assert.ok(!got.err.includes(secret), 'a credential reached stderr');
+      assert.ok(!callLog(box).includes(secret), 'a credential appeared in a child argv');
+      assert.ok(!left.some((text) => text.includes(secret)), 'a credential was written to a file (budget.tsv included)');
+    }
+  }
+});
+

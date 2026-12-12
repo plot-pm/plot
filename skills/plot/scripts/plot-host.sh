@@ -581,14 +581,18 @@
 #                                 via `POST /2.0/repositories/{workspace}
 #                                 /{repo_slug}/commit/{sha}/statuses/build`,
 #                                 authenticated with a dedicated account's App
-#                                 password — BITBUCKET_REVIEW_USER and
-#                                 BITBUCKET_REVIEW_APP_PASSWORD, read from the
-#                                 environment or this repository's `.env`, NOT
-#                                 from `bb`'s own signed-in identity — mapping
+#                                 password or API token — BITBUCKET_REVIEW_USER
+#                                 and BITBUCKET_REVIEW_APP_PASSWORD, read from
+#                                 the environment or this repository's `.env`,
+#                                 NOT from `bb`'s own signed-in identity — else,
+#                                 unless `Review identity: separate`, with the
+#                                 operator's BB_ACCESS_TOKEN or BB_EMAIL/BB_TOKEN,
+#                                 named on stderr and marked `(operator
+#                                 account)` in the description; mapping
 #                                 GitHub's state word to Bitbucket's
 #                                 (success→SUCCESSFUL, failure→FAILED). EXIT 4,
-#                                 naming both variables, where neither is
-#                                 configured; EXIT 4 naming `unsupported` where
+#                                 naming the variables, where no credential
+#                                 resolves; EXIT 4 naming `unsupported` where
 #                                 the workspace/repo cannot be resolved from
 #                                 `origin` or `state` has no mapping. A backend
 #                                 with no arm at all exits 4 too. `state` is one

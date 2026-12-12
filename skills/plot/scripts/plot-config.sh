@@ -365,6 +365,23 @@
 #                       Absent = no App: `plot-commit-status.mjs` refuses, and
 #                       the reading of `plot/review` is unchecked. See
 #                       docs/automation-spectrum.md row 6.
+#   Review identity     operator | separate (case-insensitive): who writes the
+#                       `plot/review` status on Bitbucket when no dedicated
+#                       review account (BITBUCKET_REVIEW_USER and
+#                       BITBUCKET_REVIEW_APP_PASSWORD) is set. Absent, empty or
+#                       `operator` = the operator's own Bitbucket credential
+#                       (BB_ACCESS_TOKEN, else BB_EMAIL and BB_TOKEN, the one
+#                       Plot's host calls use) writes it, named on stderr and
+#                       marked ` (operator account)` in the description, and
+#                       that status counts. `separate` = the strict rule:
+#                       plot-bitbucket-commit-status.mjs exits 4 without the
+#                       dedicated pair, and plot-review-writer.mjs answers
+#                       `review account`, so `checkedReview` refuses an
+#                       operator-marked status as `review-foreign-writer`. The
+#                       writer reads the working tree; the check reads
+#                       `origin/<default>`. Any other word exits 4 in both.
+#                       GitHub ignores the key. See docs/automation-spectrum.md
+#                       row 6.
 #   Merger app          `<app id> [<key path>]`: the GitHub App fleetd's merge
 #                       arm merges as (`MERGER_APP_KEY`,
 #                       packages/fleet/src/shared/auto-merge.ts;

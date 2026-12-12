@@ -9,7 +9,7 @@ import type { AgentRun, AgentRunRequest } from '@plot-pm/domain/ports/agent-run'
 import type { Trees } from '@plot-pm/domain';
 import { EXIT, previousFindings, reviewPr, reviewStatusOnly, type ReviewChange, type ReviewDeps } from '../../src/server/entry/review.js';
 import { REVIEW_INLINE_DIFF_LIMIT } from '@plot-pm/domain/rules/review-verdict';
-import { bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
+import { BITBUCKET_OPERATOR_MARKER, bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
 
 const answered = <T>(value: T) => ({ ok: true as const, value });
 const HEAD = 'a'.repeat(40);
@@ -71,11 +71,11 @@ const BITBUCKET_WORD: Readonly<Record<string, string>> = { success: 'SUCCESSFUL'
  * `writes`, oldest first: one status per key, a later write replacing the
  * earlier one's state and description, newest first.
  */
-const bitbucketStatuses = (writes: CommitStatusWrite[]) => {
+const bitbucketStatuses = (writes: CommitStatusWrite[], suffix = '') => {
   const byKey = new Map<string, { key: string; state: string; description: string; updated_on: string }>();
   writes.forEach((w, i) => {
     byKey.delete(w.context);
-    byKey.set(w.context, { key: w.context, state: BITBUCKET_WORD[w.state] ?? 'STOPPED', description: w.description, updated_on: `2026-10-30T10:00:${String(i).padStart(2, '0')}Z` });
+    byKey.set(w.context, { key: w.context, state: BITBUCKET_WORD[w.state] ?? 'STOPPED', description: `${w.description}${suffix}`, updated_on: `2026-10-30T10:00:${String(i).padStart(2, '0')}Z` });
   });
   return [...byKey.values()].reverse();
 };
@@ -97,6 +97,8 @@ const rig = (
     locks?: Map<string, string>;
     /** Statuses already on the head before the run starts, oldest first. */
     prior?: CommitStatusWrite[];
+    /** On Bitbucket, every status reads back with the operator marker, as the write with no review account leaves it. */
+    operator?: boolean;
     /** Which host's status store `prReview` replays: GitHub's list, or Bitbucket's one status per key. */
     backend?: 'github' | 'bitbucket';
     /** The text `origin/main` holds for `.claude/agents/reviewer.md`; null models an absent file. */
@@ -147,7 +149,7 @@ const rig = (
       if (asked === undefined) return hostBase.prReview(number);
       const head = asked.headSha ?? '';
       const mine = [...(opts.prior ?? []), ...allStatuses].filter((s) => s.targetUrl === asked.url && s.sha === head);
-      if (opts.backend === 'bitbucket') return answered(bitbucketReview(head, bitbucketStatuses(mine), []));
+      if (opts.backend === 'bitbucket') return answered(bitbucketReview(head, bitbucketStatuses(mine, opts.operator === true ? BITBUCKET_OPERATOR_MARKER : ''), []));
       const last = mine.at(-1);
       if (last === undefined) return answered({ sha: head, state: 'absent', description: '', time: '', bypass: false });
       return answered({ sha: last.sha, state: last.state, description: last.description, time: RUN, bypass: false });
@@ -816,6 +818,14 @@ describe('the run on Bitbucket, whose status store keeps one plot/review per hea
     expect(out.code).toBe(EXIT.ok);
     expect(r.statuses.map((s) => s.state)).toEqual(['success']);
     expect((await r.deps.host.prReview(7))).toMatchObject({ ok: true, value: { state: 'success' } });
+  });
+
+  it('reads its own run id back through the operator marker, where the status is written as the operator', async () => {
+    const r = rig('Findings: HIGH 0, MEDIUM 0, LOW 0\n', { prs: [pr({ url: BB_URL })], backend: 'bitbucket', operator: true });
+    const out = await reviewPr(r.deps, '7');
+    expect(out.code).toBe(EXIT.ok);
+    expect(r.statuses.map((s) => s.state)).toEqual(['success']);
+    expect((await r.deps.host.prReview(7))).toMatchObject({ ok: true, value: { state: 'success', description: 'no HIGH findings' } });
   });
 
   it('writes failure on HIGH findings', async () => {

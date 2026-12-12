@@ -102,6 +102,19 @@ export const bitbucketPrState = (
   };
 };
 
+/**
+ * The suffix `plot-bitbucket-commit-status.mjs` appends to a status's
+ * description where it wrote as the operator's credential, not a dedicated
+ * review account.
+ */
+export const BITBUCKET_OPERATOR_MARKER = ' (operator account)';
+
+/** The writer a Bitbucket `plot/review` status claims where its description carries the operator marker. */
+export const BITBUCKET_OPERATOR_WRITER = 'operator account';
+
+/** The writer a Bitbucket `plot/review` status claims where it carries no marker; what `Review identity: separate` trusts. */
+export const BITBUCKET_REVIEW_ACCOUNT_WRITER = 'review account';
+
 const REVIEW_STATE: Readonly<Record<string, string>> = {
   SUCCESSFUL: 'success',
   FAILED: 'failure',
@@ -120,9 +133,15 @@ const REVIEW_STATE: Readonly<Record<string, string>> = {
  *
  * BITBUCKET IS A NAMED LIMIT OF THE WRITER CHECK. A status object carries no
  * writer, and a later write with the same key replaces the earlier one, so no
- * reading tells a forged `plot/review` from Plot's own. `statuses` holds the
- * one surviving status with `writer: ''`, and `Host.reviewWriter` answers `''`
- * on this backend, so `checkedReview` reads `unchecked` and refuses nothing.
+ * reading tells a forged `plot/review` from Plot's own. The writer is what the
+ * status CLAIMS: a description ending in {@link BITBUCKET_OPERATOR_MARKER} was
+ * written as the operator, and reads `writer:` {@link BITBUCKET_OPERATOR_WRITER}
+ * with the marker stripped from `description`; any other reads
+ * {@link BITBUCKET_REVIEW_ACCOUNT_WRITER}. `Host.reviewWriter` answers `''` on
+ * this backend unless the default branch declares `Review identity: separate`,
+ * so `checkedReview` reads `unchecked` and both count; under `separate` it
+ * answers the review account, and a status carrying the operator marker is
+ * foreign.
  *
  * @param sha - the pull request's head commit.
  * @param statuses - the commit's build statuses, newest first.
@@ -130,8 +149,8 @@ const REVIEW_STATE: Readonly<Record<string, string>> = {
  * @returns the newest `plot/review` status in GitHub's words (`absent` where
  *   none exists or its state has no mapping), its description and time (`''`
  *   where the state is `absent`), whether a comment starts `review-bypass:`,
- *   and `statuses`: that status alone with `writer: ''`, or none where the
- *   state is `absent`.
+ *   and `statuses`: that status alone with the writer it claims, or none
+ *   where the state is `absent`.
  */
 export const bitbucketReview = (
   sha: string,
@@ -148,7 +167,10 @@ export const bitbucketReview = (
   const newest = statuses.find((s) => s.key === 'plot/review');
   const state = REVIEW_STATE[newest?.state ?? ''] ?? 'absent';
   const named = state === 'absent' ? undefined : newest;
-  const description = named?.description ?? '';
+  const written = named?.description ?? '';
+  const operator = written.endsWith(BITBUCKET_OPERATOR_MARKER);
+  const description = operator ? written.slice(0, -BITBUCKET_OPERATOR_MARKER.length) : written;
+  const writer = operator ? BITBUCKET_OPERATOR_WRITER : BITBUCKET_REVIEW_ACCOUNT_WRITER;
   const time = named?.updated_on ?? named?.created_on ?? '';
   return {
     sha,
@@ -156,7 +178,7 @@ export const bitbucketReview = (
     description,
     time,
     bypass: comments.some((c) => (c.content?.raw ?? '').startsWith('review-bypass:')),
-    statuses: named === undefined ? [] : [{ state, description, time, writer: '' }],
+    statuses: named === undefined ? [] : [{ state, description, time, writer }],
   };
 };
 
