@@ -779,6 +779,41 @@ export const openRefutedIssues = async (
 };
 
 /**
+ * Adds the issue note of each supported claim that was refuted with an issue.
+ *
+ * A supported claim takes the issue its state entry names, else the issue its
+ * refuted line on the default branch names. A claim with neither, and a claim
+ * that already has a note, keeps what `notes` holds. {@link verificationBody}
+ * renders the added note as `— was <reference>`.
+ *
+ * @param stateFile - the issue state file.
+ * @param verdicts - what the fold answered.
+ * @param recorded - the refuted lines of the plan on the default branch.
+ * @param notes - the issue note per refuted claim text, as `openRefutedIssues` answered.
+ * @returns `notes` with an issue note for each such supported claim.
+ * @throws {Refused} when the state file exists and does not parse.
+ */
+export const withSupportedIssues = (
+  stateFile: string,
+  verdicts: readonly ClaimVerdict[],
+  recorded: readonly RefutedClaim[],
+  notes: ReadonlyMap<string, IssueNote>,
+): Map<string, IssueNote> => {
+  const state = readIssueState(stateFile);
+  const all = new Map(notes);
+  for (const verdict of verdicts) {
+    if (verdict.verdict !== 'supported' || all.has(verdict.claim)) continue;
+    const entry = state[verdict.claim];
+    const issue =
+      entry !== undefined && 'issue' in entry
+        ? entry.issue
+        : (recorded.find((r) => r.claim === verdict.claim && r.issue !== null)?.issue ?? null);
+    if (issue !== null) all.set(verdict.claim, { issue });
+  }
+  return all;
+};
+
+/**
  * Builds this plan's checklist entry from its verdicts and issue notes.
  *
  * A plan with any refuted claim lists as `refuted`, carrying the first
@@ -883,21 +918,23 @@ export const record = async (ctx: Context, args: Args, write: Printer, warn: Pri
     const backend = await ctx.host.backend();
     const tracker = ctx.issueTracker(declared.ok ? declared.value.trim() : '', backend.ok ? backend.value : '');
     const openedIds: string[] = [];
-    const notes = await openRefutedIssues(
+    const recordedClaims = refutedClaims(present.value);
+    const refutedNotes = await openRefutedIssues(
       tracker,
       issueStatePath(ctx.repoRoot, args.slug),
       args.slug,
       facts.judged,
       verdicts,
-      refutedClaims(present.value),
+      recordedClaims,
       ctx.issueWrites,
       (id) => openedIds.push(id),
     );
-    for (const [claim, note] of notes) {
+    for (const [claim, note] of refutedNotes) {
       if ('noIssue' in note && note.noIssue.startsWith(ISSUE_MAY_EXIST)) {
         warn(`plot-verify: no issue opened for "${claim}": ${note.noIssue}\n  Once checked, write {"issue": "<id>"} as its entry in ${issueStatePath(ctx.repoRoot, args.slug)}, or remove the entry where no issue exists.\n`);
       }
     }
+    const notes = withSupportedIssues(issueStatePath(ctx.repoRoot, args.slug), verdicts, recordedClaims, refutedNotes);
 
     const value = verifiedValue(
       {

@@ -166,4 +166,72 @@ describe('record opens one issue across a rejected push', () => {
     expect(written[1]).toMatch(/- \*\*Verified:\*\* /);
     expect(written[1]).toContain('- Claim-1 refuted — one — a refuted — #1\n');
   });
+
+  describe('a supported claim that was refuted with an issue', () => {
+    /** A context whose default branch holds `onMain` and whose juror supports claim 1. */
+    const supportedRun = (onMain: string) => {
+      const repo = repository();
+      writeFileSync(path.join(repo, jurorPath('p', 'a', 'verify-')), 'Claim-1: supported\n');
+      const tmpwt = path.join(deskRoot({ configured: '', repoRoot: repo }), `.plot-verify-p.${process.pid}`);
+      const opened: IssueOpen[] = [];
+      const written: string[] = [];
+      const ctx: Context = {
+        repoRoot: repo,
+        scriptDir: repo,
+        scriptsRel: '',
+        run: verifyRunFixture(),
+        refs: refsFixture({ branches: ['main'], files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
+        host: hostFixture({ backend: 'github' }),
+        planStore: {
+          listDir: async () => answered([]),
+          readPlan: async () => answered({ type: 'feature', phase: 'delivered' }),
+          readText: async (file: string) => answered(file.endsWith(PLAN) ? onMain : null),
+          writeText: async (file: string, content: string) => {
+            if (file.endsWith(PLAN)) written.push(content);
+            return answered(undefined);
+          },
+        } as unknown as PlanStore,
+        scripts: {
+          config: async (key: string, fallback: string) => answered(key === 'Tracker' ? 'jira' : fallback),
+          host: async () => answered(''),
+          awaited: async () => ({ stdout: '', stderr: '', code: 0 }),
+        } as unknown as Scripts,
+        trees: treesFixture({ staged: [tmpwt] }),
+        issueTracker: () => trackerFixture({ scheme: 'jira', opened }),
+        retryWait: async () => undefined,
+        lock: freeLock,
+      };
+      return { repo, ctx, opened, written };
+    };
+    const args = { command: 'record' as const, slug: 'p', at: '', sha: '' };
+    const quiet = () => undefined;
+
+    it('keeps the issue its refuted line on the default branch names', async () => {
+      const onMain = `${ON_MAIN}\n## Verification\n\n- Claim-1 refuted — one — a refuted — #12\n`;
+      const { ctx, opened, written } = supportedRun(onMain);
+
+      expect(await record(ctx, args, quiet, quiet)).toBe(0);
+
+      expect(opened).toHaveLength(0);
+      expect(written.at(-1)).toContain('- Claim-1 supported — one — 1 of 1 (a) — was #12\n');
+    });
+
+    it('keeps the issue its state entry names', async () => {
+      const { repo, ctx, opened, written } = supportedRun(ON_MAIN);
+      writeFileSync(path.join(repo, '.plot', 'state', 'verify', 'p.json'), JSON.stringify({ issues: { one: { issue: '7' } } }));
+
+      expect(await record(ctx, args, quiet, quiet)).toBe(0);
+
+      expect(opened).toHaveLength(0);
+      expect(written.at(-1)).toContain('- Claim-1 supported — one — 1 of 1 (a) — was #7\n');
+    });
+
+    it('renders no tail for a claim that never carried an issue', async () => {
+      const { ctx, written } = supportedRun(ON_MAIN);
+
+      expect(await record(ctx, args, quiet, quiet)).toBe(0);
+
+      expect(written.at(-1)).toContain('- Claim-1 supported — one — 1 of 1 (a)\n');
+    });
+  });
 });
