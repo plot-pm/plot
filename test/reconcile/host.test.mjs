@@ -885,6 +885,33 @@ test('host: pr-merged answers unknown, not not-merged, for empty stderr', () => 
   assert.equal(res.stdout.trim(), 'unknown', 'empty stderr is not a lookup miss');
 });
 
+// SILENCE PRINTS NOTHING (#2862). The else branch echoed `${1:+…}` to stderr,
+// which wrote one empty line where the host had said nothing at all.
+test('host: pr-merged writes nothing to stderr for empty stderr, and answers unknown', () => {
+  const stubs = makeStubs({ ghFail: '' });
+  const res = runAllowFail(['pr-merged', 'feature/nope'], { env: { PLOT_HOST: 'github' }, stubs });
+  assert.equal(res.stdout.trim(), 'unknown');
+  assert.equal(res.stderr, '', 'an empty host message must not become an empty stderr line');
+});
+
+// ONE PHRASE LIST (#2862). `miss_or_unknown` (pr-merged) and `is_lookup_miss`
+// (pr-state) read `PR_MISS_RE`, so a miss one recognises the other recognises,
+// whatever the case and whatever the caller's locale.
+for (const [label, phrase, lang] of [
+  ['the plain miss', 'no pull requests found for branch "feature/nope"', 'C'],
+  ['a case-changed miss', 'No Pull Requests Found for branch "feature/nope"', 'C'],
+  ['a miss in a localised caller', 'Could not find any pull request for branch "feature/größe"', 'de_DE.UTF-8'],
+]) {
+  test(`host: pr-merged and pr-state classify ${label} alike`, () => {
+    const env = { PLOT_HOST: 'github', LANG: lang, LC_ALL: lang };
+    const merged = runAllowFail(['pr-merged', 'feature/nope'], { env, stubs: makeStubs({ ghFail: phrase }) });
+    assert.equal(merged.stdout.trim(), 'not-merged', `pr-merged must read a miss:\n${merged.stderr}`);
+    const state = runAllowFail(['pr-state', 'feature/nope'], { env, stubs: makeStubs({ ghFail: phrase }) });
+    assert.equal(state.code, 0, state.stderr);
+    assert.equal(JSON.parse(state.stdout).state, 'NONE', 'pr-state must read the same miss');
+  });
+}
+
 // `is_lookup_miss`'s bare `not found` alternative matches this message too —
 // it is a repository the token cannot see, not a branch with no PR — and
 // `pr-merged` must not read it as `not-merged`: that answer is what tells a
