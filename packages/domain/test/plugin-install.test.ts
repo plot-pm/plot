@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   applicablePlotInstall,
+  marketplaceRefusal,
   pluginArtifact,
   pluginInstall,
   plotInstallRecords,
+  runningFromMarketplace,
   type FoundArtifact,
+  type PluginInstall,
 } from '../src/rules/plugin-install.js';
 
 const REPO = '/work/repo';
@@ -167,5 +170,39 @@ describe('pluginInstall', () => {
     expect(pluginInstall({ version: 2, plugins: { 'essentials@m': [{ scope: 'user', installPath: USER }] } }, REPO).registry).toBe(
       'no-install',
     );
+  });
+});
+
+describe('runningFromMarketplace', () => {
+  it('is true under <plugins>/marketplaces/<m>/', () => {
+    expect(runningFromMarketplace('/plugins/marketplaces/plot-marketplace/skills/plot/scripts', '/plugins')).toBe(true);
+    expect(runningFromMarketplace('/plugins/marketplaces/m/skills/plot/scripts', '/plugins/')).toBe(true);
+  });
+
+  it('is false under cache/, for a checkout, and for the marketplaces directory itself', () => {
+    expect(runningFromMarketplace('/plugins/cache/plot-marketplace/plot/2.45.0/skills/plot/scripts', '/plugins')).toBe(false);
+    expect(runningFromMarketplace('/work/repo/skills/plot/scripts', '/plugins')).toBe(false);
+    expect(runningFromMarketplace('/plugins/marketplaces', '/plugins')).toBe(false);
+    expect(runningFromMarketplace('/plugins-other/marketplaces/m/skills', '/plugins')).toBe(false);
+    expect(runningFromMarketplace('/plugins/marketplaces/m/skills', '')).toBe(false);
+  });
+});
+
+describe('marketplaceRefusal', () => {
+  const SCRIPT = '/plugins/marketplaces/plot-marketplace/skills/plot/scripts/plot-host.sh';
+  const installed: PluginInstall = { registry: 'installed', scope: 'user', installPath: USER, version: '2.45.0' };
+
+  it('names the installed copy where the registry answers installed', () => {
+    expect(marketplaceRefusal(SCRIPT, '/plugins', installed)).toBe(
+      'plot: running from the marketplace checkout /plugins/marketplaces/plot-marketplace; ' +
+        `run ${USER}/skills/plot/scripts/plot-host.sh (plot@plot-marketplace 2.45.0, user scope)`,
+    );
+  });
+
+  it('refuses nothing for every other registry word, and nothing outside a checkout', () => {
+    for (const registry of ['unread', 'no-install', 'other-install'] as const) {
+      expect(marketplaceRefusal(SCRIPT, '/plugins', { registry, scope: '', installPath: '', version: '' })).toBe('');
+    }
+    expect(marketplaceRefusal(`${USER}/skills/plot/scripts/plot-host.sh`, '/plugins', installed)).toBe('');
   });
 });
