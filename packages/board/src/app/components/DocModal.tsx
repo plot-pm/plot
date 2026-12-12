@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { fetchDoc } from '../lib/bounded-fetch.js';
 import { boardUrl } from '../lib/board-path.js';
+import { answerSourceOf, docFailureText, offlineLine, type AnswerSource } from '../lib/offline-copy.js';
 
 export interface DocModalProps {
   /** The static chrome label — "Plan" or "Story", never the document's title. */
@@ -49,11 +50,14 @@ export function DocModal({
   const embedSrc = `${boardUrl(route)}?embed=1`;
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Whether the document came from the service worker's copy.
+  const [source, setSource] = useState<AnswerSource>({ copy: false });
 
   useEffect(() => {
     let cancelled = false;
     setSrcDoc(null);
     setError(null);
+    setSource({ copy: false });
     // Bounded: the board restarts under `node --watch`, and a request killed
     // mid-response neither resolves nor rejects. Without the bound the `.catch`
     // below is correct code that never runs, and the `Loading…` arm — which
@@ -61,18 +65,19 @@ export function DocModal({
     fetchDoc(embedSrc)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!cancelled) setSource(answerSourceOf(res.headers));
         return res.text();
       })
       .then((html) => {
         if (!cancelled) setSrcDoc(html);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setError(docFailureText(label.toLowerCase(), e));
       });
     return () => {
       cancelled = true;
     };
-  }, [embedSrc]);
+  }, [embedSrc, label]);
 
   // Escape closes the modal.
   useEffect(() => {
@@ -147,22 +152,27 @@ export function DocModal({
             header up by half the growth, and a click on *Open in new tab*
             during that commit pressed on the link and released on the iframe:
             no click event on the link, so no tab (#1686). */}
-        <div className="h-[70vh] shrink-0 bg-white dark:bg-slate-950">
+        <div className="flex h-[70vh] shrink-0 flex-col bg-white dark:bg-slate-950">
           {error ? (
-            <p className="p-6 text-sm text-red-600 dark:text-red-400">
-              Failed to load {label.toLowerCase()}: {error}
-            </p>
+            <p className="p-6 text-sm text-red-600 dark:text-red-400">{error}</p>
           ) : srcDoc === null ? (
             <p className="p-6 text-sm text-slate-500">Loading…</p>
           ) : (
+            <>
+            {source.copy && (
+              <p role="status" data-offline-line className="bg-rose-50 px-4 py-2 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+                {offlineLine(source.storedAt, Date.now(), `this ${label.toLowerCase()}`)}
+              </p>
+            )}
             <iframe
               title={frameTitle}
               srcDoc={srcDoc}
               // Static rendered markdown needs no scripts; sandbox disables them
               // (defense in depth) while keeping same-origin so the page styles.
               sandbox="allow-same-origin allow-popups"
-              className="h-full w-full border-0"
+              className="min-h-0 w-full flex-1 border-0"
             />
+            </>
           )}
         </div>
       </div>

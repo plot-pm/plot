@@ -595,7 +595,9 @@ describe('a browser test that stubs its own state starts no board', () => {
 // with its age, its Open run link and no content past its card. It serves its state through the catalogue and starts no board.
 // 111 → 112 on 2026-12-11: `a-proven-tracer-card-says-so.browser.test.ts`, for the word `proven` and Deliver on a proven tracer card in Design,
 // and the spike badge on a slice that holds an annotated branch under another name. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 112;
+// 112 → 113 on 2026-12-12: `the-board-opens-offline.browser.test.ts`, for a board opened from the service worker's copy while the server
+// does not answer: the offline line with its age, every write control disabled with the reason, and the plan modal. It starts a real board.
+const EXPECTED_FILES = 113;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1026,7 +1028,8 @@ const EXPECTED_FILES = 112;
 // 799 → 801 on 2026-12-11: the two `it(` added to `release-delivery-visual.browser.test.ts`: with the release split over two sprints a plan row shows `<sprint slug> · <Tier>` beside its plan name at 1280 px, and at 375 px no plan row's content passes its right edge, the plan name stays visible and the tier label hides. Added, not moved.
 // 801 → 803 on 2026-12-11: the two `it(` in the new `a-proven-tracer-card-says-so.browser.test.ts` (111 → 112 files): a proven tracer card in Design shows `proven` and offers Deliver, and a slice named Setup that holds a `<!-- spike -->` branch shows the spike badge while its sibling shows none. Added, not moved.
 // 803 → 804 on 2026-12-12: the one `it(` added to `the-board-serves-under-a-path.browser.test.ts`: behind the stripping proxy, the page's manifest link resolves under the path, the manifest, the touch icon and every manifest icon load through it, and `start_url` and `scope` resolve to it. Added, not moved.
-const EXPECTED_TESTS = 804;
+// 804 → 810 on 2026-12-12: the six `it(` in the new `the-board-opens-offline.browser.test.ts` (112 → 113 files): online, no offline line and a write reaches the board; offline, the page opens from the copy with its age and every write control disabled with the reason; offline, a write goes to the network and fails; a plan read online shows from the copy, and a plan never read says offline; the copy opens under a path; and a second board on the same origin replaces the first board's copy. Added, not moved.
+const EXPECTED_TESTS = 810;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
@@ -1088,5 +1091,10 @@ const EXPECTED_TESTS = 804;
  * assembly arm — a plan page under a path, opened in a popup, and its `plan-back`
  * link — and the write arm, a POST past the same-origin check under the path. It
  * also reads `/api/events` through the proxy, which the mock does not serve.
+ *
+ * 6 → 7 on 2026-12-12: `the-board-opens-offline`, by the write arm — a POST to
+ * `/api/fleet-controls` that the real handler refuses as not an object — and by
+ * the service worker, which the real server serves at `/sw.js` and the mock
+ * does not.
  */
-const EXPECTED_EXCEPTIONS = 6;
+const EXPECTED_EXCEPTIONS = 7;

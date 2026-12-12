@@ -22,7 +22,7 @@ import { StoryModal } from './components/StoryModal.js';
 import { boardLinksOf } from './lib/plan.js';
 import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.js';
 import { AmendReadingsContext, type AmendReadings } from './components/AmendControls.js';
-import { BLOCKED_REASON, UnreachableOverlay } from './components/UnreachableOverlay.js';
+import { UnreachableOverlay } from './components/UnreachableOverlay.js';
 import { MultiSelect } from './components/ui/MultiSelect.js';
 import { listenForEvents, pollWhileShown } from './lib/event-listener.js';
 import { synthesizedSprintMembers } from './lib/sprint.js';
@@ -48,6 +48,7 @@ import {
   writeList,
 } from './lib/filters.js';
 import { boardUrl } from './lib/board-path.js';
+import { answerSourceOf, LIVE, offlineCopyOf, offlineLine, writeBlockOf, type AnswerSource } from './lib/offline-copy.js';
 
 // Artifacts move in days, agents in minutes — different time axes, and the
 // reason these are two tabs rather than one view. The split is also what lets
@@ -425,6 +426,12 @@ export function App() {
   // `DIM_AFTER_FAILURES` consecutive misses.
   const [boardUnreachable, setBoardUnreachable] = useState(false);
 
+  // Whether the last `/api/board` and `/api/fleet` answers came from the
+  // service worker's copy. A copy is a fetch that succeeded, so the failure
+  // counters above never see it; these carry the stored time instead.
+  const [boardSource, setBoardSource] = useState<AnswerSource>(LIVE);
+  const [fleetSource, setFleetSource] = useState<AnswerSource>(LIVE);
+
   // Whether a `/api/board` request is outstanding, and whether a demand waits
   // for it to end (`requestLoad`, `finishLoad`). A ref rather than state:
   // `load()` reads and writes it synchronously inside its own body, and a
@@ -477,6 +484,7 @@ export function App() {
       const data = (await res.json()) as Board | { error: string };
       if ('error' in data) throw new Error(data.error);
       setBoard(data);
+      setBoardSource(answerSourceOf(res.headers));
       setError(null);
       setBoardFailures(0);
       setBoardUnreachable(false);
@@ -544,6 +552,7 @@ export function App() {
       const data = (await res.json()) as Fleet | { error: string };
       if (!('rows' in data)) throw new Error(data.error);
       setFleet(data);
+      setFleetSource(answerSourceOf(res.headers));
       // Recovery is automatic, and it has to be: with a first-failure threshold
       // a single hiccup would otherwise strand the view in permanent distrust
       // until someone reloaded. The polling never stopped, so the page can
@@ -631,6 +640,25 @@ export function App() {
    */
   const dimmed = failures >= DIM_AFTER_FAILURES && (tab === 'delivery' ? fleet : board) !== null;
 
+  /** The service worker's copy the page shows, or `null` where its answers are live. */
+  const offlineCopy = offlineCopyOf(boardSource, fleetSource, tab === 'delivery');
+
+  /**
+   * Why every write control is disabled, or `null` where none is: a copy
+   * counts as unreachable, with its own reason.
+   */
+  const offline = offlineCopy !== null;
+  const blockedReason = writeBlockOf(offline, dimmed);
+
+  // Ages the offline line from the wall clock while the page shows a copy.
+  const [offlineNow, setOfflineNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!offline) return;
+    setOfflineNow(Date.now());
+    const id = setInterval(() => setOfflineNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, [offline]);
+
   /**
    * What the action controls are told while the page is dimmed.
    *
@@ -650,8 +678,8 @@ export function App() {
    * lost and again when it returns — and a page that rearranges itself while
    * frozen is worse than one that simply admits it is.
    */
-  const dispatchInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const dispatchInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.dispatch;
 
   /**
@@ -685,13 +713,13 @@ export function App() {
    * Dimmed by the same rule as dispatch: a frozen page must not offer to write
    * to the host on data it cannot vouch for.
    */
-  const approveInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const approveInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.approve;
 
   /** Interrogate, dimmed on a frozen page by the same rule; it starts a panel agent. */
-  const interrogateInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const interrogateInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.interrogate;
 
   /**
@@ -705,13 +733,13 @@ export function App() {
    * but a control that is dark while the page cannot vouch for its data says so
    * before the click rather than after it.
    */
-  const continueInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const continueInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.continue;
 
   /** Dimmed by the same rule: Restart spawns a process in a worktree, and a frozen page cannot vouch for the worker's state. */
-  const restartInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const restartInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.restart;
 
   /**
@@ -724,8 +752,8 @@ export function App() {
    * know it has. The route refuses a second plan for one issue anyway, but a
    * dark control says so before the click rather than after it.
    */
-  const ideaInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const ideaInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.idea;
 
   /**
@@ -743,8 +771,8 @@ export function App() {
    * its payload rather than parsing it, so a Zod default does not apply on this
    * side — and `AgentList` supplies the unavailable fallback for exactly that.
    */
-  const storyInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const storyInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.story;
 
   /**
@@ -760,8 +788,8 @@ export function App() {
    * `reslice`. `ResliceButton` reads `reslice.available`, so the coalesce here is
    * what makes a stale payload refuse rather than throw.
    */
-  const resliceInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const resliceInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.reslice ?? { available: false, reason: '' };
 
   /**
@@ -777,8 +805,8 @@ export function App() {
    * `deliver`. `DeliverButton` reads `deliver.available`, so the coalesce here is
    * what makes a stale payload refuse rather than throw.
    */
-  const deliverInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const deliverInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.deliver ?? { available: false, reason: '' };
 
   /**
@@ -794,8 +822,8 @@ export function App() {
    * `implement`. `ImplementButton` reads `implement.available`, so the coalesce
    * here is what makes a stale payload refuse rather than throw.
    */
-  const implementInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const implementInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.implement ?? { available: false, reason: '' };
 
   /**
@@ -811,8 +839,8 @@ export function App() {
    * `drop`. `DropAgentButton` reads `drop.available`, so the coalesce here is
    * what makes a stale payload refuse rather than throw.
    */
-  const dropInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const dropInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.drop ?? { available: false, reason: '' };
 
   /**
@@ -1445,6 +1473,18 @@ export function App() {
       </header>
       {settingsOpen && <SettingsView held={passkey} onRegistration={setPasskey} onClose={() => writeSettings(false)} />}
       <main hidden={settingsOpen}>
+        {/* The status line for a page that shows the service worker's copy.
+            The failure banners stay silent then, because the copy's fetches
+            succeed. */}
+        {offlineCopy !== null && (
+          <p
+            role="status"
+            data-offline-line
+            className="mb-4 rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+          >
+            {offlineLine(offlineCopy.storedAt, offlineNow)}
+          </p>
+        )}
         {tab === 'discovery' ? (
           // Discovery tab — the strategic layer above plans. Shows story cards
           // grouped by status (Draft/Active/Done/Archived), with tag cloud.
