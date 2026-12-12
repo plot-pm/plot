@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { askForBrief, askForBriefLogPath, briefAskPrompt, briefCommand } from './brief-ask.js';
 import { readBriefSpent, removeBriefSpent, writeBriefSpent } from './brief-spent.js';
+import { removeImplementBranchState } from './implement-run.js';
 import { recordActionReceipt } from './action-receipt.js';
 import type { FleetSettings } from './fleet-settings-store.js';
 import { prIndexFile, refsGit, refusedSlicesFile, shellContext } from '@plot-pm/domain/adapters';
@@ -133,25 +134,82 @@ export const briefRefsOf = (home?: BriefHome): readonly string[] => home?.refs ?
  * @returns The subset of candidates whose brief is missing
  */
 export const findMissingBriefs = (repoRoot: string, candidates: string[], home?: BriefHome): Set<string> => {
+  // A failed reading and an absent object both count as missing — the worker
+  // would face the same problem either way.
   const missing = new Set<string>();
-  const refs = refsGit(shellContext(home?.root ?? repoRoot));
-  const onRefs = briefRefsOf(home);
-  for (const branch of candidates) {
-    try {
-      // Presence, asked without reading the content. Synchronous, which is fine:
-      // this is already on the scan's success path and the cost is measured and
-      // bounded. A failed reading and an absent object both count as missing —
-      // the worker would face the same problem either way.
-      const present = onRefs.some((ref) => {
-        const read = refs.fileExistsSync(ref, briefPath(branch));
-        return isAnswered(read) && read.value;
-      });
-      if (!present) missing.add(branch);
-    } catch {
-      missing.add(branch);
-    }
+  for (const [branch, present] of readBriefPresence(repoRoot, candidates, home)) {
+    if (present !== true) missing.add(branch);
   }
   return missing;
+};
+
+/**
+ * Whether each candidate's brief is on a brief ref: `true` where one of
+ * {@link briefRefsOf}'s refs holds it, `false` where every ref answered and
+ * none holds it, `null` where no ref holds it and a read failed.
+ *
+ * Presence is asked without reading the content, synchronously, one
+ * `git cat-file -e` per branch and ref.
+ *
+ * @param repoRoot The repository root where git is run
+ * @param candidates Branches to check
+ * @param home The planning clone whose refs hold the briefs; absent reads `origin/main` of `repoRoot`
+ * @returns One answer per candidate
+ */
+export const readBriefPresence = (
+  repoRoot: string,
+  candidates: readonly string[],
+  home?: BriefHome,
+): Map<string, boolean | null> => {
+  const out = new Map<string, boolean | null>();
+  let refs: ReturnType<typeof refsGit>;
+  try {
+    refs = refsGit(shellContext(home?.root ?? repoRoot));
+  } catch {
+    for (const branch of candidates) out.set(branch, null);
+    return out;
+  }
+  const onRefs = briefRefsOf(home);
+  for (const branch of candidates) {
+    let answer: boolean | null = false;
+    for (const ref of onRefs) {
+      try {
+        const read = refs.fileExistsSync(ref, briefPath(branch));
+        if (!isAnswered(read)) answer = null;
+        else if (read.value) {
+          answer = true;
+          break;
+        }
+      } catch {
+        answer = null;
+      }
+    }
+    out.set(branch, answer);
+  }
+  return out;
+};
+
+/**
+ * The branches of `candidates` read to have no brief on any brief ref. A
+ * branch whose read failed is left out: an unread ref is not an absent brief.
+ *
+ * @param repoRoot The repository root where git is run
+ * @param candidates Branches to check
+ * @param home The planning clone whose refs hold the briefs; absent reads `origin/main` of `repoRoot`
+ * @returns The branches read as absent, and the branches whose read failed
+ */
+export const readAbsentBriefs = (
+  repoRoot: string,
+  candidates: readonly string[],
+  home?: BriefHome,
+): { absent: Set<string>; unread: Set<string> } => {
+  const absent = new Set<string>();
+  const unread = new Set<string>();
+  for (const [branch, present] of readBriefPresence(repoRoot, candidates, home)) {
+    if (present === false) absent.add(branch);
+    else if (present === null) unread.add(branch);
+  }
+  return { absent, unread };
 };
 
 
@@ -473,6 +531,16 @@ export function maybeAutoDispatch(
     ? findMissingBriefs(opts.repoRoot, candidates, briefHome)
     : new Set<string>();
 
+  // A BRIEF ON ORIGIN ENDS ITS BRANCH'S IMPLEMENT RECORD. The state file a
+  // brief run recorded for the branch reads as nothing once the brief exists,
+  // so the pass removes it, beside the spent removal below. A candidate in the
+  // missing set — absent or unread — keeps its file.
+  for (const branch of candidates) {
+    if (missingBriefs.has(branch)) continue;
+    const slug = slugOfBranch(pulse, branch);
+    if (slug !== undefined) removeImplementBranchState(opts.repoRoot, slug, branch);
+  }
+
   // Log which branches auto-dispatch is skipping for missing briefs, once per
   // pulse. Same pattern as the claimed-branch skip above: a refusal nobody sees
   // is the defect this slice removes.
@@ -515,7 +583,7 @@ export function maybeAutoDispatch(
         continue;
       }
       const slug = slugOfBranch(pulse, branch);
-      const log = slug === undefined ? '' : askForBriefLogPath(opts.repoRoot, slug);
+      const log = slug === undefined ? '' : askForBriefLogPath(opts.repoRoot, slug, branch);
       writeBriefSpent(opts.repoRoot, { branch, slug: slug ?? '', ends, log });
       briefSpent.add(branch);
       console.log(
@@ -639,6 +707,7 @@ export function maybeAutoDispatch(
           opts,
           command,
           plan.slug,
+          branch,
           briefAskPrompt(plan.slug, branch, briefHome?.main ?? pulse.main, sha, briefHome),
           // A second wait replaces the first: the map holds one epoch per branch.
           (resetEpoch) => briefWaits.set(branch, resetEpoch),

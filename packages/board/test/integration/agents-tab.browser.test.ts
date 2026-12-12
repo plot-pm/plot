@@ -4365,12 +4365,19 @@ describe('tiny-garden: the Agents tab (real browser renders the shipped artifact
   // indicator; a sibling slice of the same plan, with no writer running for
   // it, stays quiet — the row reads `briefWriter` alone, and one row's
   // reading never widens onto another's.
-  it('shows the working indicator on a not-started row with a running writer, and not on its sibling', async () => {
+  it('shows the working indicator with the ask\'s age on a not-started row with a running writer, and not on its sibling', async () => {
     const payload = fleet({
       rows: [
         ...scenario('ten-rows-one-kind-each').fleet.rows,
         row({
           branch: 'feature/brief-writing-sole', wave: 'writing-slice', plan: 'brief-sole',
+          planFile: '2026-10-05-brief-sole.md', group: 'not-started', state: 'open',
+          phase: 'Design', planState: 'design', ageMinutes: null, waitingOn: 'click', note: ELIGIBLE_NOTE,
+          verdict: 'eligible', brief: 'missing', startability: 'needs-brief',
+          branchUrl: '', waitingDays: 3, briefWriter: 'writing', briefAskedAt: Date.now() - 45_000,
+        }),
+        row({
+          branch: 'feature/brief-writing-plain', wave: 'plain-slice', plan: 'brief-sole',
           planFile: '2026-10-05-brief-sole.md', group: 'not-started', state: 'open',
           phase: 'Design', planState: 'design', ageMinutes: null, waitingOn: 'click', note: ELIGIBLE_NOTE,
           verdict: 'eligible', brief: 'missing', startability: 'needs-brief',
@@ -4394,7 +4401,11 @@ describe('tiny-garden: the Agents tab (real browser renders the shipped artifact
       }, { timeout: 20_000 }).toBe(1);
       const writing = writingRow.locator('[data-brief-writing]');
       await expect.poll(() => writing.count()).toBe(1);
-      expect(await writing.textContent()).toContain('working');
+      expect(await writing.textContent()).toMatch(/has been working for (4[5-9]|5\d)s/);
+
+      const plainRow = page.locator('[data-slice-list="brief-sole"] [data-slice-row="plain-slice"]');
+      await expect.poll(() => plainRow.count()).toBe(1);
+      expect(await plainRow.locator('[data-brief-writing]').textContent()).toContain('the brief writer is working now');
 
       const siblingRow = page.locator('[data-slice-list="brief-sole"] [data-slice-row="sibling-slice"]');
       await expect.poll(() => siblingRow.count()).toBe(1);

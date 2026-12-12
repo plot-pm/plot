@@ -24,7 +24,7 @@ import path from 'node:path';
 import { firstBrieflessBranch } from '@plot-pm/domain';
 import { maybeAutoDispatch } from '@plot-pm/fleet/shared/auto-dispatch';
 import { briefSpentPath, readAllBriefSpent, readBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
-import { releaseImplementLock, takeImplementLock } from '@plot-pm/fleet/shared/implement-run';
+import { implementBranchStatePath, releaseImplementLock, takeImplementLock } from '@plot-pm/fleet/shared/implement-run';
 import { askForBriefLogPath, briefAskPrompt } from '../../src/server/brief-ask.js';
 import { boardRunsSettled, leaveBoardRunsToTheBoard } from '../../src/server/board-run.js';
 import { run as askEntry } from '../../src/server/entry/main.js';
@@ -648,12 +648,12 @@ describe('maybeAutoDispatch — a brief run that ended without a brief', () => {
     log.mockRestore();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(`ended 2 times without a brief for ${BRANCH}`);
-    expect(lines[0]).toContain(askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief'));
+    expect(lines[0]).toContain(askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief', 'feature/needs-a-brief'));
     expect(readBriefSpent(f.opts.repoRoot, BRANCH)).toEqual({
       branch: BRANCH,
       slug: 'needs-a-brief',
       ends: 2,
-      log: askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief'),
+      log: askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief', 'feature/needs-a-brief'),
     });
   });
 
@@ -746,7 +746,7 @@ describe('maybeAutoDispatch — a brief run that ended without a brief', () => {
   it('A START THAT COULD NOT OPEN ITS LOG STAYS MARKED and spends no retry', async () => {
     // A broken start must not start a process per pulse.
     const f = fixture([], { briefCommand: '@ends-briefless' });
-    fs.mkdirSync(askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief'), { recursive: true });
+    fs.mkdirSync(askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief', 'feature/needs-a-brief'), { recursive: true });
     const asked = new Set<string>();
     const ends = new Map<string, number>();
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -871,6 +871,29 @@ describe('maybeAutoDispatch — a brief ask that ended at the usage limit', () =
   });
 });
 
+describe('maybeAutoDispatch — a landed brief ends its implement record', () => {
+  it('removes the state file of a branch whose brief is on origin and keeps the one of a branch without', async () => {
+    const f = fixture([], { briefCommand: '@writer' });
+    const p = pulse([
+      ['2026-10-02-plan-a.md', 'approved', [slice('W', 'eligible', [['feature/plan-a', 'open']])]],
+      ['2026-10-02-plan-b.md', 'approved', [slice('W', 'eligible', [['feature/plan-b', 'open']])]],
+    ]);
+    const landed = implementBranchStatePath(f.opts.repoRoot, 'plan-a', 'feature/plan-a');
+    const missing = implementBranchStatePath(f.opts.repoRoot, 'plan-b', 'feature/plan-b');
+    for (const file of [landed, missing]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '1');
+    }
+    f.land('feature/plan-a');
+
+    maybeAutoDispatch(f.opts, p, on(1), [], new Set(), undefined, new Set());
+
+    expect(fs.existsSync(landed)).toBe(false);
+    expect(fs.existsSync(missing)).toBe(true);
+    await settle(() => f.askArgv().length + f.runs().length, 1);
+  });
+});
+
 describe('firstBrieflessBranch', () => {
   it('names the first briefless branch in the pulse order', () => {
     const p = pulse([['2026-09-12-two.md', 'approved', [
@@ -920,7 +943,7 @@ describe('the one-shot entry leaves the brief to the running board', () => {
       expect(Date.now() - started).toBeLessThan(1000);
       await new Promise((r) => setTimeout(r, 300));
       expect(f.askArgv()).toEqual([]);
-      expect(fs.readFileSync(askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief'), 'utf8')).toContain(
+      expect(fs.readFileSync(askForBriefLogPath(f.opts.repoRoot, 'needs-a-brief', 'feature/needs-a-brief'), 'utf8')).toContain(
         'the brief run was left to the running board',
       );
     } finally {

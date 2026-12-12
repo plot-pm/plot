@@ -624,6 +624,7 @@ export type DispatchReading =
   | { kind: 'no-reading' }
   | { kind: 'branch'; branch: string }
   | { kind: 'held'; held: HeldBranch[] }
+  | { kind: 'briefed'; branches: string[] }
   | { kind: 'no-branch' };
 
 /**
@@ -636,15 +637,31 @@ export type DispatchReading =
  * `no-branch`. Only `held` is positive evidence that a start cannot succeed.
  * A branch's `held` flag (a local worktree lock) is not read.
  *
+ * Where the caller passes `missingBriefs`, `branch` carries the first
+ * startable branch in that set, as {@link firstBrieflessBranch} orders it, and
+ * a plan whose startable branches are all outside the set answers `briefed`
+ * with those branches. Without the set, `branch` carries the first startable
+ * branch.
+ *
  * @param pulse - a fleet reading, or `null` where there is none.
  * @param slug - the plan slug.
+ * @param missingBriefs - the branches read to have no brief; absent reads no brief.
  * @returns the reading.
  */
-export const dispatchReading = (pulse: FleetReading | null, slug: string): DispatchReading => {
+export const dispatchReading = (
+  pulse: FleetReading | null,
+  slug: string,
+  missingBriefs?: ReadonlySet<string>,
+): DispatchReading => {
   if (pulse === null) return { kind: 'no-reading' };
   const plan = pulse.plans.find((p) => dispatchPhase(p.phase) && planSlug(p.file) === slug);
   if (plan === undefined) return { kind: 'no-reading' };
-  const first = startableBranches(pulse, slug, new Set())[0];
+  const startable = startableBranches(pulse, slug, new Set());
+  if (missingBriefs !== undefined && startable.length > 0) {
+    const briefless = firstBrieflessBranch(pulse, slug, new Set(startable.filter((b) => missingBriefs.has(b))));
+    return briefless === undefined ? { kind: 'briefed', branches: startable } : { kind: 'branch', branch: briefless };
+  }
+  const first = startable[0];
   if (first !== undefined) return { kind: 'branch', branch: first };
   const held: HeldBranch[] = [];
   let eligible = 0;
@@ -735,14 +752,16 @@ const branchHold = (b: Branch): string | null => {
  * @param pulse - a fleet reading, or `null` where there is none.
  * @param slug - the plan slug.
  * @param branch - the branch the caller names, or `undefined`.
+ * @param missingBriefs - the branches read to have no brief, passed to {@link dispatchReading} where no branch is named.
  * @returns the reading.
  */
 export const dispatchReadingFor = (
   pulse: FleetReading | null,
   slug: string,
   branch?: string,
+  missingBriefs?: ReadonlySet<string>,
 ): DispatchReadingFor => {
-  if (branch === undefined) return dispatchReading(pulse, slug);
+  if (branch === undefined) return dispatchReading(pulse, slug, missingBriefs);
   const refuse = (reason: NamedBranchRefusal, detail: string): DispatchReadingFor => ({ kind: 'branch-refused', reason, branch, detail });
   const plan = pulse?.plans.find((p) => dispatchPhase(p.phase) && planSlug(p.file) === slug);
   if (pulse === null || plan === undefined) return refuse('no-pulse-reading', `the pulse holds no dispatchable reading of plan ${slug}`);

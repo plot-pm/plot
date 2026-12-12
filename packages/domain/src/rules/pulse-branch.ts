@@ -95,6 +95,7 @@ export const pulsePlanReading = (
  * @param lastComplete - the pulse of the last scan that finished, or `null`.
  * @param slug - the plan slug.
  * @param branch - the branch the caller names, or `undefined`.
+ * @param missingBriefs - the branches read to have no brief; see {@link dispatchReadingFor}.
  * @returns the reading.
  */
 export const dispatchReadingForPulses = (
@@ -103,10 +104,11 @@ export const dispatchReadingForPulses = (
   lastComplete: FleetReading | null,
   slug: string,
   branch?: string,
+  missingBriefs?: ReadonlySet<string>,
 ): DispatchReadingFor => {
   const reading = pulsePlanReading(live, liveComplete, lastComplete, slug);
-  if (reading.kind === 'listed') return dispatchReadingFor(reading.pulse, slug, branch);
-  if (reading.kind !== 'pulse-partial') return dispatchReadingFor(live, slug, branch);
+  if (reading.kind === 'listed') return dispatchReadingFor(reading.pulse, slug, branch, missingBriefs);
+  if (reading.kind !== 'pulse-partial') return dispatchReadingFor(live, slug, branch, missingBriefs);
   const detail = `the fleet scan has not reached plan ${slug} yet; ask again after the scan finishes`;
   return branch === undefined ? { kind: 'pulse-partial', detail } : { kind: 'branch-refused', reason: 'pulse-partial', branch, detail };
 };
