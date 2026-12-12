@@ -1,10 +1,12 @@
 // THROUGH THE NARROW PATH, not the package root, for the reason
 // `agent-settings.ts` gives: the root import bundles every entity and rule.
 import { pluginArtifact, type FoundArtifact, type PluginArtifact } from '@plot-pm/domain/rules/plugin-install';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plugin-registry-file';
+import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
 
 /**
  * The `node` entry point `plot-board-probe.sh` runs for the plugin route, once
@@ -12,12 +14,13 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  *
  * ```
  * node plot-plugin-artifact.mjs <main checkout root> <plugin root>
- * installed\t<plugin root>/cache/plot-marketplace/plot/2.45.0/skills/plot/scripts/board/board-server.mjs\t<installPath>
+ * installed\t<plugin root>/cache/plot-marketplace/plot/2.45.0/skills/plot/scripts/board/board-server.mjs\t<installPath>\t2.45.0
  * ```
  *
- * One line, three tab-separated fields: what the registry said, the artifact
- * (`-` where the plugin route has none) and the applicable install's
- * `installPath` (`-` where none applies). `-` rather than an empty field,
+ * One line, four tab-separated fields: what the registry said, the artifact
+ * (`-` where the plugin route has none), the applicable install's
+ * `installPath` and its `version` (each `-` where none applies). The registry
+ * is read through the `PluginRegistry` port. `-` rather than an empty field,
  * because a tab is IFS whitespace in bash's `read`: two in a row collapse into
  * one separator and the next field moves left. The choice is `pluginArtifact`'s,
  * in `packages/domain/src/rules/plugin-install.ts`; this reads the disk for it.
@@ -32,15 +35,6 @@ export const EXIT = {
   /** The caller named no repository root or no plugin root. */
   usage: 2,
 } as const;
-
-/** The registry, parsed, or `null` where it is absent or does not parse. */
-const readRegistry = (pluginRoot: string): unknown => {
-  try {
-    return JSON.parse(readFileSync(join(pluginRoot, 'installed_plugins.json'), 'utf8')) as unknown;
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Every regular `board-server.mjs` under the plugin root inside a `board/`
@@ -78,29 +72,38 @@ const search = (pluginRoot: string): FoundArtifact[] => {
  *
  * @param repoRoot - the repository's main checkout root.
  * @param pluginRoot - the plugin root, `PLOT_PLUGIN_ROOT` or `~/.claude/plugins`.
+ * @param registry - the registry reader; `installed_plugins.json` under `pluginRoot` by default.
  * @returns the rule's answer.
  */
-export const answer = (repoRoot: string, pluginRoot: string): PluginArtifact =>
-  pluginArtifact({
-    registry: readRegistry(pluginRoot),
+export const answer = (
+  repoRoot: string,
+  pluginRoot: string,
+  registry: PluginRegistry = pluginRegistryFile({ pluginRoot }),
+): PluginArtifact => {
+  const reading = registry.read();
+  return pluginArtifact({
+    registry: reading.ok ? reading.value : null,
     repoRoot,
     exists: (path) => existsSync(path),
     found: search(pluginRoot),
   });
+};
 
 /**
  * @param args - `<main checkout root> <plugin root>`.
  * @param write - where the answer goes.
+ * @param registry - the registry reader; `installed_plugins.json` under the plugin root by default.
  * @returns the process exit code.
  */
 export const run = (
   args: readonly string[],
   write: (s: string) => void = (s) => process.stdout.write(s),
+  registry?: PluginRegistry,
 ): number => {
   const [repoRoot = '', pluginRoot = ''] = args;
   if (repoRoot.trim() === '' || pluginRoot.trim() === '') return EXIT.usage;
-  const a = answer(repoRoot, pluginRoot);
-  write(`${a.registry}\t${a.artifact || '-'}\t${a.installPath || '-'}\n`);
+  const a = answer(repoRoot, pluginRoot, registry);
+  write(`${a.registry}\t${a.artifact || '-'}\t${a.installPath || '-'}\t${a.version || '-'}\n`);
   return EXIT.ok;
 };
 

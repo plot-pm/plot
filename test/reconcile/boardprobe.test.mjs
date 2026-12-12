@@ -74,7 +74,7 @@ test('probe: emits the documented top-level fields', () => {
   const p = probe(r);
   for (const key of [
     'node', 'node_floor', 'git', 'bash', 'git_root', 'cwd_is_root',
-    'artifact', 'artifact_source', 'artifact_registry', 'artifact_install',
+    'artifact', 'artifact_source', 'artifact_registry', 'artifact_install', 'artifact_version',
     'has_plot_config', 'plan_dir',
     'plan_files', 'git_host', 'gh', 'bb', 'jen', 'ci_signals',
   ]) {
@@ -310,19 +310,20 @@ test('probe: a dispatch desk resolves the MAIN checkout artifact, not its own', 
   git(main, 'worktree', 'remove', '--force', desk);
 });
 
-test('probe: picks the live marketplaces copy over stale cached versions', () => {
-  // The regression this test exists for. MEASURED 2026-08-18: a normal machine
-  // carried three artifacts — the live marketplaces copy plus 2.0.0 and 2.5.0
-  // cache copies. The first implementation used `sort | tail -1`, which picks
-  // the lexically-last PATH; it returned the right file only because
-  // "marketplaces" sorts after "cache", and would have returned a stale build
-  // under any layout where it did not.
+test('probe: picks the newest cache copy over the marketplaces checkout', () => {
+  // `marketplaces/<marketplace>/` is the git checkout of the MARKETPLACE and
+  // tracks unreleased commits; a cache copy is a released install. With no
+  // registry the search takes the newest cache copy, by mtime, never by a
+  // lexical sort of the path.
   const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
   const plugins = fakePlugin({ cacheVersions: ['2.0.0', '2.5.0'] });
+  const cached = (v) => path.join(plugins, 'cache', 'plot-marketplace', 'plot', v,
+    'skills', 'plot', 'scripts', 'board', 'board-server.mjs');
+  fs.utimesSync(cached('2.5.0'), new Date('2026-08-01'), new Date('2026-08-01'));
+  fs.utimesSync(cached('2.0.0'), new Date('2026-08-18'), new Date('2026-08-18'));
   const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
   assert.equal(p.artifact_source, 'plugin');
-  assert.match(p.artifact, /marketplaces/);
-  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// cached 2.0.0');
 });
 
 test('probe: version directories are not compared lexically', () => {
@@ -393,6 +394,7 @@ test('probe: the user install the registry names wins over the marketplace check
   assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// installed 2.45.0');
   assert.equal(p.artifact_registry, 'installed');
   assert.equal(p.artifact_install, installPath);
+  assert.equal(p.artifact_version, '2.45.0');
 });
 
 test('probe: a project install for this repository wins over the user install', () => {
@@ -411,18 +413,28 @@ test('probe: a project install for this repository wins over the user install', 
   assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// installed 2.38.0');
   assert.equal(p.artifact_registry, 'installed');
   assert.equal(p.artifact_install, project);
+  assert.equal(p.artifact_version, '2.38.0');
 });
 
-test('probe: with no registry the marketplace checkout is still searched first', () => {
-  // Cursor, an npm install, a copied plugin: no `installed_plugins.json`, and
-  // the search answers exactly as it did before the registry was read.
+test('probe: with no registry the search takes a cache copy before the marketplace checkout', () => {
+  // Cursor, an npm install, a copied plugin: no `installed_plugins.json`. The
+  // marketplace checkout stays the last resort.
   const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
   const plugins = fakePlugin({ cacheVersions: ['2.45.0'] });
   const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
   assert.equal(p.artifact_source, 'plugin');
-  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// cached 2.45.0');
   assert.equal(p.artifact_registry, 'unread');
   assert.equal(p.artifact_install, '');
+  assert.equal(p.artifact_version, '');
+});
+
+test('probe: with no registry and no cache copy the marketplace checkout answers', () => {
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  assert.equal(p.artifact_registry, 'unread');
 });
 
 test('probe: an install lacking the artifact falls back and says so', () => {
@@ -447,7 +459,8 @@ test('probe: a registry naming no install for this repository falls back and say
     { scope: 'project', installPath: elsewhere, version: '2.30.0', projectPath: path.join(tmp, 'another-repo') },
   ]);
   const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
-  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  // The search answers, and another repository's cache copy is newer than the checkout.
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// installed 2.30.0');
   assert.equal(p.artifact_registry, 'no-install');
   assert.equal(p.artifact_install, '');
 });

@@ -1,0 +1,76 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { answered, unaskable } from '@plot-pm/domain';
+import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
+import { EXIT, run } from '../../src/server/entry/plugin-install.js';
+
+/**
+ * THE ENTRY IS AN ADAPTER AND THESE TEST THE WIRE: four tab-separated fields,
+ * `-` for an empty one, and the JSON form. Scope precedence is asserted in the
+ * domain, once.
+ */
+
+const REPO = '/work/repo';
+const INSTALL = '/plugins/cache/plot-marketplace/plot/2.45.0';
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+const answerOf = (args: string[], registry?: PluginRegistry): { code: number; out: string } => {
+  let out = '';
+  const code = run(
+    args,
+    (s) => {
+      out += s;
+    },
+    registry,
+  );
+  return { code, out };
+};
+
+const portOf = (entries: unknown[]): PluginRegistry => ({
+  read: () => answered({ version: 2, plugins: { 'plot@plot-marketplace': entries } }),
+});
+
+describe('plot-plugin-install entry', () => {
+  it('answers all four fields for a user-scope install', () => {
+    const port = portOf([{ scope: 'user', installPath: INSTALL, version: '2.45.0' }]);
+    expect(answerOf([REPO], port)).toEqual({ code: EXIT.ok, out: `installed\tuser\t2.45.0\t${INSTALL}\n` });
+    expect(JSON.parse(answerOf(['--json', REPO], port).out)).toEqual({
+      registry: 'installed',
+      scope: 'user',
+      version: '2.45.0',
+      installPath: INSTALL,
+    });
+  });
+
+  it('answers no-install for a project entry of another repository', () => {
+    const port = portOf([{ scope: 'project', installPath: INSTALL, version: '2.45.0', projectPath: '/work/other' }]);
+    expect(answerOf([REPO], port).out).toBe('no-install\t-\t-\t-\n');
+  });
+
+  it('answers unread where the registry cannot be read, never no-install', () => {
+    const port: PluginRegistry = { read: () => unaskable('unread') };
+    expect(answerOf([REPO], port).out).toBe('unread\t-\t-\t-\n');
+  });
+
+  it('reads installed_plugins.json under the plugin root it is given', () => {
+    const root = mkdtempSync(join(tmpdir(), 'plot-plugin-install-'));
+    roots.push(root);
+    expect(answerOf([REPO, root]).out).toBe('unread\t-\t-\t-\n');
+    writeFileSync(
+      join(root, 'installed_plugins.json'),
+      JSON.stringify({ plugins: { 'plot@m': [{ scope: 'user', installPath: INSTALL, version: '2.45.0' }] } }),
+    );
+    expect(answerOf([REPO, root]).out).toBe(`installed\tuser\t2.45.0\t${INSTALL}\n`);
+  });
+
+  it('refuses a call naming no repository root', () => {
+    expect(answerOf([]).code).toBe(EXIT.usage);
+    expect(answerOf(['--json']).code).toBe(EXIT.usage);
+  });
+});

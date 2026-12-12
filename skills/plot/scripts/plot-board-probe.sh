@@ -60,6 +60,7 @@
 #                   means the plugin route answered from the search, so a copy
 #                   other than the installed one is never chosen silently.
 #   artifact_install the applicable install's `installPath`, or ""
+#   artifact_version the applicable install's `version` from the registry, or ""
 #   has_plot_config true when a hub doc carries a `## Plot Config`
 #   plan_dir        the configured plan directory (default docs/plans/)
 #   plan_files      count of *.md under plan_dir (0 when it does not exist)
@@ -297,9 +298,9 @@ plugin_root="${PLOT_PLUGIN_ROOT:-$HOME/.claude/plugins}"
 # from the marketplace checkout, and warned that they ran "older code than" it
 # whenever that checkout moved.
 #
-# THE SEARCH IS THE FALLBACK, unchanged: the first copy under `marketplaces/`,
-# else the newest mtime anywhere under the plugin root (never a lexical sort —
-# `2.10.0` < `2.5.0`, measured 2026-08-18). It answers when there is no
+# THE SEARCH IS THE FALLBACK: the newest copy by mtime outside `marketplaces/`
+# (never a lexical sort — `2.10.0` < `2.5.0`, measured 2026-08-18), and the
+# `marketplaces/` checkout only where no other copy exists. It answers when there is no
 # registry (Cursor, an npm install, a copied plugin), when the registry names no
 # install for this repository, and when the named install lacks the artifact.
 # `artifact_registry` says which, so a fallback to another version is never
@@ -316,8 +317,8 @@ if [ -z "$_declared" ]; then
 bundle="$here/board/plot-plugin-artifact.mjs"
 # `-` stands for an empty field: a tab is IFS whitespace, so two in a row would
 # collapse and shift the fields that follow.
-IFS=$'\t' read -r artifact_registry cand artifact_install < <(node "$bundle" "$(plot_repo_root)" "$plugin_root" 2>/dev/null)
-cand="${cand#-}"; artifact_install="${artifact_install#-}"
+IFS=$'\t' read -r artifact_registry cand artifact_install artifact_version < <(node "$bundle" "$(plot_repo_root)" "$plugin_root" 2>/dev/null)
+cand="${cand#-}"; artifact_install="${artifact_install#-}" artifact_version="${artifact_version#-}"
 if [ -n "$cand" ] && [ -f "$cand" ]; then
   artifact="$cand"; artifact_source="plugin"
 fi
@@ -503,7 +504,7 @@ cat <<JSON
   "cwd_is_root": $cwd_is_root,
   "artifact": "$(j "$artifact")",
   "artifact_source": "$artifact_source",
-  "artifact_registry": "${artifact_registry:-unaskable}", "artifact_install": "$(j "${artifact_install:-}")",
+  "artifact_registry": "${artifact_registry:-unaskable}", "artifact_install": "$(j "${artifact_install:-}")", "artifact_version": "$(j "${artifact_version:-}")",
   "has_plot_config": $has_config,
   "plan_dir": "$(j "$plan_dir")",
   "plan_files": $plan_files,

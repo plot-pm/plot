@@ -20,7 +20,8 @@
  *
  * **THE SEARCH STAYS AS THE FALLBACK**, for a machine with no registry (Cursor,
  * an npm install, a copied plugin) and for an install whose artifact is
- * missing. The reading says which of those happened, so a fallback is never
+ * missing. It takes the newest copy under `cache/` and the `marketplaces/`
+ * checkout only where no other copy exists. The reading says which of those happened, so a fallback is never
  * silent: `artifact_registry` in `plot-board-probe.sh`'s report.
  */
 
@@ -36,6 +37,8 @@ export interface PluginInstallRecord {
 export interface ApplicableInstall {
   readonly scope: 'local' | 'project' | 'user';
   readonly installPath: string;
+  /** The record's `version`, or `''` where the record holds no string version. */
+  readonly version: string;
 }
 
 /** The scopes Claude Code resolves, most specific first. */
@@ -67,7 +70,8 @@ export const plotInstallRecords = (registry: unknown): PluginInstallRecord[] => 
  *
  * @param records - from {@link plotInstallRecords}.
  * @param repoRoot - the repository's MAIN checkout root, as a dispatch desk resolves it too.
- * @returns the install, or `null` where no record applies.
+ * @returns the install with its scope, `installPath` and `version`, or `null`
+ *   where no record applies.
  */
 export const applicablePlotInstall = (
   records: readonly PluginInstallRecord[],
@@ -81,7 +85,13 @@ export const applicablePlotInstall = (
         record.installPath !== '' &&
         (scope === 'user' || record.projectPath === repoRoot),
     );
-    if (found !== undefined) return { scope, installPath: found.installPath as string };
+    if (found !== undefined) {
+      return {
+        scope,
+        installPath: found.installPath as string,
+        version: typeof found.version === 'string' ? found.version : '',
+      };
+    }
   }
   return null;
 };
@@ -123,23 +133,27 @@ export interface PluginArtifact {
   readonly registry: RegistryReading;
   /** The applicable install's `installPath`, or `''` where none applies. */
   readonly installPath: string;
+  /** The applicable install's `version`, or `''` where none applies or its record holds none. */
+  readonly version: string;
 }
 
 /** Where an install carries the board artifact, under its `installPath`. */
 export const ARTIFACT_RELATIVE_PATH = 'skills/plot/scripts/board/board-server.mjs';
 
 /**
- * The search, kept as it was before the registry was read: the first copy
- * under `marketplaces/`, else the newest by mtime anywhere under the plugin
- * root. Newest mtime, never a lexical sort: `2.10.0` < `2.5.0` as strings
- * (measured 2026-08-18).
+ * The search: the newest copy by mtime outside `marketplaces/`, else the
+ * newest copy under `marketplaces/`. Newest mtime, never a lexical sort:
+ * `2.10.0` < `2.5.0` as strings (measured 2026-08-18).
+ *
+ * @returns the path, or `''` where the search found nothing.
  */
 const searched = (found: readonly FoundArtifact[]): string => {
-  const marketplace = found.find((f) => f.underMarketplaces);
-  if (marketplace !== undefined) return marketplace.path;
-  let best: FoundArtifact | undefined;
-  for (const f of found) if (best === undefined || f.mtimeMs > best.mtimeMs) best = f;
-  return best?.path ?? '';
+  const newest = (copies: readonly FoundArtifact[]): FoundArtifact | undefined => {
+    let best: FoundArtifact | undefined;
+    for (const f of copies) if (best === undefined || f.mtimeMs > best.mtimeMs) best = f;
+    return best;
+  };
+  return (newest(found.filter((f) => !f.underMarketplaces)) ?? newest(found.filter((f) => f.underMarketplaces)))?.path ?? '';
 };
 
 /**
@@ -150,19 +164,48 @@ const searched = (found: readonly FoundArtifact[]): string => {
  */
 export const pluginArtifact = (readings: PluginArtifactReadings): PluginArtifact => {
   if (readings.registry === null) {
-    return { artifact: searched(readings.found), registry: 'unread', installPath: '' };
+    return { artifact: searched(readings.found), registry: 'unread', installPath: '', version: '' };
   }
   const install = applicablePlotInstall(plotInstallRecords(readings.registry), readings.repoRoot);
   if (install === null) {
-    return { artifact: searched(readings.found), registry: 'no-install', installPath: '' };
+    return { artifact: searched(readings.found), registry: 'no-install', installPath: '', version: '' };
   }
   const own = `${install.installPath.replace(/\/+$/, '')}/${ARTIFACT_RELATIVE_PATH}`;
   if (readings.exists(own)) {
-    return { artifact: own, registry: 'installed', installPath: install.installPath };
+    return { artifact: own, registry: 'installed', installPath: install.installPath, version: install.version };
   }
   return {
     artifact: searched(readings.found),
     registry: 'install-missing-artifact',
     installPath: install.installPath,
+    version: install.version,
   };
+};
+
+/** The install that applies to a repository, as the plugin-install bundle reports it. */
+export interface PluginInstall {
+  /** `installed` where an install applies; `unread` and `no-install` as {@link RegistryReading} defines them. */
+  readonly registry: Extract<RegistryReading, 'installed' | 'unread' | 'no-install'>;
+  /** The install's scope, or `''` where none applies. */
+  readonly scope: ApplicableInstall['scope'] | '';
+  /** The install's `installPath`, or `''` where none applies. */
+  readonly installPath: string;
+  /** The install's `version`, or `''` where none applies or its record holds none. */
+  readonly version: string;
+}
+
+/**
+ * The Plot install that applies to a repository, with what the registry said.
+ *
+ * @param registry - the parsed registry, or `null` where it is absent or does not parse.
+ * @param repoRoot - the repository's MAIN checkout root.
+ * @returns `installed` with the install's fields; `unread` for a `null`
+ *   registry and `no-install` where no record applies, both with empty fields.
+ *   An unread registry never answers `no-install`.
+ */
+export const pluginInstall = (registry: unknown, repoRoot: string): PluginInstall => {
+  if (registry === null) return { registry: 'unread', scope: '', installPath: '', version: '' };
+  const install = applicablePlotInstall(plotInstallRecords(registry), repoRoot);
+  if (install === null) return { registry: 'no-install', scope: '', installPath: '', version: '' };
+  return { registry: 'installed', ...install };
 };

@@ -1,10 +1,11 @@
-import { readFile, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { answered, unaskable, type PortResult } from '../../port-result.js';
 import type { GateContractReader, ResolvedGate } from '../../ports/gate-contract.js';
+import type { PluginRegistry } from '../../ports/plugin-registry.js';
 import { applicablePlotInstall, plotInstallRecords } from '../../rules/plugin-install.js';
+import { pluginRegistryFile } from '../plugin-registry/plugin-registry-file.js';
 import { runProcess } from '../run-script.js';
 
 /** The relative path a plot plugin install carries its gate at, under its own `installPath`. */
@@ -12,16 +13,15 @@ const GATE_RELATIVE_PATH = 'skills/plot/scripts/board/plot-gate.mjs';
 
 /** The seams a test needs so a suite never reads the operator's own plugin registry. */
 export interface GateContractFileOptions {
-  /** Overrides the plugin registry's directory; `CLAUDE_CONFIG_DIR` or `~/.claude/plugins` otherwise. */
+  /** Overrides the plugin registry's directory; `PLOT_PLUGIN_ROOT`, else `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins`. */
   pluginRoot?: string;
+  /** Overrides the registry reader; {@link pluginRegistryFile} over `pluginRoot` and `env` otherwise. */
+  registry?: PluginRegistry;
   /** Overrides the repository's own fallback gate path, for tests. */
   repoGatePath?: string;
   /** Reads the environment; defaults to `process.env`. */
   env?: Record<string, string | undefined>;
 }
-
-const pluginRootOf = (options: GateContractFileOptions, env: Record<string, string | undefined>): string =>
-  options.pluginRoot ?? join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'plugins');
 
 /**
  * Resolves and reads a repository's gate, three tiers deep: a `scope:
@@ -42,32 +42,20 @@ const pluginRootOf = (options: GateContractFileOptions, env: Record<string, stri
  * @returns a `GateContractReader` backed by the plugin registry and a spawn.
  */
 export const gateContractFile = (options: GateContractFileOptions = {}): GateContractReader => {
-  const env = options.env ?? process.env;
-  const pluginRoot = pluginRootOf(options, env);
-
-  const registryPath = join(pluginRoot, 'installed_plugins.json');
-
-  const readRegistry = async (): Promise<unknown> => {
-    let text: string;
-    try {
-      text = await readFile(registryPath, 'utf8');
-    } catch {
-      return null;
-    }
-    try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      return null;
-    }
-  };
+  const registry =
+    options.registry ??
+    pluginRegistryFile({
+      ...(options.pluginRoot !== undefined ? { pluginRoot: options.pluginRoot } : {}),
+      env: options.env ?? process.env,
+    });
 
   let cache: { size: number; mtimeMs: number; number: number } | null = null;
 
   return {
     resolve: async (repoRoot: string): Promise<PortResult<ResolvedGate>> => {
-      const registry = await readRegistry();
-      if (registry !== null) {
-        const install = applicablePlotInstall(plotInstallRecords(registry), repoRoot);
+      const reading = registry.read();
+      if (reading.ok) {
+        const install = applicablePlotInstall(plotInstallRecords(reading.value), repoRoot);
         if (install !== null) {
           return answered({
             path: join(install.installPath, GATE_RELATIVE_PATH),
