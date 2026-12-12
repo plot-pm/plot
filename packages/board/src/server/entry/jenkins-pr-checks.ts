@@ -7,7 +7,14 @@ import {
   type PrRowHead,
 } from '@plot-pm/domain/rules/jenkins-pr-checks';
 import { bitbucketPrState, bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
-import { bindStatusRows, rowsToRead, type BuildStatus } from '@plot-pm/domain/rules/bitbucket-build-statuses';
+import {
+  bindReviewRows,
+  bindStatusRows,
+  reviewRowsToRead,
+  rowsToRead,
+  type BuildStatus,
+  type CheckedRowHead,
+} from '@plot-pm/domain/adapters/host/bitbucket-build-statuses';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -46,7 +53,21 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * ```
  *
  * `status-bind` answers every OPEN row: a named row with no array line reads
- * `checksLookup: 'broken'`, a row past the cap `checksLookup: 'skipped'`.
+ * `checksLookup: 'broken'`, a row past the cap `checksLookup: 'skipped'`. A
+ * row read in full also carries `ciChecks` and the `plot/review` fields
+ * (`plotReview`, `plotReviewSha`, `plotReviewAt`) from the same statuses.
+ *
+ * Where Jenkins answered, a third argument names the Jenkins-bound checks
+ * (`bind`'s answer, `null` where it gave none), and both verbs read
+ * `plot/review` only: `status-rows` names the rows Jenkins reads green on
+ * their head (`reviewRowsToRead`), and `status-bind` answers those rows'
+ * review fields alone (`bindReviewRows`):
+ *
+ * ```
+ * plot-jenkins-pr-checks.mjs status-rows '<open rows json>' '<bound json|null>' '<jenkins bound json|null>'
+ * printf '<branch>\t<statuses json>\n' | plot-jenkins-pr-checks.mjs status-bind '<open rows json>' '<bound json|null>' '<jenkins bound json|null>'
+ * {"<branch>":{"plotReview":"success","plotReviewSha":"<sha>","plotReviewAt":"<time>"}}
+ * ```
  * `state`'s fourth line is that answer, and its entry for the row's head
  * replaces the row's check fields.
  *
@@ -104,8 +125,16 @@ export const run = (
     const rows = Array.isArray(parsedRows) ? (parsedRows as PrRowHead[]) : [];
     const parsedBound = parseLine(argv[2] ?? '');
     const bound = parsedBound !== null && typeof parsedBound === 'object' ? (parsedBound as Record<string, string>) : {};
+    const reviewOnly = argv.length > 3;
+    const parsedJenkins = parseLine(argv[3] ?? '');
+    const jenkins = parsedJenkins !== null && typeof parsedJenkins === 'object'
+      ? (parsedJenkins as Record<string, Partial<BoundChecks>>)
+      : {};
+    const checked: CheckedRowHead[] = rows.map((row) => ({
+      ...row, checks: jenkins[row.headRefName]?.checks ?? '', checksSha: jenkins[row.headRefName]?.checksSha ?? '',
+    }));
     if (verb === 'status-rows') {
-      for (const r of rowsToRead(rows, bound)) write(`${r.branch}\t${r.sha}\n`);
+      for (const r of reviewOnly ? reviewRowsToRead(checked, bound) : rowsToRead(rows, bound)) write(`${r.branch}\t${r.sha}\n`);
       return EXIT.ok;
     }
     const answers: Record<string, BuildStatus[]> = {};
@@ -114,7 +143,7 @@ export const run = (
       const parsed = parseLine(statuses ?? '');
       if (branch !== undefined && Array.isArray(parsed)) answers[branch] = parsed as BuildStatus[];
     }
-    write(`${JSON.stringify(bindStatusRows(rows, bound, answers))}\n`);
+    write(`${JSON.stringify(reviewOnly ? bindReviewRows(checked, bound, answers) : bindStatusRows(rows, bound, answers))}\n`);
     return EXIT.ok;
   }
   if (verb === 'state') {

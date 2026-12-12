@@ -36,7 +36,7 @@ export interface PrRecord {
   checksLookup?: 'skipped' | 'broken';
   /** The host's merge time; absent on an open PR. */
   mergedAt?: string;
-  /** The `plot/review` status context's state; the GitHub rollup arm only. */
+  /** The `plot/review` status context's state: the GitHub rollup arm, and the head's build statuses on Bitbucket. */
   plotReview?: 'success' | 'failure' | 'pending' | 'error' | 'absent';
   /** The commit the rollup named for `plot/review`; absent where `plotReview` is. */
   plotReviewSha?: string;
@@ -48,7 +48,7 @@ export interface PrRecord {
   plotReviewCheckedSha?: string;
   /** The rollup's `plotReviewAt` when the judgment was made. */
   plotReviewCheckedAt?: string;
-  /** `checks` folded with `plot/review` excluded; the GitHub rollup arm only. */
+  /** `checks` folded with `plot/review` excluded: the GitHub rollup arm, and Bitbucket's rich rows. */
   ciChecks?: 'green' | 'pending' | 'failing' | 'none' | 'unknown';
   /** fleetd's held `human-comment-open` answer; absent where no merge pass asked. */
   personComment?: { head: string; at: string };

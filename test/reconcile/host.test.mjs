@@ -3346,6 +3346,36 @@ const runBbJenkinsPrList = ({ rows, build, instance }) => {
   return { rows: rowsByHead(res.stdout), curls: apiCalls(jen.callsFile).length };
 };
 
+// `plot/review` is not Jenkins', so under Jenkins it costs a status read: only
+// an open row Jenkins reads green on its head is asked. The stub answers a
+// SUCCESSFUL `plot/review` on `bbReviewSha`'s statuses.
+const runBbJenkinsReviewList = (result) => {
+  const env = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
+  delete env.JENKINS_INSTANCE;
+  const rows = [{ id: 5, head: 'feature/red', sha: BB_SHORT }];
+  const hostStubs = makeStubs({ bbJson: bbRowsFor(rows), bbReviewSha: BB_SHORT });
+  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsApiAnswersForBranches(['feature/red'], { body: jenkinsBuildsFor(JENKINS_FULL, result) }) });
+  env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
+  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
+  assert.equal(res.status, 0, res.stderr);
+  return rowsByHead(res.stdout).get('feature/red');
+};
+
+test('host: pr-list bitbucket under jenkins reads plot/review for a row green on its head', () => {
+  const row = runBbJenkinsReviewList('SUCCESS');
+  assert.equal(row.checks, 'green');
+  assert.equal(row.ciChecks, 'green', 'Jenkins\' colour is the CI colour');
+  assert.equal(row.plotReview, 'success');
+  assert.equal(row.plotReviewSha, BB_SHORT, 'the review sits on the head the statuses were read for');
+});
+
+test('host: pr-list bitbucket under jenkins asks no review of a row that is not green', () => {
+  const row = runBbJenkinsReviewList('FAILURE');
+  assert.equal(row.checks, 'failing');
+  assert.equal(row.ciChecks, 'failing');
+  assert.equal(row.plotReview, undefined, 'not asked, so not absent either');
+});
+
 test('host: pr-list bitbucket under jenkins binds a short head hash to the full Jenkins sha it begins', () => {
   // The exact case a naive implementation (reading $jmap directly, as the
   // arm did before this fix) passes without: `feature/red`'s branch colour is

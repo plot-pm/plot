@@ -243,6 +243,69 @@ describe('the build statuses of an open row', () => {
   });
 });
 
+describe('the plot/review of an open row', () => {
+  const status = (key: string, state: string, at: string) => ({ key, state, created_on: at, updated_on: at });
+
+  it('folds plot/review and ciChecks from the same statuses read, with no request of its own', async () => {
+    const { listing, sent } = await serve([
+      page([pr(7)]),
+      page([status('ci/test', 'SUCCESSFUL', '2026-10-01T01:00:00Z'), status('plot/review', 'INPROGRESS', '2026-10-01T02:00:00Z')]),
+    ]);
+    const read = await listing.prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).toMatchObject({
+      checks: 'green', ciChecks: 'green', checksSha: SHA('a'),
+      plotReview: 'pending', plotReviewSha: SHA('a'), plotReviewAt: '2026-10-01T02:00:00Z',
+    });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('reads a head with no plot/review as absent', async () => {
+    const { listing } = await serve([page([pr(7)]), page([status('ci/test', 'SUCCESSFUL', '2026-10-01T01:00:00Z')])]);
+    const read = await listing.prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).toMatchObject({ plotReview: 'absent' });
+    expect(read.rows[0]).not.toHaveProperty('plotReviewSha');
+  });
+
+  it('carries no plotReview on a row whose statuses read failed', async () => {
+    const { listing } = await serve([page([pr(7)]), { status: 500, body: { error: 'boom' } }]);
+    const read = await listing.prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).not.toHaveProperty('plotReview');
+    expect(read.rows[0]).not.toHaveProperty('ciChecks');
+  });
+
+  /** A Jenkins reader whose colour map reads every branch green and whose builds of each head succeeded. */
+  const greenJenkins = (heads: readonly string[]) => ({
+    colours: async () => ({
+      ok: true as const,
+      reading: { status: 'ok' as const, map: Object.fromEntries(heads.map((h) => [h, { color: 'blue', checks: 'green' as const, job: `job/${h}` }])) },
+    }),
+    runs: async () => [{ status: 'completed', conclusion: 'SUCCESS', startedAt: '2026-10-01T00:30:00Z' }],
+  });
+
+  it('under Jenkins, reads plot/review for a row green on its head and sets ciChecks to the Jenkins colour', async () => {
+    const replayed = await serve([page([pr(7)]), page([status('ci/other', 'FAILED', '2026-10-01T01:00:00Z'), status('plot/review', 'SUCCESSFUL', '2026-10-01T02:00:00Z')])]);
+    const { api, cleanup } = bitbucketReplayClient(replay?.base ?? '');
+    cleanups.push(cleanup);
+    const read = await bitbucketPrListing(api, fakeRefs().refs, greenJenkins(['feature/c-7'])).prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).toMatchObject({ checks: 'green', ciChecks: 'green', checksSha: SHA('a'), plotReview: 'success', plotReviewSha: SHA('a') });
+    expect(replayed.sent).toHaveLength(2);
+  });
+
+  it('under Jenkins, reads no statuses for a row that is not green on its head', async () => {
+    const replayed = await serve([page([pr(7)])]);
+    const ci = {
+      colours: async () => ({ ok: true as const, reading: { status: 'ok' as const, map: { 'feature/c-7': { color: 'red', checks: 'failing' as const, job: 'job/c-7' } } } }),
+      runs: async () => [{ status: 'completed', conclusion: 'FAILURE', startedAt: '2026-10-01T00:30:00Z' }],
+    };
+    const { api, cleanup } = bitbucketReplayClient(replay?.base ?? '');
+    cleanups.push(cleanup);
+    const read = await bitbucketPrListing(api, fakeRefs().refs, ci).prListing({ state: 'open', rich: true });
+    expect(read.rows[0]).toMatchObject({ checks: 'failing', ciChecks: 'failing' });
+    expect(read.rows[0]).not.toHaveProperty('plotReview');
+    expect(replayed.sent).toHaveLength(1);
+  });
+});
+
 describe('the index row', () => {
   /** The rich rows one read of `prs` returns, narrowed to the keys the store's row schema names and parsed by it. */
   const rowsOf = async (prs: Record<string, unknown>[], refs = fakeRefs()) => {
