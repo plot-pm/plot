@@ -678,6 +678,7 @@ export type * from './ports/clock.js';
 export type * from './ports/watch.js';
 export type * from './ports/scripts.js';
 export type * from './ports/bounded-run.js';
+export type * from './ports/verify-run.js';
 export type * from './ports/desk.js';
 export type * from './ports/desk-monitors.js';
 export type * from './ports/claim-release.js';

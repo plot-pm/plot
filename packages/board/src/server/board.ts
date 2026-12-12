@@ -125,6 +125,7 @@ import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
 import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
 import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
+import { recordCommitMemo, type RecordCommitMemo } from './record-commit-memo.js';
 import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
 import { releaseHoldViewFor } from './release-hold-view.js';
 import { prHoldsViewFor } from './pr-hold-view.js';
@@ -1152,7 +1153,7 @@ const collectPlanSources = async (
   planDir: string,
   ref: string,
   source?: RecordSource,
-): Promise<{ sources: PlanSource[]; report: PlanSourceReport }> => {
+): Promise<{ sources: PlanSource[]; report: PlanSourceReport; tip: string | null }> => {
   const fromRef = await readPlansFromRef(refs, ref, planDir, source);
   // An empty listing is ambiguous on its own — an unreadable ref and a repo
   // with no plans yet look identical — so the ref is resolved SEPARATELY. Only
@@ -1162,7 +1163,9 @@ const collectPlanSources = async (
   // `^{commit}` is carried into the ref rather than being a separate flag: it
   // is what makes an existing-but-not-a-commit ref answer no, and the port
   // takes any revision git accepts.
-  const resolved = (await refs.resolve(`${ref}^{commit}`)).ok;
+  const read = await refs.resolve(`${ref}^{commit}`);
+  const resolved = read.ok;
+  const tip = read.ok && read.value.trim() !== '' ? read.value.trim() : null;
   const sources: PlanSource[] = [];
   for (const [relPath, content] of fromRef) {
     sources.push({ path: relPath, content, local: false });
@@ -1179,6 +1182,7 @@ const collectPlanSources = async (
   return {
     sources,
     report: { ref, resolved, localOnly, behind: await measureBehind(refs, ref, resolved) },
+    tip,
   };
 };
 
@@ -2566,6 +2570,23 @@ interface EstateConfig {
  * The plan estate as the board reads it for itself: from `origin/<default>`,
  * the working tree, the prefixed branches and one `plot-plan-meta.sh` run.
  */
+/** The record-commit answers each repository's builds share, for the life of the process. */
+const recordCommitMemos = new Map<string, RecordCommitMemo>();
+
+/**
+ * The record-commit memo of one repository, read at this build's `origin/<main>`.
+ *
+ * @param tip - the commit this build already resolved `origin/<main>` to, or
+ *   `null`; read from `refs` where omitted.
+ * @returns the memo, its held answers dropped where `origin/<main>` moved.
+ */
+const recordCommitsAt = async (refs: Refs, repoRoot: string, defaultBranch: string, tip?: string | null): Promise<RecordCommitMemo> => {
+  const memo = recordCommitMemos.get(repoRoot) ?? recordCommitMemo();
+  recordCommitMemos.set(repoRoot, memo);
+  await memo.build(refs, defaultBranch, tip);
+  return memo;
+};
+
 const readOwnEstate = async (
   opts: BuildBoardOptions,
   refs: Refs,
@@ -2576,7 +2597,7 @@ const readOwnEstate = async (
   // it. See `collectPlanSources` for the one-directional rule and why the
   // direction is the whole fix.
   const recordSource: RecordSource | undefined = stateBranch === '' ? undefined : { stateBranch, defaultBranch };
-  const { sources: planSources, report: planSource } = await collectPlanSources(
+  const { sources: planSources, report: planSource, tip: mainTip } = await collectPlanSources(
     refs, repoRoot, planDir, `origin/${defaultBranch}`, recordSource,
   );
   // Which plans the ref did not have — carried by repo-relative path, the one
@@ -2703,6 +2724,7 @@ const readOwnEstate = async (
     // verification record is read from is taken while they exist. A plan whose
     // delivery commit cannot be read gets no verification: an error is not a
     // reading that agrees with the record.
+    let recordCommits: RecordCommitMemo | undefined;
     for (const meta of metas) {
       const superseded = meta.phase.toLowerCase() === 'superseded';
       if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
@@ -2730,7 +2752,8 @@ const readOwnEstate = async (
         continue;
       }
       // The Delivered record sits at the state ref where one holds the records.
-      const found = await refs.recordCommit(rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
+      const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch, mainTip))
+        .recordCommit(refs, rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
       if (!found.ok) continue;
       deliveredReadings.set(rel, { text, deliveryCommit: found.value });
     }
@@ -2998,6 +3021,7 @@ const readServedEstate = async (
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
   const superseded = new Map<string, string>();
+  let recordCommits: RecordCommitMemo | undefined;
   for (const meta of metas) {
     if (meta.phase.toLowerCase() === 'superseded') {
       const planText = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
@@ -3019,7 +3043,8 @@ const readServedEstate = async (
     // A Delivered plan only the working tree holds: its text and record, read as the board's own path reads them.
     const text = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
     if (text === null) continue;
-    const found = await refs.recordCommit(meta.file, 'Delivered', recordSource === undefined ? planRef : (await resolveRecordRef(refs, recordSource)).ref);
+    const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch))
+      .recordCommit(refs, meta.file, 'Delivered', recordSource === undefined ? planRef : (await resolveRecordRef(refs, recordSource)).ref);
     if (found.ok) delivered.set(meta.file, { text, deliveryCommit: found.value });
   }
   const storyOf = (record: StoryRecord): RefStory => ({

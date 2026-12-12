@@ -365,6 +365,9 @@ export { writeProbeShell, type WriteProbeShellOptions } from './write-probe/writ
 export { boundedRunProcess } from './bounded-run/bounded-run-process.js';
 export { boundedRunFixture, type BoundedRunFixture } from './bounded-run/bounded-run-fixture.js';
 
+export { verifyRunProcess, type VerifyRunSettings } from './verify-run/verify-run-process.js';
+export { verifyRunFixture, type VerifyRunCall, type VerifyRunFixture } from './verify-run/verify-run-fixture.js';
+
 export { deskFs } from './desk/desk-fs.js';
 export { deskFixture, deskFixtureCalls, type DeskFixture, type DeskFixtureCalls } from './desk/desk-fixture.js';
 

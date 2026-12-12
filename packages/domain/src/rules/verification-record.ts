@@ -6,6 +6,7 @@
 
 import { fencedLines } from './fences.js';
 import { sameCommit } from './same-commit.js';
+import type { RefutedBadgeKind } from '../entities/card-facts.js';
 
 /** What a Delivered plan's verification record answers. */
 export type Verification = 'unverified' | 'supported' | 'refuted' | 'stale';
@@ -141,19 +142,31 @@ export const verificationOf = (
 };
 
 /**
+ * The kind of a Delivered card's refuted badge: `counted` for a `refuted`
+ * state with at least one counted claim, `uncounted` for a `refuted` state
+ * with none, and `none` for `unverified`, `supported` and `stale`.
+ *
+ * @param state - what {@link verificationOf} answered.
+ * @param refuted - how many claims {@link refutedClaims} read.
+ * @returns the badge kind.
+ */
+export const refutedBadgeKind = (state: Verification, refuted: number): RefutedBadgeKind =>
+  state !== 'refuted' ? 'none' : refuted > 0 ? 'counted' : 'uncounted';
+
+/**
  * The text of a Delivered card's refuted badge, or `''` for no badge.
  *
- * Only a `refuted` state with at least one counted claim draws a badge, as
- * `<n> refuted`. `unverified`, `supported` and `stale` draw none, and a
- * `refuted` state whose claim lines could not be counted draws none rather than
- * a guessed number.
+ * A `refuted` state draws `<n> refuted` where at least one claim was counted,
+ * and `refuted` where none was, so a record whose claim lines could not be
+ * counted still shows a badge and no guessed number. `unverified`, `supported`
+ * and `stale` draw none.
  *
  * @param state - what {@link verificationOf} answered.
  * @param refuted - how many claims {@link refutedClaims} read.
  * @returns the badge text, or `''`.
  */
 export const refutedBadge = (state: Verification, refuted: number): string =>
-  state === 'refuted' && refuted > 0 ? `${refuted} refuted` : '';
+  ({ none: '', counted: `${refuted} refuted`, uncounted: 'refuted' })[refutedBadgeKind(state, refuted)];
 
 /**
  * Reads the claim lines of a plan's `## Verification` section: what

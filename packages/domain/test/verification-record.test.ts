@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { refutedBadge, refutedClaims, verificationOf } from '../src/rules/verification-record.js';
+import { refutedBadge, refutedBadgeKind, refutedClaims, verificationOf } from '../src/rules/verification-record.js';
 
 const THIS_PLAN = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -163,13 +163,21 @@ describe('refutedClaims', () => {
   });
 });
 
+describe('refutedBadgeKind', () => {
+  it('answers counted, uncounted and none', () => {
+    expect(refutedBadgeKind('refuted', 2)).toBe('counted');
+    expect(refutedBadgeKind('refuted', 0)).toBe('uncounted');
+    for (const state of ['unverified', 'supported', 'stale'] as const) expect(refutedBadgeKind(state, 1)).toBe('none');
+  });
+});
+
 describe('refutedBadge', () => {
   it('draws the count for a refuted state', () => {
     expect(refutedBadge('refuted', 2)).toBe('2 refuted');
   });
 
-  it('draws nothing for a refuted state with no counted claim', () => {
-    expect(refutedBadge('refuted', 0)).toBe('');
+  it('draws the word alone for a refuted state with no counted claim', () => {
+    expect(refutedBadge('refuted', 0)).toBe('refuted');
   });
 
   it('draws nothing for unverified, supported and stale', () => {

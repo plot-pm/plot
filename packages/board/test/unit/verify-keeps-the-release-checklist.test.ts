@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
+import { verifyRunFixture } from '@plot-pm/domain/adapters/verify-run/verify-run-fixture';
 import { trackerFixture } from '@plot-pm/domain/adapters/tracker/tracker-fixture';
 import { treesFixture } from '@plot-pm/domain/adapters/trees/trees-fixture';
 const answered = <T>(value: T) => ({ ok: true as const, value });
@@ -74,7 +75,8 @@ describe('record keeps the release checklist', () => {
     repoRoot: repo,
     scriptDir: repo,
     scriptsRel: '',
-    refs: refsFixture({ files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
+    run: verifyRunFixture(),
+    refs: refsFixture({ branches: ['main'], files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
     host: hostFixture({ backend: 'github' }),
     planStore: {
       readPlan: async () => answered(meta),
@@ -172,7 +174,8 @@ describe('record keeps the release checklist', () => {
     writeFileSync(juror, 'Claim-1: supported\n');
     const ctx = {
       ...contextOf(repo, checklistRoot, { 'docs/plans/q.md': '# Q\n\n## Status\n\n- **Delivered:** 2026-10-02\n\n## Changelog\n\n- two\n' }),
-      refs: refsFixture({ files: { [`${JUDGED}:docs/plans/q.md`]: '# Q\n\n## Status\n\n- **Delivered:** 2026-10-02\n\n## Changelog\n\n- two\n' } }),
+      run: verifyRunFixture(),
+      refs: refsFixture({ branches: ['main'], files: { [`${JUDGED}:docs/plans/q.md`]: '# Q\n\n## Status\n\n- **Delivered:** 2026-10-02\n\n## Changelog\n\n- two\n' } }),
     };
     const again = { command: 'record' as const, slug: 'q', at: '', sha: '' };
     expect(await record(ctx, again, quiet, quiet)).toBe(0);

@@ -267,6 +267,27 @@ export interface Refs {
   resolve(ref: string): Promise<PortResult<string>>;
 
   /**
+   * The commit a checkout's `HEAD` names.
+   *
+   * @param dir - a directory inside the checkout to read; another tree of the
+   *   repository included.
+   * @returns the full sha; `unaskable` where `dir` lies in no repository;
+   *   `failed` where `HEAD` names no commit.
+   */
+  headOf(dir: string): Promise<PortResult<string>>;
+
+  /**
+   * One git configuration value, as the repository reads it: its own setting,
+   * then the user's and the system's.
+   *
+   * @param key - the configuration key, such as `user.name`.
+   * @returns the value; `null` where no level sets the key; `unaskable` where
+   *   the directory lies in no repository; `failed` where git could not read
+   *   the configuration.
+   */
+  configValue(key: string): Promise<PortResult<string | null>>;
+
+  /**
    * The best common ancestor of two revisions.
    *
    * **NOT {@link Refs.contains} or {@link Refs.isMergedByAncestry}.** Both of

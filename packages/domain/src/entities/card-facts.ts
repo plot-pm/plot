@@ -200,6 +200,18 @@ export const VerificationReadingSchema = z.object({ state: VerificationSchema, r
 export type VerificationReading = z.infer<typeof VerificationReadingSchema>;
 
 /**
+ * A Delivered plan's refuted badge: `counted` draws the number of refuted
+ * claims, `uncounted` draws a badge with no number, and `none` draws no badge.
+ */
+// plot-state: classification — how one card draws its refuted badge, re-derived from the record every build.
+export const RefutedBadgeKindSchema = z.enum(['none', 'counted', 'uncounted']);
+export type RefutedBadgeKind = z.infer<typeof RefutedBadgeKindSchema>;
+
+/** A Delivered plan's verification on its card: the reading and the kind of its refuted badge. */
+export const VerificationFactSchema = VerificationReadingSchema.extend({ badge: RefutedBadgeKindSchema });
+export type VerificationFact = z.infer<typeof VerificationFactSchema>;
+
+/**
  * The plan that replaces a Superseded plan, as its `Superseded:` record names
  * it: `id` is a slug, or `owner/repo:slug` for a plan in another repository,
  * and `unverified` holds where the record says no plan file was read for it.
@@ -296,7 +308,7 @@ export const CardFactsSchema = z.object({
         /** Why the spike record licenses no branch, on `spike-not-approved`; null otherwise, and null never means licensed. */
         spikeUnlicensed: SpikeUnlicensedSchema.nullable(),
       }).nullable(),
-      verification: VerificationReadingSchema.nullable(),
+      verification: VerificationFactSchema.nullable(),
       /** The plan that replaces this one; `null` where no `Superseded:` record names one, and on every other kind. */
       successor: SuccessorFactSchema.nullable(),
       cost: knownSchema(CostReadingSchema),

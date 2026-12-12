@@ -242,7 +242,7 @@ describe('planCardFacts: progress', () => {
   it('carries verification and cost as read', () => {
     const cost = { tokens: null, measured: 0, absent: 3, unreadable: 0, fromRuns: 0, slices: 3 };
     const f = facts({ verification: { state: 'refuted', refuted: 2 }, cost: { value: cost } });
-    expect(f.progress.verification).toEqual({ state: 'refuted', refuted: 2 });
+    expect(f.progress.verification).toEqual({ state: 'refuted', refuted: 2, badge: 'counted' });
     expect(f.progress.cost).toEqual({ value: cost });
   });
 });
