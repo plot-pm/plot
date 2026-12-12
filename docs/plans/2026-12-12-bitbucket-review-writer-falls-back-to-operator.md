@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** feature
 - **Sprint:**
 - **Assignee:** jwloka
 - **Review:** pr
 - **Impl:** own branches
+- **Approved:** 2026-12-12, jwloka, plan-PR #4192 merged
 
 ## Changelog
 
