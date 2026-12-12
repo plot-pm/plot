@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Browser, type BrowserContext, type Page } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { rmTree, startServer } from '../helpers.mjs';
 import { launchBrowser } from '../catalogue/index.js';
 import { OFFLINE_REASON } from '../../src/app/lib/offline-copy.js';
 
@@ -255,7 +255,7 @@ describe('the board offline behind a proxy', () => {
     first?.kill();
     second?.kill();
     await proxy?.close();
-    if (copy) fs.rmSync(copy, { recursive: true, force: true });
+    if (copy) rmTree(copy);
   });
 
   it('opens from the copy under a path', async () => {
