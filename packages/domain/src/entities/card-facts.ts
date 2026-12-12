@@ -203,6 +203,7 @@ export type VerificationReading = z.infer<typeof VerificationReadingSchema>;
  * A Delivered plan's refuted badge: `counted` draws the number of refuted
  * claims, `uncounted` draws a badge with no number, and `none` draws no badge.
  */
+// plot-state: classification — how one card draws its refuted badge, re-derived from the record every build.
 export const RefutedBadgeKindSchema = z.enum(['none', 'counted', 'uncounted']);
 export type RefutedBadgeKind = z.infer<typeof RefutedBadgeKindSchema>;
 
