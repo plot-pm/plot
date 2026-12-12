@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1829
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4169 merged
 - **Started:** 2026-12-11, Jan Wloka, `feature/the-topic-set-is-a-domain-rule`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
