@@ -1,5 +1,5 @@
-import type { FixerAttemptsRecord, FixerFinding, FixerReroute, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.js';
-import type { FixerReading } from './slice-pr-next.js';
+import type { FixerAttemptsRecord, FixerFinding, FixerReroute, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.ts';
+import type { FixerReading } from './slice-pr-next.ts';
 
 /** How many fixer attempts a PR may spend before the HIGH goes to a ticket instead. */
 export const FIXER_ATTEMPTS_BUDGET = 2;

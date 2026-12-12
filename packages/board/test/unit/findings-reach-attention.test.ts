@@ -17,14 +17,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findingItems, readingFor } from '../../src/server/attention.js';
-import { rowsFromPulse } from '../../src/server/fleet.js';
+import { findingItems, readingFor } from '../../src/server/attention.ts';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
 import {
   AttentionItemSchema,
   type AgentRow,
   type Finding,
   type FleetPulse,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 const QUIET = 30;

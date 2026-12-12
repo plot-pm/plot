@@ -3,12 +3,12 @@ import { type Browser, type Page } from 'playwright';
 import {
   openCatalogue, expandAgentFolds, scenario, board, fleet, row, slice, card, column,
   type Catalogue,
-} from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type Fleet } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type Fleet } from '../../src/contract/schema.ts';
 // The threshold under test, IMPORTED rather than restated: a copy here would
 // drift in exactly the way that matters — raise it in App.tsx and a hard-coded
 // 8 would keep passing while asserting nothing about the shipped behaviour.
-import { DIM_AFTER_FAILURES } from '../../src/app/App.js';
+import { DIM_AFTER_FAILURES } from '../../src/app/App.tsx';
 
 /**
  * A frozen board stops INVITING, not merely stops lying.

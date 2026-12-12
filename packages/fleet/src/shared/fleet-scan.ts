@@ -35,11 +35,11 @@ import {
 } from '@plot-pm/domain/rules/scan-listing';
 import { carriedListingOf, scanListingIndexOf, usableScanListing } from '@plot-pm/domain/entities/scan-listing-index';
 import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
-import { PR_FULL_READ_MS } from './pr-refresh.js';
-import type { SpendRate, SpendReader } from './spend-reader.js';
-import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
-import { workerQuestions } from './worker-question.js';
-import { freshDeskHold, holdDeskReads, type DeskHold } from './desk-hold.js';
+import { PR_FULL_READ_MS } from './pr-refresh.ts';
+import type { SpendRate, SpendReader } from './spend-reader.ts';
+import { failedOf, readOf, type RecordReading } from './snapshot-fill.ts';
+import { workerQuestions } from './worker-question.ts';
+import { freshDeskHold, holdDeskReads, type DeskHold } from './desk-hold.ts';
 
 /** The scan Plot ships, streamed one plan at a time. */
 /** The branch-URL prefix for an origin URL, over the hosts Plot drives. */
@@ -387,7 +387,7 @@ export const mergeTerminal = (prior: string, learned: string): string => {
   return [...rows.values()].map((line) => `${line}\n`).join('');
 };
 
-export type { SpendRate, SpendReader } from './spend-reader.js';
+export type { SpendRate, SpendReader } from './spend-reader.ts';
 
 /**
  * Asks `plot-host.sh spend-rate` what this account has spent. A world with no

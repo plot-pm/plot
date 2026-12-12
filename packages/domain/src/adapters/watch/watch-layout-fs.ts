@@ -1,7 +1,7 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { WatchDesk, WatchLayout } from '../../rules/snapshot-change.js';
+import type { WatchDesk, WatchLayout } from '../../rules/snapshot-change.ts';
 
 /** Where the watch set's paths are. */
 export interface WatchLayoutPaths {

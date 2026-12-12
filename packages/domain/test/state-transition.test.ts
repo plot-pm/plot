@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.js';
-import { admissionReason } from '../src/rules/admit-by-cycle.js';
+import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.ts';
+import { admissionReason } from '../src/rules/admit-by-cycle.ts';
 import {
   ADMITTED_BY_CYCLE,
   admissionLinesOf,
@@ -31,7 +31,7 @@ import {
   stateTransitionsOf,
   statusStateOf,
   takesModifiedOf,
-} from '../src/rules/state-transition.js';
+} from '../src/rules/state-transition.ts';
 
 const doc = (state: string): string => `# P\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n`;
 

@@ -1,4 +1,4 @@
-import type { IssueIndexRow } from '../entities/issue-index.js';
+import type { IssueIndexRow } from '../entities/issue-index.ts';
 
 /**
  * Whether a ticket is planned for a release.

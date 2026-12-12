@@ -1,11 +1,11 @@
 import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { AgentDesk, AgentManifest, Agents } from '../../ports/agents.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
-import type { ShellContext } from '../scripts.js';
-import { DEFAULT_AGENT_PROCESS } from '../../rules/pid-current.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { AgentDesk, AgentManifest, Agents } from '../../ports/agents.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
+import type { ShellContext } from '../scripts.ts';
+import { DEFAULT_AGENT_PROCESS } from '../../rules/pid-current.ts';
 
 /**
  * THE ONE PLACE AN AGENT'S PATHS APPEAR.

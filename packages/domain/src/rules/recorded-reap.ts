@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { ReapRecordRow, ReapRecordSnapshot } from '../ports/reap-record.js';
-import { reapProblems, type ReapProblem, type TreeReadings } from './reapable.js';
+import type { PortResult } from '../port-result.ts';
+import type { ReapRecordRow, ReapRecordSnapshot } from '../ports/reap-record.ts';
+import { reapProblems, type ReapProblem, type TreeReadings } from './reapable.ts';
 
 /** Why a whole record is refused before any row is checked. */
 export type RecordRefusal = 'foreign-repo' | 'stale';

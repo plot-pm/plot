@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLate, timeboxLabel, timeboxStanding } from '../src/rules/timebox.js';
+import { daysLate, timeboxLabel, timeboxStanding } from '../src/rules/timebox.ts';
 
 const readings = (start: string, end: string, today: string) => ({ start, end, today });
 

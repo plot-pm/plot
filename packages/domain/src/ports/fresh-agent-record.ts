@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** One fresh session the supervisor started for a spent correction budget. */
 export interface FreshAgentRecord {

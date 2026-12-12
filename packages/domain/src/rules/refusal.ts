@@ -1,6 +1,6 @@
-import { boardSharePerHour } from './cadence.js';
-import type { SpendRate } from './budget-record.js';
-import type { HostRefusal } from '../ports/host.js';
+import { boardSharePerHour } from './cadence.ts';
+import type { SpendRate } from './budget-record.ts';
+import type { HostRefusal } from '../ports/host.ts';
 
 /**
  * Which limit a host refusal hit.

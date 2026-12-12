@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { parsePersonDirectory, type MineMode, type Reader } from '@plot-pm/domain';
-import { deliveryHeaderOf } from '../../src/app/lib/agent-rows/delivery-header.js';
-import { agentsForReader, type PlanOwners } from '../../src/app/lib/agent-rows/mine-filter.js';
-import type { DeliveryMapInput, RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { sectionSummariesOf, summaryCounts, type SectionSummaryReadings } from '../../src/app/lib/agent-rows/section-summary.js';
-import type { AgentRow } from '../../src/contract/schema.js';
+import { deliveryHeaderOf } from '../../src/app/lib/agent-rows/delivery-header.ts';
+import { agentsForReader, type PlanOwners } from '../../src/app/lib/agent-rows/mine-filter.ts';
+import type { DeliveryMapInput, RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { sectionSummariesOf, summaryCounts, type SectionSummaryReadings } from '../../src/app/lib/agent-rows/section-summary.ts';
+import type { AgentRow } from '../../src/contract/schema.ts';
 import type { ScopeTicketGroup, ScopeTicketRow, ScopeTickets } from '@plot-pm/domain/rules/scope-tickets';
 
 const me: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht') };

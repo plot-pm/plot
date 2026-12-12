@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
-import { type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
+import { type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * THE FOUR KINDS OF QUIET, SEEN IN A BROWSER.

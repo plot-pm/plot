@@ -11,21 +11,21 @@ import type { RefusedSliceRecord, SliceRefusal } from '@plot-pm/domain/ports/ref
 import type { RefusedRetryMarks } from '@plot-pm/domain/ports/refused-retries';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { Caller, PortResult } from '@plot-pm/domain';
-import { originPlanHome } from './origin-desk.js';
-import { DISPATCH_SCRIPT, dispatchLogPath, refusalReleaseLine, scriptsOf, type ActOptions } from './action-log.js';
-export { DISPATCH_CALLER_ENV } from './action-log.js';
-import { recordActionReceipt } from './action-receipt.js';
-import { migrateAgentLogs } from './agent-log.js';
-import type { BoardConfigReader } from './board-run.js';
-import { readConfig } from './config-reader.js';
+import { originPlanHome } from './origin-desk.ts';
+import { DISPATCH_SCRIPT, dispatchLogPath, refusalReleaseLine, scriptsOf, type ActOptions } from './action-log.ts';
+export { DISPATCH_CALLER_ENV } from './action-log.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import { migrateAgentLogs } from './agent-log.ts';
+import type { BoardConfigReader } from './board-run.ts';
+import { readConfig } from './config-reader.ts';
 import {
   IMPLEMENT_COMMAND_KEY,
   implementLogPath,
   heldImplementLock,
   implementLockRefusal,
   startImplement,
-} from './implement-run.js';
-import { usableCommand } from './usable-command.js';
+} from './implement-run.ts';
+import { usableCommand } from './usable-command.ts';
 
 /** A branch name a caller may pass: a git ref name with no leading `-`. Rejected rather than sanitized. */
 export const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;

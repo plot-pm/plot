@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PrConversationReading, PrConversationRow } from '../src/ports/host.js';
-import { humanCommentOpen } from '../src/rules/human-comment-open.js';
+import type { PrConversationReading, PrConversationRow } from '../src/ports/host.ts';
+import { humanCommentOpen } from '../src/rules/human-comment-open.ts';
 
 let id = 0;
 const row = (over: Partial<PrConversationRow>): PrConversationRow => ({

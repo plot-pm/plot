@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { StoryStatusSchema } from '../src/entities/story.js';
-import { BOARD_PHASES, PHASE_LEADERSHIP, PHASE_WORKFLOWS } from '../src/entities/workflow.js';
+import { StoryStatusSchema } from '../src/entities/story.ts';
+import { BOARD_PHASES, PHASE_LEADERSHIP, PHASE_WORKFLOWS } from '../src/entities/workflow.ts';
 import {
   DEFAULT_PHASE_MAP,
   parsePhaseMap,
@@ -14,7 +14,7 @@ import {
   phaseWorkflows,
   planPhases,
   type PhaseMap,
-} from '../src/rules/workflow-phases.js';
+} from '../src/rules/workflow-phases.ts';
 
 const parsed = (value: string): PhaseMap => {
   const result = parsePhaseMap(value);

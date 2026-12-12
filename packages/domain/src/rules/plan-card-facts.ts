@@ -1,4 +1,4 @@
-import { PlanStateSchema } from '../entities/card-facts.js';
+import { PlanStateSchema } from '../entities/card-facts.ts';
 import type {
   Action,
   ActionKind,
@@ -10,18 +10,18 @@ import type {
   Ref,
   SuccessorFact,
   VerificationReading,
-} from '../entities/card-facts.js';
-import { resolvePerson, type PersonDirectory } from '../entities/person.js';
-import { declaredPerson } from './plan-owner.js';
-import type { SprintState } from '../entities/sprint.js';
-import type { StoryStatus } from '../entities/story.js';
-import { approvalArm } from './approval-arm.js';
-import type { CardControls } from './card-controls.js';
-import { personCause } from './person-cause.js';
-import { shapeRefusal, type ApproveShape } from './shape-refusal.js';
-import { PlanTypeSchema, type PlanStatus } from './phase.js';
-import { successorName, successorReference } from './supersede-successor.js';
-import type { UnrecordedSlicePr } from './unrecorded-slice-prs.js';
+} from '../entities/card-facts.ts';
+import { resolvePerson, type PersonDirectory } from '../entities/person.ts';
+import { declaredPerson } from './plan-owner.ts';
+import type { SprintState } from '../entities/sprint.ts';
+import type { StoryStatus } from '../entities/story.ts';
+import { approvalArm } from './approval-arm.ts';
+import type { CardControls } from './card-controls.ts';
+import { personCause } from './person-cause.ts';
+import { shapeRefusal, type ApproveShape } from './shape-refusal.ts';
+import { PlanTypeSchema, type PlanStatus } from './phase.ts';
+import { successorName, successorReference } from './supersede-successor.ts';
+import type { UnrecordedSlicePr } from './unrecorded-slice-prs.ts';
 
 /** A branch of the plan, and the pull request the host reports for it. */
 export interface PlanSliceBranch {

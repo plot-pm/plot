@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { DELIVERY_LAYOUT, deliveryScope, placeDelivery, type ItemKind, type ItemPlacement, type YouReason, parsePersonDirectory, planIndexOf } from '@plot-pm/domain';
-import type { AgentRow, DraftPlan, Slice } from '../../src/contract/schema.js';
-import { countedPlanFactsOf, deliveryMapping, sliceItemId, sprintCardViewOf, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
-import { rowFormsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
-import { anchorOwner, FLEET_CONTROLS_ANCHOR, STOPPED_NOTE, itemAnchor, releasePlanAnchor, sectionAnchor, ticketAnchor, UNPLACED_ANCHOR, deleteWords, releaseWords, youRowKindOf, groupAnchor, nestItems, placeMapping, planBlockFold, summarise, type PlacedItemView } from '../../src/app/lib/agent-rows/delivery-view.js';
+import type { AgentRow, DraftPlan, Slice } from '../../src/contract/schema.ts';
+import { countedPlanFactsOf, deliveryMapping, sliceItemId, sprintCardViewOf, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { GLYPH_PATH } from '../../src/app/lib/glyphs.ts';
+import { rowFormsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.ts';
+import { anchorOwner, FLEET_CONTROLS_ANCHOR, STOPPED_NOTE, itemAnchor, releasePlanAnchor, sectionAnchor, ticketAnchor, UNPLACED_ANCHOR, deleteWords, releaseWords, youRowKindOf, groupAnchor, nestItems, placeMapping, planBlockFold, summarise, type PlacedItemView } from '../../src/app/lib/agent-rows/delivery-view.ts';
 
 const row = (over: Record<string, unknown>): AgentRow => ({
   branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'wip',

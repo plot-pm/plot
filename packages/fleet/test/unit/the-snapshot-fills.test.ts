@@ -4,11 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { READING_KEYS, type ReadingKey } from '@plot-pm/domain/entities/snapshot';
 import { clockManual } from '@plot-pm/domain/adapters/clock/clock-system';
 
-import { run } from '../../src/server/entry/registryd-main.js';
-import { fleetDivisors } from '../../src/shared/fleet-clock.js';
-import { createSnapshotHolder, failUnread, readOf, registryEntryOf } from '../../src/shared/snapshot-fill.js';
-import { parseManifest } from '../../src/shared/registry.js';
-import { buildSandbox, type Sandbox } from '../census/sandbox.js';
+import { run } from '../../src/server/entry/registryd-main.ts';
+import { fleetDivisors } from '../../src/shared/fleet-clock.ts';
+import { createSnapshotHolder, failUnread, readOf, registryEntryOf } from '../../src/shared/snapshot-fill.ts';
+import { parseManifest } from '../../src/shared/registry.ts';
+import { buildSandbox, type Sandbox } from '../census/sandbox.ts';
 
 // The census fixture for GitHub: three desks, five open PRs. fleetd runs its
 // own `run` against it, in-process, with the sandbox's environment.

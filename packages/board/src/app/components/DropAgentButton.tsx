@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { DispatchInfo, AgentEntry } from '../../contract/schema.js';
-import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { DispatchInfo, AgentEntry } from '../../contract/schema.ts';
+import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Drop this agent* — the manual reconciliation for registry entries the

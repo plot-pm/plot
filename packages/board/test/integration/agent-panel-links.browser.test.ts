@@ -7,13 +7,13 @@
 // would lie). The formatting/omission half lives in test/unit/agent-facts.test.ts.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue } from '../catalogue/index.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Fleet, AgentRow } from '../../src/contract/schema.js';
-import type { AgentPanel } from '../../src/server/agent-panel.js';
+import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
+import type { AgentPanel } from '../../src/server/agent-panel.ts';
 import { expandAgentFolds } from '../helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

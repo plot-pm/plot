@@ -8,18 +8,18 @@ import type {
   PrReading,
   YouReason,
   DeliveryGate,
-} from './delivery-placement.js';
-import type { ReleaseUnbooked } from './release-unbooked.js';
-import type { TokenCountsRecord } from '../entities/slice-spend.js';
-import type { LastFinish } from '../entities/release-finish-record.js';
-import { tokenCountValue } from './agent-run-tokens.js';
-import { ACTING_ON_CHARS, elideMiddle } from './elide-middle.js';
-import { timeLeft, timeLeftValue } from './agent-time-left.js';
-import { FIXER_ATTEMPTS_BUDGET } from './fixer-attempts.js';
-import { TICKETS_ANCHOR } from './tickets-section.js';
-import { NO_SPRINT_WORD } from './sprint-selection.js';
-import { pill, type StatusPill } from './status-pill.js';
-import { conflictActionOf, type ConflictAction } from './conflict-action.js';
+} from './delivery-placement.ts';
+import type { ReleaseUnbooked } from './release-unbooked.ts';
+import type { TokenCountsRecord } from '../entities/slice-spend.ts';
+import type { LastFinish } from '../entities/release-finish-record.ts';
+import { tokenCountValue } from './agent-run-tokens.ts';
+import { ACTING_ON_CHARS, elideMiddle } from './elide-middle.ts';
+import { timeLeft, timeLeftValue } from './agent-time-left.ts';
+import { FIXER_ATTEMPTS_BUDGET } from './fixer-attempts.ts';
+import { TICKETS_ANCHOR } from './tickets-section.ts';
+import { NO_SPRINT_WORD } from './sprint-selection.ts';
+import { pill, type StatusPill } from './status-pill.ts';
+import { conflictActionOf, type ConflictAction } from './conflict-action.ts';
 
 /** The seven columns of a Delivery row, in the order they render. */
 export const ROW_COLUMNS = ['kind', 'item', 'where', 'status', 'by', 'age', 'do'] as const;

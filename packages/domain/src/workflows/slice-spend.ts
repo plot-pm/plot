@@ -4,12 +4,12 @@ import {
   type RunModelSpend,
   type SliceSpendRun,
   type SliceSpendSeal,
-} from '../entities/slice-spend.js';
-import type { SliceSpendRecord } from '../ports/slice-spend.js';
-import type { AgentRunResult } from '../ports/agent-run.js';
-import { planSpend, type PlanSpend } from '../rules/plan-spend.js';
-import { tokensForBranch, type SliceTokens, type TokenCounts } from '../rules/slice-tokens.js';
-import { readSpend, type SpendRead } from '../rules/slice-spend-record.js';
+} from '../entities/slice-spend.ts';
+import type { SliceSpendRecord } from '../ports/slice-spend.ts';
+import type { AgentRunResult } from '../ports/agent-run.ts';
+import { planSpend, type PlanSpend } from '../rules/plan-spend.ts';
+import { tokensForBranch, type SliceTokens, type TokenCounts } from '../rules/slice-tokens.ts';
+import { readSpend, type SpendRead } from '../rules/slice-spend-record.ts';
 
 /**
  * Why a slice's spend was not recorded.

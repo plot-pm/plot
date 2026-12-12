@@ -5,8 +5,8 @@ import {
   briefPushFindingRefusal,
   briefPushRefusal,
   gatesBriefPush,
-} from '../src/rules/brief-push.js';
-import { gitCallsAny } from '../src/rules/main-checkout-write.js';
+} from '../src/rules/brief-push.ts';
+import { gitCallsAny } from '../src/rules/main-checkout-write.ts';
 
 const B = 'bug/the-slice';
 

@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, countSliceRows, type Catalogue } from '../catalogue/index.js';
-import { RowKindSchema } from '../../src/contract/schema.js';
+import { openCatalogue, countSliceRows, type Catalogue } from '../catalogue/index.ts';
+import { RowKindSchema } from '../../src/contract/schema.ts';
 
 /**
  * THE WAVE LEAVES THE KIND ALONE — a regression lock, not a fix.

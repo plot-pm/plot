@@ -1,13 +1,13 @@
-import { normalizeVersion } from '../entities/version.js';
-import { resolvePerson, samePerson, type Person, type PersonDirectory } from '../entities/person.js';
-import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
-import type { PasskeyRegistration } from './passkey-settings.js';
-import { passkeyOriginReason } from './release-hold-person.js';
-import { unsprintedPlans } from './release-plan-rows.js';
-import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
-import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.js';
-import type { BarSegment, SprintCardSprint } from './sprint-card.js';
-import type { ReleaseUnbooked, ReleaseUnbookedAnswer } from './release-unbooked.js';
+import { normalizeVersion } from '../entities/version.ts';
+import { resolvePerson, samePerson, type Person, type PersonDirectory } from '../entities/person.ts';
+import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
+import type { PasskeyRegistration } from './passkey-settings.ts';
+import { passkeyOriginReason } from './release-hold-person.ts';
+import { unsprintedPlans } from './release-plan-rows.ts';
+import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
+import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.ts';
+import type { BarSegment, SprintCardSprint } from './sprint-card.ts';
+import type { ReleaseUnbooked, ReleaseUnbookedAnswer } from './release-unbooked.ts';
 
 /** The sprint fields a release card reads. */
 export type ReleaseCardSprint = Pick<SprintCardSprint, 'slug' | 'release' | 'ownerHandle' | 'members'>;

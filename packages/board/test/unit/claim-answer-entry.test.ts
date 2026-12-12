@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { run } from '../../src/server/entry/claim-answer.js';
+import { run } from '../../src/server/entry/claim-answer.ts';
 
 /**
  * The wire of `plot-claim-answer.mjs`: what arrives on stdin as JSON and what

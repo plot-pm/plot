@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * What became of one send — `PortResult`'s own three outcomes plus the one

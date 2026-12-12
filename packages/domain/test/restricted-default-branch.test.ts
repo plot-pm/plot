@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { answered, failed, holdFromRestriction, restrictionReadNeeded, unaskable } from '../src/index.js';
-import { proposeStateBranch, restrictsPushOrMerge } from '../src/rules/state-branch.js';
+import { answered, failed, holdFromRestriction, restrictionReadNeeded, unaskable } from '../src/index.ts';
+import { proposeStateBranch, restrictsPushOrMerge } from '../src/rules/state-branch.ts';
 
 describe('holdFromRestriction', () => {
   it('holds where the key is absent and the default branch restricts a push', () => {

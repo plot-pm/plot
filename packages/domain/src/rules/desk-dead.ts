@@ -1,4 +1,4 @@
-import type { AgentStateReadings } from './agent-state.js';
+import type { AgentStateReadings } from './agent-state.ts';
 
 /** What was measured of a slice's desk: the readings `agentState` takes, or a failed read. */
 export type DeskDeadReadings = ({ read: 'desk' } & AgentStateReadings) | { read: 'unread' };

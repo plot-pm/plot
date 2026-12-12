@@ -1,4 +1,4 @@
-import { licensedSpike, spikeOf, type SpikeSlice, type SpikeUnlicensed } from './spike.js';
+import { licensedSpike, spikeOf, type SpikeSlice, type SpikeUnlicensed } from './spike.ts';
 
 /** Where a Design plan stands against its spike, as its card words it. */
 export type SpikeCardState = 'spike-not-approved' | 'spike-approved' | 'spike-merged';

@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** One answer given to a blocked desk. */
 export interface AnswerRecord {

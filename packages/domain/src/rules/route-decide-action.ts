@@ -1,7 +1,7 @@
-import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
-import type { TicketRecord } from '../entities/ticket-record.js';
-import { fixerAttemptsExhausted } from './fixer-attempts.js';
-import { ticketReading } from './ticket.js';
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
+import type { TicketRecord } from '../entities/ticket-record.ts';
+import { fixerAttemptsExhausted } from './fixer-attempts.ts';
+import { ticketReading } from './ticket.ts';
 
 /** What the board knows of one Delivery row when it draws Accept and Send to fixer. */
 export interface RouteDecideFacts {

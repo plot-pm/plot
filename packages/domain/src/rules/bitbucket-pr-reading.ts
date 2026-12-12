@@ -1,4 +1,4 @@
-import type { PrConversationReading } from '../ports/host.js';
+import type { PrConversationReading } from '../ports/host.ts';
 /** A Bitbucket pull request payload, reduced to the fields `pr-state` reads. */
 export interface BitbucketPr {
   id: number;

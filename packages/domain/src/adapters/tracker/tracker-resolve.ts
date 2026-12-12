@@ -1,21 +1,21 @@
-import type { Issue } from '../../entities/issue.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { answered, unaskable, type PortResult } from '../../port-result.js';
-import { issueSource, type IssueSource, type IssueSourceReading } from '../../rules/issue-source.js';
-import type { ClosedIssues, IssueOpenOutcome, IssueRead, StatusOutcome, Tracker, TrackerConfig, TrackerSpender, VersionRead } from '../../ports/tracker.js';
-import { runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { trackerReads } from './tracker-shell.js';
-import type { GithubApi } from '../host/github-api.js';
-import { githubInProcessReads, githubIssueComment, trackerGithub } from './tracker-github.js';
-import { githubIssueClose, githubIssueLabel, githubPlanStateWrite } from './tracker-plan-state.js';
-import { trackerJira, type JiraInProcess } from './tracker-jira.js';
-import { trackerNone } from './tracker-none.js';
-import { HOST_ISSUE_LISTERS, TRACKER_LISTERS } from './tracker-listers.js';
+import type { Issue } from '../../entities/issue.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { answered, unaskable, type PortResult } from '../../port-result.ts';
+import { issueSource, type IssueSource, type IssueSourceReading } from '../../rules/issue-source.ts';
+import type { ClosedIssues, IssueOpenOutcome, IssueRead, StatusOutcome, Tracker, TrackerConfig, TrackerSpender, VersionRead } from '../../ports/tracker.ts';
+import { runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { trackerReads } from './tracker-shell.ts';
+import type { GithubApi } from '../host/github-api.ts';
+import { githubInProcessReads, githubIssueComment, trackerGithub } from './tracker-github.ts';
+import { githubIssueClose, githubIssueLabel, githubPlanStateWrite } from './tracker-plan-state.ts';
+import { trackerJira, type JiraInProcess } from './tracker-jira.ts';
+import { trackerNone } from './tracker-none.ts';
+import { HOST_ISSUE_LISTERS, TRACKER_LISTERS } from './tracker-listers.ts';
 
 // RE-EXPORTED FROM ITS OWN MODULE, so every importer of this file is unchanged
 // while a shell entry can import the list without the connectors below it.
-export { HOST_ISSUE_LISTERS, TICKET_SOURCES, TRACKER_LISTERS, TRACKER_PROJECT_KEY_SCHEMES, TRACKER_VERSION_SCHEMES } from './tracker-listers.js';
+export { HOST_ISSUE_LISTERS, TICKET_SOURCES, TRACKER_LISTERS, TRACKER_PROJECT_KEY_SCHEMES, TRACKER_VERSION_SCHEMES } from './tracker-listers.ts';
 
 /** Where a repository declares which tracker it uses. */
 const TRACKER_KEY = 'Tracker';

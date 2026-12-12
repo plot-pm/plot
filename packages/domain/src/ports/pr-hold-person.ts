@@ -1,5 +1,5 @@
-import type { PrHoldPersonRecord, PrHoldReading } from '../entities/pr-hold-person.js';
-import type { PortResult } from '../port-result.js';
+import type { PrHoldPersonRecord, PrHoldReading } from '../entities/pr-hold-person.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps a person's last act on each PR's hold: one file per PR, local to the

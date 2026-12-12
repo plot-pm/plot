@@ -16,11 +16,11 @@
 // It carries no React, so the unit suite tests it as data — which is the other
 // half of why the collapse was cheap: the hard decisions were testable without
 // a browser, and the browser only had to confirm a layout.
-import { GLYPH_PATH } from './glyphs.js';
+import { GLYPH_PATH } from './glyphs.ts';
 import { elideMiddle, WORK_BRANCH_CHARS, isAgentFree, planIndexOf, planRefOfRow, planReference, releaseStageViewOf, supervisionCauseWord, type PlanIndex, type PlanLinkKey } from '@plot-pm/domain';
 import type { LinkIconKind, PlanRef } from '@plot-pm/domain';
 import { withLivenessBasis } from '@plot-pm/domain/rules/worker-liveness';
-import type { AgentEntry, AgentRow, IssueRow, RowKind, SliceVerdict } from '../../contract/schema.js';
+import type { AgentEntry, AgentRow, IssueRow, RowKind, SliceVerdict } from '../../contract/schema.ts';
 
 /** The index a caller with no cards or drafts in reach passes — resolves nothing, by design. */
 const EMPTY_PLAN_INDEX: PlanIndex = planIndexOf({});

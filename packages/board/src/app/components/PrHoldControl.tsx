@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { prHoldAction, prHoldRowLine, type PrHoldRowFacts, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** The props of {@link PrHoldControl}. */
 export interface PrHoldControlProps {

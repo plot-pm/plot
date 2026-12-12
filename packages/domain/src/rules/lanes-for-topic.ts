@@ -1,4 +1,4 @@
-import type { TicketLaneGroups, TicketLaneRow } from './ticket-lanes.js';
+import type { TicketLaneGroups, TicketLaneRow } from './ticket-lanes.ts';
 
 /** What a selected topic names: the stories and tickets it was found in. */
 export interface TopicSelection {

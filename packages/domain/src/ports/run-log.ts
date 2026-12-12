@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * One action the delivery loop can take, worth a run-log line.

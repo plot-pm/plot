@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { bindableChannelAddress, channelAddressFor } from '../src/adapters/channel/channel-address.js';
-import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.js';
-import { subscribe } from '../src/adapters/channel/channel-client.js';
-import type { ChannelMessage } from '../src/entities/channel-message.js';
+import { bindableChannelAddress, channelAddressFor } from '../src/adapters/channel/channel-address.ts';
+import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.ts';
+import { subscribe } from '../src/adapters/channel/channel-client.ts';
+import type { ChannelMessage } from '../src/entities/channel-message.ts';
 
 /**
  * The address adapter against a real filesystem: the realpath key, the

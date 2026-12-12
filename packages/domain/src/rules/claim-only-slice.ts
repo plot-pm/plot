@@ -1,5 +1,5 @@
-import type { Host } from '../ports/host.js';
-import type { Refs } from '../ports/refs.js';
+import type { Host } from '../ports/host.ts';
+import type { Refs } from '../ports/refs.ts';
 
 /**
  * Whether a path is a blocked marker rather than work.

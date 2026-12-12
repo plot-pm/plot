@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resumeHandleUsable, type TranscriptHead } from '../src/rules/resume-handle.js';
-import { ROLE_NAMES, roleCommand, type RoleName } from '../src/rules/role-command.js';
+import { resumeHandleUsable, type TranscriptHead } from '../src/rules/resume-handle.ts';
+import { ROLE_NAMES, roleCommand, type RoleName } from '../src/rules/role-command.ts';
 
 const H = '72aebb9c-09e4-4d6f-a6ab-e52846c8963c';
 const BRANCH = 'bug/fleetd-counts-in-the-bb-ledger';

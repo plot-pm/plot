@@ -1,26 +1,26 @@
-import { answered, failed, unaskable } from '../../port-result.js';
-import type { Host, HostRefusal, PrListingState } from '../../ports/host.js';
-import { HOST_TRANSPORT_ENV, hostTransportOf, shellReasonOf, type HostTransportChoice } from '../../rules/host-transport.js';
-import { declaredHostLimit, declaredHostLimitOrNull, HOST_RATE_LIMIT_KEY } from '../../rules/declared-host-limit.js';
-import { refsGit } from '../refs/refs-git.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { runProcess } from '../run-script.js';
+import { answered, failed, unaskable } from '../../port-result.ts';
+import type { Host, HostRefusal, PrListingState } from '../../ports/host.ts';
+import { HOST_TRANSPORT_ENV, hostTransportOf, shellReasonOf, type HostTransportChoice } from '../../rules/host-transport.ts';
+import { declaredHostLimit, declaredHostLimitOrNull, HOST_RATE_LIMIT_KEY } from '../../rules/declared-host-limit.ts';
+import { refsGit } from '../refs/refs-git.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { runProcess } from '../run-script.ts';
 import {
   BITBUCKET_NO_CREDENTIAL,
   bitbucketApi,
   type BitbucketApi,
   type BitbucketApiOptions,
-} from './bitbucket-api.js';
-import { bitbucketPrListing, type BitbucketPrListing } from './bitbucket-pr-listing.js';
-import { jenkinsBuildReader, type CiBuildReader } from './ci-overlay.js';
-import type { JenkinsReads } from '../build/jenkins-api.js';
-import { githubApi, type GithubApi, type GithubApiOptions } from './github-api.js';
-import { githubPrListing, type GithubPrListing } from './github-pr-listing.js';
-import { hostShell, prOf } from './host-shell.js';
-import { bitbucketPrConversation, githubPrConversation, hostWithConversation } from './pr-conversation.js';
-import { bitbucketPrsOfCommit, githubPrsOfCommit, hostWithPrsOfCommit } from './prs-of-commit.js';
-import { bitbucketProtection, githubProtection, type HostProtection } from './host-protection.js';
-import { recordHostReads } from './process-host-reads.js';
+} from './bitbucket-api.ts';
+import { bitbucketPrListing, type BitbucketPrListing } from './bitbucket-pr-listing.ts';
+import { jenkinsBuildReader, type CiBuildReader } from './ci-overlay.ts';
+import type { JenkinsReads } from '../build/jenkins-api.ts';
+import { githubApi, type GithubApi, type GithubApiOptions } from './github-api.ts';
+import { githubPrListing, type GithubPrListing } from './github-pr-listing.ts';
+import { hostShell, prOf } from './host-shell.ts';
+import { bitbucketPrConversation, githubPrConversation, hostWithConversation } from './pr-conversation.ts';
+import { bitbucketPrsOfCommit, githubPrsOfCommit, hostWithPrsOfCommit } from './prs-of-commit.ts';
+import { bitbucketProtection, githubProtection, type HostProtection } from './host-protection.ts';
+import { recordHostReads } from './process-host-reads.ts';
 
 /** The backends whose reads the in-process client answers. */
 export const IN_PROCESS_BACKENDS: readonly string[] = ['github', 'bitbucket'];

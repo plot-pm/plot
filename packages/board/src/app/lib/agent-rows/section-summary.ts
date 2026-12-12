@@ -12,18 +12,18 @@ import {
   type DeliverySection,
   type SummaryPart,
 } from '@plot-pm/domain';
-import { FLEET_CONTROLS_DEFAULT, type Fleet, type IssueRow } from '../../../contract/schema.js';
-import type { DeliveryHeaderReadings } from './delivery-header.js';
-import { deliveryMapping } from './delivery-readings.js';
-import { itemRowFactsOf, switchesOf } from './delivery-row-facts.js';
-import { deliveryView, groupAnchor, sectionHiddenCounts, type DeliveryView } from './delivery-view.js';
-import { hostAnswer, issueNote, trackerReadingOf } from './host-notes.js';
-import { machineHealth } from './machine-health.js';
-import { deliveryEmpties, hiddenByMineWords, sectionEmptyKind, type SectionEmpty } from './section-empty.js';
-import { releaseTodoEntriesOf } from './todo-list.js';
+import { FLEET_CONTROLS_DEFAULT, type Fleet, type IssueRow } from '../../../contract/schema.ts';
+import type { DeliveryHeaderReadings } from './delivery-header.ts';
+import { deliveryMapping } from './delivery-readings.ts';
+import { itemRowFactsOf, switchesOf } from './delivery-row-facts.ts';
+import { deliveryView, groupAnchor, sectionHiddenCounts, type DeliveryView } from './delivery-view.ts';
+import { hostAnswer, issueNote, trackerReadingOf } from './host-notes.ts';
+import { machineHealth } from './machine-health.ts';
+import { deliveryEmpties, hiddenByMineWords, sectionEmptyKind, type SectionEmpty } from './section-empty.ts';
+import { releaseTodoEntriesOf } from './todo-list.ts';
 import type { ScopeTickets, ScopeTicketRow } from '@plot-pm/domain/rules/scope-tickets';
-import { splitTicketRows } from './waiting-view.js';
-import { youHeaderOf } from './you-header.js';
+import { splitTicketRows } from './waiting-view.ts';
+import { youHeaderOf } from './you-header.ts';
 
 /** The sections a folded header summarises: the five layout sections, Tickets and Not placed. */
 export type SummarySection = DeliverySection | 'tickets' | 'not-placed';

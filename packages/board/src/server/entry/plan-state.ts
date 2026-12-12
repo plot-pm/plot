@@ -1,6 +1,6 @@
 import { hostShell, planStoreShell, scriptsShell, trackerForIssues, type ShellContext } from '@plot-pm/domain/adapters';
 import { issueReceiptKey } from '@plot-pm/domain/rules/state-transition';
-import { recordStateReceipt } from './ladder.js';
+import { recordStateReceipt } from './ladder.ts';
 import type { Tracker } from '@plot-pm/domain/ports/tracker';
 import {
   isPlanStatePhase,

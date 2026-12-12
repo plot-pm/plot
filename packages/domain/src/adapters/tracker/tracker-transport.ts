@@ -1,9 +1,9 @@
-import type { HostTransportChoice } from '../../rules/host-transport.js';
-import { HOST_TRANSPORT_ENV } from '../../rules/host-transport.js';
-import { trackerTransportOf } from '../../rules/tracker-transport.js';
-import type { ShellContext } from '../scripts.js';
-import { jiraApi, type JiraApi, type JiraApiOptions, type JiraCredentialSource } from './jira-api.js';
-import type { JiraInProcess } from './tracker-jira.js';
+import type { HostTransportChoice } from '../../rules/host-transport.ts';
+import { HOST_TRANSPORT_ENV } from '../../rules/host-transport.ts';
+import { trackerTransportOf } from '../../rules/tracker-transport.ts';
+import type { ShellContext } from '../scripts.ts';
+import { jiraApi, type JiraApi, type JiraApiOptions, type JiraCredentialSource } from './jira-api.ts';
+import type { JiraInProcess } from './tracker-jira.ts';
 
 /** The composition of a process's tracker reads. */
 export interface TrackerReads {

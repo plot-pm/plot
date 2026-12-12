@@ -1,6 +1,6 @@
-import { normalizeVersion } from '../entities/release.js';
-import type { SprintState } from '../entities/sprint.js';
-import { isRefusal, setSprintState } from '../transitions/sprint.js';
+import { normalizeVersion } from '../entities/release.ts';
+import type { SprintState } from '../entities/sprint.ts';
+import { isRefusal, setSprintState } from '../transitions/sprint.ts';
 import {
   releaseOwed,
   releaseOwes,
@@ -13,9 +13,9 @@ import {
   type ReleaseScopePlan,
   type ReleaseScopeSprint,
   type ReleaseTagSlices,
-} from '../rules/release-scope.js';
-import type { ReleaseChangeset } from '../rules/release-prepare.js';
-import { type Caller, type Outcome, decide, refuse } from './decision.js';
+} from '../rules/release-scope.ts';
+import type { ReleaseChangeset } from '../rules/release-prepare.ts';
+import { type Caller, type Outcome, decide, refuse } from './decision.ts';
 
 /**
  * Why `releaseFinish` refused. Each refusal writes nothing.

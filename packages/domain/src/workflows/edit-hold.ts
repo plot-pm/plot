@@ -1,7 +1,7 @@
-import { EDIT_HOLD_VERSION, type EditHoldPersonRecord } from '../entities/edit-hold.js';
-import type { EditHoldStore } from '../ports/edit-hold.js';
-import { editHold } from '../rules/edit-hold.js';
-import type { Caller } from './decision.js';
+import { EDIT_HOLD_VERSION, type EditHoldPersonRecord } from '../entities/edit-hold.ts';
+import type { EditHoldStore } from '../ports/edit-hold.ts';
+import { editHold } from '../rules/edit-hold.ts';
+import type { Caller } from './decision.ts';
 
 /** Why an edit hold or a lift refused. Each is the end of the action: nothing is written. */
 export type EditHoldRefusal = 'unattended' | 'unaskable' | 'already-held' | 'not-held';

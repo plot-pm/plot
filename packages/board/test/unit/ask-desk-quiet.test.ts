@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { run } from '../../src/server/entry/main.js';
+import { run } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');

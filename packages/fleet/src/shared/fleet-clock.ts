@@ -16,10 +16,10 @@ import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 
 import type { FleetState, ScanAttempt } from '@plot-pm/domain/ports/fleet-state';
 
-import { processStartedAt } from './board-run.js';
-import { countedCall, prGateOpen, refreshPrs, resolveBackend, withHostSlot, type PrState, type PrWorld } from './pr-refresh.js';
-import { refreshRecordedPrs, type RecordedPrWorld } from './recorded-pr-refresh.js';
-import { PR_REFRESH_MS, REFRESH_MS, scanOnce, writeScan, type ScanState, type ScanWorld } from './fleet-scan.js';
+import { processStartedAt } from './board-run.ts';
+import { countedCall, prGateOpen, refreshPrs, resolveBackend, withHostSlot, type PrState, type PrWorld } from './pr-refresh.ts';
+import { refreshRecordedPrs, type RecordedPrWorld } from './recorded-pr-refresh.ts';
+import { PR_REFRESH_MS, REFRESH_MS, scanOnce, writeScan, type ScanState, type ScanWorld } from './fleet-scan.ts';
 
 /**
  * The fleet's three subscribers and the divisor each counts by.

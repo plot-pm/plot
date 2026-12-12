@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { exportedPullRequest, githubPrListing } from '../src/adapters/host/github-pr-listing.js';
-import { githubApi } from '../src/adapters/host/github-api.js';
-import type { PrListing, PrListingQuery } from '../src/ports/host.js';
-import { refusalKind } from '../src/rules/refusal.js';
-import { foldScanListing, scanListingRowsOf, type ScanListingAnswer } from '../src/rules/scan-listing.js';
-import { readListingFixtures, replayClient, startGithubReplay, type GithubReplay, type ReplayOverride } from './fixtures/github-replay.js';
+import { exportedPullRequest, githubPrListing } from '../src/adapters/host/github-pr-listing.ts';
+import { githubApi } from '../src/adapters/host/github-api.ts';
+import type { PrListing, PrListingQuery } from '../src/ports/host.ts';
+import { refusalKind } from '../src/rules/refusal.ts';
+import { foldScanListing, scanListingRowsOf, type ScanListingAnswer } from '../src/rules/scan-listing.ts';
+import { readListingFixtures, replayClient, startGithubReplay, type GithubReplay, type ReplayOverride } from './fixtures/github-replay.ts';
 
 const fixtures = new Map(readListingFixtures().map((f) => [f.name, f]));
 const open: { replay: GithubReplay; cleanup: () => void }[] = [];

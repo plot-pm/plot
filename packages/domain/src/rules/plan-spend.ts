@@ -1,5 +1,5 @@
-import type { TokenCountsRecord } from '../entities/slice-spend.js';
-import { readSpend, type SpendReadState } from './slice-spend-record.js';
+import type { TokenCountsRecord } from '../entities/slice-spend.ts';
+import { readSpend, type SpendReadState } from './slice-spend-record.ts';
 
 /**
  * What one of a plan's branches contributed to the sum.

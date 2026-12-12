@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { issueIndexFile, ISSUE_INDEX_HOME_ENV } from '../src/adapters/issue-index/issue-index-file.js';
-import { ISSUE_INDEX_VERSION, type IssueIndex } from '../src/entities/issue-index.js';
+import { issueIndexFile, ISSUE_INDEX_HOME_ENV } from '../src/adapters/issue-index/issue-index-file.ts';
+import { ISSUE_INDEX_VERSION, type IssueIndex } from '../src/entities/issue-index.ts';
 
 const roots: string[] = [];
 

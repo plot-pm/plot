@@ -1,5 +1,5 @@
-import type { SpendRate } from './budget-record.js';
-import { limitWaitMs, refreshIntervalMs, type LimitGate, type RateLimitFields } from './cadence.js';
+import type { SpendRate } from './budget-record.ts';
+import { limitWaitMs, refreshIntervalMs, type LimitGate, type RateLimitFields } from './cadence.ts';
 
 /** What the caller knows when it asks whether it may list now. */
 export interface ListingSpendInput {

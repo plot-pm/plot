@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { runProcess } from '../run-script.js';
+import { runProcess } from '../run-script.ts';
 
 // THE ACCOUNT A BUDGET LINE IS KEYED BY, as `plot-host.sh`'s `budget_account`
 // names it. It names connectors, so it lives in the adapter.

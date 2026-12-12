@@ -1,6 +1,6 @@
 import { SLICE_STATE_WORDS, type SummaryChip, type SummaryPart, type SummaryTone } from '@plot-pm/domain';
-import type { SectionSummaryView } from '../lib/agent-rows/section-summary.js';
-import { headerControl, SectionEmptyMark } from './SectionHead.js';
+import type { SectionSummaryView } from '../lib/agent-rows/section-summary.ts';
+import { headerControl, SectionEmptyMark } from './SectionHead.tsx';
 
 /** The hue class of each chip tone; `zero` and `unread` carry their own grey form. */
 const TONE_CLASS: Readonly<Record<SummaryTone, string>> = {

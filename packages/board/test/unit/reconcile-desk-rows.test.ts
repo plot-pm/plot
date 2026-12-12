@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deskRowFrom, requestFromDeskRows, run } from '../../src/server/entry/reconcile.js';
+import { deskRowFrom, requestFromDeskRows, run } from '../../src/server/entry/reconcile.ts';
 
 /**
  * The wire of `plot-reconcile.mjs --desk-rows`: the tab-separated desk rows

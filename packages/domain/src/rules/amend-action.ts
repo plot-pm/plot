@@ -1,6 +1,6 @@
-import { amendTarget, type AmendPr, type AmendRefusal } from './amend-target.js';
-import type { EditHold } from './edit-hold.js';
-import { holdClock } from './release-hold-person.js';
+import { amendTarget, type AmendPr, type AmendRefusal } from './amend-target.ts';
+import type { EditHold } from './edit-hold.ts';
+import { holdClock } from './release-hold-person.ts';
 
 /** What the board knows of one agent when it draws Amend. */
 export interface AmendFacts {

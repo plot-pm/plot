@@ -12,9 +12,9 @@ import {
   type TupleLink,
   type TupleRow,
   type TupleSegment,
-} from '../../src/app/lib/tuple-row.js';
-import { cellArtifact } from '../../src/app/lib/agent-rows/delivery-link-targets.js';
-import { AgentRowSchema, IssueRowSchema, type AgentRow } from '../../src/contract/schema.js';
+} from '../../src/app/lib/tuple-row.ts';
+import { cellArtifact } from '../../src/app/lib/agent-rows/delivery-link-targets.ts';
+import { AgentRowSchema, IssueRowSchema, type AgentRow } from '../../src/contract/schema.ts';
 
 const noTickets = (): undefined => undefined;
 

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { type AgentRow, type Fleet, type Board } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { type AgentRow, type Fleet, type Board } from '../../src/contract/schema.ts';
 
 /**
  * SLICE THIS WAVE LIVES ON THE UNSLICED WAVE — what only a rendered page settles.

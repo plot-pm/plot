@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { DispatchInfo, IssueAnswer, IssueRow } from '../../contract/schema.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { DispatchInfo, IssueAnswer, IssueRow } from '../../contract/schema.ts';
 import { createFromIssueVerdict } from '@plot-pm/domain/rules/create-from-issue';
-import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Create story* — the ticket row's SECOND action, and the control that used to

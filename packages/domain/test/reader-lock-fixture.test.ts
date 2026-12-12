@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { readerLockFixture } from '../src/adapters/reader-lock/reader-lock-fixture.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import { READER_STALE_MS, type ReaderClaim } from '../src/rules/reader-election.js';
+import { readerLockFixture } from '../src/adapters/reader-lock/reader-lock-fixture.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import { READER_STALE_MS, type ReaderClaim } from '../src/rules/reader-election.ts';
 
 const answer = <T>(result: PortResult<T>): T => {
   expect(isAnswered(result)).toBe(true);

@@ -4,9 +4,9 @@ import { fixerAttemptsFile, reviewVerdictFilesAt, ticketRecordFile } from '@plot
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
 import { commonGitDir } from '@plot-pm/fleet/shared/agent-log';
-import type { BuildBoardOptions } from '../board.js';
-import { realEstate } from '../estate.js';
-import { routeDecisionIn, stateHomeFor } from '../state-home.js';
+import type { BuildBoardOptions } from '../board.ts';
+import { realEstate } from '../estate.ts';
+import { routeDecisionIn, stateHomeFor } from '../state-home.ts';
 
 export { routeDecide, type RouteDecideResult } from '@plot-pm/domain/workflows/route-decide';
 

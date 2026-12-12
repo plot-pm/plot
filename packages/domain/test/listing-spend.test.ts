@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_CADENCE_STRETCH, refreshIntervalMs } from '../src/rules/cadence.js';
-import { listingSpend } from '../src/rules/listing-spend.js';
+import { MAX_CADENCE_STRETCH, refreshIntervalMs } from '../src/rules/cadence.ts';
+import { listingSpend } from '../src/rules/listing-spend.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: the fleet scan's listing follows the

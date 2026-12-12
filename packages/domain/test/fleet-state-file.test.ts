@@ -5,13 +5,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { bridgePath, BRIDGE_MAX_AGE_MS, fleetStateFile, fleetStateIn, fleetStateVouched } from '../src/adapters/fleet-state/fleet-state-file.js';
-import { stateHomeAtSync } from '../src/adapters/main-checkout.js';
-import type { StateHome } from '../src/entities/state-home.js';
-import { isAnswered } from '../src/port-result.js';
-import type { FleetReading } from '../src/entities/fleet.js';
-import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.js';
-import type { BridgedPulse } from '../src/ports/fleet-state.js';
+import { bridgePath, BRIDGE_MAX_AGE_MS, fleetStateFile, fleetStateIn, fleetStateVouched } from '../src/adapters/fleet-state/fleet-state-file.ts';
+import { stateHomeAtSync } from '../src/adapters/main-checkout.ts';
+import type { StateHome } from '../src/entities/state-home.ts';
+import { isAnswered } from '../src/port-result.ts';
+import type { FleetReading } from '../src/entities/fleet.ts';
+import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.ts';
+import type { BridgedPulse } from '../src/ports/fleet-state.ts';
 
 // The rules the port lives by, mirrored from `packages/board/test/unit/pulse-bridge.test.ts`
 // — the board-side module this adapter replaces. Same fixture shape, same

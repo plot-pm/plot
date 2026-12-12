@@ -23,9 +23,9 @@ import {
   type ScanOptions,
   type ScanWorld,
   withinBudget,
-} from '../../src/shared/fleet-scan.js';
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
-import { saidListingWorld } from './listing-over-said.js';
+} from '../../src/shared/fleet-scan.ts';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
+import { saidListingWorld } from './listing-over-said.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const READING: FleetReading = {

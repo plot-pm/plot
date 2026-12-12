@@ -19,10 +19,10 @@ import { refFilesFs } from '@plot-pm/domain/adapters/refs/ref-files-fs';
 import { checkoutRestore } from '@plot-pm/domain/rules/checkout-restore';
 import { branchKey } from '@plot-pm/domain/rules/branch-key';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { agentLogPath, agentLogPathReadOnly } from './agent-log.js';
-import { markBoardRun, startBoardRun, writeState, type BoardConfigReader } from './board-run.js';
-import { readConfig, type ConfigReadOptions } from './config-reader.js';
-import { mainCheckout } from './main-checkout.js';
+import { agentLogPath, agentLogPathReadOnly } from './agent-log.ts';
+import { markBoardRun, startBoardRun, writeState, type BoardConfigReader } from './board-run.ts';
+import { readConfig, type ConfigReadOptions } from './config-reader.ts';
+import { mainCheckout } from './main-checkout.ts';
 
 /**
  * Starting `/plot-implement` for a plan and recording how the run ended — the

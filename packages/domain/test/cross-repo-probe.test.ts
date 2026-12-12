@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed, unaskable } from '../src/port-result.js';
-import { asksOtherHost, crossRepoAnswer } from '../src/rules/cross-repo-probe.js';
+import { answered, failed, unaskable } from '../src/port-result.ts';
+import { asksOtherHost, crossRepoAnswer } from '../src/rules/cross-repo-probe.ts';
 
 const isNull = (v: string | null): boolean => v === null;
 const MISS = answered<string | null>(null);

@@ -1,5 +1,5 @@
-import type { Issue } from '../entities/issue.js';
-import type { TicketPlan } from './ticket-phase.js';
+import type { Issue } from '../entities/issue.ts';
+import type { TicketPlan } from './ticket-phase.ts';
 
 /** Where a ticket renders on the Discovery tab; `hidden` until the archived toggle is on. */
 export type TicketLane = 'open' | 'in-progress' | 'done' | 'hidden';

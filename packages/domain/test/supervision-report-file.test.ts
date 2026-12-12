@@ -8,11 +8,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   supervisionReportFile,
   SUPERVISION_REPORT_HOME_ENV,
-} from '../src/adapters/supervision-report/supervision-report-file.js';
+} from '../src/adapters/supervision-report/supervision-report-file.ts';
 import {
   SUPERVISION_REPORT_VERSION,
   type SupervisionReport,
-} from '../src/entities/supervision-report.js';
+} from '../src/entities/supervision-report.ts';
 
 /**
  * The channel between the daemon and the board — one file, written whole.

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A CLAIMED SLICE DOES NOT SAY NOBODY TOOK IT.

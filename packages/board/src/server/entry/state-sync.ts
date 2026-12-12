@@ -18,7 +18,7 @@ import { realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer } from './ladder.js';
+import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer } from './ladder.ts';
 
 /**
  * Syncs the state ref and the default branch, in both directions.

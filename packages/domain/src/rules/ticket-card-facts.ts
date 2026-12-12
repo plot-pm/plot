@@ -1,11 +1,11 @@
-import type { Action, CardFacts, Known, Ref } from '../entities/card-facts.js';
-import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.js';
-import type { TicketSource } from './ownership.js';
-import type { PlanStatus } from './phase.js';
-import { storyIsLive } from './story-issue.js';
-import type { TicketLane } from './ticket-lane.js';
-import type { TicketLaneRow } from './ticket-lanes.js';
-import { planAnswersTicket, type TicketPlan } from './ticket-phase.js';
+import type { Action, CardFacts, Known, Ref } from '../entities/card-facts.ts';
+import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.ts';
+import type { TicketSource } from './ownership.ts';
+import type { PlanStatus } from './phase.ts';
+import { storyIsLive } from './story-issue.ts';
+import type { TicketLane } from './ticket-lane.ts';
+import type { TicketLaneRow } from './ticket-lanes.ts';
+import { planAnswersTicket, type TicketPlan } from './ticket-phase.ts';
 
 /**
  * The handles a ticket card names for its assignees. A host-login assignee

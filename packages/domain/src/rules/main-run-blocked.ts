@@ -1,6 +1,6 @@
-import type { BlockingRun } from '../entities/build.js';
-import type { MainRunBlocking } from '../entities/main-run-blocking.js';
-import { ageValue } from './delivery-row-form.js';
+import type { BlockingRun } from '../entities/build.ts';
+import type { MainRunBlocking } from '../entities/main-run-blocking.ts';
+import { ageValue } from './delivery-row-form.ts';
 
 /** The run statuses of a run that has not concluded and that a head can wait behind. */
 export const WAITING_RUN_STATUSES: ReadonlySet<string> = new Set(['queued', 'in_progress', 'waiting', 'pending']);

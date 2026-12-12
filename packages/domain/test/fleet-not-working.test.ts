@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAgentDesk, isFinishedDesk, notWorkingReason, registryFact, workingCounts, type NotWorkingReason } from '../src/index.js';
+import { isAgentDesk, isFinishedDesk, notWorkingReason, registryFact, workingCounts, type NotWorkingReason } from '../src/index.ts';
 
 describe('notWorkingReason', () => {
   it('names a finished agent whose branch merged as merged', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mergeChecksVerdict } from '../src/rules/merge-checks.js';
-import type { CheckRun } from '../src/entities/pr.js';
+import { mergeChecksVerdict } from '../src/rules/merge-checks.ts';
+import type { CheckRun } from '../src/entities/pr.ts';
 
 const run = (name: string, status: string, conclusion: string): CheckRun => ({ name, status, conclusion });
 const done = (name: string) => run(name, 'COMPLETED', 'SUCCESS');

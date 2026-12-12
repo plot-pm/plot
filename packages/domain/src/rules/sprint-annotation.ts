@@ -1,5 +1,5 @@
-import { memberLineIndex } from './sprint-membership.js';
-import { withSprintAnnotation } from '../workflows/rendering.js';
+import { memberLineIndex } from './sprint-membership.ts';
+import { withSprintAnnotation } from '../workflows/rendering.ts';
 
 /**
  * A sprint file's content, with the item line naming `slug` annotated with

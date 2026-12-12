@@ -25,9 +25,9 @@ import { trustedReview } from '@plot-pm/domain/rules/pr-index';
 import { prNumberOf, type RedMainCandidate } from '@plot-pm/domain/rules/repair';
 import { DEFAULT_RELEASE_DIR, syncPathSet, syncPathVerdict } from '@plot-pm/domain/rules/state-sync';
 
-import { REVIEW_BOUND_MS, REVIEW_RUN_LIMIT } from './auto-review.js';
-import { pidAlive } from './fleet-run.js';
-import type { RevertWorld } from './revert-start.js';
+import { REVIEW_BOUND_MS, REVIEW_RUN_LIMIT } from './auto-review.ts';
+import { pidAlive } from './fleet-run.ts';
+import type { RevertWorld } from './revert-start.ts';
 
 /** What the production world needs beyond the repository's own adapters. */
 export interface RevertWorldOptions {

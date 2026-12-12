@@ -1,4 +1,4 @@
-import { claimAnswer, ORPHANED_CLAIM_AGE_MS, type ClaimAnswerReadings } from './claim.js';
+import { claimAnswer, ORPHANED_CLAIM_AGE_MS, type ClaimAnswerReadings } from './claim.ts';
 
 /**
  * Whether a claimed branch is a dead claim — no live agent, no commit beyond

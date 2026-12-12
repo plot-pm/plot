@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bucketOf, planStatusCounts } from '../src/rules/plan-status-counts.js';
-import type { PlanStatus } from '../src/rules/phase.js';
+import { bucketOf, planStatusCounts } from '../src/rules/plan-status-counts.ts';
+import type { PlanStatus } from '../src/rules/phase.ts';
 
 describe('bucketOf', () => {
   it('folds draft, open and approved into open', () => {

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.js';
+import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.ts';
 import {
   doubleClaimedBranches,
   planSlugOf,
   pulseDelta,
   readingLoss,
   sliceReadings,
-} from '../src/rules/pulse.js';
+} from '../src/rules/pulse.ts';
 
 /**
  * The pulse derivations, moved from the board's view layer.

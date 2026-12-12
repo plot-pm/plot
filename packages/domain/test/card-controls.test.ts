@@ -1,7 +1,7 @@
 // The controls a plan card offers, decided over values.
 import { describe, it, expect } from 'vitest';
-import { cardControls, CardControlsSchema } from '../src/rules/card-controls.js';
-import type { PlanStatus } from '../src/rules/phase.js';
+import { cardControls, CardControlsSchema } from '../src/rules/card-controls.ts';
+import type { PlanStatus } from '../src/rules/phase.ts';
 
 const STATES = ['draft', 'design', 'approved', 'delivered', 'released'];
 const STATUSES: PlanStatus[] = [

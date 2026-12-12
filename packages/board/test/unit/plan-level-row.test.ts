@@ -4,9 +4,9 @@ import {
   planLevelStatus,
   sectionCount,
   verificationRows,
-} from '../../src/app/lib/agent-rows/plan-level-row.js';
-import { sectionTally, tallyLabel } from '../../src/app/lib/agent-rows/sections.js';
-import { VerificationStatusSchema, type VerificationStatus } from '../../src/contract/schema.js';
+} from '../../src/app/lib/agent-rows/plan-level-row.tsx';
+import { sectionTally, tallyLabel } from '../../src/app/lib/agent-rows/sections.ts';
+import { VerificationStatusSchema, type VerificationStatus } from '../../src/contract/schema.ts';
 
 // A RUN THE FLEET MAKES ON A PLAN, NOT A BRANCH.
 //

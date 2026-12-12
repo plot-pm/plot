@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { BITBUCKET_LIST_FIELDS } from '../src/adapters/host/bitbucket-pr-listing.js';
-import { envelopeNextFor } from '../src/adapters/host/listing-paging.js';
-import { bitbucketPrState, type BitbucketPr } from '../src/rules/bitbucket-pr-reading.js';
-import { bitbucketPlainRow, bitbucketRichRow } from '../src/rules/bitbucket-pr-row.js';
+import { BITBUCKET_LIST_FIELDS } from '../src/adapters/host/bitbucket-pr-listing.ts';
+import { envelopeNextFor } from '../src/adapters/host/listing-paging.ts';
+import { bitbucketPrState, type BitbucketPr } from '../src/rules/bitbucket-pr-reading.ts';
+import { bitbucketPlainRow, bitbucketRichRow } from '../src/rules/bitbucket-pr-row.ts';
 
 /**
  * Bitbucket's `fields` filter keeps only the named paths, so a field the

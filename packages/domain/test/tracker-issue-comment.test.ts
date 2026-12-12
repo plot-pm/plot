@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import type { ShellContext } from '../src/adapters/scripts.js';
-import { githubIssueComment } from '../src/adapters/tracker/tracker-github.js';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import { githubIssueComment } from '../src/adapters/tracker/tracker-github.ts';
 
 const roots: string[] = [];
 afterAll(() => {

@@ -1,13 +1,13 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeTicketPlanRecord,
   encodeTicketPlanRecord,
   type TicketPlanRecord,
-} from '../../entities/ticket-plan-record.js';
-import type { TicketPlanRecordStore } from '../../ports/ticket-plan-record.js';
+} from '../../entities/ticket-plan-record.ts';
+import type { TicketPlanRecordStore } from '../../ports/ticket-plan-record.ts';
 
 /** The subdirectory under `.plot/state/` holding one file per ticket, a sibling of `tickets/`. */
 const SUBDIR = 'ticket-plans';

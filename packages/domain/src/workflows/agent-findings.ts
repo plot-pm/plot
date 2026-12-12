@@ -1,11 +1,11 @@
-import type { WorkerState } from '../entities/fleet.js';
-import type { Finding } from '../entities/finding.js';
-import type { PortResult } from '../port-result.js';
-import type { Agents } from '../ports/agents.js';
-import type { Desk } from '../ports/desk.js';
-import type { Host } from '../ports/host.js';
-import type { Refs } from '../ports/refs.js';
-import type { Trees } from '../ports/trees.js';
+import type { WorkerState } from '../entities/fleet.ts';
+import type { Finding } from '../entities/finding.ts';
+import type { PortResult } from '../port-result.ts';
+import type { Agents } from '../ports/agents.ts';
+import type { Desk } from '../ports/desk.ts';
+import type { Host } from '../ports/host.ts';
+import type { Refs } from '../ports/refs.ts';
+import type { Trees } from '../ports/trees.ts';
 import {
   agentFinding,
   agentFindingLine,
@@ -19,10 +19,10 @@ import {
   type AgentFindingReadings,
   type ChangesetsUse,
   type PrAnswer,
-} from '../rules/agent-finding.js';
-import { realCommits } from '../rules/empty-claim.js';
-import { CHANGED_PATHS_CAP, type BranchStageReadings } from './plan-walk-branches.js';
-import type { DeskStageReadings } from './plan-walk-desks.js';
+} from '../rules/agent-finding.ts';
+import { realCommits } from '../rules/empty-claim.ts';
+import { CHANGED_PATHS_CAP, type BranchStageReadings } from './plan-walk-branches.ts';
+import type { DeskStageReadings } from './plan-walk-desks.ts';
 
 /** The refs a Changesets reading asks. */
 export type ChangesetsRefs = Pick<Refs, 'defaultBranch' | 'entriesAt'>;

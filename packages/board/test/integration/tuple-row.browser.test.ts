@@ -4,15 +4,15 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { launchBrowser } from '../catalogue/index.js';
+import { launchBrowser } from '../catalogue/index.ts';
 import {
   tupleFromAgent, tupleFromBuild, tupleFromIssue, tupleFromPlan, tupleFromRow,
   type TupleRow,
   tupleFromSlice,
-} from '../../src/app/lib/tuple-row.js';
+} from '../../src/app/lib/tuple-row.ts';
 import { planIndexOf } from '@plot-pm/domain';
-import { AgentRowSchema, IssueRowSchema, RowKindSchema, type AgentRow } from '../../src/contract/schema.js';
-import { TUPLE_TRACKS } from '../../src/app/components/TupleRow.js';
+import { AgentRowSchema, IssueRowSchema, RowKindSchema, type AgentRow } from '../../src/contract/schema.ts';
+import { TUPLE_TRACKS } from '../../src/app/components/TupleRow.tsx';
 
 /**
  * A ROW IS A TUPLE — what only a rendered page can settle.

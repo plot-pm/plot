@@ -1,6 +1,6 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { slotIsStale, type SlotClaim } from '../../rules/concurrency.js';
-import type { HeldSlot, Slots } from '../../ports/slots.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { slotIsStale, type SlotClaim } from '../../rules/concurrency.ts';
+import type { HeldSlot, Slots } from '../../ports/slots.ts';
 
 /** What a fixture's slots start out holding. */
 export interface SlotsFixture {

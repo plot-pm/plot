@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT, pairsOf, parseReadings, proofOf, run } from '../../src/server/entry/merge-subject.js';
+import { EXIT, pairsOf, parseReadings, proofOf, run } from '../../src/server/entry/merge-subject.ts';
 
 /**
  * A MERGE SUBJECT IS KEYED BY PLAN — the bundle's own contract.

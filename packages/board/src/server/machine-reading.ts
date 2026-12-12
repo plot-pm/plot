@@ -1,6 +1,6 @@
 import { accountSpend, estimatedRemaining, measureMachine, type Machine, type SpendRate } from '@plot-pm/domain';
 import { budgetAccount, budgetFile, machineSystem, shellContext } from '@plot-pm/domain/adapters';
-import type { FleetMachine, MachineBudget } from '../contract/schema.js';
+import type { FleetMachine, MachineBudget } from '../contract/schema.ts';
 
 /** How long one reading serves every `/api/fleet` poll, in milliseconds. */
 export const MACHINE_REFRESH_MS = 60_000;

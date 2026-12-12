@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
-import { endedFixerAttempts, fixerPrompt, FIXER_FINDINGS_MAX, parseFixerReroute } from '../src/rules/fixer-start.js';
+import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.ts';
+import { endedFixerAttempts, fixerPrompt, FIXER_FINDINGS_MAX, parseFixerReroute } from '../src/rules/fixer-start.ts';
 
 const HEAD = 'a'.repeat(40);
 const base = { pr: 7, url: 'https://host/pr/7', branch: 'feature/x', head: HEAD };

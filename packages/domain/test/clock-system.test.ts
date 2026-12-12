@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { clockFixed, clockManual, clockSystem } from '../src/adapters/clock/clock-system.js';
+import { clockFixed, clockManual, clockSystem } from '../src/adapters/clock/clock-system.ts';
 
 /**
  * THE CLOCK'S PATHS, EXERCISED WITHOUT WAITING FOR REAL TIME.

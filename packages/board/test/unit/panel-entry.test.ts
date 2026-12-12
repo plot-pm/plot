@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { run, EXIT } from '../../src/server/entry/panel.js';
+import { run, EXIT } from '../../src/server/entry/panel.ts';
 
 /**
  * THE TESTS REPLAY 2026-09-24.

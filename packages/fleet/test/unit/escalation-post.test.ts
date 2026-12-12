@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { trackerFixture, trackerNone, type TrackerFixture } from '@plot-pm/domain/adapters';
 import type { Tracker } from '@plot-pm/domain/ports/tracker';
 
-import { postEscalation, type EscalationPostWorld } from '../../src/shared/escalation-post.js';
+import { postEscalation, type EscalationPostWorld } from '../../src/shared/escalation-post.ts';
 
 const post = { branch: 'feature/x', askedAt: '2026-11-05T10:00:00.000Z', question: 'which?', reason: 'test' };
 

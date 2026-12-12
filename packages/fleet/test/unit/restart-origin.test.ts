@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import type { FleetReading } from '@plot-pm/domain';
-import { restartBranch, type RestartReaders } from '../../src/shared/restart-command.js';
-import { deskFromOrigin } from '../../src/shared/origin-desk.js';
+import { restartBranch, type RestartReaders } from '../../src/shared/restart-command.ts';
+import { deskFromOrigin } from '../../src/shared/origin-desk.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // A restart of a claimed branch whose work exists only on origin: a real bare

@@ -25,14 +25,14 @@ import type { Refs, CommitSubject } from '@plot-pm/domain/ports/refs';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import type { Host, PrLookup } from '@plot-pm/domain/ports/host';
 import type { BoardRunRecord } from '@plot-pm/domain/rules/board-run-end';
-import { askWithHeadroom } from './machine-reading.js';
-import { readConfig } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
-import { usableCommand } from './usable-command.js';
-import { designLogPath, designPromptPath } from './agent-log.js';
-import type { ActOptions } from './action-log.js';
-import { startBoardRun } from './board-run.js';
-import { boundSecondsOf as sharedBoundSecondsOf, pidAlive, readRunState, runGoing, updateRunState } from './fleet-run.js';
+import { askWithHeadroom } from './machine-reading.ts';
+import { readConfig } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
+import { usableCommand } from './usable-command.ts';
+import { designLogPath, designPromptPath } from './agent-log.ts';
+import type { ActOptions } from './action-log.ts';
+import { startBoardRun } from './board-run.ts';
+import { boundSecondsOf as sharedBoundSecondsOf, pidAlive, readRunState, runGoing, updateRunState } from './fleet-run.ts';
 
 /** The `## Plot Config` key naming the command that starts a spec run. */
 export const DESIGN_COMMAND_KEY = 'Design command';

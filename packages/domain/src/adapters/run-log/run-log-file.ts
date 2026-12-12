@@ -1,9 +1,9 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { RunLogStepSchema, type RunLog, type RunLogLine } from '../../ports/run-log.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { RunLogStepSchema, type RunLog, type RunLogLine } from '../../ports/run-log.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable naming the log's directory, for tests.

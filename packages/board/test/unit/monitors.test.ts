@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { BranchMonitor, PlanMonitor, WorktreeManager, FleetMonitors, adoptBatch } from '../../src/server/monitors.js';
-import { plansSignal, refsSignal, worktreesSignal } from '../../src/server/signals.js';
+import { BranchMonitor, PlanMonitor, WorktreeManager, FleetMonitors, adoptBatch } from '../../src/server/monitors.ts';
+import { plansSignal, refsSignal, worktreesSignal } from '../../src/server/signals.ts';
 import { rmTree } from '../helpers.mjs';
 
 const dirs: string[] = [];

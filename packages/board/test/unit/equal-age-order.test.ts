@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { groupByPlan } from '../../src/app/lib/agent-rows/sections.js';
-import { type AgentRow } from '../../src/contract/schema.js';
+import { groupByPlan } from '../../src/app/lib/agent-rows/sections.ts';
+import { type AgentRow } from '../../src/contract/schema.ts';
 
 /**
  * `groupByPlan` orders plans of EQUAL AGE by name — the tiebreak #267 landed

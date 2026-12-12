@@ -49,11 +49,11 @@ import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import type { RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
 import { readRepair, readStack, mergeAt } from '@plot-pm/domain/workflows/merge';
 import { stackLineVerdict } from '@plot-pm/domain/rules/stack-verdict';
-import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
-import { readAutoReview, REVIEW_BOUND_MS } from './auto-review.js';
-import { readConfig } from './config-reader.js';
-import { pidAlive } from './fleet-run.js';
-import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
+import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.ts';
+import { readAutoReview, REVIEW_BOUND_MS } from './auto-review.ts';
+import { readConfig } from './config-reader.ts';
+import { pidAlive } from './fleet-run.ts';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.ts';
 
 /** The `## Plot Config` key that names the GitHub App a merge runs as. */
 export const MERGER_APP_KEY = 'Merger app';

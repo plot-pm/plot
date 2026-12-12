@@ -16,10 +16,10 @@
  * module is imported. The one import from `adapters/` names a constant, not a
  * capability — see `ci-workflow-path.ts`.
  */
-import { CI_WORKFLOW_DIR } from '../adapters/ci-workflow-path.js';
-import { commandRunsScript, withoutComments, withoutQuotes } from './ci-suite.js';
-import { mergeCalls } from './controller-gate.js';
-import { gitPushCalls } from './main-checkout-write.js';
+import { CI_WORKFLOW_DIR } from '../adapters/ci-workflow-path.ts';
+import { commandRunsScript, withoutComments, withoutQuotes } from './ci-suite.ts';
+import { mergeCalls } from './controller-gate.ts';
+import { gitPushCalls } from './main-checkout-write.ts';
 
 /**
  * A path a non-reviewer role may never create, edit or delete: the role

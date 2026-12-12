@@ -24,19 +24,19 @@
 // component that guessed would be the fourth fill site this slice exists to
 // remove.
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
-import { PlanTicketKeys, TicketHrefContext } from './PlanTicketKeys.js';
+import { PlanTicketKeys, TicketHrefContext } from './PlanTicketKeys.tsx';
 import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
-import type { TupleLink, TupleRow as TupleRowData, TupleSegment } from '../lib/tuple-row.js';
+import type { TupleLink, TupleRow as TupleRowData, TupleSegment } from '../lib/tuple-row.ts';
 import { splitBranch, KIND_ICON_PATH,
   LINK_ICON_PATH,
   linkTuplesOf,
   workChipSegments,
   statusTone,
-} from '../lib/tuple-row.js';
-import type { RowKind } from '../../contract/schema.js';
-import type { ActivityPace } from '../lib/agent-rows/activity.js';
-import { ActivitySlot } from '../lib/agent-rows/marks.js';
-import { boardUrl } from '../lib/board-path.js';
+} from '../lib/tuple-row.ts';
+import type { RowKind } from '../../contract/schema.ts';
+import type { ActivityPace } from '../lib/agent-rows/activity.ts';
+import { ActivitySlot } from '../lib/agent-rows/marks.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * The tuple's tracks — the marks lane and the Delivery tab's seven columns,

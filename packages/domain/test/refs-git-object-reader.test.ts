@@ -29,10 +29,10 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 import { execFileSync } from 'node:child_process';
 
-import { answered, failed, unaskable, type PortResult } from '../src/port-result.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { objectsBatch, type ObjectsBatch } from '../src/adapters/refs/objects-batch.js';
-import { installObjectsReader, objectReaders, type ObjectReaders } from '../src/adapters/refs/object-readers.js';
+import { answered, failed, unaskable, type PortResult } from '../src/port-result.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { objectsBatch, type ObjectsBatch } from '../src/adapters/refs/objects-batch.ts';
+import { installObjectsReader, objectReaders, type ObjectReaders } from '../src/adapters/refs/object-readers.ts';
 
 const ISOLATED = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
 

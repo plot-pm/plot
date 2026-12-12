@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { envelopeNextFor, listingPagingFor, walkToLimit } from '../src/adapters/host/listing-paging.js';
-import { pagePossiblyTruncated } from '../src/rules/listing-page.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { envelopeNextFor, listingPagingFor, walkToLimit } from '../src/adapters/host/listing-paging.ts';
+import { pagePossiblyTruncated } from '../src/rules/listing-page.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `pagePossiblyTruncated` answer what `plot-host.sh`'s

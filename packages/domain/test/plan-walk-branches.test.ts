@@ -1,24 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
-import { answered, failed, isAnswered } from '../src/port-result.js';
-import type { Host } from '../src/ports/host.js';
-import type { Refs } from '../src/ports/refs.js';
-import type { PlanRecordBranch } from '../src/ports/plan-store.js';
-import { branchState } from '../src/rules/branch-state.js';
-import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.js';
-import { FleetReadingSchema } from '../src/entities/fleet.js';
-import { readCarriedPrStates } from '../src/rules/scan-listing.js';
-import { indexSettledMergedTips } from '../src/rules/known-pr.js';
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import { foreignPrMemo } from '../src/workflows/plan-walk-cache.js';
-import { foreignPrKey } from '../src/rules/foreign-pr-store.js';
-import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
-import { planReport } from '../src/workflows/plan-walk-report.js';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { answered, failed, isAnswered } from '../src/port-result.ts';
+import type { Host } from '../src/ports/host.ts';
+import type { Refs } from '../src/ports/refs.ts';
+import type { PlanRecordBranch } from '../src/ports/plan-store.ts';
+import { branchState } from '../src/rules/branch-state.ts';
+import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.ts';
+import { FleetReadingSchema } from '../src/entities/fleet.ts';
+import { readCarriedPrStates } from '../src/rules/scan-listing.ts';
+import { indexSettledMergedTips } from '../src/rules/known-pr.ts';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import { foreignPrMemo } from '../src/workflows/plan-walk-cache.ts';
+import { foreignPrKey } from '../src/rules/foreign-pr-store.ts';
+import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
+import { planReport } from '../src/workflows/plan-walk-report.ts';
 
 const INPUT: BranchStageInput = { mainBranch: 'main', planDir: 'docs/plans/' };
 

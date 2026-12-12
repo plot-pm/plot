@@ -1,6 +1,6 @@
-import type { DefaultBranchReading } from '../entities/default-branch.js';
-import { defaultBranchRed, holdsApply } from './default-branch.js';
-import { repairMergeVerdict, type RepairMergeReading } from './repair-pr.js';
+import type { DefaultBranchReading } from '../entities/default-branch.ts';
+import { defaultBranchRed, holdsApply } from './default-branch.ts';
+import { repairMergeVerdict, type RepairMergeReading } from './repair-pr.ts';
 
 /** The commit-status context the default-branch hold is written under. */
 export const MAIN_HOLD_STATUS_CONTEXT = 'plot/main';

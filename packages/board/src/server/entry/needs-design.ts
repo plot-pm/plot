@@ -14,7 +14,7 @@ import {
 import { withPhase, withRecord, withSection } from '@plot-pm/domain/workflows/rendering';
 import type { Write } from '@plot-pm/domain/workflows/decision';
 import { isPlanFile, namesPlan, type PlanPrRefusal } from '@plot-pm/domain/rules/plan-pr';
-import { choosePlanPr, unreadPrsLine, type UnreadPr } from './open-prs.js';
+import { choosePlanPr, unreadPrsLine, type UnreadPr } from './open-prs.ts';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
 import {
   commitAndPush, cutBooking,
@@ -24,7 +24,7 @@ import {
   Refused,
   unlinkSyncSafe,
   type Printer,
-} from './ladder.js';
+} from './ladder.ts';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

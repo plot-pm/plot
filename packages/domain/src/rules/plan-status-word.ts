@@ -1,4 +1,4 @@
-import type { PlanStatus } from './phase.js';
+import type { PlanStatus } from './phase.ts';
 
 /** How a plan card shows its status word. */
 export type PlanStatusTone = 'neutral';

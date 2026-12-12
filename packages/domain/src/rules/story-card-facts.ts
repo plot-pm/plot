@@ -1,10 +1,10 @@
-import type { Action, Alert, CardFacts, Known, Ref } from '../entities/card-facts.js';
-import { resolvePerson, type PersonDirectory } from '../entities/person.js';
-import { StoryStatusSchema } from '../entities/story.js';
-import { derivedStanding, statusBehind } from '../transitions/story.js';
-import type { PlanStatus } from './phase.js';
-import type { PlanSprintReading } from './plan-card-facts.js';
-import { STORY_SLUG_PATTERN, storyIsLive, type StoryIssueLink } from './story-issue.js';
+import type { Action, Alert, CardFacts, Known, Ref } from '../entities/card-facts.ts';
+import { resolvePerson, type PersonDirectory } from '../entities/person.ts';
+import { StoryStatusSchema } from '../entities/story.ts';
+import { derivedStanding, statusBehind } from '../transitions/story.ts';
+import type { PlanStatus } from './phase.ts';
+import type { PlanSprintReading } from './plan-card-facts.ts';
+import { STORY_SLUG_PATTERN, storyIsLive, type StoryIssueLink } from './story-issue.ts';
 
 /** A plan that names the story in its `Story:` field, as the board read it. */
 export interface StoryPlanCardReading {

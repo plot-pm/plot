@@ -1,7 +1,7 @@
-import { gitVersionRefusal } from '../../rules/git-version.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { runProcess } from '../run-script.js';
-import { objectsBatch, type ObjectsBatch } from './objects-batch.js';
+import { gitVersionRefusal } from '../../rules/git-version.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { runProcess } from '../run-script.ts';
+import { objectsBatch, type ObjectsBatch } from './objects-batch.ts';
 
 /** The object readers one process holds, keyed by the common git directory they read. */
 export interface ObjectReaders {

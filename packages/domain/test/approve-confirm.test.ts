@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { approve as transition, isRefusal, type ApproveInput as TransitionInput } from '../src/transitions/plan.js';
-import { approve, decided, refused, type ApproveInput, type ApproveReadings } from '../src/workflows/index.js';
-import { cardControls } from '../src/rules/card-controls.js';
+import { approve as transition, isRefusal, type ApproveInput as TransitionInput } from '../src/transitions/plan.ts';
+import { approve, decided, refused, type ApproveInput, type ApproveReadings } from '../src/workflows/index.ts';
+import { cardControls } from '../src/rules/card-controls.ts';
 
 const SPIKE = [
   { name: 'The spike', branches: [{ branch: 'feature/spike', spike: true }] },

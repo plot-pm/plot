@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** Replaces the calling process's image under the same pid. */
 export interface Reexec {

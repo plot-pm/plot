@@ -8,7 +8,7 @@
  * that makes Plot's plugin gates fail OPEN. So {@link agentRunEnv} is the one
  * place this plan builds that object, and it merges.
  */
-import { spawnContractEnv } from './spawn-contract.js';
+import { spawnContractEnv } from './spawn-contract.ts';
 
 /** The variable every fleet run sets to stop the CLI backgrounding anything. */
 export const BACKGROUND_TASKS_ENV_VAR = 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS';

@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runStreaming } from '../../src/server/fleet.js';
+import { runStreaming } from '../../src/server/fleet.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. This file created sandboxes and removed none, so each run left them

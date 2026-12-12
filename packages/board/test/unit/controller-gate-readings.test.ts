@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { prHoldPersonFile } from '@plot-pm/domain/adapters';
 import type { PortResult } from '@plot-pm/domain';
 import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
-import { EXIT, controllerGateOf, prHoldReadingAt, runGates, type ControllerReadings, type Where } from '../../src/server/entry/gate.js';
-import { run as approve } from '../../src/server/entry/approve.js';
-import { run as deliver } from '../../src/server/entry/deliver.js';
+import { EXIT, controllerGateOf, prHoldReadingAt, runGates, type ControllerReadings, type Where } from '../../src/server/entry/gate.ts';
+import { run as approve } from '../../src/server/entry/approve.ts';
+import { run as deliver } from '../../src/server/entry/deliver.ts';
 
 /**
  * The controller gate against injected readings: which git readings it takes,

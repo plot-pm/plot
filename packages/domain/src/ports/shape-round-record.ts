@@ -1,5 +1,5 @@
-import type { ShapeRoundRecord } from '../entities/shape-round-record.js';
-import type { PortResult } from '../port-result.js';
+import type { ShapeRoundRecord } from '../entities/shape-round-record.ts';
+import type { PortResult } from '../port-result.ts';
 
 /** Keeps one repository's shape-round records, one per plan. */
 export interface ShapeRoundRecordStore {

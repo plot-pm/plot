@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sprintGoal } from '../src/index.js';
+import { sprintGoal } from '../src/index.ts';
 
 /**
  * The goal a sprint file states. A hand-written sprint states it as the bold

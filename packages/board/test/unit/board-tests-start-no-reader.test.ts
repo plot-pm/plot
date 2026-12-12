@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { detachedFor } from '../../src/server/board.js';
+import { detachedFor } from '../../src/server/board.ts';
 import { rmTree } from '../helpers.mjs';
 
 // `test/unit/setup/no-real-detached.ts` replaces the board's default

@@ -1,7 +1,7 @@
-import type { FleetGroup } from './delivery-placement.js';
-import { oldestWaitsClause } from './delivery-work-columns.js';
-import { fleetCard } from './fleet-card.js';
-import { fleetPace, type AgentPace } from './delivery-row-form.js';
+import type { FleetGroup } from './delivery-placement.ts';
+import { oldestWaitsClause } from './delivery-work-columns.ts';
+import { fleetCard } from './fleet-card.ts';
+import { fleetPace, type AgentPace } from './delivery-row-form.ts';
 import {
   HOST_ANSWER_HINT,
   LOW_BUDGET_SHARE,
@@ -12,8 +12,8 @@ import {
   type MachineBudget,
   type MachineHeadroom,
   type MachineReading,
-} from './machine-health.js';
-import type { SupervisorWireState } from './supervisor-reading.js';
+} from './machine-health.ts';
+import type { SupervisorWireState } from './supervisor-reading.ts';
 
 /** How a header group reads: its numbers, its clear sentence, a reading it lacks, or a stopped fleet. */
 export type HeaderKind = 'counts' | 'clear' | 'unread' | 'stopped';

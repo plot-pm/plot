@@ -1,11 +1,11 @@
-import { agent, board, card, column, fleet, row, sprint, story, slice } from './build.js';
+import { agent, board, card, column, fleet, row, sprint, story, slice } from './build.ts';
 import {
   BOARD_PHASES, ELIGIBLE_NOTE, RowKindSchema,
   type Board, type Fleet, type RowKind,
-} from '../../src/contract/schema.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { stateFor } from '../fixtures/card-controls.js';
-import { withTicketFacts } from './ticket-lanes.js';
+} from '../../src/contract/schema.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { stateFor } from '../fixtures/card-controls.ts';
+import { withTicketFacts } from './ticket-lanes.ts';
 
 /**
  * THE CATALOGUE — every state a test can ask for, by name.

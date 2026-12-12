@@ -1,8 +1,8 @@
-import type { PrListingRow } from '../../ports/host.js';
-import type { CiBuildMap } from '../../rules/ci-build-map.js';
-import { ciBuildFields, type CiBuildArm, type CiBuildReading } from '../../rules/ci-build-rows.js';
-import { bindChecks, rowsToBind, SHA_LOOKUPS_PER_PASS, type BoundChecks, type JenkinsShaRun } from '../../rules/jenkins-pr-checks.js';
-import type { JenkinsReads } from '../build/jenkins-api.js';
+import type { PrListingRow } from '../../ports/host.ts';
+import type { CiBuildMap } from '../../rules/ci-build-map.ts';
+import { ciBuildFields, type CiBuildArm, type CiBuildReading } from '../../rules/ci-build-rows.ts';
+import { bindChecks, rowsToBind, SHA_LOOKUPS_PER_PASS, type BoundChecks, type JenkinsShaRun } from '../../rules/jenkins-pr-checks.ts';
+import type { JenkinsReads } from '../build/jenkins-api.ts';
 
 /** Builds a listing read for the commit of one row: how many builds one lookup asks for. */
 const SHA_LOOKUP_LIMIT = 20;

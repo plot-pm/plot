@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AgentPanel, AgentPanelMiss } from '../../server/agent-panel.js';
+import type { AgentPanel, AgentPanelMiss } from '../../server/agent-panel.ts';
 
 /**
  * A worker command → the flowing text the collapsed preview wraps.

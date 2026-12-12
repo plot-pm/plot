@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Headroom } from '@plot-pm/domain';
 import { fixerAdmission } from '@plot-pm/domain/rules/fixer-concurrency';
-import { askWithHeadroom, readOnce, type MachineSlot } from '../../src/shared/machine-reading.js';
+import { askWithHeadroom, readOnce, type MachineSlot } from '../../src/shared/machine-reading.ts';
 
 const slotReading = (headroom: Headroom, fields: Partial<MachineSlot> = {}): { slot: MachineSlot; reads: () => number } => {
   let reads = 0;

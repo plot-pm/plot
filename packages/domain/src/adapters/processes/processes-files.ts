@@ -1,37 +1,37 @@
 import { appendFileSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { KnownDeskReadings, Processes, ProcessReading } from '../../ports/processes.js';
-import { agentState, type AgentStateReadings, type PidLiveness } from '../../rules/agent-state.js';
-import { deskWaitsFree, FREE_WAIT_FILENAME } from '../../rules/desk-loop-alive.js';
-import { deskManifest, manifestDirectory } from '../../rules/desk-manifest.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { KnownDeskReadings, Processes, ProcessReading } from '../../ports/processes.ts';
+import { agentState, type AgentStateReadings, type PidLiveness } from '../../rules/agent-state.ts';
+import { deskWaitsFree, FREE_WAIT_FILENAME } from '../../rules/desk-loop-alive.ts';
+import { deskManifest, manifestDirectory } from '../../rules/desk-manifest.ts';
 import {
   agentAlive,
   DEFAULT_AGENT_GRACE_SECONDS,
   DEFAULT_AGENT_PROCESS,
   pidIsCurrent,
   type ProcessRow,
-} from '../../rules/pid-current.js';
-import { processAnswers, scriptRunner, type FixedAnswers, type ProcessRunner } from '../git-dirs/git-dirs.js';
-import { stateHomeAtSync } from '../main-checkout.js';
-import { runProcess } from '../run-script.js';
-import type { ShellContext } from '../scripts.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
-import { signalZero } from '../signal-zero.js';
-import { treesGit } from '../trees/trees-git.js';
-import { processesShell } from './processes-shell.js';
-import { processesTable, type TableRead } from './processes-table.js';
-import { livenessTokenFifo } from '../liveness-token/liveness-token-fifo.js';
-import { monitorTime } from '../../rules/worker-ending.js';
-import { AGENT_FINDINGS_FILE, DESK_LOG_FILE } from '../../rules/desk-quiet.js';
+} from '../../rules/pid-current.ts';
+import { processAnswers, scriptRunner, type FixedAnswers, type ProcessRunner } from '../git-dirs/git-dirs.ts';
+import { stateHomeAtSync } from '../main-checkout.ts';
+import { runProcess } from '../run-script.ts';
+import type { ShellContext } from '../scripts.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
+import { signalZero } from '../signal-zero.ts';
+import { treesGit } from '../trees/trees-git.ts';
+import { processesShell } from './processes-shell.ts';
+import { processesTable, type TableRead } from './processes-table.ts';
+import { livenessTokenFifo } from '../liveness-token/liveness-token-fifo.ts';
+import { monitorTime } from '../../rules/worker-ending.ts';
+import { AGENT_FINDINGS_FILE, DESK_LOG_FILE } from '../../rules/desk-quiet.ts';
 import {
   PASS_FILE,
   RELEASED_WITH_NO_EXIT,
   workerLiveness,
   type TokenReading,
   type LivenessAnswer,
-} from '../../rules/worker-liveness.js';
+} from '../../rules/worker-liveness.ts';
 
 /** What {@link readWorkerReadings} reads beside the files: the process questions and the desk's work. */
 export interface DeskFilesIo {

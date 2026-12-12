@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import type { Sprint } from '../src/entities/sprint.js';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import type { Sprint } from '../src/entities/sprint.ts';
 import {
   claimStaleMsOf,
   fleetOwner,
@@ -10,8 +10,8 @@ import {
   type ClaimCommit,
   type FleetOwnerInput,
   type FleetScopeInput,
-} from '../src/rules/fleet-scope.js';
-import { fixerPrNext, slicePrNext, type FixerPrNextReadings } from '../src/rules/slice-pr-next.js';
+} from '../src/rules/fleet-scope.ts';
+import { fixerPrNext, slicePrNext, type FixerPrNextReadings } from '../src/rules/slice-pr-next.ts';
 
 const HEAD = 'a'.repeat(40);
 const NOW = Date.parse('2026-11-20T12:00:00Z');

@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
 import { startServer } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import {
   BOARD_ARTIFACT_PATHS, type AgentRow, type Fleet, type Stuck,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 
 /** One bundle, standing for any of the nine — the set is asserted separately. */
 const ARTIFACT = BOARD_ARTIFACT_PATHS[0]!;

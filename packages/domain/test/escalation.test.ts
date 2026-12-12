@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { escalationComment, escalationMarker, escalationReason, planIssueId, planIssueValue } from '../src/rules/escalation.js';
+import { escalationComment, escalationMarker, escalationReason, planIssueId, planIssueValue } from '../src/rules/escalation.ts';
 
 describe('escalationReason', () => {
   it('reads the reason of an escalated row', () => {

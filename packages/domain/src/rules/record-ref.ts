@@ -13,7 +13,7 @@
  *
  * @concept record-ref
  */
-import { writeTarget } from './write-target.js';
+import { writeTarget } from './write-target.ts';
 
 /** The default branch holds the records. */
 export interface DefaultRecordRef {

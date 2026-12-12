@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProbePrompt, WriteProbe } from '@plot-pm/domain/ports/write-probe';
 
-import { promptsToProbe, run } from '../../src/server/entry/write-probe.js';
+import { promptsToProbe, run } from '../../src/server/entry/write-probe.ts';
 
 /** The fallback prompt alone, as `--start` probes it with no `PLOT_AGENT`. */
 const FALLBACK: ProbePrompt[] = [{ file: '/repo/.plot/worker-prompt.sh', charter: null }];

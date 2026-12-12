@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { prRowPlacement, prChecksSuppressedByMerge, awaitsMarkReady, type PrRowReadings } from '../src/rules/pr-row.js';
+import { prRowPlacement, prChecksSuppressedByMerge, awaitsMarkReady, type PrRowReadings } from '../src/rules/pr-row.ts';
 
 const readings = (over: Partial<PrRowReadings> = {}): PrRowReadings => ({
   mergeable: 'mergeable',

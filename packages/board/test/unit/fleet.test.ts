@@ -15,19 +15,19 @@ import {
   withEstate,
   estateReport,
   minutesSince,
-} from '../../src/server/fleet.js';
+} from '../../src/server/fleet.ts';
 import { workerQuestions } from '@plot-pm/fleet/shared/worker-question';
 import { rmTree } from '../helpers.mjs';
 import {
   AgentRowSchema, DRAFT_PLAN_NOTE, ELIGIBLE_NOTE, PR_UNKNOWN_NOTE, unknownPhaseNote,
   type AgentRow, type FleetReading,
-} from '../../src/contract/schema.js';
-import { showsWorkerLog } from '../../src/app/components/AgentList.js';
-import type { PrRecord } from '../../src/server/fleet.js';
+} from '../../src/contract/schema.ts';
+import { showsWorkerLog } from '../../src/app/components/AgentList.tsx';
+import type { PrRecord } from '../../src/server/fleet.ts';
 import { parsePhaseMap, prRowPlacement, parsePersonDirectory, FleetReadingSchema, answered } from '@plot-pm/domain';
 import { DEFAULT_PHASE_MAP, phaseOfPlan } from '@plot-pm/domain/rules/workflow-phases';
 import { assemblePlanWalk, planRow } from '@plot-pm/domain/workflows/plan-walk-assembly';
-import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.js';
+import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.ts';
 
 // The classifier is where the tab's judgments live: which group a branch lands
 // in IS the answer to "what should I do next". Tested as pure functions rather

@@ -4,11 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { appendFileSync } from 'node:fs';
 
-import { spendForTick, type HostTally } from '../../src/server/entry/registryd-main.js';
-import { tick, tickLine } from '../../src/server/entry/registryd.js';
-import type { SupervisorWorld } from '../../src/shared/supervisor.js';
-import { freshScanState } from '../../src/shared/fleet-scan.js';
-import { freshIssueState } from '../../src/shared/issue-refresh.js';
+import { spendForTick, type HostTally } from '../../src/server/entry/registryd-main.ts';
+import { tick, tickLine } from '../../src/server/entry/registryd.ts';
+import type { SupervisorWorld } from '../../src/shared/supervisor.ts';
+import { freshScanState } from '../../src/shared/fleet-scan.ts';
+import { freshIssueState } from '../../src/shared/issue-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // #2815: the tick line prints one requests-an-hour figure per loop, and the

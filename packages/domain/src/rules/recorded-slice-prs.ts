@@ -1,7 +1,7 @@
-import type { PlanRecord } from '../ports/plan-store.js';
-import { REFERENCE, unquoted } from './cross-repo-reference.js';
-import { planIsFinished } from './plan-names-branch.js';
-import type { SliceRecordReading } from './unrecorded-slice-prs.js';
+import type { PlanRecord } from '../ports/plan-store.ts';
+import { REFERENCE, unquoted } from './cross-repo-reference.ts';
+import { planIsFinished } from './plan-names-branch.ts';
+import type { SliceRecordReading } from './unrecorded-slice-prs.ts';
 
 const same = (a: string, b: string | null): boolean => b !== null && a.toLowerCase() === b.toLowerCase();
 

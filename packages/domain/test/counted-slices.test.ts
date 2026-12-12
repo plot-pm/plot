@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countedSlicesByPlan, type CountedPlanFacts } from '../src/rules/counted-slices.js';
+import { countedSlicesByPlan, type CountedPlanFacts } from '../src/rules/counted-slices.ts';
 
 const facts = (plan: string, phase: string, type: string, slices: readonly string[]): CountedPlanFacts => ({
   plan,

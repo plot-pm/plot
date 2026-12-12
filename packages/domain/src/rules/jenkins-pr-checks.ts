@@ -1,6 +1,6 @@
-import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.js';
+import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.ts';
 
-export { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.js';
+export { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.ts';
 
 /**
  * A Jenkins build as `plot-host.sh`'s sha-bound read reports it.

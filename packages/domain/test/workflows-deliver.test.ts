@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deliver, decided, refused, type DeliverReadings, type Write } from '../src/workflows/index.js';
+import { deliver, decided, refused, type DeliverReadings, type Write } from '../src/workflows/index.ts';
 
 const ready = (over: Partial<DeliverReadings> = {}): DeliverReadings => ({
   slug: 'a-plan',

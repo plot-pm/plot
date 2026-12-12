@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BranchStateSchema } from '../src/entities/fleet.js';
+import { BranchStateSchema } from '../src/entities/fleet.ts';
 import {
   branchState,
   namedSlices,
@@ -8,7 +8,7 @@ import {
   withPlanLandings,
   type BranchReadings,
   type WaitsReading,
-} from '../src/rules/branch-state.js';
+} from '../src/rules/branch-state.ts';
 
 /**
  * ONE CASE PER STATE, FROM READINGS THE TEST SUPPLIES — no host, no git.

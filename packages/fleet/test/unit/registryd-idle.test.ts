@@ -9,8 +9,8 @@ import { notifiedSentAt } from '@plot-pm/domain/rules/notified-sent-at';
 import { idleEpisodeKey, sliceIdle } from '@plot-pm/domain/rules/slice-idle';
 import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
 
-import { mergeMemoOver, notifyIdleSlices, idleWorldForRepo } from '../../src/server/entry/registryd-main.js';
-import type { TickReport } from '../../src/server/entry/registryd.js';
+import { mergeMemoOver, notifyIdleSlices, idleWorldForRepo } from '../../src/server/entry/registryd-main.ts';
+import type { TickReport } from '../../src/server/entry/registryd.ts';
 
 /**
  * `notifyIdleSlices` and `idleWorldForRepo` — wave 2's applier and reader,

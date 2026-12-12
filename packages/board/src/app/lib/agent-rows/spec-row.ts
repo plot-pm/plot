@@ -1,5 +1,5 @@
-import type { DesignStatus } from '../../../contract/schema.js';
-import type { PlanLevelRow } from './plan-level-row.js';
+import type { DesignStatus } from '../../../contract/schema.ts';
+import type { PlanLevelRow } from './plan-level-row.tsx';
 
 /**
  * The sentence shown once, above the section rows, when the fleet is halted

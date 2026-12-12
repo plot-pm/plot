@@ -1,11 +1,11 @@
-import type { Caller } from '../workflows/decision.js';
-import type { MergedAnswer, PrLookup } from '../ports/host.js';
-import type { RemoteShaReading } from '../ports/refs.js';
-import type { PortResult } from '../port-result.js';
-import type { OriginPlanReading } from './origin-resume.js';
-import { isEmptyClaim, type CommitReading } from './empty-claim.js';
-import { SPRINT_BRANCH_PREFIX } from './slice-base.js';
-import { planIsFinished } from './plan-names-branch.js';
+import type { Caller } from '../workflows/decision.ts';
+import type { MergedAnswer, PrLookup } from '../ports/host.ts';
+import type { RemoteShaReading } from '../ports/refs.ts';
+import type { PortResult } from '../port-result.ts';
+import type { OriginPlanReading } from './origin-resume.ts';
+import { isEmptyClaim, type CommitReading } from './empty-claim.ts';
+import { SPRINT_BRANCH_PREFIX } from './slice-base.ts';
+import { planIsFinished } from './plan-names-branch.ts';
 
 /** Why the delete controller refuses a branch. */
 export type LooseDeleteRefusal =

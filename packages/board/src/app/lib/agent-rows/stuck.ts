@@ -2,11 +2,11 @@ import {
   type AgentRow,
   type Stuck,
   type StuckState,
-} from '../../../contract/schema.js';
-import { prStatus, stateStatus, workerStatus } from '../tuple-row.js';
-import { agoLabel } from '../../components/AgentPanelFacts.js';
-import { LIVE_WORKERS } from './slices.js';
-import { isFinished } from './row-identity.js';
+} from '../../../contract/schema.ts';
+import { prStatus, stateStatus, workerStatus } from '../tuple-row.ts';
+import { agoLabel } from '../../components/AgentPanelFacts.tsx';
+import { LIVE_WORKERS } from './slices.ts';
+import { isFinished } from './row-identity.ts';
 
 /**
  * Does this row get the live indicator?

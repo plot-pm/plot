@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.js';
-import { canonicalBoardPath } from './lib/board-path.js';
+import { App } from './App.tsx';
+import { canonicalBoardPath } from './lib/board-path.ts';
 import './index.css';
 
 // A board under a path opened as `/plot` shows as `/plot/`, so an address the

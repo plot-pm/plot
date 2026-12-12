@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
 
-import { stateSyncStampOf, stateSyncTick } from '../../src/shared/state-sync-tick.js';
-import { fleetDivisors } from '../../src/shared/fleet-clock.js';
+import { stateSyncStampOf, stateSyncTick } from '../../src/shared/state-sync-tick.ts';
+import { fleetDivisors } from '../../src/shared/fleet-clock.ts';
 
 type Run = { stdout: string; stderr: string; code: number };
 const scriptsOf = (answers: Run[]) => {

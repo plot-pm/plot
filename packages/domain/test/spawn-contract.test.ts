@@ -11,7 +11,7 @@ import {
   spawnerStatusEntry,
   spawnerStatusLines,
   spawnerStatusText,
-} from '../src/rules/spawn-contract.js';
+} from '../src/rules/spawn-contract.ts';
 
 describe('spawnContractEnv', () => {
   it('carries SPAWN_CONTRACT under SPAWN_CONTRACT_ENV', () => {

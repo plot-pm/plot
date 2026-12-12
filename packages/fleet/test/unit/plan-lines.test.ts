@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { answered, failed } from '@plot-pm/domain';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 
-import { heldPlanNames, PLAN_NAMES_HOLD_MS, readPlanLines, type PlanLines } from '../../src/shared/plan-lines.js';
+import { heldPlanNames, PLAN_NAMES_HOLD_MS, readPlanLines, type PlanLines } from '../../src/shared/plan-lines.ts';
 
 const record = (file: string, branches: readonly string[]): PlanRecord =>
   ({ file, slices: [{ branches: branches.map((branch) => ({ branch, deferred: false, deferredReason: '' })) }] }) as unknown as PlanRecord;

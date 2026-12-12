@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, expandAgentFolds, type Catalogue } from '../catalogue/index.js';
-import type { AgentRow, Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, expandAgentFolds, type Catalogue } from '../catalogue/index.ts';
+import type { AgentRow, Fleet } from '../../src/contract/schema.ts';
 
 /**
  * THE HAND-OVER NOTE AS A READER SEES IT — #1150, the rendering half only.

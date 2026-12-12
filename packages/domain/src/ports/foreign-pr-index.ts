@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { ForeignPrIndex } from '../entities/foreign-pr-index.js';
+import type { PortResult } from '../port-result.ts';
+import type { ForeignPrIndex } from '../entities/foreign-pr-index.ts';
 
 /**
  * Keeps the `MERGED` answers of PRs in other repositories, across processes.

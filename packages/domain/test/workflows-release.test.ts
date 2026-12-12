@@ -6,8 +6,8 @@ import {
   itemLabel,
   type ReleaseReadings,
   type Write,
-} from '../src/workflows/index.js';
-import { keyFromText } from '../src/rules/sprint-release.js';
+} from '../src/workflows/index.ts';
+import { keyFromText } from '../src/rules/sprint-release.ts';
 
 const ready = (over: Partial<ReleaseReadings> = {}): ReleaseReadings => ({
   sprintItems: [],

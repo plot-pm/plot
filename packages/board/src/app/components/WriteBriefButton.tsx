@@ -1,5 +1,5 @@
-import type { DispatchInfo } from '../../contract/schema.js';
-import { ImplementButton } from './ImplementButton.js';
+import type { DispatchInfo } from '../../contract/schema.ts';
+import { ImplementButton } from './ImplementButton.tsx';
 
 /**
  * *Write brief* — the way out of the refusal, offered where the refusal is read.

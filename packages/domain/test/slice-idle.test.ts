@@ -7,8 +7,8 @@ import {
   sliceIdle,
   type SliceIdleReading,
   type SliceIdleWorld,
-} from '../src/rules/slice-idle.js';
-import { MERGE_REASK_MS } from '../src/rules/merge-reading.js';
+} from '../src/rules/slice-idle.ts';
+import { MERGE_REASK_MS } from '../src/rules/merge-reading.ts';
 
 /**
  * `sliceIdle` — the delivery loop's once-per-stall notification rule (wave 2

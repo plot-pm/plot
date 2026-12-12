@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { ReapRecord, ReapRecordRow, ReapRecordRowKind, ReapRecordSnapshot } from '../../ports/reap-record.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { ReapRecord, ReapRecordRow, ReapRecordRowKind, ReapRecordSnapshot } from '../../ports/reap-record.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable naming the record's directory, for tests.

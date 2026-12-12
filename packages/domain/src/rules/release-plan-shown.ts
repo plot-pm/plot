@@ -1,7 +1,7 @@
-import { declaresSpelling, resolvePerson, samePerson } from '../entities/person.js';
-import type { MineCounts, MineMode } from './mine-mode.js';
-import { comparableLogin, type Ownership, type Reader } from './ownership.js';
-import { planOwner, type PlanOwnerReadings } from './plan-owner.js';
+import { declaresSpelling, resolvePerson, samePerson } from '../entities/person.ts';
+import type { MineCounts, MineMode } from './mine-mode.ts';
+import { comparableLogin, type Ownership, type Reader } from './ownership.ts';
+import { planOwner, type PlanOwnerReadings } from './plan-owner.ts';
 
 /**
  * Whose a Release delivery plan row is, by the Owner the row shows.

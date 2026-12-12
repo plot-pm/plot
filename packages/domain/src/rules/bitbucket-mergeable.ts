@@ -1,4 +1,4 @@
-import type { Mergeability } from '../entities/pr.js';
+import type { Mergeability } from '../entities/pr.ts';
 
 /** The `mergeable` word plus why, where the word is `unknown`. */
 export interface MergeableReading {

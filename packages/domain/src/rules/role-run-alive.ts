@@ -18,7 +18,7 @@
  *
  * @concept role-run-alive
  */
-import type { RoleName } from './role-command.js';
+import type { RoleName } from './role-command.ts';
 
 /** What the process table said of one pid. */
 export type PidCheck = 'alive' | 'dead' | 'unanswerable';

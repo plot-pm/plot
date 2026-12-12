@@ -1,14 +1,14 @@
 // The release cell's one button: each disabled state in order, and the bound of a hold the button takes.
 import { describe, expect, it } from 'vitest';
 
-import { answered } from '../src/port-result.js';
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import type { ReleaseHoldPersonRecord, ReleaseHoldView } from '../src/entities/release-hold-person.js';
-import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.js';
-import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
-import { APPROVE_HOLD_UNREAD, APPROVE_NO_DEFAULT_ROW, releaseApproveButton } from '../src/rules/release-approve-button.js';
-import { passkeyOriginReason, releaseHoldView, releasePersonHold } from '../src/rules/release-hold-person.js';
-import { releaseHoldAt } from '../src/workflows/release-hold.js';
+import { answered } from '../src/port-result.ts';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import type { ReleaseHoldPersonRecord, ReleaseHoldView } from '../src/entities/release-hold-person.ts';
+import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.ts';
+import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.ts';
+import { APPROVE_HOLD_UNREAD, APPROVE_NO_DEFAULT_ROW, releaseApproveButton } from '../src/rules/release-approve-button.ts';
+import { passkeyOriginReason, releaseHoldView, releasePersonHold } from '../src/rules/release-hold-person.ts';
+import { releaseHoldAt } from '../src/workflows/release-hold.ts';
 
 const HEAD = 'e150fd7c1'.padEnd(40, '0');
 const SHORT = HEAD.slice(0, 9);

@@ -1,8 +1,8 @@
-import { PR_HOLD_PERSON_VERSION, type PrHoldPersonRecord } from '../entities/pr-hold-person.js';
-import type { Host } from '../ports/host.js';
-import type { PrHoldPersonStore } from '../ports/pr-hold-person.js';
-import { prPersonHold } from '../rules/pr-hold-person.js';
-import type { Caller } from './decision.js';
+import { PR_HOLD_PERSON_VERSION, type PrHoldPersonRecord } from '../entities/pr-hold-person.ts';
+import type { Host } from '../ports/host.ts';
+import type { PrHoldPersonStore } from '../ports/pr-hold-person.ts';
+import { prPersonHold } from '../rules/pr-hold-person.ts';
+import type { Caller } from './decision.ts';
 
 /** Why a PR hold or a lift refused. Each is the end of the action: nothing is written. */
 export type PrHoldRefusal = 'unattended' | 'unaskable' | 'already-held' | 'pr-not-open' | 'not-held';

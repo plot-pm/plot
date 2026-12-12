@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   agentsForReader, ownedFromTicket, readMineStrict, rowsForReader, ticketPlanOwners, ticketsForReader, writeMineStrict,
   type PlanOwners,
-} from '../../src/app/lib/agent-rows/mine-filter.js';
-import { deliveryMapping, sliceItemId, ticketItemId, type DeliveryMapInput, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import type { AgentRow, IssueRow, TicketLaneRow, TicketSourceShape } from '../../src/contract/schema.js';
+} from '../../src/app/lib/agent-rows/mine-filter.ts';
+import { deliveryMapping, sliceItemId, ticketItemId, type DeliveryMapInput, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import type { AgentRow, IssueRow, TicketLaneRow, TicketSourceShape } from '../../src/contract/schema.ts';
 import { lanesForReader, ownership, parsePersonDirectory, placeDelivery, type MineMode, type Reader } from '@plot-pm/domain';
 
 /**

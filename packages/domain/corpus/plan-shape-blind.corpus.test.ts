@@ -12,8 +12,8 @@ import {
   maskCode,
   planLineRegions,
   planShape,
-} from '../src/rules/plan-shape.js';
-import { describingAs, type Disagreement, type Sides } from './compare.js';
+} from '../src/rules/plan-shape.ts';
+import { describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * The blind copy against the shape read, over this repository's plans and a

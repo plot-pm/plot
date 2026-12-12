@@ -1,7 +1,7 @@
 import { isAnswered, topicSet, type TopicTicket } from '@plot-pm/domain';
-import { buildBoard, buildBoardFrom, refsFor, type BuildBoardOptions, type BuiltBoard } from '../board.js';
-import { boardInputsToServe, buildFleet } from '../fleet.js';
-import type { Board, Column, Fleet } from '../../contract/schema.js';
+import { buildBoard, buildBoardFrom, refsFor, type BuildBoardOptions, type BuiltBoard } from '../board.ts';
+import { boardInputsToServe, buildFleet } from '../fleet.ts';
+import type { Board, Column, Fleet } from '../../contract/schema.ts';
 
 /**
  * Where a controller reads the estate from.

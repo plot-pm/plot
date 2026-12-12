@@ -11,7 +11,7 @@ import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { AdmissionCandidate } from '@plot-pm/domain/rules/admission-candidates';
 import { removeTree } from '../rm-tree.mjs';
-import { admitTimeoutMs, runAutoAdmitPass, type AdmitRun, type AdmitWorld } from '../../src/shared/auto-admit.js';
+import { admitTimeoutMs, runAutoAdmitPass, type AdmitRun, type AdmitWorld } from '../../src/shared/auto-admit.ts';
 
 const HEAD = 'a'.repeat(40);
 const NOW = Date.parse('2026-12-09T12:00:00Z');

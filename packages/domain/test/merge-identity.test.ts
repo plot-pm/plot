@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mergeIdentity, type MergerAppReading } from '../src/rules/merge-identity.js';
+import { mergeIdentity, type MergerAppReading } from '../src/rules/merge-identity.ts';
 
 describe('mergeIdentity', () => {
   it('answers app for a usable key on GitHub', () => {

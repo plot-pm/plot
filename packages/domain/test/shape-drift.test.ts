@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { shapeDrift } from '../src/rules/shape-drift.js';
-import type { ShapeReading, JurorReading } from '../src/rules/shape-reading.js';
-import type { ShapeRead, SliceShape } from '../src/rules/plan-shape.js';
+import { shapeDrift } from '../src/rules/shape-drift.ts';
+import type { ShapeReading, JurorReading } from '../src/rules/shape-reading.ts';
+import type { ShapeRead, SliceShape } from '../src/rules/plan-shape.ts';
 
 /** A reading with the given author letter, juror reading and slice lines. */
 const reading = (author: ShapeRead, juror: JurorReading = { juror: 'absent' }, slices: SliceShape[] = []): ShapeReading => ({

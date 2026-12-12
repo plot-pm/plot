@@ -7,17 +7,17 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
 import {
   JIRA_NO_BASE_URL,
   JIRA_NO_CREDENTIALS,
   jiraApi,
   jiraBaseUrl,
   type JiraApiOptions,
-} from '../src/adapters/tracker/jira-api.js';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.js';
-import type { LimitObservation } from '../src/ports/host.js';
+} from '../src/adapters/tracker/jira-api.ts';
+import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
+import type { LimitObservation } from '../src/ports/host.ts';
 
 /** One request the stub server saw. */
 interface Seen {

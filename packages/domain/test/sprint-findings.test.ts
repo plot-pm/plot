@@ -12,7 +12,7 @@ import {
   type SprintFindingsInput,
   type SprintVerdictReading,
   type TicketRecord,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const PLAN = '2026-12-01-the-plan';
 const SLUG = 'the-plan';

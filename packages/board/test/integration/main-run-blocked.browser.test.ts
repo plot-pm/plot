@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, scenario, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * THE RUN MAIN WAITS BEHIND — what is seen.

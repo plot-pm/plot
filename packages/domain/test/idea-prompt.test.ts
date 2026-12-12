@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ideaPrompt, issueFieldOf } from '../src/rules/idea-prompt.js';
-import { issuesOf } from '../src/rules/state-transition.js';
+import { ideaPrompt, issueFieldOf } from '../src/rules/idea-prompt.ts';
+import { issuesOf } from '../src/rules/state-transition.ts';
 
 const input = {
   ticket: '12',

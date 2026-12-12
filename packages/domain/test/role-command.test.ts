@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { ROLE_NAMES, roleAgentsJson, roleCommand, roleTools, type RoleAgentRef } from '../src/rules/role-command.js';
+import { ROLE_NAMES, roleAgentsJson, roleCommand, roleTools, type RoleAgentRef } from '../src/rules/role-command.ts';
 
 const ref = (over: Partial<RoleAgentRef> = {}): RoleAgentRef => ({
   name: 'fixer',

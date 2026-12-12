@@ -3,9 +3,9 @@ import { type Page } from 'playwright';
 import {
   openCatalogue, board as buildBoard, card as buildCard, column, fleet as buildFleet,
   row as buildRow, type Catalogue,
-} from '../catalogue/index.js';
-import { controlsFor } from '../fixtures/card-controls.js';
-import { DRAFT_PLAN_NOTE, type AgentRow } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { controlsFor } from '../fixtures/card-controls.ts';
+import { DRAFT_PLAN_NOTE, type AgentRow } from '../../src/contract/schema.ts';
 
 /**
  * A PROVEN TRACER CARD SAYS `proven`, OFFERS DELIVER AND SITS IN DESIGN; A SLICE

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Pr, PrState } from '../src/entities/pr.js';
-import type { PrHoldPersonRecord, PrHoldReading } from '../src/entities/pr-hold-person.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
-import { prHoldAt, prHoldLiftAt, type PrHoldPorts } from '../src/workflows/pr-hold.js';
+import type { Pr, PrState } from '../src/entities/pr.ts';
+import type { PrHoldPersonRecord, PrHoldReading } from '../src/entities/pr-hold-person.ts';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.ts';
+import { prHoldAt, prHoldLiftAt, type PrHoldPorts } from '../src/workflows/pr-hold.ts';
 
 const T0 = Date.parse('2026-12-06T21:53:42.000Z');
 const T1 = Date.parse('2026-12-06T22:30:00.000Z');

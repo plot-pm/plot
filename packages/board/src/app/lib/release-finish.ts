@@ -1,5 +1,5 @@
-import { post } from './passkey-client.js';
-import { boardUrl } from './board-path.js';
+import { post } from './passkey-client.ts';
+import { boardUrl } from './board-path.ts';
 
 /**
  * The sentence a "Book as Released" click shows for the route's answer.

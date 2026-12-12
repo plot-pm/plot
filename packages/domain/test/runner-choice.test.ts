@@ -4,7 +4,7 @@ import {
   runnerChoice,
   SDK_NEEDS_FRAGMENT_REASON,
   type RunnerChoiceReading,
-} from '../src/rules/runner-choice.js';
+} from '../src/rules/runner-choice.ts';
 
 const boardReading = (over: Partial<RunnerChoiceReading> = {}): RunnerChoiceReading => ({
   agentRunner: '',

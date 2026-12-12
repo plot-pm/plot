@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { activityVeto, cpuDeltaCentis, logActivity, subtreeCpuCentis } from '../src/rules/log-activity.js';
-import type { ProcessRow } from '../src/rules/pid-current.js';
-import type { IdleInputs } from '../src/entities/ending.js';
+import { activityVeto, cpuDeltaCentis, logActivity, subtreeCpuCentis } from '../src/rules/log-activity.ts';
+import type { ProcessRow } from '../src/rules/pid-current.ts';
+import type { IdleInputs } from '../src/entities/ending.ts';
 
 const row = (pid: number, ppid: number, cpuCentis: number): ProcessRow => ({ pid, ppid, startedAt: 0, cpuCentis, comm: 'x' });
 

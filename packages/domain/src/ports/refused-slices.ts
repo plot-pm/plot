@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** Who refused a slice, why, and when; each field is `''` where the record holds none. */
 export interface SliceRefusal {

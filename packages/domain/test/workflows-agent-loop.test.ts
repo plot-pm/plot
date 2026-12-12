@@ -1,20 +1,20 @@
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.js';
-import { backgroundDropCorrection } from '../src/rules/background-drop.js';
-import type { Write } from '../src/workflows/decision.js';
-import { supervise } from '../src/workflows/supervise.js';
-import { buildFindingFor, checksFromRuns } from '../src/rules/checks-verdict.js';
-import { buildJenkins } from '../src/adapters/build/build-jenkins.js';
-import type { SupervisionReadings } from '../src/rules/supervision.js';
-import { deskLifecycle, type DeskReadings as LifecycleDeskReadings } from '../src/rules/desk-lifecycle.js';
-import { endingIsAttributable, isDecision, isRefusal } from '../src/transitions/agent.js';
-import { readDeclaration } from '../src/entities/declaration.js';
-import { performDecision } from '../src/adapters/performer/perform-fs.js';
+import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.ts';
+import { backgroundDropCorrection } from '../src/rules/background-drop.ts';
+import type { Write } from '../src/workflows/decision.ts';
+import { supervise } from '../src/workflows/supervise.ts';
+import { buildFindingFor, checksFromRuns } from '../src/rules/checks-verdict.ts';
+import { buildJenkins } from '../src/adapters/build/build-jenkins.ts';
+import type { SupervisionReadings } from '../src/rules/supervision.ts';
+import { deskLifecycle, type DeskReadings as LifecycleDeskReadings } from '../src/rules/desk-lifecycle.ts';
+import { endingIsAttributable, isDecision, isRefusal } from '../src/transitions/agent.ts';
+import { readDeclaration } from '../src/entities/declaration.ts';
+import { performDecision } from '../src/adapters/performer/perform-fs.ts';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 const BRANCH = 'infra/the-loop-has-a-workflow';
 const WORKTREE = '/estate/.worktrees/infra-the-loop-has-a-workflow';

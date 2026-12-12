@@ -9,7 +9,7 @@
  * @concept slice-base
  */
 
-import type { PlanRecord } from '../ports/plan-store.js';
+import type { PlanRecord } from '../ports/plan-store.ts';
 
 /** The prefix of a sprint integration branch, as `local-checks-base.ts` names it. */
 export const SPRINT_BRANCH_PREFIX = 'sprint/';

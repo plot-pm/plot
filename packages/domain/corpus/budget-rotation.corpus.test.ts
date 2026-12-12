@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { GENERATION_MS, rotationDue } from '../src/rules/budget-rotation.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { GENERATION_MS, rotationDue } from '../src/rules/budget-rotation.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `rotationDue` answer what `plot-budget.sh`'s `budget_rotation_due`

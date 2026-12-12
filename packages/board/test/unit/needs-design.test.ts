@@ -6,7 +6,7 @@ import type { PortResult } from '@plot-pm/domain';
 import type { PlanStore, PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { perform, Refused, type Context } from '../../src/server/entry/needs-design.js';
+import { perform, Refused, type Context } from '../../src/server/entry/needs-design.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 const SLUG = 'a-plan';

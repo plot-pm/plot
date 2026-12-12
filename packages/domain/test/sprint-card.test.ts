@@ -10,8 +10,8 @@ import {
   type Reader,
   type SprintCardSprint,
   type WorkItemReading,
-} from '../src/index.js';
-import { countedSlicesByPlan } from '../src/rules/counted-slices.js';
+} from '../src/index.ts';
+import { countedSlicesByPlan } from '../src/rules/counted-slices.ts';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const reader: Reader = { hostUser: 'jwloka', directory: parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht') };

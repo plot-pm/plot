@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CardFactsSchema } from '../src/entities/card-facts.js';
-import { storyCardFacts, type StoryCardFactsReadings, type StoryPlanCardReading } from '../src/rules/story-card-facts.js';
+import { CardFactsSchema } from '../src/entities/card-facts.ts';
+import { storyCardFacts, type StoryCardFactsReadings, type StoryPlanCardReading } from '../src/rules/story-card-facts.ts';
 
 const plan = (slug: string, over: Partial<StoryPlanCardReading> = {}): StoryPlanCardReading => ({
   slug, key: null, title: slug.toUpperCase(), status: 'approved', state: 'approved', sprint: '', ...over,

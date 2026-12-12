@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
-import type { PrRecord } from '../../src/server/fleet.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
 
 // A BRANCH THAT CARRIES COMMITS IS VISIBLE, whether or not anyone opened a pull
 // request for it.

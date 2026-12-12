@@ -1,4 +1,4 @@
-import type { SpendRate } from './budget-record.js';
+import type { SpendRate } from './budget-record.ts';
 
 /**
  * The remaining count a bucket's display reads: the stated count where the reading carries one, else an estimate.

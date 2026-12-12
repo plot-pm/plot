@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { sameCommit } from '../src/rules/same-commit.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { sameCommit } from '../src/rules/same-commit.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * Does `sameCommit` answer what `plot-host.sh`'s Bitbucket pinned `pr-merge`

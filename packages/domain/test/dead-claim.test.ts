@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered } from '../src/port-result.js';
-import type { CommitReading } from '../src/rules/empty-claim.js';
-import { deadClaim, deadClaims } from '../src/rules/dead-claim.js';
-import { ORPHANED_CLAIM_AGE_MS, type ClaimAnswerReadings } from '../src/rules/claim.js';
+import { answered } from '../src/port-result.ts';
+import type { CommitReading } from '../src/rules/empty-claim.ts';
+import { deadClaim, deadClaims } from '../src/rules/dead-claim.ts';
+import { ORPHANED_CLAIM_AGE_MS, type ClaimAnswerReadings } from '../src/rules/claim.ts';
 
 /** An empty claim marker: titled `plot: claim `, tree unchanged — the #2162/#2154 Started-record shape. */
 const STARTED_RECORD: CommitReading = {

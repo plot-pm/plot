@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
 
-import type { PortResult } from '../../port-result.js';
-import type { HostAnswer, ScriptOptions, Scripts, StartedRun } from '../../ports/scripts.js';
-import { EXIT_OK, EXIT_PARTIAL, EXIT_QUOTA, EXIT_SECONDARY, EXIT_UNASKABLE } from '../host-exit.js';
-import { killGroup, runProcess, runScript, runScriptSync } from '../run-script.js';
-import { FIXED_ENV_KEYS, processAnswers, withFixedEnv, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { PortResult } from '../../port-result.ts';
+import type { HostAnswer, ScriptOptions, Scripts, StartedRun } from '../../ports/scripts.ts';
+import { EXIT_OK, EXIT_PARTIAL, EXIT_QUOTA, EXIT_SECONDARY, EXIT_UNASKABLE } from '../host-exit.ts';
+import { killGroup, runProcess, runScript, runScriptSync } from '../run-script.ts';
+import { FIXED_ENV_KEYS, processAnswers, withFixedEnv, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** `env` without the variables that name this process's checkout. */
 const withoutFixedEnv = (env: NodeJS.ProcessEnv): Record<string, string> =>

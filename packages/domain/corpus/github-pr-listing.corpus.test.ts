@@ -4,12 +4,12 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { GH_QUERIES_FROM, githubPrListing } from '../src/adapters/host/github-pr-listing.js';
-import { hostShell, prListingArgs } from '../src/adapters/host/host-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import type { PrListing } from '../src/ports/host.js';
-import { canonical, readListingFixtures, replayClient, startGithubReplay, type ListingFixture } from '../test/fixtures/github-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { GH_QUERIES_FROM, githubPrListing } from '../src/adapters/host/github-pr-listing.ts';
+import { hostShell, prListingArgs } from '../src/adapters/host/host-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import type { PrListing } from '../src/ports/host.ts';
+import { canonical, readListingFixtures, replayClient, startGithubReplay, type ListingFixture } from '../test/fixtures/github-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process GitHub PR listing and `plot-host.sh pr-list` answer the

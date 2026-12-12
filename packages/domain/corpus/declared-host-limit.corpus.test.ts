@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { declaredHostLimit } from '../src/rules/declared-host-limit.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { declaredHostLimit } from '../src/rules/declared-host-limit.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `declaredHostLimit` answer what `plot-host.sh`'s `budget_reading

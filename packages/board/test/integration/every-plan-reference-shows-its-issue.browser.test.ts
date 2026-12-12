@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import {
   openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue,
-} from '../catalogue/index.js';
+} from '../catalogue/index.ts';
 
 /**
  * EVERY PLAN REFERENCE SHOWS ITS ISSUE — the panels half. The prefix rule is

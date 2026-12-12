@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { livenessTokenFifo } from '@plot-pm/domain/adapters/liveness-token/liveness-token-fifo';
 import { TOKEN_FILENAME, TOKEN_ON_PATH_ENV } from '@plot-pm/domain/rules/worker-liveness';
 
-import { acquireToken, recordPassFile } from '../../src/server/entry/worker-loop.js';
+import { acquireToken, recordPassFile } from '../../src/server/entry/worker-loop.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const made: string[] = [];

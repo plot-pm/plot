@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   NO_TICKET_ROW_REASON, PLAN_NAMED_REASON, SCOPE_INCOMPLETE, scopePlanSlugs, scopeTickets, ticketIsMine,
   type ScopeTicketCard, type ScopeTicketRow, type ScopeTicketsInput,
-} from '../src/rules/scope-tickets.js';
-import { reviewIssueTitle } from '../src/rules/review-issue.js';
-import type { TicketSource } from '../src/rules/ownership.js';
+} from '../src/rules/scope-tickets.ts';
+import { reviewIssueTitle } from '../src/rules/review-issue.ts';
+import type { TicketSource } from '../src/rules/ownership.ts';
 
 const HOST: TicketSource = { service: 'github', match: 'host-login' };
 const ME = { hostUser: 'me' };

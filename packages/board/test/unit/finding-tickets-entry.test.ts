@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trackerFixture } from '@plot-pm/domain/adapters';
 import type { Issue } from '@plot-pm/domain/entities/issue';
 import { TICKET_TRIAGE_MARKER } from '@plot-pm/domain/rules/review-issue';
-import { EXIT, run, type Deps } from '../../src/server/entry/finding-tickets.js';
+import { EXIT, run, type Deps } from '../../src/server/entry/finding-tickets.ts';
 
 const ticket = (id: string): Issue =>
   ({

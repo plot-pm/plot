@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ShapeRoundRecord } from '../src/entities/shape-round-record.js';
-import { shapeRoundNext } from '../src/rules/shape-round-next.js';
-import { shapeRoundPrompt } from '../src/rules/shape-round-prompt.js';
+import type { ShapeRoundRecord } from '../src/entities/shape-round-record.ts';
+import { shapeRoundNext } from '../src/rules/shape-round-next.ts';
+import { shapeRoundPrompt } from '../src/rules/shape-round-prompt.ts';
 
 const NOW = Date.parse('2026-12-09T12:00:00Z');
 const HEAD = 'a'.repeat(40);

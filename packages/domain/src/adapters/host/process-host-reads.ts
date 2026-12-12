@@ -1,7 +1,7 @@
-import type { Host } from '../../ports/host.js';
-import type { ShellContext } from '../scripts.js';
-import type { GithubApi } from './github-api.js';
-import { hostShell } from './host-shell.js';
+import type { Host } from '../../ports/host.ts';
+import type { ShellContext } from '../scripts.ts';
+import type { GithubApi } from './github-api.ts';
+import { hostShell } from './host-shell.ts';
 
 /** The composed in-process reads of this process, by repository root. */
 const composed = new Map<string, Host>();

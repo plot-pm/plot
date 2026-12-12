@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planHeadAdds, planHeadLines } from '../src/rules/plan-head-lines.js';
+import { planHeadAdds, planHeadLines } from '../src/rules/plan-head-lines.ts';
 
 const REVIEW = 'plan not approved yet — still in review';
 const SIX = '6 slices wait';

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
-import type { MergerAppReading } from '../../rules/merge-identity.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { MergerAppReading } from '../../rules/merge-identity.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** `plot-merger-token.mjs`, the Merger App's half of `plot-host.sh pr-merge`. */
 const MERGER_TOKEN_SCRIPT = 'plot-merger-token.mjs';

@@ -15,7 +15,7 @@ import {
   slugOfBranch,
   unpushedPlanNote,
   unreadableRefNote,
-} from '../src/rules/phase-gate.js';
+} from '../src/rules/phase-gate.ts';
 
 const homes = { planDir: 'docs/plans', storyDir: 'docs/stories' };
 const doc = (state: string): string => `# P\n\n## Status\n\n- **State:** ${state}\n`;

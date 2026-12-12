@@ -2507,8 +2507,8 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  * read ONE name from ONE place.
  *
  */
-export { BOARD_ARTIFACT_PATHS } from './bundles.generated.js';
-import { BOARD_ARTIFACT_PATHS } from './bundles.generated.js';
+export { BOARD_ARTIFACT_PATHS } from './bundles.generated.ts';
+import { BOARD_ARTIFACT_PATHS } from './bundles.generated.ts';
 
 /**
  * Is this path one of the generated build artifacts?

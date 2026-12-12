@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered } from '../src/port-result.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import type { BranchReadings } from '../src/rules/branch-state.js';
-import { assemblePlanWalk, hasBranchLines } from '../src/workflows/plan-walk-assembly.js';
-import type { FleetReadingHeader } from '../src/workflows/plan-walk-assembly.js';
-import type { BranchStageReadings, PrDetail } from '../src/workflows/plan-walk-branches.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
-import { planReport, reportBanner, reportFooter, reportNotes } from '../src/workflows/plan-walk-report.js';
-import type { ReportContext } from '../src/workflows/plan-walk-report.js';
+import { answered } from '../src/port-result.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import type { BranchReadings } from '../src/rules/branch-state.ts';
+import { assemblePlanWalk, hasBranchLines } from '../src/workflows/plan-walk-assembly.ts';
+import type { FleetReadingHeader } from '../src/workflows/plan-walk-assembly.ts';
+import type { BranchStageReadings, PrDetail } from '../src/workflows/plan-walk-branches.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
+import { planReport, reportBanner, reportFooter, reportNotes } from '../src/workflows/plan-walk-report.ts';
+import type { ReportContext } from '../src/workflows/plan-walk-report.ts';
 
 const plan = (file: string, branches: string[]): PlanRecord =>
   ({

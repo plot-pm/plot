@@ -1,11 +1,11 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { Card, DispatchInfo } from '../../contract/schema.js';
-import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
-import { useReasonTooltip } from './ui/reason-tooltip.js';
-import { ActionMessage, ActionMessageTarget } from './ui/action-message.js';
-import { noteDispatched, useDispatchNotice } from '../lib/dispatch-notice.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { Card, DispatchInfo } from '../../contract/schema.ts';
+import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.tsx';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
+import { ActionMessage, ActionMessageTarget } from './ui/action-message.tsx';
+import { noteDispatched, useDispatchNotice } from '../lib/dispatch-notice.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * WHAT THE BUTTON WATCHES — the count its own action moves.

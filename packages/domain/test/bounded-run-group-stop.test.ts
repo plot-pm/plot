@@ -18,7 +18,6 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STANDIN = path.join(HERE, 'fixtures/bounded-run-group-standin.mjs');
-const LOADER = path.join(HERE, 'fixtures/ts-strip-loader.mjs');
 
 /** How long the stand-in may take to report `READY`. */
 const READINESS_BOUND_MS = 10_000;
@@ -67,9 +66,8 @@ const trackExit = (child: ChildProcess): TrackedExit => {
 };
 
 /**
- * Spawns the stand-in with the flags its own `.ts` imports need: type
- * stripping for the real adapter source, and the resolver hook that maps a
- * `.js` specifier to its sibling `.ts` file where no `.js` exists.
+ * Spawns the stand-in with type stripping, which its own `.ts` imports of
+ * the real adapter source need.
  *
  * @param args - the stand-in's arguments, starting with its out file.
  * @param env - variables merged over `process.env` for the stand-in.
@@ -77,7 +75,7 @@ const trackExit = (child: ChildProcess): TrackedExit => {
 const spawnStandin = (args: readonly string[], env: Readonly<Record<string, string>> = {}): ChildProcess =>
   spawn(
     process.execPath,
-    ['--experimental-strip-types', '--import', LOADER, STANDIN, ...args],
+    ['--experimental-strip-types', STANDIN, ...args],
     { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } },
   );
 
@@ -553,8 +551,8 @@ describe('a group stop reaches boundedRun\'s child and its descendants', () => {
 describe('boundedRunProcess on a command that cannot start', () => {
   it('answers failed for a missing executable', async () => {
     outFile = freshOutFile();
-    const { boundedRunProcess } = await import('../src/adapters/bounded-run/bounded-run-process.js');
-    const { processesShell } = await import('../src/adapters/processes/processes-shell.js');
+    const { boundedRunProcess } = await import('../src/adapters/bounded-run/bounded-run-process.ts');
+    const { processesShell } = await import('../src/adapters/processes/processes-shell.ts');
     const run = boundedRunProcess(processesShell({ repoRoot: process.cwd(), scriptDir: '/nonexistent' }));
     const result = await run.run(path.join(scratch, 'no-such-command'), [], {
       cwd: scratch,
@@ -568,8 +566,8 @@ describe('boundedRunProcess on a command that cannot start', () => {
 describe('boundedRunProcess onStarted', () => {
   it('hands the child\'s pid to onStarted, and a throwing callback leaves the run to finish', async () => {
     outFile = freshOutFile();
-    const { boundedRunProcess } = await import('../src/adapters/bounded-run/bounded-run-process.js');
-    const { processesShell } = await import('../src/adapters/processes/processes-shell.js');
+    const { boundedRunProcess } = await import('../src/adapters/bounded-run/bounded-run-process.ts');
+    const { processesShell } = await import('../src/adapters/processes/processes-shell.ts');
     const run = boundedRunProcess(processesShell({ repoRoot: process.cwd(), scriptDir: '/nonexistent' }));
     const started: number[] = [];
     const result = await run.run('sh', ['-c', 'echo "$$"'], {

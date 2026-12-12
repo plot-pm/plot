@@ -8,7 +8,7 @@ import {
   PlanSliceSchema,
   PlanSchema,
   FleetReadingSchema,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The entity graph, specified where it now lives.

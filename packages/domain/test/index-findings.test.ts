@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DefaultBranchReading } from '../src/entities/default-branch.js';
-import { findingKey, type Finding } from '../src/entities/finding.js';
-import type { PrIndex, PrIndexRow } from '../src/entities/pr-index.js';
+import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
+import { findingKey, type Finding } from '../src/entities/finding.ts';
+import type { PrIndex, PrIndexRow } from '../src/entities/pr-index.ts';
 import {
   MERGED_WINDOW_MS,
   diffFindings,
   indexFindings,
   type IndexReadings,
-} from '../src/rules/index-findings.js';
+} from '../src/rules/index-findings.ts';
 
 const NOW = '2026-10-10T12:00:00Z';
 const hoursAgo = (h: number): string => new Date(Date.parse(NOW) - h * 3_600_000).toISOString();

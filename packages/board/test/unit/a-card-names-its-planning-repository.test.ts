@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { card } from '../catalogue/index.js';
-import { PlanCard } from '../../src/app/components/PlanCard.js';
-import { presentCard } from '../../src/app/lib/card-presentation.js';
-import type { Card } from '../../src/contract/schema.js';
+import { card } from '../catalogue/index.ts';
+import { PlanCard } from '../../src/app/components/PlanCard.tsx';
+import { presentCard } from '../../src/app/lib/card-presentation.ts';
+import type { Card } from '../../src/contract/schema.ts';
 
 const render = (c: Card) => renderToStaticMarkup(createElement(PlanCard, {
   card: c, accent: 'neutral', showSprint: true, showStory: true, onOpen: () => {},

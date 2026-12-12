@@ -41,7 +41,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 import { execFileSync } from 'node:child_process';
 import { PR_INDEX_VERSION } from '@plot-pm/domain';
 
-import { run, metricsWeeksArg } from '../../src/server/entry/main.js';
+import { run, metricsWeeksArg } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

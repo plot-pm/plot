@@ -18,7 +18,7 @@ import {
   type BranchReading,
   type ApproveInput,
   type TransitionPlan,
-} from '../src/transitions/plan.js';
+} from '../src/transitions/plan.ts';
 
 /** A plan in the phase and channel a test needs, with everything else valid. */
 const planWith = (over: Partial<TransitionPlan> = {}): TransitionPlan => ({

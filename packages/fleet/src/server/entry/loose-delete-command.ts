@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { callerOf, type Caller } from '@plot-pm/domain';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { deleteLooseBranch, type LooseDeletePorts } from '../../shared/loose-delete-command.js';
+import { deleteLooseBranch, type LooseDeletePorts } from '../../shared/loose-delete-command.ts';
 
 /**
  * The master agent's `loose-delete` controller, with no board and no HTTP.

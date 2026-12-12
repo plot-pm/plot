@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { shellContext } from '../src/adapters/scripts.js';
-import { trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import type { PortResult } from '../src/port-result.js';
-import type { IssueRead, Tracker } from '../src/ports/tracker.js';
-import { canonical } from '../test/fixtures/github-replay.js';
-import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeFixture, type SentRequest } from '../test/fixtures/github-exchange-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import type { PortResult } from '../src/port-result.ts';
+import type { IssueRead, Tracker } from '../src/ports/tracker.ts';
+import { canonical } from '../test/fixtures/github-replay.ts';
+import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeFixture, type SentRequest } from '../test/fixtures/github-exchange-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process GitHub issue reads and `plot-host.sh issue-list` answer

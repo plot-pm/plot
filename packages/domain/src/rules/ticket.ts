@@ -1,8 +1,8 @@
-import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
-import type { RouteDecisionFileReading } from '../entities/route-decision.js';
-import type { TicketRecord, TicketRoute } from '../entities/ticket-record.js';
-import { fixerAttemptsExhausted, fixerReroutedOn } from './fixer-attempts.js';
-import type { ReviewCounts } from './review-verdict.js';
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
+import type { RouteDecisionFileReading } from '../entities/route-decision.ts';
+import type { TicketRecord, TicketRoute } from '../entities/ticket-record.ts';
+import { fixerAttemptsExhausted, fixerReroutedOn } from './fixer-attempts.ts';
+import type { ReviewCounts } from './review-verdict.ts';
 
 /** The commit-status context the review writes its verdict under. */
 export const REVIEW_STATUS_CONTEXT = 'plot/review';

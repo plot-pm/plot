@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { decodeEndingAskRow, endingAskRecordFile } from '../src/adapters/ending-ask-record/ending-ask-record-file.js';
-import type { EndingAskRecord } from '../src/ports/ending-ask-record.js';
+import { decodeEndingAskRow, endingAskRecordFile } from '../src/adapters/ending-ask-record/ending-ask-record-file.ts';
+import type { EndingAskRecord } from '../src/ports/ending-ask-record.ts';
 
 const PLAN = '2026-10-07-a-plan';
 const ENDING_AT = '2026-10-08T10:00:00.000Z';

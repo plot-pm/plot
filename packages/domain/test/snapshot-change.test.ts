@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addPending, changeOf, contentChanged, watchTargets, type WatchLayout } from '../src/rules/snapshot-change.js';
+import { addPending, changeOf, contentChanged, watchTargets, type WatchLayout } from '../src/rules/snapshot-change.ts';
 
 const layout: WatchLayout = {
   repoRoot: '/repo',

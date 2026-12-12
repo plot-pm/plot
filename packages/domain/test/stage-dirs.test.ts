@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { makeStageDir, removeLiveStageDirs, removeStageDir } from '../src/adapters/stage-dirs.js';
+import { makeStageDir, removeLiveStageDirs, removeStageDir } from '../src/adapters/stage-dirs.ts';
 
 const MODULE = fileURLToPath(new URL('../src/adapters/stage-dirs.ts', import.meta.url));
 

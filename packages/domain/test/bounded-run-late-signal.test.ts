@@ -18,7 +18,6 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STANDIN = path.join(HERE, 'fixtures/bounded-run-group-standin.mjs');
-const LOADER = path.join(HERE, 'fixtures/ts-strip-loader.mjs');
 
 /** Readiness wait (10 s) plus the stand-in's own synchronous zombie poll, which is bounded by the OS reaping its own child — in practice under a second. */
 const TEST_TIMEOUT_MS = 20_000;
@@ -27,7 +26,7 @@ const TEST_TIMEOUT_MS = 20_000;
 const spawnStandin = (args: readonly string[]): ChildProcess =>
   spawn(
     process.execPath,
-    ['--experimental-strip-types', '--import', LOADER, STANDIN, ...args],
+    ['--experimental-strip-types', STANDIN, ...args],
     { detached: true, stdio: ['ignore', 'pipe', 'pipe'] },
   );
 

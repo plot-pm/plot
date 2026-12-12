@@ -8,8 +8,8 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { refsFixture } from '@plot-pm/domain/adapters';
 import { failed } from '@plot-pm/domain';
 
-import { buildBoard } from '../../src/server/board.js';
-import { type Card } from '../../src/contract/schema.js';
+import { buildBoard } from '../../src/server/board.ts';
+import { type Card } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

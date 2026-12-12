@@ -21,8 +21,8 @@ import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
 import type { Refs } from '@plot-pm/domain';
 import { readSwitch } from '@plot-pm/fleet/shared/fleet-settings-store';
-import { checkSprintMembers } from './sprint-member-check.js';
-import { commitAndPush, cutBooking, gitBlobOid, localDate, realLockFor, realPlanPath, recordStateReceipt, Refused, type PushLock, type Printer } from './ladder.js';
+import { checkSprintMembers } from './sprint-member-check.ts';
+import { commitAndPush, cutBooking, gitBlobOid, localDate, realLockFor, realPlanPath, recordStateReceipt, Refused, type PushLock, type Printer } from './ladder.ts';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';

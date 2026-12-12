@@ -5,7 +5,7 @@ import {
   encodeIssueIndex,
   ISSUE_INDEX_VERSION,
   type IssueIndex,
-} from '../src/entities/issue-index.js';
+} from '../src/entities/issue-index.ts';
 
 const store = (overrides: Partial<IssueIndex> = {}): IssueIndex => ({
   v: ISSUE_INDEX_VERSION,

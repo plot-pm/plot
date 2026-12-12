@@ -1,8 +1,8 @@
 import http from 'node:http';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
-import type { FleetReading } from '../contract/schema.js';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
+import type { FleetReading } from '../contract/schema.ts';
 import type { DeskMonitors } from '@plot-pm/domain';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { amendSlice, type AmendReaders } from '@plot-pm/fleet/shared/amend-command';

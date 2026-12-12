@@ -1,7 +1,7 @@
-import type { PortResult } from '../port-result.js';
-import type { TokenCountsRecord } from '../entities/slice-spend.js';
-import type { RoleAgentRef } from '../rules/role-command.js';
-import type { PermissionDenialReading } from '../rules/sample.js';
+import type { PortResult } from '../port-result.ts';
+import type { TokenCountsRecord } from '../entities/slice-spend.ts';
+import type { RoleAgentRef } from '../rules/role-command.ts';
+import type { PermissionDenialReading } from '../rules/sample.ts';
 
 /**
  * One agent run — the connector a fleet agent starts from TypeScript.

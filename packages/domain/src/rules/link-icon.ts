@@ -1,5 +1,5 @@
-import type { ItemKind } from './delivery-placement.js';
-import type { LinkTarget } from './delivery-row-form.js';
+import type { ItemKind } from './delivery-placement.ts';
+import type { LinkTarget } from './delivery-row-form.ts';
 
 /** The kinds of place a link's icon names. */
 export type LinkIconKind =

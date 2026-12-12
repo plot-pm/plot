@@ -1,4 +1,4 @@
-import type { TreeBlob } from '../ports/refs.js';
+import type { TreeBlob } from '../ports/refs.ts';
 
 /** The directory part of a slash-separated path; `''` for a bare name. */
 const dirOf = (path: string): string => {

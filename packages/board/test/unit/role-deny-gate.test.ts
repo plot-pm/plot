@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
-import { EXIT, NAME_ONLY_GATES, roleDenyGateOf, runGates } from '../../src/server/entry/gate.js';
+import { EXIT, NAME_ONLY_GATES, roleDenyGateOf, runGates } from '../../src/server/entry/gate.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /**

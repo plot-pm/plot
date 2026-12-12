@@ -9,17 +9,17 @@ import { releaseFinishRecordFile, releaseFinishRecordPath } from '@plot-pm/domai
 import type { StateHome } from '@plot-pm/domain/entities/state-home';
 import { RELEASE_FINISH_RECORD_VERSION } from '@plot-pm/domain/entities/release-finish-record';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 import {
   RELEASE_UNBOOKED_READ_MS,
   forgetReleaseUnbooked,
   releasePrOfTag,
   releaseUnbookedFor,
-} from '../../src/server/release-unbooked-reading.js';
+} from '../../src/server/release-unbooked-reading.ts';
 import { execFileSync } from 'node:child_process';
 import { bookReleasedAction, unbookedReleaseRow } from '@plot-pm/domain/rules/delivery-row-form';
 import { releaseUnbookedEvidence, type ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
-import { ReleaseUnbookedShownSchema } from '../../src/contract/schema.js';
+import { ReleaseUnbookedShownSchema } from '../../src/contract/schema.ts';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const live = { beatAt: NOW - 1_000 } as unknown as FleetdHeartbeat;

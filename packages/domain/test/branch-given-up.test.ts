@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { branchGivenUp, branchGivenUpBy, type PlanBranchLines } from '../src/rules/branch-given-up.js';
+import { branchGivenUp, branchGivenUpBy, type PlanBranchLines } from '../src/rules/branch-given-up.ts';
 
 const plan = (active: boolean, branch: string, deferred: boolean): PlanBranchLines => ({
   active,

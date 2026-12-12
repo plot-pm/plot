@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { liveOnMerge, pulseOmitsPlan } from '../src/rules/pulse-omits-plan.js';
+import { liveOnMerge, pulseOmitsPlan } from '../src/rules/pulse-omits-plan.ts';
 
 const TYPES = ['docs', 'infra', 'feature', 'bug', 'Docs', ''];
 

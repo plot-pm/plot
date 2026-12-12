@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { type AgentRow, type Fleet, type Slice } from '../../src/contract/schema.js';
-import { withFacts } from '../fixtures/card-facts.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { type AgentRow, type Fleet, type Slice } from '../../src/contract/schema.ts';
+import { withFacts } from '../fixtures/card-facts.ts';
 
 /**
  * WHERE A WAVE ROW IS HIDDEN, ITS CONTROL IS NOT — the half a rendered page

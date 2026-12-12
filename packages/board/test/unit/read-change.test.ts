@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { readChange, REVIEW_DIFF_MAX_BYTES } from '../../src/server/entry/review.js';
+import { readChange, REVIEW_DIFF_MAX_BYTES } from '../../src/server/entry/review.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /**

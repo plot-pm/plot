@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { gatesCell, type Cell } from '@plot-pm/domain';
-import { RowCell, type LinkHandlers } from '../../src/app/components/DeliveryRows.js';
+import { RowCell, type LinkHandlers } from '../../src/app/components/DeliveryRows.tsx';
 
 /**
  * `RowCell` as markup: the gate marks carry the domain's outcome, the Do verb

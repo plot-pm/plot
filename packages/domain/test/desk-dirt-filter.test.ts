@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bundlePathsOf, deskDirtFilter } from '../src/rules/desk-dirt-filter.js';
+import { bundlePathsOf, deskDirtFilter } from '../src/rules/desk-dirt-filter.ts';
 
 describe('deskDirtFilter', () => {
   it('keeps real work and strips the status code', () => {

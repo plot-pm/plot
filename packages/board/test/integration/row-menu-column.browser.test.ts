@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, fleet as buildFleet, scenario, type Catalogue } from '../catalogue/index.js';
-import { type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, fleet as buildFleet, scenario, type Catalogue } from '../catalogue/index.ts';
+import { type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * The `⋯` column: every Delivery row's Do cell is its last cell and starts at one x in every section, as the shipped

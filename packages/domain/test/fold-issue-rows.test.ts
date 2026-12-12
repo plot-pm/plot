@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { foldChangedIssueRows, foldIssueRows } from '../src/rules/fold-issue-rows.js';
-import type { IssueIndexRow } from '../src/entities/issue-index.js';
+import { foldChangedIssueRows, foldIssueRows } from '../src/rules/fold-issue-rows.ts';
+import type { IssueIndexRow } from '../src/entities/issue-index.ts';
 
 const row = (over: Partial<IssueIndexRow> = {}): IssueIndexRow => ({
   number: '1',

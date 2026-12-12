@@ -3,7 +3,7 @@ import {
   exitWhenIdle,
   IDLE_LIMIT_MS,
   IDLE_CHECK_INTERVAL_MS,
-} from '../../src/server/lifetime.js';
+} from '../../src/server/lifetime.ts';
 
 /**
  * THE GAP `exitWithParent` LEAVES, and the measurement that found it.

@@ -8,11 +8,11 @@ import {
   type SliceSpend,
   type SliceSpendRun,
   type SliceSpendSeal,
-} from '../src/entities/slice-spend.js';
-import type { AgentRunResult } from '../src/ports/agent-run.js';
-import type { SliceSpendRecord } from '../src/ports/slice-spend.js';
-import { readSpend, spendSummary } from '../src/rules/slice-spend-record.js';
-import { recordSliceRun } from '../src/workflows/slice-spend.js';
+} from '../src/entities/slice-spend.ts';
+import type { AgentRunResult } from '../src/ports/agent-run.ts';
+import type { SliceSpendRecord } from '../src/ports/slice-spend.ts';
+import { readSpend, spendSummary } from '../src/rules/slice-spend-record.ts';
+import { recordSliceRun } from '../src/workflows/slice-spend.ts';
 
 const record = (over: Partial<SliceSpendSeal> = {}): SliceSpendSeal => ({
   branch: 'feature/a',

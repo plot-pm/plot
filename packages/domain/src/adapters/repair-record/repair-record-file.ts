@@ -1,11 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeRepairRecord, encodeRepairRecord, type RepairRecord } from '../../entities/repair-record.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { RepairRecordStore } from '../../ports/repair-record.js';
-import { baseRepairPath, validBase } from '../default-branch/default-branch-file.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeRepairRecord, encodeRepairRecord, type RepairRecord } from '../../entities/repair-record.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { RepairRecordStore } from '../../ports/repair-record.ts';
+import { baseRepairPath, validBase } from '../default-branch/default-branch-file.ts';
 
 /** Where the record lives under a state home. */
 export const repairRecordPath = (home: StateHome): string =>

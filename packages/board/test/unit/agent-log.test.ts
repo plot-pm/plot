@@ -12,14 +12,14 @@ import {
   isUnderAgentLogDir,
   migrateAgentLogs,
   MIGRATION_MARKER,
-} from '../../src/server/agent-log.js';
-import { deliverLogPath } from '../../src/server/deliver.js';
-import { dispatchLogPath } from '../../src/server/dispatch.js';
-import { implementLogPath } from '../../src/server/implement.js';
-import { approveLogPath } from '../../src/server/approve.js';
-import { ideaLogPath, ideaPromptPath } from '../../src/server/idea.js';
-import { storyLogPath, storyPromptPath } from '../../src/server/story.js';
-import { resliceLogPath } from '../../src/server/reslice.js';
+} from '../../src/server/agent-log.ts';
+import { deliverLogPath } from '../../src/server/deliver.ts';
+import { dispatchLogPath } from '../../src/server/dispatch.ts';
+import { implementLogPath } from '../../src/server/implement.ts';
+import { approveLogPath } from '../../src/server/approve.ts';
+import { ideaLogPath, ideaPromptPath } from '../../src/server/idea.ts';
+import { storyLogPath, storyPromptPath } from '../../src/server/story.ts';
+import { resliceLogPath } from '../../src/server/reslice.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

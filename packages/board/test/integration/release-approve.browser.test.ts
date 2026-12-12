@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * The Release group's "Approve release" button is SEEN. `releaseStatusLine` in the

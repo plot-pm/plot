@@ -6,9 +6,9 @@ import {
   AgentStateSchema, WorkerActivitySchema, isLiveState, isBrokenState,
 } from '../../src/contract/schema';
 import { AgentStateSchema as DomainAgentStateSchema } from '@plot-pm/domain';
-import { rowsFromPulse } from '../../src/server/fleet.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
 import type { FleetReading } from '../../src/contract/schema';
-import { SOME_FACTS } from '../fixtures/card-facts.js';
+import { SOME_FACTS } from '../fixtures/card-facts.ts';
 
 describe('FleetWaitingSchema — unassigned and assignedToOthers default for an older server', () => {
   it('defaults both counts to 0 when the payload carries neither field', () => {

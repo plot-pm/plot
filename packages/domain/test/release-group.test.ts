@@ -16,11 +16,11 @@ import {
   type ReleaseGroupSprint,
   type ReleaseRowReading,
   type WorkItemReading,
-} from '../src/index.js';
-import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
-import { compareSemver } from '../src/entities/version.js';
-import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
-import type { ReleaseHoldView } from '../src/entities/release-hold-person.js';
+} from '../src/index.ts';
+import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.ts';
+import { compareSemver } from '../src/entities/version.ts';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.ts';
+import type { ReleaseHoldView } from '../src/entities/release-hold-person.ts';
 
 const HOLDABLE: ReleaseHoldView = { hold: { holds: false, reason: 'no-record' }, holdable: 'holdable', pr: 300, head: null, held: [] };
 

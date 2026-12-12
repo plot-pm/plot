@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { processReadingOf, readWorkerReadings, recordTokenRelease, type DeskFilesIo } from '../src/adapters/processes/processes-files.js';
-import type { ProcessRow } from '../src/rules/pid-current.js';
-import { PASS_FILE, RELEASED_WITH_NO_EXIT, type TokenReading } from '../src/rules/worker-liveness.js';
+import { processReadingOf, readWorkerReadings, recordTokenRelease, type DeskFilesIo } from '../src/adapters/processes/processes-files.ts';
+import type { ProcessRow } from '../src/rules/pid-current.ts';
+import { PASS_FILE, RELEASED_WITH_NO_EXIT, type TokenReading } from '../src/rules/worker-liveness.ts';
 
 const made = mkdtempSync(join(tmpdir(), 'plot-processes-token-'));
 afterAll(() => rmSync(made, { recursive: true, force: true }));

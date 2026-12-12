@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BranchStateSchema, type BranchState } from '../src/entities/fleet.js';
+import { BranchStateSchema, type BranchState } from '../src/entities/fleet.ts';
 import {
   BRANCH_LIFECYCLE,
   branchStateObservable,
@@ -9,7 +9,7 @@ import {
   refProblems,
   refReleasable,
   type RefReadings,
-} from '../src/transitions/branch.js';
+} from '../src/transitions/branch.ts';
 
 const BRANCH = 'feature/six-lifecycles-declare-their-rules';
 

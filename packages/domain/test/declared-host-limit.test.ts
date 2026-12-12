@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_PREDICTED_HOST_LIMIT, declaredHostLimit } from '../src/rules/declared-host-limit.js';
+import { DEFAULT_PREDICTED_HOST_LIMIT, declaredHostLimit } from '../src/rules/declared-host-limit.ts';
 
 describe('declaredHostLimit', () => {
   it('reads a positive whole number as the hourly limit', () => {

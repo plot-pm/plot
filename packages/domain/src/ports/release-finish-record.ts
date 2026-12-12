@@ -1,5 +1,5 @@
-import type { ReleaseFinishRecord } from '../entities/release-finish-record.js';
-import type { PortResult } from '../port-result.js';
+import type { ReleaseFinishRecord } from '../entities/release-finish-record.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps the last finish record of each release version, and of each release PR

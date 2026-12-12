@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
-import type { Pr, PrState } from '../src/entities/pr.js';
-import type { PrIndex, PrIndexRow } from '../src/entities/pr-index.js';
-import { decodeRouteDecision, encodeRouteDecision, type RouteDecisionFileReading, type RouteDecisionRecord } from '../src/entities/route-decision.js';
-import type { TicketRecord } from '../src/entities/ticket-record.js';
-import { answered, failed } from '../src/port-result.js';
-import type { RouteDecisionStore } from '../src/ports/route-decision.js';
-import { highAttemptsOnHead, routeDecisionReading } from '../src/rules/route-decision.js';
-import { routeDecide, type RouteDecidePorts } from '../src/workflows/route-decide.js';
+import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.ts';
+import type { Pr, PrState } from '../src/entities/pr.ts';
+import type { PrIndex, PrIndexRow } from '../src/entities/pr-index.ts';
+import { decodeRouteDecision, encodeRouteDecision, type RouteDecisionFileReading, type RouteDecisionRecord } from '../src/entities/route-decision.ts';
+import type { TicketRecord } from '../src/entities/ticket-record.ts';
+import { answered, failed } from '../src/port-result.ts';
+import type { RouteDecisionStore } from '../src/ports/route-decision.ts';
+import { highAttemptsOnHead, routeDecisionReading } from '../src/rules/route-decision.ts';
+import { routeDecide, type RouteDecidePorts } from '../src/workflows/route-decide.ts';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);

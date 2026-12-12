@@ -1,4 +1,4 @@
-import { panelDir } from './panel.js';
+import { panelDir } from './panel.ts';
 
 /**
  * The prompt that asks an unattended `/challenge-the-plan` for one blind

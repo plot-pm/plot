@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releaseBranchVersion } from '../src/rules/release-version.js';
+import { releaseBranchVersion } from '../src/rules/release-version.ts';
 
 describe('releaseBranchVersion', () => {
   it('names the root version a release branch bumps past its base', () => {

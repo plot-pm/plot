@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.js';
-import { hostShell, prListingArgs } from '../src/adapters/host/host-shell.js';
-import type { PrListing } from '../src/ports/host.js';
+import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.ts';
+import { hostShell, prListingArgs } from '../src/adapters/host/host-shell.ts';
+import type { PrListing } from '../src/ports/host.ts';
 import {
   bitbucketReplayClient,
   decoded,
@@ -15,8 +15,8 @@ import {
   recordedBases,
   startBitbucketReplay,
   type BitbucketListingFixture,
-} from '../test/fixtures/bitbucket-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+} from '../test/fixtures/bitbucket-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process Bitbucket PR listing and `plot-host.sh pr-list` answer the

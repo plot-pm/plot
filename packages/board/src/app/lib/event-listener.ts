@@ -6,7 +6,7 @@ import {
   type EventWindow,
   type WelcomeState,
 } from '@plot-pm/domain';
-import { boardScoped, boardUrl } from './board-path.js';
+import { boardScoped, boardUrl } from './board-path.ts';
 
 /** The slice of `EventSource` the listener uses, so a test can substitute one. */
 export interface EventSourceLike {

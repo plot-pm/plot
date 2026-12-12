@@ -4,7 +4,7 @@ import {
   briefWriterNote,
   briefWriterState,
   type BriefWriterReadings,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * `briefWriterState` and `briefWriterNote` — the writer's state for one branch,

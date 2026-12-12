@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { scoreItem, type PlanDelivery, type SprintItem } from '../src/entities/sprint.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { scoreItem, type PlanDelivery, type SprintItem } from '../src/entities/sprint.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 import {
   listSprintSlugs,
   readSprintRelease,
   type Estate,
   type SprintItemRow,
   type SprintRow,
-} from './production.js';
+} from './production.ts';
 
 /**
  * THE FIRST RULE-VERSUS-SHELL COMPARISON: does `scoreItem` answer what

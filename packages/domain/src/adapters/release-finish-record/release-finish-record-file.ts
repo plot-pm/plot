@@ -1,15 +1,15 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeReleaseFinishRecord,
   encodeReleaseFinishRecord,
   validRecordKey,
   type ReleaseFinishRecord,
-} from '../../entities/release-finish-record.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { ReleaseFinishRecordStore } from '../../ports/release-finish-record.js';
+} from '../../entities/release-finish-record.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { ReleaseFinishRecordStore } from '../../ports/release-finish-record.ts';
 
 /**
  * Where the finish record of one key lives under a state home.

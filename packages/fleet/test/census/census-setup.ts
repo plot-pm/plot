@@ -1,4 +1,4 @@
-import { censusGate, findStrace } from './strace-run.js';
+import { censusGate, findStrace } from './strace-run.ts';
 
 /**
  * Checks for `strace` before any census suite runs. Fails the run by name on

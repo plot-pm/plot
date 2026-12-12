@@ -14,12 +14,12 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/domain/entities/fixer-attempts';
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
-import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.js';
+import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.ts';
 import { notifierFixture, runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
 import { removeTree as rmTree } from '../rm-tree.mjs';
-import { takeContinueLock, releaseContinueLock } from '../../src/shared/continue-lock.js';
+import { takeContinueLock, releaseContinueLock } from '../../src/shared/continue-lock.ts';
 import {
   fixerTick,
   deskDeadFromWorkerState,
@@ -28,9 +28,9 @@ import {
   runAutoFixerPass,
   type FixerTickWorld,
   type FixerTickReadings,
-} from '../../src/shared/auto-fixer.js';
+} from '../../src/shared/auto-fixer.ts';
 import type { RouteDecisionFileReading } from '@plot-pm/domain/entities/route-decision';
-import { routeLinesTick } from '../../src/shared/route-lines.js';
+import { routeLinesTick } from '../../src/shared/route-lines.ts';
 
 const made: string[] = [];
 afterEach(() => {

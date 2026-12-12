@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
-import { FIXER_BOUND_SECONDS } from '../src/rules/fixer-attempts.js';
-import { fixerAdmission, fixerRanToBound, runningFixers } from '../src/rules/fixer-concurrency.js';
+import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.ts';
+import { FIXER_BOUND_SECONDS } from '../src/rules/fixer-attempts.ts';
+import { fixerAdmission, fixerRanToBound, runningFixers } from '../src/rules/fixer-concurrency.ts';
 
 const SLOT = { held: [], headroom: 'clear', machineOverride: false } as const;
 

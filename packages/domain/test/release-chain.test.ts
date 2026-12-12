@@ -7,7 +7,7 @@ import {
   type ReleaseChainCandidate,
   type ReleaseChainHop,
   type ReleaseChainPrevious,
-} from '../src/rules/release-chain.js';
+} from '../src/rules/release-chain.ts';
 
 const candidate = (over: Partial<ReleaseChainCandidate>): ReleaseChainCandidate => ({
   number: 1,

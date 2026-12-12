@@ -8,7 +8,7 @@ import {
   prIsOpen,
   checksAreEmptyBecauseConflicting,
   type Pr,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * A branch's bid to land, and afterwards the evidence that it did.

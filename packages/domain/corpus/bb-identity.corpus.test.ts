@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { bbLineIsOther } from '../src/rules/stack.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { bbLineIsOther } from '../src/rules/stack.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * A RULE-VERSUS-SHELL COMPARISON: does `bbLineIsOther` refuse the `bb --version`

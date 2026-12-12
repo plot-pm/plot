@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { productRoot } from './census-report.js';
-import { startSession, type Session, type SessionEnd } from './census-session.js';
-import type { Sandbox } from './sandbox.js';
+import { productRoot } from './census-report.ts';
+import { startSession, type Session, type SessionEnd } from './census-session.ts';
+import type { Sandbox } from './sandbox.ts';
 
 /** The page's stream, held by a client that follows the page's protocol: one `GET /api/events`. */
 export type SseClient = { detach: () => Promise<void> };

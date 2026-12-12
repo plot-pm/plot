@@ -1,9 +1,9 @@
-import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.js';
-import { linkTargetOf, storyHref, type BoardLinks } from '../lib/plan.js';
-import { presentCard, UNREADABLE_CARD, type PresentedAction } from '../lib/card-presentation.js';
-import { Card, type LinkFor } from './Card.js';
-import { AddPlanButton } from './AddPlanButton.js';
-import { boardUrl } from '../lib/board-path.js';
+import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.ts';
+import { linkTargetOf, storyHref, type BoardLinks } from '../lib/plan.ts';
+import { presentCard, UNREADABLE_CARD, type PresentedAction } from '../lib/card-presentation.ts';
+import { Card, type LinkFor } from './Card.tsx';
+import { AddPlanButton } from './AddPlanButton.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 export interface StoryItemCardProps {
   story: StoryCard;

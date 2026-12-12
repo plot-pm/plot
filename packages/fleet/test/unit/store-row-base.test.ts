@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { storeRow, type PrRecord } from '../../src/shared/pr-refresh.js';
+import { storeRow, type PrRecord } from '../../src/shared/pr-refresh.ts';
 
 const record = (over: Partial<PrRecord> = {}): PrRecord => ({
   number: 7, head: 'feature/a', state: 'OPEN', draft: false, checks: 'green', review: '', url: 'u', ...over,

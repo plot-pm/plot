@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { PlanLinkKey } from '@plot-pm/domain';
-import { boardUrl } from '../lib/board-path.js';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** Resolves a ticket key to its address, or `undefined` where the board holds none. */
 export type TicketHref = (key: string) => string | undefined;

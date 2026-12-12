@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.js';
-import { FleetReadingSchema } from '../src/entities/fleet.js';
-import type { PlanEntry, RepoSnapshot } from '../src/entities/snapshot.js';
-import type { WalkValue } from '../src/entities/view-readings.js';
-import { answered } from '../src/port-result.js';
-import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
-import { approvalDateOf, branchAgesOf, fleetViewFrom, registryViewFrom, snapshotViewNote, unreadViewFields, walkValueOf, type WalkHeader } from '../src/workflows/board-view.js';
-import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import type { DeskStageReadings } from '../src/workflows/plan-walk-desks.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
-import { fullSnapshot, plansOf } from './fixtures/snapshot.js';
+import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.ts';
+import { FleetReadingSchema } from '../src/entities/fleet.ts';
+import type { PlanEntry, RepoSnapshot } from '../src/entities/snapshot.ts';
+import type { WalkValue } from '../src/entities/view-readings.ts';
+import { answered } from '../src/port-result.ts';
+import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
+import { approvalDateOf, branchAgesOf, fleetViewFrom, registryViewFrom, snapshotViewNote, unreadViewFields, walkValueOf, type WalkHeader } from '../src/workflows/board-view.ts';
+import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import type { DeskStageReadings } from '../src/workflows/plan-walk-desks.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
+import { fullSnapshot, plansOf } from './fixtures/snapshot.ts';
 
 const MAIN = 'a'.repeat(40);
 const TIP = 'b'.repeat(40);

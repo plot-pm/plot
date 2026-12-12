@@ -1,6 +1,6 @@
-import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.js';
-import { fleetdLiveness, observerFresh, type FleetdLiveness } from './fleetd-live.js';
-import type { SupervisorRun } from './supervisor-reading.js';
+import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.ts';
+import { fleetdLiveness, observerFresh, type FleetdLiveness } from './fleetd-live.ts';
+import type { SupervisorRun } from './supervisor-reading.ts';
 
 /** What the board's event hub knows about its channel link. */
 export type ChannelLink = 'unknown' | 'up' | 'down';

@@ -13,7 +13,7 @@ import {
   type LocalBranchReadings,
   type ClaimRefReadings,
   type DirtyTreeReadings,
-} from '../src/rules/sweepable.js';
+} from '../src/rules/sweepable.ts';
 
 /**
  * A merged branch no worktree holds — the population the plan measured.

@@ -1,4 +1,4 @@
-import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.js';
+import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.ts';
 
 /** The person fields a plan row's Owner reads, each `''` or absent where nothing names one. */
 export interface PlanOwnerReadings {

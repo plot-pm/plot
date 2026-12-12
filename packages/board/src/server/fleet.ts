@@ -1,5 +1,5 @@
-import { endedDeskView } from './ended-desks.js';
-import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.js';
+import { endedDeskView } from './ended-desks.ts';
+import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.ts';
 import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
 import { execFile, spawn } from 'node:child_process';
@@ -40,11 +40,11 @@ import {
   type WorkerState,
   type SprintCounts,
   type PlanTicketRow,
-} from '../contract/schema.js';
-import { stuckState, summarizeStuck } from './stuck.js';
+} from '../contract/schema.ts';
+import { stuckState, summarizeStuck } from './stuck.ts';
 import { listRecordBlobs } from '@plot-pm/domain/workflows/record-listing';
-import { blobIdOfBytes, parsePlanMetaFiles, planMetaOf, planSlug, heldRefsFor, workingTreeSprints, planStatusBySlug, planEstate, approvedSpikeKey, readConfigAsync, declaredPhaseMap, scriptsFor, refsFor, defaultBranchOf, fleetStateFor, treesFor, hostFor, buildPortFor, readerLockFor, detachedFor, processProbeFor, type BuildBoardOptions, type PlanOwnerFields } from './board.js';
-import { releaseTagsFor, releaseUnbookedFor } from './release-unbooked-reading.js';
+import { blobIdOfBytes, parsePlanMetaFiles, planMetaOf, planSlug, heldRefsFor, workingTreeSprints, planStatusBySlug, planEstate, approvedSpikeKey, readConfigAsync, declaredPhaseMap, scriptsFor, refsFor, defaultBranchOf, fleetStateFor, treesFor, hostFor, buildPortFor, readerLockFor, detachedFor, processProbeFor, type BuildBoardOptions, type PlanOwnerFields } from './board.ts';
+import { releaseTagsFor, releaseUnbookedFor } from './release-unbooked-reading.ts';
 import type { RefState, Refs } from '@plot-pm/domain/ports/refs';
 import type { BuildPort, ReaderState } from '@plot-pm/domain';
 import type { DetachedProcess } from '@plot-pm/domain/ports/detached';
@@ -117,16 +117,16 @@ import { fleetTokensFigure, lastRunTokens, tokensOnDay } from '@plot-pm/domain/r
 import type { AgentRole } from '@plot-pm/domain/rules/delivery-placement';
 import { FIXER_BOUND_SECONDS } from '@plot-pm/domain/rules/fixer-attempts';
 import { REVIEW_BOUND_MS } from '@plot-pm/fleet/shared/auto-review';
-import { localDayBounds, localDayLabel, spendFor, workerBoundFor } from './agent-readings.js';
-import { runLogLinesFor, withNobody } from './run-log-read.js';
-import { withRouteDecide } from './route-decide-facts.js';
-import { ticketPlanRetryReadersFor, withTicketPlanRetry } from './ticket-plan-retry-facts.js';
+import { localDayBounds, localDayLabel, spendFor, workerBoundFor } from './agent-readings.ts';
+import { runLogLinesFor, withNobody } from './run-log-read.ts';
+import { withRouteDecide } from './route-decide-facts.ts';
+import { ticketPlanRetryReadersFor, withTicketPlanRetry } from './ticket-plan-retry-facts.ts';
 import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
 import type { PortResult } from '@plot-pm/domain';
 import type { Worktree } from '@plot-pm/domain/entities/worktree';
 import { fleetdHeartbeatIn, agentsFs, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, processesFiles, issueIndexFile, foreignPrIndexFile, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
-import { stateHomeFor } from './state-home.js';
+import { stateHomeFor } from './state-home.ts';
 import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 import type { CarriedListing } from '@plot-pm/domain/rules/scan-listing';
 import { fleetOwnsScan, ownedBridgeNote } from '@plot-pm/domain/rules/scan-owner';
@@ -195,14 +195,14 @@ export {
 export { branchUrlBase, listedBranchCount, scanListingCost } from '@plot-pm/fleet/shared/fleet-scan';
 import { scanOnce, branchAges, planDirectory, type ScanResult, type WalkPorts } from '@plot-pm/fleet/shared/fleet-scan';
 import { foreignMergedOf, prIndexRowsOf, storeReadTimesOf } from '@plot-pm/fleet/shared/walk-index';
-import { readFleetSettings } from './fleet-settings.js';
-import { machineReaderFor } from './machine-reading.js';
-import { readSupervisor } from './supervisor-reading.js';
+import { readFleetSettings } from './fleet-settings.ts';
+import { machineReaderFor } from './machine-reading.ts';
+import { readSupervisor } from './supervisor-reading.ts';
 import {
   readSupervisionReport,
   NO_SUPERVISION_REPORT,
   type SupervisionReportReadings,
-} from './supervision-report-reading.js';
+} from './supervision-report-reading.ts';
 import { readAgentRegistryWithInfo, deskCleanliness, deskLiveness, snapshotLiveness, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type ReadRegistryOptions } from '@plot-pm/fleet/shared/registry';
 import { readVerifyStatus, type VerifyStatus } from '@plot-pm/fleet/shared/auto-verify';
 import { designBranch, readDesignStatus, type DesignStatus } from '@plot-pm/fleet/shared/auto-design';
@@ -210,9 +210,9 @@ import type { RegistryInfo } from '@plot-pm/fleet/shared/registry';
 import type { AgentEntry } from '@plot-pm/fleet/shared/registry';
 import { workerQuestions } from '@plot-pm/fleet/shared/worker-question';
 import { briefPath as briefPathOf } from '@plot-pm/fleet/shared/brief-path';
-import { briefReading } from './brief-ask-log.js';
-import { findingsFor } from './findings.js';
-import { heldIdentity, knownReader, people } from './server-info.js';
+import { briefReading } from './brief-ask-log.ts';
+import { findingsFor } from './findings.ts';
+import { heldIdentity, knownReader, people } from './server-info.ts';
 
 /**
  * How long a branch may sit without a commit before it reads as quiet rather

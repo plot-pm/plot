@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLEET_STOPPED_VERSION, type FleetStopped } from '../src/entities/fleet-stopped.js';
-import { mergeStopped } from '../src/rules/merge-stopped.js';
+import { FLEET_STOPPED_VERSION, type FleetStopped } from '../src/entities/fleet-stopped.ts';
+import { mergeStopped } from '../src/rules/merge-stopped.ts';
 
 const first: FleetStopped = {
   v: FLEET_STOPPED_VERSION,

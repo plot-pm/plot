@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { deskCleanliness } from '../../src/shared/registry.js';
+import { deskCleanliness } from '../../src/shared/registry.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const DESK_DIRT_LIB = fileURLToPath(new URL('../../../../skills/plot/scripts/plot-desk-dirt.sh', import.meta.url));

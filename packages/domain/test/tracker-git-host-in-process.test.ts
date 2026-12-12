@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GithubApi, GithubRequest } from '../src/adapters/host/github-api.js';
-import { trackerGitHost, trackerOfSource } from '../src/adapters/tracker/tracker-resolve.js';
+import type { GithubApi, GithubRequest } from '../src/adapters/host/github-api.ts';
+import { trackerGitHost, trackerOfSource } from '../src/adapters/tracker/tracker-resolve.ts';
 
 const context = { repoRoot: '/nonexistent', scriptDir: '/nonexistent' };
 

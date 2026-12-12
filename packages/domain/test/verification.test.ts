@@ -5,14 +5,14 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { performDecision } from '../src/adapters/performer/perform-fs.js';
-import { recordCommitOf } from '../src/adapters/refs/refs-git.js';
-import { claimsOf, renderClaims } from '../src/rules/claims.js';
-import { fencedLines } from '../src/rules/fences.js';
-import { jurorPath, moderationPath } from '../src/rules/panel.js';
-import { foldVerification, isRefutedIssueTitle, refutedIssue, verificationBody, verifiedValue } from '../src/rules/verification.js';
-import { refutedClaims } from '../src/rules/verification-record.js';
-import { withRecord, withSection } from '../src/workflows/rendering.js';
+import { performDecision } from '../src/adapters/performer/perform-fs.ts';
+import { recordCommitOf } from '../src/adapters/refs/refs-git.ts';
+import { claimsOf, renderClaims } from '../src/rules/claims.ts';
+import { fencedLines } from '../src/rules/fences.ts';
+import { jurorPath, moderationPath } from '../src/rules/panel.ts';
+import { foldVerification, isRefutedIssueTitle, refutedIssue, verificationBody, verifiedValue } from '../src/rules/verification.ts';
+import { refutedClaims } from '../src/rules/verification-record.ts';
+import { withRecord, withSection } from '../src/workflows/rendering.ts';
 
 const PLAN = `# P
 

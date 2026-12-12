@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { answered, type PortResult } from '../../port-result.js';
-import type { RemoteTipReading } from '../../rules/checks-verdict.js';
-import type { RemoteHeadAnswer, RemoteShaReading, RemoteTipsReading } from '../../ports/refs.js';
-import { runProcess, type RunOptions, type ScriptRun } from '../run-script.js';
-import type { ShellContext } from '../scripts.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
+import type { RemoteHeadAnswer, RemoteShaReading, RemoteTipsReading } from '../../ports/refs.ts';
+import { runProcess, type RunOptions, type ScriptRun } from '../run-script.ts';
+import type { ShellContext } from '../scripts.ts';
 
 /** How long the remote read may take before it is read as `unknown`, in milliseconds. */
 const REMOTE_TIP_TIMEOUT_MS = 10_000;

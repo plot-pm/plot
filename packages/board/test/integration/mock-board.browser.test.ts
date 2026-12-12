@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import {
   openCatalogue, expandAgentFolds, board, card, column, row, slice, fleet, scenario, SCENARIOS,
   startMockBoard, type Catalogue, type MockBoard, type Scenario,
-} from '../catalogue/index.js';
-import { AgentRowSchema, FleetSchema } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { AgentRowSchema, FleetSchema } from '../../src/contract/schema.ts';
 
 /**
  * THE MOCK BOARD SERVES NAMED STATES — the catalogue's own tests.

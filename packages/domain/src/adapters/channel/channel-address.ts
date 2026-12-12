@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { channelAddress, channelDirFault, type ChannelAddress } from '../../rules/channel-address.js';
+import { channelAddress, channelDirFault, type ChannelAddress } from '../../rules/channel-address.ts';
 
 /**
  * The channel's socket path for a checkout, read from the filesystem.

@@ -2,10 +2,10 @@ import {
   storyLanes, phaseOfStory, ticketLanes, ticketCardFacts, withActionAvailability,
   type ActionAvailability, type StoryLaneMap, type TicketLaneGroups, type TicketLaneRow, type TicketPlan,
 } from '@plot-pm/domain';
-import type { TicketLaneGroups as WireTicketLanes, TicketLaneRow as WireTicketRow } from '../contract/schema.js';
+import type { TicketLaneGroups as WireTicketLanes, TicketLaneRow as WireTicketRow } from '../contract/schema.ts';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
-import { readConfigAsync, declaredPhaseMap, deriveStoryStatus, type BuildBoardOptions } from './board.js';
-import { keptClosedRows, ensureCache, type TicketLaneData } from './fleet.js';
+import { readConfigAsync, declaredPhaseMap, deriveStoryStatus, type BuildBoardOptions } from './board.ts';
+import { keptClosedRows, ensureCache, type TicketLaneData } from './fleet.ts';
 
 /**
  * The last ticket lanes `discoveryLanes` computed successfully, by repo root and toggle state —

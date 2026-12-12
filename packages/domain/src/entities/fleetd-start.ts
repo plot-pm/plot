@@ -4,7 +4,7 @@ import { z } from 'zod';
  * The version word a record carries.
  *
  * A LITERAL, so an unrecognised value fails the parse rather than the reader —
- * the same contract {@link import('./supervision-report.js').SUPERVISION_REPORT_VERSION} keeps.
+ * the same contract {@link import('./supervision-report.ts').SUPERVISION_REPORT_VERSION} keeps.
  */
 export const FLEETD_START_VERSION = 1;
 
@@ -14,7 +14,7 @@ export const FLEETD_START_VERSION = 1;
  * Written once, at the top of `run()`, and never read back by the daemon
  * itself — only `plot-fleetctl.sh --status`, through `plot-ask.mjs spawner`,
  * reads it. A reader compares {@link spawnContract} against the gate's own
- * number to answer `current`/`stale`/`unknown` ({@link import('../rules/spawn-contract.js').spawnerStatus}),
+ * number to answer `current`/`stale`/`unknown` ({@link import('../rules/spawn-contract.ts').spawnerStatus}),
  * and {@link bundleHash} against a fresh hash of {@link bundlePath} to report
  * bundle drift — evidence, never the verdict.
  */

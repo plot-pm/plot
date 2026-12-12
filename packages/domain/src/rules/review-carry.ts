@@ -1,4 +1,4 @@
-import { reviewVerdict, type ReviewCounts } from './review-verdict.js';
+import { reviewVerdict, type ReviewCounts } from './review-verdict.ts';
 
 /** One earlier review of the same pull request, as its files under `reviews/` hold it. */
 export interface PriorReview {

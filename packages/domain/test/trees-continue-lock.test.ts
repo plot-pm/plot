@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { treesFixture, treesGit } from '../src/adapters/index.js';
+import { treesFixture, treesGit } from '../src/adapters/index.ts';
 
 const context = { repoRoot: '/nowhere', scriptDir: '/nowhere/skills/plot/scripts' };
 

@@ -1,6 +1,6 @@
-import type { ForeignPrIndex } from '../entities/foreign-pr-index.js';
-import type { HostReach } from './branch-state.js';
-import { foreignPrKey } from './foreign-pr-store.js';
+import type { ForeignPrIndex } from '../entities/foreign-pr-index.ts';
+import type { HostReach } from './branch-state.ts';
+import { foreignPrKey } from './foreign-pr-store.ts';
 
 /**
  * When each store last read the answers it holds, ISO-8601, this machine's

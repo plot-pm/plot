@@ -1,12 +1,12 @@
-import type { WorkflowShaRun } from '../entities/build.js';
+import type { WorkflowShaRun } from '../entities/build.ts';
 import type {
   DefaultBranchReading,
   FailingRun,
   RunsState,
   SettledReading,
-} from '../entities/default-branch.js';
-import { reading as stamped, readingAge } from '../entities/identity.js';
-import type { HostNotice } from './pr-status.js';
+} from '../entities/default-branch.ts';
+import { reading as stamped, readingAge } from '../entities/identity.ts';
+import type { HostNotice } from './pr-status.ts';
 
 const RED_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'timed_out', 'startup_failure']);
 const PENDING_CONCLUSIONS: ReadonlySet<string> = new Set(['queued', 'in_progress', 'action_required', 'waiting', 'requested', 'pending']);

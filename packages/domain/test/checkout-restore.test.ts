@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutRestore, type CheckoutRestoreInput } from '../src/rules/checkout-restore.js';
+import { checkoutRestore, type CheckoutRestoreInput } from '../src/rules/checkout-restore.ts';
 
 const base: CheckoutRestoreInput = {
   startedOn: 'main',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PrStateSchema, type Pr, type PrState } from '../src/entities/pr.js';
+import { PrStateSchema, type Pr, type PrState } from '../src/entities/pr.ts';
 import {
   isDecision,
   isRefusal,
@@ -7,7 +7,7 @@ import {
   prId,
   prStateObservable,
   PR_LIFECYCLE,
-} from '../src/transitions/pr.js';
+} from '../src/transitions/pr.ts';
 
 const prWith = (over: Partial<Pr> = {}): Pr => ({
   number: 736,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PrReviewReading, ReviewStatus } from '../src/ports/host.js';
-import { checkedReview, judgedReviewState, reviewPasses } from '../src/rules/checked-review.js';
+import type { PrReviewReading, ReviewStatus } from '../src/ports/host.ts';
+import { checkedReview, judgedReviewState, reviewPasses } from '../src/rules/checked-review.ts';
 
 const APP = 'plot-review[bot]';
 const HEAD = 'a'.repeat(40);

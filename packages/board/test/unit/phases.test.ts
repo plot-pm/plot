@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { BOARD_PHASES, PHASE_LEADERSHIP } from '../../src/contract/schema.js';
-import { countChecklist } from '../../src/server/board.js';
+import { BOARD_PHASES, PHASE_LEADERSHIP } from '../../src/contract/schema.ts';
+import { countChecklist } from '../../src/server/board.ts';
 
 describe('PHASE_LEADERSHIP', () => {
   it('gives every column a leadership symbol AND word', () => {

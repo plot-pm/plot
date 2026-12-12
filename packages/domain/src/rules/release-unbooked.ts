@@ -1,6 +1,6 @@
-import { normalizeVersion } from '../entities/release.js';
-import type { Finding } from '../entities/finding.js';
-import type { ReleaseChangeset } from './release-prepare.js';
+import { normalizeVersion } from '../entities/release.ts';
+import type { Finding } from '../entities/finding.ts';
+import type { ReleaseChangeset } from './release-prepare.ts';
 import {
   releaseOwed,
   releaseScope,
@@ -10,7 +10,7 @@ import {
   type ReleaseScopePlan,
   type ReleaseScopeSprint,
   type ReleaseTagSlices,
-} from './release-scope.js';
+} from './release-scope.ts';
 
 /** The newest release tag, as read; `'none'` where the repository holds no release tag. */
 export type ReleaseTagReading = { readonly tag: string; readonly date: string } | 'none' | 'unaskable';

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { planOf } from '../src/adapters/plan-store/plan-store-shell.js';
-import { branchPlanSet, isPlanBlob } from '../src/rules/branch-plans.js';
-import { parsedPlans } from '../src/rules/parsed-plans.js';
-import { sprintMembersOf, sprintRecordOf, UNADMITTED_STATE } from '../src/rules/sprint-record.js';
-import { designDocsIn, storyRecordOf, unquoteScalar } from '../src/rules/story-record.js';
-import { refutedClaims, verificationClaimLines, verificationOf, verificationText } from '../src/rules/verification-record.js';
+import { planOf } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { branchPlanSet, isPlanBlob } from '../src/rules/branch-plans.ts';
+import { parsedPlans } from '../src/rules/parsed-plans.ts';
+import { sprintMembersOf, sprintRecordOf, UNADMITTED_STATE } from '../src/rules/sprint-record.ts';
+import { designDocsIn, storyRecordOf, unquoteScalar } from '../src/rules/story-record.ts';
+import { refutedClaims, verificationClaimLines, verificationOf, verificationText } from '../src/rules/verification-record.ts';
 
 const blob = (path: string, sha = 'f'.repeat(40), mode = '100644') => ({ path, sha, mode });
 

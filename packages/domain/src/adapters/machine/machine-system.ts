@@ -1,9 +1,9 @@
 import { cpus, hostname, loadavg } from 'node:os';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { Machine, MachineReading } from '../../ports/machine.js';
-import { runProcess, runProcessSync } from '../run-script.js';
-import type { ShellContext } from '../scripts.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { Machine, MachineReading } from '../../ports/machine.ts';
+import { runProcess, runProcessSync } from '../run-script.ts';
+import type { ShellContext } from '../scripts.ts';
 
 /** The cheapest git call there is; what is being timed is the fork, not the work. */
 const PROBE = ['rev-parse', '--git-dir'] as const;

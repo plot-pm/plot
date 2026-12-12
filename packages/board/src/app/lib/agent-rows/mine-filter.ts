@@ -1,6 +1,6 @@
 import { isMineStrict, mineOwnership, ownedTicket, ownership, readerIsKnown, type MineMode, type OwnedRow, type Ownership, type Reader } from '@plot-pm/domain';
-import { type AgentEntry, type AgentRow, type Board, type Card, type DraftPlan, type IssueRow, type TicketSourceShape } from '../../../contract/schema.js';
-import { boardScoped } from '../board-path.js';
+import { type AgentEntry, type AgentRow, type Board, type Card, type DraftPlan, type IssueRow, type TicketSourceShape } from '../../../contract/schema.ts';
+import { boardScoped } from '../board-path.ts';
 
 /**
  * The lenient «Mine» match: true for `mine` and for `unknown`, false only

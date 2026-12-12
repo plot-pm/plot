@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answered, failed, type ContinueLockReading, type PortResult } from '@plot-pm/domain';
 import type { Processes, Trees, Worktree } from '@plot-pm/domain';
-import { runWorktreeKind, type Context } from '../../src/server/entry/reap.js';
+import { runWorktreeKind, type Context } from '../../src/server/entry/reap.ts';
 
 /**
  * What the worktree kind keeps. Each case is a desk the reaper must not remove

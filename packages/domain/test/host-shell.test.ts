@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, afterEach, describe, it, expect, vi } from 'vitest';
 
-import { EXIT_PARTIAL } from '../src/adapters/host-exit.js';
-import { hostShell, refusalKindOfExit } from '../src/adapters/host/host-shell.js';
-import { merge } from '../src/workflows/merge.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { EXIT_PARTIAL } from '../src/adapters/host-exit.ts';
+import { hostShell, refusalKindOfExit } from '../src/adapters/host/host-shell.ts';
+import { merge } from '../src/workflows/merge.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 /** This repository's own `skills/plot/scripts`, for the cases that run the real script. */
 const realScriptDir = join(

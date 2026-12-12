@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { livenessTokenFifo } from '../src/adapters/liveness-token/liveness-token-fifo.js';
-import { TOKEN_FILENAME } from '../src/rules/worker-liveness.js';
+import { livenessTokenFifo } from '../src/adapters/liveness-token/liveness-token-fifo.ts';
+import { TOKEN_FILENAME } from '../src/rules/worker-liveness.ts';
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];

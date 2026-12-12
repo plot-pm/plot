@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import type { ReleaseChangeset } from '../src/rules/release-prepare.js';
-import { releaseScopeSprintOf, type ReleaseTagPlanReading, type ReleaseTagSlices } from '../src/rules/release-scope.js';
-import { releaseFinish, type FinishSprint, type ReleaseFinishReadings, type ScopePlan } from '../src/workflows/release-finish.js';
+import type { ReleaseChangeset } from '../src/rules/release-prepare.ts';
+import { releaseScopeSprintOf, type ReleaseTagPlanReading, type ReleaseTagSlices } from '../src/rules/release-scope.ts';
+import { releaseFinish, type FinishSprint, type ReleaseFinishReadings, type ScopePlan } from '../src/workflows/release-finish.ts';
 
 const plan = (slug: string, over: Partial<ScopePlan> = {}): ScopePlan => ({
   slug,

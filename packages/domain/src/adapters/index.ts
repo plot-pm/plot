@@ -14,34 +14,34 @@
  * tell which of these it holds, which is the entire substitution the ports
  * exist for.
  */
-export { shellContext, scriptPath, planParserPath, type ShellContext } from './scripts.js';
+export { shellContext, scriptPath, planParserPath, type ShellContext } from './scripts.ts';
 
-export { scriptsShell } from './scripts/scripts-shell.js';
-export { scriptsConfigCached } from './scripts/config-cache.js';
+export { scriptsShell } from './scripts/scripts-shell.ts';
+export { scriptsConfigCached } from './scripts/config-cache.ts';
 
-export { planStoreShell } from './plan-store/plan-store-shell.js';
-export { planStoreRef } from './plan-store/plan-store-ref.js';
+export { planStoreShell } from './plan-store/plan-store-shell.ts';
+export { planStoreRef } from './plan-store/plan-store-ref.ts';
 export {
   planStoreFixture,
   planRecord,
   type PlanStoreFixture,
-} from './plan-store/plan-store-fixture.js';
+} from './plan-store/plan-store-fixture.ts';
 
-export { hostShell } from './host/host-shell.js';
-export { hostReadsFor, hostWithListing, IN_PROCESS_BACKENDS, SHELL_CI, SHELL_RICH_CI, shellCiOf, type HostReads, type HostReadsBasis, type HostReadsOptions } from './host/host-reads.js';
-export type { GithubApi } from './host/github-api.js';
-export { BITBUCKET_PAGE_LENGTHS, BITBUCKET_REQUEST_PAGELEN, listingPagingFor, walkToLimit } from './host/listing-paging.js';
-export { hostFixture, type HostFixture } from './host/host-fixture.js';
+export { hostShell } from './host/host-shell.ts';
+export { hostReadsFor, hostWithListing, IN_PROCESS_BACKENDS, SHELL_CI, SHELL_RICH_CI, shellCiOf, type HostReads, type HostReadsBasis, type HostReadsOptions } from './host/host-reads.ts';
+export type { GithubApi } from './host/github-api.ts';
+export { BITBUCKET_PAGE_LENGTHS, BITBUCKET_REQUEST_PAGELEN, listingPagingFor, walkToLimit } from './host/listing-paging.ts';
+export { hostFixture, type HostFixture } from './host/host-fixture.ts';
 
 // THE TRACKER'S TWO CONNECTORS, and they are two rather than one with a branch:
 // each holds its own account, its own token and its own window, and neither
 // ever sees the other's. `trackerNone` beside them is not a fixture — it is the
 // default configuration, a repository whose plans ARE the tracker.
-export { trackerGithub } from './tracker/tracker-github.js';
-export { trackerJira } from './tracker/tracker-jira.js';
-export { trackerReadsFor, type TrackerReads, type TrackerReadsOptions } from './tracker/tracker-transport.js';
-export type { JiraInProcess } from './tracker/tracker-jira.js';
-export { trackerNone } from './tracker/tracker-none.js';
+export { trackerGithub } from './tracker/tracker-github.ts';
+export { trackerJira } from './tracker/tracker-jira.ts';
+export { trackerReadsFor, type TrackerReads, type TrackerReadsOptions } from './tracker/tracker-transport.ts';
+export type { JiraInProcess } from './tracker/tracker-jira.ts';
+export { trackerNone } from './tracker/tracker-none.ts';
 export {
   HOST_ISSUE_LISTERS,
   TICKET_SOURCES,
@@ -53,24 +53,24 @@ export {
   trackerForIssues,
   trackerGitHost,
   trackerOfSource,
-} from './tracker/tracker-resolve.js';
-export { trackerFixture, type TrackerFixture } from './tracker/tracker-fixture.js';
+} from './tracker/tracker-resolve.ts';
+export { trackerFixture, type TrackerFixture } from './tracker/tracker-fixture.ts';
 
 // THE NOTIFIER'S ONE ADAPTER AND ITS `none`, following the tracker's shape:
 // `notifierNone` is not a fixture, it is the default configuration a
 // repository with no `Notify command` runs under.
-export { notifierCommand, NOTIFY_MESSAGE_ENV } from './notifier/notifier-command.js';
-export { notifierNone } from './notifier/notifier-none.js';
-export { notifierFixture, type NotifierFixture } from './notifier/notifier-fixture.js';
+export { notifierCommand, NOTIFY_MESSAGE_ENV } from './notifier/notifier-command.ts';
+export { notifierNone } from './notifier/notifier-none.ts';
+export { notifierFixture, type NotifierFixture } from './notifier/notifier-fixture.ts';
 
 // THE BUILD PIPELINE'S CONNECTORS, and the same rule holds: each owns its own
 // account, token and window. `buildNone` beside them is not a fixture — it is a
 // repository that declared no CI, and an unaskable CI is a different fact from
 // an empty run list.
-export { buildActions } from './build/build-actions.js';
-export { buildNone } from './build/build-none.js';
-export { buildFor, buildShell } from './build/build-resolve.js';
-export { buildFixture, type BuildFixture } from './build/build-fixture.js';
+export { buildActions } from './build/build-actions.ts';
+export { buildNone } from './build/build-none.ts';
+export { buildFor, buildShell } from './build/build-resolve.ts';
+export { buildFixture, type BuildFixture } from './build/build-fixture.ts';
 
 // THE AGENT-RUN CONNECTOR'S FIXTURE. The SDK and `command` adapters arrive
 // in slice 2; this slice ships the port and a fixture, with no SDK dependency.
@@ -78,10 +78,10 @@ export {
   agentRunFixture,
   type AgentRunFixture,
   type AgentRunAnswer,
-} from './agent-run/agent-run-fixture.js';
+} from './agent-run/agent-run-fixture.ts';
 
-export { budgetFile, BUDGET_HOME_ENV, CALLER_ENV, type BudgetFileOptions } from './budget/budget-file.js';
-export { budgetAccount, type BudgetAccountOptions } from './budget/budget-account.js';
+export { budgetFile, BUDGET_HOME_ENV, CALLER_ENV, type BudgetFileOptions } from './budget/budget-file.ts';
+export { budgetAccount, type BudgetAccountOptions } from './budget/budget-account.ts';
 
 export {
   sliceSpendFile,
@@ -89,50 +89,50 @@ export {
   SLICE_SPEND_HOME_ENV,
   TRANSCRIPT_HOME_ENV,
   type SliceSpendFileOptions,
-} from './slice-spend/slice-spend-file.js';
-export { budgetFixture, type BudgetFixture } from './budget/budget-fixture.js';
+} from './slice-spend/slice-spend-file.ts';
+export { budgetFixture, type BudgetFixture } from './budget/budget-fixture.ts';
 
 export {
   refusedSlicesFile,
   REFUSED_SLICES_HOME_ENV,
   type RefusedSlicesFileOptions,
-} from './refused-slices/refused-slices-file.js';
-export { refusedSlicesFixture, type RefusedSlicesFixture } from './refused-slices/refused-slices-fixture.js';
-export { refusedRetriesFile, type RefusedRetriesFileOptions } from './refused-retries/refused-retries-file.js';
-export { refusedRetriesFixture, type RefusedRetriesFixture } from './refused-retries/refused-retries-fixture.js';
+} from './refused-slices/refused-slices-file.ts';
+export { refusedSlicesFixture, type RefusedSlicesFixture } from './refused-slices/refused-slices-fixture.ts';
+export { refusedRetriesFile, type RefusedRetriesFileOptions } from './refused-retries/refused-retries-file.ts';
+export { refusedRetriesFixture, type RefusedRetriesFixture } from './refused-retries/refused-retries-fixture.ts';
 
-export { stateSyncFile, STATE_SYNC_HOME_ENV, type StateSyncFileOptions } from './state-sync-record/state-sync-file.js';
+export { stateSyncFile, STATE_SYNC_HOME_ENV, type StateSyncFileOptions } from './state-sync-record/state-sync-file.ts';
 
 export {
   freshAgentRecordFile,
   decodeFreshAgentRow,
   FRESH_AGENT_RECORD_HOME_ENV,
   type FreshAgentRecordFileOptions,
-} from './fresh-agent-record/fresh-agent-record-file.js';
+} from './fresh-agent-record/fresh-agent-record-file.ts';
 
 export {
   runLogFile,
   decodeRunLogLine,
   RUN_LOG_HOME_ENV,
   type RunLogFileOptions,
-} from './run-log/run-log-file.js';
-export { runLogFixture, type RunLogFixture } from './run-log/run-log-fixture.js';
+} from './run-log/run-log-file.ts';
+export { runLogFixture, type RunLogFixture } from './run-log/run-log-fixture.ts';
 
 export {
   endingAskRecordFile,
   decodeEndingAskRow,
   ENDING_ASK_RECORD_HOME_ENV,
   type EndingAskRecordFileOptions,
-} from './ending-ask-record/ending-ask-record-file.js';
+} from './ending-ask-record/ending-ask-record-file.ts';
 
 export {
   answerRecordFile,
   decodeAnswerRow,
   ANSWER_RECORD_HOME_ENV,
   type AnswerRecordFileOptions,
-} from './answer-record/answer-record-file.js';
+} from './answer-record/answer-record-file.ts';
 
-export { slotsFile, SLOTS_HOME_ENV, type SlotsFileOptions } from './slots/slots-file.js';
+export { slotsFile, SLOTS_HOME_ENV, type SlotsFileOptions } from './slots/slots-file.ts';
 
 // THE PR STORE'S FILE ADAPTER. One file per connector under the COMMON git
 // dir's `.plot/state/index/`, so every dispatch worktree of one repository
@@ -142,14 +142,14 @@ export {
   connectorFile,
   PR_INDEX_HOME_ENV,
   type PrIndexFileOptions,
-} from './pr-index/pr-index-file.js';
+} from './pr-index/pr-index-file.ts';
 
 // THE FOREIGN PR STORE'S FILE ADAPTER. One file beside the PR store, holding
 // the MERGED answers of PRs in other repositories that live plans name.
 export {
   foreignPrIndexFile,
   type ForeignPrIndexFileOptions,
-} from './foreign-pr-index/foreign-pr-index-file.js';
+} from './foreign-pr-index/foreign-pr-index-file.ts';
 
 // THE READER LOCK'S FILE ADAPTER. One generation-numbered claim file per
 // connector, beside the PR store under the same COMMON git dir's
@@ -160,11 +160,11 @@ export {
   readerLockIndexDir,
   READER_LOCK_HOME_ENV,
   type ReaderLockFileOptions,
-} from './reader-lock/reader-lock-file.js';
+} from './reader-lock/reader-lock-file.ts';
 export {
   readerLockFixture,
   type ReaderLockFixtureOptions,
-} from './reader-lock/reader-lock-fixture.js';
+} from './reader-lock/reader-lock-fixture.ts';
 
 // THE ISSUE STORE'S FILE ADAPTER. One file under the COMMON git dir's
 // `.plot/state/index/`, so every dispatch worktree of one repository reads
@@ -173,13 +173,13 @@ export {
   issueIndexFile,
   ISSUE_INDEX_HOME_ENV,
   type IssueIndexFileOptions,
-} from './issue-index/issue-index-file.js';
-export { handOffIssueWrite } from './issue-write-spool/hand-off-issue-write.js';
+} from './issue-index/issue-index-file.ts';
+export { handOffIssueWrite } from './issue-write-spool/hand-off-issue-write.ts';
 export {
   issueWriteSpoolFile,
   issueWriteSpoolOver,
   ISSUE_WRITE_SPOOL_BYTES,
-} from './issue-write-spool/issue-write-spool-file.js';
+} from './issue-write-spool/issue-write-spool-file.ts';
 
 // THE DEFAULT-BRANCH READING'S FILE ADAPTER. One file under `.plot/state/`,
 // written by `plot-fleetd` only.
@@ -190,32 +190,32 @@ export {
   defaultBranchPath,
   removeBaseBranch,
   removeBaseRepair,
-} from './default-branch/default-branch-file.js';
-export { mainRunBlockingFile, mainRunBlockingPath } from './default-branch/main-run-blocking-file.js';
-export { fixerAttemptsFile, fixerAttemptsPath } from './fixer-attempts/fixer-attempts-file.js';
-export { ticketRecordFile, ticketRecordPath } from './ticket-record/ticket-record-file.js';
-export { ticketPlanRecordFile, ticketPlanRecordPath, ticketPlanRecordStem } from './ticket-plan-record/ticket-plan-record-file.js';
-export { shapeRoundRecordFile, shapeRoundRecordPath } from './shape-round-record/shape-round-record-file.js';
+} from './default-branch/default-branch-file.ts';
+export { mainRunBlockingFile, mainRunBlockingPath } from './default-branch/main-run-blocking-file.ts';
+export { fixerAttemptsFile, fixerAttemptsPath } from './fixer-attempts/fixer-attempts-file.ts';
+export { ticketRecordFile, ticketRecordPath } from './ticket-record/ticket-record-file.ts';
+export { ticketPlanRecordFile, ticketPlanRecordPath, ticketPlanRecordStem } from './ticket-plan-record/ticket-plan-record-file.ts';
+export { shapeRoundRecordFile, shapeRoundRecordPath } from './shape-round-record/shape-round-record-file.ts';
 
 // THE REPAIR RECORD'S FILE ADAPTER. One file under `.plot/state/`, local to
 // the machine, written by `plot-fleetd` only.
-export { baseRepairFile, repairRecordFile, repairRecordPath } from './repair-record/repair-record-file.js';
+export { baseRepairFile, repairRecordFile, repairRecordPath } from './repair-record/repair-record-file.ts';
 
 // THE RELEASE-FINISH RECORD'S FILE ADAPTER. One file per version under
 // `.plot/state/release-finish/`, local to the machine, written by the finish.
-export { releaseFinishRecordFile, releaseFinishRecordPath } from './release-finish-record/release-finish-record-file.js';
+export { releaseFinishRecordFile, releaseFinishRecordPath } from './release-finish-record/release-finish-record-file.ts';
 
 // THE PASSKEY'S FILE ADAPTER. One file under `.plot/state/`, written by the
 // board's registration route; the signature check is `node:crypto`.
-export { passkeyFile, passkeyPath } from './passkey/passkey-file.js';
+export { passkeyFile, passkeyPath } from './passkey/passkey-file.ts';
 
 // THE FLEET-STOPPED RECORD'S FILE ADAPTER. One file under `.plot/state/`,
 // written by `plot-fleetctl.sh --stop` and cleared by `--start`.
-export { fleetStoppedFile, fleetStoppedPath } from './fleet-stopped/fleet-stopped-file.js';
+export { fleetStoppedFile, fleetStoppedPath } from './fleet-stopped/fleet-stopped-file.ts';
 
 // THE WORKER WRAPPER'S RECORDS. The desk files `plot-worker-wrapper.mjs`
 // writes about the agent it starts, and the agent start itself.
-export { agentStartShell, workerRecordsFile } from './worker-records/worker-records-file.js';
+export { agentStartShell, workerRecordsFile } from './worker-records/worker-records-file.ts';
 
 // THE FLEET BRIDGE'S FILE ADAPTER. One file per repository under
 // `.plot/state/last-pulse.json`, written by `plot-fleetd` on the scan's
@@ -228,7 +228,7 @@ export {
   bridgePath,
   BRIDGE_MAX_AGE_MS,
   type FleetStateFileOptions,
-} from './fleet-state/fleet-state-file.js';
+} from './fleet-state/fleet-state-file.ts';
 
 // THE SUPERVISION REPORT'S FILE ADAPTER. One file under the COMMON git dir's
 // `.plot/state/`, written by the daemon each tick and read by the board on
@@ -237,8 +237,8 @@ export {
   supervisionReportFile,
   SUPERVISION_REPORT_HOME_ENV,
   type SupervisionReportFileOptions,
-} from './supervision-report/supervision-report-file.js';
-export { slotsFixture, type SlotsFixture } from './slots/slots-fixture.js';
+} from './supervision-report/supervision-report-file.ts';
+export { slotsFixture, type SlotsFixture } from './slots/slots-fixture.ts';
 
 // FLEETD'S OWN START RECORD. One file under the COMMON git dir's
 // `.plot/state/`, written once at the top of the daemon's `run()` and read by
@@ -247,19 +247,19 @@ export {
   fleetdStartFile,
   FLEETD_START_HOME_ENV,
   type FleetdStartFileOptions,
-} from './fleetd-start/fleetd-start-file.js';
+} from './fleetd-start/fleetd-start-file.ts';
 
 // FLEETD'S HEARTBEAT. One file under the repository's `.plot/state/`, replaced
 // every `HEARTBEAT_MS` by the daemon's `run()` and read by whoever asks whether
 // fleetd is alive.
-export { stateHomeAtSync } from './main-checkout.js';
-export { stateHomeAt } from './state-home/state-home-git.js';
-export { fleetdHeartbeatFile, fleetdHeartbeatIn, fleetdHeartbeatPath, readFleetdHeartbeatSync } from './fleetd-heartbeat/fleetd-heartbeat-file.js';
+export { stateHomeAtSync } from './main-checkout.ts';
+export { stateHomeAt } from './state-home/state-home-git.ts';
+export { fleetdHeartbeatFile, fleetdHeartbeatIn, fleetdHeartbeatPath, readFleetdHeartbeatSync } from './fleetd-heartbeat/fleetd-heartbeat-file.ts';
 
 // THE GATE-NUMBER READER. Resolves which gate a Claude Code session would
 // load for a repository and reads its `--spawn-contract` answer; used by both
 // the board's status payload and `plot-ask.mjs spawner`.
-export { gateContractFile, type GateContractFileOptions } from './gate-contract/gate-contract-file.js';
+export { gateContractFile, type GateContractFileOptions } from './gate-contract/gate-contract-file.ts';
 
 // THE PLUGIN REGISTRY. Reads Claude Code's `installed_plugins.json` for the
 // gate reader above and the plugin-install bundles.
@@ -267,14 +267,14 @@ export {
   pluginRegistryFile,
   pluginRootOf,
   type PluginRegistryFileOptions,
-} from './plugin-registry/plugin-registry-file.js';
+} from './plugin-registry/plugin-registry-file.ts';
 
 // THE TEMP SWEEP. `plot-reap.sh --sweep-temp --yes`, with the time of the last
 // run kept as a marker file's modification time under `.plot/state/`.
-export { tempSweepShell, TEMP_SWEEP_MARKER } from './temp-sweep/temp-sweep-shell.js';
+export { tempSweepShell, TEMP_SWEEP_MARKER } from './temp-sweep/temp-sweep-shell.ts';
 
-export { refsGit } from './refs/refs-git.js';
-export { refFilesFs, type RefFiles } from './refs/ref-files-fs.js';
+export { refsGit } from './refs/refs-git.ts';
+export { refFilesFs, type RefFiles } from './refs/ref-files-fs.ts';
 // THE OBJECT READER. fleetd and the board server install one per repository at
 // start; `refsGit` reads blobs and trees through it where one is held.
 export {
@@ -284,9 +284,9 @@ export {
   type InstallObjectsOptions,
   type ObjectReaders,
   type ObjectsInstall,
-} from './refs/object-readers.js';
-export { refsRemoteGit, type RunCommand } from './refs/refs-remote-git.js';
-export { refsFixture, type RefsFixture } from './refs/refs-fixture.js';
+} from './refs/object-readers.ts';
+export { refsRemoteGit, type RunCommand } from './refs/refs-remote-git.ts';
+export { refsFixture, type RefsFixture } from './refs/refs-fixture.ts';
 
 export {
   agentsFs,
@@ -294,32 +294,32 @@ export {
   firstMarkerLine,
   QUESTION_MAX,
   type AgentsFsOptions,
-} from './agents/agents-fs.js';
+} from './agents/agents-fs.ts';
 export {
   agentsFixture,
   agentManifest,
   agentDesk,
   type AgentsFixture,
-} from './agents/agents-fixture.js';
+} from './agents/agents-fixture.ts';
 
-export { revertGit } from './revert/revert-git.js';
-export { treesGit } from './trees/trees-git.js';
-export { treesFixture, type TreesFixture } from './trees/trees-fixture.js';
+export { revertGit } from './revert/revert-git.ts';
+export { treesGit } from './trees/trees-git.ts';
+export { treesFixture, type TreesFixture } from './trees/trees-fixture.ts';
 
-export { transcriptFs, type TranscriptFsOptions } from './transcript/transcript-fs.js';
-export { transcriptFixture, type TranscriptFixture } from './transcript/transcript-fixture.js';
+export { transcriptFs, type TranscriptFsOptions } from './transcript/transcript-fs.ts';
+export { transcriptFixture, type TranscriptFixture } from './transcript/transcript-fixture.ts';
 
 export {
   bindableChannelAddress,
   channelAddressFor,
   type ChannelAddressOptions,
-} from './channel/channel-address.js';
+} from './channel/channel-address.ts';
 
 export {
   startChannel,
   type ChannelOptions,
   type RunningChannel,
-} from './channel/channel-socket.js';
+} from './channel/channel-socket.ts';
 
 export {
   subscribe,
@@ -329,64 +329,64 @@ export {
   type SubscribeSnapshotOptions,
   type SubscribeOptions,
   type Subscribed,
-} from './channel/channel-client.js';
+} from './channel/channel-client.ts';
 
-export { clockSystem, clockFixed, clockManual } from './clock/clock-system.js';
+export { clockSystem, clockFixed, clockManual } from './clock/clock-system.ts';
 
-export { watchFs } from './watch/watch-fs.js';
-export { deskFingerprint, readWatchLayout, type WatchLayoutPaths } from './watch/watch-layout-fs.js';
+export { watchFs } from './watch/watch-fs.ts';
+export { deskFingerprint, readWatchLayout, type WatchLayoutPaths } from './watch/watch-layout-fs.ts';
 
 export {
   machineSystem,
   DEFAULT_SAMPLE_BUDGET_MS,
   type MachineSystemOptions,
-} from './machine/machine-system.js';
+} from './machine/machine-system.ts';
 
-export { processesShell, parseEtime, type ProcessProbes } from './processes/processes-shell.js';
-export { processesFiles, readWorkerReadings, readingsLine, processReadingOf } from './processes/processes-files.js';
-export { processesTable, parseTable } from './processes/processes-table.js';
+export { processesShell, parseEtime, type ProcessProbes } from './processes/processes-shell.ts';
+export { processesFiles, readWorkerReadings, readingsLine, processReadingOf } from './processes/processes-files.ts';
+export { processesTable, parseTable } from './processes/processes-table.ts';
 
 // THE PRODUCTION PERFORMER, beside the sandbox one and never replacing it.
 // `perform-fs.ts` skips `worker-start`; this reaches the process table, and the
 // composition root chooses which world it is in. Exporting both from one barrel
 // is the whole substitution the ports exist for.
-export { performerShell } from './performer/performer-shell.js';
+export { performerShell } from './performer/performer-shell.ts';
 
-export { deskMonitorsShell } from './desk-monitors/desk-monitors-shell.js';
+export { deskMonitorsShell } from './desk-monitors/desk-monitors-shell.ts';
 
-export { mergerAppShell } from './merger-app/merger-app-shell.js';
-export { mergerAppHeld, mergerKeyStamp, type MergerAppReader } from './merger-app/merger-app-held.js';
-export { appKeyShell } from './merger-app/app-key-shell.js';
+export { mergerAppShell } from './merger-app/merger-app-shell.ts';
+export { mergerAppHeld, mergerKeyStamp, type MergerAppReader } from './merger-app/merger-app-held.ts';
+export { appKeyShell } from './merger-app/app-key-shell.ts';
 
-export { claimReleaseShell } from './claim-release/claim-release-shell.js';
+export { claimReleaseShell } from './claim-release/claim-release-shell.ts';
 
-export { writeProbeShell, type WriteProbeShellOptions } from './write-probe/write-probe-shell.js';
+export { writeProbeShell, type WriteProbeShellOptions } from './write-probe/write-probe-shell.ts';
 
-export { boundedRunProcess } from './bounded-run/bounded-run-process.js';
-export { boundedRunFixture, type BoundedRunFixture } from './bounded-run/bounded-run-fixture.js';
+export { boundedRunProcess } from './bounded-run/bounded-run-process.ts';
+export { boundedRunFixture, type BoundedRunFixture } from './bounded-run/bounded-run-fixture.ts';
 
-export { deskFs } from './desk/desk-fs.js';
-export { deskFixture, deskFixtureCalls, type DeskFixture, type DeskFixtureCalls } from './desk/desk-fixture.js';
+export { deskFs } from './desk/desk-fs.ts';
+export { deskFixture, deskFixtureCalls, type DeskFixture, type DeskFixtureCalls } from './desk/desk-fixture.ts';
 
-export { processExec, type ExecveHost } from './reexec/process-exec.js';
+export { processExec, type ExecveHost } from './reexec/process-exec.ts';
 
 // THE PERSON HOLD'S FILE ADAPTER. One file under `.plot/state/`, local to the
 // machine, written by the release-hold and release-hold-lift controllers only.
-export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } from './release-hold-person/release-hold-person-file.js';
+export { releaseHoldPersonAt, releaseHoldPersonFile, releaseHoldPersonPath } from './release-hold-person/release-hold-person-file.ts';
 
 // THE PR HOLD'S FILE ADAPTER. One file per PR under `.plot/state/pr-hold/`, local
 // to the machine, written by the pr-hold and pr-hold-lift controllers only.
-export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.js';
+export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.ts';
 
 // THE ROUTE DECISION'S FILE ADAPTER. One file per PR under `.plot/state/route-decision/`,
 // written by the route-decide controller only; fleetd reads it.
-export { reviewVerdictFilesAt, routeDecisionAt, routeDecisionDir, routeDecisionFile } from './route-decision/route-decision-file.js';
+export { reviewVerdictFilesAt, routeDecisionAt, routeDecisionDir, routeDecisionFile } from './route-decision/route-decision-file.ts';
 
 // THE EDIT HOLD'S FILE ADAPTER. Two files per branch under `.plot/state/edit-hold/`,
 // local to the machine. The edit-hold controllers write the person record;
 // fleetd reads both and writes neither.
-export { editHoldAt, editHoldDir, editHoldFile } from './edit-hold/edit-hold-file.js';
+export { editHoldAt, editHoldDir, editHoldFile } from './edit-hold/edit-hold-file.ts';
 
 // THE AUTOMATIC RELEASE HOLD'S FILE ADAPTER. One file under `.plot/state/`,
 // local to the machine, written by fleetd's merge pass only.
-export { releaseHoldAt, releaseHoldFile, releaseHoldPath } from './release-hold/release-hold-file.js';
+export { releaseHoldAt, releaseHoldFile, releaseHoldPath } from './release-hold/release-hold-file.ts';

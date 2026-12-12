@@ -21,7 +21,7 @@
 // this test pins the RENDER.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Page } from 'playwright';
-import { openCatalogue, board, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, board, type Catalogue } from '../catalogue/index.ts';
 
 describe('server.branch is never rendered in the header', () => {
   let cat: Catalogue;

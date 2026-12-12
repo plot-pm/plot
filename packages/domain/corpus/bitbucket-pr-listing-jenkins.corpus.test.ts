@@ -5,12 +5,12 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import type { PrListing } from '../src/ports/host.js';
-import { bitbucketReplayClient, recordedBases, startBitbucketReplay, type BitbucketListingFixture } from '../test/fixtures/bitbucket-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
-import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from './jenkins-listing-replay.js';
+import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import type { PrListing } from '../src/ports/host.ts';
+import { bitbucketReplayClient, recordedBases, startBitbucketReplay, type BitbucketListingFixture } from '../test/fixtures/bitbucket-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
+import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from './jenkins-listing-replay.ts';
 
 /**
  * Do the in-process Bitbucket PR listing with the Jenkins overlay and

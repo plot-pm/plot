@@ -1,10 +1,10 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { TempSweep } from '../../ports/temp-sweep.js';
-import type { ShellContext } from '../scripts.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { TempSweep } from '../../ports/temp-sweep.ts';
+import type { ShellContext } from '../scripts.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
 
 /** The marker whose modification time records the last sweep, under the repository root. */
 export const TEMP_SWEEP_MARKER = join('.plot', 'state', 'temp-sweep.at');

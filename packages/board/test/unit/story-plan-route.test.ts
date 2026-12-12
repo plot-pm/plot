@@ -8,8 +8,8 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import type { CommittedStory } from '../../src/server/board.js';
-import { IDEA_COMMAND_KEY } from '../../src/server/idea.js';
+import type { CommittedStory } from '../../src/server/board.ts';
+import { IDEA_COMMAND_KEY } from '../../src/server/idea.ts';
 import {
   composeStoryPlanPrompt,
   handleStoryPlan,
@@ -17,7 +17,7 @@ import {
   storyPlanPromptPath,
   storyPlanStatus,
   type StoryPlanDeps,
-} from '../../src/server/story-plan.js';
+} from '../../src/server/story-plan.ts';
 import { rmTree } from '../helpers.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

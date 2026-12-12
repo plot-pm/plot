@@ -1,7 +1,7 @@
-import { lstartMs, type ProcessRow } from '../../rules/pid-current.js';
-import type { ProcessRunner } from '../git-dirs/git-dirs.js';
-import { runProcess } from '../run-script.js';
-import { centisOf } from './processes-shell.js';
+import { lstartMs, type ProcessRow } from '../../rules/pid-current.ts';
+import type { ProcessRunner } from '../git-dirs/git-dirs.ts';
+import { runProcess } from '../run-script.ts';
+import { centisOf } from './processes-shell.ts';
 
 /** One `ps` read: the rows, or the exit code of a `ps` that failed. */
 export type TableRead = { ok: true; rows: readonly ProcessRow[] } | { ok: false; code: number };

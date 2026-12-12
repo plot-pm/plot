@@ -1,6 +1,6 @@
-import { isMineStrict, ownership, ownedTicket, type OwnedRow, type Reader } from './ownership.js';
-import type { MineMode } from './mine-mode.js';
-import { ownerOf, type TicketLaneGroups, type TicketLaneRow } from './ticket-lanes.js';
+import { isMineStrict, ownership, ownedTicket, type OwnedRow, type Reader } from './ownership.ts';
+import type { MineMode } from './mine-mode.ts';
+import { ownerOf, type TicketLaneGroups, type TicketLaneRow } from './ticket-lanes.ts';
 
 /** A story row, as `lanesForReader` needs it to read ownership. */
 export interface ReaderStory {
@@ -12,7 +12,7 @@ export interface ReaderStory {
  * One lane's rows after the ownership filter, and whether that filter emptied
  * it.
  *
- * A distinct type from {@link import('./lanes-for-topic.js').FilteredLane}
+ * A distinct type from {@link import('./lanes-for-topic.ts').FilteredLane}
  * rather than a reuse of it: that type's `hiddenByTopic` names ITS pass's
  * reason, and borrowing the name here for the ownership pass's reason is what
  * used to force a reader of both passes' output to guess which one a given
@@ -58,7 +58,7 @@ export interface LanesForReader<S, L extends string = string> {
  * {@link ownership} answers `theirs` — a row whose owner cannot be determined
  * stays. `mine` keeps only a row {@link isMineStrict} answers true for.
  * `hiddenByOwner` answers false where the lane was already empty before
- * filtering, the same discipline {@link import('./lanes-for-topic.js').filterLane}
+ * filtering, the same discipline {@link import('./lanes-for-topic.ts').filterLane}
  * applies for its own reason — a lane empty because nothing in it has an
  * owner must never read as hidden-by-filter.
  *
@@ -114,7 +114,7 @@ const ownedFromStory = (story: Pick<ReaderStory, 'author'>): OwnedRow => ({ kind
 /**
  * Narrows the story and ticket lanes to the reader's own work.
  *
- * Mirrors {@link import('./lanes-for-topic.js').lanesForTopic}'s shape:
+ * Mirrors {@link import('./lanes-for-topic.ts').lanesForTopic}'s shape:
  * `storyLaneGroups` and `tickets` in, a parallel {@link LanesForReader} shape
  * out, each lane's kept rows plus whether the filter emptied it. Runs AHEAD of
  * `lanesForTopic`, so the topic cloud's counts reflect only the reader's rows

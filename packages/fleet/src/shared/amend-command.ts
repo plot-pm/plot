@@ -8,13 +8,13 @@ import { EDIT_HOLD_VERSION, type EditHoldAmendRecord } from '@plot-pm/domain/ent
 import type { EditHoldStore } from '@plot-pm/domain/ports/edit-hold';
 import { amendInstruction, amendTarget, type AmendPr } from '@plot-pm/domain/rules/amend-target';
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
-import { deskManifestFor } from './manifest-stamp.js';
-import { readDeskLoop } from './desk-loop.js';
-import { refusal } from './continue-command.js';
-import { continueOnDesk, type ContinuationOptions, type DeskContinuation, type RestartVerdict } from './continuation.js';
-import { stateHomeOfOpts } from './action-log.js';
+import { deskManifestFor } from './manifest-stamp.ts';
+import { readDeskLoop } from './desk-loop.ts';
+import { refusal } from './continue-command.ts';
+import { continueOnDesk, type ContinuationOptions, type DeskContinuation, type RestartVerdict } from './continuation.ts';
+import { stateHomeOfOpts } from './action-log.ts';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendDeskActLine } from './person-line.js';
+import { appendDeskActLine } from './person-line.ts';
 
 /** What an amendment asks of the world, as values; a test replaces each. */
 export interface AmendReaders {

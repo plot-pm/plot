@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bindNext, announceReady, type BindListen } from '../../src/server/bind-chain.js';
+import { bindNext, announceReady, type BindListen } from '../../src/server/bind-chain.ts';
 
 /**
  * THE READY LINE WAITS FOR EVERY BIND — the race `2026-10-17-the-ready-line-waits-for-every.md`

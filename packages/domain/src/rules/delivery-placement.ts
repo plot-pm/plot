@@ -1,7 +1,7 @@
-import type { Ownership } from './ownership.js';
-import type { MainRunBlockedReading } from './main-run-blocked.js';
-import type { ReleaseUnbooked } from './release-unbooked.js';
-import { dispatchCommandHint } from './refused-retry.js';
+import type { Ownership } from './ownership.ts';
+import type { MainRunBlockedReading } from './main-run-blocked.ts';
+import type { ReleaseUnbooked } from './release-unbooked.ts';
+import { dispatchCommandHint } from './refused-retry.ts';
 
 /**
  * The sections of the Delivery tab, top to bottom, and the groups inside the

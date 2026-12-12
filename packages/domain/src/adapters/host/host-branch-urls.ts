@@ -1,4 +1,4 @@
-import type { BranchUrlScheme } from '../../rules/branch-url.js';
+import type { BranchUrlScheme } from '../../rules/branch-url.ts';
 
 /** The hosts an origin URL names for Bitbucket Cloud: the web host and both SSH hosts. */
 const BITBUCKET_CLOUD_HOSTS: ReadonlySet<string> = new Set([

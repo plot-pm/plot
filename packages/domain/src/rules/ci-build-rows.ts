@@ -1,4 +1,4 @@
-import type { CiBuildMap, CiMapEntry } from './ci-build-map.js';
+import type { CiBuildMap, CiMapEntry } from './ci-build-map.ts';
 
 /** One branch's check as bound to its head commit. */
 export interface CiBoundChecks {

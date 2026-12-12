@@ -1,6 +1,6 @@
-import { ANCESTOR_ASKS_MAX, ANCESTOR_WALK_DEPTH } from './default-branch.js';
-import type { UnsettledCommit, UnsettledReading } from './settled-past.js';
-import { syncPathVerdict } from './state-sync.js';
+import { ANCESTOR_ASKS_MAX, ANCESTOR_WALK_DEPTH } from './default-branch.ts';
+import type { UnsettledCommit, UnsettledReading } from './settled-past.ts';
+import { syncPathVerdict } from './state-sync.ts';
 
 /** How many counted commits may lie below a PR a merge stacks onto: at most 2 PR merges are unsettled after it lands. */
 export const STACK_DEPTH = 1;

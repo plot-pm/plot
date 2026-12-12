@@ -1,5 +1,5 @@
-import { planStatusCounts, type PlanStatusCounts } from './plan-status-counts.js';
-import type { PlanStatus } from './phase.js';
+import { planStatusCounts, type PlanStatusCounts } from './plan-status-counts.ts';
+import type { PlanStatus } from './phase.ts';
 
 /**
  * The sprint line's own item counts: `6 done · 2 WIP · 1 open`, counted from

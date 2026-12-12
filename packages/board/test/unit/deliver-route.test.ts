@@ -34,10 +34,10 @@ import {
   type Deliverability,
   type DeliverDeps,
   type DeliverRefusal,
-} from '../../src/server/deliver.js';
-import { deliverStatus } from '../../src/server/deliver.js';
+} from '../../src/server/deliver.ts';
+import { deliverStatus } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.mjs';
-import { lastModel, settled, useFakeClaude } from './fake-claude.js';
+import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 

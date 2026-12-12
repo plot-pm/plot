@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parsePersonDirectory, sprintIsMine, type Reader } from '../src/index.js';
-import { sprintRecordOf } from '../src/rules/sprint-record.js';
+import { parsePersonDirectory, sprintIsMine, type Reader } from '../src/index.ts';
+import { sprintRecordOf } from '../src/rules/sprint-record.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 const sprintFile = (owner: string): string =>

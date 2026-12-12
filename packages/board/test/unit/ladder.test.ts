@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import type { PortResult } from '@plot-pm/domain';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { commitAndPush, lockTakeTimeoutMs, realLockFor, Refused, type LadderContext, type PushLock } from '../../src/server/entry/ladder.js';
+import { commitAndPush, lockTakeTimeoutMs, realLockFor, Refused, type LadderContext, type PushLock } from '../../src/server/entry/ladder.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 

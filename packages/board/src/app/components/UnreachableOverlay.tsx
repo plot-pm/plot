@@ -1,4 +1,4 @@
-import type { ServerInfo } from '../../contract/schema.js';
+import type { ServerInfo } from '../../contract/schema.ts';
 
 /**
  * The board's posture when its server has been silent for a sustained stretch.

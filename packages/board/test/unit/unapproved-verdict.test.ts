@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   FleetReadingSchema, PlanSliceSchema, SliceVerdictSchema,
-} from '../../src/contract/schema.js';
-import { classify, sliceVerdict } from '../../src/server/fleet.js';
-import { tupleFromSlice, statusTone } from '../../src/app/lib/tuple-row.js';
+} from '../../src/contract/schema.ts';
+import { classify, sliceVerdict } from '../../src/server/fleet.ts';
+import { tupleFromSlice, statusTone } from '../../src/app/lib/tuple-row.ts';
 
 // The board's half of `an-eligible-wave-can-be-started`. The scan withholds
 // `eligible` from a wave whose plan is not approved and says `unapproved`
@@ -117,7 +117,7 @@ describe('an unapproved wave renders as unstartable', () => {
 // which is the defect `RELEASED_PLAN_NOTE` was built to end.
 describe('a terminal plan keeps the word off the reader', () => {
   it('routes a released plan to DONE regardless of its wave verdict', async () => {
-    const { classify } = await import('../../src/server/fleet.js');
+    const { classify } = await import('../../src/server/fleet.ts');
     // Positional, the shape fleet.test.ts uses: state, wave verdict, ..., and
     // the plan phase at index 7 — the argument that decides this row.
     const row = classify(

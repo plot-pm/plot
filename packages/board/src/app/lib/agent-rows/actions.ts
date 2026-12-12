@@ -1,7 +1,7 @@
 import {
   type PulseShrink,
   type StuckState,
-} from '../../../contract/schema.js';
+} from '../../../contract/schema.ts';
 
 /**
  * Seconds until the next refresh, given how many have passed and how many the

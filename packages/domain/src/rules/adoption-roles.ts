@@ -1,4 +1,4 @@
-import { ROLE_NAMES } from './role-command.js';
+import { ROLE_NAMES } from './role-command.ts';
 
 /**
  * Which role definition files an adopting repository receives.

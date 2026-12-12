@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { clockManual } from '@plot-pm/domain/adapters';
 
-import { sliceIdleDeadline } from '../../src/server/entry/registryd-main.js';
-import { tickWake } from '../../src/shared/tick-wake.js';
+import { sliceIdleDeadline } from '../../src/server/entry/registryd-main.ts';
+import { tickWake } from '../../src/shared/tick-wake.ts';
 
 const HOUR = 3_600_000;
 const settle = async (): Promise<void> => {

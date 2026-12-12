@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import type { GithubAnswer, GithubApi, GithubRequest } from '../src/adapters/host/github-api.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import type { ShaRun } from '../src/entities/build.js';
-import { runFailureCause, type RunFailureReadings } from '../src/rules/run-failure-cause.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import type { GithubAnswer, GithubApi, GithubRequest } from '../src/adapters/host/github-api.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import type { ShaRun } from '../src/entities/build.ts';
+import { runFailureCause, type RunFailureReadings } from '../src/rules/run-failure-cause.ts';
 import {
   RUN_46899555051,
   RUN_47236711883,
   RUN_47238382825_ATTEMPT_1,
   RUN_47238382825_ATTEMPT_2,
-} from './fixtures/runner-failure-runs.js';
+} from './fixtures/runner-failure-runs.ts';
 
 const CONTEXT: ShellContext = { repoRoot: '/nonexistent', scriptDir: '/nonexistent' };
 const SHA = 'c'.repeat(40);

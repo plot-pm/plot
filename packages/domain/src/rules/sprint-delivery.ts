@@ -1,4 +1,4 @@
-import type { DeliveryScopeKind } from './delivery-scope.js';
+import type { DeliveryScopeKind } from './delivery-scope.ts';
 
 /** The title of the Delivery section while the scope is the release. */
 export const RELEASE_DELIVERY_TITLE = 'Release delivery';

@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { budgetOpOf } from '../../entities/budget.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import type { HostRefusal, LimitObservation } from '../../ports/host.js';
-import type { Slots } from '../../ports/slots.js';
-import { envFileCandidates, pickEnvFile, type EnvFileCandidate } from '../../rules/env-file.js';
-import { jiraBudgetAccount, UNKNOWN_BUDGET_ACCOUNT } from '../../rules/jira-budget-account.js';
-import { givenGitDirs } from '../git-dirs/git-dirs.js';
+import { budgetOpOf } from '../../entities/budget.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import type { HostRefusal, LimitObservation } from '../../ports/host.ts';
+import type { Slots } from '../../ports/slots.ts';
+import { envFileCandidates, pickEnvFile, type EnvFileCandidate } from '../../rules/env-file.ts';
+import { jiraBudgetAccount, UNKNOWN_BUDGET_ACCOUNT } from '../../rules/jira-budget-account.ts';
+import { givenGitDirs } from '../git-dirs/git-dirs.ts';
 import {
   connectorHttps,
   headerNumber,
@@ -15,7 +15,7 @@ import {
   type ConnectorCall,
   type ConnectorReply,
   type Sent,
-} from '../host/connector-https.js';
+} from '../host/connector-https.ts';
 
 /** The connector word every ledger entry this client writes carries. */
 export const JIRA_CONNECTOR = 'jira';

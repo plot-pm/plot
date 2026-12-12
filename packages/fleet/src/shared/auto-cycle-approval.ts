@@ -27,13 +27,13 @@ import { nobodyCauseOf, nobodyEpisodeKey, nobodyEpisodesOf } from '@plot-pm/doma
 import { prIndexFile, refsGit, shapeRoundRecordFile, ticketPlanRecordFile, treesGit } from '@plot-pm/domain/adapters';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 
-import { hostOf, planNameOf, runLogOf, scriptsOf, type ActOptions } from './action-log.js';
-import { agentLogDir, agentLogPath } from './agent-log.js';
-import { INTERROGATE_COMMAND_KEY } from './auto-shape-round.js';
-import { startBoardRun, type BoardRunSpec } from './board-run.js';
-import { readConfig } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
-import { usableCommand } from './usable-command.js';
+import { hostOf, planNameOf, runLogOf, scriptsOf, type ActOptions } from './action-log.ts';
+import { agentLogDir, agentLogPath } from './agent-log.ts';
+import { INTERROGATE_COMMAND_KEY } from './auto-shape-round.ts';
+import { startBoardRun, type BoardRunSpec } from './board-run.ts';
+import { readConfig } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
+import { usableCommand } from './usable-command.ts';
 
 /** The `nobody` cause of a cycle plan the decision panel did not approve. */
 export const TICKET_PLAN_UNAPPROVED = 'ticket-plan-unapproved';

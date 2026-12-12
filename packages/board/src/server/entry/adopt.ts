@@ -7,7 +7,7 @@ import {
   type AdoptionResult,
 } from '@plot-pm/domain/rules/adoption';
 import { proposeStack, type StackProposal } from '@plot-pm/domain/rules/stack';
-import { readingsFrom } from './stack-readings.js';
+import { readingsFrom } from './stack-readings.ts';
 import { composeRoleFiles, roleFilePaths } from '@plot-pm/domain/rules/adoption-roles';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

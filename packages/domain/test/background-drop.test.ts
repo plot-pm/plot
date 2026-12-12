@@ -3,9 +3,9 @@ import {
   BACKGROUND_DROP_HEADING,
   backgroundDropCorrection,
   droppedBackgroundLine,
-} from '../src/rules/background-drop.js';
-import { HARNESS_LIMIT_LINES } from '../src/adapters/harness/limit-lines.js';
-import { promptExit, type PromptExitInput } from '../src/rules/prompt-exit.js';
+} from '../src/rules/background-drop.ts';
+import { HARNESS_LIMIT_LINES } from '../src/adapters/harness/limit-lines.ts';
+import { promptExit, type PromptExitInput } from '../src/rules/prompt-exit.ts';
 
 /** The line `claude -p` 2.1.291 wrote on 2026-10-06 (#1322), verbatim. */
 const TERMINATED =

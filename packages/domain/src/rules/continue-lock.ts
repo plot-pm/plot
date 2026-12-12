@@ -1,4 +1,4 @@
-import { isRecordedProcess, type LockedProcess, type ProcessSighting } from './implement-lock.js';
+import { isRecordedProcess, type LockedProcess, type ProcessSighting } from './implement-lock.ts';
 
 /**
  * The record a continue lock holds: the holder's pid and when it started, and

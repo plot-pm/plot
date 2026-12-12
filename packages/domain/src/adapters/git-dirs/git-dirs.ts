@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { runProcess, type RunOptions, type ScriptRun } from '../run-script.js';
+import { runProcess, type RunOptions, type ScriptRun } from '../run-script.ts';
 
 /** Starts one process and reports how it ended. {@link runProcess} in production. */
 export type ProcessRunner = (command: string, args: readonly string[], options?: RunOptions) => Promise<ScriptRun>;

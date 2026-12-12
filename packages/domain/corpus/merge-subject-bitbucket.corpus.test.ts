@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { mergeSubjectForms } from '../src/adapters/host/merge-subjects.js';
-import { mergedBySubject } from '../src/rules/merge-subject.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { mergeSubjectForms } from '../src/adapters/host/merge-subjects.ts';
+import { mergedBySubject } from '../src/rules/merge-subject.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE SIXTH RULE-VERSUS-SHELL COMPARISON: does `plot-reconcile-scan.sh`

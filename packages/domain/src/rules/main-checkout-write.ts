@@ -7,9 +7,9 @@
  * This module reads the command text only, and {@link gatesMainCheckout} reads
  * the environment. The caller decides whether a directory is a linked worktree.
  */
-import { programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.js';
-import { readShell } from './shell-reading.js';
-import { SPAWN_CONTRACT, type SpawnContractReading } from './spawn-contract.js';
+import { programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.ts';
+import { readShell } from './shell-reading.ts';
+import { SPAWN_CONTRACT, type SpawnContractReading } from './spawn-contract.ts';
 
 /**
  * The variable a spawn sets to `1` when its agent writes the main checkout by

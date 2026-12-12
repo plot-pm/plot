@@ -1,5 +1,5 @@
-import type { FleetdWrote } from './fleetd-wrote.js';
-import { shapeAgreement, type ShapeReading } from './shape-reading.js';
+import type { FleetdWrote } from './fleetd-wrote.ts';
+import { shapeAgreement, type ShapeReading } from './shape-reading.ts';
 
 /** Who or what approves a plan. */
 export type ApprovalArm = 'person' | 'pr' | 'ballot';

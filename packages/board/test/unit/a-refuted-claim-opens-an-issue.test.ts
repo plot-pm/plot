@@ -9,7 +9,7 @@ import { PENDING_REASON } from '@plot-pm/domain/rules/refuted-issues';
 import { refutedClaims } from '@plot-pm/domain/rules/verification-record';
 import { foldVerification, verificationBody } from '@plot-pm/domain/rules/verification';
 import type { IssueOpen } from '@plot-pm/domain';
-import { openRefutedIssues } from '../../src/server/entry/verify.js';
+import { openRefutedIssues } from '../../src/server/entry/verify.ts';
 
 const verdictsOf = (claims: string[]) => {
   const fold = foldVerification(claims, [{ lens: 'a', text: claims.map((_, i) => `Claim-${i + 1}: refuted\n`).join('') }]);

@@ -2,17 +2,17 @@
 // it. The `Release` entity's schemas import `zod` at module scope, and this is a
 // VALUE import — a bundle taking one transition took `zod` with it, at 324 KB
 // for four lines of string handling. See `entities/version.ts`.
-import { normalizeVersion } from '../entities/version.js';
-import { approvalArm, type ArmShape } from '../rules/approval-arm.js';
-import { personCause, personCauseDetail } from '../rules/person-cause.js';
-import { licensedSpike, spikeOf, type SpikeSlice } from '../rules/spike.js';
-import { confirmRefusal } from '../rules/spike-confirm.js';
+import { normalizeVersion } from '../entities/version.ts';
+import { approvalArm, type ArmShape } from '../rules/approval-arm.ts';
+import { personCause, personCauseDetail } from '../rules/person-cause.ts';
+import { licensedSpike, spikeOf, type SpikeSlice } from '../rules/spike.ts';
+import { confirmRefusal } from '../rules/spike-confirm.ts';
 import {
   unnamedBranchDetail,
   unnamedBranches,
   type NamedSlice,
-} from '../rules/slice-name.js';
-import type { Caller } from '../workflows/decision.js';
+} from '../rules/slice-name.ts';
+import type { Caller } from '../workflows/decision.ts';
 
 /**
  * A plan's state as the parser normalizes it.

@@ -20,7 +20,7 @@
  * a date.
  */
 
-import { droppedBackgroundLine } from './background-drop.js';
+import { droppedBackgroundLine } from './background-drop.ts';
 
 /**
  * What a harness prints when it stops on a usage limit.

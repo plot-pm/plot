@@ -7,10 +7,10 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { DetachedRun, DetachedRunRequest } from '../../ports/agent-run.js';
-import { backgroundGateEnv } from '../../rules/agent-run-env.js';
-import { spawnContractEnv } from '../../rules/spawn-contract.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { DetachedRun, DetachedRunRequest } from '../../ports/agent-run.ts';
+import { backgroundGateEnv } from '../../rules/agent-run-env.ts';
+import { spawnContractEnv } from '../../rules/spawn-contract.ts';
 
 /** What this adapter needs. */
 export interface AgentRunDetachedDeps {

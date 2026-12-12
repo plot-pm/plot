@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { branchOf, planOf, planStoreShell } from '../src/adapters/plan-store/plan-store-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
+import { branchOf, planOf, planStoreShell } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
 
 const REPO_ROOT = new URL('../../..', import.meta.url).pathname;
 

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
-import type { TicketLaneGroups, TicketLaneRow } from '../../src/contract/schema.js';
-import { withTicketFacts } from '../catalogue/ticket-lanes.js';
+import { openCatalogue, board as buildBoard, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
+import type { TicketLaneGroups, TicketLaneRow } from '../../src/contract/schema.ts';
+import { withTicketFacts } from '../catalogue/ticket-lanes.ts';
 
 /**
  * THE DISCOVERY TICKET CARD SHOWS ITS NUMBER, STATE AND AGE — the browser half.

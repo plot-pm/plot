@@ -11,7 +11,7 @@ import {
   type HostLanding,
   type BranchState,
   type SliceVerdict,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The deliverable rule, tested at the domain boundary.

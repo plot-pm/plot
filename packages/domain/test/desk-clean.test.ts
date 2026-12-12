@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deskClean } from '../src/rules/desk-clean.js';
+import { deskClean } from '../src/rules/desk-clean.ts';
 
 describe('deskClean', () => {
   it('reads clean with no counted dirt and nothing ahead of the upstream', () => {

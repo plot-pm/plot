@@ -1,21 +1,21 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
-import type { Mergeability } from '../../entities/pr.js';
-import type { Worktree } from '../../entities/worktree.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { Trees } from '../../ports/trees.js';
-import type { ContinueLockReading } from '../../rules/continue-lock.js';
-import type { TreePresence } from '../../rules/reapable.js';
-import { bundlePathsOf, deskDirtFilter } from '../../rules/desk-dirt-filter.js';
-import { AGENT_FINDINGS_FILE, DESK_LOG_FILE, deskQuietSeconds } from '../../rules/desk-quiet.js';
-import { realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.js';
-import { PASS_FILE } from '../../rules/worker-liveness.js';
-import type { CommitReading } from '../../rules/sample.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.js';
-import { asLines, asText, runProcess, runProcessSync, runScript, runScriptSync, type ScriptRun } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { Mergeability } from '../../entities/pr.ts';
+import type { Worktree } from '../../entities/worktree.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { Trees } from '../../ports/trees.ts';
+import type { ContinueLockReading } from '../../rules/continue-lock.ts';
+import type { TreePresence } from '../../rules/reapable.ts';
+import { bundlePathsOf, deskDirtFilter } from '../../rules/desk-dirt-filter.ts';
+import { AGENT_FINDINGS_FILE, DESK_LOG_FILE, deskQuietSeconds } from '../../rules/desk-quiet.ts';
+import { realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.ts';
+import { PASS_FILE } from '../../rules/worker-liveness.ts';
+import type { CommitReading } from '../../rules/sample.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.ts';
+import { asLines, asText, runProcess, runProcessSync, runScript, runScriptSync, type ScriptRun } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** Thirty-two megabytes: 22 worktrees' porcelain and status in one reply. */
 const STATUS_MAX_BUFFER = 32 * 1024 * 1024;

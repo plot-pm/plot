@@ -16,8 +16,8 @@ import {
 import type { AgentRun, AgentRunEnd, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import { UNBLOCKER_BOUND_SECONDS, unblockerDue } from '@plot-pm/domain/rules/unblocker-due';
 import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
-import { prRefreshMsFor } from '../../src/shared/pr-refresh.js';
-import { QUESTION_MAX } from '../../src/shared/worker-question.js';
+import { prRefreshMsFor } from '../../src/shared/pr-refresh.ts';
+import { QUESTION_MAX } from '../../src/shared/worker-question.ts';
 import { join } from 'node:path';
 import { connect, createServer } from 'node:net';
 
@@ -47,25 +47,25 @@ import {
   treeReadingOf,
   writersFor,
   writeSupervisionReport,
-} from '../../src/server/entry/registryd-main.js';
-import { escalationMemory, readEscalations, ESCALATION_MEMORY_LIMIT } from '../../src/shared/escalations.js';
+} from '../../src/server/entry/registryd-main.ts';
+import { escalationMemory, readEscalations, ESCALATION_MEMORY_LIMIT } from '../../src/shared/escalations.ts';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
 import type { MergedAnswer } from '@plot-pm/domain/ports/host';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { PortResult } from '@plot-pm/domain';
 import { whyNotReady } from '@plot-pm/domain/rules/queue';
-import { readQueue, type QueueWorld, type HandOverWorld } from '../../src/shared/queue-reading.js';
+import { readQueue, type QueueWorld, type HandOverWorld } from '../../src/shared/queue-reading.ts';
 import type { Performer } from '@plot-pm/domain/ports/performer';
 import type { ProbePrompt, WriteProbe } from '@plot-pm/domain/ports/write-probe';
-import { startPromptOf, type StartPromptReadings } from '../../src/shared/probe-prompt.js';
+import { startPromptOf, type StartPromptReadings } from '../../src/shared/probe-prompt.ts';
 import type { HostAnswer, Scripts } from '@plot-pm/domain/ports/scripts';
 import { QUEUE_HOLDS, type HeldSlice } from '@plot-pm/domain/rules/queue';
 import { answered, failed, unaskable, PR_INDEX_VERSION } from '@plot-pm/domain';
-import { TICK_INTERVAL_MS, applyUnblockDecisions, tick, type TickReport } from '../../src/server/entry/registryd.js';
-import { readTick, worldFrom, type SupervisorWorld } from '../../src/shared/supervisor.js';
-import type { AgentEntry } from '../../src/shared/registry.js';
+import { TICK_INTERVAL_MS, applyUnblockDecisions, tick, type TickReport } from '../../src/server/entry/registryd.ts';
+import { readTick, worldFrom, type SupervisorWorld } from '../../src/shared/supervisor.ts';
+import type { AgentEntry } from '../../src/shared/registry.ts';
 import type { UnblockWrite } from '@plot-pm/domain/workflows/decision';
-import { SOCKET_TEMP_ROOT } from '../socket-root.js';
+import { SOCKET_TEMP_ROOT } from '../socket-root.ts';
 
 const manifest = (over: Record<string, unknown> = {}) =>
   JSON.stringify({

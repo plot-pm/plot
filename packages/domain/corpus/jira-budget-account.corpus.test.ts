@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { jiraBudgetAccount } from '../src/rules/jira-budget-account.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { jiraBudgetAccount } from '../src/rules/jira-budget-account.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `jiraBudgetAccount` answer what `plot-host.sh`'s `jira_budget_account`

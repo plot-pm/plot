@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releasedLabelTargets } from '../src/rules/released-labels.js';
+import { releasedLabelTargets } from '../src/rules/released-labels.ts';
 
 describe('releasedLabelTargets', () => {
   it('partitions the fixture with named skip reasons', () => {

@@ -1,5 +1,5 @@
-import type { LimitBasis } from '../entities/limit.js';
-import { refusalKind } from './refusal.js';
+import type { LimitBasis } from '../entities/limit.ts';
+import { refusalKind } from './refusal.ts';
 
 /**
  * How far the host answered the board's PR read.

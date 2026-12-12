@@ -1,4 +1,4 @@
-import type { BranchState, SliceVerdict } from '../entities/fleet.js';
+import type { BranchState, SliceVerdict } from '../entities/fleet.ts';
 
 /**
  * One slice, as the outlook reads it: what it was decided to be, and what its

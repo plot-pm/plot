@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asBoardHandBack, sdkRunExit, type SdkRunReading } from '../src/rules/sdk-run-exit.js';
+import { asBoardHandBack, sdkRunExit, type SdkRunReading } from '../src/rules/sdk-run-exit.ts';
 
 const NOW = 1790863200;
 

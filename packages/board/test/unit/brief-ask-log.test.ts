@@ -20,13 +20,13 @@ import path from 'node:path';
 
 import {
   briefAskLogPaths, briefReading, DISPATCH_SCRIPT_ASK_LOG,
-} from '../../src/server/brief-ask-log.js';
-import { askForBriefLogPath } from '../../src/server/brief-ask.js';
+} from '../../src/server/brief-ask-log.ts';
+import { askForBriefLogPath } from '../../src/server/brief-ask.ts';
 import { writeBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
-import { markBoardRun } from '../../src/server/board-run.js';
+import { markBoardRun } from '../../src/server/board-run.ts';
 import {
   implementBranchRecordPath, implementBranchStatePath, implementLogPath, implementStatePath,
-} from '../../src/server/implement.js';
+} from '../../src/server/implement.ts';
 import { rmTree } from '../helpers.mjs';
 
 const BRANCH = 'bug/a-brief-the-fleet-writes-shows-as-asked';

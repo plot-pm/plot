@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { briefNeedsWrite, hasStartedLine, insertStartedLine, startedLine } from '../src/rules/brief-booking.js';
+import { briefNeedsWrite, hasStartedLine, insertStartedLine, startedLine } from '../src/rules/brief-booking.ts';
 
 const PLAN = '# A\n\n## Status\n\n- **Started:**\n- **Delivered:**\n';
 

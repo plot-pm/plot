@@ -5,7 +5,7 @@ import {
   itemsFrom,
   run,
   verdict,
-} from '../../src/server/entry/release-gate.js';
+} from '../../src/server/entry/release-gate.ts';
 
 /**
  * THE GATE WAS PROSE AND IS NOW A REFUSAL.

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { readConfig, readConfigAsync, type ConfigReadOptions } from './config-reader.js';
+import { readConfig, readConfigAsync, type ConfigReadOptions } from './config-reader.ts';
 
 /**
  * THE TWO FLEET SETTINGS AND THEIR SHARED STATE.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deskRoot, deskRootPlacement, deskRootRefusal, linuxFilesystemName, mountTypeOf, NETWORK_FILESYSTEMS } from '../src/rules/desk-root.js';
+import { deskRoot, deskRootPlacement, deskRootRefusal, linuxFilesystemName, mountTypeOf, NETWORK_FILESYSTEMS } from '../src/rules/desk-root.ts';
 
 const REPO = '/home/dev/plot';
 

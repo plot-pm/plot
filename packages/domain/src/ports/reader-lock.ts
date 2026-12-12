@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { ReaderClaim } from '../rules/reader-election.js';
-import type { ReaderState } from '../entities/reader-state.js';
+import type { PortResult } from '../port-result.ts';
+import type { ReaderClaim } from '../rules/reader-election.ts';
+import type { ReaderState } from '../entities/reader-state.ts';
 
 /**
  * Elects one process per repository's PR index file as the machine's PR

@@ -1,4 +1,4 @@
-import type { LinkTarget } from './delivery-row-form.js';
+import type { LinkTarget } from './delivery-row-form.ts';
 
 /**
  * The colour of a status pill's dot. `green`, `amber` and `red` read a gate's outcome; `blue` marks an open

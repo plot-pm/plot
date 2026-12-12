@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { BudgetEntry } from '../entities/budget.js';
+import type { PortResult } from '../port-result.ts';
+import type { BudgetEntry } from '../entities/budget.ts';
 
 /**
  * Reads and appends the budget record — what this COMPUTER has spent, per

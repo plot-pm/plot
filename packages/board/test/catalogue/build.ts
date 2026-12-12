@@ -3,10 +3,10 @@ import {
   PlanMetaSchema, SprintCardSchema, StoryCardSchema, SliceSchema,
   type AgentEntry, type AgentRow, type Board, type Card, type Column, type Fleet,
   type SprintCard, type StoryCard, type Slice,
-} from '../../src/contract/schema.js';
-import { controlsFor, stateFor } from '../fixtures/card-controls.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { storyFactsOf } from '../../src/server/story-facts.js';
+} from '../../src/contract/schema.ts';
+import { controlsFor, stateFor } from '../fixtures/card-controls.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { storyFactsOf } from '../../src/server/story-facts.ts';
 import type { z } from 'zod';
 
 export { controlsFor };

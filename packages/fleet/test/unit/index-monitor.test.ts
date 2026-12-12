@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { Finding, MonitorName } from '@plot-pm/domain/entities/finding';
 import type { PrIndex, PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { startFleetChannel } from '../../src/server/entry/registryd-main.js';
+import { startFleetChannel } from '../../src/server/entry/registryd-main.ts';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
-import { runIndexMonitor, sliceBranchesAtTip, sliceBranchesOf, type IndexMonitorWorld } from '../../src/shared/index-monitor.js';
+import { runIndexMonitor, sliceBranchesAtTip, sliceBranchesOf, type IndexMonitorWorld } from '../../src/shared/index-monitor.ts';
 
 const NOW = '2026-10-10T12:00:00Z';
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { AgentStateSchema } from '../src/entities/agent.js';
-import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.js';
-import { deskBranchMerged, mergedDeskState } from '../src/rules/merged-desk.js';
+import { AgentStateSchema } from '../src/entities/agent.ts';
+import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.ts';
+import { deskBranchMerged, mergedDeskState } from '../src/rules/merged-desk.ts';
 
 const BRANCH = 'bug/the-channel-stamps-what-it-hears';
 

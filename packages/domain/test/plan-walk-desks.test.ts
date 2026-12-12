@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { agentDesk, agentsFixture } from '../src/adapters/agents/agents-fixture.js';
-import { treesFixture, type TreesFixture } from '../src/adapters/trees/trees-fixture.js';
-import { answered, failed, isAnswered } from '../src/port-result.js';
-import type { Agents } from '../src/ports/agents.js';
-import type { ProcessReading, Processes } from '../src/ports/processes.js';
-import type { Trees } from '../src/ports/trees.js';
-import type { PrReading } from '../src/rules/branch-state.js';
-import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import { readDeskReadings } from '../src/workflows/plan-walk-desks.js';
+import { agentDesk, agentsFixture } from '../src/adapters/agents/agents-fixture.ts';
+import { treesFixture, type TreesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { answered, failed, isAnswered } from '../src/port-result.ts';
+import type { Agents } from '../src/ports/agents.ts';
+import type { ProcessReading, Processes } from '../src/ports/processes.ts';
+import type { Trees } from '../src/ports/trees.ts';
+import type { PrReading } from '../src/rules/branch-state.ts';
+import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import { readDeskReadings } from '../src/workflows/plan-walk-desks.ts';
 
 const reading = (over: Partial<ProcessReading> = {}): ProcessReading => ({
   state: 'running',

@@ -24,7 +24,7 @@ import {
   type LocalChecksReadings,
   type SelectionReadings,
   type TestFile,
-} from '../src/rules/local-checks.js';
+} from '../src/rules/local-checks.ts';
 
 const CHECKS = parseLocalChecks(
   'test/reconcile/*.test.mjs = node --test {tests}; ' +
@@ -697,7 +697,7 @@ describe('ESTATE_CORPUS_READERS', () => {
   const corpusTests = readdirSync(corpusDir)
     .filter((name) => name.endsWith('.corpus.test.ts'))
     .map((name) => `packages/domain/corpus/${name}`);
-  const ESTATE_READS = /\b(?:readEstatePlanMeta|listPlanFiles|listSprintSlugs|readSprintRelease)\b[^;]*from '\.\/production\.js'/s;
+  const ESTATE_READS = /\b(?:readEstatePlanMeta|listPlanFiles|listSprintSlugs|readSprintRelease)\b[^;]*from '\.\/production\.ts'/s;
   // The plan `a-plan-only-pr-keeps-the-estate-readers` leaves these two out
   // of the reader set, although each imports an estate reader.
   const LEFT_OUT = [

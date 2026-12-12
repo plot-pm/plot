@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
 
 /**
  * `logQuietSeconds` against a real desk: four signals at distinct times, and

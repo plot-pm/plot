@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { promptEnvOf, workerCommandPromptEnv } from '../src/rules/prompt-env.js';
+import { promptEnvOf, workerCommandPromptEnv } from '../src/rules/prompt-env.ts';
 
 const GATE = {
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',

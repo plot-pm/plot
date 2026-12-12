@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { PlanReferenceAnswer } from '@plot-pm/domain';
-import { PlanTicketKeys } from './PlanTicketKeys.js';
-import { boardUrl } from '../lib/board-path.js';
+import { PlanTicketKeys } from './PlanTicketKeys.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** The keys a plain click checks before it may be intercepted — matches `TupleRow.tsx`'s own anchor handler. */
 interface ClickModifiers {

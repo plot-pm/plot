@@ -1,4 +1,4 @@
-import { phaseOrder, type Phase } from '../entities/workflow.js';
+import { phaseOrder, type Phase } from '../entities/workflow.ts';
 
 /** One plan that names a ticket through `Issue:`, as far as the ticket's phase needs it. */
 export interface TicketPlan {

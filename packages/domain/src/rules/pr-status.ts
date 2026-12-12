@@ -1,5 +1,5 @@
-import { bbThrottleCause, bbThrottleTime, type BbThrottleCause } from './bb-ledger.js';
-import { refusalKind, type RefusalKind } from './refusal.js';
+import { bbThrottleCause, bbThrottleTime, type BbThrottleCause } from './bb-ledger.ts';
+import { refusalKind, type RefusalKind } from './refusal.ts';
 
 /**
  * The three severities the PR footer may show — a display axis, not a failure

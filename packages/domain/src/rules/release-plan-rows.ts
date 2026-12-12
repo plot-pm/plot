@@ -1,8 +1,8 @@
-import type { PrIndex } from '../entities/pr-index.js';
-import { SLICE_STATES, SLICE_STATE_WORDS, type NotStartedHold, type SliceState, type SliceStateCounts } from './slice-states.js';
-import { phaseAccent } from './workflow-phases.js';
-import { storyDateText } from './story-date.js';
-import { pill, type StatusPill } from './status-pill.js';
+import type { PrIndex } from '../entities/pr-index.ts';
+import { SLICE_STATES, SLICE_STATE_WORDS, type NotStartedHold, type SliceState, type SliceStateCounts } from './slice-states.ts';
+import { phaseAccent } from './workflow-phases.ts';
+import { storyDateText } from './story-date.ts';
+import { pill, type StatusPill } from './status-pill.ts';
 
 /** What the PR index says about a merged slice: the PR that landed it, or a commit the plan names. */
 export interface MergedFact {

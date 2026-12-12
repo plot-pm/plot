@@ -16,8 +16,8 @@ import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import type { TicketPlanRecordStore } from '@plot-pm/domain/ports/ticket-plan-record';
-import { perform, Refused, shapeReadingFrom, type Context } from '../../src/server/entry/approve.js';
-import type { PushLock } from '../../src/server/entry/ladder.js';
+import { perform, Refused, shapeReadingFrom, type Context } from '../../src/server/entry/approve.ts';
+import type { PushLock } from '../../src/server/entry/ladder.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 const HEAD = 'a'.repeat(40);

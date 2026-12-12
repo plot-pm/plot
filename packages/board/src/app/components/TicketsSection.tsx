@@ -1,13 +1,13 @@
 import { ticketsSection, TICKETS_ANCHOR, trackerReading } from '@plot-pm/domain';
 import type { ReactNode } from 'react';
-import type { DispatchInfo, IssueAbsenceKind, IssueAnswer, IssueRow } from '../../contract/schema.js';
+import type { DispatchInfo, IssueAbsenceKind, IssueAnswer, IssueRow } from '../../contract/schema.ts';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import { artifactTuple, tupleAgeText } from '../lib/tuple-row.js';
-import { IssueRowActions } from '../lib/agent-rows/menus.js';
-import { headerControl, SectionEmptyFrame, SectionEmptyMark, SectionHead } from './SectionHead.js';
-import { LinkTupleView } from './TupleRow.js';
-import { ticketAnchor } from '../lib/agent-rows/delivery-view.js';
-import { sectionEmptyKind, type EmptyScope } from '../lib/agent-rows/section-empty.js';
+import { artifactTuple, tupleAgeText } from '../lib/tuple-row.ts';
+import { IssueRowActions } from '../lib/agent-rows/menus.tsx';
+import { headerControl, SectionEmptyFrame, SectionEmptyMark, SectionHead } from './SectionHead.tsx';
+import { LinkTupleView } from './TupleRow.tsx';
+import { ticketAnchor } from '../lib/agent-rows/delivery-view.ts';
+import { sectionEmptyKind, type EmptyScope } from '../lib/agent-rows/section-empty.ts';
 import type { DeliveryMine } from '@plot-pm/domain';
 
 /** The hooks a Tickets row's ticket segment carries, the same on an anchor and on text. */

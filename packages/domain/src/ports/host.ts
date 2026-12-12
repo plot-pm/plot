@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { Pr } from '../entities/pr.js';
-import type { LimitReading } from '../entities/limit.js';
+import type { PortResult } from '../port-result.ts';
+import type { Pr } from '../entities/pr.ts';
+import type { LimitReading } from '../entities/limit.ts';
 
 /**
  * Which host CLI answers — the backend `plot-host.sh` resolved, in its own word.

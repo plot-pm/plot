@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   isArtifactOnly, stuckState, summarizeStuck, stuckSummaryLine,
   type StuckInput,
-} from '../../src/server/stuck.js';
-import { BOARD_ARTIFACT_PATHS, StuckSchema } from '../../src/contract/schema.js';
+} from '../../src/server/stuck.ts';
+import { BOARD_ARTIFACT_PATHS, StuckSchema } from '../../src/contract/schema.ts';
 
 // Detection is where this wave's judgments live: whether a branch can MOVE is a
 // different question from what it IS, and none of `classify`'s answers can say
@@ -329,7 +329,7 @@ describe('nothing is written', () => {
     // reachable surface, so there is no push, commit or file write to suppress
     // on any path — a property a spy could only prove for the paths it walked.
     const imports = [...src.matchAll(/^\s*(?:import|}) from\s+'([^']+)'/gm)].map((m) => m[1]);
-    expect(imports).toEqual(['../contract/schema.js']);
+    expect(imports).toEqual(['../contract/schema.ts']);
     expect(src).not.toMatch(/^\s*(?:import|const)\s.*\b(?:child_process|node:fs|node:http|node:net)\b/m);
     expect(src).not.toMatch(/\b(?:execFile|execSync|spawn|writeFileSync|fetch)\s*\(/);
   });

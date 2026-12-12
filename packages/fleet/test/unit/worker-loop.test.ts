@@ -25,7 +25,7 @@ import {
   type PassConfig,
   type PromptState,
   type WorkerLoopPorts,
-} from '../../src/server/entry/worker-loop.js';
+} from '../../src/server/entry/worker-loop.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

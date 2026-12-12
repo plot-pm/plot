@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { HARNESS_START_REFUSALS } from '../src/adapters/harness/limit-lines.js';
-import { failedStart } from '../src/rules/failed-start.js';
+import { HARNESS_START_REFUSALS } from '../src/adapters/harness/limit-lines.ts';
+import { failedStart } from '../src/rules/failed-start.ts';
 
 const patterns = HARNESS_START_REFUSALS.claude;
 const refused = readFileSync(join(__dirname, 'fixtures', 'fixer-start-refused.txt'), 'utf8');

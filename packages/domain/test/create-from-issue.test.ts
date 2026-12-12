@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFromIssueVerdict } from '../src/rules/create-from-issue.js';
+import { createFromIssueVerdict } from '../src/rules/create-from-issue.ts';
 
 const AVAILABLE = { available: true, reason: '' };
 const UNAVAILABLE = (reason: string) => ({ available: false, reason });

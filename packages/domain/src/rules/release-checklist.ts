@@ -4,10 +4,10 @@
  * `/plot-release rc` shapes its own items.
  */
 
-import type { PlanState } from '../transitions/plan.js';
-import { compareVersions } from '../entities/version.js';
-import { changelogOf } from './claims.js';
-import { fencedLines } from './fences.js';
+import type { PlanState } from '../transitions/plan.ts';
+import { compareVersions } from '../entities/version.ts';
+import { changelogOf } from './claims.ts';
+import { fencedLines } from './fences.ts';
 
 /** The plan types the checklist lists. A docs or infra plan is live on merge. */
 const LISTED_TYPES: readonly string[] = ['feature', 'bug'];

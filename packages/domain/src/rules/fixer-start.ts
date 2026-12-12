@@ -1,8 +1,8 @@
-import { CI_WORKFLOW_DIR } from '../adapters/ci-workflow-path.js';
-import { FixerRerouteSchema, type FixerAttemptsRecord, type FixerReroute, type FixerRerunAnswer } from '../entities/fixer-attempts.js';
-import type { RoutedFinding } from './review-verdict.js';
-import { roleRunAlive, type PidCheck } from './role-run-alive.js';
-import type { RunFailureCause } from './run-failure-cause.js';
+import { CI_WORKFLOW_DIR } from '../adapters/ci-workflow-path.ts';
+import { FixerRerouteSchema, type FixerAttemptsRecord, type FixerReroute, type FixerRerunAnswer } from '../entities/fixer-attempts.ts';
+import type { RoutedFinding } from './review-verdict.ts';
+import { roleRunAlive, type PidCheck } from './role-run-alive.ts';
+import type { RunFailureCause } from './run-failure-cause.ts';
 
 /** The most characters of review findings a fixer prompt carries; the rest is cut with a note. */
 export const FIXER_FINDINGS_MAX = 60_000;

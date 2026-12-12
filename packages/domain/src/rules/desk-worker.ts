@@ -1,4 +1,4 @@
-import type { AgentState } from '../entities/agent.js';
+import type { AgentState } from '../entities/agent.ts';
 
 /**
  * Whether the worker a desk's pid record names still works at that desk.

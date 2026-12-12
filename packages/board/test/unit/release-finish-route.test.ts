@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import http from 'node:http';
 import { Readable } from 'node:stream';
 import { answered } from '@plot-pm/domain';
-import { handleReleaseFinish, releaseFinishStatus } from '../../src/server/release-finish-route.js';
-import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.js';
+import { handleReleaseFinish, releaseFinishStatus } from '../../src/server/release-finish-route.ts';
+import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.ts';
 
 /** The outcome the version entry answers; `null` runs the real entry. */
 let stubbed: FinishOutcome | null = null;
-vi.mock('../../src/server/entry/release-finish.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/entry/release-finish.js')>();
+vi.mock('../../src/server/entry/release-finish.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/entry/release-finish.ts')>();
   return {
     ...real,
     finishReleaseVersion: vi.fn(async (...args: Parameters<typeof real.finishReleaseVersion>) =>

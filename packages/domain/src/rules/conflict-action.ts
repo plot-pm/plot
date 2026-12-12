@@ -1,4 +1,4 @@
-import type { SlicePrStep } from './slice-pr-next.js';
+import type { SlicePrStep } from './slice-pr-next.ts';
 
 /** What the conflict action of a row reads, as values. */
 export interface ConflictActionReadings {

@@ -1,23 +1,23 @@
-import { type BuildBoardOptions } from '../board.js';
-import { planRefAgeSeconds, pulseFor, ticketLaneData } from '../fleet.js';
-import { editHoldsViewFor } from '../edit-hold-view.js';
-import { discoveryLanes } from '../discovery-lanes.js';
-import { serverInfo } from '../server-info.js';
-import { boardQueryFor, type Estate } from '../estate.js';
-import { dispatchAvailability } from '../dispatch.js';
-import { approveAvailability } from '../approve.js';
-import { continueAvailability } from '../continue.js';
-import { restartAvailability } from '../restart.js';
-import { ideaAvailability } from '../idea.js';
-import { interrogateAvailability } from '../interrogate.js';
-import { resliceAvailability } from '../reslice.js';
-import { deliverAvailability } from '../deliver.js';
-import { implementAvailability } from '../implement.js';
-import { dropAvailability } from '../drop.js';
-import { storyAvailability } from '../story.js';
-import { boardState } from './fleet-state.js';
-import { columnsWithAvailability } from '../plan-facts.js';
-import { storiesWithAvailability } from '../story-facts.js';
+import { type BuildBoardOptions } from '../board.ts';
+import { planRefAgeSeconds, pulseFor, ticketLaneData } from '../fleet.ts';
+import { editHoldsViewFor } from '../edit-hold-view.ts';
+import { discoveryLanes } from '../discovery-lanes.ts';
+import { serverInfo } from '../server-info.ts';
+import { boardQueryFor, type Estate } from '../estate.ts';
+import { dispatchAvailability } from '../dispatch.ts';
+import { approveAvailability } from '../approve.ts';
+import { continueAvailability } from '../continue.ts';
+import { restartAvailability } from '../restart.ts';
+import { ideaAvailability } from '../idea.ts';
+import { interrogateAvailability } from '../interrogate.ts';
+import { resliceAvailability } from '../reslice.ts';
+import { deliverAvailability } from '../deliver.ts';
+import { implementAvailability } from '../implement.ts';
+import { dropAvailability } from '../drop.ts';
+import { storyAvailability } from '../story.ts';
+import { boardState } from './fleet-state.ts';
+import { columnsWithAvailability } from '../plan-facts.ts';
+import { storiesWithAvailability } from '../story-facts.ts';
 
 /**
  * The `/api/board` payload: the estate's board plus the facts only this server

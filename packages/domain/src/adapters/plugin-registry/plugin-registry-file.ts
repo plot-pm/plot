@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { answered, unaskable, type PortResult } from '../../port-result.js';
-import type { PluginRegistry } from '../../ports/plugin-registry.js';
+import { answered, unaskable, type PortResult } from '../../port-result.ts';
+import type { PluginRegistry } from '../../ports/plugin-registry.ts';
 
 /** The seams a test needs so a suite never reads the operator's own plugin registry. */
 export interface PluginRegistryFileOptions {

@@ -1,4 +1,4 @@
-import type { Checks, Mergeability } from '../entities/pr.js';
+import type { Checks, Mergeability } from '../entities/pr.ts';
 
 /**
  * What a reader sees for a PR's build, and whether it is worth saying at all.

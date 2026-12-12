@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DeliveryFailure } from '@plot-pm/domain';
-import { FLEET_SCAN_BUDGET_MS } from './fleet-scan.js';
+import { FLEET_SCAN_BUDGET_MS } from './fleet-scan.ts';
 
 /**
  * THE IN-FLIGHT SET, SHARED BY EVERY BOARD ON ONE REPOSITORY.

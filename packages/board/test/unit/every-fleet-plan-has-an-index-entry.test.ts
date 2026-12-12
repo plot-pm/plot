@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
-import { buildFleet, stopFleetRefresh } from '../../src/server/fleet.js';
+import { buildFleet, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 /** The real helpers: `buildFleet` parses plan files through `plot-plan-meta.sh`. */
 const REAL_SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

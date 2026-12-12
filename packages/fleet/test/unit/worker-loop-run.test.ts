@@ -28,7 +28,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { transcriptDir } from '../../src/shared/transcript.js';
+import { transcriptDir } from '../../src/shared/transcript.ts';
 import {
   PASS_INTERVAL_MS,
   count,
@@ -75,7 +75,7 @@ import {
   type RestartDeps,
   type WorkerLoopPorts,
   BUNDLE_RELATIVE_PATH,
-} from '../../src/server/entry/worker-loop.js';
+} from '../../src/server/entry/worker-loop.ts';
 
 const ZURICH_NOON = Date.parse('2026-10-01T10:00:00Z');
 const LIMIT_LINE = "You've hit your session limit · resets 5:20pm (Europe/Zurich)";

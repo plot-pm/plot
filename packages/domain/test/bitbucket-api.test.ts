@@ -8,19 +8,19 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { bbAccountKey, bbLedgerFile } from '../src/adapters/host/bb-ledger-file.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { bbAccountKey, bbLedgerFile } from '../src/adapters/host/bb-ledger-file.ts';
 import {
   BITBUCKET_NO_CREDENTIAL,
   bitbucketApi,
   bitbucketApiBase,
   type BitbucketApiOptions,
-} from '../src/adapters/host/bitbucket-api.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.js';
-import type { LimitObservation } from '../src/ports/host.js';
-import { bbHourStamp, bbPauseFileName, bbRequestFileName } from '../src/rules/bb-ledger.js';
-import { hostTransportOf } from '../src/rules/host-transport.js';
+} from '../src/adapters/host/bitbucket-api.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
+import type { LimitObservation } from '../src/ports/host.ts';
+import { bbHourStamp, bbPauseFileName, bbRequestFileName } from '../src/rules/bb-ledger.ts';
+import { hostTransportOf } from '../src/rules/host-transport.ts';
 
 /** One request the stub server saw. */
 interface Seen {

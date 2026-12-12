@@ -3,12 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type Page, type Route } from 'playwright';
 import { removeTree } from '../rm-tree.mjs';
-import { startMockBoard, type MockBoard } from './mock-board.js';
-import type { Scenario, ScenarioName } from './states.js';
+import { startMockBoard, type MockBoard } from './mock-board.ts';
+import type { Scenario, ScenarioName } from './states.ts';
 
-export { startMockBoard, type MockBoard } from './mock-board.js';
-export { SCENARIOS, scenario, type Scenario, type ScenarioName } from './states.js';
-export { agent, board, card, column, fleet, row, sprint, story, slice, generatedAt } from './build.js';
+export { startMockBoard, type MockBoard } from './mock-board.ts';
+export { SCENARIOS, scenario, type Scenario, type ScenarioName } from './states.ts';
+export { agent, board, card, column, fleet, row, sprint, story, slice, generatedAt } from './build.ts';
 
 /**
  * A browser and a mock, opened together and closed together.

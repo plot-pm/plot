@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { budgetAccount } from '../src/adapters/budget/budget-account.js';
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { readSpendRate, type SpendRateAnswer } from '../src/workflows/spend-rate.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { budgetAccount } from '../src/adapters/budget/budget-account.ts';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { readSpendRate, type SpendRateAnswer } from '../src/workflows/spend-rate.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `readSpendRate` over the `Budget` port's file adapter, with the account

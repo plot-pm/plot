@@ -1,4 +1,4 @@
-import { writeTarget } from './write-target.js';
+import { writeTarget } from './write-target.ts';
 
 /**
  * The refs one state-sync run reads, as one string: the `State branch` key,

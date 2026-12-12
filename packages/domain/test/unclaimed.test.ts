@@ -7,7 +7,7 @@ import {
   unclaimedNotice,
   SCAN_COST_MS_PER_TREE,
   type RegisteredTreeReadings,
-} from '../src/rules/unclaimed.js';
+} from '../src/rules/unclaimed.ts';
 
 /**
  * A worktree in `/private/tmp` that nobody dispatched — the population the plan

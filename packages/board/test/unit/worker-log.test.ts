@@ -9,14 +9,14 @@ import {
   worktreeForBranch,
   TAIL_BYTES,
   WORKER_LOG_NAME,
-} from '../../src/server/worker-log.js';
+} from '../../src/server/worker-log.ts';
 import {
   missWord,
   sizeLabel,
   EMPTY_LOG_WORD,
-} from '../../src/app/components/WorkerLogModal.js';
-import { showsWorkerLog } from '../../src/app/components/AgentList.js';
-import { AgentRowSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.js';
+} from '../../src/app/components/WorkerLogModal.tsx';
+import { showsWorkerLog } from '../../src/app/components/AgentList.tsx';
+import { AgentRowSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.ts';
 
 // THE PATH IS DERIVED, NEVER SUPPLIED — and most of these tests are refusals
 // aimed at an implementation that reads the log correctly and reaches the wrong

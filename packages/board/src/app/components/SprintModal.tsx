@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { planReference, type PlanIndex } from '@plot-pm/domain';
-import type { SprintCard, SprintMember } from '../../contract/schema.js';
-import { PlanReference } from './PlanReference.js';
+import type { SprintCard, SprintMember } from '../../contract/schema.ts';
+import { PlanReference } from './PlanReference.tsx';
 
 export interface SprintModalProps {
   sprint: SprintCard;

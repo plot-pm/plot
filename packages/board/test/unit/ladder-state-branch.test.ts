@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { commitAndPush, cutBooking, Refused, type LadderContext } from '../../src/server/entry/ladder.js';
+import { commitAndPush, cutBooking, Refused, type LadderContext } from '../../src/server/entry/ladder.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const noWait = async (): Promise<void> => {};

@@ -1,7 +1,7 @@
-import type { WorktreeState } from '../entities/worktree.js';
-import { WorktreeStateSchema } from '../entities/worktree.js';
-import type { ReapProblem, TreeReadings } from '../rules/reapable.js';
-import { reapProblems } from '../rules/reapable.js';
+import type { WorktreeState } from '../entities/worktree.ts';
+import { WorktreeStateSchema } from '../entities/worktree.ts';
+import type { ReapProblem, TreeReadings } from '../rules/reapable.ts';
+import { reapProblems } from '../rules/reapable.ts';
 
 /*
  * A DESK'S STATE IS OBSERVED, NOT STATED — so a transition here is a VERDICT on

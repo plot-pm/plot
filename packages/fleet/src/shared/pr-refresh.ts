@@ -46,11 +46,11 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
 import { mapsOfRows, prOutranks, type PrMaps, type PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import { answerMovesPrAt } from '@plot-pm/domain/rules/pr-answered-at';
-import { PR_REFRESH_MS } from './fleet-scan.js';
-import { refreshForeignPrStore, type ForeignPrWorld } from './foreign-pr-refresh.js';
-import type { RecordedPrWorld } from './recorded-pr-refresh.js';
-import type { SpendReader } from './spend-reader.js';
-import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
+import { PR_REFRESH_MS } from './fleet-scan.ts';
+import { refreshForeignPrStore, type ForeignPrWorld } from './foreign-pr-refresh.ts';
+import type { RecordedPrWorld } from './recorded-pr-refresh.ts';
+import type { SpendReader } from './spend-reader.ts';
+import { failedOf, readOf, type RecordReading } from './snapshot-fill.ts';
 
 export { mapsOfRows, prOutranks, type PrMaps, type PrRecord };
 

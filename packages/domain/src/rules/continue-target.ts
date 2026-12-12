@@ -1,7 +1,7 @@
-import type { DeskManifest } from './desk-manifest.js';
-import type { DeskLoop } from './desk-loop-alive.js';
-import type { EndingReading, EndingReason } from '../entities/ending.js';
-import { endingAsksPersonOutright } from './ending-action.js';
+import type { DeskManifest } from './desk-manifest.ts';
+import type { DeskLoop } from './desk-loop-alive.ts';
+import type { EndingReading, EndingReason } from '../entities/ending.ts';
+import { endingAsksPersonOutright } from './ending-action.ts';
 
 /** A pid the route must stop before it resolves the manifest. */
 export interface StopFirst {

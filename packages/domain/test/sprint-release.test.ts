@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { releaseIsRead, resolveItemKey, sprintReleaseDrift } from '../src/rules/sprint-release.js';
+import { releaseIsRead, resolveItemKey, sprintReleaseDrift } from '../src/rules/sprint-release.ts';
 
 describe('sprintReleaseDrift', () => {
   it('reports nothing when every Must-have names an issue the Release carries and vice versa', () => {

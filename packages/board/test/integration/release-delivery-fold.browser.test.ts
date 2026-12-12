@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, card as buildCard, column, row, slice, type Catalogue } from '../catalogue/index.js';
-import { type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, card as buildCard, column, row, slice, type Catalogue } from '../catalogue/index.ts';
+import { type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.ts';
 
 /**
  * THE RELEASE DELIVERY SECTION FOLDS TO ITS HEADER LINE.

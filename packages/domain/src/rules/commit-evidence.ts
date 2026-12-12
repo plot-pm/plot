@@ -1,4 +1,4 @@
-import type { Containment } from '../ports/refs.js';
+import type { Containment } from '../ports/refs.ts';
 
 /**
  * What a slice's named commits say about whether the slice is done.

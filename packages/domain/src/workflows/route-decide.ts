@@ -1,16 +1,16 @@
-import { ROUTE_DECISION_VERSION, type RouteDecisionRecord, type RouteDecisionWord } from '../entities/route-decision.js';
-import type { Host } from '../ports/host.js';
-import type { FixerAttemptsStore } from '../ports/fixer-attempts.js';
-import type { PrIndexStore } from '../ports/pr-index.js';
-import type { ReviewVerdictFiles, RouteDecisionStore } from '../ports/route-decision.js';
-import type { TicketRecordStore } from '../ports/ticket-record.js';
-import { fixerAttemptsExhausted } from '../rules/fixer-attempts.js';
-import { headRoute } from '../rules/head-route.js';
-import { reviewRoutes } from '../rules/review-verdict.js';
-import { highAttemptsOnHead, routeDecisionReading } from '../rules/route-decision.js';
-import { holdsNextSprint } from '../rules/slice-pr-next.js';
-import { ticketReading } from '../rules/ticket.js';
-import type { Caller } from './decision.js';
+import { ROUTE_DECISION_VERSION, type RouteDecisionRecord, type RouteDecisionWord } from '../entities/route-decision.ts';
+import type { Host } from '../ports/host.ts';
+import type { FixerAttemptsStore } from '../ports/fixer-attempts.ts';
+import type { PrIndexStore } from '../ports/pr-index.ts';
+import type { ReviewVerdictFiles, RouteDecisionStore } from '../ports/route-decision.ts';
+import type { TicketRecordStore } from '../ports/ticket-record.ts';
+import { fixerAttemptsExhausted } from '../rules/fixer-attempts.ts';
+import { headRoute } from '../rules/head-route.ts';
+import { reviewRoutes } from '../rules/review-verdict.ts';
+import { highAttemptsOnHead, routeDecisionReading } from '../rules/route-decision.ts';
+import { holdsNextSprint } from '../rules/slice-pr-next.ts';
+import { ticketReading } from '../rules/ticket.ts';
+import type { Caller } from './decision.ts';
 
 /** Why a route decision refused. Each is the end of the action: nothing is written. */
 export type RouteDecideRefusal =

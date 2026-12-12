@@ -5,8 +5,8 @@
 // produce on demand — a host that already holds a PR, a branch acted on one
 // message ago — is as easy to state as the ordinary one.
 import { describe, it, expect } from 'vitest';
-import { ACTS, actOn, isAct, prBody, prTitle } from '../src/rules/acting.js';
-import { FindingNameSchema, type Finding, type FindingName } from '../src/entities/finding.js';
+import { ACTS, actOn, isAct, prBody, prTitle } from '../src/rules/acting.ts';
+import { FindingNameSchema, type Finding, type FindingName } from '../src/entities/finding.ts';
 
 /** One reading; every test names the ONE field it changes. */
 const finding = (over: Partial<Finding> = {}): Finding => ({

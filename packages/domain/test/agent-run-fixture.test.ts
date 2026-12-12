@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { agentRunFixture } from '../src/adapters/agent-run/agent-run-fixture.js';
-import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.js';
-import type { AgentRunRequest, AgentRunResult } from '../src/ports/agent-run.js';
+import { agentRunFixture } from '../src/adapters/agent-run/agent-run-fixture.ts';
+import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.ts';
+import type { AgentRunRequest, AgentRunResult } from '../src/ports/agent-run.ts';
 
 const BRANCH = 'infra/an-agent-run-is-a-port';
 const WORKTREE = '/estate/.worktrees/infra-an-agent-run-is-a-port';

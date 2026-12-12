@@ -1,4 +1,4 @@
-import { comparableLogin, ownership, type OwnedRow, type Reader } from './ownership.js';
+import { comparableLogin, ownership, type OwnedRow, type Reader } from './ownership.ts';
 
 /**
  * How «Mine» filters the board.

@@ -1,9 +1,9 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeFleetStopped, encodeFleetStopped, type FleetStopped } from '../../entities/fleet-stopped.js';
-import type { FleetStoppedStore } from '../../ports/fleet-stopped.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeFleetStopped, encodeFleetStopped, type FleetStopped } from '../../entities/fleet-stopped.ts';
+import type { FleetStoppedStore } from '../../ports/fleet-stopped.ts';
 
 /** Where the record lives under a repository root. */
 export const fleetStoppedPath = (repoRoot: string): string =>

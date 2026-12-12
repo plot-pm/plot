@@ -4,8 +4,8 @@
  *
  * @concept sprint-tier
  */
-import { TIER_STRENGTH, type ScopeTier } from './release-scope.js';
-import type { CountedSlice } from './slice-states.js';
+import { TIER_STRENGTH, type ScopeTier } from './release-scope.ts';
+import type { CountedSlice } from './slice-states.ts';
 
 /** One sprint member, as the payload's `SprintMemberSchema` carries it. */
 export interface TierMember {

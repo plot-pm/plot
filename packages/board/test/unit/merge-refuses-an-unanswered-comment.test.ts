@@ -4,7 +4,7 @@ import type { Pr } from '@plot-pm/domain';
 import { answered } from '@plot-pm/domain';
 import { mergeAt as realMergeAt } from '@plot-pm/domain/workflows/merge';
 
-import type { MergePorts } from '../../src/server/entry/merge.js';
+import type { MergePorts } from '../../src/server/entry/merge.ts';
 
 /**
  * `plot-ask.mjs merge` REFUSES AN UNANSWERED HUMAN COMMENT.
@@ -18,8 +18,8 @@ const HEAD = 'a'.repeat(40);
 const hostSaid = vi.fn(async (_args: string[]) => ({ answer: 'answered', said: '' }));
 let conversation: unknown;
 
-vi.mock('../../src/server/entry/merge.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/server/entry/merge.js')>();
+vi.mock('../../src/server/entry/merge.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/server/entry/merge.ts')>();
   return {
     ...actual,
     mergeAt: vi.fn(async (ports: MergePorts, pr: number, sha: string) =>
@@ -44,7 +44,7 @@ vi.mock('../../src/server/entry/merge.js', async (importOriginal) => {
   };
 });
 
-const { run } = await import('../../src/server/entry/main.js');
+const { run } = await import('../../src/server/entry/main.ts');
 
 const prFixture: Pr = {
   number: 7, repo: '', head: 'feature/x', base: 'main', state: 'OPEN', mergedAt: null, mergeCommit: '',

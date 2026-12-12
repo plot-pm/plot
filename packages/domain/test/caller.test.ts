@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { callerOf } from '../src/workflows/decision.js';
+import { callerOf } from '../src/workflows/decision.ts';
 
 describe('callerOf', () => {
   it('reads person from an unset PLOT_UNATTENDED', () => {

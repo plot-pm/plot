@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { queueWorldForRepo } from '../../src/server/entry/registryd-main.js';
+import { queueWorldForRepo } from '../../src/server/entry/registryd-main.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // THE SUBJECT: the queue's `plans()` reading used to walk the CHECKOUT's

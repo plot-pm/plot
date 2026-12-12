@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StoryDates } from '../../src/app/components/StoryModal.js';
-import type { StoryCard } from '../../src/contract/schema.js';
+import { StoryDates } from '../../src/app/components/StoryModal.tsx';
+import type { StoryCard } from '../../src/contract/schema.ts';
 
 const now = new Date('2026-10-22T12:00:00Z');
 

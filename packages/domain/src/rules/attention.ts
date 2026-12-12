@@ -3,7 +3,7 @@ import {
   type FindingName,
   type MonitorName,
   findingKey,
-} from '../entities/finding.js';
+} from '../entities/finding.ts';
 
 /**
  * The findings from one monitor's log that still hold.

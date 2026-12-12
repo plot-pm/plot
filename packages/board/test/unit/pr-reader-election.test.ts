@@ -9,9 +9,9 @@ import type { Detached } from '@plot-pm/domain';
 import type { ProcessProbe } from '@plot-pm/domain/ports/process-probe';
 import { HEARTBEAT_STALE_MS, READER_STALE_MS } from '@plot-pm/domain/rules/reader-election';
 
-import { ensureCache, freshCacheEntry, maybeRefreshPrs, releaseReader, stopFleetRefresh, type CacheEntry } from '../../src/server/fleet.js';
+import { ensureCache, freshCacheEntry, maybeRefreshPrs, releaseReader, stopFleetRefresh, type CacheEntry } from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.mjs';
-import { writeFleetdHeartbeat } from './live-fleetd.js';
+import { writeFleetdHeartbeat } from './live-fleetd.ts';
 
 // the-boards-share-one-pr-reader: two board instances against one repository
 // share ONE PR-reading process rather than each polling the host on its own.

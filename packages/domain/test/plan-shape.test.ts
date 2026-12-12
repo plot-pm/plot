@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { maskCode, normalizeShape, planLineRegions, planShape } from '../src/rules/plan-shape.js';
+import { maskCode, normalizeShape, planLineRegions, planShape } from '../src/rules/plan-shape.ts';
 
 const repo = (path: string): string => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 

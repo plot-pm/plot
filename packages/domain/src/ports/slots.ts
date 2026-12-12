@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { SlotClaim } from '../rules/concurrency.js';
+import type { PortResult } from '../port-result.ts';
+import type { SlotClaim } from '../rules/concurrency.ts';
 
 /** One slot, as the shared state holds it. */
 export interface HeldSlot {

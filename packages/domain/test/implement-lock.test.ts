@@ -9,7 +9,7 @@ import {
   settlesCheckout,
   type ImplementHolder,
   type ImplementHolderReadings,
-} from '../src/rules/implement-lock.js';
+} from '../src/rules/implement-lock.ts';
 
 const NOW = 1_760_000_000_000;
 const BOUND = 360_000;

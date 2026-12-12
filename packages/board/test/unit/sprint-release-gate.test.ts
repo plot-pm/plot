@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { trackerFixture } from '@plot-pm/domain/adapters';
 import type { Issue } from '@plot-pm/domain/entities/issue';
 import type { Tracker } from '@plot-pm/domain/ports/tracker';
-import { EXIT, inputFrom, main, run, verdict, type GateWorld } from '../../src/server/entry/sprint-release-gate.js';
+import { EXIT, inputFrom, main, run, verdict, type GateWorld } from '../../src/server/entry/sprint-release-gate.ts';
 
 /** One sprint item as `plot-sprint-release.sh` writes it, for any tier. */
 type ReportItem = { text: string; issues: (string | number)[]; ticket?: string; state?: string };

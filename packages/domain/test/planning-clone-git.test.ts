@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { planningCloneGit, type PlanningCloneAnswer } from '../src/adapters/plan-store/planning-clone-git.js';
-import { answered, failed } from '../src/port-result.js';
-import type { Trees } from '../src/ports/trees.js';
+import { planningCloneGit, type PlanningCloneAnswer } from '../src/adapters/plan-store/planning-clone-git.ts';
+import { answered, failed } from '../src/port-result.ts';
+import type { Trees } from '../src/ports/trees.ts';
 
 const SCRIPT_DIR = new URL('../../../skills/plot/scripts', import.meta.url).pathname;
 

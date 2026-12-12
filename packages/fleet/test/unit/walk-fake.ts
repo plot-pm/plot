@@ -1,6 +1,6 @@
 import type { Refs } from '@plot-pm/domain/ports/refs';
 
-import type { WalkPorts } from '../../src/shared/fleet-scan.js';
+import type { WalkPorts } from '../../src/shared/fleet-scan.ts';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 

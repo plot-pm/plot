@@ -1,4 +1,4 @@
-import { walkStep, type EnvelopeNext, type ListedPage, type ListingPaging } from '../../rules/listing-page.js';
+import { walkStep, type EnvelopeNext, type ListedPage, type ListingPaging } from '../../rules/listing-page.ts';
 
 /**
  * The page length of Bitbucket's plain listing, per `bb` version measured.

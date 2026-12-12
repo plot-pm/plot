@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { PlanStatus } from './phase.js';
+import type { PlanStatus } from './phase.ts';
 
 /**
  * The four buckets a plan's status folds into, and their sum.

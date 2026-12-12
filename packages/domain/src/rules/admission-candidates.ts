@@ -1,11 +1,11 @@
-import type { TicketRecord } from '../entities/ticket-record.js';
-import { planPhaseOf } from './phase-gate.js';
-import { planIndexOf, planOfIssue } from './plan-reference.js';
-import { issuesOf, slugOf } from './state-transition.js';
-import { activeSprintMembers, planNamingBranch, ticketSliceOf, type AdmitItem } from './admit-by-cycle.js';
-import { activeSprintOf } from './sprint-ticket-record.js';
-import type { SprintFile } from './sprint-membership.js';
-import { findMemberLine } from '../transitions/sprint-member.js';
+import type { TicketRecord } from '../entities/ticket-record.ts';
+import { planPhaseOf } from './phase-gate.ts';
+import { planIndexOf, planOfIssue } from './plan-reference.ts';
+import { issuesOf, slugOf } from './state-transition.ts';
+import { activeSprintMembers, planNamingBranch, ticketSliceOf, type AdmitItem } from './admit-by-cycle.ts';
+import { activeSprintOf } from './sprint-ticket-record.ts';
+import type { SprintFile } from './sprint-membership.ts';
+import { findMemberLine } from '../transitions/sprint-member.ts';
 
 /** One plan file on `origin/<default>`. */
 export interface AdmissionPlan {

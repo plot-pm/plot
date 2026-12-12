@@ -17,7 +17,7 @@ import {
   describeSize,
   JENKINS_ENV_VARS,
   type Sandbox,
-} from './sandbox.js';
+} from './sandbox.ts';
 
 const open: Sandbox[] = [];
 
@@ -57,7 +57,7 @@ describe('the census sandbox', () => {
 
   it('turns a PR green by rewriting its answer file', async () => {
     const box = await sandbox({ host: 'github', desks: 0, openPrs: 1 });
-    const { githubPr } = await import('./sandbox.js');
+    const { githubPr } = await import('./sandbox.ts');
     const sha = box.git(box.repo, 'rev-parse', 'HEAD');
     box.answer('gh', 'pr-list-open', [githubPr(1, 'feature/census-slice-1', sha, 'SUCCESS')]);
 

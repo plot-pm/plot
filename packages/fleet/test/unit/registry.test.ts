@@ -17,11 +17,11 @@ import { fileURLToPath } from 'node:url';
 
 import {
   parseManifest, readAgentRegistry, readAgentRegistryWithInfo, gitWorktrees, deskCleanliness, deskLiveness, AGENT_MANIFEST_DIR,
-} from '../../src/shared/registry.js';
+} from '../../src/shared/registry.ts';
 import { execFileSync } from 'node:child_process';
 import { AgentStateSchema as DomainAgentStateSchema, LIVE_STATES, type AgentState as DomainAgentState } from '@plot-pm/domain';
 import { PR_INDEX_VERSION, type PrIndex } from '@plot-pm/domain/entities/pr-index';
-import { projectSlug } from '../../src/shared/transcript.js';
+import { projectSlug } from '../../src/shared/transcript.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 /** The real helper scripts, so the integration block can source the shell. */

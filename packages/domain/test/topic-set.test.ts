@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
-import { storyTopicInput, topicSet, type TopicStory, type TopicTicket } from '../src/rules/topic-set.js';
-import { storyRecordOf } from '../src/rules/story-record.js';
+import { storyTopicInput, topicSet, type TopicStory, type TopicTicket } from '../src/rules/topic-set.ts';
+import { storyRecordOf } from '../src/rules/story-record.ts';
 
 const story = (overrides: Partial<TopicStory>): TopicStory => ({
   slug: 'a-story',

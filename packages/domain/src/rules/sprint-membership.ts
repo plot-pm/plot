@@ -1,6 +1,6 @@
-import { itemsFrom } from '../entities/sprint.js';
-import { slugOf } from './state-transition.js';
-import { struckSlugs } from './sprint-scope.js';
+import { itemsFrom } from '../entities/sprint.ts';
+import { slugOf } from './state-transition.ts';
+import { struckSlugs } from './sprint-scope.ts';
 
 /** Which sprint a plan belongs to, and where. */
 export interface SprintMembership {

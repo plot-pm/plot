@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { sliceSpendRefusal } from '../src/rules/slice-spend-refusal.js';
-import type { SpendRead } from '../src/rules/slice-spend-record.js';
+import { sliceSpendRefusal } from '../src/rules/slice-spend-refusal.ts';
+import type { SpendRead } from '../src/rules/slice-spend-record.ts';
 
 const read = (over: Partial<SpendRead> = {}): SpendRead => ({
   state: 'measured',

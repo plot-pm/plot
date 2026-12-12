@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SpikeUnlicensedSchema } from "./card-facts.js";
+import { SpikeUnlicensedSchema } from "./card-facts.ts";
 
 /**
  * PLOT'S ENTITY GRAPH — the plans, slices and branches the fleet is about.

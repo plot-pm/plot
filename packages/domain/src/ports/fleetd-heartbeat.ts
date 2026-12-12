@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.js';
+import type { PortResult } from '../port-result.ts';
+import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.ts';
 
 /**
  * Carries fleetd's heartbeat from the daemon to whoever asks whether fleetd is
@@ -12,7 +12,7 @@ import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.js';
  * {@link write}. A reader calls {@link read} and never the other.
  *
  * **NOTHING HERE DECIDES.** Whether a heartbeat reads `live`, `stale` or
- * `absent` is {@link import('../rules/fleetd-live.js').fleetdLiveness}'s answer.
+ * `absent` is {@link import('../rules/fleetd-live.ts').fleetdLiveness}'s answer.
  */
 export interface FleetdHeartbeatStore {
   /**

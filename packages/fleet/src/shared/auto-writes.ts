@@ -1,26 +1,26 @@
-import { runAutoProgressPass } from './auto-progress.js';
+import { runAutoProgressPass } from './auto-progress.ts';
 import { dispatchPhase, type FleetReading, type HeldSlice } from '@plot-pm/domain';
 import { mergerAppHeld } from '@plot-pm/domain/adapters';
 
-import { type ConversationHolds, type NotOpenHolds, runAutoMergePass } from './auto-merge.js';
-import { runAutoFixerPass } from './auto-fixer.js';
-import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.js';
-import { runAutoTicketPass } from './auto-ticket.js';
-import { runRouteLinesPass } from './route-lines.js';
-import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.js';
-import { runAutoDeliverPass, type RestrictionMemo } from './auto-deliver.js';
-import { runAutoVerifyPass, verifyingCount } from './auto-verify.js';
-import { runAutoDesignPass } from './auto-design.js';
-import { runAutoTicketPlanPass } from './auto-ticket-plan.js';
-import { runAutoShapeRoundPass } from './auto-shape-round.js';
-import { runAutoCycleApprovalPass } from './auto-cycle-approval.js';
-import { runAutoAdmitPass } from './auto-admit.js';
-import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf, refusedBranchesOf } from './auto-dispatch.js';
-import { readAllBriefSpent } from './brief-spent.js';
-import type { ActOptions } from './action-log.js';
-import { readMachine, readOnce } from './machine-reading.js';
-import { readFleetSettings } from './fleet-settings-store.js';
-import { deskCleanliness, readAgentRegistryWithInfo } from './registry.js';
+import { type ConversationHolds, type NotOpenHolds, runAutoMergePass } from './auto-merge.ts';
+import { runAutoFixerPass } from './auto-fixer.ts';
+import { runAutoReviewPass, type ReviewLockSeen } from './auto-review.ts';
+import { runAutoTicketPass } from './auto-ticket.ts';
+import { runRouteLinesPass } from './route-lines.ts';
+import { mainStatusState, runAutoMainStatusPass } from './auto-main-status.ts';
+import { runAutoDeliverPass, type RestrictionMemo } from './auto-deliver.ts';
+import { runAutoVerifyPass, verifyingCount } from './auto-verify.ts';
+import { runAutoDesignPass } from './auto-design.ts';
+import { runAutoTicketPlanPass } from './auto-ticket-plan.ts';
+import { runAutoShapeRoundPass } from './auto-shape-round.ts';
+import { runAutoCycleApprovalPass } from './auto-cycle-approval.ts';
+import { runAutoAdmitPass } from './auto-admit.ts';
+import { briefHomeOf, maybeAutoDispatch, openPrHeadsOf, refusedBranchesOf } from './auto-dispatch.ts';
+import { readAllBriefSpent } from './brief-spent.ts';
+import type { ActOptions } from './action-log.ts';
+import { readMachine, readOnce } from './machine-reading.ts';
+import { readFleetSettings } from './fleet-settings-store.ts';
+import { deskCleanliness, readAgentRegistryWithInfo } from './registry.ts';
 
 /**
  * Builds the pass that makes the fleet's automatic writes: auto-dispatch, then

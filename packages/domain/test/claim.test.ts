@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed } from '../src/port-result.js';
-import type { CommitReading } from '../src/rules/empty-claim.js';
+import { answered, failed } from '../src/port-result.ts';
+import type { CommitReading } from '../src/rules/empty-claim.ts';
 import {
   claimAnswer,
   claimTip,
   orphanedClaims,
   ORPHANED_CLAIM_AGE_MS,
   type ClaimReading,
-} from '../src/rules/claim.js';
+} from '../src/rules/claim.ts';
 
 /** An empty claim marker: titled `plot: claim `, tree unchanged. */
 const CLAIM: CommitReading = { subject: 'plot: claim feature/x', tree: 't1', parentTree: 't1' };

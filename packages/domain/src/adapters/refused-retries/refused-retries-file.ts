@@ -1,10 +1,10 @@
 import { appendFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { RefusedRetryMarks } from '../../ports/refused-retries.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { REFUSED_SLICES_HOME_ENV } from '../refused-slices/refused-slices-file.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { RefusedRetryMarks } from '../../ports/refused-retries.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { REFUSED_SLICES_HOME_ENV } from '../refused-slices/refused-slices-file.ts';
 
 /** The record's filename, under the common git dir's `.plot/state/`, beside `refused-slices.tsv`. */
 const FILE = 'refused-retries.tsv';

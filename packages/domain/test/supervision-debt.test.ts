@@ -6,7 +6,7 @@ import {
   reportedCause,
   FLEET_TICK_STALE_SECONDS,
   type SupervisionCause,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * Who owes a desk with no live worker — asserted with NO BROWSER, NO BOARD, NO

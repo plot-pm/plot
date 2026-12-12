@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deskReadsOf, indexChange, listingChange, scanTrigger, type PrIndexRow, type ScanTriggerInput, type StaleReading } from '../src/index.js';
+import { deskReadsOf, indexChange, listingChange, scanTrigger, type PrIndexRow, type ScanTriggerInput, type StaleReading } from '../src/index.ts';
 
 const input = (over: Partial<ScanTriggerInput> = {}): ScanTriggerInput => ({
   watched: true,

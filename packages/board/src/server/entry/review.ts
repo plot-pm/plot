@@ -16,7 +16,7 @@ import { roleFilesAt } from '@plot-pm/fleet/shared/role-files';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { isSyncPr, mayBeSyncPr, syncPathVerdict, type UnreadSyncGate } from '@plot-pm/domain/rules/state-sync';
-import { stateSyncGateFor, type StateSyncGate } from './state-sync-gate.js';
+import { stateSyncGateFor, type StateSyncGate } from './state-sync-gate.ts';
 import {
   emptyChange,
   reviewerCommand,
@@ -30,7 +30,7 @@ import {
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import { planForBranch } from '@plot-pm/domain/rules/plan-for-branch';
-import { findPlanForBranch } from './plan-lookup.js';
+import { findPlanForBranch } from './plan-lookup.ts';
 import { carriedReview, type CarriedReview, type PriorReview } from '@plot-pm/domain/rules/review-carry';
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';

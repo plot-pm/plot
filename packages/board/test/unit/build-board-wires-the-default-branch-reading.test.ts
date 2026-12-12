@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { answered, type Detached, type DefaultBranchReading, type DefaultBranchStore } from '@plot-pm/domain';
 import { readerLockFixture } from '@plot-pm/domain/adapters';
 
-import { buildBoard } from '../../src/server/board.js';
-import { prsByNumber, stopFleetRefresh, watchFleet } from '../../src/server/fleet.js';
-import { type Card } from '../../src/contract/schema.js';
+import { buildBoard } from '../../src/server/board.ts';
+import { prsByNumber, stopFleetRefresh, watchFleet } from '../../src/server/fleet.ts';
+import { type Card } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

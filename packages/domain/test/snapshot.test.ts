@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Worktree } from '../src/entities/worktree.js';
-import type { AgentDesk, AgentManifest } from '../src/ports/agents.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import type { ProcessReading } from '../src/ports/processes.js';
-import type { RefState } from '../src/ports/refs.js';
+import type { Worktree } from '../src/entities/worktree.ts';
+import type { AgentDesk, AgentManifest } from '../src/ports/agents.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import type { ProcessReading } from '../src/ports/processes.ts';
+import type { RefState } from '../src/ports/refs.ts';
 import {
   READING_KEYS,
   RepoSnapshotSchema,
@@ -17,10 +17,10 @@ import {
   type RegistryEntry,
   type DeskProcessReading,
   type RepoSnapshot,
-} from '../src/entities/snapshot.js';
-import { snapshotOf } from '../src/workflows/plan-walk-cache.js';
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { fullSnapshot } from './fixtures/snapshot.js';
+} from '../src/entities/snapshot.ts';
+import { snapshotOf } from '../src/workflows/plan-walk-cache.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { fullSnapshot } from './fixtures/snapshot.ts';
 
 describe('RepoSnapshotSchema', () => {
   it('names one reading key per source the story lists', () => {

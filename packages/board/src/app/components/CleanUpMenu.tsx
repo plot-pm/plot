@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RowMenuItem, RowMenuView } from '../lib/agent-rows/delivery-view.js';
-import { LooseDeleteButton } from './LooseDeleteButton.js';
-import { ReleaseClaimButton } from './ReleaseClaimButton.js';
-import { boardUrl } from '../lib/board-path.js';
+import type { RowMenuItem, RowMenuView } from '../lib/agent-rows/delivery-view.ts';
+import { LooseDeleteButton } from './LooseDeleteButton.tsx';
+import { ReleaseClaimButton } from './ReleaseClaimButton.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** The menu of the grouped Unblock row, as the view-model built it. */
 export type CleanUpMenuView = Extract<RowMenuView, { kind: 'branches' }>;

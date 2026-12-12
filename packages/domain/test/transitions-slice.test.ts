@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SliceVerdictSchema, type SliceVerdict } from '../src/entities/fleet.js';
-import { sliceVerdict, sliceVerdicts, waitVerdict, type PrereqAnswer } from '../src/rules/eligible.js';
+import { SliceVerdictSchema, type SliceVerdict } from '../src/entities/fleet.ts';
+import { sliceVerdict, sliceVerdicts, waitVerdict, type PrereqAnswer } from '../src/rules/eligible.ts';
 import {
   isDecision,
   isRefusal,
@@ -9,7 +9,7 @@ import {
   sliceId,
   sliceVerdictObservable,
   SLICE_LIFECYCLE,
-} from '../src/transitions/slice.js';
+} from '../src/transitions/slice.ts';
 
 /** The slice every case is about — one identity, so a refusal's subject is never in doubt. */
 const SLICE = sliceId('2026-09-04-a-lifecycle-is-enforced-by-a-test', 'The slice’s lifecycle');

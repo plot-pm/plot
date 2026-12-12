@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { TreeBlob } from '../../ports/refs.js';
-import { parseTree, type TreeRecord } from '../../rules/git-tree.js';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { TreeBlob } from '../../ports/refs.ts';
+import { parseTree, type TreeRecord } from '../../rules/git-tree.ts';
 
 /** Ten seconds: how long one request may wait for its complete answer. */
 export const OBJECTS_TIMEOUT_MS = 10_000;

@@ -17,7 +17,7 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { Host, PrIndexStore } from '@plot-pm/domain';
-import { runRelease, type Args, type Context } from '../../src/server/entry/deliver.js';
+import { runRelease, type Args, type Context } from '../../src/server/entry/deliver.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 

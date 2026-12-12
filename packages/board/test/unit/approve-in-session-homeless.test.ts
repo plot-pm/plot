@@ -16,7 +16,7 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
-import { perform, type Context } from '../../src/server/entry/approve.js';
+import { perform, type Context } from '../../src/server/entry/approve.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const PLAN = 'docs/plans/2026-12-01-homeless.md';

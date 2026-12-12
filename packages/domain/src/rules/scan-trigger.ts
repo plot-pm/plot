@@ -1,6 +1,6 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { readCarriedPrStates } from './scan-listing.js';
-import type { StaleReading } from './snapshot-stale.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import { readCarriedPrStates } from './scan-listing.ts';
+import type { StaleReading } from './snapshot-stale.ts';
 
 /** Why a scan starts. */
 export type ScanReason = 'unwatched' | 'safety-net' | 'degraded' | 'pending';

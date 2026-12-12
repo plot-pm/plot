@@ -37,8 +37,8 @@ import {
   type FreshAgentCandidateReadings,
   type PathChangedAt,
   editedAfterEndingReading,
-} from '../../src/server/entry/registryd.js';
-import { continueOnDesk, type DeskContinuation } from '../../src/shared/continuation.js';
+} from '../../src/server/entry/registryd.ts';
+import { continueOnDesk, type DeskContinuation } from '../../src/shared/continuation.ts';
 import {
   startFreshSession,
   freshAgentDeskReads,
@@ -46,8 +46,8 @@ import {
   startNothingDoneReleases,
   killedWorkerReads,
   pathChangedAt,
-} from '../../src/server/entry/registryd-main.js';
-import { markerReading } from '../../src/shared/worker-question.js';
+} from '../../src/server/entry/registryd-main.ts';
+import { markerReading } from '../../src/shared/worker-question.ts';
 import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
 
 const PLAN = '2026-10-05-a-plan';

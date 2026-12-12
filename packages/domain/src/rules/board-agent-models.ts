@@ -8,8 +8,8 @@
  * role's fragment's `--model` flag or `PLOT_MODEL=` prefix
  * ({@link fragmentModel}), then the CLI's default.
  */
-import { agentModelFor } from './agent-models.js';
-import { fragmentModel } from './fragment-model.js';
+import { agentModelFor } from './agent-models.ts';
+import { fragmentModel } from './fragment-model.ts';
 
 /** Where a board role's model came from. */
 export type BoardModelSource = 'agent-models' | 'role-command' | 'default';

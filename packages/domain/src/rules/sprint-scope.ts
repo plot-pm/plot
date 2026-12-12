@@ -1,5 +1,5 @@
-import type { FleetReading } from '../entities/fleet.js';
-import { sprintFrom, sprintMembers, type Sprint } from '../entities/sprint.js';
+import type { FleetReading } from '../entities/fleet.ts';
+import { sprintFrom, sprintMembers, type Sprint } from '../entities/sprint.ts';
 
 /**
  * Why {@link sprintScope} or `sprintScopeRef` answers `none` rather than a scope.

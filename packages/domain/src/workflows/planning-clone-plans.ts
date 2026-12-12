@@ -1,12 +1,12 @@
-import type { DeliveredInput } from '../entities/board-readings.js';
-import type { PlanEntry } from '../entities/snapshot.js';
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { PlanStore } from '../ports/plan-store.js';
-import type { Refs } from '../ports/refs.js';
-import { parsedPlans } from '../rules/parsed-plans.js';
-import { readDeliveredInputs } from './board-card-reads.js';
-import { readEstate } from './plan-walk-estate.js';
-import { resolveRecordRef } from './record-listing.js';
+import type { DeliveredInput } from '../entities/board-readings.ts';
+import type { PlanEntry } from '../entities/snapshot.ts';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { PlanStore } from '../ports/plan-store.ts';
+import type { Refs } from '../ports/refs.ts';
+import { parsedPlans } from '../rules/parsed-plans.ts';
+import { readDeliveredInputs } from './board-card-reads.ts';
+import { readEstate } from './plan-walk-estate.ts';
+import { resolveRecordRef } from './record-listing.ts';
 
 /** What {@link readPlanningClonePlans} reads of a declared planning clone. */
 export interface PlanningCloneSource {

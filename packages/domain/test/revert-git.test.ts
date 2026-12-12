@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { revertGit } from '../src/adapters/revert/revert-git.js';
+import { revertGit } from '../src/adapters/revert/revert-git.ts';
 
 const git = (cwd: string, args: readonly string[]): string =>
   execFileSync('git', [...args], { cwd, encoding: 'utf8' }).trim();

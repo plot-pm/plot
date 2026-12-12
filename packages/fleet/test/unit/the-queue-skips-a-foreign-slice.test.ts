@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { PlanRecord } from '@plot-pm/domain';
 import { matchQueue } from '@plot-pm/domain/rules/queue';
 
-import { readQueue, type MergedListing, type QueueWorld } from '../../src/shared/queue-reading.js';
-import type { AgentEntry } from '../../src/shared/registry.js';
+import { readQueue, type MergedListing, type QueueWorld } from '../../src/shared/queue-reading.ts';
+import type { AgentEntry } from '../../src/shared/registry.ts';
 
 /**
  * #3805: fleetd's hand-over queue offered a merged slice of another repository

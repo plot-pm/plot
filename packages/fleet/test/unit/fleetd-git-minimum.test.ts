@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { run } from '../../src/server/entry/registryd-main.js';
+import { run } from '../../src/server/entry/registryd-main.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const temps: string[] = [];

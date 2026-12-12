@@ -4,10 +4,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { budgetFile } from '../../src/adapters/budget/budget-file.js';
-import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.js';
-import { slotsFile } from '../../src/adapters/slots/slots-file.js';
-import { canonical } from './github-replay.js';
+import { budgetFile } from '../../src/adapters/budget/budget-file.ts';
+import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.ts';
+import { slotsFile } from '../../src/adapters/slots/slots-file.ts';
+import { canonical } from './github-replay.ts';
 
 /** The repository the issue and run fixtures were recorded against. */
 export const EXCHANGE_ORIGIN = 'git@github.com:plot-fixture/issues.git';

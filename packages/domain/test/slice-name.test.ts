@@ -4,7 +4,7 @@ import {
   unnamedBranchRepair,
   unnamedBranches,
   type NamedSlice,
-} from '../src/rules/slice-name.js';
+} from '../src/rules/slice-name.ts';
 
 /** A named slice holding one branch, which each test spoils in one way. */
 const slice = (over: Partial<NamedSlice> = {}): NamedSlice => ({

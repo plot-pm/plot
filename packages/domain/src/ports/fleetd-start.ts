@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { FleetdStart } from '../entities/fleetd-start.js';
+import type { PortResult } from '../port-result.ts';
+import type { FleetdStart } from '../entities/fleetd-start.ts';
 
 /**
  * Carries what fleetd knows about its own current start from the daemon to a
@@ -7,7 +7,7 @@ import type { FleetdStart } from '../entities/fleetd-start.js';
  *
  * **IT IS AN ADAPTER'S PATH, NOT A CONNECTOR'S.** One local file: no account,
  * no credentials, no rate limit. It resolves from the COMMON git dir, the same
- * way {@link import('./supervision-report.js').SupervisionReportStore} does.
+ * way {@link import('./supervision-report.ts').SupervisionReportStore} does.
  *
  * **ONE WRITER, AND THE PORT CANNOT ENFORCE IT.** Only `registryd-main.ts`'s
  * `run()` calls {@link write}, once, at the top of the daemon's life. A reader
@@ -15,7 +15,7 @@ import type { FleetdStart } from '../entities/fleetd-start.js';
  *
  * **NOTHING HERE DECIDES.** The port reads and writes. Whether the recorded
  * spawn contract is `current`/`stale`/`unknown` against a gate's own number is
- * {@link import('../rules/spawn-contract.js').spawnerStatus}'s answer.
+ * {@link import('../rules/spawn-contract.ts').spawnerStatus}'s answer.
  */
 export interface FleetdStartStore {
   /**

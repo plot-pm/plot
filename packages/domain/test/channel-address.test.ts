@@ -6,7 +6,7 @@ import {
   SOCKET_PATH_MAX,
   channelAddress,
   channelDirFault,
-} from '../src/rules/channel-address.js';
+} from '../src/rules/channel-address.ts';
 
 const KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 

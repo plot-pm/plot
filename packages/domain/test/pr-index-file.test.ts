@@ -14,8 +14,8 @@ import { join, sep } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { connectorFile, prIndexFile, PR_INDEX_HOME_ENV } from '../src/adapters/pr-index/pr-index-file.js';
-import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.js';
+import { connectorFile, prIndexFile, PR_INDEX_HOME_ENV } from '../src/adapters/pr-index/pr-index-file.ts';
+import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.ts';
 
 /** Runs git quietly in a directory. */
 const git = (cwd: string, ...args: string[]): string =>

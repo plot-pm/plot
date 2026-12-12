@@ -3,16 +3,16 @@ import http from 'node:http';
 import path from 'node:path';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
-import { agentLogPath } from './agent-log.js';
+import { agentLogPath } from './agent-log.ts';
 import type { Refs, Trees } from '@plot-pm/domain';
 import { isPlanFile, namesPlan } from '@plot-pm/domain/rules/plan-pr';
 import { planSourceOf } from '@plot-pm/domain/rules/plan-source';
-import { hostFor, readConfig, readConfigAsync, refsFor, treesFor, type BuildBoardOptions } from './board.js';
-import { choosePlanPr, unreadPrsLine, type UnreadPr } from './entry/open-prs.js';
-import { markBoardRun, readRunState, startBoardRun, STOPPED_RECORD } from './board-run.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { ideaAvailability, lastLines, usableCommand, type IdeaState } from './idea.js';
-import { PlanMetaSchema } from '../contract/schema.js';
+import { hostFor, readConfig, readConfigAsync, refsFor, treesFor, type BuildBoardOptions } from './board.ts';
+import { choosePlanPr, unreadPrsLine, type UnreadPr } from './entry/open-prs.ts';
+import { markBoardRun, readRunState, startBoardRun, STOPPED_RECORD } from './board-run.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { ideaAvailability, lastLines, usableCommand, type IdeaState } from './idea.ts';
+import { PlanMetaSchema } from '../contract/schema.ts';
 
 /**
  * Interrogating a Draft or Design plan: `POST /api/interrogate` runs the

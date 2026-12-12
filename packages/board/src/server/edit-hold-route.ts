@@ -3,12 +3,12 @@ import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { EditHoldPorts } from '@plot-pm/domain/workflows/edit-hold';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { holdWho } from './entry/release-hold.js';
-import { editHoldAt, editHoldLiftAt, editHoldPortsFor, type EditHoldResult } from './entry/edit-hold.js';
-import { appendPersonLine } from './entry/person-line.js';
-import { prHoldStatus } from './pr-hold-route.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { holdWho } from './entry/release-hold.ts';
+import { editHoldAt, editHoldLiftAt, editHoldPortsFor, type EditHoldResult } from './entry/edit-hold.ts';
+import { appendPersonLine } from './entry/person-line.ts';
+import { prHoldStatus } from './pr-hold-route.ts';
 
 /** What the two edit hold routes need of the server. */
 export interface EditHoldOptions extends BuildBoardOptions {

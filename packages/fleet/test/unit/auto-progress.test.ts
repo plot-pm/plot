@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FleetReading } from '@plot-pm/domain';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
-import { runAutoProgressPass } from '../../src/shared/auto-progress.js';
+import { runAutoProgressPass } from '../../src/shared/auto-progress.ts';
 
 const BASE = '2026-10-29-x.md';
 

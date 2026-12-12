@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   issueAbsence, issueSource, sprintOwner, trackerReading, type HostIssueLister, type IssueLister,
-} from '../src/rules/issue-source.js';
+} from '../src/rules/issue-source.ts';
 
 // The vendor tables are readings the caller supplies; the adapters hold the
 // real ones beside the tracker connectors.

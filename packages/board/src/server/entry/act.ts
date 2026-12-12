@@ -6,7 +6,7 @@ import {
   type ActedMemory,
   type ActingOutcome,
   type ActingPorts,
-} from '../controllers/acting.js';
+} from '../controllers/acting.ts';
 
 /**
  * The master agent's subscription, and the one act it takes.

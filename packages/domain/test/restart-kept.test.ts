@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restartKept } from '../src/rules/restart-kept.js';
+import { restartKept } from '../src/rules/restart-kept.ts';
 
 describe('restartKept', () => {
   it('reads a started restart as done', () => {

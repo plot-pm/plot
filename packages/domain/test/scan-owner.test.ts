@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.js';
-import { bridgeIsFresh, fleetHoldsBridge, fleetOwnsScan, OWNED_BRIDGE_MAX_AGE_MS, ownedBridgeNote } from '../src/rules/scan-owner.js';
+import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.ts';
+import { bridgeIsFresh, fleetHoldsBridge, fleetOwnsScan, OWNED_BRIDGE_MAX_AGE_MS, ownedBridgeNote } from '../src/rules/scan-owner.ts';
 
 const NOW = 1_700_000_000_000;
 

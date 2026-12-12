@@ -1,13 +1,13 @@
-import { type AgentReading, isAgentFree } from './free.js';
-import { sliceVerdicts, type PrereqAnswer } from './eligible.js';
-import type { LandedAnswer } from './landed.js';
-import { unnamedBranches } from './slice-name.js';
-import { sliceReadingsOf } from './slice-readings.js';
-import type { SliceRefusal } from '../ports/refused-slices.js';
-import type { PlanRecord, PlanRecordSlice } from '../ports/plan-store.js';
-import { planIdOf } from '../entities/plan.js';
-import type { NextDeadline } from './next-deadline.js';
-import { sliceForeignRepo } from './slice-foreign-repo.js';
+import { type AgentReading, isAgentFree } from './free.ts';
+import { sliceVerdicts, type PrereqAnswer } from './eligible.ts';
+import type { LandedAnswer } from './landed.ts';
+import { unnamedBranches } from './slice-name.ts';
+import { sliceReadingsOf } from './slice-readings.ts';
+import type { SliceRefusal } from '../ports/refused-slices.ts';
+import type { PlanRecord, PlanRecordSlice } from '../ports/plan-store.ts';
+import { planIdOf } from '../entities/plan.ts';
+import type { NextDeadline } from './next-deadline.ts';
+import { sliceForeignRepo } from './slice-foreign-repo.ts';
 
 /**
  * One slice waiting to be handed to an agent.

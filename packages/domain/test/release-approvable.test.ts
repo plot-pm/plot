@@ -4,7 +4,7 @@ import {
   APPROVE_REGISTER_FIRST,
   releaseApprovable,
   type ReleasePrReading,
-} from '../src/rules/release-approvable.js';
+} from '../src/rules/release-approvable.ts';
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);

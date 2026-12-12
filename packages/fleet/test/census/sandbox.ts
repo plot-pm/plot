@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { removeTree } from '../rm-tree.mjs';
-import { productRoot, type CensusFixture, type CensusHost } from './census-report.js';
+import { productRoot, type CensusFixture, type CensusHost } from './census-report.ts';
 import {
   BITBUCKET_ROUTE, CENSUS_BB_EMAIL, CENSUS_JENKINS_REFRESH, CENSUS_JENKINS_STALE, CENSUS_JIRA_EMAIL, CENSUS_JIRA_TOKEN, JENKINS_ROUTE, REALM_ROUTE,
   hostCliStub, jenkinsKey, jenStub, jiraCurlStub, startStubApi, type StubApi,
-} from './stub-host.js';
-import { startStubWorker, type StubWorker } from './stub-worker.js';
+} from './stub-host.ts';
+import { startStubWorker, type StubWorker } from './stub-worker.ts';
 
 /**
  * The variables systemd sets for the unit a process runs in. The census

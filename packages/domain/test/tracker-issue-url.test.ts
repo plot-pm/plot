@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reviewIssueUrl } from '../src/adapters/tracker/tracker-issue-url.js';
+import { reviewIssueUrl } from '../src/adapters/tracker/tracker-issue-url.ts';
 
 describe('reviewIssueUrl', () => {
   it('composes a Jira key against the tracker address', () => {

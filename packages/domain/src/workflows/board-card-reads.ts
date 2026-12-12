@@ -1,13 +1,13 @@
-import type { DeliveredInput, SprintsValue, StoriesValue, StoryRecord } from '../entities/board-readings.js';
-import type { BranchPlansValue } from '../entities/snapshot.js';
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { PlanRecord, PlanStore } from '../ports/plan-store.js';
-import type { Refs } from '../ports/refs.js';
-import { branchPlanSet, isPlanBlob, type BranchPlanTree } from '../rules/branch-plans.js';
-import { sprintRecordOf } from '../rules/sprint-record.js';
-import { designDocsIn, storyRecordOf } from '../rules/story-record.js';
-import { verificationClaimLines } from '../rules/verification-record.js';
-import { listRecordBlobs, type RecordSource } from './record-listing.js';
+import type { DeliveredInput, SprintsValue, StoriesValue, StoryRecord } from '../entities/board-readings.ts';
+import type { BranchPlansValue } from '../entities/snapshot.ts';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { PlanRecord, PlanStore } from '../ports/plan-store.ts';
+import type { Refs } from '../ports/refs.ts';
+import { branchPlanSet, isPlanBlob, type BranchPlanTree } from '../rules/branch-plans.ts';
+import { sprintRecordOf } from '../rules/sprint-record.ts';
+import { designDocsIn, storyRecordOf } from '../rules/story-record.ts';
+import { verificationClaimLines } from '../rules/verification-record.ts';
+import { listRecordBlobs, type RecordSource } from './record-listing.ts';
 
 /** The object name git gives an empty file; a branch plan with no bytes gets no record. */
 const EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';

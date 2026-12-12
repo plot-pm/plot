@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parsePersonDirectory } from '../src/entities/person.js';
-import { declaredPerson, planOwner } from '../src/rules/plan-owner.js';
+import { parsePersonDirectory } from '../src/entities/person.ts';
+import { declaredPerson, planOwner } from '../src/rules/plan-owner.ts';
 
 const people = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 

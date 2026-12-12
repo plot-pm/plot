@@ -1,6 +1,6 @@
-import type { Worktree, ReapRefusal } from '../entities/worktree.js';
-import { reapRefusals } from '../entities/worktree.js';
-import { type Decision, type Write, decide } from './decision.js';
+import type { Worktree, ReapRefusal } from '../entities/worktree.ts';
+import { reapRefusals } from '../entities/worktree.ts';
+import { type Decision, type Write, decide } from './decision.ts';
 
 /**
  * What was measured of one worktree, beside the worktree itself.

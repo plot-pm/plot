@@ -4,9 +4,9 @@ import { expandAgentFolds } from '../helpers.mjs';
 import {
   openCatalogue, scenario, agent, row as buildRow, slice,
   fleet as buildFleet, board as buildBoard, type Catalogue,
-} from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentEntry, type AgentRow, type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.js';
-import { agentPr, classify, type PrRecord } from '../../src/server/fleet.js';
+} from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentEntry, type AgentRow, type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.ts';
+import { agentPr, classify, type PrRecord } from '../../src/server/fleet.ts';
 
 /**
  * The Agents tab, driven in a REAL browser against the shipped artifact.

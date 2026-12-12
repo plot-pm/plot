@@ -4,8 +4,8 @@
 // line this test asserts against.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { type AgentEntry, type Fleet } from '../../src/contract/schema.js';
-import { openCatalogue, board as buildBoard, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
+import { type AgentEntry, type Fleet } from '../../src/contract/schema.ts';
+import { openCatalogue, board as buildBoard, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
 
 describe('the Delivery tab\'s "board read N s old" line reads fleet.readRefAge', () => {
   let cat: Catalogue;

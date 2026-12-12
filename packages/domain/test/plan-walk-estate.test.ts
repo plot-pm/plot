@@ -3,16 +3,16 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.js';
-import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.js';
-import { planStoreFixture, planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { answered, failed, isAnswered } from '../src/port-result.js';
-import type { Refs, TreeBlob } from '../src/ports/refs.js';
-import { estatePlans } from '../src/rules/plan-walk-estate.js';
-import { readEstate, type EstateInput } from '../src/workflows/plan-walk-estate.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.ts';
+import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { planStoreFixture, planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { answered, failed, isAnswered } from '../src/port-result.ts';
+import type { Refs, TreeBlob } from '../src/ports/refs.ts';
+import { estatePlans } from '../src/rules/plan-walk-estate.ts';
+import { readEstate, type EstateInput } from '../src/workflows/plan-walk-estate.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

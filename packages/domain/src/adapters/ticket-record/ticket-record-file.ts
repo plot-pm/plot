@@ -1,9 +1,9 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../../entities/ticket-record.js';
-import type { TicketRecordStore } from '../../ports/ticket-record.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../../entities/ticket-record.ts';
+import type { TicketRecordStore } from '../../ports/ticket-record.ts';
 
 /** The subdirectory under `.plot/state/` holding one file per PR, a sibling of `fixer-attempts/`. */
 const SUBDIR = 'tickets';

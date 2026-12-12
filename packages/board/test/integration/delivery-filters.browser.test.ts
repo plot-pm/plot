@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, expandAgentFolds, type Catalogue } from '../catalogue/index.js';
-import { type AgentRow, type Fleet, type FleetSprint } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, expandAgentFolds, type Catalogue } from '../catalogue/index.ts';
+import { type AgentRow, type Fleet, type FleetSprint } from '../../src/contract/schema.ts';
 
 /**
  * ONE CHIP ROW REPLACES THE DELIVERY TAB'S THREE CONTROLS — #2080, measured

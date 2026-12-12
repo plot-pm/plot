@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mainCheckoutOf, readsCoreWorktree } from '../src/rules/main-checkout.js';
+import { mainCheckoutOf, readsCoreWorktree } from '../src/rules/main-checkout.ts';
 
 describe('mainCheckoutOf', () => {
   it('answers the parent of a `.git` common directory', () => {

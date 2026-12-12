@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { taskState, type TaskReadings, type UnpushedReading } from '../src/rules/task.js';
+import { taskState, type TaskReadings, type UnpushedReading } from '../src/rules/task.ts';
 
 /**
  * A worktree whose worker exited leaving nothing behind. Each test names only

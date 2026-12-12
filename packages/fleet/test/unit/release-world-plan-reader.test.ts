@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseChangeset } from '@plot-pm/domain/rules/changeset';
-import { planOfChangeset } from '../../src/shared/release-world.js';
+import { planOfChangeset } from '../../src/shared/release-world.ts';
 
 const body = (lines: string): string => `---\n'plot': patch\n---\n\nA description long enough to publish.\n\n<!--\n${lines}\n-->\n`;
 

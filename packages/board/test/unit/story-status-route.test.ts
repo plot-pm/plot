@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { handleStoryStatus, refusalStatus } from '../../src/server/story-status.js';
+import { handleStoryStatus, refusalStatus } from '../../src/server/story-status.ts';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const STORY = 'docs/stories/a-story/STORY-a-story.md';

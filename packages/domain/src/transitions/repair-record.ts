@@ -1,5 +1,5 @@
-import type { RepairState } from '../entities/repair-record.js';
-import { RepairStateSchema } from '../entities/repair-record.js';
+import type { RepairState } from '../entities/repair-record.ts';
+import { RepairStateSchema } from '../entities/repair-record.ts';
 
 /**
  * Which states each state may become.

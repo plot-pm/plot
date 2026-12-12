@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Scripts } from '@plot-pm/domain';
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';
-import { parseDispatchArgs, run, runDetached, type DispatchArgs } from '../../src/server/entry/dispatch-command.js';
-import { actionReceiptPath } from '../../src/shared/action-receipt.js';
-import { bodyBranch, nothingStartableDetail, startDispatch } from '../../src/shared/dispatch-command.js';
-import { markBoardRun, writeState } from '../../src/shared/board-run.js';
-import { IMPLEMENT_COMMAND_KEY, implementLogPath, implementStatePath } from '../../src/shared/implement-run.js';
+import { parseDispatchArgs, run, runDetached, type DispatchArgs } from '../../src/server/entry/dispatch-command.ts';
+import { actionReceiptPath } from '../../src/shared/action-receipt.ts';
+import { bodyBranch, nothingStartableDetail, startDispatch } from '../../src/shared/dispatch-command.ts';
+import { markBoardRun, writeState } from '../../src/shared/board-run.ts';
+import { IMPLEMENT_COMMAND_KEY, implementLogPath, implementStatePath } from '../../src/shared/implement-run.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // The dispatch controller with no board: a stub `Implement command` and an

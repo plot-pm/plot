@@ -21,7 +21,7 @@ import {
   worktreesFrom,
   type RefTable,
   type RefValue,
-} from '../src/rules/ref-files.js';
+} from '../src/rules/ref-files.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);

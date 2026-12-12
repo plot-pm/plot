@@ -9,7 +9,7 @@
 // So the parser is where that rule is testable as a value, without a server, a
 // repo, or a push.
 import { describe, it, expect } from 'vitest';
-import { parseClaim } from '../../src/server/claim.js';
+import { parseClaim } from '../../src/server/claim.ts';
 
 const SUMMARY = 'summary: dispatched=1 reused=0 skipped=0 started=0 brief=missing worker=suppressed';
 

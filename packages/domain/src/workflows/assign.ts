@@ -1,13 +1,13 @@
-import type { Headroom } from '../entities/machine.js';
-import { type FleetSize, fleetSize } from '../rules/fleet-size.js';
+import type { Headroom } from '../entities/machine.ts';
+import { type FleetSize, fleetSize } from '../rules/fleet-size.ts';
 import {
   type Assignment,
   type HeldSlice,
   type MergedSetState,
   type QueueReadings,
   matchQueue,
-} from '../rules/queue.js';
-import { type Decision, type Write, decide } from './decision.js';
+} from '../rules/queue.ts';
+import { type Decision, type Write, decide } from './decision.ts';
 
 /** What one matching pass decided, beyond its writes. */
 export interface AssignDetail {

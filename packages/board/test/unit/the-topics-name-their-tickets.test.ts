@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { removeTree } from '../rm-tree.mjs';
-import type { TicketLaneData } from '../../src/server/fleet.js';
+import type { TicketLaneData } from '../../src/server/fleet.ts';
 
 /** The ticket lane data `ticketLaneData` answers, and the `topicSet` call count. */
 const seam = vi.hoisted(() => ({ data: null as TicketLaneData | null, topicCalls: 0 }));
@@ -23,14 +23,14 @@ vi.mock('@plot-pm/domain', async (importOriginal) => {
   };
 });
 
-vi.mock('../../src/server/fleet.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/fleet.js')>();
+vi.mock('../../src/server/fleet.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/fleet.ts')>();
   return { ...real, ticketLaneData: async () => seam.data };
 });
 
-import { boardAnswer } from '../../src/server/controllers/board-answer.js';
-import { mockEstate } from '../../src/server/estate.js';
-import { stopFleetRefresh } from '../../src/server/fleet.js';
+import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
+import { mockEstate } from '../../src/server/estate.ts';
+import { stopFleetRefresh } from '../../src/server/fleet.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

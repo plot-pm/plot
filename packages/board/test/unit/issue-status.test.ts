@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { trackerFixture } from '@plot-pm/domain/adapters/tracker/tracker-fixture';
 import type { StatusWrite } from '@plot-pm/domain/ports/tracker';
-import { EXIT, flagsFrom, planFrom, run, wordsFromConfig, writeStatuses } from '../../src/server/entry/issue-status.js';
+import { EXIT, flagsFrom, planFrom, run, wordsFromConfig, writeStatuses } from '../../src/server/entry/issue-status.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 

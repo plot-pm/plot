@@ -1,4 +1,4 @@
-import type { ChannelMessage } from '../entities/channel-message.js';
+import type { ChannelMessage } from '../entities/channel-message.ts';
 
 /**
  * One connected subscriber, as the channel writes to it.

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { planPhaseOf } from '../src/rules/phase-gate.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { listPlanFiles, readPlanMeta, type Estate } from './production.js';
+import { planPhaseOf } from '../src/rules/phase-gate.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { listPlanFiles, readPlanMeta, type Estate } from './production.ts';
 
 /**
  * `planPhaseOf` against `plot-plan-meta.sh`'s `phase`: do they read the same

@@ -32,9 +32,9 @@ import {
   trackerForIssues,
 } from '@plot-pm/domain/adapters';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
-import { readHeadRoute, readRouteDecision, reviewVerdictPath, readFixerPass, type HeadRouteReading } from './auto-fixer.js';
-import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
-import { editHoldReader, type EditHoldReader } from './edit-hold-read.js';
+import { readHeadRoute, readRouteDecision, reviewVerdictPath, readFixerPass, type HeadRouteReading } from './auto-fixer.ts';
+import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.ts';
+import { editHoldReader, type EditHoldReader } from './edit-hold-read.ts';
 
 /** The readings one tick hands {@link ticketTick} besides the PR's own. */
 export type TicketTickReadings = Omit<SlicePrNextReadings, 'row' | 'desk' | 'fixer' | 'ticket' | 'editHold'>;

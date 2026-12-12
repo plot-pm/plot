@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { refreshIssues, freshCacheEntry } from '../../src/server/fleet.js';
+import { refreshIssues, freshCacheEntry } from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.mjs';
 
 // #1131: the issue poll asks the source the domain names. A declared tracker no

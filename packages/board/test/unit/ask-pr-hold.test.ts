@@ -10,9 +10,9 @@ import { prHoldPersonFile, runLogFile } from '@plot-pm/domain/adapters';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { PrHoldPersonRecord } from '@plot-pm/domain/entities/pr-hold-person';
 
-import { run } from '../../src/server/entry/main.js';
+import { run } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /** `plot-ask.mjs pr-hold <pr>` and `pr-hold-lift <pr>` over a real state home. */
 

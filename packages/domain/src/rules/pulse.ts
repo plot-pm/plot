@@ -1,7 +1,7 @@
-import type { FleetReading } from '../entities/fleet.js';
-import { planIdOf } from '../entities/plan.js';
-import { TERMINAL_PHASES } from './branch-state.js';
-import { sliceMerge } from './deliverable.js';
+import type { FleetReading } from '../entities/fleet.ts';
+import { planIdOf } from '../entities/plan.ts';
+import { TERMINAL_PHASES } from './branch-state.ts';
+import { sliceMerge } from './deliverable.ts';
 
 /**
  * A plan's slug, from the dated filename the estate stores it under.

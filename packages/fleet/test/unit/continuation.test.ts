@@ -7,15 +7,15 @@ import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { execFileSync, type spawn as SpawnFn } from 'node:child_process';
 import { describe, expect, it, afterEach } from 'vitest';
-import { composeContinuation, continueOnDesk, deskTranscriptHandles } from '../../src/shared/continuation.js';
-import { recordRoleSessions } from '../../src/shared/role-sessions.js';
-import { markerReading } from '../../src/shared/worker-question.js';
+import { composeContinuation, continueOnDesk, deskTranscriptHandles } from '../../src/shared/continuation.ts';
+import { recordRoleSessions } from '../../src/shared/role-sessions.ts';
+import { markerReading } from '../../src/shared/worker-question.ts';
 import { ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
 import { answerRecordFile, ANSWER_RECORD_HOME_ENV, transcriptDirFor, TRANSCRIPT_HOME_ENV } from '@plot-pm/domain/adapters';
 import { isAnswered } from '@plot-pm/domain';
 import { removeTree } from '../rm-tree.mjs';
-import { raiseSliceRuns, readManifestFields } from '../../src/server/entry/worker-loop.js';
+import { raiseSliceRuns, readManifestFields } from '../../src/server/entry/worker-loop.ts';
 
 /**
  * Removes every recorded directory, then rethrows the first failure.

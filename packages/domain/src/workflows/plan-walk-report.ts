@@ -1,4 +1,4 @@
-import type { AssembledBranch, AssembledPlan, Assembly, FleetReadingHeader } from './plan-walk-assembly.js';
+import type { AssembledBranch, AssembledPlan, Assembly, FleetReadingHeader } from './plan-walk-assembly.ts';
 
 /**
  * The prose report `plot-fleet-scan.sh --log-pulse` prints: a banner, one block

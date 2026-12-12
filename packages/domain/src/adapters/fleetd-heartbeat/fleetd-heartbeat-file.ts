@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeFleetdHeartbeat,
   encodeFleetdHeartbeat,
   type FleetdHeartbeat,
-} from '../../entities/fleetd-heartbeat.js';
-import type { FleetdHeartbeatStore } from '../../ports/fleetd-heartbeat.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { StateHomeAnswer } from '../../rules/state-home.js';
+} from '../../entities/fleetd-heartbeat.ts';
+import type { FleetdHeartbeatStore } from '../../ports/fleetd-heartbeat.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { StateHomeAnswer } from '../../rules/state-home.ts';
 
 /**
  * Where the heartbeat lives: `.plot/state/fleetd.json` under the state home,

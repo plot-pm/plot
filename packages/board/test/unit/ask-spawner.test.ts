@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { rmTree } from '../helpers.mjs';
-import { run } from '../../src/server/entry/main.js';
+import { run } from '../../src/server/entry/main.ts';
 
 const temps: string[] = [];
 const envKeys = ['PLOT_REPO_ROOT', 'PLOT_FLEETD_START_HOME', 'CLAUDE_CONFIG_DIR'] as const;

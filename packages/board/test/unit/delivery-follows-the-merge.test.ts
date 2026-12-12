@@ -19,13 +19,13 @@ import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapt
 import { PR_INDEX_VERSION, type Host, type MergedAnswer } from '@plot-pm/domain';
 import type { PrIndex } from '@plot-pm/domain/entities/pr-index';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
-import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.js';
-import { deliverability, handleDeliver } from '../../src/server/deliver.js';
+import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.ts';
+import { deliverability, handleDeliver } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.mjs';
 
 const pulse = vi.hoisted(() => ({ current: null as unknown }));
-vi.mock('../../src/server/fleet.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/server/fleet.js')>()),
+vi.mock('../../src/server/fleet.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/server/fleet.ts')>()),
   pulseFor: () => pulse.current,
   pulseCompleteFor: () => true,
   lastCompletePulseFor: () => pulse.current,

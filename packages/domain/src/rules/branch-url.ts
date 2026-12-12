@@ -1,4 +1,4 @@
-import { hostAndPathOfRemote } from './remote-url.js';
+import { hostAndPathOfRemote } from './remote-url.ts';
 
 /** How one git host links a branch page: which hosts it covers and the prefix it builds. */
 export interface BranchUrlScheme {

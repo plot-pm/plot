@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { DispatchInfo } from '../../contract/schema.js';
-import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
-import { useReasonTooltip } from './ui/reason-tooltip.js';
-import { ActionMessage } from './ui/action-message.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { DispatchInfo } from '../../contract/schema.ts';
+import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.tsx';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
+import { ActionMessage } from './ui/action-message.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Deliver* — the decision a person makes about a plan the board has measured

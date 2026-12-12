@@ -13,7 +13,7 @@ import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
-import { handlePrHold, handlePrHoldLift, prHoldStatus } from '../../src/server/pr-hold-route.js';
+import { handlePrHold, handlePrHoldLift, prHoldStatus } from '../../src/server/pr-hold-route.ts';
 
 const AT = Date.parse('2026-12-05T21:53:00Z');
 

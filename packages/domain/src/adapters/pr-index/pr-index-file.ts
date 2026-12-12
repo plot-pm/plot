@@ -1,10 +1,10 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodePrIndex, encodePrIndex, type PrIndex } from '../../entities/pr-index.js';
-import type { PrIndexStore } from '../../ports/pr-index.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodePrIndex, encodePrIndex, type PrIndex } from '../../entities/pr-index.ts';
+import type { PrIndexStore } from '../../ports/pr-index.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable that names the store's directory, for tests.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remoteSlug } from '../src/rules/remote-slug.js';
+import { remoteSlug } from '../src/rules/remote-slug.ts';
 
 describe('remoteSlug', () => {
   it.each([

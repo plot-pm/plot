@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodePersonOutcome, personOutcome, PersonActSchema } from '../src/rules/person-outcome.js';
+import { encodePersonOutcome, personOutcome, PersonActSchema } from '../src/rules/person-outcome.ts';
 
 describe('personOutcome', () => {
   it('decodes an act and its detail', () => {

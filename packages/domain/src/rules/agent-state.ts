@@ -1,5 +1,5 @@
-import type { AgentState } from '../entities/agent.js';
-import { taskState, type TaskReadings } from './task.js';
+import type { AgentState } from '../entities/agent.ts';
+import { taskState, type TaskReadings } from './task.ts';
 
 /**
  * Whether the pid recorded at launch still names the worker that was launched.

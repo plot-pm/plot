@@ -1,7 +1,7 @@
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import { CardSchema } from '../../src/contract/schema.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { controlsFor, stateFor, type ControlsInput } from './card-controls.js';
+import { CardSchema } from '../../src/contract/schema.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { controlsFor, stateFor, type ControlsInput } from './card-controls.ts';
 
 /**
  * A plan card's facts for a fixture that parses `CardSchema` and reads nothing

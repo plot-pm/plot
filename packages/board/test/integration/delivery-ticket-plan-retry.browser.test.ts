@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, scenario, fleet, row, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, fleet, row, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * A TICKET PLAN RUN THAT WROTE NO PLAN — what is seen.

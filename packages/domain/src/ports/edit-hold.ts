@@ -1,5 +1,5 @@
-import type { EditHoldAmendReading, EditHoldAmendRecord, EditHoldPersonReading, EditHoldPersonRecord } from '../entities/edit-hold.js';
-import type { PortResult } from '../port-result.js';
+import type { EditHoldAmendReading, EditHoldAmendRecord, EditHoldPersonReading, EditHoldPersonRecord } from '../entities/edit-hold.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps each branch's edit-hold records: a person's last act and the record of

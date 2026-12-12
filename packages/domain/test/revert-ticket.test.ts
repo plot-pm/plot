@@ -5,7 +5,7 @@ import {
   revertTicketBody,
   revertTicketHead,
   revertTicketTitle,
-} from '../src/rules/revert-ticket.js';
+} from '../src/rules/revert-ticket.ts';
 
 describe('revert ticket', () => {
   it('carries the label every Plot ticket carries', () => {

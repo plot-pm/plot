@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import type { DefaultBranchReading } from '../src/entities/default-branch.js';
-import type { Pr } from '../src/entities/pr.js';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
+import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
+import type { Pr } from '../src/entities/pr.ts';
+import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.ts';
 import {
   isRevertBranch,
   keepsRepairRecord,
@@ -12,8 +12,8 @@ import {
   repairRoleOf,
   sprintRepairBranchOf,
   type RepairMergeReading,
-} from '../src/rules/repair-pr.js';
-import { nameRepairPr, nameRepairPrAt, type NameRepairPrPorts, type NameRepairPrReadings } from '../src/workflows/repair-pr.js';
+} from '../src/rules/repair-pr.ts';
+import { nameRepairPr, nameRepairPrAt, type NameRepairPrPorts, type NameRepairPrReadings } from '../src/workflows/repair-pr.ts';
 
 const GREEN = 'a'.repeat(40);
 const RED = 'b'.repeat(40);

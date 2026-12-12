@@ -4,18 +4,18 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
-import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.js';
-import { githubIssueNumberOf, trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { jiraKeyOf, trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { trackerNone } from '../src/adapters/tracker/tracker-none.js';
+import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.ts';
+import { githubIssueNumberOf, trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { jiraKeyOf, trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { trackerNone } from '../src/adapters/tracker/tracker-none.ts';
 import {
   trackerForIssues,
   trackerGitHost,
   trackerOfSource,
-} from '../src/adapters/tracker/tracker-resolve.js';
-import { ISSUE_MAY_EXIST, issueOpenOf } from '../src/adapters/tracker/tracker-shell.js';
-import type { IssueOpen, StatusWrite } from '../src/ports/tracker.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+} from '../src/adapters/tracker/tracker-resolve.ts';
+import { ISSUE_MAY_EXIST, issueOpenOf } from '../src/adapters/tracker/tracker-shell.ts';
+import type { IssueOpen, StatusWrite } from '../src/ports/tracker.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 // The issue reader a repository with no `Tracker` key gets, and the spender
 // reading every tracker gives the issue gate (D28).

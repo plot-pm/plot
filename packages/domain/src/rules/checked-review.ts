@@ -1,4 +1,4 @@
-import type { PrReviewReading } from '../ports/host.js';
+import type { PrReviewReading } from '../ports/host.ts';
 
 /**
  * Whether the reading was judged against a trusted writer.

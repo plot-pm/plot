@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 
 /**
  * The fixture's tree and blob readings, which the board's read path uses most.

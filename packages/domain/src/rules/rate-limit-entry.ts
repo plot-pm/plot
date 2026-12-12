@@ -1,5 +1,5 @@
-import type { AgentRunLimitReading } from '../ports/agent-run.js';
-import type { BudgetEntry } from '../entities/budget.js';
+import type { AgentRunLimitReading } from '../ports/agent-run.ts';
+import type { BudgetEntry } from '../entities/budget.ts';
 
 /**
  * Builds the budget entry one `rate_limit_event` writes.

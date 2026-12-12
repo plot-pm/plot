@@ -1,5 +1,5 @@
-import { declaresSpelling, resolvePerson, samePerson } from '../entities/person.js';
-import { comparableLogin, type Reader } from './ownership.js';
+import { declaresSpelling, resolvePerson, samePerson } from '../entities/person.ts';
+import { comparableLogin, type Reader } from './ownership.ts';
 
 /**
  * Whether the reader owns a sprint.

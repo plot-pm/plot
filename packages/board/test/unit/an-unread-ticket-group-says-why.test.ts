@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { discoveryGroups, TICKETS_NOT_READ_REASON } from '@plot-pm/domain';
-import type { TicketLaneGroups } from '../../src/contract/schema.js';
-import { StoriesTab, type StoriesTabProps } from '../../src/app/components/StoriesTab.js';
+import type { TicketLaneGroups } from '../../src/contract/schema.ts';
+import { StoriesTab, type StoriesTabProps } from '../../src/app/components/StoriesTab.tsx';
 
 const render = (over: Partial<StoriesTabProps> = {}): string =>
   renderToStaticMarkup(

@@ -8,17 +8,17 @@ import { fleetdReadsPrs } from '@plot-pm/domain/rules/fleetd-live';
 import type { FleetdHeartbeat } from '@plot-pm/domain/entities/fleetd-heartbeat';
 import { buildShell, CALLER_ENV, clockSystem, hostReadsFor, IN_PROCESS_BACKENDS, shellCiOf, foreignPrIndexFile, planStoreRef, prIndexFile, readerLockFile, refsGit, readFleetdHeartbeatSync, scriptsConfigCached, scriptsShell, stateHomeAtSync, type HostReads, type ShellContext } from '@plot-pm/domain/adapters';
 import { HOST_TRANSPORT_ENV, hostTransportLine, shellReasonOf } from '@plot-pm/domain/rules/host-transport';
-import { fleetPrs, type PrLock } from '../../shared/fleet-clock.js';
-import { freshPrState, type PrState, type PrWorld } from '../../shared/pr-refresh.js';
-import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
-import { namedForeignPrsOf, recordedPrNumbersOf, type NamedForeignPrsPorts } from '../../shared/walk-index.js';
-import { recordedPrWorld } from '../../shared/recorded-pr-refresh.js';
-import { PR_REFRESH_MS } from '../../shared/fleet-scan.js';
-import { refreshOnChange, type DefaultBranchOutcome } from '../../shared/default-branch-refresh.js';
-import { defaultBranchWorldFor, readerMainPass, tipMovedFor } from '../../shared/default-branch-world.js';
+import { fleetPrs, type PrLock } from '../../shared/fleet-clock.ts';
+import { freshPrState, type PrState, type PrWorld } from '../../shared/pr-refresh.ts';
+import { foreignPrWorld } from '../../shared/foreign-pr-refresh.ts';
+import { namedForeignPrsOf, recordedPrNumbersOf, type NamedForeignPrsPorts } from '../../shared/walk-index.ts';
+import { recordedPrWorld } from '../../shared/recorded-pr-refresh.ts';
+import { PR_REFRESH_MS } from '../../shared/fleet-scan.ts';
+import { refreshOnChange, type DefaultBranchOutcome } from '../../shared/default-branch-refresh.ts';
+import { defaultBranchWorldFor, readerMainPass, tipMovedFor } from '../../shared/default-branch-world.ts';
 import { checkNamesOf, checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
-import { logDir, processLog } from '../../shared/process-log.js';
-import { pidAlive } from '../../shared/fleet-run.js';
+import { logDir, processLog } from '../../shared/process-log.ts';
+import { pidAlive } from '../../shared/fleet-run.ts';
 
 /**
  * The machine's PR reader, with no scan, no supervision tick and no issue

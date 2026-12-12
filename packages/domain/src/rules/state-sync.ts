@@ -15,9 +15,9 @@
  *
  * @concept state-sync
  */
-import type { StateWriteTarget } from './write-target.js';
-import { BRIEFS_DIR } from './brief-path.js';
-import { HOLD_FILE } from './hold-clear.js';
+import type { StateWriteTarget } from './write-target.ts';
+import { BRIEFS_DIR } from './brief-path.ts';
+import { HOLD_FILE } from './hold-clear.ts';
 
 /** The directories Plot writes, from the config keys that name them. */
 export interface SyncPathKeys {

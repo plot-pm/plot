@@ -7,7 +7,7 @@ import {
   endedOnAReading,
   endedSpent,
   readEnding,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The record `_ended_detail` never had.

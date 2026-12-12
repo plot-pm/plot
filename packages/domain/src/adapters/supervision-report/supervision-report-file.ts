@@ -1,14 +1,14 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeSupervisionReport,
   encodeSupervisionReport,
   type SupervisionReport,
-} from '../../entities/supervision-report.js';
-import type { SupervisionReportStore } from '../../ports/supervision-report.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+} from '../../entities/supervision-report.ts';
+import type { SupervisionReportStore } from '../../ports/supervision-report.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable that names the report's directory, for tests.

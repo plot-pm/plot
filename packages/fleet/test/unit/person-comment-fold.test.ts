@@ -7,9 +7,9 @@ import { prIndexFile } from '@plot-pm/domain/adapters';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { freshPrState, refreshPrs, type PrWorld } from '../../src/shared/pr-refresh.js';
+import { freshPrState, refreshPrs, type PrWorld } from '../../src/shared/pr-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
-import { withSaidListing } from './listing-over-said.js';
+import { withSaidListing } from './listing-over-said.ts';
 
 const SHA = 'a1'.repeat(20);
 const T0 = Date.parse('2026-11-18T10:00:00Z');

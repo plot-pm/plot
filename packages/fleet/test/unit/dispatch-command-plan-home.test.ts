@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Scripts } from '@plot-pm/domain';
-import { run } from '../../src/server/entry/dispatch-command.js';
-import { IMPLEMENT_COMMAND_KEY } from '../../src/shared/implement-run.js';
+import { run } from '../../src/server/entry/dispatch-command.ts';
+import { IMPLEMENT_COMMAND_KEY } from '../../src/shared/implement-run.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // `plot-dispatch-command.mjs` for a plan whose file only

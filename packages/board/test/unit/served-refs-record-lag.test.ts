@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { readRecordFindings } from '@plot-pm/domain/workflows/record-listing';
-import { servedRefs } from '../../src/server/board.js';
+import { servedRefs } from '../../src/server/board.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeSprintMembers, admitByCycle, planNamingBranch, ticketSliceOf, type AdmitReadings } from '../src/rules/admit-by-cycle.js';
-import type { TicketRecord } from '../src/entities/ticket-record.js';
+import { activeSprintMembers, admitByCycle, planNamingBranch, ticketSliceOf, type AdmitReadings } from '../src/rules/admit-by-cycle.ts';
+import type { TicketRecord } from '../src/entities/ticket-record.ts';
 
 const plan = (state: string, issue = '#901', doneWhen = true): string =>
   [

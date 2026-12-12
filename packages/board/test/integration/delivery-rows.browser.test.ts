@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * THE DELIVERY TAB'S ROWS — seven columns, one line, links that lead somewhere.

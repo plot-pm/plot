@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { amendAction, editHoldAction, editHoldLine, editHoldViewOf, type AmendFacts } from '../src/rules/amend-action.js';
-import { amendTarget, type AmendRefusal } from '../src/rules/amend-target.js';
-import { editHoldOnBranch, editHeldOnBranch, type EditHold } from '../src/rules/edit-hold.js';
-import { EDIT_HOLD_VERSION } from '../src/entities/edit-hold.js';
+import { amendAction, editHoldAction, editHoldLine, editHoldViewOf, type AmendFacts } from '../src/rules/amend-action.ts';
+import { amendTarget, type AmendRefusal } from '../src/rules/amend-target.ts';
+import { editHoldOnBranch, editHeldOnBranch, type EditHold } from '../src/rules/edit-hold.ts';
+import { EDIT_HOLD_VERSION } from '../src/entities/edit-hold.ts';
 
 const OPEN = { kind: 'open', number: 3971, head: 'a'.repeat(40) } as const;
 

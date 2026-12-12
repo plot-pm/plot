@@ -1,8 +1,8 @@
-import type { ReleaseHoldView } from '../entities/release-hold-person.js';
-import type { PasskeyRegistration } from './passkey-settings.js';
-import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
-import { passkeyOriginReason } from './release-hold-person.js';
-import type { ReleaseHoldable } from './release-prepare.js';
+import type { ReleaseHoldView } from '../entities/release-hold-person.ts';
+import type { PasskeyRegistration } from './passkey-settings.ts';
+import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
+import { passkeyOriginReason } from './release-hold-person.ts';
+import type { ReleaseHoldable } from './release-prepare.ts';
 
 /** The wording of a disabled button while the board's payload carries no hold view. */
 export const APPROVE_HOLD_UNREAD = 'the board has not read the release hold yet';

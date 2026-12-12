@@ -23,7 +23,7 @@ import {
   type PlanMeta,
   type SliceSummary,
   type StoryStatus,
-  type StoryStanding } from '../contract/schema.js';
+  type StoryStanding } from '../contract/schema.ts';
 import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotOf, type PlanMetaFile, type WalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
@@ -100,7 +100,7 @@ import { isSyncHead } from '@plot-pm/domain/rules/state-sync';
 import { standingConflictAt } from '@plot-pm/domain/workflows/state-sync';
 import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 import type { ProcessProbe } from '@plot-pm/domain/ports/process-probe';
-import { people } from './server-info.js';
+import { people } from './server-info.ts';
 import {
   buildShell,
   hostShell,
@@ -120,14 +120,14 @@ import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
-import { dispatchLogExists } from './dispatch.js';
-import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.js';
-import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
-import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
+import { dispatchLogExists } from './dispatch.ts';
+import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.ts';
+import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.ts';
+import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.ts';
 import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
-import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
-import { releaseHoldViewFor } from './release-hold-view.js';
-import { prHoldsViewFor } from './pr-hold-view.js';
+import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.ts';
+import { releaseHoldViewFor } from './release-hold-view.ts';
+import { prHoldsViewFor } from './pr-hold-view.ts';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 

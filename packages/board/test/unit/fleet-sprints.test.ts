@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSprintFile, planStatusBySlug } from '../../src/server/board.js';
-import { activeSprints, estateTotals } from '../../src/server/fleet.js';
-import { FleetSprintSchema, type FleetReading } from '../../src/contract/schema.js';
+import { parseSprintFile, planStatusBySlug } from '../../src/server/board.ts';
+import { activeSprints, estateTotals } from '../../src/server/fleet.ts';
+import { FleetSprintSchema, type FleetReading } from '../../src/contract/schema.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. This file created sandboxes and removed none, so each run left them

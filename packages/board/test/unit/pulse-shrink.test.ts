@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { pulseShrink } from '../../src/server/fleet.js';
-import { shrinkNote } from '../../src/app/lib/agent-rows/actions.js';
-import { FleetSchema, type FleetReading } from '../../src/contract/schema.js';
+import { pulseShrink } from '../../src/server/fleet.ts';
+import { shrinkNote } from '../../src/app/lib/agent-rows/actions.ts';
+import { FleetSchema, type FleetReading } from '../../src/contract/schema.ts';
 
 // The defect, measured 2026-08-18: rows vanished from the Agents tab and came
 // back seconds later — including WORKING rows for agents that were demonstrably

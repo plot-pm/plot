@@ -1,10 +1,10 @@
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { held, run } from './delta-core.js';
-import { logToPlan } from './pulse-log.js';
+import { held, run } from './delta-core.ts';
+import { logToPlan } from './pulse-log.ts';
 
-export * from './delta-core.js';
+export * from './delta-core.ts';
 
 // Only when RUN, never when imported.
 //

@@ -4,8 +4,8 @@
  *
  * @concept plan-shape
  */
-import { maskCode, planLineRegions, planShape, type ShapeLetter } from './plan-shape.js';
-import { readJuror, type Commitment } from './panel.js';
+import { maskCode, planLineRegions, planShape, type ShapeLetter } from './plan-shape.ts';
+import { readJuror, type Commitment } from './panel.ts';
 
 /** One plan's text, named by its basename without `.md`. */
 export interface PlanText {

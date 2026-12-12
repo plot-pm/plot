@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.js';
-import type { PrListing } from '../src/ports/host.js';
-import { OPEN_SWEEP_MS, openSweepDue, vanishedOpenNumbers } from '../src/rules/open-sweep.js';
+import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.ts';
+import type { PrListing } from '../src/ports/host.ts';
+import { OPEN_SWEEP_MS, openSweepDue, vanishedOpenNumbers } from '../src/rules/open-sweep.ts';
 
 const row = (number: number, over: Partial<PrIndexRow> = {}): PrIndexRow => ({
   number, head: `feature/n${number}`, state: 'OPEN', draft: false, checks: 'green', review: '',

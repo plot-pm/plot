@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Refs } from '@plot-pm/domain';
-import { planEstate, planStatusBySlug, refsFor, type BuildBoardOptions } from '../../src/server/board.js';
+import { planEstate, planStatusBySlug, refsFor, type BuildBoardOptions } from '../../src/server/board.ts';
 import { rmTree } from '../helpers.mjs';
 
 // `planEstate` walks `refs.planAuthors` once per parse, so the count of that

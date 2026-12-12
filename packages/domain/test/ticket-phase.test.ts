@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allFinished, planAnswersTicket, ticketPhase, type TicketPlan } from '../src/rules/ticket-phase.js';
+import { allFinished, planAnswersTicket, ticketPhase, type TicketPlan } from '../src/rules/ticket-phase.ts';
 
 const plan = (state: string, overrides: Partial<TicketPlan> = {}): TicketPlan => ({ slug: 'p', title: 'P', story: '', state, total: 0, merged: null, ...overrides });
 

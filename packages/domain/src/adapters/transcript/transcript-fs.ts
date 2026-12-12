@@ -2,9 +2,9 @@ import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { answered, type PortResult } from '../../port-result.js';
-import type { QuietReading, Transcript } from '../../ports/transcript.js';
-import { transcriptDirFor, TRANSCRIPT_HOME_ENV } from '../slice-spend/slice-spend-file.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { QuietReading, Transcript } from '../../ports/transcript.ts';
+import { transcriptDirFor, TRANSCRIPT_HOME_ENV } from '../slice-spend/slice-spend-file.ts';
 
 /** The seams a test needs so it never reads the operator's own transcripts. */
 export interface TranscriptFsOptions {

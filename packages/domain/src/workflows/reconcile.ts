@@ -7,10 +7,10 @@ import {
   firstBranchRefusal,
   firstClaimRefusal,
   isUnownedDirtyTree,
-} from '../rules/sweepable.js';
-import { deskExit, deskState, type DeskReadings } from '../rules/desk-lifecycle.js';
-import { type Decision, type Refusal, decide, refuse } from './decision.js';
-import { type ReapCandidate, type ReapReadings } from './reap.js';
+} from '../rules/sweepable.ts';
+import { deskExit, deskState, type DeskReadings } from '../rules/desk-lifecycle.ts';
+import { type Decision, type Refusal, decide, refuse } from './decision.ts';
+import { type ReapCandidate, type ReapReadings } from './reap.ts';
 
 /**
  * What a reconcile was asked about.

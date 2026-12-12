@@ -1,7 +1,7 @@
-import type { FixerAttemptsRecord, FixerFinding } from '../entities/fixer-attempts.js';
-import type { AgentRole } from './delivery-placement.js';
-import { fixerAttemptsSpent } from './fixer-attempts.js';
-import { reviewRunLive, sameHead, type ReviewRunEntry } from './review-run.js';
+import type { FixerAttemptsRecord, FixerFinding } from '../entities/fixer-attempts.ts';
+import type { AgentRole } from './delivery-placement.ts';
+import { fixerAttemptsSpent } from './fixer-attempts.ts';
+import { reviewRunLive, sameHead, type ReviewRunEntry } from './review-run.ts';
 
 /** The roles whose agent the board reads from a state file rather than from the registry. */
 export type RunRole = 'reviewer' | 'fixer' | 'design' | 'verify';

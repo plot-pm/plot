@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { GENERATION_MS, rotationDue } from '../src/rules/budget-rotation.js';
-import { FALLBACK_WINDOW_MS } from '../src/rules/budget-record.js';
+import { GENERATION_MS, rotationDue } from '../src/rules/budget-rotation.ts';
+import { FALLBACK_WINDOW_MS } from '../src/rules/budget-record.ts';
 
 const line = (at: string): string => `b1\tgithub\tsomeone\tgraphql\t${at}\t1\t5000\t4999\t-\tactual`;
 

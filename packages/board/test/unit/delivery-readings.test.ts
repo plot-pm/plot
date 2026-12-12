@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { placeDelivery, workItemCells } from '@plot-pm/domain';
-import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.js';
-import { RoleRunSchema, type AgentRow, type Slice } from '../../src/contract/schema.js';
-import { agentRowFactsOf, itemRowFactsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
+import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.ts';
+import { RoleRunSchema, type AgentRow, type Slice } from '../../src/contract/schema.ts';
+import { agentRowFactsOf, itemRowFactsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.ts';
 import {
   deliveryMapping,
   rateLimitOf,
@@ -10,7 +10,7 @@ import {
   sprintReleases,
   type DeliveryMapInput,
   type RegistryAgent,
-} from '../../src/app/lib/agent-rows/delivery-readings.js';
+} from '../../src/app/lib/agent-rows/delivery-readings.ts';
 
 const reader = { hostUser: 'me' };
 

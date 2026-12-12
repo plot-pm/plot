@@ -28,7 +28,7 @@ import {
   resliceAvailability,
   type ResliceDeps,
   type ResliceRefusal,
-} from '../../src/server/reslice.js';
+} from '../../src/server/reslice.ts';
 import { rmTree } from '../helpers.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

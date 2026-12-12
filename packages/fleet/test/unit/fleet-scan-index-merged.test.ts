@@ -6,8 +6,8 @@ import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { allSlicesConfirmed } from '@plot-pm/domain/rules/deliverable';
 
-import { walkOnce, type ScanWorld } from '../../src/shared/fleet-scan.js';
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
+import { walkOnce, type ScanWorld } from '../../src/shared/fleet-scan.ts';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { budgetFixture } from '@plot-pm/domain/adapters/budget/budget-fixture';
 import { failed } from '@plot-pm/domain';
 
-import { budgetSpendReader } from '../../src/shared/spend-reader.js';
-import { spendForTick } from '../../src/server/entry/registryd-main.js';
+import { budgetSpendReader } from '../../src/shared/spend-reader.ts';
+import { spendForTick } from '../../src/server/entry/registryd-main.ts';
 
 const NOW = 1_788_269_670_000;
 const line = (account: string, at: number): string => `b1\tgithub\t${account}\tcore\t${at}\t1\t5000\t4990\t${NOW + 600_000}\tactual`;

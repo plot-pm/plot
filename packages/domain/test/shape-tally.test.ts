@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatKappa, shapeTally, type PanelFiles, type PlanText } from '../src/rules/shape-tally.js';
+import { formatKappa, shapeTally, type PanelFiles, type PlanText } from '../src/rules/shape-tally.ts';
 
 /** A plan with the given Status lines, slice lines and Design body. */
 const plan = (opts: { shape?: string; type?: string; impl?: string; slices?: string[]; design?: string[] } = {}): string =>

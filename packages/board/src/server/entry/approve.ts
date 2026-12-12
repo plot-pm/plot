@@ -22,11 +22,11 @@ import {
   type PlanPrRefusal,
 } from '@plot-pm/domain/rules/plan-pr';
 import { planPrOf, type PlanPrUnnamedCause } from '@plot-pm/domain/rules/plan-pr';
-import { choosePlanPr, readHeadOf, unreadPrsLine, type UnreadPr } from './open-prs.js';
+import { choosePlanPr, readHeadOf, unreadPrsLine, type UnreadPr } from './open-prs.ts';
 import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
 import { jurorAbsentWords, personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
-import { shapeReadingFrom } from './shape-reading-from.js';
+import { shapeReadingFrom } from './shape-reading-from.ts';
 import { annotateSprintItem } from '@plot-pm/domain/rules/sprint-annotation';
 import { sprintOfPlan, type SprintFile } from '@plot-pm/domain/rules/sprint-membership';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
@@ -40,7 +40,7 @@ import {
   spendActionReceipt,
   unlinkSyncSafe,
   type Printer,
-} from './ladder.js';
+} from './ladder.ts';
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,9 +48,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { runLogFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
 import type { TicketPlanRecordStore } from '@plot-pm/domain/ports/ticket-plan-record';
-import { fleetdWroteFor, ticketPlanRecordsIn } from '../fleetd-wrote-read.js';
+import { fleetdWroteFor, ticketPlanRecordsIn } from '../fleetd-wrote-read.ts';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendPersonLine } from './person-line.js';
+import { appendPersonLine } from './person-line.ts';
 
 /**
  * The `node` entry point `plot-approve.sh` launches, once per plan approved.
@@ -395,7 +395,7 @@ const readPlanAt = async (ctx: Context, ref: string, file: string): Promise<Plan
   }
 };
 
-export { shapeReadingFrom, type ShapeReadingLoad } from './shape-reading-from.js';
+export { shapeReadingFrom, type ShapeReadingLoad } from './shape-reading-from.ts';
 
 /**
  * The shape reading an approval takes, read at the revision the plan was read from.

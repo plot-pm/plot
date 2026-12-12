@@ -1,11 +1,11 @@
-import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { BuildJob, BuildPort, BuildSystem } from '../../ports/build.js';
-import { runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { buildReads, runOf, shaRunOf, workflowShaRunOf } from './build-shell.js';
-import { jenkinsReads, type JenkinsApi } from './jenkins-api.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { BuildJob, BuildPort, BuildSystem } from '../../ports/build.ts';
+import { runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { buildReads, runOf, shaRunOf, workflowShaRunOf } from './build-shell.ts';
+import { jenkinsReads, type JenkinsApi } from './jenkins-api.ts';
 
 /** The system word `plot-host.sh` knows this connector by, and tags its limit with. */
 const SYSTEM = 'jenkins';

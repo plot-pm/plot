@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Headroom } from './machine.js';
-import { isAgentFree } from '../rules/free.js';
+import type { Headroom } from './machine.ts';
+import { isAgentFree } from '../rules/free.ts';
 
 /**
  * What the worker process is doing.

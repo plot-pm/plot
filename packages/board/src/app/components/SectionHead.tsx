@@ -1,6 +1,6 @@
 import type { ReactNode, SyntheticEvent } from 'react';
-import { sectionAnchor, type TabSection } from '../lib/agent-rows/delivery-view.js';
-import { EMPTY_MARK, hiddenByMineWords, SCOPE_OFF_WORDS, type EmptyKind, type SectionEmpty } from '../lib/agent-rows/section-empty.js';
+import { sectionAnchor, type TabSection } from '../lib/agent-rows/delivery-view.ts';
+import { EMPTY_MARK, hiddenByMineWords, SCOPE_OFF_WORDS, type EmptyKind, type SectionEmpty } from '../lib/agent-rows/section-empty.ts';
 
 const EMPTY_MARK_CLASS: Readonly<Record<EmptyKind, string>> = {
   clear: 'delivery-text-ok',

@@ -1,5 +1,5 @@
-import type { FleetStopped } from '../entities/fleet-stopped.js';
-import type { PortResult } from '../port-result.js';
+import type { FleetStopped } from '../entities/fleet-stopped.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps the fleet's stopped-branches record — one file per repository.

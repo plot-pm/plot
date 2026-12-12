@@ -28,12 +28,12 @@ import {
 } from '@plot-pm/domain/adapters';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 
-import { hostOf, planNameOf, runLogOf, type ActOptions } from './action-log.js';
-import { agentLogDir, agentLogPath } from './agent-log.js';
-import { reviewVerdictPath } from './auto-fixer.js';
-import { startBoardRun, type BoardRunSpec } from './board-run.js';
-import { readConfig } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
+import { hostOf, planNameOf, runLogOf, type ActOptions } from './action-log.ts';
+import { agentLogDir, agentLogPath } from './agent-log.ts';
+import { reviewVerdictPath } from './auto-fixer.ts';
+import { startBoardRun, type BoardRunSpec } from './board-run.ts';
+import { readConfig } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
 
 /** The `nobody` cause a ticket whose plan run wrote no plan carries. */
 export const TICKET_PLAN_MISSING = 'ticket-plan-missing';

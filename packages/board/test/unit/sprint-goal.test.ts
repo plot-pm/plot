@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseSprintContent } from '../../src/server/board.js';
+import { parseSprintContent } from '../../src/server/board.ts';
 
 /**
  * `/plot-sprint` fills only `<title>` and `<sprint goal>` in the shipped

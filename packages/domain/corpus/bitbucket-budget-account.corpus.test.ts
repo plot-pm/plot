@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { bitbucketBudgetAccount } from '../src/rules/bitbucket-budget-account.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { bitbucketBudgetAccount } from '../src/rules/bitbucket-budget-account.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `bitbucketBudgetAccount` answer what `plot-host.sh`'s

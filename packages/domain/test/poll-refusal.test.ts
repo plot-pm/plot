@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pollRefusal, POLL_REFUSAL_PREFIX } from '../src/rules/poll-refusal.js';
+import { pollRefusal, POLL_REFUSAL_PREFIX } from '../src/rules/poll-refusal.ts';
 
 const TASK_OUTPUT = '/private/tmp/claude-501/-Users-me-project/3f2a9c1e-session/tasks/b8k2.output';
 

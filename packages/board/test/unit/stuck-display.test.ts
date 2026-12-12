@@ -2,13 +2,13 @@ import {
   describe,
   it,
   expect } from 'vitest';
-import { offersChangedFiles, stuckEvidence, stuckWord, hasExceptions, exceptionSummary, EXCEPTION_STATES } from '../../src/app/lib/agent-rows/stuck.js';
-import { changedFilesLabel, offersAction } from '../../src/app/lib/agent-rows/actions.js';
+import { offersChangedFiles, stuckEvidence, stuckWord, hasExceptions, exceptionSummary, EXCEPTION_STATES } from '../../src/app/lib/agent-rows/stuck.ts';
+import { changedFilesLabel, offersAction } from '../../src/app/lib/agent-rows/actions.ts';
 import {
   StuckStateSchema, BOARD_ARTIFACT_PATHS,
   type Card, type DispatchInfo, type Stuck, type StuckState,
-} from '../../src/contract/schema.js';
-import { stuckState } from '../../src/server/stuck.js';
+} from '../../src/contract/schema.ts';
+import { stuckState } from '../../src/server/stuck.ts';
 import { doubleClaimedBranches, FleetReadingSchema } from '@plot-pm/domain';
 
 /** One bundle, standing for any of the nine — the set is asserted separately. */

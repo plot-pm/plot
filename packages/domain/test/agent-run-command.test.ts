@@ -2,13 +2,13 @@ import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { agentRunCommand } from '../src/adapters/agent-run/agent-run-command.js';
-import { HARNESS_LIMIT_LINES } from '../src/adapters/harness/limit-lines.js';
-import { roleCommand } from '../src/rules/role-command.js';
-import { backgroundGateEnv } from '../src/rules/agent-run-env.js';
-import { answered, failed } from '../src/port-result.js';
-import type { BoundedRun, BoundedRunResult } from '../src/ports/bounded-run.js';
-import type { AgentRunRequest } from '../src/ports/agent-run.js';
+import { agentRunCommand } from '../src/adapters/agent-run/agent-run-command.ts';
+import { HARNESS_LIMIT_LINES } from '../src/adapters/harness/limit-lines.ts';
+import { roleCommand } from '../src/rules/role-command.ts';
+import { backgroundGateEnv } from '../src/rules/agent-run-env.ts';
+import { answered, failed } from '../src/port-result.ts';
+import type { BoundedRun, BoundedRunResult } from '../src/ports/bounded-run.ts';
+import type { AgentRunRequest } from '../src/ports/agent-run.ts';
 
 const request = (overrides: Partial<AgentRunRequest> = {}, worktree: string, logFile: string): AgentRunRequest => ({
   worktree,

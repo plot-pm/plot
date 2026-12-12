@@ -19,8 +19,8 @@ import {
   refreshWithBases,
   type BaseRefreshWorld,
   type DefaultBranchWorld,
-} from '../../src/shared/default-branch-refresh.js';
-import { warnOncePerPass } from '../../src/shared/warn-once.js';
+} from '../../src/shared/default-branch-refresh.ts';
+import { warnOncePerPass } from '../../src/shared/warn-once.ts';
 
 const WAIT = 3_600_000;
 const T0 = Date.parse('2026-10-10T10:00:00.000Z');

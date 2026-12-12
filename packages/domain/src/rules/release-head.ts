@@ -1,4 +1,4 @@
-import type { FileChange } from '../ports/refs.js';
+import type { FileChange } from '../ports/refs.ts';
 
 /** The release head's changes against its merge base, as the caller read them; `unaskable` where the read failed. */
 export type ReleaseHeadReading = readonly FileChange[] | 'unaskable';

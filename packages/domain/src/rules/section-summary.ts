@@ -5,9 +5,9 @@ import type {
   MachineHeaderGroup,
   WorkHeaderGroup,
   YouHeaderGroup,
-} from './delivery-header.js';
-import type { FleetGroup } from './delivery-placement.js';
-import type { ReleaseDeliveryHeader, StripSegment } from './release-plan-rows.js';
+} from './delivery-header.ts';
+import type { FleetGroup } from './delivery-placement.ts';
+import type { ReleaseDeliveryHeader, StripSegment } from './release-plan-rows.ts';
 
 /** The colour of a summary chip. `zero` is a count of 0; `unread` is a count nobody read. */
 export type SummaryTone = 'red' | 'amber' | 'blue' | 'green' | 'grey' | 'zero' | 'unread';

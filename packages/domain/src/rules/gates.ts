@@ -1,5 +1,5 @@
-import { checkChangeset } from './changeset.js';
-import type { MergeReading } from './reapable.js';
+import { checkChangeset } from './changeset.ts';
+import type { MergeReading } from './reapable.ts';
 
 /**
  * What a desk's merge reading can say: one of the host's three answers, or

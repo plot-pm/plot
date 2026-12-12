@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Estate } from './production.js';
+import type { Estate } from './production.ts';
 
 /**
  * A sandbox estate for the corpus files that build the shape they test instead

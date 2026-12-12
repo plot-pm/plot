@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { plangate, planGateHint, type PlanGateRefusal } from '../src/workflows/dispatch.js';
+import { plangate, planGateHint, type PlanGateRefusal } from '../src/workflows/dispatch.ts';
 
 const readings = (gate: { phase: string; impl: string }) => ({
   inRepository: true,
