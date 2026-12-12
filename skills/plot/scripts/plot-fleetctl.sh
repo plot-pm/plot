@@ -307,10 +307,12 @@ supervisor_checkout() { # $1=root to compare against, default $repo_root
 # Every call after the deadline is cannot-determine without asking, and so is
 # a call for a pid whose `lsof` an earlier run left behind: a second one would
 # only join the pile (80 stuck at once, 2026-10-10).
+# `ps_args` is the block's one `ps axww -o args=` read, taken before the
+# candidate loop: one read per block, not one per candidate pid.
 process_cwd() { # $1=kernel $2=pid
   local cwd="" left=$(( ${lsof_until:-$((SECONDS + 2))} - SECONDS ))
   case "$1" in
-    Darwin) [ "$left" -gt 0 ] && ! grep -qE "(^|/)lsof -a -p $2 -d cwd -Fn( |\$)" < <(ps axww -o args= 2>/dev/null) && IFS= read -r -t "$left" cwd < <(exec 2>/dev/null </dev/null; lsof -a -p "$2" -d cwd -Fn | sed -n 's/^n//p') ;;
+    Darwin) [ "$left" -gt 0 ] && ! grep -qE "(^|/)lsof -a -p $2 -d cwd -Fn( |\$)" <<< "${ps_args:-}" && IFS= read -r -t "$left" cwd < <(exec 2>/dev/null </dev/null; lsof -a -p "$2" -d cwd -Fn | sed -n 's/^n//p') ;;
     Linux)  cwd=$(readlink "${PLOT_PROC_ROOT:-/proc}/$2/cwd" 2>/dev/null) ;;
   esac
   cwd=${cwd//$'\t'/?}
@@ -333,9 +335,8 @@ process_cwd() { # $1=kernel $2=pid
 # one. Prints "no supervisor serving this checkout was found" when the
 # comparison root matches none.
 plot_processes_block() { # $1=pid to skip, $2=comparison root for --stop's command-line mode
-  local skip="${1:-}" cmd_root="${2:-}" kernel here tag pid ppid uid kind a0 path verified="" top rows=""
-  local orph cwd serves inst full suffix label owner lc="" lc_read=0 line seg noisy=0 lsof_until=$((SECONDS + 2))
-  kernel=$(uname -s 2>/dev/null)
+  local skip="${1:-}" cmd_root="${2:-}" kernel=$(uname -s 2>/dev/null) here tag pid ppid uid kind a0 path verified="" top rows=""
+  local orph cwd serves inst full suffix label owner lc="" lc_read=0 line seg noisy=0 lsof_until=$((SECONDS + 2)) ps_args=$([ "$kernel" = Darwin ] && ps axww -o args= 2>/dev/null)
   here=$(cd "${cmd_root:-$repo_root}" && pwd -P)
   # A candidate path serves the checkout this call is ASKING ABOUT: `$here`
   # always, plus `$repo_root` too in the no-`cmd_root` (plain `--status`) mode,
