@@ -1,7 +1,9 @@
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { successorCandidates, successorEntry } from '@plot-pm/domain/rules/supersede-successor';
 import type { Card } from '../../contract/schema.ts';
 import { boardUrl } from '../lib/board-path.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
 
 /**
  * *Supersede* — a person marks a plan Superseded by the plan that replaces it.
@@ -43,9 +45,13 @@ type State =
 export const SupersedeButton = ({ card, planSlugs = [], onActing }: SupersedeButtonProps) => {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const listId = useId();
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
+  const tip = useReasonTooltip(block);
   const candidates = successorCandidates(card.slug, planSlugs);
 
   const submit = async (by: string) => {
+    if (block !== null) return;
     setState({ kind: 'running', by });
     onActing?.(true);
     try {
@@ -69,15 +75,22 @@ export const SupersedeButton = ({ card, planSlugs = [], onActing }: SupersedeBut
   if (state.kind === 'idle' || state.kind === 'done') {
     return (
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-        <button
-          type="button"
-          data-supersede={card.slug}
-          onClick={() => setState({ kind: 'asking', by: '' })}
-          title={`Mark ${card.slug} Superseded by the plan that replaces it`}
-          className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
-        >
-          Supersede
-        </button>
+        <span {...tip.wrapperProps}>
+          <button
+            {...tip.triggerProps}
+            type="button"
+            data-supersede={card.slug}
+            aria-disabled={block !== null || undefined}
+            onClick={() => (block !== null ? tip.show() : setState({ kind: 'asking', by: '' }))}
+            title={block === null ? `Mark ${card.slug} Superseded by the plan that replaces it` : undefined}
+            className={block === null
+              ? 'text-xs font-medium text-blue-600 hover:underline dark:text-blue-400'
+              : 'cursor-not-allowed text-xs font-medium text-slate-400 no-underline dark:text-slate-600'}
+          >
+            Supersede
+          </button>
+          {tip.tooltip}
+        </span>
         {state.kind === 'done' && (
           <span data-supersede-done={card.slug} className="text-xs text-slate-500 dark:text-slate-400">
             superseded — {state.summary}
@@ -90,7 +103,7 @@ export const SupersedeButton = ({ card, planSlugs = [], onActing }: SupersedeBut
   const by = state.by;
   const running = state.kind === 'running';
   const entry = successorEntry(card.slug, by);
-  const ready = entry.ready && !running;
+  const ready = entry.ready && !running && block === null;
   return (
     <form
       data-supersede-form={card.slug}

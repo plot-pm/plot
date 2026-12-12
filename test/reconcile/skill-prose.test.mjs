@@ -108,3 +108,16 @@ test('each shape refusal word the three skills name is a word ApproveRefusal hol
     }
   }
 });
+
+// PHASE 7B STATES THE TEST IT RUNS (#2650). It claimed a moved branch without
+// comparing the remote tip to HEAD, reported a rejected push as uncommitted
+// edits, and cited `needs-design.ts` line numbers that move with every edit.
+test('challenge-the-plan Phase 7b compares REMOTE_NOW to HEAD and names a rejected push', () => {
+  const phase = step(challenge, 'Phase 7b: Push to a plan PR branch');
+  assert.notEqual(phase, '', 'Phase 7b must exist');
+  assert.match(phase, /\[ "\$REMOTE_NOW" = "\$\(git rev-parse HEAD\)" \]/, 'step 1 must compare REMOTE_NOW to HEAD');
+  assert.match(phase, /git merge-base --is-ancestor "\$REMOTE_NOW" HEAD/, 'step 1 must ask whether HEAD contains REMOTE_NOW');
+  assert.match(phase, /plan-pr-push-rejected: the round is committed in <worktree path>;\s+origin\/\$BRANCH moved after the fetch/,
+    'a rejected push must be reported by its own message');
+  assert.doesNotMatch(phase, /needs-design\.ts:\d/, 'Phase 7b must cite no needs-design.ts line number');
+});

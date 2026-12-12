@@ -173,8 +173,13 @@ export const refutedIssue = (
 /**
  * Renders the body of the plan's `## Verification` section.
  *
+ * A refuted line ends in its note's issue reference. A supported line whose
+ * note names an issue ends in `was <reference>`, so a claim refuted with an
+ * issue and later supported keeps its issue; a supported line with a no-issue
+ * note, and any line with no note, ends at its lenses.
+ *
  * @param verdicts - what the fold answered.
- * @param notes - the issue note per refuted claim text; a claim with none ends at its lenses.
+ * @param notes - the issue note per claim text.
  * @returns one list line per claim, each ending in a newline.
  */
 export const verificationBody = (
@@ -187,7 +192,15 @@ export const verificationBody = (
         v.verdict === 'supported'
           ? `${v.supported.length} of ${v.supported.length} (${v.supported.join(', ')})`
           : `${v.refuted.join(', ')} refuted${v.supported.length > 0 ? `; ${v.supported.join(', ')} supported` : ''}`;
-      const note = v.verdict === 'refuted' ? notes.get(v.claim) : undefined;
-      return `- ${claimLabel(v.n)} ${v.verdict} — ${v.claim} — ${lenses}${note === undefined ? '' : ` — ${issueReference(note)}`}\n`;
+      const note = notes.get(v.claim);
+      const tail =
+        note === undefined
+          ? ''
+          : v.verdict === 'refuted'
+            ? ` — ${issueReference(note)}`
+            : 'issue' in note
+              ? ` — was ${issueReference(note)}`
+              : '';
+      return `- ${claimLabel(v.n)} ${v.verdict} — ${v.claim} — ${lenses}${tail}\n`;
     })
     .join('');

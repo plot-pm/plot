@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { record, signalOwn, signalRecorded } from './own-process.mjs';
+import { isOwn, record, signalOwn, signalRecorded } from './own-process.mjs';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -95,6 +95,8 @@ const writeProcStubs = (bin) => {
     '  [ -n "${PLOT_TEST_PROCS:-}" ] && cat "$PLOT_TEST_PROCS/ps" 2>/dev/null',
     '  exit 0',
     'fi',
+    // `PLOT_TEST_PS_ARGS_CALLS` counts the args-list reads, so a case can prove `--status` reads it once.
+    'if [ "$*" = "axww -o args=" ] && [ -n "${PLOT_TEST_PS_ARGS_CALLS:-}" ]; then echo x >> "$PLOT_TEST_PS_ARGS_CALLS"; fi',
     'for p in /bin/ps /usr/bin/ps; do [ -x "$p" ] && exec "$p" "$@"; done',
     'exit 127',
   ].join('\n'));
@@ -506,9 +508,14 @@ test('--status names a usage-limit wait only for a numeric reset that lies ahead
       assert.equal(/waiting on a usage limit until 2099-01-01T00:00:00Z/.test(line), waits, `${name}: ${r.out}`);
     }
   } finally {
-    for (const sleeper of sleepers) signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    for (const sleeper of sleepers) signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     for (const desk of desks) fs.rmSync(desk, { recursive: true, force: true });
   }
+  // Only the pids this case recorded are read, never the whole process list.
+  const alive = (pid) => isOwn(pid, { command: 'sleep 30' });
+  const until = Date.now() + 2_000;
+  while (sleepers.some(alive) && Date.now() < until) execFileSync('sleep', ['0.1']);
+  assert.deepEqual(sleepers.filter(alive), [], 'a sleeper this case started is still alive');
 });
 
 // ── --status reads each running desk's quiet through the domain ──────────────
@@ -552,7 +559,7 @@ test('--status reads quiet from the newest live signal, not from the log alone',
     const quiet = Number(/ — quiet (\d+)s/.exec(lineOf(r.out, 'desk-quiet'))?.[1]);
     assert.ok(quiet >= 60 && quiet < 300, r.out);
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -568,7 +575,7 @@ test('--status names a future usage-limit wait in place of the quiet reading', (
     assert.match(line, /waiting on a usage limit until 2099-01-01T00:00:00Z/, line);
     assert.doesNotMatch(line, /quiet/, line);
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -584,7 +591,7 @@ test('--status prints no quiet for a desk with none of the four signals', () => 
     assert.match(line, /running \(pid \d+\)/, r.out);
     assert.doesNotMatch(line, /quiet/, line);
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -630,7 +637,7 @@ test('--stop calls plot-dispatch --stop once per branch, and the supervisor last
     assert.ok(iBranch >= 0, 'the branch was reported');
     assert.ok(iSuper > iBranch, 'the supervisor is acted on last');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -690,7 +697,7 @@ test('--stop records a confirmed-stopped branch, and --start restarts it through
     assert.deepEqual(kept.branches, ['feature/a'], 'the refused branch left the record');
     assert.deepEqual(kept.worktrees, { 'feature/a': desk }, 'the kept branch lost its desk path');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -732,7 +739,7 @@ test('a second --stop with nothing running keeps the first stop\'s record, and -
     assert.match(out, /feature\/a: refused unattended/,
       `--start did not reach the restart controller with the first stop's branch:\n${out}`);
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -918,7 +925,7 @@ test('--stop --dry-run refuses before it signals an agent, writes a record or un
     assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'fleet-stopped.json')), false,
       'a stop record was written');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -980,7 +987,7 @@ test('a second mode flag refuses: --start --stop signals no agent, writes no rec
     assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'fleet-stopped.json')), false,
       'a stop record was written');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -1074,7 +1081,7 @@ test('--stop reports BOTH a stuck agent and an unconfirmed unload, then exits 1'
     assert.match(r.out, /1 agent\(s\) did not exit within 1s/,
       'the agent summary survives the supervisor failure — it prints after that block');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -1293,7 +1300,7 @@ test('--stop closes the race: an owner that changes between the two reads leaves
       'the supervisor was never booted out once the second read refused');
     assert.equal(fs.existsSync(marker), true, 'an unconfirmed-by-refusal unload keeps the start marker');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });
@@ -3815,6 +3822,20 @@ test('processes: a second --status starts no lsof for a pid a stuck one still ho
   }
 });
 
+test('processes: --status reads the args list once for two candidate pids', () => {
+  const { box, status } = procSandbox('procs-ps-once');
+  const calls = path.join(fs.mkdtempSync(path.join(box, 'ps-calls-')), 'calls');
+  const r = status({
+    ps: [[930, 1, 501, `node /i/${BOARD}`], [931, 1, 501, `node /j/${BOARD}`]],
+    cwd: { 930: '/repos/a', 931: '/repos/b' },
+    users: { 501: 'op' },
+  }, { PLOT_TEST_PS_ARGS_CALLS: calls });
+  assert.ok(r.block.includes(row('board', 930, { serves: '/repos/a', installed: '/i' })), r.out);
+  assert.ok(r.block.includes(row('board', 931, { serves: '/repos/b', installed: '/j' })), r.out);
+  const reads = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').length : 0;
+  assert.equal(reads, 1, `--status read the args list ${reads} times for two candidate pids`);
+});
+
 test('processes: a hanging lsof ends --status within its bound, as cannot determine', () => {
   const { box, status } = procSandbox('procs-lsof-hang');
   const procs = fs.mkdtempSync(path.join(box, 'hang-'));
@@ -4754,7 +4775,7 @@ test('--stop from the worktree its supervisor serves stops the estate agents, th
     assert.equal(fs.readFileSync(stopped, 'utf8').trim(), '--stop feature/d');
     assert.equal(fs.existsSync(marker), false, 'the start marker of the checkout that started the fleet is cleared');
   } finally {
-    signalOwn(sleeper, 'SIGTERM', { command: 'lsof -a -p' });
+    signalOwn(sleeper, 'SIGTERM', { command: 'sleep 30' });
     fs.rmSync(desk, { recursive: true, force: true });
   }
 });

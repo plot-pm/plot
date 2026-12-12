@@ -3,6 +3,7 @@ import {
   PANEL_DIRECTORY,
   archiveRound,
   commitmentLine,
+  failedLabels,
   isArchivedRound,
   jurorPath,
   moderationPath,
@@ -307,5 +308,31 @@ describe('a second round with one prefix moves the first round aside', () => {
     expect(isArchivedRound('verify-2-a.md', 'verify-')).toBe(true);
     expect(isArchivedRound('verify-a.md', 'verify-')).toBe(false);
     expect(isArchivedRound('deliver-2-a.md', 'verify-')).toBe(false);
+  });
+});
+
+describe('failedLabels names only the unsatisfied labels', () => {
+  const claim: Commitment = { label: 'Claim-1', positions: ['supported', 'refuted'] };
+
+  it('returns the label the file failed and not the one it satisfied', () => {
+    expect(failedLabels('Position: amend\nClaim-1: maybe\n', [draft, claim])).toEqual([claim]);
+  });
+
+  it('returns nothing for a file that commits on every label', () => {
+    expect(failedLabels('Position: amend\nClaim-1: refuted\n', [draft, claim])).toEqual([]);
+  });
+
+  it('returns every label for a missing or empty file', () => {
+    expect(failedLabels(null, [draft, claim])).toEqual([draft, claim]);
+    expect(failedLabels('  \n', [draft, claim])).toEqual([draft, claim]);
+  });
+
+  it('readJuror refuses without naming a satisfied label', () => {
+    const reading = readJuror('lens', 'Position: amend\nClaim-1: maybe\n', [draft, claim]);
+
+    expect(reading.read).toBe('uncommitted');
+    if (reading.read !== 'uncommitted') throw new Error('unreachable');
+    expect(reading.why).toContain('maybe');
+    expect(reading.why).not.toMatch(/Position|proceed/);
   });
 });

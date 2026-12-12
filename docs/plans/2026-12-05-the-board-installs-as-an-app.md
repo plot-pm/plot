@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** eins78
 - **Approved:** 2026-12-12, jwloka, plan-PR #3939 merged
@@ -12,6 +12,9 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-page-names-its-manifest`
+- **Started:** 2026-12-12, Jan Wloka, `feature/the-board-opens-offline`
+- **Started:** 2026-12-12, Jan Wloka, `docs/the-board-skill-names-the-install`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
@@ -74,11 +77,11 @@ Out of scope, each a plan of its own if it is wanted: a login on write routes of
 
 ### Implementation
 
-- `feature/the-board-opens-offline` — the service worker, the stored time on a copy, the offline status line, disabled writes, and the update rule with its test <!-- builds: the board's service worker (sw.js) and its offline status line -->
+- `feature/the-board-opens-offline` — the service worker, the stored time on a copy, the offline status line, disabled writes, and the update rule with its test <!-- builds: the board's service worker (sw.js) and its offline status line --> → #4210
 
 ### Docs
 
-- `docs/the-board-skill-names-the-install` — install steps per platform, the passkey per board and device, and the two limits (links open the browser, no writes offline) in `skills/plot-board`
+- `docs/the-board-skill-names-the-install` — install steps per platform, the passkey per board and device, and the two limits (links open the browser, no writes offline) in `skills/plot-board` → #4214
 
 ## Notes
 

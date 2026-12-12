@@ -237,6 +237,64 @@ A passkey binds to the origin that registered it. The board keeps one credential
 
 `POST /api/passkey/register` accepts the first credential for a relying-party id. Replacing a registered credential requires an assertion from it. `POST /api/passkey/challenge` issues a challenge when a passkey is registered and asks for no assertion. A credential verifies only on the origin that registered it.
 
+## Installing the board as an app
+
+A board installs as an app from the browser. The steps below need no change on the board's machine beyond the address in step 2. "Confirmed" names a device on which a person tried the step; every other statement comes from the board's code and is not confirmed on a device.
+
+### What an install gives
+
+- An app named after the served repository: the basename of the board's repository root, or `Plot board` where the root yields none.
+- An app that opens without browser chrome: no address bar and no tabs. Confirmed on an iPhone (Safari, Add to Home Screen, trial of 2026-12-05). Not confirmed on Android or on a Mac.
+- `start_url` and `scope` of `./`, so the app opens the board at the address it was installed from.
+- An offline copy. The board's service worker asks the network first and answers from its copy only when the board's machine cannot be reached. The copy holds four reads and nothing else: the page, the last `/api/board` answer, the last `/api/fleet` answer, and each plan page that was opened while the board could be reached. Offline, the page shows the line "Offline: showing the board as read <age> ago", where `<age>` is `<n> s`, `<n> min`, `<n> h` or `<n> d`, and every write control is disabled with the reason "offline — the board's machine cannot be reached, and nothing is written while offline". A plan page from the copy shows "Offline: showing this plan as read <age> ago". A plan page that was not opened before shows "Offline: the board's machine cannot be reached, and this plan was not read while it could be." A log view, live updates (`/api/events`), every `POST` and every passkey route need the network, so offline a log does not open and the board does not update. A plan page opens offline in Chromium; in Safari it opens offline only where the browser's worker sees the frame's request, which is not confirmed on a device.
+- Updates with no reinstall. A reachable board always serves its own page first, so the app shows the board's current version. A board whose repository changed on the same origin drops the copy of the old repository.
+
+### Steps per platform
+
+Open the board at an address the browser accepts: `http://localhost:<port>` on the board's machine, or a declared `https://` origin, such as a `tailscale serve` address (see [Remote access](#remote-access)). Another machine reaches the board only through such an origin.
+
+**iPhone, Safari:**
+
+1. Open the board's address in Safari.
+2. Tap Share.
+3. Tap Add to Home Screen, then Add.
+
+The home screen shows an icon with the repository's name, and the app opens with no address bar. The app with no address bar is confirmed on an iPhone in the trial of 2026-12-05; the board's own icon on the home screen is not confirmed on a device.
+
+**Android, Chrome:**
+
+1. Open the board's address in Chrome.
+2. Tap the menu (⋮).
+3. Tap Install app, then Install.
+
+The launcher shows an icon with the repository's name, and the app opens with no address bar. Not confirmed on Android.
+
+**Mac, Safari:**
+
+1. Open the board's address in Safari.
+2. Choose File › Add to Dock, then Add.
+
+The Dock shows an icon with the repository's name, and the app opens in a window with no address bar. Not confirmed on a Mac.
+
+A board served under a path installs with that path as its scope: a board mounted at `/boards/garden/` installs as an app of `/boards/garden/`, not of the origin's root. On a shared `tailscale serve` origin, open the board at its path before you install it.
+
+### The passkey per board and device
+
+A passkey belongs to one origin on one device. Each board registers its own passkey on each device ([Release approval](#release-approval) gives the routes).
+
+- A passkey registered in Safari at an origin has the same relying party inside the app installed from that origin, because the app runs the page at that origin. Confirmed on an iPhone in the trial of 2026-12-06: a sign-in started inside the installed app worked with Touch ID. That trial used a local build's sign-in, not the board's release approval. The board's own enrolment and release approval from a phone are not confirmed on a device.
+- The installed app and Safari keep separate sign-in sessions. Confirmed on an iPhone in the trial of 2026-12-06.
+- A second board is a second origin and needs its own passkey.
+
+### The two limits
+
+- **A link opens the browser, not the app.** A link to the board that is tapped in another app opens the browser, and the browser's session is not the app's. Confirmed on an iPhone in the trial of 2026-12-05. To act in the app, open the app and go to the page there.
+- **No write works offline.** Nothing is queued: a button is disabled while the board's machine cannot be reached, and a request that fails is not retried. Press the button again when the board is reachable.
+
+### One app per board
+
+Each board is its own origin, or its own path on a shared origin, so two boards are two apps. Install each board on its own. A list of boards inside one app is not built (`[question-a-list-of-boards]` in the plan `the-board-installs-as-an-app`).
+
 ## Records line
 
 The board shows `Records: N ahead of <default> · sync PR: none|#N` where a `State branch` is declared, and a row naming the removed-key fix order where `plot/state` is stranded with no key. Both come from the domain; the view only shows them.

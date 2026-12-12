@@ -733,6 +733,25 @@ export const refsGit = (
     mergeBase: (a, b, ...more) =>
       runScript('git', ['merge-base', a, b, ...more], asText, inRepo),
 
+    headOf: async (dir) => {
+      // The repository is asked first, so a directory outside one answers
+      // `unaskable` rather than reading as a HEAD with no commit.
+      const repo = await runProcess('git', ['rev-parse', '--git-dir'], { cwd: dir });
+      if (repo.code !== 0) return unaskable<string>(`${dir} is not in a repository`);
+      return runScript('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], asText, { cwd: dir });
+    },
+
+    configValue: async (key) => {
+      const repo = await runProcess('git', ['rev-parse', '--git-dir'], inRepo);
+      if (repo.code !== 0) return unaskable<string | null>(`${context.repoRoot} is not in a repository`);
+      // `git config --get` exits 1 for a key no level sets: an answer, not a failure.
+      const read = await runProcess('git', ['config', '--get', key], inRepo);
+      if (read.code === 0) return answered<string | null>(read.stdout.replace(/\n$/, ''));
+      if (read.code === 1) return answered<string | null>(null);
+      return failed<string | null>();
+    },
+
+
     entriesAt: async (ref, paths) =>
       paths.length === 0
         ? answered<Readonly<Record<string, TreeEntry | null>>>({})

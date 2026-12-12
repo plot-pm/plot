@@ -4,6 +4,7 @@
 // `plot-movable.mjs`'s 1.2 KB.
 import {
   commitmentLine,
+  failedLabels,
   readJuror,
   readPanel,
   type Commitment,
@@ -231,7 +232,9 @@ export const run = (
       // able to treat a hedge as a verdict, and `1` is what a broken pipe or a
       // missing file already means to a shell.
       if (!line.startsWith('committed\t')) {
-        const lines = commitments.map((c) => `'${commitmentLine(c)}'`).join(' and ');
+        const lines = failedLabels(stdin, commitments)
+          .map((c) => `'${commitmentLine(c)}'`)
+          .join(' and ');
         process.stderr.write(`plot-panel: ${lens} must write ${lines}\n`);
         write(line);
         return EXIT.refused;

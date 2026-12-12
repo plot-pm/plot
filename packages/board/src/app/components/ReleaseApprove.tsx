@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { ReleaseApprovable } from '@plot-pm/domain/rules/release-approvable';
 import type { AgentRow } from '../../contract/schema.ts';
 import { approveRelease } from '../lib/release-approve.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
 
 /**
  * The Release group's "Approve release" button.
@@ -17,9 +18,11 @@ export const ReleaseApprove = ({ button, caption, row, onDone }: { button: Relea
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const pr = row?.pr ?? null;
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
 
   const click = async () => {
-    if (busy || button.state !== 'enabled' || pr === null || pr.headSha === undefined) return;
+    if (block !== null || busy || button.state !== 'enabled' || pr === null || pr.headSha === undefined) return;
     const { number, headSha } = pr;
     setBusy(true);
     setMessage('');
@@ -37,13 +40,14 @@ export const ReleaseApprove = ({ button, caption, row, onDone }: { button: Relea
     <span className="flex min-w-0 flex-col items-start gap-1" data-testid="release-approve">
       <button
         type="button"
-        disabled={button.state === 'disabled' || busy}
-        title={button.reason || undefined}
+        disabled={block !== null || button.state === 'disabled' || busy}
+        title={block ?? (button.reason || undefined)}
         onClick={click}
         className="delivery-approve"
       >
         Approve release
       </button>
+      {block !== null && <span data-release-approve-blocked className="min-w-0 break-words text-xs text-slate-400">{block}</span>}
       {caption !== null && <span data-release-caption className="delivery-text-muted min-w-0 break-words text-xs">{caption}</span>}
       {message && <span className="min-w-0 break-words text-xs" data-testid="release-approve-message">{message}</span>}
     </span>

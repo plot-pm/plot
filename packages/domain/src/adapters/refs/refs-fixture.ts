@@ -77,6 +77,10 @@ export interface RefsFixture {
   pickedHead?: string | null;
   /** The tree the index holds — for {@link Refs.indexTree}; absent means the read fails. */
   indexTree?: string;
+  /** Directory to the commit its `HEAD` names — for {@link Refs.headOf}; a directory absent here is in no repository. */
+  heads?: Readonly<Record<string, string>>;
+  /** Configuration key to its value — for {@link Refs.configValue}; a key absent here is unset. */
+  config?: Readonly<Record<string, string>>;
   /**
    * The space-joined revisions to their merge-base sha, for {@link Refs.mergeBase}.
    *
@@ -381,6 +385,13 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
 
     indexTree: async () =>
       fixture.indexTree === undefined ? failed<string>() : answered(fixture.indexTree),
+
+    headOf: async (dir) => {
+      const sha = fixture.heads?.[dir];
+      return sha === undefined ? unaskable<string>(`${dir} is not in a repository`) : answered(sha);
+    },
+
+    configValue: async (key) => answered(fixture.config?.[key] ?? null),
 
     filesNaming: async (term, globs) => {
       const patterns = globs.map(globToRegExp);

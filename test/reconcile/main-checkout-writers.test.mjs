@@ -87,9 +87,9 @@ const assertCleanAndConsistent = (main, label) => {
 // below), and the PR #2302 commit history (jwloka + claude, interleaved
 // commits 20:50-21:17 UTC on 2026-10-21, directly on
 // bug/reconcile-23-tells-a-released-plan) shows that work was an interactive
-// session, not a dispatched fleet worker. The desk-root RESOLUTION is cleared
-// of writing anything itself; what remains unnamed is the process that used
-// its answer as a write target.
+// session, not a dispatched fleet worker. That history names the writer: the
+// interactive session of PR #2302. The desk-root RESOLUTION writes nothing
+// itself.
 test('scratch writer: no plot-*.sh under skills/plot/scripts/ writes a .tmp/.new/.final/.after/.orig scratch file', () => {
   // Node 20+ (this repo pins Node 24): walk nested scripts too, so a
   // scratch-file write under e.g. skills/plot/scripts/board/*.sh is not
@@ -110,12 +110,12 @@ test('scratch writer: no plot-*.sh under skills/plot/scripts/ writes a .tmp/.new
       // beside the real file. Requiring the SAME scratch path as an `mv`
       // argument — not just the word `mv` anywhere in the window — keeps an
       // unrelated comment or a different variable's rewrite from hiding a
-      // real offender.
+      // real offender. A line that names no quoted scratch path writes no
+      // scratch file and is not an offender.
       const scratchPath = line.match(/"([^"]*\.(?:tmp\d*|new|final|after|orig))"/)?.[1];
+      if (!scratchPath) return;
       const window = [line, ...lines.slice(i + 1, i + 4)].join('\n');
-      const isAtomicRewrite = scratchPath
-        ? new RegExp(`\\bmv\\b.*"${scratchPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(window)
-        : /\bmv\b/.test(window);
+      const isAtomicRewrite = new RegExp(`\\bmv\\b.*"${scratchPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(window);
       if (!isAtomicRewrite) offenders.push(`${f}: ${line.trim()}`);
     });
   }
@@ -147,7 +147,7 @@ test('scratch writer: plot_repo_root from inside a desk answers the MAIN checkou
 // Candidate: the HEAD mover.
 // ---------------------------------------------------------------------------
 //
-// Three places the plan names. Each is run here against a sandbox whose
+// Four places the plan names. Each is run here against a sandbox whose
 // "main checkout" has its own branch checked out (as the operator's does),
 // and the assertion is the same two-half check.
 

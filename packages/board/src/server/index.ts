@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,8 @@ import { handleClaim } from './claim.ts';
 import { handleFleetSettings } from './fleet-settings.ts';
 import { handleTransition } from './transition.ts';
 import { refuseIfGated } from './write-gate.ts';
+import { appAssetAt } from './app-manifest.ts';
+import { serviceWorkerAt, serviceWorkerSource } from './service-worker.ts';
 import { agentPanel } from './agent-panel.ts';
 import { workerLog } from './worker-log.ts';
 import { exitWhenIdle, exitWithParent } from './lifetime.ts';
@@ -59,6 +62,16 @@ import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/pro
 // self-contained file, served from memory (no filesystem static serving, so no
 // path-traversal surface).
 import clientHtml from '../../dist/client/index.html';
+
+/**
+ * The board's version as its service worker names it in its cache: a hash of
+ * the page and the worker code, so a rebuild of either is a new version.
+ */
+const BOARD_VERSION = createHash('sha256')
+  .update(clientHtml)
+  .update(serviceWorkerSource({ version: '', repo: '' }))
+  .digest('hex')
+  .slice(0, 12);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1012,6 +1025,23 @@ async function handleRequest(
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(clientHtml);
+    return;
+  }
+
+  // The web app manifest and its icons, served from memory beside the page.
+  const appAsset = appAssetAt(url.pathname, opts.repoRoot);
+  if (appAsset) {
+    res.writeHead(200, { 'Content-Type': appAsset.type });
+    res.end(appAsset.body);
+    return;
+  }
+
+  // The service worker, served from memory like the icons. `no-cache` makes
+  // the browser ask the server on every update check.
+  const worker = serviceWorkerAt(url.pathname, { version: BOARD_VERSION, repo: opts.repoRoot });
+  if (worker) {
+    res.writeHead(200, { 'Content-Type': worker.type, 'Cache-Control': worker.cacheControl });
+    res.end(worker.body);
     return;
   }
 

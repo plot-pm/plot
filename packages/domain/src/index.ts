@@ -678,6 +678,7 @@ export type * from './ports/clock.ts';
 export type * from './ports/watch.ts';
 export type * from './ports/scripts.ts';
 export type * from './ports/bounded-run.ts';
+export type * from './ports/verify-run.ts';
 export type * from './ports/desk.ts';
 export type * from './ports/desk-monitors.ts';
 export type * from './ports/claim-release.ts';

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { LastFinish } from '@plot-pm/domain/entities/release-finish-record';
 import { unbookedReleaseRow } from '@plot-pm/domain/rules/delivery-row-form';
 import { finishReleaseVersion } from '../lib/release-finish.ts';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
 import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.tsx';
 
 /**
@@ -25,7 +26,9 @@ export const UnbookedRelease = ({
 }) => {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const row = unbookedReleaseRow(unbooked, busy, lastFinish);
+  const block = useContext(WriteBlock);
+  const verdict = unbookedReleaseRow(unbooked, busy, lastFinish);
+  const row = { ...verdict, action: blockedControl(verdict.action, block) };
 
   const click = async () => {
     if (!row.action.enabled) return;

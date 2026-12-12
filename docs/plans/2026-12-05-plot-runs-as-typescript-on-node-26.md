@@ -231,7 +231,7 @@ Lands on `main` as its own pull request.
 
 Lands on `main` as its own pull request (answered; `[question-specifiers-pr]`).
 
-- `infra/ts-specifiers-direct` — the 6,459 relative `.js` specifiers in 2,103 TypeScript files name the `.ts`/`.tsx` file they resolve to, `allowImportingTsExtensions` is on in the three package `tsconfig`s, `ts-strip-loader.mjs` and the reliance of its four users and the stand-in on it are gone, a gate refuses a new relative `.js` specifier in a `.ts` file, and the rewrite commit is listed in `.git-blame-ignore-revs`; **its check is the one re-measured above: `tsc` clean in all three packages, and the 92 files of `skills/plot/scripts/board/` byte-identical when built with `minify: false` before and after on the same base commit** (the suites run in CI) <!-- builds: scripts/check-ts-specifiers.sh, a gate refusing a relative .js specifier in a TypeScript file -->
+- `infra/ts-specifiers-direct` — the 6,459 relative `.js` specifiers in 2,103 TypeScript files name the `.ts`/`.tsx` file they resolve to, `allowImportingTsExtensions` is on in the three package `tsconfig`s, `ts-strip-loader.mjs` and the reliance of its four users and the stand-in on it are gone, a gate refuses a new relative `.js` specifier in a `.ts` file, and the rewrite commit is listed in `.git-blame-ignore-revs`; **its check is the one re-measured above: `tsc` clean in all three packages, and the 92 files of `skills/plot/scripts/board/` byte-identical when built with `minify: false` before and after on the same base commit** (the suites run in CI) <!-- builds: scripts/check-ts-specifiers.sh, a gate refusing a relative .js specifier in a TypeScript file --> → #4207
 
 ### Convert
 

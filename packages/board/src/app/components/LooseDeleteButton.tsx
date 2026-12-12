@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
 import { boardUrl } from '../lib/board-path.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
 
 /**
  * *Delete branch* — deletes the remote ref of a loose branch.
@@ -33,6 +35,9 @@ type State =
 
 export const LooseDeleteButton = ({ branch, fetcher = fetch, label: idle = 'Delete branch', confirmText }: LooseDeleteButtonProps) => {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
+  const tip = useReasonTooltip(block);
 
   const remove = async () => {
     setState({ kind: 'running' });
@@ -52,6 +57,10 @@ export const LooseDeleteButton = ({ branch, fetcher = fetch, label: idle = 'Dele
   };
 
   const onClick = () => {
+    if (block !== null) {
+      tip.show();
+      return;
+    }
     if (state.kind === 'running' || state.kind === 'deleted') return;
     if (state.kind === 'armed') void remove();
     else setState({ kind: 'armed' });
@@ -68,16 +77,21 @@ export const LooseDeleteButton = ({ branch, fetcher = fetch, label: idle = 'Dele
       {state.kind === 'armed' && confirmText !== undefined && (
         <span data-loose-delete-confirm className="mr-2 block text-xs">{confirmText}</span>
       )}
-      <button
-        type="button"
-        data-loose-delete
-        onClick={onClick}
-        disabled={state.kind === 'running' || state.kind === 'deleted'}
-        aria-label={`Delete the branch ${branch}`}
-        className="text-xs font-medium text-rose-600 hover:underline disabled:opacity-40 dark:text-rose-400"
-      >
-        {label}
-      </button>
+      <span {...tip.wrapperProps}>
+        <button
+          {...tip.triggerProps}
+          aria-disabled={block !== null || undefined}
+          type="button"
+          data-loose-delete
+          onClick={onClick}
+          disabled={state.kind === 'running' || state.kind === 'deleted'}
+          aria-label={`Delete the branch ${branch}`}
+          className={`text-xs font-medium text-rose-600 hover:underline disabled:opacity-40 dark:text-rose-400${block !== null ? ' cursor-not-allowed opacity-40' : ''}`}
+        >
+          {label}
+        </button>
+        {tip.tooltip}
+      </span>
       {state.kind === 'deleted' && (
         <span data-loose-delete-done className="ml-2 font-mono text-xs text-emerald-700 dark:text-emerald-400">
           {state.restore}

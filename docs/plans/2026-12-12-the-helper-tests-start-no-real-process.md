@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:** #1853
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-12, jwloka, plan-PR #4197 merged
 - **Started:** 2026-12-12, Jan Wloka, `bug/the-helper-tests-start-no-real-process`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
