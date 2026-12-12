@@ -474,7 +474,10 @@ export function issueNote(fleet: Pick<Fleet, 'issueError' | 'prNextInSeconds'> &
 /**
  * THE SCAN'S OWN HOST VERDICT — a different fact from `prError`, one level up.
  *
- * `prError` is the BOARD's host call failing (`refreshPrs` in `fleet.ts`).
+ * `prError` is the BOARD's PR read failing: its own host call (`refreshPrs` in
+ * `fleet.ts`), the error the PR reader published, or a missing or unreadable
+ * PR index store (`readPrsFromStore`, which keeps the last maps and names the
+ * failure through `prIndexFailure`).
  * This is the SCAN's: `plot-fleet-scan.sh` shells out to `plot-host.sh
  * pr-list`, and when that call is refused the scan reports `host=throttled` on
  * its summary rather than swallowing the failure. The two fail separately and
