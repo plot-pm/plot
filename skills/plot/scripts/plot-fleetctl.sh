@@ -428,26 +428,7 @@ plot_processes_block() { # $1=pid to skip, $2=comparison root for --stop's comma
     return 0
   fi
   [ "$noisy" = 1 ] || return 0
-  echo ""
-  echo "plot processes on this machine:"
-  printf '%s' "$rows" | awk -F'\t' '
-    function where(r) { return "    serves:     " S[r] "\n    installed:  " I[r] }
-    { n++; K[n] = $1; P[n] = $2; O[n] = $3; S[n] = $4; I[n] = $5; L[n] = $6 }
-    END {
-      for (i = 1; i <= n; i++) if (K[i] == "supervisor")
-        print "  supervisor  pid " P[i] (L[i] != "" ? "  " L[i] : "") "\n" where(i)
-      for (i = 1; i <= n; i++) if (K[i] == "board")
-        print "  board       pid " P[i] "\n" where(i)
-      for (i = 1; i <= n; i++) if (K[i] == "scan") {
-        g = S[i] "\t" I[i]
-        if (!(g in first)) { first[g] = i; order[++m] = g }
-        if (O[i]) orphaned[g]++; else live[g]++
-      }
-      for (j = 1; j <= m; j++) {
-        g = order[j]
-        print "  scans       " (live[g] + 0) " in flight, " (orphaned[g] + 0) " orphaned\n" where(first[g])
-      }
-    }'
+  printf '%s' "$rows" | node "$script_dir/board/plot-fleetctl-start.mjs" processes
 }
 
 # Seconds since the supervisor last wrote its log, or empty when there is no
