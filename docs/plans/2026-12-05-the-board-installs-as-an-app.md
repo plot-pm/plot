@@ -80,7 +80,7 @@ Out of scope, each a plan of its own if it is wanted: a login on write routes of
 
 ### Docs
 
-- `docs/the-board-skill-names-the-install` — install steps per platform, the passkey per board and device, and the two limits (links open the browser, no writes offline) in `skills/plot-board`
+- `docs/the-board-skill-names-the-install` — install steps per platform, the passkey per board and device, and the two limits (links open the browser, no writes offline) in `skills/plot-board` → #4214
 
 ## Notes
 
