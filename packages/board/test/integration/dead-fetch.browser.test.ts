@@ -51,7 +51,9 @@ describe('a dead fetch is not a slow one', () => {
   });
 
   async function openBoard(): Promise<Page> {
-    const page = await browser.newPage({ viewport: VIEWPORT });
+    // `page.route` sees no request the board's service worker answers, and the
+    // worker answers the plan read these tests intercept.
+    const page = await browser.newPage({ viewport: VIEWPORT, serviceWorkers: 'block' });
     await page.goto(baseURL);
     await page.getByText('Deal with the zucchini glut').waitFor({ timeout: 10_000 });
     return page;
