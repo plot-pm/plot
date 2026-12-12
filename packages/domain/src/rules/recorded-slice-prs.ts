@@ -1,5 +1,5 @@
 import type { PlanRecord } from '../ports/plan-store.js';
-import { REFERENCE } from './cross-repo-reference.js';
+import { REFERENCE, unquoted } from './cross-repo-reference.js';
 import { planIsFinished } from './plan-names-branch.js';
 import type { SliceRecordReading } from './unrecorded-slice-prs.js';
 
@@ -7,7 +7,7 @@ const same = (a: string, b: string | null): boolean => b !== null && a.toLowerCa
 
 /** The PR numbers of this repository that one slice line records, in line order. */
 const ownLineNumbers = (line: string, thisRepo: string | null, shortIsOwn: boolean): number[] =>
-  [...line.matchAll(REFERENCE)]
+  [...unquoted(line).matchAll(REFERENCE)]
     .filter((match) => (match[1] === undefined ? shortIsOwn : same(match[1], thisRepo)))
     .map((match) => Number(match[2]));
 
@@ -16,7 +16,7 @@ const ownLineNumbers = (line: string, thisRepo: string | null, shortIsOwn: boole
  *
  * Reads every `→ #N`, `→ owner/repo#N`, `PR: #N` and `PR: owner/repo#N` on each
  * branch line of a plan that is not finished (Draft, Design, Approved,
- * Delivered). A reference counts where it names this repository: a short `#N`
+ * Delivered), outside the line's HTML comments and code spans. A reference counts where it names this repository: a short `#N`
  * in a plan read from this repository, or `owner/repo#N` where `owner/repo` is
  * `thisRepo` without case. A short `#N` in a plan read from `homeRepo` counts
  * only where `homeRepo` is `thisRepo`. A reference to any other repository

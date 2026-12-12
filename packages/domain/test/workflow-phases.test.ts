@@ -8,6 +8,7 @@ import {
   phaseColumns,
   planningColumns,
   phaseOfPlan,
+  TRACER_DESIGN_STATES,
   revealsReleased,
   phaseOfStory,
   phaseWorkflows,
@@ -61,6 +62,8 @@ describe('parsePhaseMap', () => {
     ['an empty member list', 'Design = ', 'no member'],
     ['an empty member', 'Design = plan:draft,, plan:design', 'member is empty'],
     ['a member without a prefix', 'Design = draft', 'lacks a "plan:" or "story:" prefix'],
+    ['a wrong-case prefix', 'Design = Plan:draft', 'member "Plan:draft" has the prefix "Plan", which is case-sensitive; use "plan:" or "story:"'],
+    ['a wrong-case story prefix', 'Design = STORY:done', 'has the prefix "STORY", which is case-sensitive'],
     ['a prefix naming nothing', 'Design = plan:', 'names nothing'],
     ['an unknown plan state', 'Design = plan:bogus', 'not a plan state'],
     ['an unknown story status', 'Design = story:bogus', 'not a story status'],
@@ -92,12 +95,12 @@ describe('parsePhaseMap', () => {
   it('refuses a plan state declared in two phases', () => {
     const found = refusal('A = plan:draft; B = plan:draft');
     expect(found.entry).toBe('B = plan:draft');
-    expect(found.reason).toContain('already held by "A"');
+    expect(found.reason).toContain('held by both "A" and "B"');
   });
 
   it('refuses a story status declared in two phases, including through story:*', () => {
-    expect(refusal('A = story:draft; B = story:draft').reason).toContain('already held by "A"');
-    expect(refusal('A = story:*; B = story:done').reason).toContain('already held by "A"');
+    expect(refusal('A = story:draft; B = story:draft').reason).toBe('story:draft is held by both "A" and "B"');
+    expect(refusal('A = story:*; B = story:done').reason).toBe('story:done is held by both "A" and "B"');
   });
 });
 
@@ -108,6 +111,15 @@ describe('phaseOfPlan — a tracer plan', () => {
 
   it('keeps a deliverable tracer plan in Design', () => {
     expect(phaseOfPlan(DEFAULT_PHASE_MAP, { state: 'approved', deliverable: true, tracer: true })).toBe('Design');
+  });
+
+  it.each(['rejected', 'superseded', 'unknown'])('reads a %s tracer plan in no phase, as a plain plan reads', (state) => {
+    expect(phaseOfPlan(DEFAULT_PHASE_MAP, { state, tracer: true })).toBeNull();
+    expect(phaseOfPlan(DEFAULT_PHASE_MAP, { state, tracer: true })).toBe(phaseOfPlan(DEFAULT_PHASE_MAP, { state }));
+  });
+
+  it('lists the four states a tracer plan reads in Design', () => {
+    expect(TRACER_DESIGN_STATES).toEqual(['draft', 'design', 'approved', 'delivered']);
   });
 
   it('leaves a released tracer plan in Released', () => {

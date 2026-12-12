@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { branchClaims, crossRepoReferences, parseBranchPrefixes, withClaimLines } from '../src/rules/cross-repo-reference.js';
+import { branchClaims, crossRepoReferences, parseBranchPrefixes, unquoted, withClaimLines } from '../src/rules/cross-repo-reference.js';
 
 const plan = (...body: string[]): string =>
   ['# A plan', '', '## Status', '', '- **State:** Approved', '', ...body].join('\n');
@@ -161,5 +161,43 @@ describe('withClaimLines', () => {
       { branch: 'feature/y', line: '### One (Branch: feature/y) → acme/widget#7' },
       { branch: 'feature/z' },
     ]);
+  });
+});
+
+describe('a quoted PR arrow', () => {
+  const quoting = '- `bug/x` — fix the reader <!-- tests: a line that quotes → owner/other#1 --> → #4145';
+
+  it('reads the real short PR of a line whose tests comment quotes a cross-repo arrow, and no foreign one', () => {
+    const content = plan('## Slices', '', quoting);
+    expect(branchClaims(content)).toEqual([{ branch: 'bug/x', reference: { repo: '', number: 4145 } }]);
+    expect(crossRepoReferences(content).size).toBe(0);
+  });
+
+  it('reads no PR from a backticked arrow', () => {
+    expect(branchClaims(plan('## Slices', '', '- `bug/x` — documents `→ owner/other#1` and `→ #2`'))).toEqual([
+      { branch: 'bug/x', reference: null },
+    ]);
+  });
+
+  it('does not make a list item with an undeclared prefix a claim', () => {
+    const rows = branchClaims(
+      plan('## Slices', '', '- `other/x` — work <!-- tests: → owner/repo#7 -->', '- `other/y` — work `→ owner/repo#8`'),
+      ['bug'],
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('unquoted', () => {
+  it('removes comments first, so a backtick inside a comment opens no span', () => {
+    expect(unquoted('a <!-- x ` y --> b ` c')).toBe('a   b ` c');
+  });
+
+  it('opens no span at an unterminated backtick, and keeps the text after it', () => {
+    expect(unquoted('a ` b → #1')).toBe('a ` b → #1');
+  });
+
+  it('keeps an unterminated comment opener', () => {
+    expect(unquoted('a <!-- b → #1')).toBe('a <!-- b → #1');
   });
 });

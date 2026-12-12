@@ -259,7 +259,7 @@ const boundBranchHoldsWork = (readings: EndingActionReadings): boolean =>
  * {@link EndingActionReadings.priorFreshSessions} — a broken invocation
  * (`unstarted`), a budget already spent (`spend-limit`, `run-limit`), an
  * unanswered build (`checks-unanswered`), an agent that already said it
- * could not proceed (`blocked`), or a worker refused every write it tried
+ * could not proceed (`blocked`), or a worker refused tool calls it tried
  * (`permission-denied`) is not made right by starting the slice over, so the
  * first tick that sees one of these asks a person rather than spending a
  * fresh session on it. `permission-denied` joins this set rather than
@@ -618,7 +618,7 @@ export const needsPersonMarker = (ending: EndingReason, branch: string, detail: 
       );
     case 'permission-denied':
       return (
-        `The worker on \`${branch}\` was refused every write it tried (${detail || 'no detail was recorded'}). ` +
+        `The worker on \`${branch}\` was refused tool calls it tried (${detail || 'no detail was recorded'}). ` +
         `A fresh session would meet the same refusals. Decide: fix the worker command's permissions, then restart it.`
       );
     case 'spend-limit':

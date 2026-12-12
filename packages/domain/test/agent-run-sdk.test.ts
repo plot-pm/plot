@@ -412,6 +412,46 @@ describe('agentRunSdk: how a run ends', () => {
     expect((await ended()).permissionDenials).toBe('unanswerable');
   });
 
+  it('reads no when the result lists only a call the poll hook denied', async () => {
+    const poll = { tool_name: 'Bash', tool_use_id: 'poll-1', tool_input: { command: 'sleep 60' } };
+    captured.stream = (options) =>
+      (async function* () {
+        const hooks = (options as { hooks: { PreToolUse: Array<{ hooks: Array<(i: unknown) => Promise<unknown>> }> } }).hooks;
+        await hooks.PreToolUse[0]!.hooks[0]!({ ...toolCall('Bash', poll.tool_input), tool_use_id: poll.tool_use_id });
+        yield resultMessage({ permission_denials: [poll] });
+      })();
+    expect((await ended()).permissionDenials).toBe('no');
+  });
+
+  it('reads yes for a Bash denial the poll hook did not make', async () => {
+    captured.messages = [
+      resultMessage({ permission_denials: [{ tool_name: 'Bash', tool_use_id: 'rule-1', tool_input: { command: 'sleep 60' } }] }),
+    ];
+    expect((await ended()).permissionDenials).toBe('yes');
+  });
+
+  it('reads yes for one hook denial beside one settings denial', async () => {
+    const poll = { tool_name: 'Bash', tool_use_id: 'poll-1', tool_input: { command: 'sleep 60' } };
+    const rule = { tool_name: 'Edit', tool_use_id: 'rule-1', tool_input: { file_path: '/estate/x/a.ts' } };
+    captured.stream = (options) =>
+      (async function* () {
+        const hooks = (options as { hooks: { PreToolUse: Array<{ hooks: Array<(i: unknown) => Promise<unknown>> }> } }).hooks;
+        await hooks.PreToolUse[0]!.hooks[0]!({ ...toolCall('Bash', poll.tool_input), tool_use_id: poll.tool_use_id });
+        yield resultMessage({ permission_denials: [poll, rule] });
+      })();
+    expect((await ended()).permissionDenials).toBe('yes');
+  });
+
+  it('reads unanswerable for an undefined list even after the hook denied a call', async () => {
+    captured.stream = (options) =>
+      (async function* () {
+        const hooks = (options as { hooks: { PreToolUse: Array<{ hooks: Array<(i: unknown) => Promise<unknown>> }> } }).hooks;
+        await hooks.PreToolUse[0]!.hooks[0]!({ ...toolCall('Bash', { command: 'sleep 60' }), tool_use_id: 'poll-1' });
+        yield resultMessage();
+      })();
+    expect((await ended()).permissionDenials).toBe('unanswerable');
+  });
+
   it('carries a result with no structured output as ran with no hand-back', async () => {
     captured.messages = [resultMessage({ structured_output: undefined })];
     expect((await ended()).end).toEqual({ answer: 'ran', handBack: null });

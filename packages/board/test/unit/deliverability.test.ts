@@ -487,6 +487,29 @@ describe('deliverabilityOf reads a cross-repo reference from the plan text', () 
   });
 });
 
+describe('deliverabilityOf reads no PR from an arrow its tests comment quotes', () => {
+  const branch = 'bug/quotes-an-arrow';
+  const text = [
+    '# X', '', '## Slices', '',
+    `- \`${branch}\` — fix the reader <!-- tests: a line that quotes → owner/other#1 --> → #4145`,
+    '',
+  ].join('\n');
+
+  it('delivers on its own merged branch and asks no host about owner/other', async () => {
+    const p: DeliverabilityPorts = {
+      planStore: planStoreFixture({ plans: [plan([branch])], files: { [FILE]: text } }),
+      host: throwingHostExceptMergeCommit(),
+      refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
+      prIndex: prIndexFixture(store([mergedRow(4145, branch)])),
+    };
+
+    const answer = await deliverabilityOf(p, SLUG, FILE);
+
+    expect(answer.deliverable).toBe(true);
+    expect(answer.merged).toBe(1);
+  });
+});
+
 describe('deliverabilityOf reads every cross-repo reference a branch names, not only the first', () => {
   // Models ewz-kus-portal plan 3853: one branch name claimed identically in six
   // repositories. Before this slice, `crossRepoReferences` kept only the first

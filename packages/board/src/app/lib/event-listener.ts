@@ -2,6 +2,7 @@ import {
   PAGE_REFETCH_WINDOW_MS,
   ruleEventWindow,
   ruleWelcome,
+  streamReopenDelay,
   type EventWindow,
   type WelcomeState,
 } from '@plot-pm/domain';
@@ -11,6 +12,11 @@ import { boardScoped, boardUrl } from './board-path.js';
 export interface EventSourceLike {
   onmessage: ((event: unknown) => void) | null;
   onerror: ((event: unknown) => void) | null;
+  /**
+   * `EventSource.readyState`: 0 `CONNECTING`, 1 `OPEN`, 2 `CLOSED`. The
+   * listener reads it on an error, and reopens only a source at `CLOSED`.
+   */
+  readonly readyState: number;
   close(): void;
 }
 
@@ -106,6 +112,10 @@ export const pollWhileShown = (page: PageLike | undefined, poll: () => void, ms:
  *
  * The lock and the channel are per origin, so under a path both carry the
  * page's base (`boardScoped`): two boards behind one origin each hold a stream.
+ *
+ * The shared source's `readyState` is the real stream's while this tab holds
+ * the lock, `CONNECTING` (0) while it waits for the lock, and `CLOSED` (2)
+ * once closed. Only the real stream reports an error.
  */
 export const openSharedEventSource = (): EventSourceLike => {
   const url = boardUrl('/api/events');
@@ -115,11 +125,18 @@ export const openSharedEventSource = (): EventSourceLike => {
     return new EventSource(url) as unknown as EventSourceLike;
   }
   const relay = new BroadcastChannel(shareName);
-  const shared: EventSourceLike = { onmessage: null, onerror: null, close: () => undefined };
   const waiting = new AbortController();
   let closed = false;
   let release: (() => void) | undefined;
   let real: EventSource | undefined;
+  const shared: EventSourceLike = {
+    onmessage: null,
+    onerror: null,
+    get readyState() {
+      return closed ? 2 : (real?.readyState ?? 0);
+    },
+    close: () => undefined,
+  };
   relay.onmessage = (event) => shared.onmessage?.(event);
   navigator.locks
     .request(shareName, { signal: waiting.signal }, () => {
@@ -165,13 +182,17 @@ const isWelcome = (event: unknown): boolean => {
  * refetches nothing, since the page loaded the board itself just before; every
  * later `welcome` refetches, including one relayed from the tab that holds the
  * shared stream and the first one of a stream this tab opens on taking it over.
- * A stream error is dropped on purpose — `EventSource` reconnects by itself and
- * the 30 s poll stays the authority, so an error neither shows nor stops anything.
+ * A stream error shows nothing. A source that reports the error at `CONNECTING`
+ * or `OPEN` reconnects by itself and is left alone; a source at `CLOSED` (a
+ * non-200 answer or a wrong content type) is closed and a new one opens after
+ * the delay `streamReopenDelay` gives: 2 s, doubling to 30 s, with no attempt
+ * limit. A message restarts the delays. The 30 s poll stays the authority.
  *
  * The stream is open only while the page is shown ({@link pageShown}). A page
  * that hides closes it, which for the shared stream releases the Web Lock or
  * aborts the waiting request and closes the relay. A page that shows again opens
- * a new stream and refetches once.
+ * a new stream and refetches once. Closing the stream also clears a pending
+ * reopen.
  *
  * @returns a function that closes the stream and stops watching the page
  */
@@ -198,15 +219,35 @@ export const listenForEvents = (options: EventListenerOptions): (() => void) => 
     }, Math.max(1, ruling.trailingAt - now()));
   };
   const start = (): (() => void) => {
-    const source = open();
-    source.onmessage = (event) => {
-      if (isWelcome(event) && !ruleWelcome(welcomeState, now(), windowMs)) return;
-      arrive();
+    let source: EventSourceLike;
+    let attempts = 0;
+    let reopen: ReturnType<typeof setTimeout> | undefined;
+    const connect = (): void => {
+      const opened = open();
+      source = opened;
+      opened.onmessage = (event) => {
+        attempts = 0;
+        if (isWelcome(event) && !ruleWelcome(welcomeState, now(), windowMs)) return;
+        arrive();
+      };
+      opened.onerror = () => {
+        if (opened !== source || reopen) return;
+        const delay = streamReopenDelay(opened.readyState, attempts);
+        if (delay === null) return;
+        attempts += 1;
+        opened.close();
+        reopen = setTimeout(() => {
+          reopen = undefined;
+          connect();
+        }, delay);
+      };
     };
-    source.onerror = () => undefined;
+    connect();
     return () => {
       if (trailing) clearTimeout(trailing);
       trailing = undefined;
+      if (reopen) clearTimeout(reopen);
+      reopen = undefined;
       source.close();
     };
   };

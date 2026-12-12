@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
@@ -271,28 +273,109 @@ describe('the three sprint-item readers agree about what an item is', () => {
     // `~~[slug]…` string; the TypeScript side consumes the reference, so its
     // own text no longer carries the marker.
     //
-    // Measured 2026-09-29: 5 lines, the same five the footnote names. The
-    // sixth is `pr-and-issue-reads-still-use` in `2026-W45-ship-2-32-0.md`,
-    // struck on 2026-11-09 by 82b8b73ec when github-reads-in-process
-    // superseded it. If the count moves the population changed, which is a
-    // finding and not a pass.
-    //
-    // Measured 2026-12-10: 15 lines. The nine new ones are the plans moved from
-    // `bitbucket-costs-what-it-reads` to `the-review-findings-close` when the
-    // sprint was split, each struck in the sprint it left.
-    //
-    // Measured 2026-12-11: 18 lines. The three new ones are the Musts of
-    // `bitbucket-costs-what-it-reads`, moved to `the-review-findings-close` so
-    // that one sprint is active for release 2.46.0, each struck in the sprint
-    // it left.
+    // A FLOOR AND A RESOLUTION, NEVER A COUNT. The live estate asserts at
+    // least one struck line and a real slug on each side of every one; the
+    // exact count lives on the fixture below. Each sprint scope change that
+    // strikes a line moves the live count with no code change, so a pin here
+    // fails on bookkeeping rather than on a reader. The floor still fails when
+    // the estate reads as zero strikes, which means both readers stopped
+    // seeing `~~`.
     const byKey = new Map(tsSide.map((it) => [`${it.sprint}#${it.ordinal}`, it]));
     const struck = shellSide.filter((it) => it.text.startsWith('~~'));
-    expect(struck).toHaveLength(18);
+    expect(struck.length).toBeGreaterThan(0);
     for (const it of struck) {
       const other = byKey.get(`${it.sprint}#${it.ordinal}`);
       expect(other, subjectOf(it)).toBeDefined();
       expect(it.slug, `${subjectOf(it)} :: shell`).not.toBe('');
       expect(other!.slug, `${subjectOf(it)} :: typescript`).not.toBe('');
+    }
+  });
+});
+
+/**
+ * The checked-in sprint files of the fixture estate.
+ *
+ * `fixtures/sprint-item-struck/docs/sprints/` holds two sprints: one with
+ * four struck lines across Must, Should and Could plus one under `### Deferred`,
+ * which no reader reports, and one with none.
+ */
+const FIXTURE_SPRINTS = join(ROOT, 'packages/domain/corpus/fixtures/sprint-item-struck/docs/sprints');
+
+/** The struck lines the fixture holds, in the order both readers report them. */
+const FIXTURE_STRUCK = [
+  'the-fixture-strikes-three-tiers#1 must fixture-must-struck',
+  'the-fixture-strikes-three-tiers#3 should fixture-should-struck-open',
+  'the-fixture-strikes-three-tiers#4 should fixture-should-struck-done',
+  'the-fixture-strikes-three-tiers#6 could fixture-could-struck',
+];
+
+/**
+ * Builds the fixture estate: a git repository of its own in a temp directory.
+ *
+ * `plot-sprint-release.sh` `cd`s to `git rev-parse --show-toplevel`, so a
+ * fixture directory inside this repository would read the live sprints. The
+ * scripts are reached through a symlink, because `readSprintRelease` runs them
+ * from `${estate.root}/skills/plot/scripts/`.
+ *
+ * @returns the estate's root, which the caller removes by this exact name.
+ */
+const buildFixtureEstate = (): string => {
+  const root = mkdtempSync(join(tmpdir(), 'plot-sprint-item-struck-'));
+  execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
+  mkdirSync(join(root, 'skills/plot'), { recursive: true });
+  symlinkSync(join(ROOT, 'skills/plot/scripts'), join(root, 'skills/plot/scripts'));
+  mkdirSync(join(root, 'docs'), { recursive: true });
+  cpSync(FIXTURE_SPRINTS, join(root, 'docs/sprints'), { recursive: true });
+  return root;
+};
+
+describe('the sprint-item readers on a fixture estate with a known strike count', () => {
+  let fixtureRoot = '';
+  const fixtureShell: ItemLine[] = [];
+  const fixtureTs: ItemLine[] = [];
+
+  beforeAll(() => {
+    fixtureRoot = buildFixtureEstate();
+    const fixture: Estate = { root: fixtureRoot };
+    for (const slug of listSprintSlugs(fixture)) {
+      const row = readSprintRelease(fixture, slug);
+      if (!row) continue;
+      fixtureShell.push(...shellItems(row));
+      fixtureTs.push(...tsItems(row.sprint, readFileSync(join(fixtureRoot, row.file), 'utf8')));
+    }
+  });
+
+  afterAll(() => {
+    if (fixtureRoot !== '') rmSync(fixtureRoot, { recursive: true, force: true });
+  });
+
+  it('reads both fixture sprints', () => {
+    // A GUARD: an estate that read as empty would pass the count below as zero.
+    expect(new Set(fixtureShell.map((it) => it.sprint))).toEqual(
+      new Set(['the-fixture-strikes-three-tiers', 'the-fixture-strikes-nothing']),
+    );
+    expect(fixtureShell).toHaveLength(9);
+    expect(fixtureTs).toHaveLength(9);
+  });
+
+  it('resolves exactly the struck lines the fixture holds, with their slugs, on BOTH sides', () => {
+    // THE EXACT COUNT LIVES HERE. A reader that stops matching `~~` loses the
+    // slug of every struck line; the live floor still passes while the other
+    // reader sees strikes, and this list does not.
+    const byKey = new Map(fixtureTs.map((it) => [`${it.sprint}#${it.ordinal}`, it]));
+    const struck = fixtureShell.filter((it) => it.text.startsWith('~~'));
+    const name = (it: ItemLine) => `${it.sprint}#${it.ordinal} ${it.tier} ${it.slug}`;
+    expect(struck.map(name)).toEqual(FIXTURE_STRUCK);
+    expect(
+      struck.map((it) => {
+        const other = byKey.get(`${it.sprint}#${it.ordinal}`);
+        return other === undefined ? `${it.sprint}#${it.ordinal} missing` : name(other);
+      }),
+    ).toEqual(FIXTURE_STRUCK);
+    for (const it of struck) {
+      const other = byKey.get(`${it.sprint}#${it.ordinal}`);
+      expect(it.slug, `${subjectOf(it)} :: shell`).not.toBe('');
+      expect(other?.slug, `${subjectOf(it)} :: typescript`).not.toBe('');
     }
   });
 });
@@ -327,6 +410,16 @@ describe('the three sprint-item readers agree about what an item is', () => {
  * commit — the pin caught a population change on the day it happened, which is
  * the finding it was written to produce. The count is updated deliberately,
  * with the new line named; neither reader was touched.
+ *
+ * The live count is history, not a pin. Measured 2026-09-29: 5 lines. The
+ * sixth, `pr-and-issue-reads-still-use` in `2026-W45-ship-2-32-0.md`, was
+ * struck on 2026-11-09 by 82b8b73ec. Measured 2026-12-10: 15 lines, nine of
+ * them the plans moved from `bitbucket-costs-what-it-reads` to
+ * `the-review-findings-close`. Measured 2026-12-11: 18 lines, the three new
+ * ones the Musts of `bitbucket-costs-what-it-reads` moved the same way. Each
+ * move failed every PR that selected the corpus tier with no code change, so
+ * the live test asserts a floor of one and the fixture estate holds the exact
+ * count.
  *
  * Whether the TypeScript readers should learn the strike-through is a follow-up
  * decision; it changes what a slug MEANS, not what an item is.

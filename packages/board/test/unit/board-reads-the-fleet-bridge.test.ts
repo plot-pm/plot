@@ -350,6 +350,50 @@ describe('the PR reader while a fleet runs', () => {
     await maybeRefreshPrs(opts, entry);
     expect(entry.prError).not.toBeNull();
   });
+
+  // Issue #1565: a failed read after a success left `prError` null while the
+  // board served the old maps.
+  for (const damage of ['corrupt', 'other-version'] as const) {
+    it(`names a ${damage} index after a served read and keeps the last maps`, async () => {
+      const { dir, opts } = await fixture(true);
+      await seedStore(dir);
+      await fleetStateIn(stateHomeAtSync(dir)).write(bridged(Date.now() - 2_000));
+      // A due schedule keeps the PR gate open for the second read.
+      const due = async () => {
+        const now = Date.now();
+        await opts.readerLock?.writeReaderState('github', {
+          v: READER_STATE_VERSION, prError: null, prNextAt: now - 1_000, prNextIsBackoff: false, prFullReadFailedAt: null, at: now,
+        });
+      };
+      await due();
+      const entry = freshCacheEntry();
+      await refresh(opts, entry);
+      await maybeRefreshPrs(opts, entry);
+      expect(entry.prError).toBeNull();
+      expect(entry.prsByNumber?.get(9)?.head).toBe('feature/held');
+      const file = await prIndexFile({ cwd: dir }).location('github');
+      const path_ = file.ok ? file.value : '';
+      if (damage === 'corrupt') fs.writeFileSync(path_, '{ not json');
+      else fs.writeFileSync(path_, JSON.stringify({ ...JSON.parse(fs.readFileSync(path_, 'utf8')), v: -1 }));
+      await due();
+      await maybeRefreshPrs(opts, entry);
+      expect(entry.prError).toBe('the PR index is missing or unreadable; showing the last read');
+      expect(entry.prsByNumber?.get(9)?.head).toBe('feature/held');
+    });
+  }
+
+  it('shows the reader\'s published error over the generic text on a cold board', async () => {
+    const { dir, opts } = await fixture(true);
+    await fleetStateIn(stateHomeAtSync(dir)).write(bridged(Date.now() - 2_000));
+    const now = Date.now();
+    await opts.readerLock?.writeReaderState('github', {
+      v: READER_STATE_VERSION, prError: 'gh: HTTP 502', prNextAt: now + 60_000, prNextIsBackoff: false, prFullReadFailedAt: now, at: now,
+    });
+    const entry = freshCacheEntry();
+    await refresh(opts, entry);
+    await maybeRefreshPrs(opts, entry);
+    expect(entry.prError).toBe('gh: HTTP 502');
+  });
 });
 
 describe('an owned refresh', () => {

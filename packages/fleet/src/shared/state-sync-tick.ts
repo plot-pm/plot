@@ -38,6 +38,12 @@ export const stateSyncStampOf = (
  * cause changes: the tick runs every 60 s and the same conflict would
  * otherwise repeat on every one.
  *
+ * The sync PR step warns one line on each pass that opened or refreshed the
+ * sync pull request, `plot-fleetd: state-sync pr opened <url>` or
+ * `plot-fleetd: state-sync pr refreshed #<n>`, with no dedupe: a refresh
+ * happens only where the count ahead changed. `unchanged` and every other
+ * report word warn nothing.
+ *
  * Where `stamp` is given, a pass runs only while `stateSyncDue` reads the
  * stamp as moved since the last pass that settled: an idle beat starts no
  * process, and a beat whose stamp is null (no key) starts none either. A
@@ -66,14 +72,23 @@ export const stateSyncTick = (
     warn(`plot-fleetd: state-sync ${step}: ${cause}\n`);
   };
   const lastLine = (text: string): string => text.trim().split('\n').filter((l) => l !== '').pop() ?? '';
-  const causeOf = (step: string, run: { stdout: string; stderr: string; code: number }): string | null => {
-    const line = lastLine(run.stdout);
-    let parsed: { done?: string; files?: string[]; reason?: string; why?: string } | null = null;
+  type Report = { done?: string; files?: string[]; reason?: string; why?: string; url?: string; pr?: number };
+  const reportOf = (stdout: string): Report | null => {
+    const line = lastLine(stdout);
     try {
-      parsed = line === '' ? null : JSON.parse(line);
+      return line === '' ? null : JSON.parse(line);
     } catch {
-      parsed = null;
+      return null;
     }
+  };
+  const handOff = (run: { stdout: string; code: number }): void => {
+    if (run.code !== 0) return;
+    const parsed = reportOf(run.stdout);
+    if (parsed?.done === 'opened' && typeof parsed.url === 'string') warn(`plot-fleetd: state-sync pr opened ${parsed.url}\n`);
+    if (parsed?.done === 'refreshed' && typeof parsed.pr === 'number') warn(`plot-fleetd: state-sync pr refreshed #${parsed.pr}\n`);
+  };
+  const causeOf = (step: string, run: { stdout: string; stderr: string; code: number }): string | null => {
+    const parsed = reportOf(run.stdout);
     if (run.code === 0 && parsed?.done === 'refused') return `conflict in ${(parsed.files ?? []).join(', ') || 'unnamed files'}`;
     if (run.code === 0) return null;
     const said = parsed?.why ?? parsed?.reason ?? lastLine(run.stderr);
@@ -86,6 +101,7 @@ export const stateSyncTick = (
     const pr = await scripts.awaited('board/plot-state-sync.mjs', ['--pr', '--caller', 'fleetd'], { timeoutMs: RUN_BOUND_MS });
     if (pr.code === NO_STATE_BRANCH) return true;
     report('pr', causeOf('pr', pr));
+    handOff(pr);
     return forward.code === 0 && pr.code === 0;
   };
   return async () => {

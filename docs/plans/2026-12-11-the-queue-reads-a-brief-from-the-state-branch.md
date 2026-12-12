@@ -4,14 +4,16 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #4143
 - **Assignee:** jwloka
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4157 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-queue-reads-a-brief-from-the-state-branch`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 
@@ -55,7 +57,7 @@ Verified on `origin/main` at `ca979a6b9` on 2026-12-11. The issue holds, and no 
 
 ### The queue reads the brief where the dispatcher reads it
 
-- `bug/the-queue-reads-a-brief-from-the-state-branch` — `briefPresent` in the queue world reads the brief at `readRefFor`'s ref, with the `State branch` value passed from the scan, and the `no-brief` hold names the ref <!-- builds: the briefPresent change in registryd-main.ts and the State branch value passed to it, a domain rule for the brief path and ref beside brief-path.ts if the hold line needs one, the hold line in the --once output, the corrected comment, and the audit of the other brief readers --> <!-- tests: tests that fail before the change. packages/fleet/test/unit/registryd-main.test.ts: with a state ref holding .plot/briefs/x.md and origin/main not holding it, briefPresent answers true (fails before: false); with the brief on origin/main only it answers true; with neither it answers false; with no State branch declared it reads origin/main as before; with a declared state ref absent from the clone it reads origin/main; with a non-empty slice base it reads the sprint ref. packages/fleet/test/unit/queue-reading.test.ts: a slice briefed on the state ref only is not held on no-brief and reaches the matcher (fails before: held no-brief). packages/domain/corpus: briefPresent and plot-dispatch.sh brief_present agree on the four placements above, and a disagreement names both answers and the subject. A --once test: the no-brief line names the ref read. --> → TBD
+- `bug/the-queue-reads-a-brief-from-the-state-branch` — `briefPresent` in the queue world reads the brief at `readRefFor`'s ref, with the `State branch` value passed from the scan, and the `no-brief` hold names the ref <!-- builds: the briefPresent change in registryd-main.ts and the State branch value passed to it, a domain rule for the brief path and ref beside brief-path.ts if the hold line needs one, the hold line in the --once output, the corrected comment, and the audit of the other brief readers --> <!-- tests: tests that fail before the change. packages/fleet/test/unit/registryd-main.test.ts: with a state ref holding .plot/briefs/x.md and origin/main not holding it, briefPresent answers true (fails before: false); with the brief on origin/main only it answers true; with neither it answers false; with no State branch declared it reads origin/main as before; with a declared state ref absent from the clone it reads origin/main; with a non-empty slice base it reads the sprint ref. packages/fleet/test/unit/queue-reading.test.ts: a slice briefed on the state ref only is not held on no-brief and reaches the matcher (fails before: held no-brief). packages/domain/corpus: briefPresent and plot-dispatch.sh brief_present agree on the four placements above, and a disagreement names both answers and the subject. A --once test: the no-brief line names the ref read. --> → TBD → #4175
 
 ## Notes
 

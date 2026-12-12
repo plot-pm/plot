@@ -44,7 +44,10 @@ export const StoryRecordSchema = z.object({
   author: z.string(),
   created: z.string(),
   updated: z.string(),
+  /** The `## Objective` section cut to about 200 characters at a word boundary, for the card. */
   objective: z.string(),
+  /** The whole `## Objective` section. */
+  objectiveText: z.string(),
   design: z.string(),
   /** The story file's path, relative to the repository root. */
   path: z.string(),

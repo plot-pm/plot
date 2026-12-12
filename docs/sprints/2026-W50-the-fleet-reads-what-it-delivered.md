@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Planning
+- **State:** Active
 - **Start:** 2026-12-11
 - **End:** 2026-12-18
 - **Owner:** jwloka
@@ -17,10 +17,25 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 ### Must Have
 - [ ] [verify-runs-the-installed-plot-in-an-adopting-repository] Verify runs the installed Plot in an adopting repository (#4147) <!-- pr: #4156, branch: bug/verify-runs-the-installed-plot-in-an-adopting-repository -->
 - [ ] [a-refless-slice-asks-its-named-pr] A refless slice asks its named PR (#4142) <!-- pr: #4160, branch: bug/a-refless-slice-asks-its-named-pr -->
+- [x] [a-changeset-floors-its-plot-level] A changeset floors its plot level (#4153) <!-- pr: #4155, branch: bug/a-changeset-floors-its-plot-level -->
+- [x] [the-queue-reads-a-brief-from-the-state-branch] The queue reads a brief from the state branch (#4143) <!-- pr: #4157, branch: bug/the-queue-reads-a-brief-from-the-state-branch -->
 
 ### Should Have
+- [x] [a-quoted-pr-arrow-names-no-pr] A quoted PR arrow names no PR (#4148) <!-- pr: #4158, branch: bug/a-quoted-pr-arrow-names-no-pr -->
+- [x] [the-struck-population-test-pins-no-live-count] The struck-population test pins no live count (#4152) <!-- pr: #4154, branch: bug/the-struck-population-test-pins-no-live-count -->
+- [x] [a-poll-hook-refusal-counts-as-no-denial] A poll-hook refusal counts as no denial (#2547) <!-- pr: #4165, branch: bug/a-poll-hook-refusal-counts-as-no-denial -->
+- [x] [the-board-says-when-its-index-or-stream-fails] The board says when its index or stream fails (#1832) <!-- pr: #4161, branch: bug/the-board-says-when-its-index-or-stream-fails -->
+- [x] [the-brief-indicator-ends-when-the-brief-lands] The brief indicator ends when the brief lands (#1832) <!-- pr: #4166, branch: bug/the-brief-indicator-ends-when-the-brief-lands -->
+- [x] [a-tracer-plans-phase-and-deliverable-live-in-the-domain] A tracer plan's phase and deliverable live in the domain (#1831) <!-- pr: #4164, branch: bug/a-tracer-plans-phase-and-deliverable-live-in-the-domain -->
+- [x] [discovery-ticket-lanes-agree-with-their-readings] Discovery ticket lanes agree with their readings (#1829) <!-- pr: #4162, branch: bug/discovery-ticket-lanes-agree-with-their-readings -->
+- [x] [the-tracker-read-cannot-lose-the-list] The tracker read cannot lose the list (#1829) <!-- pr: #4167, branch: bug/the-tracker-read-cannot-lose-the-list -->
+- [x] [the-topic-set-is-a-domain-rule] The topic set is a domain rule (#1829) <!-- pr: #4169, branch: feature/the-topic-set-is-a-domain-rule -->
+- [x] [story-text-reads-as-written] Story text reads as written (#1829) <!-- pr: #4168, branch: bug/story-text-reads-as-written -->
+- [x] [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] The phase parser and the double-claim sweep have corpus pairs (#1854) <!-- pr: #4163, branch: bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs -->
+- [ ] [the-sprint-member-gate-reads-plans-and-not-their-links] The sprint-member gate reads plans and not their links (#4187) <!-- pr: #4188, branch: bug/the-sprint-member-gate-reads-plans-and-not-their-links -->
 
 ### Could Have
+- [x] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
 
 ### Deferred
 
@@ -29,4 +44,15 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 ## Notes
 
 ### Scope Changes
+- 2026-12-11: Added [the-queue-reads-a-brief-from-the-state-branch] to Must — triaged 2026-12-11; approved by jwloka (plan PR #4157)
+- 2026-12-11: Added [a-poll-hook-refusal-counts-as-no-denial] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [the-board-says-when-its-index-or-stream-fails] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [the-brief-indicator-ends-when-the-brief-lands] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [a-tracer-plans-phase-and-deliverable-live-in-the-domain] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [discovery-ticket-lanes-agree-with-their-readings] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [the-tracker-read-cannot-lose-the-list] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [the-topic-set-is-a-domain-rule] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [story-text-reads-as-written] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
+- 2026-12-11: Added [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] to Should — older review findings, corrected after its review; approved by jwloka 2026-12-11
+- 2026-12-12: Added [the-sprint-member-gate-reads-plans-and-not-their-links] to Should — the gate refused every merge of new sprint plans (#4187); approved by jwloka 2026-12-12
 

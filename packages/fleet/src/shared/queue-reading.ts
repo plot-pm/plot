@@ -86,9 +86,16 @@ export interface QueueWorld {
    *
    * @param branch - the slice's branch.
    * @param base - the slice's base branch without `origin/`; `''` for the
-   *   default branch. The ref read is `sliceBaseRef(base, origin/<default>)`.
+   *   default branch. The ref read is `briefRefOf`'s: `origin/<base>` for a
+   *   sprint slice, else the state ref where it holds the brief, else
+   *   `origin/<default>`.
    */
   briefPresent(branch: string, base: string): Promise<boolean>;
+  /**
+   * The `<ref>:<path>` the last {@link briefPresent} call for this branch and
+   * base read; absent where the world does not name it.
+   */
+  briefAt?(branch: string, base: string): Promise<string>;
   /** Whether the branch this agent holds has landed. */
   sliceHasMerged(branch: string): Promise<boolean>;
   /**
@@ -466,6 +473,11 @@ export const readQueue = async (
       homeRepo,
     )) {
       const briefPresent = entry.claimable ? await world.briefPresent(entry.branch, entry.base) : false;
+      // THE HOLD NAMES WHERE IT LOOKED. Asked only of a claimable slice with no
+      // brief, the one case the `no-brief` hold prints.
+      const briefAt = entry.claimable && !briefPresent && world.briefAt !== undefined
+        ? await world.briefAt(entry.branch, entry.base)
+        : undefined;
       const landed: LandedAnswer =
         // A BRANCH THE NUMBER LOOKUP ALREADY ANSWERED IS NOT ASKED AGAIN. Every
         // other branch goes to the per-branch question, as it did before the
@@ -483,6 +495,7 @@ export const readQueue = async (
       ofPlan.push({
         ...queued,
         briefPresent,
+        ...(briefAt !== undefined ? { briefAt } : {}),
         landed,
         priorUnknown: false,
         refused,

@@ -1,0 +1,1 @@
+../2026-12-11-the-topic-set-is-a-domain-rule.md

@@ -16,17 +16,17 @@ afterAll(() => {
 const story = (title: string): string =>
   ['---', `title: ${title}`, 'status: done', '---', '', 'A story.', ''].join('\n');
 
-const refsWith = (blobs: Record<string, string>): Refs =>
-  ({
-    listBlobs: async () => ({
-      ok: true,
-      value: Object.keys(blobs).map((p, i) => ({ path: p, sha: `sha${i}`, mode: '100644' as const })),
-    }),
+const refsWith = (blobs: Record<string, string>): Refs => {
+  const listing = Object.keys(blobs).map((p, i) => ({ path: p, sha: `sha${i}`, mode: '100644' as const }));
+  const textBySha = new Map(listing.map((blob) => [blob.sha, blobs[blob.path]!]));
+  return {
+    listBlobs: async () => ({ ok: true, value: listing }),
     readBlobs: async (shas: readonly string[]) => ({
       ok: true,
-      value: new Map(shas.map((sha, i) => [sha, Object.values(blobs)[i] ?? ''])),
+      value: new Map(shas.flatMap((sha) => (textBySha.has(sha) ? [[sha, textBySha.get(sha)!] as const] : []))),
     }),
-  }) as unknown as Refs;
+  } as unknown as Refs;
+};
 
 const sandbox = (): string => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'archived-stories-'));
@@ -85,5 +85,20 @@ describe('archivedStories reads the archived location only', () => {
       ['local', 'Local only'],
       ['shared', 'Ref copy'],
     ]);
+  });
+
+  it('reads a ref file as archived or live only by its exact path shape', async () => {
+    const root = sandbox();
+    const refs = refsWith({
+      'docs/stories/x/archived/STORY-x.md': story('Nested archived'),
+      'docs/stories/archived/STORY-flat.md': story('Flat archived'),
+      'docs/stories/archived/old/STORY-old.md': story('Old'),
+      'docs/stories/live/STORY-live.md': story('Live'),
+    });
+
+    const archived = await collectArchivedStories(root, 'docs/stories', [], 'origin/main', refs);
+    const live = await collectStories(root, 'docs/stories', [], 'origin/main', refs);
+    expect(archived.map((s) => s.slug)).toEqual(['old']);
+    expect(live.map((s) => s.slug)).toEqual(['live']);
   });
 });

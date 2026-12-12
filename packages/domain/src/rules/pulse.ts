@@ -1,5 +1,6 @@
 import type { FleetReading } from '../entities/fleet.js';
 import { planIdOf } from '../entities/plan.js';
+import { TERMINAL_PHASES } from './branch-state.js';
 import { sliceMerge } from './deliverable.js';
 
 /**
@@ -89,25 +90,33 @@ export const sliceReadings = (reading: FleetReading): SliceReading[] => {
  * branch one plan defers and one plan holds live has no entry, a branch every
  * plan defers has no entry, and two or more live plans still collide.
  *
+ * A plan with no phase (`''`, or `NONE` as `plot-plan-meta.sh` spells it) is
+ * not a claimant. A group whose claimants all read a terminal phase
+ * ({@link TERMINAL_PHASES}) has no entry; a group with at least one other phase
+ * names every claimant, terminal ones included.
+ *
  * @param reading - the fleet's reading.
- * @returns branch to the live plans naming it, sorted, for branches more than one plan holds live.
+ * @returns branch to the plans naming it, sorted, for branches more than one plan holds live while one of them is not terminal.
  */
 export const doubleClaimedBranches = (reading: FleetReading): Map<string, string[]> => {
-  const byBranch = new Map<string, Set<string>>();
+  const byBranch = new Map<string, { plans: Set<string>; open: boolean }>();
   for (const plan of reading.plans) {
+    if (plan.phase === '' || plan.phase === 'NONE') continue;
     const slug = planSlugOf(plan.file);
+    const open = !TERMINAL_PHASES.has(plan.phase);
     for (const slice of plan.slices) {
       for (const branch of slice.branches) {
         if (branch.deferred) continue;
-        const seen = byBranch.get(branch.branch) ?? new Set<string>();
-        seen.add(slug);
+        const seen = byBranch.get(branch.branch) ?? { plans: new Set<string>(), open: false };
+        seen.plans.add(slug);
+        seen.open ||= open;
         byBranch.set(branch.branch, seen);
       }
     }
   }
   const collisions = new Map<string, string[]>();
-  for (const [branch, plans] of byBranch) {
-    if (plans.size > 1) collisions.set(branch, [...plans].sort());
+  for (const [branch, { plans, open }] of byBranch) {
+    if (plans.size > 1 && open) collisions.set(branch, [...plans].sort());
   }
   return collisions;
 };

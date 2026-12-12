@@ -19,12 +19,13 @@
  * A plan's `Started:` line also carries the branch in backticks, so the match
  * reads these two shapes only and never the first line that contains the name.
  * A slice that already carries a PR — in its heading, or on its bullet — is
- * refused rather than given a second one.
+ * refused rather than given a second one. An arrow inside an HTML comment or a
+ * code span on the bullet is quoted, not a PR, and does not refuse.
  *
  * @concept slice-pr-annotation
  */
 
-import { HEADING_CLAIM, sectionLines, type SectionLine } from './cross-repo-reference.js';
+import { HEADING_CLAIM, sectionLines, unquoted, type SectionLine } from './cross-repo-reference.js';
 
 /** Why {@link annotateSlicePr} could not record the PR number. */
 export type SlicePrAnnotationRefusal =
@@ -90,14 +91,14 @@ export const annotateSlicePr = (content: string, branch: string, pr: string, rep
     const close = groupClose(line);
     if (close === null) return { outcome: 'refused', reason: 'branch-unaddressed' };
     if (HEADING_PR.test(line)) return { outcome: 'refused', reason: 'already-annotated' };
-    if (underHeading && PR_ANNOTATION.test(lines[bullets[0]!.index])) return { outcome: 'refused', reason: 'already-annotated' };
+    if (underHeading && PR_ANNOTATION.test(unquoted(lines[bullets[0]!.index]))) return { outcome: 'refused', reason: 'already-annotated' };
     if (repo !== '') return { outcome: 'refused', reason: 'heading-takes-no-repo' };
     out[index] = `${line.slice(0, close).replace(/\s*$/, '')}, PR: #${pr}${line.slice(close)}`;
     return { outcome: 'annotated', content: out.join('\n') };
   }
 
   const hit = bullets[0]!.index;
-  if (PR_ANNOTATION.test(lines[hit])) return { outcome: 'refused', reason: 'already-annotated' };
+  if (PR_ANNOTATION.test(unquoted(lines[hit]))) return { outcome: 'refused', reason: 'already-annotated' };
   const heading = headingOf(hit);
   if (heading !== undefined && HEADING_PR.test(heading.line)) return { outcome: 'refused', reason: 'already-annotated' };
   out[hit] = out[hit].replace(/\s*$/, '') + ` → ${repo}#${pr}`;

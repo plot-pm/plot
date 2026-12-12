@@ -69,7 +69,7 @@ export interface WaitsReading {
 }
 
 /** The phases after which a plan starts no further slice. */
-const TERMINAL_PHASES: ReadonlySet<string> = new Set([
+export const TERMINAL_PHASES: ReadonlySet<string> = new Set([
   'delivered',
   'released',
   'rejected',

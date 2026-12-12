@@ -70,13 +70,17 @@ valid=$(
 
 [ -n "$valid" ] || { echo "check-changeset-packages: no workspace packages found" >&2; exit 2; }
 
+# The root package name on its own: `valid` is sorted and cannot tell it apart.
+# Its frontmatter level must hold the highest skill bump in each changeset.
+root_name=$(node -pe "require('./package.json').name")
+
 # The adapter: read each changeset, ask the rule, render its refusals. Exits 1
 # when the rule returned any, 0 when it returned none.
 # The JS is fed on STDIN from a QUOTED heredoc, not passed with `node -e`.
 # An apostrophe in the JS would close a single-quoted -e string, and this
 # script's messages contain them; `<<'EOF'` also stops the shell expanding
 # the `${...}` template literals before node ever sees them.
-VALID_PACKAGES="$valid" DOMAIN_ROOT="$domain_root" node --input-type=module - <<'NODE_EOF'
+VALID_PACKAGES="$valid" ROOT_PACKAGE="$root_name" DOMAIN_ROOT="$domain_root" node --input-type=module - <<'NODE_EOF'
 import { readFileSync, readdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -89,6 +93,7 @@ const { checkChangeset, parseChangeset } = await import(
 );
 
 const valid = process.env.VALID_PACKAGES.split("\n").filter(Boolean);
+const root = process.env.ROOT_PACKAGE;
 
 // A changeset directory that does not exist is not a failure: a branch may
 // legitimately carry none, and the separate "Check for changeset" CI step is
@@ -109,6 +114,8 @@ const explain = {
     d === ""
       ? "changeset has no description. Changesets publishes the first line after the frontmatter; there is none."
       : `changeset publishes "${d}" as its whole description. Put the prose FIRST and the bumps comment LAST — Changesets publishes the first line after the frontmatter.`,
+  "plot-level-below-bumps": (d) =>
+    `changeset bumps a skill above its '${root}' level (${d}). Raise the '${root}' level in the frontmatter to the skill's level.`,
 };
 
 let failed = 0;
@@ -124,7 +131,7 @@ for (const name of readdirSync(".changeset").filter((n) => !skip(n))) {
   const file = `.changeset/${name}`;
   const text = readFileSync(file, "utf8");
   total++;
-  for (const { refusal, detail } of checkChangeset(text, valid)) {
+  for (const { refusal, detail } of checkChangeset(text, valid, root)) {
     console.log(`::error file=${file}::${explain[refusal](detail)}`);
     failed++;
   }
@@ -146,7 +153,8 @@ if (failed > 0) {
   console.log("");
   console.log("A changeset naming an unknown package makes `changeset version` abort the");
   console.log("ENTIRE release, not just that file. A changeset whose first line opens a");
-  console.log("comment publishes that marker as the release note. Fix the files above.");
+  console.log("comment publishes that marker as the release note. A root level below a");
+  console.log("skill bump releases a plugin version lower than the skill. Fix the files above.");
   process.exit(1);
 }
 console.log("All changesets name workspace packages and say what changed.");

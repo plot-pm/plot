@@ -90,6 +90,8 @@ import type { Clock } from '@plot-pm/domain/ports/clock';
 import type { Watch } from '@plot-pm/domain/ports/watch';
 import { processAnswers } from '@plot-pm/domain/adapters/git-dirs/git-dirs';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
+import { readBrief } from '@plot-pm/domain/workflows/brief-ref';
+import { briefPath } from '@plot-pm/domain/rules/brief-path';
 import { startWatchSet, type RunningWatchSet } from '../../shared/watch-set.js';
 import { startSafetyNet } from '../../shared/safety-net.js';
 import { tickWake } from '../../shared/tick-wake.js';
@@ -143,7 +145,6 @@ import type { PlanRecord, PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { planningCloneGit, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import {
   chooseSprintPlans,
-  sliceBaseRef,
   sprintPlanReads,
   SPRINT_BRANCH_PREFIX,
   type BasedPlan,
@@ -1171,6 +1172,9 @@ export const refusedHoldWithRetry =
  * @param retryMarks - the retry marks {@link refusedHoldWithRetry} reads and
  *   writes; the file beside the refused-slice record when absent.
  * @param warn - where a retry's failed read or write is named; nowhere when absent.
+ * @param stateBranch - resolves `State branch`, `''` where absent; one
+ *   `readConfigAsync` call per tick when the caller passes a cached thunk, a
+ *   fresh read every call when absent.
  * @returns the world the queue is read through.
  */
 export const queueWorldForRepo = (
@@ -1187,6 +1191,7 @@ export const queueWorldForRepo = (
   storeMaxAgeMs: () => number = () => 0,
   retryMarks: RefusedRetryMarks = refusedRetriesFile({ cwd: repoRoot }),
   warn: (line: string) => void = () => {},
+  stateBranch: () => Promise<string> = () => readConfigAsync({ repoRoot, scriptsDir }, 'State branch', ''),
 ): QueueWorld => {
   const context = { repoRoot, scriptDir: scriptsDir };
   const refusedHold = refusedHoldWithRetry(refusedSlices, retryMarks, clock, warn);
@@ -1207,6 +1212,9 @@ export const queueWorldForRepo = (
     merges === undefined ? host.prMerged(branch) : merges.ask(branch);
   const processes = processesShell(context);
   const trees = treesGit(context);
+  // THE REF EACH BRIEF READ USED, so the `no-brief` hold names the ref the
+  // answer came from rather than one read again.
+  const briefReads = new Map<string, string>();
 
   return {
     plans: async () => {
@@ -1235,20 +1243,26 @@ export const queueWorldForRepo = (
       if (!answer.ok) return new Set(['*']);
       return new Set(answer.value.map((name) => name.replace(/^origin\//, '')));
     },
+    // THE REF `plot-dispatch.sh`'s `brief_present` READS, through `briefRefOf`:
+    // `origin/<base>` for a sprint slice (`plot-brief-book.mjs --branch` books
+    // it there), else the `State branch` ref where it holds the brief, else
+    // `origin/<default>`. This asks whether the blob
+    // exists, not whether it is non-empty; the shell's gate at the hand-over
+    // refuses a zero-byte brief.
     briefPresent: async (branch, sliceBase) => {
       const base = await refs.defaultBranch();
-      if (!base.ok) return false;
-      // THE SAME PATH AND THE SAME REF `plot-dispatch.sh`'s `brief_present`
-      // reads, because writer and reader must not disagree about where a brief
-      // lives. This is the weaker half of that check — it asks whether the blob
-      // exists, not whether it is non-empty — and the shell's gate at the
-      // hand-over is what refuses a zero-byte brief.
-      const suffix = branch.split('/').pop() ?? branch;
-      // A SPRINT SLICE'S BRIEF IS BOOKED ON ITS SPRINT BRANCH (`plot-brief-book.mjs
-      // --branch`), so the ref is the slice's base, `sliceBaseRef`.
-      const answer = refs.fileExistsSync(sliceBaseRef(sliceBase, `origin/${base.value}`), `.plot/briefs/${suffix}.md`);
-      return answer.ok && answer.value;
+      if (!base.ok) {
+        briefReads.delete(`${branch}\u0000${sliceBase}`);
+        return false;
+      }
+      const reading = await readBrief(refs, { stateBranch: await stateBranch(), defaultBranch: base.value }, branch, sliceBase);
+      briefReads.set(`${branch}\u0000${sliceBase}`, `${reading.ref}:${reading.path}`);
+      return reading.present;
     },
+    // A BRIEF THIS WORLD DID NOT READ, or read with no default branch, names
+    // no ref: the hold says the default branch went unread.
+    briefAt: async (branch, sliceBase) =>
+      briefReads.get(`${branch}\u0000${sliceBase}`) ?? `(default branch unread):${briefPath(branch)}`,
     mergedBranches: async () => {
       // ONE CALL, JOINED BY HEAD BRANCH. `prList` bundles what `prMerged`
       // answers per branch, and the queue needs the whole set rather than one
@@ -3546,6 +3560,13 @@ export const run = async (
       checksWaitMsOf(await readConfigAsync({ repoRoot, scriptsDir }, 'Checks wait', '3600')))();
     return checksWaitCache;
   };
+  // ONE `State branch` READ PER TICK, cleared beside `checksWaitCache`: the
+  // queue's brief reads ask it once per claimable slice.
+  let stateBranchCache: Promise<string> | null = null;
+  const stateBranchOnce = (): Promise<string> => {
+    stateBranchCache ??= readConfigAsync({ repoRoot, scriptsDir }, 'State branch', '');
+    return stateBranchCache;
+  };
   const probedHost = await (async (): Promise<string | null> => {
     const answer = await hostShell({ repoRoot, scriptDir: scriptsDir }).backend();
     if (answer.ok) return answer.value;
@@ -3611,7 +3632,7 @@ export const run = async (
   // Read at tick time: `prState` is declared below and the tick runs later.
   const queue = queueWorldForRepo(
     repoRoot, scriptsDir, tally, merges, undefined, undefined, checksWaitMs, hostReads.host, Date.now,
-    () => prState.prIntervalMs, undefined, warn,
+    () => prState.prIntervalMs, undefined, warn, stateBranchOnce,
   );
   // SHARES `tally` WITH `queue` ABOVE so a hand-over's fresh `queuedHasLanded`
   // call still counts toward the tick's host tally — but NOT `merges`: a
@@ -4240,6 +4261,7 @@ export const run = async (
     // on the NEXT tick rather than never. `tally.calls` is reset separately,
     // after the spend reading below — see the comment there.
     checksWaitCache = null;
+    stateBranchCache = null;
     try {
       // THE REGISTRY IS RE-READ HERE, at the top of every tick. That is the
       // whole of the daemon's state: there is nothing else to lose, so
@@ -4731,6 +4753,8 @@ export const reportTick = (
       // branch still holds on. THE `refused` HOLD PRINTS ITS REASON TOO, through
       // `refusalText` — who refused, why and when, where the record names them —
       // then `refusalReleaseHint`, which names the dispatch that ends the hold.
+      // THE `no-brief` HOLD NAMES THE `<ref>:<path>` IT READ, in the words
+      // `plot-dispatch.sh` prints: `no brief at <ref>:<path>`.
       for (const slice of named) {
         write(
           hold === 'waits'
@@ -4739,7 +4763,9 @@ export const reportTick = (
               ? `    ${slice.branch}: assigned to ${slice.assignedTo}\n`
               : hold === 'refused'
                 ? `    ${slice.branch}${refusalText(slice.refusal) || ' — refused'}; ${refusalReleaseHint(PLAN_SLUG_PLACEHOLDER, slice.branch)}\n`
-                : `    ${slice.branch}\n`,
+                : hold === 'no-brief' && slice.briefAt !== undefined
+                  ? `    ${slice.branch} — no brief at ${slice.briefAt}\n`
+                  : `    ${slice.branch}\n`,
         );
       }
       const rest = branches.length - named.length;

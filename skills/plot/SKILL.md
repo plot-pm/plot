@@ -323,6 +323,8 @@ A commit is 7 or more lowercase hex digits. Both slice dialects read the arrow f
 - **A commit in another repository cannot be read.** Plot has no host operation that answers reachability in a foreign repository, so a slice that names only `owner/repo@abc1234` stays open and `/plot-deliver` says why. Mark it `<!-- deferred: <reason> -->`, or name a commit of this repository.
 - **A PR slice is unchanged.** `→ #N` and `→ owner/repo#N` work as before, and one plan may mix both kinds.
 
+**An arrow inside an HTML comment or a code span is quoted, not written.** A slice line's `<!-- tests: … -->` comment that quotes `→ owner/repo#1`, or a backticked `` `→ #7` ``, names no PR and no commit, and it does not make a list item a claim. This also holds for a real arrow placed inside a comment: write `→ #N` outside every comment. `unquoted` (`rules/cross-repo-reference.ts`) holds the rule, and `plot-plan-meta.sh` applies the same mask.
+
 ## Slices in Another Repository
 
 A plan whose `Impl:` is `other repo` claims branches that live outside this one. The one written form is:

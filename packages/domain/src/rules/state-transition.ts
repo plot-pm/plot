@@ -8,26 +8,39 @@ export type LifecycleKind = 'plan' | 'sprint';
  *
  * Scoped to that section: plans quote a status block in prose to document the
  * format, and the first `State:` anywhere in the file is that illustration.
- * `Phase:` is read as well, the name the field had before 2026-09-07. A line
- * matches when it is a bullet or bare, optionally bold, and its key is
- * followed by `:` or `*`. The first match wins.
+ * Lines inside a ``` or ~~~ fence are skipped, headings included. `Phase:` is
+ * read as well, the name the field had before 2026-09-07. A line matches when
+ * it is a bullet or bare, optionally bold, and its key is followed by `:` or
+ * `*`. The first non-empty `State:` value wins over the first non-empty
+ * `Phase:` value, whatever their line order, as in `plot-plan-meta.sh`.
  *
  * @param text - the file's content.
  * @returns the value with surrounding whitespace removed; `''` when the
- *   section holds no such line.
+ *   section holds no such line with a value.
  */
 export const statusStateOf = (text: string): string => {
   let inStatus = false;
+  let inFence = false;
+  let state = '';
+  let phase = '';
   for (const line of text.split('\n')) {
+    if (/^[ \t]*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
     if (line.startsWith('## ')) {
       inStatus = line.startsWith('## Status');
       continue;
     }
-    if (inStatus && /^[ \t]*[-*]?[ \t]*\**(state|phase)[:*]/i.test(line)) {
-      return line.replace(/^[^:]*:\**[ \t]*/, '').replace(/[ \t]*$/, '');
-    }
+    if (!inStatus) continue;
+    const key = /^[ \t]*[-*]?[ \t]*\**(state|phase)[:*]/i.exec(line)?.[1]?.toLowerCase();
+    if (key === undefined) continue;
+    const value = line.replace(/^[^:]*:\**[ \t]*/, '').replace(/[ \t]*$/, '');
+    if (key === 'state' && state === '') state = value;
+    else if (key === 'phase' && phase === '') phase = value;
   }
-  return '';
+  return state !== '' ? state : phase;
 };
 
 /** The field name of the spike approval record, as the plan file spells it. */

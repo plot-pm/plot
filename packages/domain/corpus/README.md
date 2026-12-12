@@ -33,6 +33,10 @@ the six readings, including both window boundaries and the `''` activity word.
 `main-checkout.corpus.test.ts` is another — `mainCheckoutOf` against
 `plot-desk-root.sh`'s `plot_checkout_of_common` and `plot_repo_root`, over a
 normal checkout, a linked desk and a submodule built in a temp root.
+`brief-present.corpus.test.ts` is another — `readBrief`, the read fleetd's queue
+makes, against `plot-dispatch.sh`'s `brief_present`, with `State branch`
+declared, over a brief on the default branch only, the state ref only, both
+and neither.
 `pr-merged.corpus.test.ts` compares two LOOKUPS rather than a rule and its
 copy — `pr_merged` against the host adapter's `prMerged`, both reaching the one
 `rules/landed.ts` — so what it holds is how each side asks the host.

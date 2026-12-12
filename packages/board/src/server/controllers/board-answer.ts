@@ -1,8 +1,7 @@
-import { type BuildBoardOptions, storyTopicInput } from '../board.js';
+import { type BuildBoardOptions } from '../board.js';
 import { planRefAgeSeconds, pulseFor, ticketLaneData } from '../fleet.js';
 import { editHoldsViewFor } from '../edit-hold-view.js';
 import { discoveryLanes } from '../discovery-lanes.js';
-import { extractTopics } from '../topics.js';
 import { serverInfo } from '../server-info.js';
 import { boardQueryFor, type Estate } from '../estate.js';
 import { dispatchAvailability } from '../dispatch.js';
@@ -59,14 +58,12 @@ export const boardAnswer = async (
   // They stay TEN separate fields rather than one. Today every flag gives
   // the same answer; one flag serving several capabilities is precisely
   // how they diverge when a later change makes only one of them local.
-  const built = await boardState(boardQueryFor(opts, estate));
-  // The SAME cache `discoveryLanes` reads from, asked once and handed to
-  // `discoveryLanes` below: a raw read, before `ticketLanes` groups it into Open/In
-  // progress/Done, because the topic cloud wants every tracker row's
-  // `number`/`title` and does not care which lane it fell in. Null where
-  // `discoveryLanes` would also find no cache — `boardState`'s topics
-  // (stories only, no tickets) stand in, same as its `tickets: null`.
+  // The issue cache `discoveryLanes` reads, asked once. Its open and closed
+  // rows reach the topic set through the query; null where no cache exists, and
+  // the topic set then reads the stories alone.
   const ticketData = await ticketLaneData(opts);
+  const tickets = ticketData === null ? [] : [...ticketData.open, ...ticketData.closed].map((t) => ({ number: t.number, title: t.title }));
+  const built = await boardState({ ...boardQueryFor(opts, estate), tickets });
   const dispatch = dispatchAvailability(host);
   const approve = approveAvailability(host);
   const interrogate = await interrogateAvailability(host, opts);
@@ -112,15 +109,5 @@ export const boardAnswer = async (
       ticketStories: built.ticketStories,
       available: { 'create-plan': idea.available, 'create-story': storyAvailability(host).available },
     })),
-    // Recomputed with tickets folded in, for the same reason `tickets`
-    // itself is: `boardState`'s own `topics` (above, spread first) saw
-    // stories alone. A topic found only in ticket titles — no story, no
-    // plan — still needs a chip, which `boardState` cannot supply.
-    ...(ticketData && {
-      topics: extractTopics(
-        built.stories.map((s) => storyTopicInput(s)),
-        [...ticketData.open, ...ticketData.closed].map((t) => ({ number: t.number, title: t.title })),
-      ),
-    }),
   };
 };

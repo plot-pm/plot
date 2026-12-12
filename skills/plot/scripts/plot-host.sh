@@ -5268,9 +5268,13 @@ case "$op" in
       # several, so a state that already uses one here is refused instead of
       # silently losing the title filter (open issues is the lookup's only use).
       [ -z "$title_has" ] || [ "$gh_state" = open ] || die "issue-list: --title-has only works with --state open"
-      gh_json="number,title,url,createdAt,assignees,issueType,milestone"; search_args=(); ask_state="$gh_state"
-      [ -z "$label" ] || search_args=(--label "$label")
-      if [ "$gh_state" = changed ]; then gh_json+=",updatedAt,state,closedAt"; ask_state=all; search_args+=(--search "updated:>=$since")
+      # THE CALL RUNS OVER TWO FIELD SETS: the full set, then the same set
+      # without `issueType`, and the second only where the first failed and its
+      # stderr names `issueType` — a `gh` too old for the field refuses the whole
+      # call, and every row went with it. Any other failure (rate limit, auth)
+      # is not asked twice. The jq below omits `type` where a row has none.
+      gh_json="number,title,url,createdAt,assignees,issueType,milestone"; search_args=(${label:+--label "$label"}); ask_state="${gh_state/changed/all}"
+      if [ "$gh_state" = changed ]; then gh_json+=",updatedAt,state,closedAt"; search_args+=(--search "updated:>=$since")
       elif [ "$gh_state" != open ]; then gh_json+=",closedAt,labels"; search_args+=(--search "closed:>=$since")
       # TITLE SEARCH NARROWS, IT DOES NOT REPLACE THE LABEL FILTER: both are
       # qualifiers `gh` combines in one `--search` string, so a backlog's
@@ -5279,26 +5283,26 @@ case "$op" in
       # match a longer one; `findOpenReviewIssue` still checks every candidate,
       # since GitHub's search is not an exact title match.
       elif [ -n "$title_has" ]; then search_args+=(--search "in:title \"$title_has\""); fi
-      if out="$(gh issue list --state "$ask_state" ${limit_args[@]+"${limit_args[@]}"} \
-                  ${search_args[@]+"${search_args[@]}"} --json "$gh_json" 2>"$HOST_ERR")"; then
-        rm -f "$HOST_ERR"
-        # `gh` pages inside ONE process and the wrapper records one call per
-        # process, so each page past the first is recorded here. Run before the jq
-        # print below so that print's exit status is the branch's, not this call's.
-        budget_record_call github github graphql "$(node "$here/board/plot-listing-pages.mjs" <<<"$out" 2>/dev/null)"
-        jq -c --arg status "$gh_state" \
-          '.[] | ((.state // $status) | ascii_downcase) as $actual |
-                  {number:.number,title:.title,url:(.url // ""),createdAt:(.createdAt // ""),
-                  status:$actual,statusCategory:(if $actual == "open" then "To Do" else "Done" end),assignees:[.assignees[]?.login],releases:[.milestone.title? // empty]}
-                 + (if .updatedAt then {updatedAt:.updatedAt} else {} end) + (if .issueType.name? then {type:.issueType.name} else {} end)
-                 + (if $actual == "closed" then {closedAt:(.closedAt // "")} else {} end) + (if .labels then {labels:[.labels[].name]} else {} end)' <<<"$out"
-      else
+      until out="$(gh issue list --state "$ask_state" ${limit_args[@]+"${limit_args[@]}"} \
+                    ${search_args[@]+"${search_args[@]}"} --json "$gh_json" 2>"$HOST_ERR")"; do
         # NO empty-list fallback. `host_miss_or_fail` exists for a lookup whose
         # subject is absent — one PR that does not exist. A LIST has no absent
         # subject: if the call failed, the answer is unknown, and printing
         # nothing while exiting non-zero is what says so.
-        gh_fail
-      fi
+        [[ "$gh_json" == *issueType* ]] && grep -q issueType "$HOST_ERR" || gh_fail
+        gh_json="${gh_json/,issueType/}"
+      done
+      rm -f "$HOST_ERR"
+      # `gh` pages inside ONE process and the wrapper records one call per
+      # process, so each page past the first is recorded here. Run before the jq
+      # print below so that print's exit status is the branch's, not this call's.
+      budget_record_call github github graphql "$(node "$here/board/plot-listing-pages.mjs" <<<"$out" 2>/dev/null)"
+      jq -c --arg status "$gh_state" \
+        '.[] | ((.state // $status) | ascii_downcase) as $actual |
+                {number:.number,title:.title,url:(.url // ""),createdAt:(.createdAt // ""),
+                status:$actual,statusCategory:(if $actual == "open" then "To Do" else "Done" end),assignees:[.assignees[]?.login],releases:[.milestone.title? // empty]}
+               + (if .updatedAt then {updatedAt:.updatedAt} else {} end) + (if .issueType.name? then {type:.issueType.name} else {} end)
+               + (if $actual == "closed" then {closedAt:(.closedAt // "")} else {} end) + (if .labels then {labels:[.labels[].name]} else {} end)' <<<"$out"
     else
       # BITBUCKET CLOUD KEEPS NO ISSUES. `issueSource` answers `nobody` for it
       # above, so this arm runs only where an older `plot-issue-source.mjs`

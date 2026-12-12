@@ -183,7 +183,8 @@
 #                  repo part is matched but not retained: callers ask which PRs
 #                  are a plan's evidence, and plot-host.sh resolves where each
 #                  one lives. An absent PR contributes nothing — not "", not 0 —
-#                  the same rule `Issue:` follows.
+#                  the same rule `Issue:` follows. An arrow inside an HTML
+#                  comment or a code span is quoted and adds nothing (unquoted).
 #   deferred_prs   PR numbers read from a branch line or slice heading that
 #                  carries a `deferred:`/`moved:` annotation, in document order.
 #                  Every one is also in `prs`. The release record reads the last
@@ -439,8 +440,7 @@ function parse_waits(s, outArr,   raw, parts, np, i, seen, n_out) {
   gsub(/`[^`]*`/, "", s)
   while (match(s, /<!--[ \t]*waits:[ \t]*/)) {
     s = substr(s, RSTART + RLENGTH)
-    raw = s
-    sub(/-->.*$/, "", raw)
+    raw = substr(s, 1, index(s "-->", "-->") - 1)
     np = split(trim(raw), parts, /[ \t]*,[ \t]*/)
     for (i = 1; i <= np; i++) {
       if (parts[i] == "") continue
@@ -449,8 +449,7 @@ function parse_waits(s, outArr,   raw, parts, np, i, seen, n_out) {
       seen[parts[i]] = 1
     }
   }
-  outArr[0] = n_out
-  return n_out
+  return outArr[0] = n_out
 }
 # The value of the LAST `<!-- key: value -->` marker on a line, trimmed, the
 # text up to its closing `-->`. `key` is a regex alternation (`deferred|moved`).
@@ -502,6 +501,14 @@ function mask_code(s,   out, n, tick, shut) {
   }
   return out s
 }
+# The text a PR arrow is read from: every terminated `<!-- … -->` on the line
+# becomes a space, then mask_code() drops its code spans. An arrow quoted in a
+# comment or a span names no PR. Comments go first, so a backtick inside one
+# opens no span. The pattern is the shortest comment: its body holds no `-->`,
+# which the longest match of awk needs spelt out. The domain rule `unquoted`
+# (rules/cross-repo-reference.ts) holds the same rule, and
+# corpus/branch-claims.corpus.test.ts holds the pair.
+function unquoted(s) { gsub(/<!--([^-]|-[^-]|--+[^->])*--+>/, " ", s); return mask_code(s) }
 # First known phase token wins; NONE if empty; UNKNOWN otherwise.
 function norm_phase(raw,   lower, toks, n, i, t) {
   if (raw == "") return "NONE"
@@ -1050,7 +1057,7 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
   ordered_b[n] = b
   # Commits merge like waits: a list item adds its own to those of the heading,
   # minus any ref both lines already name, in first-seen order.
-  c = commit_list($0)
+  c = commit_list(unquoted($0))
   if (overlay && commits_of[n] != "") { m = split(c, parts, ","); for (j = 1; j <= m; j++) if (parts[j] != "" && index("," commits_of[n] ",", "," parts[j] ",") == 0) commits_of[n] = commits_of[n] "," parts[j] } else commits_of[n] = c
 }
 # `→ #N` and `→ owner/repo#N` are both annotations: /plot-deliver instructs
@@ -1066,13 +1073,13 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
 # DEFER (optional) files every PR on this line as deferred: a heading-shape list
 # item passes the deferral of its branch, which the heading line may carry alone.
 function extract_prs(raw, defer,   line, p) {
-  line = raw
+  line = unquoted(raw)
   while (match(line, /→ ([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]+/)) {
     p = substr(line, RSTART, RLENGTH); sub(/^.*#/, "", p)
     prs[++n_prs] = p; if (defer || raw ~ /<!--[ \t]*(deferred|moved)[ \t]*(:|-->)/) dprs[++n_dprs] = p
     line = substr(line, RSTART + RLENGTH)
   }
-  line = raw
+  line = unquoted(raw)
   while (match(line, /→#[0-9]+/)) { malformed_prs[++n_malformed_prs] = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH) }
 }
 # The branch-prefixed tokens on a NON-CLAIM list item, read for
@@ -1128,10 +1135,10 @@ function record_unread_branch_item(   utok) {
 # backticked `` — `x.sh:89` `` are no repository names, so the claim reads in "".
 # Both patterns admit only [A-Za-z0-9._-], so the key escapes `.` as `[.]` and
 # item_repo() reads it as a regex that matches the name and nothing else.
-function note_claim(b,   r) {
-  if (match($0, /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr($0, RSTART, RLENGTH - 1)
-  else if ($0 !~ /→ #[0-9]/ && match($0, /— [a-z0-9][a-z0-9._-]*:/)) {
-    r = substr($0, RSTART, RLENGTH - 1)
+function note_claim(b,   r, s) {
+  if (match(s = unquoted($0), /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr(s, RSTART, RLENGTH - 1)
+  else if (s !~ /→ #[0-9]/ && match(s, /— [a-z0-9][a-z0-9._-]*:/)) {
+    r = substr(s, RSTART, RLENGTH - 1)
     claim_repo[""] = claim_key["" SUBSEP b] = 1
   }
   sub(/^(→ [^\/]*\/|— )/, "", r)

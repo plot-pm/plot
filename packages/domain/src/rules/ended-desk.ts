@@ -71,8 +71,8 @@ export const freeWaitEnded = (ending: EndingReading, exit: string | null): boole
   return ending.ending.reason === 'unreadable' && ending.ending.actor === 'supervisor' && exit?.trim() === FREE_WAIT_EXIT;
 };
 
-/** The row text for a desk whose every write the harness refused. */
-const PERMISSION_DENIED_NOTE = 'agent was refused every write — check the worker command\'s permissions';
+/** The row text for a desk whose agent the harness refused tool calls. */
+const PERMISSION_DENIED_NOTE = 'agent was refused tool calls it tried — check the worker command\'s permissions';
 
 /**
  * Where an ended desk belongs.

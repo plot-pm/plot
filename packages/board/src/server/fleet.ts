@@ -96,6 +96,7 @@ import {
   type TicketSource,
   type PersonDirectory,
   freeWaitEnded,
+  prIndexFailure,
   readEnding,
   serverPlanRefAgeSeconds,
   unworkedPlacement,
@@ -3086,6 +3087,11 @@ const readMergedIndex = async (opts: BuildBoardOptions, entry: CacheEntry): Prom
  * {@link ReaderLock.readerState}, the one process reading PRs' own published
  * cadence — never the fleet bridge, which only `fleetd` ever writes and which
  * a machine-local reader never touches.
+ *
+ * A store that is missing, unparseable, of another version or unreadable
+ * leaves the maps of the last read in place, and `prError` takes the text
+ * {@link prIndexFailure} gives for the outcome, whether the board served a
+ * read before, and the published `prError`.
  */
 const readPrsFromStore = async (
   opts: BuildBoardOptions,
@@ -3097,18 +3103,18 @@ const readPrsFromStore = async (
   const backend = await resolveBackend(entry, hostFor(opts));
   const held = await prStoreFor(opts.repoRoot).read(backend);
   const published = await readerLockFor(opts).readerState(key);
-  if (!held.ok || held.value === null) {
-    // Nothing to serve and nothing served before: say so rather than keep the
-    // `null` a fleet-less run left, which reads as a healthy reader.
-    if (entry.prAt === null) entry.prError = 'the fleet has left no PR index to read';
-  } else {
+  const servedBefore = entry.prAt !== null;
+  const outcome = !held.ok ? 'unreadable' : held.value === null ? 'missing' : 'read';
+  if (held.ok && held.value !== null) {
     const maps = mapsOfRows(held.value.rows);
     applyPrMaps(entry, maps);
     const at = Date.parse(held.value.at);
     entry.prAt = Number.isNaN(at) ? startedAt : at;
     if (runs) await refreshRuns(opts, entry, maps.prs, await buildPortFor(opts));
   }
-  adoptPublishedSchedule(entry, published.ok ? published.value : null, startedAt);
+  const state = published.ok ? published.value : null;
+  adoptPublishedSchedule(entry, state, startedAt);
+  entry.prError = prIndexFailure(outcome, servedBefore, state?.prError ?? null);
 };
 
 /**
