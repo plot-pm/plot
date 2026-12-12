@@ -199,6 +199,10 @@ same<z.infer<typeof VerificationSchema>, Verification>(true);
 export const VerificationReadingSchema = z.object({ state: VerificationSchema, refuted: z.number() });
 export type VerificationReading = z.infer<typeof VerificationReadingSchema>;
 
+/** A Delivered plan's verification on its card: the reading and its badge text, `''` for no badge. */
+export const VerificationFactSchema = VerificationReadingSchema.extend({ badge: z.string() });
+export type VerificationFact = z.infer<typeof VerificationFactSchema>;
+
 /**
  * The plan that replaces a Superseded plan, as its `Superseded:` record names
  * it: `id` is a slug, or `owner/repo:slug` for a plan in another repository,
@@ -296,7 +300,7 @@ export const CardFactsSchema = z.object({
         /** Why the spike record licenses no branch, on `spike-not-approved`; null otherwise, and null never means licensed. */
         spikeUnlicensed: SpikeUnlicensedSchema.nullable(),
       }).nullable(),
-      verification: VerificationReadingSchema.nullable(),
+      verification: VerificationFactSchema.nullable(),
       /** The plan that replaces this one; `null` where no `Superseded:` record names one, and on every other kind. */
       successor: SuccessorFactSchema.nullable(),
       cost: knownSchema(CostReadingSchema),

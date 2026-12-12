@@ -12,7 +12,6 @@ import type {
   SpikeUnlicensed,
   UnknownReach,
 } from '@plot-pm/domain/entities/card-facts';
-import { refutedBadge } from '@plot-pm/domain/rules/verification-record';
 
 /**
  * THE CARD GRAMMAR'S WORDS. `CardFacts` says what is true; this says how a card
@@ -709,9 +708,8 @@ export const presentCard = (facts: CardFacts, board: CardBoard, options: Present
       data: { successor: unverified ? 'unverified' : 'recorded' },
     })));
   }
-  const badge = verification === null ? '' : refutedBadge(verification.state, verification.refuted);
-  if (badge !== '') {
-    signals.push(one(piece(badge, {
+  if (verification !== null && verification.badge !== '') {
+    signals.push(one(piece(verification.badge, {
       tone: 'alert',
       dot: 'red',
       detail: 'Verification refuted claims of this delivered plan; see ## Verification in the plan',
