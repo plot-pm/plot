@@ -2157,6 +2157,9 @@ jobs:
       - name: Bundles resolve beside their script
         run: ./scripts/check-bundle-resolution.sh
 
+      - name: Shipped files build no marketplace path
+        run: ./scripts/check-marketplace-paths.sh
+
       # A SET OF STATES SAYS WHETHER IT IS A LIFECYCLE. `WorktreeState` read
       # `created -> occupied -> finished -> reapable -> gone` and nothing refused
       # `gone -> occupied`. Measured 2026-09-04: 37 `z.enum` occurrences in the
