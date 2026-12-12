@@ -193,6 +193,50 @@ describe('a board under a path a proxy strips', () => {
     }
   }, 90_000);
 
+  it('loads the manifest and its icons through the path, and scopes the app to it', async () => {
+    const { page } = await openBoard(base);
+    try {
+      const resolved = async (rel: string): Promise<string> =>
+        page.locator(`head link[rel="${rel}"]`).evaluate((link) => (link as HTMLLinkElement).href);
+      const manifestUrl = await resolved('manifest');
+      expect(manifestUrl).toBe(`${base}manifest.webmanifest`);
+      const touchIconUrl = await resolved('apple-touch-icon');
+      expect(touchIconUrl.startsWith(base)).toBe(true);
+      const answer = await page.evaluate(
+        async ({ manifestUrl, touchIconUrl }) => {
+          const manifestRes = await fetch(manifestUrl);
+          const manifest = (await manifestRes.json()) as { start_url: string; scope: string; icons: { src: string; type: string }[] };
+          const icons = await Promise.all(
+            [touchIconUrl, ...manifest.icons.map((icon) => new URL(icon.src, manifestUrl).href)].map(async (url) => {
+              const res = await fetch(url);
+              return { url, status: res.status, type: res.headers.get('content-type') };
+            }),
+          );
+          return {
+            status: manifestRes.status,
+            type: manifestRes.headers.get('content-type'),
+            startUrl: new URL(manifest.start_url, manifestUrl).href,
+            scope: new URL(manifest.scope, manifestUrl).href,
+            icons,
+          };
+        },
+        { manifestUrl, touchIconUrl },
+      );
+      expect(answer.status).toBe(200);
+      expect(answer.type).toBe('application/manifest+json');
+      expect(answer.startUrl).toBe(base);
+      expect(answer.scope).toBe(base);
+      for (const icon of answer.icons) {
+        expect(icon.url.startsWith(base), icon.url).toBe(true);
+        expect(icon.status, icon.url).toBe(200);
+        expect(['image/png', 'image/svg+xml']).toContain(icon.type);
+      }
+      expect(fromTheBoard(proxy.outside())).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }, 90_000);
+
   it('asks and links the addresses of today when the same board is opened at /', async () => {
     const root = `http://localhost:${server.port}/`;
     const page = await browser.newPage();
