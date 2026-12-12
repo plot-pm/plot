@@ -67,7 +67,7 @@ Out of scope, each a plan of its own if it is wanted: a login on write routes of
 
 ### Tracer
 
-- `feature/the-board-page-names-its-manifest` — the manifest and icon routes, the links in the page, and a device check list in the PR; no service worker <!-- builds: a web app manifest route and icon routes of the board server -->
+- `feature/the-board-page-names-its-manifest` — the manifest and icon routes, the links in the page, and a device check list in the PR; no service worker <!-- builds: a web app manifest route and icon routes of the board server --> → #4201
   Layers: board server routes → page head → the phone's install
   Proves: the build accepts the manifest link, iOS and Android install the board under the repository's name, and a passkey use inside the installed app works or is named as a limit
   Status: Not started

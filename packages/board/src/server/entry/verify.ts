@@ -37,6 +37,9 @@ import {
 } from '@plot-pm/domain/rules/release-checklist';
 import { refutedClaims, type RefutedClaim } from '@plot-pm/domain/rules/verification-record';
 import { toolsSourceOf, type ToolsSource } from '@plot-pm/domain/rules/tools-source';
+import { pluginInstall, type PluginInstall } from '@plot-pm/domain/rules/plugin-install';
+import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plugin-registry-file';
+import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
 import {
   foldVerification,
   issueReference,
@@ -162,6 +165,8 @@ export interface Context {
   retryWait?: () => Promise<void>;
   /** The default-branch push lock `commitAndPush` takes; its own default where absent. */
   lock?: PushLock;
+  /** Reads `installed_plugins.json`; the file under the default plugin root where absent. */
+  pluginRegistry?: PluginRegistry;
 }
 
 /** What the command line asked for. */
@@ -320,6 +325,39 @@ const installedVersion = (root: string): string => {
     }
   }
   return 'unknown';
+};
+
+/**
+ * A directory's physical path, or its resolved path where it cannot be read.
+ *
+ * @param dir - the directory.
+ * @returns the path to compare.
+ */
+const physical = (dir: string): string => {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return path.resolve(dir);
+  }
+};
+
+/**
+ * The `installed` run's report of the Plot install that applies to the repository.
+ *
+ * @param runningRoot - the running bundle's root, from {@link installRootOf}.
+ * @param install - the applicable install, from `pluginInstall`.
+ * @returns `applicable-install:` with the install's version, path and scope,
+ *   or with the registry word where no install applies; and the line
+ *   `running bundle is not the applicable install: <running> vs <applicable>`
+ *   where the two roots differ.
+ */
+export const installReport = (runningRoot: string, install: PluginInstall): string[] => {
+  if (install.registry !== 'installed') return [`applicable-install: none (registry ${install.registry})`];
+  const lines = [`applicable-install: ${install.version || 'unknown'} at ${install.installPath} (${install.scope} scope)`];
+  if (physical(runningRoot) !== physical(install.installPath)) {
+    lines.push(`running bundle is not the applicable install: ${runningRoot} vs ${install.installPath}`);
+  }
+  return lines;
 };
 
 /** The tools tree's copy of this bundle for one run. */
@@ -518,6 +556,12 @@ const preparePin = async (ctx: Context, args: Args, rel: string, source: ToolsSo
     write(`step: pin ${judged.slice(0, 7)} delivery ${delivery.slice(0, 7)} tools ${toolsShown} install ${installMs} ms\n`);
     write(`summary: pin=${judged} delivery=${delivery} tools=${toolsId} install_ms=${installMs} files=${files.length}\n`);
     write(`tools-root: ${toolsRoot}\n`);
+    if (source === 'installed') {
+      const registry = (ctx.pluginRegistry ?? pluginRegistryFile()).read();
+      for (const line of installReport(toolsRoot, pluginInstall(registry.ok ? registry.value : null, ctx.repoRoot))) {
+        write(`${line}\n`);
+      }
+    }
     return 0;
   } catch (err) {
     await removeRun(ctx, args.slug);

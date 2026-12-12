@@ -1,0 +1,38 @@
+{
+  // The TypeScript that Node runs by type stripping: the repository's tests,
+  // build tools, repo tools and shipped scripts that are not in a package's
+  // own `src`. `pnpm typecheck` runs it, and `pnpm run typecheck:node-ts`
+  // runs it alone.
+  //
+  // `include` names the directories that hold no package-typed TypeScript.
+  // A converted file in a package directory is named here by its path.
+  // `scripts/convert-js.ts --list` prints the files `include` matches, and
+  // `scripts/check-js-allowlist.sh` refuses suppression comments in exactly
+  // those files.
+  //
+  // `exclude` is the pending list: a converted file that does not typecheck
+  // yet. It is empty on `main`.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "allowJs": false,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": [
+    "./**/*.ts",
+    "../test/**/*.ts",
+    "../skills/plot/scripts/*.ts",
+    "../mods/plot-follow/bin/*.ts"
+  ],
+  "exclude": []
+}

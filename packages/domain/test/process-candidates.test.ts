@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { processCandidate, processCandidates } from '../src/rules/process-candidates.js';
+import { processCandidate, processCandidates, processesReport } from '../src/rules/process-candidates.js';
 
 const SCAN = 'plot-fleet-scan.sh';
 const row = (args: string, pid = 101, ppid = 1, uid = 501): string => `  ${pid}     ${ppid}   ${uid} ${args}`;
@@ -62,5 +62,26 @@ describe('processCandidates', () => {
     const snapshot = [row('node /a/board/board-server.mjs', 7), 'noise', row('systemd --user', 8), ''].join('\n');
     expect(processCandidates(snapshot, SCAN)).toBe('C\t7\t1\t501\tboard\t-\t/a/board/board-server.mjs\nS\t8\n');
     expect(processCandidates('', SCAN)).toBe('');
+  });
+});
+
+describe('processesReport', () => {
+  it('prints supervisors, then boards, then scans grouped by what they serve and run', () => {
+    const rows = [
+      'scan\t30\t0\t/repos/o\t/inst\t',
+      'board\t20\t0\tTHIS repository\tTHIS repository\t',
+      'scan\t31\t1\t/repos/o\t/inst\t',
+      'supervisor\t10\t0\tTHIS repository\t~/p\tcom.plot-pm.fleetd',
+      'scan\t32\t0\tTHIS repository\t/inst\t',
+      'supervisor\t11\t0\tcannot determine (owner x)\tcannot determine\t',
+    ].map((r) => `${r}\n`).join('');
+    expect(processesReport(rows)).toBe(
+      '\nplot processes on this machine:\n' +
+        '  supervisor  pid 10  com.plot-pm.fleetd\n    serves:     THIS repository\n    installed:  ~/p\n' +
+        '  supervisor  pid 11\n    serves:     cannot determine (owner x)\n    installed:  cannot determine\n' +
+        '  board       pid 20\n    serves:     THIS repository\n    installed:  THIS repository\n' +
+        '  scans       1 in flight, 1 orphaned\n    serves:     /repos/o\n    installed:  /inst\n' +
+        '  scans       1 in flight, 0 orphaned\n    serves:     THIS repository\n    installed:  /inst\n',
+    );
   });
 });

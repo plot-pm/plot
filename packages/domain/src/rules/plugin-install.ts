@@ -219,3 +219,145 @@ export const pluginInstall = (registry: unknown, repoRoot: string): PluginInstal
   }
   return { registry: 'installed', ...install };
 };
+
+/** The directory under the plugin root that holds Claude Code's marketplace checkouts. */
+const MARKETPLACES_DIR = 'marketplaces';
+
+/**
+ * The marketplace checkout a script directory lies in.
+ *
+ * @param scriptDir - the absolute directory of the running script.
+ * @param pluginRoot - the plugin root, `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins` by default.
+ * @returns the checkout's root, `<pluginRoot>/marketplaces/<marketplace>`, or
+ *   `''` where the directory lies in no checkout.
+ */
+const marketplaceCheckoutOf = (scriptDir: string, pluginRoot: string): string => {
+  const prefix = `${pluginRoot.replace(/\/+$/, '')}/${MARKETPLACES_DIR}/`;
+  if (pluginRoot === '' || !scriptDir.startsWith(prefix)) return '';
+  const rest = `${scriptDir.slice(prefix.length)}/`;
+  const name = rest.slice(0, rest.indexOf('/'));
+  return name === '' ? '' : `${prefix}${name}`;
+};
+
+/**
+ * Whether a script runs from a marketplace checkout rather than from an install.
+ *
+ * @param scriptDir - the absolute directory of the running script.
+ * @param pluginRoot - the plugin root.
+ * @returns `true` where `scriptDir` lies under `<pluginRoot>/marketplaces/<marketplace>/`;
+ *   `false` under `<pluginRoot>/cache/` and outside the plugin root.
+ */
+export const runningFromMarketplace = (scriptDir: string, pluginRoot: string): boolean =>
+  marketplaceCheckoutOf(scriptDir, pluginRoot) !== '';
+
+/**
+ * The refusal a Plot script prints when it runs from a marketplace checkout
+ * while an install applies.
+ *
+ * @param scriptPath - the absolute path of the running script.
+ * @param pluginRoot - the plugin root.
+ * @param install - from {@link pluginInstall}.
+ * @returns the one-line refusal, or `''` where the script may run: outside a
+ *   marketplace checkout, and for every registry word but `installed`.
+ */
+export const marketplaceRefusal = (scriptPath: string, pluginRoot: string, install: PluginInstall): string => {
+  const slash = scriptPath.lastIndexOf('/');
+  const checkout = marketplaceCheckoutOf(scriptPath.slice(0, slash), pluginRoot);
+  if (checkout === '' || install.registry !== 'installed') return '';
+  const marketplace = checkout.slice(checkout.lastIndexOf('/') + 1);
+  const name = scriptPath.slice(slash + 1);
+  return (
+    `plot: running from the marketplace checkout ${checkout}; ` +
+    `run ${install.installPath.replace(/\/+$/, '')}/skills/plot/scripts/${name} ` +
+    `(plot@${marketplace} ${install.version || 'unknown'}, ${install.scope} scope)`
+  );
+};
+
+/** Where an install carries the fleet supervisor, under its `installPath`. */
+export const FLEETD_RELATIVE_PATH = 'skills/plot/scripts/board/plot-fleetd.mjs';
+
+/** The supervisor bundle a fleetd unit names, and what the registry said. */
+export interface UnitFleetd {
+  readonly registry: PluginInstall['registry'] | 'install-missing-artifact';
+  /** The bundle's absolute path. */
+  readonly fleetd: string;
+}
+
+/**
+ * The supervisor bundle `plot-fleetctl.sh --start` fills into the unit.
+ *
+ * @param install - from {@link pluginInstall}.
+ * @param scriptDir - the scripts directory of the running `plot-fleetctl.sh`.
+ * @param exists - whether a file exists at a path; asked only of the install's bundle.
+ * @returns the applicable install's bundle where the registry answers
+ *   `installed` and the bundle exists; otherwise the running copy's bundle,
+ *   with the registry word, or `install-missing-artifact` for an install
+ *   without the bundle.
+ */
+export const unitFleetd = (install: PluginInstall, scriptDir: string, exists: (path: string) => boolean): UnitFleetd => {
+  const own = `${scriptDir.replace(/\/+$/, '')}/board/plot-fleetd.mjs`;
+  if (install.registry !== 'installed') return { registry: install.registry, fleetd: own };
+  const installed = `${install.installPath.replace(/\/+$/, '')}/${FLEETD_RELATIVE_PATH}`;
+  return exists(installed) ? { registry: 'installed', fleetd: installed } : { registry: 'install-missing-artifact', fleetd: own };
+};
+
+/**
+ * The `--status` line for a loaded unit that names another bundle than the
+ * applicable install's.
+ *
+ * @param loaded - the bundle path the loaded unit's arguments name.
+ * @param install - from {@link pluginInstall}.
+ * @param exists - whether a file exists at a path; asked only of the install's bundle.
+ * @returns the line, or `''` where the unit names the install's bundle, where
+ *   no bundle path was read, and where no install with the bundle applies.
+ */
+export const staleUnitLine = (loaded: string, install: PluginInstall, exists: (path: string) => boolean): string => {
+  const wanted = unitFleetd(install, '', exists);
+  if (loaded === '' || wanted.registry !== 'installed' || wanted.fleetd === loaded) return '';
+  return (
+    `  STALE UNIT: it runs ${loaded}, not the applicable install ${wanted.fleetd} ` +
+    `(plot ${install.version || 'unknown'}, ${install.scope} scope)\n    Reload it: /plot-fleet --start (it refuses while agents run; then /plot-fleet --stop, then /plot-fleet --start)`
+  );
+};
+
+/** What `plot-fleetctl.sh --start` does with a loaded unit, and the text it prints. */
+export interface UnitReload {
+  /** `keep` leaves the unit; `reload` unloads it after every other refusal; `refuse` ends the start. */
+  readonly verdict: 'keep' | 'reload' | 'refuse';
+  /** The notice for `reload`, the refusal for `refuse`, `''` for `keep`. */
+  readonly text: string;
+}
+
+/**
+ * Whether `--start` reloads a loaded unit that names another bundle than the
+ * applicable install's.
+ *
+ * @param loaded - the bundle path the loaded unit's arguments name, `''` where none was read.
+ * @param install - from {@link pluginInstall}.
+ * @param exists - whether a file exists at a path; asked only of the install's bundle.
+ * @param label - the unit's label.
+ * @param agents - one line per running agent, `  <desk> (pid <pid>)`; blank where none runs.
+ * @returns `keep` where the registry answers anything but `installed`, the
+ *   install has no bundle, no bundle path was read, or the unit names the
+ *   install's bundle; `refuse` naming each agent where an agent runs, because
+ *   the unload stops every agent the supervisor started; otherwise `reload`.
+ */
+export const unitReload = (
+  loaded: string,
+  install: PluginInstall,
+  exists: (path: string) => boolean,
+  label: string,
+  agents: string,
+): UnitReload => {
+  const wanted = unitFleetd(install, '', exists);
+  if (loaded === '' || wanted.registry !== 'installed' || wanted.fleetd === loaded) return { verdict: 'keep', text: '' };
+  const notice = `reloading '${label}': it runs ${loaded}`;
+  const running = agents.replace(/\s+$/, '');
+  if (running.trim() === '') return { verdict: 'reload', text: notice };
+  return {
+    verdict: 'refuse',
+    text:
+      `${notice}\nplot-fleetctl: reloading '${label}' would stop these running agents:\n${running}\n` +
+      '  Stop the fleet first: /plot-fleet --stop, then /plot-fleet --start',
+  };
+};

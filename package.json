@@ -9,14 +9,16 @@
     "type": "git",
     "url": "https://github.com/plot-pm/plot.git"
   },
+  "type": "module",
   "scripts": {
     "test": "skills add . --list",
     "board": "PORT=${PORT:-$(skills/plot/scripts/plot-config.sh get 'Board port' 7777)} node --watch skills/plot/scripts/board/board-server.mjs",
     "board:dev": "pnpm --filter @plot-pm/board dev",
     "build:board": "pnpm --filter @plot-pm/board build",
-    "typecheck": "pnpm --filter @plot-pm/board typecheck",
+    "typecheck": "pnpm --filter @plot-pm/board typecheck && pnpm run typecheck:node-ts",
+    "typecheck:node-ts": "tsc -p scripts/tsconfig.node-ts.json",
     "test:board": "./scripts/owned-run.sh ./scripts/bounded.sh 1200 sh -c 'pnpm --filter @plot-pm/board build && pnpm --filter @plot-pm/board test && pnpm --filter @plot-pm/board exec vitest run && pnpm --filter @plot-pm/fleet test'",
-    "test:contracts": "./scripts/owned-run.sh ./scripts/bounded.sh 1500 node --test --test-reporter=tap --test-timeout=300000 test/reconcile/*.test.mjs",
+    "test:contracts": "./scripts/owned-run.sh ./scripts/bounded.sh 1500 node --test --test-reporter=tap --test-timeout=300000 test/reconcile/*.test.mjs 'test/reconcile/*.test.ts'",
     "test:e2e": "node --test test/e2e/*.test.mjs",
     "changeset": "cp .changeset/_template \".changeset/$(date +%Y%m%d-%H%M%S).md\" && echo 'Created changeset — edit it now'",
     "version": "bash .dev/scripts/bump-skill-versions.sh && changeset version && bash .dev/scripts/sync-versions.sh",

@@ -30,7 +30,7 @@ const lines = (text) => text.split('\n').filter((l) => l !== '');
 const allFiles = () =>
   fs
     .readdirSync(path.join(ROOT, 'test', 'reconcile'))
-    .filter((f) => f.endsWith('.test.mjs'))
+    .filter((f) => f.endsWith('.test.mjs') || f.endsWith('.test.ts'))
     .map((f) => `test/reconcile/${f}`)
     .sort();
 
@@ -214,7 +214,7 @@ for (const h of [1, 2]) {
   test(`${job}'s step runs the whole half when nothing is selected`, () => {
     const { status, ran } = stepRun('');
     assert.equal(status, 0);
-    const files = ran.filter((a) => a.endsWith('.test.mjs'));
+    const files = ran.filter((a) => a.endsWith('.test.mjs') || a.endsWith('.test.ts'));
     assert.deepEqual(files, lines(half(h).stdout));
   });
 
