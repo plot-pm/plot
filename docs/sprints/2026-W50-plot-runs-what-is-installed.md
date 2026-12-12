@@ -24,6 +24,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 
 ### Could Have
 - [ ] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
+- [ ] [verify-reaches-git-and-node-through-ports] Verify reaches git and node through ports (#1834) <!-- pr: #4198, branch: bug/verify-reaches-git-and-node-through-ports -->
 
 ### Deferred
 
@@ -36,4 +37,5 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - 2026-12-12: Added [plot-runs-as-typescript-on-node-26] to Should — Max's plan (eins78), approved by jwloka 2026-12-12
 - 2026-12-12: Added [the-helper-tests-start-no-real-process] to Should — triaged 2026-12-12; approved by jwloka
 - 2026-12-12: Added [the-review-nits-of-october-close-round-two] to Could — triaged 2026-12-12; approved by jwloka
+- 2026-12-12: Added [verify-reaches-git-and-node-through-ports] to Could — triaged 2026-12-12; approved by jwloka
 
