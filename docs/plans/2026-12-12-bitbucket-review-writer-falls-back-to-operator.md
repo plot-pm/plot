@@ -42,7 +42,7 @@
 
 ### The operator fallback and its opt-out
 
-- `feature/bitbucket-review-writer-falls-back-to-operator` — the operator fallback in `plot-bitbucket-commit-status.mjs`, the `Review identity` key, the claimed writer in `bitbucketReview`, and the docs → #4191 <!-- builds: the operator fallback of plot-bitbucket-commit-status.mjs, the Review identity key, plot-review-writer.mjs bitbucket --> <!-- tests: test/reconcile/host-commit-status.test.mjs (precedence, notice, marker, opt-out, no secret in any output), test/reconcile/review-writer.test.mjs (bitbucket mode), packages/domain/test/bitbucket-pr-reading.test.ts (marker and writer check in both modes), host-shell.test.ts, pr-status.test.ts -->
+- `feature/bitbucket-review-writer-falls-back-to-operator` — the operator fallback in `plot-bitbucket-commit-status.mjs`, the `Review identity` key, the claimed writer in `bitbucketReview`, and the docs → #4191 <!-- builds: the operator fallback of plot-bitbucket-commit-status.mjs, the Review identity key, plot-review-writer.mjs bitbucket --> <!-- tests: test/reconcile/host-commit-status.test.mjs (precedence, notice, marker, opt-out, no secret in any output), test/reconcile/review-writer.test.mjs (bitbucket mode), test/reconcile/host-pr-review.test.mjs (two Bitbucket cases expecting writer review account, the operator-marker case), packages/domain/test/bitbucket-pr-reading.test.ts (marker and writer check in both modes), host-shell.test.ts, pr-status.test.ts -->
 
 ## Notes
 
