@@ -108,6 +108,7 @@ skills/plot/scripts/board/plot-prompt.mjs -merge
 skills/plot/scripts/board/plot-prompt-exit.mjs -merge
 skills/plot/scripts/board/plot-propose-stack.mjs -merge
 skills/plot/scripts/board/plot-plugin-artifact.mjs -merge
+skills/plot/scripts/board/plot-plugin-install.mjs -merge
 skills/plot/scripts/board/plot-state-branch.mjs -merge
 skills/plot/scripts/board/plot-pr-index-lookup.mjs -merge
 skills/plot/scripts/board/plot-pr-reader.mjs -merge

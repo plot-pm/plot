@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applicablePlotInstall,
   pluginArtifact,
+  pluginInstall,
   plotInstallRecords,
   type FoundArtifact,
 } from '../src/rules/plugin-install.js';
@@ -22,7 +23,7 @@ const marketplace: FoundArtifact = { path: MARKET, mtimeMs: 1, underMarketplaces
 describe('applicablePlotInstall', () => {
   it('takes the user install where nothing more specific applies', () => {
     const records = plotInstallRecords(registry([{ scope: 'user', installPath: USER }]));
-    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'user', installPath: USER });
+    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'user', installPath: USER, version: '' });
   });
 
   it('takes a project install for this repository over the user install', () => {
@@ -32,7 +33,7 @@ describe('applicablePlotInstall', () => {
         { scope: 'project', installPath: PROJECT, projectPath: REPO },
       ]),
     );
-    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'project', installPath: PROJECT });
+    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'project', installPath: PROJECT, version: '' });
   });
 
   it('takes a local install for this repository over a project one', () => {
@@ -42,7 +43,17 @@ describe('applicablePlotInstall', () => {
         { scope: 'local', installPath: LOCAL, projectPath: REPO },
       ]),
     );
-    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'local', installPath: LOCAL });
+    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'local', installPath: LOCAL, version: '' });
+  });
+
+  it("returns the record's version", () => {
+    const records = plotInstallRecords(registry([{ scope: 'user', installPath: USER, version: '2.45.0' }]));
+    expect(applicablePlotInstall(records, REPO)).toEqual({ scope: 'user', installPath: USER, version: '2.45.0' });
+  });
+
+  it("returns '' for a record with no string version", () => {
+    const records = plotInstallRecords(registry([{ scope: 'user', installPath: USER, version: 2 }]));
+    expect(applicablePlotInstall(records, REPO)?.version).toBe('');
   });
 
   it('ignores a project install for another repository', () => {
@@ -68,13 +79,35 @@ describe('pluginArtifact', () => {
       exists: exists([own]),
       found: [marketplace],
     });
-    expect(actual).toEqual({ artifact: own, registry: 'installed', installPath: USER });
+    expect(actual).toEqual({ artifact: own, registry: 'installed', installPath: USER, version: '' });
   });
 
-  it('searches, marketplace first, where there is no registry', () => {
-    const cached: FoundArtifact = { path: `${USER}/x/board/board-server.mjs`, mtimeMs: 9, underMarketplaces: false };
-    const actual = pluginArtifact({ registry: null, repoRoot: REPO, exists: exists([]), found: [cached, marketplace] });
-    expect(actual).toEqual({ artifact: MARKET, registry: 'unread', installPath: '' });
+  it("names the applicable install's version", () => {
+    const actual = pluginArtifact({
+      registry: registry([{ scope: 'user', installPath: USER, version: '2.45.0' }]),
+      repoRoot: REPO,
+      exists: exists([own]),
+      found: [marketplace],
+    });
+    expect(actual.version).toBe('2.45.0');
+  });
+
+  it('searches the newest cache copy over a marketplaces copy where there is no registry', () => {
+    const older: FoundArtifact = { path: `${PROJECT}/x/board/board-server.mjs`, mtimeMs: 2, underMarketplaces: false };
+    const cached: FoundArtifact = { path: `${USER}/x/board/board-server.mjs`, mtimeMs: 3, underMarketplaces: false };
+    const newestMarket: FoundArtifact = { ...marketplace, mtimeMs: 9 };
+    const actual = pluginArtifact({
+      registry: null,
+      repoRoot: REPO,
+      exists: exists([]),
+      found: [newestMarket, older, cached],
+    });
+    expect(actual).toEqual({ artifact: cached.path, registry: 'unread', installPath: '', version: '' });
+  });
+
+  it('searches the marketplaces copy last, where no other copy exists', () => {
+    const actual = pluginArtifact({ registry: null, repoRoot: REPO, exists: exists([]), found: [marketplace] });
+    expect(actual.artifact).toBe(MARKET);
   });
 
   it('searches by newest mtime, never lexically, where there is no marketplace copy', () => {
@@ -91,7 +124,7 @@ describe('pluginArtifact', () => {
       exists: exists([]),
       found: [marketplace],
     });
-    expect(actual).toEqual({ artifact: MARKET, registry: 'install-missing-artifact', installPath: USER });
+    expect(actual).toEqual({ artifact: MARKET, registry: 'install-missing-artifact', installPath: USER, version: '' });
   });
 
   it('says no install applies, and searches', () => {
@@ -101,11 +134,31 @@ describe('pluginArtifact', () => {
       exists: exists([]),
       found: [marketplace],
     });
-    expect(actual).toEqual({ artifact: MARKET, registry: 'no-install', installPath: '' });
+    expect(actual).toEqual({ artifact: MARKET, registry: 'no-install', installPath: '', version: '' });
   });
 
   it('answers no artifact where neither the install nor the search has one', () => {
     const actual = pluginArtifact({ registry: null, repoRoot: REPO, exists: exists([]), found: [] });
-    expect(actual).toEqual({ artifact: '', registry: 'unread', installPath: '' });
+    expect(actual).toEqual({ artifact: '', registry: 'unread', installPath: '', version: '' });
+  });
+});
+
+describe('pluginInstall', () => {
+  it('answers all four fields for an applicable install', () => {
+    expect(pluginInstall(registry([{ scope: 'user', installPath: USER, version: '2.45.0' }]), REPO)).toEqual({
+      registry: 'installed',
+      scope: 'user',
+      installPath: USER,
+      version: '2.45.0',
+    });
+  });
+
+  it('answers unread for an unread registry, never no-install', () => {
+    expect(pluginInstall(null, REPO)).toEqual({ registry: 'unread', scope: '', installPath: '', version: '' });
+  });
+
+  it('answers no-install where only another repository has a project install', () => {
+    const reading = registry([{ scope: 'project', installPath: PROJECT, projectPath: '/work/other' }]);
+    expect(pluginInstall(reading, REPO).registry).toBe('no-install');
   });
 });

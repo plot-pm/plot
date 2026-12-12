@@ -33,10 +33,10 @@ This tier is [Plot without a fleet](automation-spectrum.md#plot-without-a-fleet)
    /plugin install plot@plot-marketplace
    ```
 
-   Check: `/plugin` lists `plot`, and its version equals the latest release tag. The marketplace installs from the tag `vX.Y.Z`. An update between the release merge and the tag push fails with "Remote branch vX.Y.Z not found" and succeeds a minute later ([RELEASING.md](../RELEASING.md)). The installed copy is the `installPath` that `~/.claude/plugins/installed_plugins.json` records, `~/.claude/plugins/cache/plot-marketplace/plot/<version>/`, and `skills/plot/scripts/plot-board-probe.sh` resolves the board artifact from it. `~/.claude/plugins/marketplaces/plot-marketplace/` is the marketplace's git checkout, which can carry unreleased commits. Plot's scripts are not on `PATH`, so the checks in steps 3, 6 and 10 name `plot-config.sh` through a shell variable:
+   Check: `/plugin` lists `plot`, and its version equals the latest release tag. The marketplace installs from the tag `vX.Y.Z`. An update between the release merge and the tag push fails with "Remote branch vX.Y.Z not found" and succeeds a minute later ([RELEASING.md](../RELEASING.md)). The installed copy is the `installPath` that `~/.claude/plugins/installed_plugins.json` records, `~/.claude/plugins/cache/plot-marketplace/plot/<version>/`, and `skills/plot/scripts/plot-board-probe.sh` resolves the board artifact from it. `~/.claude/plugins/marketplaces/plot-marketplace/` is the marketplace's git checkout, which can carry unreleased commits. Plot's scripts are not on `PATH`, so the checks in steps 3, 6 and 10 name `plot-config.sh` through a shell variable that points at the installed copy. Replace `<version>` with the version `/plugin` lists:
 
    ```
-   PLOT_SCRIPTS=~/.claude/plugins/marketplaces/plot-marketplace/skills/plot/scripts
+   PLOT_SCRIPTS=~/.claude/plugins/cache/plot-marketplace/plot/<version>/skills/plot/scripts
    ```
 
    Person: confirm the prompts.

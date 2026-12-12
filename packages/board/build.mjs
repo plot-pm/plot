@@ -1034,6 +1034,27 @@ await esbuild.build({
 fs.copyFileSync(pluginArtifactArtifact, shippedPluginArtifact);
 fs.chmodSync(shippedPluginArtifact, 0o755);
 
+// Which Plot install applies to a repository, for the shell callers that read
+// `installed_plugins.json`. Its own bundle for the reason above. The rule is
+// `pluginInstall`, which reads the registry through the `PluginRegistry` port.
+const pluginInstallArtifact = path.join(here, 'dist/plot-plugin-install.mjs');
+const shippedPluginInstall = path.join(here, '../../skills/plot/scripts/board/plot-plugin-install.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/plugin-install.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: pluginInstallArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(pluginInstallArtifact, shippedPluginInstall);
+fs.chmodSync(shippedPluginInstall, 0o755);
+
 // What to say about the `State branch` key, for /plot-init and /plot-board-setup.
 //
 // ONCE PER ADOPTION, like plot-propose-stack.mjs, and its own bundle for the

@@ -139,10 +139,10 @@ plot processes on this machine:
     installed:  ~/.claude/plugins/cache/plot-marketplace/plot/2.21.0
   board       pid 35248
     serves:     THIS repository
-    installed:  ~/.claude/plugins/marketplaces/plot-marketplace
+    installed:  ~/.claude/plugins/cache/plot-marketplace/plot/2.21.0
   scans       1 in flight, 0 orphaned
     serves:     /Users/jwloka/Quatico/ewz/ewz-kus-portal
-    installed:  ~/.claude/plugins/marketplaces/plot-marketplace
+    installed:  ~/.claude/plugins/cache/plot-marketplace/plot/2.21.0
 ```
 
 A row whose cwd cannot be read prints `serves:     cannot determine (owner <user>)`

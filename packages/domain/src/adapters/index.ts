@@ -261,6 +261,14 @@ export { fleetdHeartbeatFile, fleetdHeartbeatIn, fleetdHeartbeatPath, readFleetd
 // the board's status payload and `plot-ask.mjs spawner`.
 export { gateContractFile, type GateContractFileOptions } from './gate-contract/gate-contract-file.js';
 
+// THE PLUGIN REGISTRY. Reads Claude Code's `installed_plugins.json` for the
+// gate reader above and the plugin-install bundles.
+export {
+  pluginRegistryFile,
+  pluginRootOf,
+  type PluginRegistryFileOptions,
+} from './plugin-registry/plugin-registry-file.js';
+
 // THE TEMP SWEEP. `plot-reap.sh --sweep-temp --yes`, with the time of the last
 // run kept as a marker file's modification time under `.plot/state/`.
 export { tempSweepShell, TEMP_SWEEP_MARKER } from './temp-sweep/temp-sweep-shell.js';
