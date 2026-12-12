@@ -11,14 +11,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, 'fixtures/tiny-garden');
 
 describe('the board serves its service worker', () => {
-  let server;
+  let server: { port: number; kill: () => void } | undefined;
   before(async () => {
     server = await startServer(FIXTURE);
   });
   after(() => server?.kill());
 
   it('answers /sw.js as JavaScript with Cache-Control: no-cache', async () => {
-    const res = await fetchRaw(server.port, '/sw.js');
+    const res = await fetchRaw(server!.port, '/sw.js');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /^text\/javascript/);
     assert.equal(res.headers['cache-control'], 'no-cache');
@@ -26,8 +26,8 @@ describe('the board serves its service worker', () => {
   });
 
   it('names the served repository in the worker it serves', async () => {
-    const worker = (await fetchRaw(server.port, '/sw.js')).body;
-    const board = JSON.parse((await fetchRaw(server.port, '/api/board')).body);
+    const worker = (await fetchRaw(server!.port, '/sw.js')).body;
+    const board = JSON.parse((await fetchRaw(server!.port, '/api/board')).body);
     assert.ok(worker.includes(JSON.stringify(board.server.repo)), 'the worker carries server.repo');
   });
 });
