@@ -1,21 +1,10 @@
-/**
- * Topic extraction for story filtering.
- *
- * Uses a hybrid approach:
- * 1. Story slugs (human-curated domain concepts like "plot-board", "plot-gates")
- * 2. Meaningful compound terms from plan titles (hyphenated domain terms)
- *
- * This surfaces the domain vocabulary that actually matters for navigation,
- * rather than generic words that happen to appear frequently.
- */
+/** The plural the earlier vocabulary used for slices, as it appears in story and ticket prose. */
+const LEGACY_SLICES_WORD = 'waves';
 
-/**
- * Stop words that carry no semantic value for topic filtering.
- * Aggressive list to ensure only meaningful domain terms surface.
- */
+/** Words that carry no meaning as a topic, and that end no bigram. */
 const STOP_WORDS = new Set([
   // Plot implementation terms (too specific to the tool itself)
-  'plan', 'plans', 'branch', 'branches', 'wave', 'waves', 'sprint', 'sprints',
+  'plan', 'plans', 'branch', 'branches', 'wave', LEGACY_SLICES_WORD, 'sprint', 'sprints',
   'story', 'stories', 'board', 'agent', 'agents', 'fleet', 'dispatch',
   'ref', 'refs', 'scan', 'pulse', 'claim', 'claims', 'worktree', 'worktrees',
   'skill', 'skills', 'spoke', 'spokes', 'hub', 'phase', 'phases',
@@ -109,66 +98,7 @@ const STOP_WORDS = new Set([
   'nobody', 'somebody', 'anybody', 'everybody', 'someone', 'anyone', 'everyone',
 ]);
 
-/**
- * A topic keyword with its score (higher = more distinctive).
- */
-export interface TopicEntry {
-  topic: string;
-  score: number;
-  /** Number of matching stories plus matching tickets this topic appears in */
-  count: number;
-  /** Story slugs that contain this topic (for filtering) */
-  storySlugs: string[];
-  /** Ticket numbers (the tracker's own key) that contain this topic (for filtering) */
-  ticketKeys: string[];
-}
-
-/**
- * Input for topic extraction: a story with its title, plan titles, and body text.
- */
-export interface StoryDocument {
-  slug: string;
-  title: string;
-  planTitles: string[];
-  /** Story file body text (e.g. the `objective` and `design` sections) — read independently of title and plan titles. */
-  content?: string;
-}
-
-/**
- * Input for topic extraction: a ticket with its tracker key and title.
- *
- * The issue index carries no body text (`IssueIndexRow` holds only `number`,
- * `title`, `url`, and status/date fields), so a ticket contributes terms from
- * its title alone.
- */
-export interface TicketDocument {
-  /** The tracker's own key, e.g. `IssueIndexRow.number`. */
-  number: string;
-  title: string;
-}
-
-/**
- * Extract hyphenated compound terms from text.
- * These are often meaningful domain terms like "merge-queue", "status-drift".
- */
-function extractCompounds(text: string): string[] {
-  const compounds: string[] = [];
-  const matches = text.toLowerCase().match(/[a-z]+-[a-z]+(?:-[a-z]+)*/g) || [];
-  for (const match of matches) {
-    // Filter out compounds where all parts are stop words
-    const parts = match.split('-');
-    const meaningful = parts.filter((p) => p.length > 2 && !STOP_WORDS.has(p));
-    if (meaningful.length >= 1) {
-      compounds.push(match);
-    }
-  }
-  return compounds;
-}
-
-/**
- * Words that often form meaningful bigrams when followed by a noun.
- * These are modifiers that create domain concepts.
- */
+/** Words that start a bigram even where they are stop words. */
 const BIGRAM_MODIFIERS = new Set([
   // Adjectives that create domain concepts
   'parallel', 'master', 'main', 'base', 'draft', 'approved', 'delivered', 'released',
@@ -178,38 +108,7 @@ const BIGRAM_MODIFIERS = new Set([
   'identity', 'economics', 'model', 'gates', 'rules', 'drift', 'queue', 'truth',
 ]);
 
-/**
- * Extract meaningful two-word phrases (bigrams) from text.
- * Looks for modifier + noun patterns that form domain concepts.
- */
-function extractBigrams(text: string): string[] {
-  const bigrams: string[] = [];
-  const words = text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 2);
-
-  for (let i = 0; i < words.length - 1; i++) {
-    const first = words[i];
-    const second = words[i + 1];
-
-    // Skip if either is a basic stop word
-    if (STOP_WORDS.has(first) && !BIGRAM_MODIFIERS.has(first)) continue;
-    if (STOP_WORDS.has(second)) continue;
-
-    // Include if first word is a known modifier, or if both are meaningful
-    if (BIGRAM_MODIFIERS.has(first) || (!STOP_WORDS.has(first) && !STOP_WORDS.has(second))) {
-      bigrams.push(`${first} ${second}`);
-    }
-  }
-
-  return bigrams;
-}
-
-/**
- * Basic stop words for slug filtering (a minimal set to remove noise).
- */
+/** Words a story slug contributes no keyword for. */
 const SLUG_STOP_WORDS = new Set([
   'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
   'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should',
@@ -221,122 +120,154 @@ const SLUG_STOP_WORDS = new Set([
   'already', 'asks', 'knows', 'holds', 'matters', 'blank',
 ]);
 
+/** Terms never returned as a topic. */
+const NOISE_TERMS = new Set([
+  // Numeric words
+  'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand',
+  'sixty-seven', 'twenty-four', 'thirty-two',
+  // Overly generic compound terms
+  'first-class', 'long-term', 'short-term', 'real-time', 'high-level', 'low-level',
+  'long-horizon', 'next-step', 'last-step',
+]);
+
+/** One topic: a term, and the stories and tickets whose text holds it. */
+export interface TopicEntry {
+  topic: string;
+  /** Equal to `count`. */
+  score: number;
+  /** The number of stories plus the number of tickets that hold the term. */
+  count: number;
+  /** The slugs of the stories that hold the term. */
+  storySlugs: string[];
+  /** The tracker keys of the tickets that hold the term. */
+  ticketKeys: string[];
+}
+
+/** One story as the topic set reads it. */
+export interface TopicStory {
+  slug: string;
+  title: string;
+  planTitles: string[];
+  /** The story's body text: its whole objective and its design section. */
+  content?: string;
+}
+
+/** One ticket as the topic set reads it: its tracker key and its title. */
+export interface TopicTicket {
+  /** The tracker's own key, e.g. `IssueIndexRow.number`. */
+  number: string;
+  title: string;
+}
+
+/** What {@link storyTopicInput} reads from one story card. */
+export interface StoryTopicFacts {
+  slug: string;
+  /** The story's title; `''` reads as the slug with spaces. */
+  title: string;
+  /** The plans that name the story; a plan's `''` title reads as its slug with spaces. */
+  plans: readonly { slug: string; title?: string }[];
+  /** The whole `## Objective` section, as `storyRecordOf` returns it in `objectiveText`. */
+  objectiveText: string;
+  /** The whole `## Design` section. */
+  design: string;
+}
+
 /**
- * Extract meaningful domain keywords from a story slug.
- * Returns compound topic (2-3 meaningful words joined) plus individual words.
+ * One story as the topic set's input.
+ *
+ * @param story - the story's slug, title, plans, whole objective and design section.
+ * @returns the topic story, its `content` the objective and the design section joined by a blank line.
  */
-function keywordsFromSlug(slug: string): string[] {
-  // Remove common prefixes
+export const storyTopicInput = (story: StoryTopicFacts): TopicStory => ({
+  slug: story.slug,
+  title: story.title || story.slug.replace(/-/g, ' '),
+  planTitles: story.plans.map((p) => p.title || p.slug.replace(/-/g, ' ')),
+  content: [story.objectiveText, story.design].filter(Boolean).join('\n\n'),
+});
+
+/** The hyphenated compounds in `text` with at least one part longer than two characters that is no stop word. */
+const compoundsOf = (text: string): string[] =>
+  (text.toLowerCase().match(/[a-z]+-[a-z]+(?:-[a-z]+)*/g) || []).filter((match) =>
+    match.split('-').some((p) => p.length > 2 && !STOP_WORDS.has(p)),
+  );
+
+/** The adjacent word pairs in `text` that start with a modifier or hold two non-stop words. */
+const bigramsOf = (text: string): string[] => {
+  const bigrams: string[] = [];
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2);
+  for (let i = 0; i < words.length - 1; i++) {
+    const first = words[i]!;
+    const second = words[i + 1]!;
+    if (STOP_WORDS.has(first) && !BIGRAM_MODIFIERS.has(first)) continue;
+    if (STOP_WORDS.has(second)) continue;
+    bigrams.push(`${first} ${second}`);
+  }
+  return bigrams;
+};
+
+/** A slug's keywords: its first three meaningful words joined by hyphens, then each meaningful word. */
+const keywordsFromSlug = (slug: string): string[] => {
   const cleaned = slug
     .replace(/^(plot-|the-|a-|an-|setup-)/, '')
     .replace(/(-v\d+|-wip|-draft)$/, '');
-
-  // Filter to meaningful words only
-  const words = cleaned
-    .split('-')
-    .filter((w) => w.length > 2 && !SLUG_STOP_WORDS.has(w));
-
+  const words = cleaned.split('-').filter((w) => w.length > 2 && !SLUG_STOP_WORDS.has(w));
   if (words.length === 0) return [];
+  return [words.slice(0, 3).join('-'), ...words];
+};
 
-  // Create a compound topic from first 2-3 meaningful words
-  const compound = words.slice(0, 3).join('-');
-
-  // Return compound + individual words (for matching across stories)
-  return [compound, ...words];
-}
-
-/**
- * Terms a single story document contributes: slug keywords, compound terms
- * and bigrams from its title, plan titles, and body text alike.
- */
-function termsFromStory(story: StoryDocument): Set<string> {
-  const slugKeywords = keywordsFromSlug(story.slug);
-  const planCompounds = story.planTitles.flatMap((t) => extractCompounds(t));
-  const titleBigrams = extractBigrams(story.title);
-  const planBigrams = story.planTitles.flatMap((t) => extractBigrams(t));
-  const contentCompounds = story.content ? extractCompounds(story.content) : [];
-  const contentBigrams = story.content ? extractBigrams(story.content) : [];
-
-  return new Set([
-    ...slugKeywords,
-    ...planCompounds,
-    ...titleBigrams,
-    ...planBigrams,
-    ...contentCompounds,
-    ...contentBigrams,
+/** The terms one story contributes: slug keywords, plan-title compounds, bigrams of title and plan titles, and compounds and bigrams of its content. */
+const termsFromStory = (story: TopicStory): Set<string> =>
+  new Set([
+    ...keywordsFromSlug(story.slug),
+    ...story.planTitles.flatMap(compoundsOf),
+    ...bigramsOf(story.title),
+    ...story.planTitles.flatMap(bigramsOf),
+    ...(story.content ? compoundsOf(story.content) : []),
+    ...(story.content ? bigramsOf(story.content) : []),
   ]);
-}
+
+/** The terms one ticket contributes: the compounds and bigrams of its title. */
+const termsFromTicket = (ticket: TopicTicket): Set<string> =>
+  new Set([...compoundsOf(ticket.title), ...bigramsOf(ticket.title)]);
+
+/** Adds `key` to the set `term` maps to. */
+const index = (map: Map<string, Set<string>>, term: string, key: string): void => {
+  const keys = map.get(term) ?? new Set<string>();
+  keys.add(key);
+  map.set(term, keys);
+};
 
 /**
- * Terms a single ticket contributes: compound terms and bigrams from its
- * title — the only text the issue index carries.
+ * The topic set of the Discovery tag cloud: the terms that stories and tickets share.
+ *
+ * A topic's `count` sums the stories and the tickets that hold it. A term that
+ * every story and every ticket holds, and a noise term, is never a topic. Where
+ * at least `maxTopics / 2` topics have a count of 2 or more, the result holds
+ * only those; otherwise it holds them all and fills up with count-1 topics,
+ * hyphenated terms first, then by name.
+ *
+ * @param stories - the stories.
+ * @param tickets - the tickets; `[]` builds the set from stories alone.
+ * @param maxTopics - the most topics returned.
+ * @returns the topics by count, highest first, then by name; `[]` where there are no stories and no tickets.
  */
-function termsFromTicket(ticket: TicketDocument): Set<string> {
-  return new Set([
-    ...extractCompounds(ticket.title),
-    ...extractBigrams(ticket.title),
-  ]);
-}
-
-/**
- * Extract topics from stories and tickets for filtering.
- *
- * Uses a domain-focused approach:
- * 1. Extract keywords from story slugs (human-curated domain concepts)
- * 2. Extract meaningful compound terms from plan titles, story body text, and ticket titles
- * 3. Rank by how many stories and tickets share each topic (for filter utility)
- *
- * A topic's `count` sums matching stories and matching tickets together, and
- * the "every row" exclusion compares against the combined total — a topic in
- * every story AND every ticket is noise; one in every story but only some
- * tickets (or vice versa) still narrows the board.
- *
- * @param stories Array of story documents
- * @param tickets Array of ticket documents
- * @param maxTopics Maximum number of topics to return (default 12)
- * @returns Topics sorted by count (most useful for filtering), then alphabetically
- */
-export function extractTopics(
-  stories: StoryDocument[],
-  tickets: TicketDocument[] = [],
+export const topicSet = (
+  stories: readonly TopicStory[],
+  tickets: readonly TopicTicket[] = [],
   maxTopics = 12,
-): TopicEntry[] {
+): TopicEntry[] => {
   if (stories.length === 0 && tickets.length === 0) return [];
-
-  // Track which stories and tickets each topic appears in
   const topicToStories = new Map<string, Set<string>>();
   const topicToTickets = new Map<string, Set<string>>();
-
-  for (const story of stories) {
-    for (const term of termsFromStory(story)) {
-      const storySet = topicToStories.get(term) ?? new Set();
-      storySet.add(story.slug);
-      topicToStories.set(term, storySet);
-    }
-  }
-
-  for (const ticket of tickets) {
-    for (const term of termsFromTicket(ticket)) {
-      const ticketSet = topicToTickets.get(term) ?? new Set();
-      ticketSet.add(ticket.number);
-      topicToTickets.set(term, ticketSet);
-    }
-  }
-
-  // Terms to exclude (noise that slipped through)
-  const NOISE_TERMS = new Set([
-    // Numeric words
-    'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand',
-    'sixty-seven', 'twenty-four', 'thirty-two',
-    // Overly generic compound terms
-    'first-class', 'long-term', 'short-term', 'real-time', 'high-level', 'low-level',
-    'long-horizon', 'next-step', 'last-step',
-  ]);
+  for (const story of stories) for (const term of termsFromStory(story)) index(topicToStories, term, story.slug);
+  for (const ticket of tickets) for (const term of termsFromTicket(ticket)) index(topicToTickets, term, ticket.number);
 
   const allTerms = new Set([...topicToStories.keys(), ...topicToTickets.keys()]);
   const totalRows = stories.length + tickets.length;
-
-  // Convert to array and sort by count
   const allTopics = Array.from(allTerms)
     .map((topic) => {
       const storySlugs = Array.from(topicToStories.get(topic) ?? []);
@@ -344,29 +275,17 @@ export function extractTopics(
       const count = storySlugs.length + ticketKeys.length;
       return { topic, score: count, count, storySlugs, ticketKeys };
     })
-    // Exclude noise terms and topics in EVERY story and EVERY ticket
     .filter((t) => !NOISE_TERMS.has(t.topic) && t.count < totalRows)
-    // Sort by count desc, then alphabetically
     .sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
 
-  // Prefer topics that appear in 2+ rows (better for filtering)
   const multiRow = allTopics.filter((t) => t.count >= 2);
-
-  // If we have enough multi-row topics, use those
-  // Otherwise, fill with single-row topics (compound slugs are still useful)
-  if (multiRow.length >= maxTopics / 2) {
-    return multiRow.slice(0, maxTopics);
-  }
-
-  // Mix: all multi-row + some single-row to fill
+  if (multiRow.length >= maxTopics / 2) return multiRow.slice(0, maxTopics);
   const singleRow = allTopics
     .filter((t) => t.count === 1)
-    // Prefer compound topics (hyphenated) over single words
     .sort((a, b) => {
       const aCompound = a.topic.includes('-') ? 1 : 0;
       const bCompound = b.topic.includes('-') ? 1 : 0;
       return bCompound - aCompound || a.topic.localeCompare(b.topic);
     });
-
   return [...multiRow, ...singleRow].slice(0, maxTopics);
-}
+};

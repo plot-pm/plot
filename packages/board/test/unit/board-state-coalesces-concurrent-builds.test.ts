@@ -21,6 +21,7 @@ const calls = vi.hoisted(() => ({ count: 0, failing: false }));
 const FIXTURE_BOARD: Board = {
   generatedAt: '2026-10-19T00:00:00.000Z',
   columns: [],
+  topicStories: [],
   dispatch: { available: false, reason: '' },
   server: { restartCommand: '', port: 0, branch: '', hostUser: '', gitEmail: '', people: {}, repo: '', ci: '' },
 } as unknown as Board;

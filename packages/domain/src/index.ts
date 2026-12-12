@@ -97,6 +97,7 @@ export * from './rules/unrecorded-slice-prs.js';
 export * from './rules/story-card-facts.js';
 export * from './rules/story-issue.js';
 export * from './rules/lanes-for-topic.js';
+export * from './rules/topic-set.js';
 export * from './rules/lanes-for-reader.js';
 export * from './rules/chip-row.js';
 export * from './rules/plan-status-counts.js';
