@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +27,7 @@ import { handleFleetSettings } from './fleet-settings.js';
 import { handleTransition } from './transition.js';
 import { refuseIfGated } from './write-gate.js';
 import { appAssetAt } from './app-manifest.js';
+import { serviceWorkerAt, serviceWorkerSource } from './service-worker.js';
 import { agentPanel } from './agent-panel.js';
 import { workerLog } from './worker-log.js';
 import { exitWhenIdle, exitWithParent } from './lifetime.js';
@@ -60,6 +62,16 @@ import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/pro
 // self-contained file, served from memory (no filesystem static serving, so no
 // path-traversal surface).
 import clientHtml from '../../dist/client/index.html';
+
+/**
+ * The board's version as its service worker names it in its cache: a hash of
+ * the page and the worker code, so a rebuild of either is a new version.
+ */
+const BOARD_VERSION = createHash('sha256')
+  .update(clientHtml)
+  .update(serviceWorkerSource({ version: '', repo: '' }))
+  .digest('hex')
+  .slice(0, 12);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1021,6 +1033,15 @@ async function handleRequest(
   if (appAsset) {
     res.writeHead(200, { 'Content-Type': appAsset.type });
     res.end(appAsset.body);
+    return;
+  }
+
+  // The service worker, served from memory like the icons. `no-cache` makes
+  // the browser ask the server on every update check.
+  const worker = serviceWorkerAt(url.pathname, { version: BOARD_VERSION, repo: opts.repoRoot });
+  if (worker) {
+    res.writeHead(200, { 'Content-Type': worker.type, 'Cache-Control': worker.cacheControl });
+    res.end(worker.body);
     return;
   }
 

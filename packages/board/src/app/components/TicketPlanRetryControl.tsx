@@ -3,6 +3,7 @@ import { ticketPlanRetryAction } from '@plot-pm/domain/rules/ticket-plan-retry-a
 import type { AgentRow } from '../../contract/schema.js';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import { boardUrl } from '../lib/board-path.js';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
 import { AmendReadingsContext } from './AmendControls.js';
 
 /** The props of {@link TicketPlanRetryControl}. */
@@ -25,13 +26,14 @@ type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'failed'; message:
  */
 export const TicketPlanRetryControl = ({ row, unattended, fetcher = fetch }: TicketPlanRetryControlProps) => {
   const readings = useContext(AmendReadingsContext);
+  const block = useContext(WriteBlock);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const key = row.ticketPlanRetry?.key;
-  const control = ticketPlanRetryAction({
+  const control = blockedControl(ticketPlanRetryAction({
     unattended: unattended ?? readings.unattended,
     busy: state.kind === 'sending',
     ...row.ticketPlanRetry,
-  });
+  }), block);
 
   const send = async () => {
     setState({ kind: 'sending' });

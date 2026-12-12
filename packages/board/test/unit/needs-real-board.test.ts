@@ -422,6 +422,13 @@ describe('the arms have a population in the real suite', () => {
       // the same-origin check, which only the real handler decides. Its body is
       // refused as not an object, so nothing is written.
       //
+      // the-board-opens-offline.browser.test.ts joined it on 2026-12-12. It
+      // POSTs `/api/fleet-controls` with the board online and intercepts
+      // nothing: the subject is that the service worker passes a write to the
+      // network rather than answering it from the copy, which only a real
+      // server and a real worker show. Its body is refused as not an object,
+      // so nothing is written.
+      //
       // THE LIST STAYS EXACT. It is `toEqual` because an arm that quietly
       // widened is the failure this mechanism exists to prevent, so a new
       // holder is added deliberately with its reason, never absorbed by a
@@ -436,6 +443,7 @@ describe('the arms have a population in the real suite', () => {
       expect(holders.sort()).toEqual([
         'approve.browser.test.ts',
         'serves-while-it-dispatches.test.ts',
+        'the-board-opens-offline.browser.test.ts',
         'the-board-serves-under-a-path.browser.test.ts',
       ]);
     });
