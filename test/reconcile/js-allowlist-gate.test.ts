@@ -125,7 +125,7 @@ for (const suppression of SUPPRESSIONS) {
   }));
 }
 
-test('a suppression outside the converted files passes, and "as anything" is not "as any"', withFixture(({ work }) => {
+test('a suppression outside the converted files passes, and a cast to a type named anything passes', withFixture(({ work }) => {
   write(work, 'packages/x/src/a.ts', `// ${TS}ignore\nexport const a = 1;\n`);
   write(work, 'test/reconcile/typed.test.ts', `type anything = number;\nexport const a = 1 ${'as'} anything;\n`);
   commit(work, 'outside the list');
