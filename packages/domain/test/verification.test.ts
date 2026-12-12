@@ -108,6 +108,15 @@ describe('verifiedValue and verificationBody', () => {
     ).toBe('2026-10-12, delivery 2026-10-05 at aaaaaaa, judged at bbbbbbb with tools at ccccccc, 1 supported, 1 refuted');
   });
 
+  it('names an installed Plot\'s version whole', () => {
+    expect(
+      verifiedValue(
+        { today: '2026-10-12', deliveredOn: '2026-10-05', delivery: 'aaaaaaaaaa', judged: 'bbbbbbbbbb', tools: '2.100.10' },
+        fold.verdicts,
+      ),
+    ).toBe('2026-10-12, delivery 2026-10-05 at aaaaaaa, judged at bbbbbbb with tools at 2.100.10, 1 supported, 1 refuted');
+  });
+
   it('renders one line per claim naming the lenses', () => {
     expect(verificationBody(fold.verdicts)).toBe(
       '- Claim-1 supported — one — 2 of 2 (a, b)\n- Claim-2 refuted — two — b refuted; a supported\n',

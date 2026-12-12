@@ -36,6 +36,7 @@ import {
   type ChecklistEntry,
 } from '@plot-pm/domain/rules/release-checklist';
 import { refutedClaims, type RefutedClaim } from '@plot-pm/domain/rules/verification-record';
+import { toolsSourceOf, type ToolsSource } from '@plot-pm/domain/rules/tools-source';
 import {
   foldVerification,
   issueReference,
@@ -74,12 +75,15 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * plot-verify.mjs status
  * ```
  *
- * `prepare` builds two detached trees under `.plot/state/verify/<slug>/`:
- * `tools/` at `origin/<main>` and `pin/` at the commit that added the plan's
- * `Delivered:` value, or at the `--at` commit. Every command of the run takes
- * its code from `tools/`: a copy started from anywhere else hands its command
- * over to `tools/`'s `plot-verify.mjs` once that tree exists, and prints its
- * output. `pin/` is a working directory and a source of files. The repository
+ * `prepare` builds `pin/` under `.plot/state/verify/<slug>/` at the commit that
+ * added the plan's `Delivered:` value, or at the `--at` commit. Where
+ * `origin/<main>` holds both bundles at the running bundle's own path, the
+ * tools are `vendored`: `prepare` also builds `tools/` at `origin/<main>`, and a
+ * copy started from anywhere else hands its command over to `tools/`'s
+ * `plot-verify.mjs` and prints its output. Otherwise the tools are `installed`:
+ * the running Plot is the tools, `prepare` builds no `tools/`, and every command
+ * runs in place. `prepare` prints `tools-root:` with the directory that holds
+ * the tools' `skills/`. `pin/` is a working directory and a source of files. The repository
  * root is the one the git common directory names, so any tree of the
  * repository serves as the working directory. `record` folds the juror files
  * `verify-<lens>.md` into one verdict per claim, books the `Verified:` line and
@@ -114,8 +118,12 @@ const HANDOVER_ENV = 'PLOT_VERIFY_HANDED_OVER';
 /** The bundle's path below the scripts directory. */
 const BUNDLE = path.join('board', 'plot-verify.mjs');
 
-/** What `prepare` leaves for `fold` and `record`. */
-interface RunFacts {
+/**
+ * What `prepare` leaves for `fold` and `record`.
+ *
+ * A `run.json` written before `toolsSource` existed reads as `vendored`.
+ */
+export interface RunFacts {
   slug: string;
   /** The plan file, relative to the repository root. */
   plan: string;
@@ -123,8 +131,12 @@ interface RunFacts {
   delivery: string;
   /** The commit the claims are judged at: `--at`, or the delivery commit. */
   judged: string;
-  /** The commit the tools tree sits at. */
+  /** The tools' identity: the tools tree's commit for `vendored`, the installed Plot's version for `installed`. */
   tools: string;
+  /** Where the tools come from. */
+  toolsSource: ToolsSource;
+  /** The tools tree's path for `vendored`, the installed Plot's root for `installed`; empty in a `run.json` that predates it. */
+  toolsRoot: string;
   /** The `Delivered:` date the plan carries at the delivery commit. */
   deliveredOn: string;
   /** Every path the plan's merged slice branches changed. */
@@ -235,13 +247,15 @@ const findPlanFile = async (ctx: Context, slug: string): Promise<string> => {
  *
  * @param repoRoot - the repository root.
  * @param slug - the plan's slug.
- * @returns the facts of the prepared run.
+ * @returns the facts of the prepared run; `toolsSource` reads `vendored` and
+ *   `toolsRoot` reads empty where the file carries neither.
  * @throws {Refused} when no run was prepared.
  */
-const readFacts = (repoRoot: string, slug: string): RunFacts => {
+export const readFacts = (repoRoot: string, slug: string): RunFacts => {
   const file = path.join(runDir(repoRoot, slug), 'run.json');
   if (!existsSync(file)) throw new Refused(`no prepared run for '${slug}' — run: plot-verify.mjs prepare ${slug}`);
-  return JSON.parse(readFileSync(file, 'utf8')) as RunFacts;
+  const read = JSON.parse(readFileSync(file, 'utf8')) as Partial<RunFacts> & Omit<RunFacts, 'toolsSource' | 'toolsRoot'>;
+  return { ...read, toolsSource: read.toolsSource === 'installed' ? 'installed' : 'vendored', toolsRoot: read.toolsRoot ?? '' };
 };
 
 /**
@@ -280,6 +294,34 @@ const changedFilesOf = async (ctx: Context, branches: readonly string[]): Promis
 /** Matches a filled `Delivered:` line and captures its date. */
 const DELIVERED_ON = /^[ \t]*[-*][ \t]*\*\*Delivered:\*\*[ \t]*(\d{4}-\d{2}-\d{2})/m;
 
+/** The two bundles a run's tools must hold below the scripts directory's `board/`. */
+const TOOL_BUNDLES = ['plot-verify.mjs', 'plot-local-checks.mjs'] as const;
+
+/**
+ * The installed Plot's root: the directory holding `skills/`, three levels
+ * above the scripts directory `skills/plot/scripts`.
+ */
+const installRootOf = (scriptDir: string): string => path.resolve(scriptDir, '..', '..', '..');
+
+/**
+ * The installed Plot's version.
+ *
+ * @param root - the installed Plot's root.
+ * @returns the `version` of `.claude-plugin/plugin.json`, else of `package.json`,
+ *   else `unknown`.
+ */
+const installedVersion = (root: string): string => {
+  for (const file of [path.join(root, '.claude-plugin', 'plugin.json'), path.join(root, 'package.json')]) {
+    try {
+      const version = (JSON.parse(readFileSync(file, 'utf8')) as { version?: unknown }).version;
+      if (typeof version === 'string' && version !== '') return version;
+    } catch {
+      // An absent or unreadable file names no version; the next one may.
+    }
+  }
+  return 'unknown';
+};
+
 /** The tools tree's copy of this bundle for one run. */
 const toolsBundle = (ctx: Context, slug: string): string =>
   path.join(runDir(ctx.repoRoot, slug), 'tools', ctx.scriptsRel, BUNDLE);
@@ -287,10 +329,12 @@ const toolsBundle = (ctx: Context, slug: string): string =>
 /**
  * Whether this invocation hands its command over to the tools tree's copy.
  *
+ * An `installed` run has no tools tree, so every command of it runs in place.
+ *
  * @param ctx - the ports and paths.
  * @param slug - the plan's slug.
  * @returns `true` where the tools tree holds a copy and this process is neither
- *   that copy nor a command already handed over.
+ *   that copy nor a command already handed over; `false` for an `installed` run.
  */
 const handsOver = (ctx: Context, slug: string): boolean => {
   if (process.env[HANDOVER_ENV] === '1') return false;
@@ -335,14 +379,21 @@ const handOver = async (
 };
 
 /**
- * Builds the tools tree at a freshly fetched `origin/<main>`.
+ * Names the run's tools source and keeps the tools tree only for `vendored`.
+ *
+ * Adds a tree at a freshly fetched `origin/<main>` and asks
+ * {@link toolsSourceOf} whether it holds both bundles at `scriptsRel`. For
+ * `vendored` the tree stays as the tools. For `installed` the tree is removed,
+ * and the running Plot's scripts directory must hold both bundles.
  *
  * @param ctx - the ports and paths.
  * @param slug - the plan's slug.
- * @throws {Refused} on `fetch-failed` and `tools-unavailable`; the run's
- *   directory is removed first.
+ * @returns the source.
+ * @throws {Refused} on `fetch-failed`, and on `tools-unavailable` naming the
+ *   path checked in the tools tree and the path checked in the installed Plot;
+ *   the run's directory is removed first.
  */
-const prepareTools = async (ctx: Context, slug: string): Promise<void> => {
+const prepareTools = async (ctx: Context, slug: string): Promise<ToolsSource> => {
   const main = await resolveMain(ctx);
   const fetched = await git(ctx.repoRoot, ['fetch', '-q', 'origin', main]);
   if (fetched.code !== 0) {
@@ -357,10 +408,22 @@ const prepareTools = async (ctx: Context, slug: string): Promise<void> => {
   try {
     const added = await ctx.trees.add(tools, head.stdout.trim());
     if (!added.ok) throw new Refused(`tools-unavailable: could not add a tree at origin/${main}`);
-    for (const needed of ['plot-verify.mjs', 'plot-local-checks.mjs']) {
-      const wanted = path.join(tools, ctx.scriptsRel, 'board', needed);
-      if (!existsSync(wanted)) throw new Refused(`tools-unavailable: ${wanted}`);
+    const vendoredAt = (name: string): string => path.join(tools, ctx.scriptsRel, 'board', name);
+    const source = toolsSourceOf({
+      verifyBundle: existsSync(vendoredAt('plot-verify.mjs')),
+      localChecksBundle: existsSync(vendoredAt('plot-local-checks.mjs')),
+    });
+    if (source === 'vendored') return source;
+    const vendoredMissing = TOOL_BUNDLES.map(vendoredAt).find((wanted) => !existsSync(wanted)) ?? '';
+    const installedMissing = TOOL_BUNDLES.map((name) => path.join(ctx.scriptDir, 'board', name)).find((wanted) => !existsSync(wanted));
+    if (installedMissing !== undefined) {
+      throw new Refused(
+        `tools-unavailable: origin/${main} holds no ${vendoredMissing}, and the installed Plot at ${installRootOf(ctx.scriptDir)} holds no ${installedMissing}`,
+      );
     }
+    await ctx.trees.removeOnly(tools);
+    await ctx.trees.prune();
+    return source;
   } catch (err) {
     await removeRun(ctx, slug);
     throw err;
@@ -381,24 +444,37 @@ const archiveJurors = (ctx: Context, slug: string): void => {
 };
 
 /**
- * Builds the pinned tree and the run's facts, beside an existing tools tree.
+ * Builds the pinned tree and the run's facts.
+ *
+ * A `vendored` run needs the tools tree beside it; an `installed` run takes the
+ * running Plot's root and version as its tools.
  *
  * @param ctx - the ports and paths.
  * @param args - the request.
  * @param rel - the plan file, relative to the repository root.
+ * @param source - where the run's tools come from.
  * @param write - where progress goes.
  * @returns the exit code.
- * @throws {Refused} on `tools-unavailable`, `pin-not-found` and
- *   `install-failed`; the run's directory is removed first.
+ * @throws {Refused} on `tools-unavailable` (a `vendored` run with no tools
+ *   tree), `pin-not-found` and `install-failed`; the run's directory is
+ *   removed first.
  */
-const preparePin = async (ctx: Context, args: Args, rel: string, write: Printer): Promise<number> => {
+const preparePin = async (ctx: Context, args: Args, rel: string, source: ToolsSource, write: Printer): Promise<number> => {
   const dir = runDir(ctx.repoRoot, args.slug);
   const tools = path.join(dir, 'tools');
   const pin = path.join(dir, 'pin');
   try {
-    const toolsHead = existsSync(tools) ? await git(tools, ['rev-parse', 'HEAD']) : null;
-    if (toolsHead === null || toolsHead.code !== 0) throw new Refused(`tools-unavailable: no tools tree at ${tools}`);
-    const toolsSha = toolsHead.stdout.trim();
+    let toolsId: string;
+    let toolsRoot: string;
+    if (source === 'vendored') {
+      const toolsHead = existsSync(tools) ? await git(tools, ['rev-parse', 'HEAD']) : null;
+      if (toolsHead === null || toolsHead.code !== 0) throw new Refused(`tools-unavailable: no tools tree at ${tools}`);
+      toolsId = toolsHead.stdout.trim();
+      toolsRoot = tools;
+    } else {
+      toolsRoot = installRootOf(ctx.scriptDir);
+      toolsId = installedVersion(toolsRoot);
+    }
 
     const main = await ctx.refs.defaultBranch();
     if (!main.ok) throw new Refused('pin-not-found: the default branch cannot be named');
@@ -433,11 +509,15 @@ const preparePin = async (ctx: Context, args: Args, rel: string, write: Printer)
     const branches = record.ok ? record.value.slices.flatMap((s) => s.branches.filter((b) => !b.deferred).map((b) => b.branch)) : [];
     const files = await changedFilesOf(ctx, branches);
     archiveJurors(ctx, args.slug);
-    const facts: RunFacts = { slug: args.slug, plan: rel, delivery, judged, tools: toolsSha, deliveredOn, files };
+    const facts: RunFacts = {
+      slug: args.slug, plan: rel, delivery, judged, tools: toolsId, toolsSource: source, toolsRoot, deliveredOn, files,
+    };
     writeFileSync(path.join(dir, 'run.json'), `${JSON.stringify(facts, null, 2)}\n`);
     writeFileSync(path.join(dir, 'files.txt'), files.map((f) => `${f}\n`).join(''));
-    write(`step: pin ${judged.slice(0, 7)} delivery ${delivery.slice(0, 7)} tools ${toolsSha.slice(0, 7)} install ${installMs} ms\n`);
-    write(`summary: pin=${judged} delivery=${delivery} tools=${toolsSha} install_ms=${installMs} files=${files.length}\n`);
+    const toolsShown = source === 'vendored' ? toolsId.slice(0, 7) : `${toolsId} (installed)`;
+    write(`step: pin ${judged.slice(0, 7)} delivery ${delivery.slice(0, 7)} tools ${toolsShown} install ${installMs} ms\n`);
+    write(`summary: pin=${judged} delivery=${delivery} tools=${toolsId} install_ms=${installMs} files=${files.length}\n`);
+    write(`tools-root: ${toolsRoot}\n`);
     return 0;
   } catch (err) {
     await removeRun(ctx, args.slug);
@@ -448,8 +528,9 @@ const preparePin = async (ctx: Context, args: Args, rel: string, write: Printer)
 /**
  * Builds the pinned run's trees and facts.
  *
- * The tools tree comes first. A copy other than the tools tree's then hands the
- * rest of `prepare` over to that copy, which builds the pinned tree.
+ * The tools source comes first. For `vendored`, a copy other than the tools
+ * tree's then hands the rest of `prepare` over to that copy, which builds the
+ * pinned tree. For `installed`, this process builds the pinned tree itself.
  *
  * @param ctx - the ports and paths.
  * @param args - the request.
@@ -471,11 +552,13 @@ const prepare = async (
   if (planFile === '') throw new Refused(`no plan found for '${args.slug}'`);
   const rel = realPlanPath(ctx.repoRoot, planFile) ?? planFile;
 
+  // A handed-over `prepare` runs in the tools tree's copy, so its run is `vendored`.
+  let source: ToolsSource = 'vendored';
   if (process.env[HANDOVER_ENV] !== '1') {
-    await prepareTools(ctx, args.slug);
-    if (handsOver(ctx, args.slug)) return handOver(ctx, args.slug, argv, write, warn);
+    source = await prepareTools(ctx, args.slug);
+    if (source === 'vendored' && handsOver(ctx, args.slug)) return handOver(ctx, args.slug, argv, write, warn);
   }
-  return preparePin(ctx, args, rel, write);
+  return preparePin(ctx, args, rel, source, write);
 };
 
 /**
@@ -874,8 +957,9 @@ const scriptsRelOf = async (scriptDir: string, repoRoot: string): Promise<string
 /**
  * Dispatches one subcommand.
  *
- * A command for a run whose tools tree exists goes to that tree's copy of this
- * bundle, unless this process is that copy.
+ * A command for a `vendored` run whose tools tree exists goes to that tree's
+ * copy of this bundle, unless this process is that copy. A command for an
+ * `installed` run runs in place.
  *
  * @param argv - the arguments after the script name.
  * @param cwd - a directory inside the repository or one of its linked trees.
