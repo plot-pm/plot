@@ -46,7 +46,7 @@ else
     domain: ($all or $domain),
     fleet: $fleet,
     e2e: ($all or $contract or $board or $domain or $fleet),
-    macos: ($all or any($paths[]; endswith(".sh")) or any($contracts[]; test("^test/reconcile/[^/]*gate[^/]*[.]test[.]mjs$"))),
+    macos: ($all or any($paths[]; endswith(".sh")) or any($contracts[]; test("^test/reconcile/[^/]*gate[^/]*[.]test[.](mjs|ts)$"))),
     census: ($all or $board or $fleet or any($paths[]; under("skills/plot/scripts"))),
     checks: true,
     widened_by: ($wide | join(" "))
