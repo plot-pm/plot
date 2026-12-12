@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:**
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `bug/dispatch-and-hooks-ask-the-install-bundle`
 - **Started:** 2026-12-12, Jan Wloka, `bug/launchers-name-the-installed-plugin`
 - **Started:** 2026-12-12, Jan Wloka, `bug/a-gate-refuses-marketplace-paths`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
