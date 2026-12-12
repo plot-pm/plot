@@ -715,6 +715,39 @@ test('dispatch: the Brief command runs marked as a main-checkout writer', () => 
   fs.rmSync(t, { recursive: true, force: true });
 });
 
+// THE SPAWN CONTRACT REACHES THE BRIEF SPAWN AND NOTHING ELSE (#2756). An
+// `export` in `request_brief` left `PLOT_SPAWN_CONTRACT` set in the dispatch
+// process after the function returned, so every later child inherited it. The
+// harness runs the function as `plot-dispatch.sh` defines it, with stubs for
+// its collaborators and a `node` on PATH that answers the contract.
+test('dispatch: the brief spawn sees PLOT_SPAWN_CONTRACT and the dispatch process does not keep it', () => {
+  const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-briefcontract-')));
+  const bin = path.join(t, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'node'), "#!/bin/sh\necho \"export PLOT_SPAWN_CONTRACT='7'\"\n", { mode: 0o755 });
+  const seen = path.join(t, 'seen');
+  const fn = fs.readFileSync(dispatch, 'utf8').match(/^request_brief\(\) \{[\s\S]*?\n\}\n/m)[0];
+  const harness = path.join(t, 'harness.sh');
+  fs.writeFileSync(harness, [
+    `repo_root=${JSON.stringify(t)}; script_dir=${JSON.stringify(t)}`,
+    `brief_command() { cat <<'CMD'\nsh -c 'printf %s "$PLOT_SPAWN_CONTRACT" > ${seen}' plot-brief\nCMD\n}`,
+    'implement_skill_reach() { return 0; }',
+    'brief_prompt() { echo prompt; }',
+    'brief_ref() { echo "origin/main:.plot/briefs/x.md"; }',
+    fn,
+    'request_brief feature/x x >/dev/null',
+    'printf %s "${PLOT_SPAWN_CONTRACT-unset}"',
+  ].join('\n'));
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  delete env.PLOT_SPAWN_CONTRACT;
+  const parent = execFileSync('bash', [harness], { encoding: 'utf8', env, timeout: 10_000 });
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline && !fs.existsSync(seen)) execFileSync('sleep', ['0.1']);
+  assert.equal(parent, 'unset', 'the dispatch process must not keep PLOT_SPAWN_CONTRACT after the brief spawn');
+  assert.equal(fs.readFileSync(seen, 'utf8'), '7', 'the brief spawn must see the contract the bundle answered');
+  fs.rmSync(t, { recursive: true, force: true });
+});
+
 test('dispatch: with no Brief command it refuses by name and calls nothing', () => {
   // The second arm, and the reason `absent` is modelled as a named refusal
   // rather than an error. A project that has never set the key behaves exactly

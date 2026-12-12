@@ -594,9 +594,12 @@ export const readRegistry = async (
 /**
  * How many host calls the current tick has made.
  *
- * The two worlds, the fresh-agent step's ports and the nothing-done step's
- * `prOpen` port each add one per host call, including a release either step
- * triggers through `releaseClaimOf`. The loop reads it for `spendForTick`
+ * It counts the host calls the two worlds, the fresh-agent step's ports and
+ * the nothing-done step's `prOpen` port make in the fleetd process, one per
+ * call, including the readings a release either step triggers through
+ * `releaseClaimOf` gathers in this process. The `plot-dispatch.sh --release`
+ * that release runs is a child process, and its own host calls (`pr-state`,
+ * `pr-merged`) reach no tally. The loop reads it for `spendForTick`
  * directly after that reading, then zeroes it — NOT at the top of the tick,
  * because the fresh-agent and nothing-done steps run after the spend reading
  * and would otherwise add calls a reset-at-top wipes before the next tick's

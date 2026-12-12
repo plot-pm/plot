@@ -658,15 +658,18 @@ ISSUE_PAGE_ROWS=100
 # that failed, as opposed to exit 4 (cannot be asked) or an answered empty list.
 # An empty message or a recognised lookup miss is an answer; anything else exits 3.
 miss_or_exit3() { [ -z "$1" ] || is_lookup_miss "$1" || die3 "$1"; }
+# The two phrases a PR-lookup miss carries, defined once: `miss_or_unknown`
+# matches them alone, and `is_lookup_miss` adds its bare "not found" alternative.
+PR_MISS_RE='no (pull request|pullrequest)s? (found|match)|could not find.*pull request'
 # `pr-merged`'s own third value for a failed call: a genuine PR-lookup miss
-# still means not-merged — matched here on the same two phrases
-# `is_lookup_miss` uses, minus its bare "not found" alternative, which also
+# still means not-merged — matched here on `PR_MISS_RE` alone, without
+# `is_lookup_miss`'s bare "not found" alternative, which also
 # matches a failure naming no PR ("repository not found", 404) and would read
 # as permission to delete the branch. Empty stderr is not a miss either: it
 # is the host failing to say anything at all. Anything else answers `unknown`
 # and prints the host's words when there are any, rather than exiting — the
 # caller already branches on this word, not a code.
-miss_or_unknown() { if [ -n "$1" ] && LC_ALL=C grep -qiE 'no (pull request|pullrequest)s? (found|match)|could not find.*pull request' <<<"$1"; then echo "not-merged"; else echo "${1:+plot-host: $1}" >&2; echo "unknown"; fi; }
+miss_or_unknown() { if LC_ALL=C grep -qiE "$PR_MISS_RE" <<<"$1"; then echo "not-merged"; else [ -z "$1" ] || echo "plot-host: $1" >&2; echo "unknown"; fi; }
 gh_fail() { echo "plot-host: $(cat "$HOST_ERR" 2>/dev/null)" >&2; rm -f "$HOST_ERR"; exit 3; }
 # Reads the last host call's stderr into `err` and removes the file, so the
 # next call starts empty. Every failed-call branch below starts with it.
@@ -2316,10 +2319,7 @@ ci_unaskable() { # $1 = the op's name, $2 = the CI word (may be empty)
 # whose wording is neither `no pull requests found` nor `could not find`. What
 # it excludes is the shell's own phrasing for an absent binary, which is a
 # transport failure wearing a miss's words.
-is_lookup_miss() {
-  case "$1" in *'command not found'*) return 1 ;; esac
-  LC_ALL=C grep -qiE 'no (pull request|pullrequest)s? (found|match)|could not find.*pull request|not found' <<<"$1"
-}
+is_lookup_miss() { [[ $1 != *'command not found'* ]] && LC_ALL=C grep -qiE "$PR_MISS_RE|not found" <<<"$1"; }
 
 # Did the host refuse this call for RATE, rather than answer it?
 #

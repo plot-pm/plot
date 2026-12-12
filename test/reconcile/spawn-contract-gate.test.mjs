@@ -24,12 +24,24 @@ import { globSync } from 'node:fs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
-/** The entry gate.ts reads, and the domain rule modules it imports env-reading helpers from. */
+/** The gate entry; its `rules/` imports name the domain modules whose variables the gate reads. */
 const GATE_ENTRY = path.join(repoRoot, 'packages', 'board', 'src', 'server', 'entry', 'gate.ts');
-const DOMAIN_RULE_IMPORTS = [
-  'brief-push',
-  'main-checkout-write',
-];
+const rulesDir = path.join(repoRoot, 'packages', 'domain', 'src', 'rules');
+
+/**
+ * The domain rule modules a gate text imports (statically or through
+ * `import()`) that export an `*_ENV` constant, sorted. `spawn-contract` is
+ * left out: it defines the contract variable and lists every other name in
+ * `SPAWN_CONTRACT_SHAPE`, so reading it would make the comparison below hold
+ * by construction. `readModule` maps a module name to its source text.
+ */
+const envRuleModulesOf = (gateText, readModule) => {
+  const mods = new Set([...gateText.matchAll(/['"]@plot-pm\/domain\/rules\/([a-z0-9-]+)['"]/g)].map((m) => m[1]));
+  mods.delete('spawn-contract');
+  return [...mods].filter((mod) => /^export const [A-Z0-9_]+_ENV\b/m.test(readModule(mod))).sort();
+};
+
+const readRuleModule = (mod) => readFileSync(path.join(rulesDir, `${mod}.ts`), 'utf8');
 
 /**
  * The `PLOT_…` environment variable names a file's text names literally —
@@ -56,9 +68,8 @@ const envNamesIn = (text) => {
  */
 const gateReadVariableNames = () => {
   const names = envNamesIn(readFileSync(GATE_ENTRY, 'utf8'));
-  for (const mod of DOMAIN_RULE_IMPORTS) {
-    const file = path.join(repoRoot, 'packages', 'domain', 'src', 'rules', `${mod}.ts`);
-    for (const name of envNamesIn(readFileSync(file, 'utf8'))) names.add(name);
+  for (const mod of envRuleModulesOf(readFileSync(GATE_ENTRY, 'utf8'), readRuleModule)) {
+    for (const name of envNamesIn(readRuleModule(mod))) names.add(name);
   }
   names.delete('PLOT_SPAWN_CONTRACT');
   return [...names].sort();
@@ -149,9 +160,18 @@ test('spawn contract gate: SPAWN_CONTRACT_SHAPE matches a fresh read of the tree
   }
 });
 
-test('spawn contract gate: passes on this slice\'s own tree', () => {
-  // The suite above already runs against the real tree; this test exists so a
-  // reader scanning this file's test names sees the slice's own acceptance
-  // criterion spelled out, not just the mechanism that proves it.
-  assert.ok(true);
+test('spawn contract gate: a rules module gate.ts imports joins the list when it exports an *_ENV constant', () => {
+  const gateText = [
+    "import { a } from '@plot-pm/domain/rules/brief-push';",
+    "import { b } from '@plot-pm/domain/rules/no-env';",
+    "const { c } = await import('@plot-pm/domain/rules/new-gate-env');",
+    "import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';",
+  ].join('\n');
+  const modules = {
+    'brief-push': "export const BRIEF_ONLY_ENV = 'PLOT_BRIEF_ONLY';",
+    'no-env': 'export const answer = 42;',
+    'new-gate-env': "export const NEW_GATE_ENV = 'PLOT_NEW_GATE';",
+    'spawn-contract': "export const SPAWN_CONTRACT_ENV = 'PLOT_SPAWN_CONTRACT';",
+  };
+  assert.deepEqual(envRuleModulesOf(gateText, (mod) => modules[mod]), ['brief-push', 'new-gate-env']);
 });
