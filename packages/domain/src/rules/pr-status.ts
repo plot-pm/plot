@@ -22,7 +22,8 @@ export type PrStatusLevel = 'info' | 'warning' | 'error';
  * <source>` credential-source lines — the JIRA_EMAIL/JIRA_API_TOKEN pair from
  * `skills/plot/scripts/plot-host.sh`, and the
  * BITBUCKET_REVIEW_USER/BITBUCKET_REVIEW_APP_PASSWORD pair from
- * `skills/plot/scripts/plot-bitbucket-commit-status.mjs`. Each reports
+ * `skills/plot/scripts/plot-bitbucket-commit-status.mjs`, and that script's
+ * line naming a write as the operator account. Each reports
  * something true about the read and never a failure. A failure carries the
  * same `plot-host: ` prefix, so the prefix alone does not make a line a
  * notice.
@@ -49,6 +50,9 @@ const NOTICE_PATTERNS = [
   // `\S+`, which stopped after "the" and left "environment" in the remainder
   // as a false outage cause.
   /(?:JIRA_EMAIL and JIRA_API_TOKEN|BITBUCKET_REVIEW_USER and BITBUCKET_REVIEW_APP_PASSWORD) read from (?:the environment|\.env|the main checkout's \.env)/,
+  // The operator fallback of `plot-bitbucket-commit-status.mjs`: the status is
+  // written with the credential Plot's host calls use, named with its source.
+  /commit-status writes as the operator account \((?:BB_ACCESS_TOKEN|BB_EMAIL and BB_TOKEN) read from (?:the environment|\.env|the main checkout's \.env)\); set BITBUCKET_REVIEW_USER and BITBUCKET_REVIEW_APP_PASSWORD for a separate review account, or declare 'Review identity: separate'/,
 ] as const;
 
 const NOTICE = new RegExp(

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { bitbucketConversation, bitbucketPrState, bitbucketReview } from '../src/rules/bitbucket-pr-reading.js';
+import { checkedReview, reviewPasses } from '../src/rules/checked-review.js';
+import {
+  BITBUCKET_OPERATOR_MARKER,
+  BITBUCKET_OPERATOR_WRITER,
+  BITBUCKET_REVIEW_ACCOUNT_WRITER,
+  bitbucketConversation,
+  bitbucketPrState,
+  bitbucketReview,
+} from '../src/rules/bitbucket-pr-reading.js';
 
 const pr = (over: Record<string, unknown> = {}) => ({
   id: 7,
@@ -120,7 +128,7 @@ describe('bitbucketReview', () => {
       { key: 'plot/review', state: 'SUCCESSFUL' },
     ];
     expect(bitbucketReview('s', statuses, [])).toEqual({ sha: 's', state: 'failure', description: '', time: '', bypass: false,
-      statuses: [{ state: 'failure', description: '', time: '', writer: '' }] });
+      statuses: [{ state: 'failure', description: '', time: '', writer: BITBUCKET_REVIEW_ACCOUNT_WRITER }] });
   });
 
   it.each([
@@ -138,7 +146,7 @@ describe('bitbucketReview', () => {
     ];
     expect(bitbucketReview('s', statuses, [])).toEqual({
       sha: 's', state: 'pending', description: 'run r-2', time: '2026-10-30T10:00:05Z', bypass: false,
-      statuses: [{ state: 'pending', description: 'run r-2', time: '2026-10-30T10:00:05Z', writer: '' }],
+      statuses: [{ state: 'pending', description: 'run r-2', time: '2026-10-30T10:00:05Z', writer: BITBUCKET_REVIEW_ACCOUNT_WRITER }],
     });
   });
 
@@ -162,6 +170,43 @@ describe('bitbucketReview', () => {
 
   it('reports a comment starting review-bypass:', () => {
     expect(bitbucketReview('s', [], [{ content: { raw: 'ok' } }, { content: { raw: 'review-bypass: stuck' } }]).bypass).toBe(true);
+  });
+});
+
+describe('bitbucketReview — the operator marker', () => {
+  const marked = (description: string, state = 'SUCCESSFUL') =>
+    [{ key: 'plot/review', state, description: `${description}${BITBUCKET_OPERATOR_MARKER}`, updated_on: 't' }];
+
+  it('strips the marker from the description and reports the operator as the writer', () => {
+    expect(bitbucketReview('s', marked('run r-1', 'INPROGRESS'), [])).toEqual({
+      sha: 's', state: 'pending', description: 'run r-1', time: 't', bypass: false,
+      statuses: [{ state: 'pending', description: 'run r-1', time: 't', writer: BITBUCKET_OPERATOR_WRITER }],
+    });
+  });
+
+  it('reads the marker only at the end of the description', () => {
+    const reading = bitbucketReview('s', [{ key: 'plot/review', state: 'SUCCESSFUL', description: `x${BITBUCKET_OPERATOR_MARKER} y` }], []);
+    expect(reading.statuses[0]?.writer).toBe(BITBUCKET_REVIEW_ACCOUNT_WRITER);
+    expect(reading.description).toBe(`x${BITBUCKET_OPERATOR_MARKER} y`);
+  });
+
+  it('counts a status written as the operator where no Review identity is declared (reviewWriter answers "")', () => {
+    const judged = checkedReview(bitbucketReview('s', marked('no HIGH findings'), []), '');
+    expect(judged).toMatchObject({ state: 'success', writer: 'unchecked', foreign: null });
+    expect(reviewPasses(judged, 's', { plain: 'review-not-passed' })).toEqual({ pass: true });
+  });
+
+  it('refuses a status written as the operator under Review identity: separate', () => {
+    const judged = checkedReview(bitbucketReview('s', marked('no HIGH findings'), []), BITBUCKET_REVIEW_ACCOUNT_WRITER);
+    expect(judged).toMatchObject({ state: 'absent', writer: 'checked', foreign: { login: BITBUCKET_OPERATOR_WRITER, state: 'success' } });
+    expect(reviewPasses(judged, 's', { plain: 'review-not-passed' })).toMatchObject({ pass: false, reason: 'review-foreign-writer' });
+  });
+
+  it('passes a status written as the review account under Review identity: separate', () => {
+    const statuses = [{ key: 'plot/review', state: 'SUCCESSFUL', description: 'no HIGH findings', updated_on: 't' }];
+    const judged = checkedReview(bitbucketReview('s', statuses, []), BITBUCKET_REVIEW_ACCOUNT_WRITER);
+    expect(judged).toMatchObject({ state: 'success', writer: 'checked', foreign: null });
+    expect(reviewPasses(judged, 's', { plain: 'review-not-passed' })).toEqual({ pass: true });
   });
 });
 
