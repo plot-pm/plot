@@ -12,7 +12,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const bundle = path.resolve(here, '../../skills/plot/scripts/board/plot-panel.mjs');
 
-const check = (input, ...argv) =>
+const check = (input: string, ...argv: string[]) =>
   spawnSync(process.execPath, [bundle, 'check', ...argv], { input, encoding: 'utf8' });
 
 test('a file that satisfies Position and not Claim-1 exits 3 and names only Claim-1', () => {
