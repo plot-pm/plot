@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-page-names-its-manifest`
+- **Started:** 2026-12-12, Jan Wloka, `feature/the-board-opens-offline`
 
 ## Changelog
 
