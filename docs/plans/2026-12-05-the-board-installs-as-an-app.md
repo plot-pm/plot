@@ -11,6 +11,7 @@
 - **Sprint:** plot-runs-what-is-installed
 - **Review:** pr
 - **Impl:** own branches
+- **Started:** 2026-12-12, Jan Wloka, `feature/the-board-page-names-its-manifest`
 
 ## Changelog
 
