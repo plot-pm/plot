@@ -20,6 +20,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 ### Should Have
 - [ ] [the-board-installs-as-an-app] The board installs as an app <!-- pr: #3939, branch: docs/the-board-skill-names-the-install -->
 - [ ] [plot-runs-as-typescript-on-node-26] Plot runs as TypeScript on Node 26 <!-- pr: #3935, branch: infra/bundles-target-node-22 -->
+- [ ] [the-helper-tests-start-no-real-process] The helper tests start no real process (#1853) <!-- pr: #4197, branch: bug/the-helper-tests-start-no-real-process -->
 
 ### Could Have
 
@@ -32,4 +33,5 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 ### Scope Changes
 - 2026-12-12: Added [the-board-installs-as-an-app] to Should — Max's plan (eins78), approved by jwloka 2026-12-12
 - 2026-12-12: Added [plot-runs-as-typescript-on-node-26] to Should — Max's plan (eins78), approved by jwloka 2026-12-12
+- 2026-12-12: Added [the-helper-tests-start-no-real-process] to Should — triaged 2026-12-12; approved by jwloka
 
