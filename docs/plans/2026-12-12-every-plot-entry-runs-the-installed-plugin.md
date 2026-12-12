@@ -15,6 +15,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `bug/the-install-rule-answers-through-one-bundle`
 - **Started:** 2026-12-12, Jan Wloka, `bug/dispatch-and-hooks-ask-the-install-bundle`
 - **Started:** 2026-12-12, Jan Wloka, `bug/launchers-name-the-installed-plugin`
+- **Started:** 2026-12-12, Jan Wloka, `bug/a-gate-refuses-marketplace-paths`
 
 ## Changelog
 
