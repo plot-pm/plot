@@ -5,7 +5,7 @@ import type { MainRunBlockedReading } from '@plot-pm/domain/rules/main-run-block
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import { planIndexOf, planReference, planRefOfIssue, type PlanIndex } from '@plot-pm/domain';
+import { isSliceSpike, planIndexOf, planReference, planRefOfIssue, type PlanIndex } from '@plot-pm/domain';
 import {
   type AgentRow,
   type WaitingOn,
@@ -20,7 +20,6 @@ import {
   type Board,
   type StoryCard,
   UNNAMED_SLICE,
-  isSpikeSlice,
   RELEASE_BRANCH,
 } from '../../../contract/schema.js';
 import { tupleFromIssue, tupleFromPlan, tupleFromRow, tupleFromSlice, planPrAggregate, statusTone, tupleAgeText, type TupleAge } from '../tuple-row.js';
@@ -1255,6 +1254,9 @@ export function SliceRow({
   // An open PR on one of the slice's branches that the plan names no PR for,
   // read from the plan card's facts; `''` off-board or where none was read.
   const unrecorded = unrecordedPrWords((card ?? menuCard)?.facts, group.rows.map((r) => r.branch));
+  // A spike by its name or by a branch the plan annotates `<!-- spike -->`.
+  const spikeBranches = (card ?? menuCard)?.spikeBranches ?? [];
+  const spike = isSliceSpike(group.wave, group.rows.map((r) => ({ branch: r.branch, spike: spikeBranches.includes(r.branch) })));
   // The FAST pace: a slice row runs only where one of its branches is in `active`.
   const signal = activitySignal(active ? 'fast' : null, marked, reducedMotion);
   return (
@@ -1358,20 +1360,20 @@ export function SliceRow({
         ...(soleRow ? { 'data-agent-row': '' } : {}),
         // A SPIKE says so as an attribute too, so a test asserts the KIND of slice
         // rather than the colour of a glyph.
-        ...(isSpikeSlice(group.wave) ? { 'data-slice-spike': '' } : {}),
+        ...(spike ? { 'data-slice-spike': '' } : {}),
       }}
       // AMBER FOR A SPIKE, slate for an implementation slice — and never colour
       // alone: the word `spike` rides beside the name in `beside` below. A tracer
       // that fails sends the reader back to the PLAN, and that is worth telling
       // apart from a slice whose failure means a rebase.
-      iconTone={isSpikeSlice(group.wave)
+      iconTone={spike
         ? 'text-amber-600 dark:text-amber-400' : undefined}
       beside={
         // THE WORD, because a colour cannot be the only carrier — the same rule
         // slot 2 follows for the kind itself. `spike` rather than `tracer` because
         // it names what the slice IS for any of its spellings (`Tracer`, `Spike`,
         // `Tracer bullet`), and the slice's own name is right beside it.
-        isSpikeSlice(group.wave) ? (
+        spike ? (
           <span
             data-slice-kind="spike"
             className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"

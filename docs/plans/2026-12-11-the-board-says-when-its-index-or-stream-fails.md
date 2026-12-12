@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1832
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4161 merged
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-board-says-when-its-index-or-stream-fails`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 

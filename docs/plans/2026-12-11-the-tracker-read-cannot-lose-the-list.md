@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1829
@@ -12,6 +12,8 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4167 merged
+- **Started:** 2026-12-11, Jan Wloka, `bug/the-tracker-read-cannot-lose-the-list`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 
@@ -55,7 +57,7 @@ Dropped as no longer holding:
 
 ### The tracker read cannot lose the list
 
-- `bug/the-tracker-read-cannot-lose-the-list` — the GitHub `issue-list` retries without `issueType` where `gh` rejects it, and `ownerOf` withholds an undeclared tracker-account assignee <!-- builds: the retry over two --json field sets in the issue-list GitHub arm of skills/plot/scripts/plot-host.sh and the commands removed to pay for it; the tracker-account branch of ownerOf and its TSDoc in packages/domain/src/rules/ticket-lanes.ts; a patch changeset for plot. The generated bundles under skills/plot/scripts/board/ stay uncommitted (scripts/check-no-bundle-diff.sh) --> <!-- tests: tests that fail before the change. test/reconcile/host.test.mjs: a gh stub that exits 1 with `Unknown JSON field: "issueType"` when --json names issueType and answers rows otherwise; issue-list exits 0 and prints the rows with no type (fails before: exit non-zero and no rows); a stub that fails with another message is not retried and exits non-zero (passes before and after, pins the boundary). packages/domain/test: ownerOf with a tracker-account source and an assignee that the directory does not declare answers null (fails before: the raw string); a declared spelling still answers its handle; a login-source undeclared assignee still answers the login. --> → TBD
+- `bug/the-tracker-read-cannot-lose-the-list` — the GitHub `issue-list` retries without `issueType` where `gh` rejects it, and `ownerOf` withholds an undeclared tracker-account assignee <!-- builds: the retry over two --json field sets in the issue-list GitHub arm of skills/plot/scripts/plot-host.sh and the commands removed to pay for it; the tracker-account branch of ownerOf and its TSDoc in packages/domain/src/rules/ticket-lanes.ts; a patch changeset for plot. The generated bundles under skills/plot/scripts/board/ stay uncommitted (scripts/check-no-bundle-diff.sh) --> <!-- tests: tests that fail before the change. test/reconcile/host.test.mjs: a gh stub that exits 1 with `Unknown JSON field: "issueType"` when --json names issueType and answers rows otherwise; issue-list exits 0 and prints the rows with no type (fails before: exit non-zero and no rows); a stub that fails with another message is not retried and exits non-zero (passes before and after, pins the boundary). packages/domain/test: ownerOf with a tracker-account source and an assignee that the directory does not declare answers null (fails before: the raw string); a declared spelling still answers its handle; a login-source undeclared assignee still answers the login. --> → TBD → #4186
 
 ## Notes
 

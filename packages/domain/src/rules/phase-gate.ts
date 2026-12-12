@@ -41,17 +41,36 @@ const frontMatterPhaseOf = (text: string): string => {
 };
 
 /**
+ * A plan's phase reading: a phase, `UNKNOWN` for a value that holds no known
+ * word, or `NONE` for no value. The words `plot-plan-meta.sh` answers.
+ */
+export type PlanPhaseReading = PlanPhase | 'UNKNOWN' | 'NONE';
+
+/**
  * A plan's phase, read from its text: the `State:` or `Phase:` line in `## Status`
- * first, then front matter. The same order as `plot-plan-meta.sh`, without that
- * script's fence and comment handling.
+ * first ({@link statusStateOf}), then front matter. A `## Status` value is read
+ * even where it holds no known word, so front matter is read only where
+ * `## Status` holds no value. The same order as `plot-plan-meta.sh`, without
+ * that script's handling of HTML comments.
  *
  * @param text - the plan file's content.
- * @returns the phase, or `null` where the text names none.
+ * @returns the phase, `UNKNOWN` where the value read holds no known word, or
+ *   `NONE` where the text names no value.
  */
-export const planPhaseOf = (text: string): PlanPhase | null => {
-  const canonical = phaseWordOf(statusStateOf(text));
-  return canonical ?? phaseWordOf(frontMatterPhaseOf(text));
+export const planPhaseOf = (text: string): PlanPhaseReading => {
+  const canonical = statusStateOf(text);
+  const raw = canonical !== '' ? canonical : frontMatterPhaseOf(text);
+  if (raw === '') return 'NONE';
+  return phaseWordOf(raw) ?? 'UNKNOWN';
 };
+
+/**
+ * A phase reading as a phase, or `null` for `UNKNOWN` and `NONE`.
+ *
+ * @param reading - from {@link planPhaseOf}.
+ */
+export const knownPhaseOf = (reading: PlanPhaseReading): PlanPhase | null =>
+  reading === 'UNKNOWN' || reading === 'NONE' ? null : reading;
 
 /**
  * The branch prefixes that carry implementation: the `Branch prefixes` config

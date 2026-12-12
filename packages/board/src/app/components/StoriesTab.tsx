@@ -42,6 +42,8 @@ export interface StoriesTabProps {
   closedAbsence?: string | null;
   /** The board's sentence for an issue source that cannot be listed, or null while a read is merely pending. */
   issueAbsence?: string | null;
+  /** The failure text where `issueAnswer` is `failed`, or null where none is known. */
+  issueError?: string | null;
   /**
    * Semantic topics extracted by the server using TF-IDF.
    * Each topic includes storySlugs for filtering (including when a topic
@@ -106,6 +108,7 @@ export function StoriesTab({
   plansUnreadable,
   closedAbsence = null,
   issueAbsence = null,
+  issueError = null,
   topics,
   showArchived,
   onShowArchived,
@@ -175,7 +178,7 @@ export function StoriesTab({
     [owned, topics, selectedTag],
   );
   const filteredLaneGroups = filtered.storyLanes;
-  const groups = discoveryGroups(show, filtered.storyLanes, filtered.tickets, issueAbsence);
+  const groups = discoveryGroups(show, filtered.storyLanes, filtered.tickets, { issueAnswer, issueError, issueAbsence, plansUnreadable });
 
   // `filtered`'s `hiddenByTopic` only ever says the TOPIC selection hid a
   // lane — the reader filter above already dropped its own rows before

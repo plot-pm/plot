@@ -974,7 +974,7 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
   // exactly as before: releasing that claim would delete a ref other work
   // depends on.
   //
-  // THE CLAIM-ONLY ARM SPLITS AGAIN ON DENIALS. A turn refused every write it
+  // THE CLAIM-ONLY ARM SPLITS AGAIN ON DENIALS. A turn refused a tool call it
   // tried and still landed nothing beyond the claim ends `permission-denied`
   // rather than `nothing-done` — the repair differs, since a fresh session
   // meets the same refused permissions. BOTH conditions are required: a
@@ -989,8 +989,8 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
     readings.commitBeyondClaim === 'no'
   ) {
     if (readings.permissionDenials === 'yes') {
-      const summary = readings.finalText || 'the claim is pushed, nothing else is, every write was refused';
-      const question = `PLOT-BLOCKED: the worker on \`${branch}\` was refused every write it tried (${summary}) — a person decides what to fix.`;
+      const summary = readings.finalText || 'the claim is pushed, nothing else is, tool calls were refused';
+      const question = `PLOT-BLOCKED: the worker on \`${branch}\` was refused tool calls it tried (${summary}) — check the worker command's permissions; a person decides what to fix.`;
       return end(worktree, branch, 'permission-denied', 'agent', summary, 0, [
         { kind: 'blocked-marker', worktree, branch, question, author: 'loop' },
         blockedDeclaration(worktree, branch, summary),

@@ -99,7 +99,7 @@ export type WorkflowName =
  * A phase acting on no workflow gets an empty list, which states that this package expresses
  * none of its work, not that the phase is idle.
  */
-export const PHASE_WORKFLOWS = phaseWorkflows(DEFAULT_PHASE_MAP) as Record<Phase, readonly WorkflowName[]>;
+export const PHASE_WORKFLOWS: Record<Phase, readonly WorkflowName[]> = phaseWorkflows(DEFAULT_PHASE_MAP);
 
 /**
  * The phase a workflow belongs to, or `null` where it belongs to none.

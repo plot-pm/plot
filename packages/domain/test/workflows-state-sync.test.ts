@@ -152,11 +152,25 @@ describe('syncPrAt', () => {
 
   it('yields to a live fleet for the command caller and acts with none', async () => {
     const live = { ...delivered(), created: [] as string[] };
-    expect(await syncPrAt(portsOf(live), source(), 'command', true)).toEqual({ done: 'none', reason: 'fleet-owns-it' });
+    expect(await syncPrAt(portsOf(live), source(), 'command', true)).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: null });
     expect(live.created).toEqual([]);
     const idle = { ...delivered(), created: [] as string[] };
     expect((await syncPrAt(portsOf(idle), source(), 'command', false)).done).toBe('opened');
     expect(idle.created).toEqual(['plot/state']);
+  });
+
+  it('names the open sync PR it leaves to a live fleet', async () => {
+    const world: World = { ...delivered(), created: [], comments: [], prs: [{ number: 7, head: 'plot/state', base: 'main', state: 'OPEN' }] };
+    expect(await syncPrAt(portsOf(world), source(), 'command', true)).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: 7 });
+    expect(world.created).toEqual([]);
+    expect(world.comments).toEqual([]);
+  });
+
+  it('omits the PR it leaves to a live fleet where the host did not answer', async () => {
+    const world = { ...delivered(), created: [] as string[], prs: 'fail' as const };
+    const done = await syncPrAt(portsOf(world), source(), 'command', true);
+    expect(done).toEqual({ done: 'none', reason: 'fleet-owns-it' });
+    expect('pr' in done).toBe(false);
   });
 
   it('opens nothing for a non-branch state ref', async () => {
@@ -190,6 +204,15 @@ describe('the readings', () => {
   it('treats a plan Delivered on both refs as settled and a Released base as booked', async () => {
     const files = { [`refs/remotes/origin/plot/state:${P}`]: plan('Delivered'), [`refs/remotes/origin/main:${P}`]: plan('Released') };
     expect(await deliveredPending(portsOf({ changed: [P], files }).refs, source())).toBe(false);
+  });
+
+  it('reads a plan with a Phase line before State and a fenced example as it reads today', async () => {
+    const decorated = (state: string): string =>
+      `# P\n\n## Status\n\n- Phase: ${state}\n- State: ${state}\n\n\`\`\`\n- State: Draft\n\`\`\`\n`;
+    const pending = { [`refs/remotes/origin/plot/state:${P}`]: decorated('Delivered'), [`refs/remotes/origin/main:${P}`]: decorated('Approved') };
+    expect(await deliveredPending(portsOf({ changed: [P], files: pending }).refs, source())).toBe(true);
+    const booked = { [`refs/remotes/origin/plot/state:${P}`]: decorated('Delivered'), [`refs/remotes/origin/main:${P}`]: decorated('Released') };
+    expect(await deliveredPending(portsOf({ changed: [P], files: booked }).refs, source())).toBe(false);
   });
 
   it('counts a new plan file absent from the default branch as pending', async () => {

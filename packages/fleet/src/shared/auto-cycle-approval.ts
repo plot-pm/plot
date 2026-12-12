@@ -17,7 +17,7 @@ import {
 } from '@plot-pm/domain/rules/cycle-plan-approval';
 import { fleetdWroteKeys } from '@plot-pm/domain/rules/fleetd-wrote';
 import { panelDir } from '@plot-pm/domain/rules/panel';
-import { planPhaseOf } from '@plot-pm/domain/rules/phase-gate';
+import { knownPhaseOf, planPhaseOf } from '@plot-pm/domain/rules/phase-gate';
 import { encodeNotifyOutcome } from '@plot-pm/domain/rules/release-prepare';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
@@ -338,7 +338,7 @@ export const runAutoCycleApprovalPass = async (
       jurors: cycleJurorFiles(files),
       moderation,
       ended,
-      plan: { phase: planPhaseOf(candidate.text) ?? '', review: planReviewField(candidate.text) },
+      plan: { phase: knownPhaseOf(planPhaseOf(candidate.text)) ?? '', review: planReviewField(candidate.text) },
       shape:
         gates.gates === 'unrecognised'
           ? gates

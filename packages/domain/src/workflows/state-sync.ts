@@ -151,7 +151,7 @@ export const deliveredPending = async (refs: StateSyncPorts['refs'], source: Sta
 export type SyncPrResult =
   | { readonly done: 'opened'; readonly url: string }
   | { readonly done: 'refreshed'; readonly pr: number }
-  | { readonly done: 'none'; readonly reason: string }
+  | { readonly done: 'none'; readonly reason: string; readonly pr?: number | null }
   | { readonly done: 'unknown'; readonly reason: string }
   | { readonly done: 'failed'; readonly why: string };
 
@@ -164,6 +164,11 @@ export type SyncPrResult =
  * last recorded refresh; the pull request's head already carries the new
  * commits. An unreadable record reads as no refresh: the edit it costs lands
  * on the same marked comment.
+ *
+ * Where the command caller yields to a live fleet (`fleet-owns-it`), the
+ * answer names the sync pull request it leaves to fleetd: `pr` is its number,
+ * null where the host answered that none is open, and absent where the host
+ * did not answer. The pass asks the host nothing more for it.
  *
  * @param ports - the host, the refs and the refresh record.
  * @param source - the target, the default branch and the plan directory.
@@ -183,6 +188,9 @@ export const syncPrAt = async (
   const refreshed = said !== null && said.ok ? said.value : null;
   const decision: SyncPrDecision = syncPrDecision({ caller, target: source.target, deliveredPending: pending, ahead, open, fleetLive, refreshed });
   const branch = source.target.pushRef.replace(/^refs\/heads\//, '');
+  if (decision.kind === 'none' && decision.reason === 'fleet-owns-it') {
+    return open === 'unknown' ? { done: 'none', reason: decision.reason } : { done: 'none', reason: decision.reason, pr: open };
+  }
   if (decision.kind === 'none') return { done: 'none', reason: decision.reason };
   if (decision.kind === 'unknown') return { done: 'unknown', reason: decision.reason };
   // `syncPrDecision` answers `unknown` (`ahead-unread`) for every unread count before it opens or refreshes.

@@ -42,6 +42,7 @@ import type { PanelFile } from '@plot-pm/domain/rules/shape-tally';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
 import { sprintRecordOf, UNADMITTED_STATE as DOMAIN_UNADMITTED_STATE } from '@plot-pm/domain/rules/sprint-record';
 import { storyRecordOf, unquoteScalar as domainUnquoteScalar } from '@plot-pm/domain/rules/story-record';
+import { isArchivedStoryPath, isLiveStoryPath } from '@plot-pm/domain/rules/story-path';
 import { refutedBadge, refutedClaims, verificationOf, verificationText } from '@plot-pm/domain/rules/verification-record';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import { readPlanningClonePlans } from '@plot-pm/domain/workflows/planning-clone-plans';
@@ -2196,23 +2197,21 @@ export function deriveStoryStatus(
 }
 
 /**
- * Discover stories under docs/stories/<slug>/STORY-<slug>.md. The glob depth
- * (one directory down) naturally excludes docs/stories/archived/<slug>/…, so
- * archived stories never populate the filter list.
+ * Discover live stories under `<storyDir>/<slug>/STORY-<slug>.md`, the shape
+ * `isLiveStoryPath` names; a file under `<storyDir>/archived/` is never one.
  *
  * Also lists each story's plans and sprints from the provided plans, and, with
  * `context`, its card facts.
  */
-export async function collectStories(
+export const collectStories = async (
   repoRoot: string,
   storyDir: string,
   allPlans: PlanMeta[],
   ref?: string,
   refs?: Refs,
   context?: StoryFactsContext,
-): Promise<StoryCard[]> {
-  return (await collectStoryCards(repoRoot, storyDir, allPlans, false, ref, refs, context)).stories;
-}
+): Promise<StoryCard[]> =>
+  (await collectStoryCards(repoRoot, storyDir, allPlans, false, ref, refs, context)).stories;
 
 /**
  * Discover archived stories under `<storyDir>/archived/<slug>/STORY-<slug>.md`.
@@ -2220,16 +2219,15 @@ export async function collectStories(
  * count. Reads the ref first and the working tree second, the ref winning, as
  * `collectStories` does. Returns `[]` where no archived directory exists.
  */
-export async function collectArchivedStories(
+export const collectArchivedStories = async (
   repoRoot: string,
   storyDir: string,
   allPlans: PlanMeta[],
   ref?: string,
   refs?: Refs,
   context?: StoryFactsContext,
-): Promise<StoryCard[]> {
-  return (await collectStoryCards(repoRoot, storyDir, allPlans, true, ref, refs, context)).stories;
-}
+): Promise<StoryCard[]> =>
+  (await collectStoryCards(repoRoot, storyDir, allPlans, true, ref, refs, context)).stories;
 
 /**
  * The stories under one root, live or archived, and whether `ref` was read.
@@ -2245,7 +2243,7 @@ export const collectStoryCards = async (
   context?: StoryFactsContext,
 ): Promise<{ stories: StoryCard[]; refRead: boolean }> => {
   const refFiles = ref && refs ? await readRefFiles(refs, ref, storyDir) : null;
-  return storyCardsOver(repoRoot, storyDir, allPlans, archived, refFiles === null ? null : refStoriesIn(refFiles, archived), context);
+  return storyCardsOver(repoRoot, storyDir, allPlans, archived, refFiles === null ? null : refStoriesIn(refFiles, storyDir, archived), context);
 };
 
 /** A parsed story file: the card's input and the whole `## Objective` section, which the card does not carry. */
@@ -2263,18 +2261,20 @@ export interface RefStory {
  * The stories among a ref's files under the story directory, first-wins by slug.
  *
  * @param files - repository path → file text, in listing order.
- * @param archived - whether to take the files under an `archived` directory, or the others.
+ * @param storyDir - the declared story directory, relative to the repository root.
+ * @param archived - whether to take the archived story files (`isArchivedStoryPath`), or the live ones (`isLiveStoryPath`).
  * @returns each `STORY-<slug>.md`, committed, with no design documents: the
  *   board renders none for a story it read from a ref.
  */
-const refStoriesIn = (files: ReadonlyMap<string, string>, archived: boolean): RefStory[] => {
+const refStoriesIn = (files: ReadonlyMap<string, string>, storyDir: string, archived: boolean): RefStory[] => {
   const found: RefStory[] = [];
   for (const [relPath, content] of files) {
     const m = path.basename(relPath).match(/^STORY-(.+)\.md$/);
     if (!m) continue;
-    // `archived` is skipped on both paths — an archived story never populates
-    // the filter list, which is what the walk below has always done.
-    if (relPath.split('/').includes('archived') !== archived) continue;
+    // An archived story is a file at `<storyDir>/archived/<slug>/STORY-*.md` and
+    // a live one a file at `<storyDir>/<slug>/STORY-*.md`; every other path is
+    // neither. The walk in `storyCardsOver` reads the same two shapes.
+    if (!(archived ? isArchivedStoryPath : isLiveStoryPath)(relPath, storyDir)) continue;
     const slug = m[1];
     if (found.some((story) => story.slug === slug)) continue;
     // No design docs from a ref: `listDesignDocs('')` answers [].
@@ -2813,7 +2813,7 @@ const readOwnEstate = async (
     planAuthors,
     authorsUnread,
     refSprints,
-    refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, false), archived: refStoriesIn(storyFiles, true) },
+    refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, storyDir, false), archived: refStoriesIn(storyFiles, storyDir, true) },
     checkoutClean,
     planningRepo: new Map(),
   };
@@ -3297,15 +3297,10 @@ async function buildBoardOver(
     // than `meta.phase` so a plan the mapper already advanced past Development —
     // `delivered`, `released` — is left exactly where it was, untouched.
     // The plan's MEASURED status, computed ONCE and read three ways below: the
-    // card's `status` field, its `deliverable` bit, and the auto-bump into
-    // Testing. `deliverable` is now DERIVED from `status` rather than computed
-    // beside it — `status === 'deliverable'` is the one word the plan settled
-    // the Deliver button's rule on, so the affordance, the column bump and the
-    // reported status cannot disagree by construction. `planStatus` reports
-    // `deliverable` exactly when the plan is approved and every non-deferred
-    // branch has merged, which is the same condition the old inline boolean
-    // tested — with the `mapped === 'Development'` guard folded into its own
-    // phase switch (`released`/`delivered` return before the merge test).
+    // card's `status` field, its Deliver control (`cardControls`' `deliver`),
+    // and the auto-bump into Testing. `planStatus` reports `deliverable` exactly
+    // when the plan is approved and every non-deferred branch has merged
+    // (`proven` for a tracer plan).
     // THE PULSE A DELIVERY VERDICT IS JUDGED AGAINST, chosen per plan rather
     // than taken from the cache. `pulse` is a fragment for most of every scan,
     // and the card then reads *not deliverable yet* on every pulse — the same
@@ -3317,26 +3312,25 @@ async function buildBoardOver(
     // one plan and not its neighbour, which gained a slice after that scan.
     const judging = chooseDeliveryPulse(meta, pulse, pulseComplete, lastComplete);
     const status = planStatus(meta, judging, judging !== null);
-    // `proven` is a tracer plan whose slices all merged: it offers Deliver (a person may
-    // deliver a proven tracer with no dependent) but stays in Design, so only the
-    // `deliverable` status feeds the Testing bump.
-    const deliverable = status === 'deliverable' || status === 'proven';
+    // Only the `deliverable` status feeds the Testing bump: a `proven` tracer plan
+    // offers Deliver through `controls.deliver` and stays in Design.
     const phase = phaseOfPlan(phaseMap, { state: meta.phase, deliverable: status === 'deliverable', tracer: meta.tracer });
     if (!phase) continue;
     const slug = planSlug(relPath);
+    const controls = cardControls({
+      state: meta.phase,
+      status,
+      started,
+      slices: meta.slices,
+      spikeApproved: meta.spike_approved_raw,
+      spikeMerged: spikeBranchMerged(meta, pulse),
+    });
     const card: CardFields = {
       slug,
       title: meta.title || slug,
       type: meta.type || 'unknown',
       phase,
-      controls: cardControls({
-        state: meta.phase,
-        status,
-        started,
-        slices: meta.slices,
-        spikeApproved: meta.spike_approved_raw,
-        spikeMerged: spikeBranchMerged(meta, pulse),
-      }),
+      controls,
       path: relPath,
       // The parser emits a GitHub `#N` as a number; the row prints a string.
       issues: meta.issues.map(String),
@@ -3369,7 +3363,7 @@ async function buildBoardOver(
       // below: "" is a real answer here — this plan records no date for its
       // phase — and a truncating column must be able to tell that apart from a
       // card built by a server too old to have looked.
-      phaseDate: phaseDateOf(deliverable ? 'delivered' : meta.phase, meta),
+      phaseDate: phaseDateOf(controls.deliver ? 'delivered' : meta.phase, meta),
       // Filled beside `verification` below, from the same reading; `[]` wherever it is absent.
       refutedIssues: [],
     };
@@ -3444,7 +3438,7 @@ async function buildBoardOver(
     // work has all landed is past that question. Gating on `started_raw` would
     // ride the Development affordance into Testing — the very thing this comment
     // forbids. The phase is the correct gate; the record is not.
-    if (meta.phase === 'approved' && !deliverable) card.started = started;
+    if (meta.phase === 'approved' && !controls.deliver) card.started = started;
     // Computed for every plan that HAS slices, single-slice ones included. The
     // old `> 1` guard was right about "2 slices · 3 branches" being noise on a
     // one-slice plan and wrong about the rest: whether anyone is working on a
@@ -3464,19 +3458,15 @@ async function buildBoardOver(
     // way. The log's contents never ride the pulse — see `dispatchLogExists`.
     if (dispatchLogExists(repoRoot, slug)) card.hasDispatchLog = true;
     // The plan's MEASURED status — always attached, because every card that
-    // reaches the board has one of the seven (a plan the mapper drops never
-    // becomes a card). Unlike `deliverable` below, absent is NOT a meaningful
-    // value here: a card with no status is one an older server built, and the
-    // client falls back to reading `phase` and `deliverable` as it did before
-    // the field. It is derived from the SAME `planStatus` call the `deliverable`
-    // bit and the column bump read, so all three agree by construction.
+    // reaches the board has one of the statuses (a plan the mapper drops never
+    // becomes a card). A card with no status is one an older server built.
+    // The `deliverable` bit and the column bump read the same `planStatus` call.
     card.status = status;
-    // The affordance the Deliver control reads. Attached only when true, like
-    // the fields above: absent and false are the same statement (*this plan is
-    // not deliverable*), and the client leaves the control off either way. It is
-    // `status === 'deliverable'` or `'proven'`, so a card in Testing that is not marked here is
-    // a plan already delivered — its decision made — and must offer nothing.
-    if (deliverable) card.deliverable = true;
+    // The affordance the Deliver control reads, copied from `controls.deliver`.
+    // Attached only when true: absent and false both read as *not deliverable*.
+    if (controls.deliver) card.deliverable = true;
+    const spikeBranches = meta.slices.flatMap(({ branches }) => branches.filter((b) => b.spike).map((b) => b.branch));
+    if (spikeBranches.length > 0) card.spikeBranches = spikeBranches;
     // A plan the REF DID NOT HAVE — written here but not yet pushed, so what
     // this card reports is true of one machine and of nowhere else.
     //

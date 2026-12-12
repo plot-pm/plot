@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #4143
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4157 merged
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-queue-reads-a-brief-from-the-state-branch`
+- **Delivered:** 2026-12-11
 
 ## Changelog
 

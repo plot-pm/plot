@@ -5,18 +5,43 @@ import { storyPlanTableSlugs } from './story-plan-table.js';
 import { UNADMITTED_STATE } from './sprint-record.js';
 
 /**
- * Strips one matching pair of surrounding quotes from a string. A quote inside
- * the value, and an unmatched edge quote, stay.
+ * Strips the surrounding quotes from a YAML flow scalar and decodes its escapes,
+ * by the YAML rule: a pair is stripped only where the text between holds no
+ * unescaped quote of the same kind.
+ *
+ * Inside a single-quoted value, `''` stands for `'` and any other `'` ends the
+ * scalar. Inside a double-quoted value, `\"` stands for `"` and `\\` for `\`;
+ * any other escape stays as written.
  *
  * @param value - a YAML scalar as written.
- * @returns the value without its surrounding quotes.
+ * @returns the decoded value without its surrounding quotes. A value with no
+ *   matching edge quotes, or with an unescaped quote of the same kind inside
+ *   (`"a" and "b"`), is not one quoted scalar and returns unchanged.
  */
 export const unquoteScalar = (value: string): string => {
-  if (value.length >= 2) {
-    const q = value[0];
-    if ((q === '"' || q === "'") && value[value.length - 1] === q) return value.slice(1, -1);
-  }
-  return value;
+  if (value.length < 2) return value;
+  const q = value[0];
+  if ((q !== '"' && q !== "'") || value[value.length - 1] !== q) return value;
+  const inner = value.slice(1, -1);
+  if (q === "'") return /^(?:[^']|'')*$/.test(inner) ? inner.replace(/''/g, "'") : value;
+  return /^(?:[^"\\]|\\.)*$/.test(inner) ? inner.replace(/\\(["\\])/g, '$1') : value;
+};
+
+/**
+ * Strips one pair of surrounding quotes from a prose text where the whole text
+ * is one quoted run. Prose has no escapes, so nothing inside is decoded.
+ *
+ * @param text - a prose text as written, such as a story's objective.
+ * @returns the text without its surrounding pair. A text whose edge quotes do
+ *   not match, or that holds a quote of the same kind inside
+ *   (`"Fast" beats "perfect"`), returns unchanged.
+ */
+export const unquoteProse = (text: string): string => {
+  if (text.length < 2) return text;
+  const q = text[0];
+  if ((q !== '"' && q !== "'") || text[text.length - 1] !== q) return text;
+  const inner = text.slice(1, -1);
+  return inner.includes(q) ? text : inner;
 };
 
 /**
@@ -94,7 +119,7 @@ export const storyRecordOf = (
     issue = storyIssueValue(fieldValue('issue'), fieldValue(legacyIssueKey));
   }
   if (title === '') title = /^# (.+)$/m.exec(content)?.[1]?.trim() ?? slug;
-  const objectiveText = unquoteScalar(sectionOf(content, 'Objective'));
+  const objectiveText = unquoteProse(sectionOf(content, 'Objective'));
   return {
     slug,
     title,

@@ -138,6 +138,7 @@ export const startReadingFromPulse = (pulse: FleetReading | null, slug: string, 
  * @param lastComplete - the pulse of the last scan that finished, or `null`.
  * @param slug - the plan slug.
  * @param branch - the branch the caller names, or `undefined`.
+ * @param missingBriefs - the branches read to have no brief; absent reads no brief.
  * @returns the reading; see `dispatchReadingForPulses`.
  */
 export const startReadingFromPulses = (
@@ -146,7 +147,8 @@ export const startReadingFromPulses = (
   lastComplete: FleetReading | null,
   slug: string,
   branch?: string,
-): DispatchReadingFor => dispatchReadingForPulses(live, liveComplete, lastComplete, slug, branch);
+  missingBriefs?: ReadonlySet<string>,
+): DispatchReadingFor => dispatchReadingForPulses(live, liveComplete, lastComplete, slug, branch, missingBriefs);
 
 /**
  * The branch an implement run briefs for a reading, or `null` for a branchless run.

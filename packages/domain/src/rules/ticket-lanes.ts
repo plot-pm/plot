@@ -18,7 +18,9 @@ export interface TicketLaneRow {
   /**
    * The name the card shows: an assignee resolved to a handle where the
    * `People` directory declares its spelling, the first assignee's raw
-   * spelling otherwise. `null` where nobody is assigned. Display only —
+   * spelling otherwise for a host-login source. `null` where nobody is
+   * assigned, and for a `tracker-account` source where no assignee is
+   * declared, since that spelling is an email or an account ID. Display only —
    * ownership reads `assignees` and `source`.
    */
   readonly owner: string | null;
@@ -98,22 +100,19 @@ const anyAssigneeIsReader = (
 
 /**
  * The owner a ticket card names: the reader's own handle where any assignee
- * names the reader, otherwise the assignee the directory resolves where one
- * does, otherwise the first assignee as written. A Jira account resolves
- * through its `jira:<account>` spelling.
- *
- * Several assignees can be unequally known: one a raw tracker login the
- * directory never declared, another a spelling it does. Taking index 0
- * regardless would name the undeclared one and read as unresolved even where
- * a later assignee is the reader's own declared spelling — so every assignee
- * is checked for a declared spelling before falling back to the first.
+ * names the reader, otherwise the first assignee the directory resolves,
+ * otherwise the first assignee as written. A Jira account resolves through
+ * its `jira:<account>` spelling, and a `tracker-account` source never falls
+ * back to the written assignee: that spelling is an email address or an
+ * opaque account ID, so an undeclared one answers `null`.
  *
  * @param assignees - the row's assignees, as the tracker spells them.
  * @param reading - the source and directory the lanes were read with.
  * @param reader - who is reading; absent where the caller labels with no reader.
  * @returns the reader's handle where any assignee names the reader, the
  *   resolved handle otherwise, the first assignee as written where none
- *   resolves, or `null` where nobody is assigned.
+ *   resolves and the source matches by host login, or `null` where nobody
+ *   is assigned or a `tracker-account` source declares none of them.
  */
 export const ownerOf = (
   assignees: readonly string[] | null | undefined,
@@ -129,7 +128,8 @@ export const ownerOf = (
   const spellingOf = (assignee: string): string =>
     reading.source?.match === 'tracker-account' ? `${reading.source.prefix}${assignee}` : assignee;
   const resolved = named.find((assignee) => declaresSpelling(spellingOf(assignee), directory));
-  return resolved === undefined ? named[0] : resolvePerson(spellingOf(resolved), directory).handle;
+  if (resolved !== undefined) return resolvePerson(spellingOf(resolved), directory).handle;
+  return reading.source?.match === 'tracker-account' ? null : named[0];
 };
 
 const rowOf = (reading: Pick<TicketLanesReading, 'source' | 'directory'>) => (row: TicketSourceRow): TicketLaneRow => ({
@@ -166,10 +166,11 @@ const laneOf = (
  *
  * `rows` and `closedRows` are laned by `ticketLane`. With `toggle` on, a ticket
  * that lane `hidden` (closed more than 14 days ago, or stated Done with no
- * `closedAt`) goes to Done, the Done cap lifts, and `toggleRows` — every closed
- * ticket the toggle read — replaces `closedRows`, which it contains. With
- * `toggle` off, `toggleRows` is ignored. A number present in `rows` is not read
- * again from a closed list.
+ * `closedAt`) goes to Done, the Done cap lifts, and the closed rows are
+ * `closedRows` followed by `toggleRows` — every closed ticket the toggle read.
+ * A number both lists hold is laned once, from `closedRows`. With `toggle` off,
+ * or `toggleRows` null, the closed rows are `closedRows` alone. A number
+ * present in `rows` is not read again from a closed list.
  *
  * Where `reading.plans` is `null` the plans could not be read, and the answer
  * is `reading.kept` with `plansUnreadable` true; no row is laned.
@@ -192,7 +193,7 @@ export const ticketLanes = (
 ): TicketLanesResult => {
   const { plans } = reading;
   if (plans === null) return { lanes: reading.kept, plansUnreadable: true };
-  const closed = toggle && toggleRows !== null ? toggleRows : closedRows;
+  const closed = toggle && toggleRows !== null ? [...closedRows, ...toggleRows] : closedRows;
   const seen = new Set<string>();
   const laned = [...rows, ...closed]
     .filter((row) => !seen.has(row.number) && seen.add(row.number))

@@ -9,9 +9,10 @@ import {
 } from '../../src/app/lib/event-listener.js';
 
 const fakeSource = () => {
-  const source: EventSourceLike & { closed: boolean } = {
+  const source: EventSourceLike & { closed: boolean; readyState: number } = {
     onmessage: null,
     onerror: null,
+    readyState: 0,
     closed: false,
     close: () => {
       source.closed = true;
@@ -140,16 +141,72 @@ describe('listenForEvents', () => {
     stop();
     expect(source.closed).toBe(true);
   });
+
+  it('closes a source that reports CLOSED on error and opens a second one after the delay', () => {
+    const opened: ReturnType<typeof fakeSource>[] = [];
+    listenForEvents({ open: () => opened[opened.push(fakeSource()) - 1], refetch: () => undefined });
+    opened[0].readyState = 2;
+    opened[0].onerror?.({});
+    expect(opened[0].closed).toBe(true);
+    vi.advanceTimersByTime(1_999);
+    expect(opened).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(opened).toHaveLength(2);
+    expect(opened[1].closed).toBe(false);
+  });
+
+  it('doubles the delay for each reopen and restarts it after a message', () => {
+    const opened: ReturnType<typeof fakeSource>[] = [];
+    listenForEvents({ open: () => opened[opened.push(fakeSource()) - 1], refetch: () => undefined });
+    const fail = (): void => {
+      const last = opened[opened.length - 1];
+      last.readyState = 2;
+      last.onerror?.({});
+    };
+    fail();
+    vi.advanceTimersByTime(2_000);
+    fail();
+    vi.advanceTimersByTime(3_999);
+    expect(opened).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(opened).toHaveLength(3);
+    opened[2].onmessage?.({ data: '{}' });
+    fail();
+    vi.advanceTimersByTime(2_000);
+    expect(opened).toHaveLength(4);
+  });
+
+  it('leaves a source alone that reports CONNECTING or OPEN on error', () => {
+    const opened: ReturnType<typeof fakeSource>[] = [];
+    listenForEvents({ open: () => opened[opened.push(fakeSource()) - 1], refetch: () => undefined });
+    opened[0].onerror?.({});
+    opened[0].readyState = 1;
+    opened[0].onerror?.({});
+    vi.advanceTimersByTime(60_000);
+    expect(opened).toHaveLength(1);
+    expect(opened[0].closed).toBe(false);
+  });
+
+  it('clears a pending reopen when stopped', () => {
+    const opened: ReturnType<typeof fakeSource>[] = [];
+    const stop = listenForEvents({ open: () => opened[opened.push(fakeSource()) - 1], refetch: () => undefined });
+    opened[0].readyState = 2;
+    opened[0].onerror?.({});
+    stop();
+    vi.advanceTimersByTime(60_000);
+    expect(opened).toHaveLength(1);
+  });
 });
 
 /** A browser's `EventSource`, `BroadcastChannel` and Web Locks, held in one place per test. */
 const fakeBrowser = () => {
-  const sources: (EventSourceLike & { closed: boolean; url: string })[] = [];
+  const sources: (EventSourceLike & { closed: boolean; url: string; readyState: number })[] = [];
   const channels: { name: string; onmessage: ((event: unknown) => void) | null }[] = [];
   const holders = new Map<string, Promise<unknown>>();
   class FakeEventSource {
     onmessage: ((event: unknown) => void) | null = null;
     onerror: ((event: unknown) => void) | null = null;
+    readyState = 0;
     closed = false;
     constructor(readonly url: string) {
       sources.push(this);
@@ -264,6 +321,41 @@ describe('openSharedEventSource', () => {
     expect(channels.map((c) => c.name)).toEqual(['plot-board-events:/boards/a/', 'plot-board-events:/boards/b/']);
     sources[0].onmessage?.({ data: 'a' });
     expect(heard).toEqual([['a'], []]);
+  });
+
+  it('reports CONNECTING while it waits for the lock, the real stream\'s state while it holds it, and CLOSED once closed', async () => {
+    const { sources } = fakeBrowser();
+    const first = openSharedEventSource();
+    const second = openSharedEventSource();
+    await settle();
+    expect(second.readyState).toBe(0);
+    sources[0].readyState = 1;
+    expect(first.readyState).toBe(1);
+    sources[0].readyState = 2;
+    expect(first.readyState).toBe(2);
+    first.close();
+    second.close();
+    expect(first.readyState).toBe(2);
+    expect(second.readyState).toBe(2);
+  });
+
+  it('reopens the leader\'s stream after the real one closes, and follows the new one', async () => {
+    vi.useFakeTimers();
+    try {
+      const { sources } = fakeBrowser();
+      listenForEvents({ refetch: () => undefined });
+      await settle();
+      expect(sources).toHaveLength(1);
+      sources[0].readyState = 2;
+      sources[0].onerror?.({});
+      expect(sources[0].closed).toBe(true);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await settle();
+      expect(sources).toHaveLength(2);
+      expect(sources[1].closed).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens a stream of its own without Web Locks', () => {

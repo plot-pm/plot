@@ -666,12 +666,10 @@ export const CardSchema = z.object({
    * and nothing more: reaching it flips no phase and writes no `Delivered:`
    * record. Delivering stays a person's click on the control this gates.
    *
-   * Set ONLY on a card the server auto-bumped from Development into Testing
-   * because `allSlicesMerged` held (see `buildBoard`). An already-`delivered`
-   * plan also lands in Testing, and it deliberately does NOT carry this — its
-   * decision was already made, so the control it would gate must not appear.
-   * That asymmetry is the whole reason this is its own bit rather than
-   * `phase === 'Testing'`.
+   * Set where the card's `controls.deliver` holds: a `deliverable` plan, which
+   * the server bumps into Testing, and a `proven` tracer plan, which stays in
+   * Design. An already-`delivered` plan also lands in Testing and does NOT carry
+   * this, so the control does not appear on it.
    *
    * Optional and absent-when-false, the discipline of `worktrees`/`hasDispatchLog`
    * above: a plan that is not deliverable, and an older server that never looked,
@@ -679,15 +677,18 @@ export const CardSchema = z.object({
    */
   deliverable: z.boolean().optional(),
   /**
+   * The branches whose line in the plan carries `<!-- spike -->`, in document
+   * order. Attached only when the plan annotates one. Absent reads as naming no
+   * annotated branch, so a slice row reads its spike from its name alone.
+   */
+  spikeBranches: z.array(z.string()).optional(),
+  /**
    * The plan's MEASURED status — one of the seven {@link PlanStatus} values,
    * derived every scan from this plan's slices and stored nowhere.
    *
    * The GENERALISATION of `deliverable` above, not a replacement for it. That
-   * boolean names one of these seven states (`deliverable`); this names which
-   * one the plan is IN, so `deliverable === (status === 'deliverable' || status === 'proven')` by
-   * construction — the Deliver control can read the one word the button's rule
-   * needs (*offer Deliver where `status === 'deliverable'`*) instead of a fifth
-   * place re-deriving *is this plan done?*.
+   * boolean is `controls.deliver`, which `cardControls` derives from this status:
+   * it holds for `deliverable` and `proven`.
    *
    * A MEASUREMENT beside `phase`, the plan's DECISION. The two are independently
    * observable on purpose: a `deliverable` plan reports `phase: Testing`-adjacent
@@ -1678,6 +1679,12 @@ export const BoardSchema = z.object({
    * server; absent is drawn the same as a cold read.
    */
   issueAbsence: z.string().nullable().optional(),
+  /**
+   * The failure text where `issueAnswer` is `failed`, read from the same cache
+   * entry as `issueAnswer` above; `null` where none is known. `.optional()` for
+   * an older server; absent reads as no failure text.
+   */
+  issueError: z.string().nullable().optional(),
   /** The Discovery tab's story lanes (Draft/Active/Done/Archived). `.default([])` for an older server. */
   storyLanes: z.array(StoryLaneGroupSchema).default([]),
   /**
@@ -1852,41 +1859,6 @@ export type RowKind = z.infer<typeof RowKindSchema>;
  * clients test for it, so it belongs where both already import from.
  */
 export const UNNAMED_SLICE = '(unnamed)';
-
-/**
- * The slice names that mean a SPIKE — a slice whose product may be a changed plan.
- *
- * ## Why a tracer is a different kind of slice
- *
- * `tracer-bullets` Step 4 states the two outcomes: *"if validating a design,
- * **refine the plan**. If implementing, merge the tracer and build on it."* So a
- * tracer is **pre-planning**: a spike that informs how the plan is sliced, and a
- * failure sends the reader back to the plan rather than to a rebase.
- *
- * An implementation slice carries out work a tracer has already de-risked. The
- * two differ in the KIND of outcome, not merely in their order — and the board
- * showed them identically until 2026-08-21: measured, `Tracer` read `green` and
- * `Implementation` read `5 stalled`, with nothing saying which failure means
- * *rethink the plan*.
- *
- * ## Why a name list rather than a contract field
- *
- * `### Tracer` is a documented convention `plot-approve` Step 2b recommends by
- * name — *"Add a `### Tracer` subsection"* — and `plot-plan-meta.sh` already
- * carries the heading through as the slice's name. The signal is free; three plans
- * in this estate use it today.
- *
- * `Spike` is the same idea under the name most teams use. Matching is
- * case-insensitive on the WHOLE name, so `Tracer bullet` and `spike` read as one
- * and `Tracer-adjacent refactor` does not.
- */
-export const SPIKE_SLICES = ['tracer', 'spike'] as const;
-
-/** Is this slice a spike — one whose outcome may be a refined plan? */
-export function isSpikeSlice(wave: string): boolean {
-  const w = wave.trim().toLowerCase();
-  return SPIKE_SLICES.some((s) => w === s || w === `${s} bullet` || w === `${s} bullets`);
-}
 
 /**
  * Is this slice the SOLE slice of its plan — so the plan row carries its status?

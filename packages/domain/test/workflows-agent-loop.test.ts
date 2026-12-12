@@ -997,12 +997,30 @@ describe('agentLoop — row 12a: prompt exit ran, nothing pushed or no PR open',
     expect(end?.branch).toBe(BRANCH);
     const marker = result.writes.find((w) => w.kind === 'blocked-marker');
     expect(marker && 'question' in marker ? marker.question : '').toContain(
-      'the claim is pushed, nothing else is, every write was refused',
+      'the claim is pushed, nothing else is, tool calls were refused',
     );
     expect(declarationWrite(result.writes)).toMatchObject({ status: 'blocked', branch: BRANCH });
     expect(declarationWrite(result.writes)?.summary).toBe(
-      'the claim is pushed, nothing else is, every write was refused',
+      'the claim is pushed, nothing else is, tool calls were refused',
     );
+  });
+
+  it('ends nothing-done for a claim-only turn whose denials read no, and the permission-denied question names no "every"', () => {
+    const claimOnly = {
+      ...freeLoop,
+      assignedBranch: BRANCH,
+      exit: { answer: 'ran' as const },
+      pushed: true,
+      prOpen: false,
+      commitBeyondClaim: 'no' as const,
+      finalText: '',
+    };
+    expect(endWrite(agentLoop({ ...claimOnly, permissionDenials: 'no' }).writes)?.reason).toBe('nothing-done');
+    const denied = agentLoop({ ...claimOnly, permissionDenials: 'yes' }).writes.find((w) => w.kind === 'blocked-marker');
+    const question = denied && 'question' in denied ? denied.question : '';
+    expect(question).toContain('refused tool calls it tried');
+    expect(question).toContain('permissions');
+    expect(question).not.toMatch(/every/);
   });
 
   it('ends permission-denied with the agent\'s own final text where the harness supplied one', () => {

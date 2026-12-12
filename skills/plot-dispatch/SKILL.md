@@ -344,7 +344,7 @@ them, and nothing in the last line saying so.
 
 ## State branch
 
-Where `State branch` is declared, discovery lists plan paths at both refs and reads each plan and brief from the state ref when it holds the path, from `origin/<default>` otherwise (`plot-record-ref.mjs`). A state ref absent from the clone reads as the default branch. With no key, the reads are unchanged.
+Where `State branch` is declared, discovery lists plan paths at both refs and reads each plan and brief from the state ref when it holds the path, from `origin/<default>` otherwise (`plot-record-ref.mjs`). A state ref absent from the clone reads as the default branch. With no key, the reads are unchanged. fleetd's hand-over queue reads a slice's brief at the same ref, so the queue and the hand-over agree on `no-brief`. The queue reads a sprint slice's brief on `origin/<sprint branch>`, where `plot-brief-book.mjs --branch` books it.
 
 ## Configuration
 

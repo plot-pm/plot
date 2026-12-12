@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1854
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-11, jwloka, plan-PR #4163 merged
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
@@ -57,7 +58,7 @@ Dropped as no longer holding: #1615 M1 (a comma in a phase name). `workflow-phas
 
 ### Both pairs under the corpus tier
 
-- `bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs` — a corpus test for each shell-versus-domain pair, the domain rules aligned to the shell where they disagree, and the #1615 nits <!-- builds: packages/domain/corpus/plan-phase.corpus.test.ts and packages/domain/corpus/double-claim.corpus.test.ts; planPhaseOf and statusStateOf in packages/domain/src/rules/phase-gate.ts and state-transition.ts (State before Phase, fenced lines skipped); doubleClaimedBranches in packages/domain/src/rules/pulse.ts (all-terminal groups and phaseless plans); statusStateOf callers state-transition.ts:381-382 and :470 and state-sync.ts:123-124 with TERMINAL_PHASES exported from packages/domain/src/rules/branch-state.ts; the prefix and duplicate refusals in packages/domain/src/rules/workflow-phases.ts; DEFAULT_PHASE_MAP typed as Phase and the cast removed in packages/domain/src/entities/workflow.ts; a patch changeset for plot. The generated bundles under skills/plot/scripts/board/ stay uncommitted (scripts/check-no-bundle-diff.sh) --> <!-- tests: tests that fail before the change. The two corpus files, which fail first on the named disagreements: plan-phase :: <status draft with State TBD> :: rule="draft" shell="UNKNOWN", plan-phase :: <Phase before State> :: rule="draft" shell="approved", and double-claim :: <terminal pair> :: rule="claimed" shell="unclaimed", double-claim :: <phaseless plan branch> :: rule="claimed" shell="unclaimed". The bare-deferred case is a declared divergence, rule="unclaimed" shell="claimed". packages/domain/test/pulse.test.ts: doubleClaimedBranches answers no entry for a delivered-plus-superseded pair, and one entry for a live-plus-released pair. packages/domain/test/state-transition.test.ts and packages/domain/test/state-sync.test.ts: a fenced State: line and a Phase: line before State: leave the transition guard, the issue-owing check and the delivered read unchanged for a plan that reads right today. packages/domain/test/workflow-phases.test.ts: Plan:draft is refused naming the case-sensitive prefix; a duplicated member names both phases. The typecheck of packages/domain fails where a DEFAULT_PHASE_MAP name is not a Phase. --> → TBD
+- `bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs` — a corpus test for each shell-versus-domain pair, the domain rules aligned to the shell where they disagree, and the #1615 nits <!-- builds: packages/domain/corpus/plan-phase.corpus.test.ts and packages/domain/corpus/double-claim.corpus.test.ts; planPhaseOf and statusStateOf in packages/domain/src/rules/phase-gate.ts and state-transition.ts (State before Phase, fenced lines skipped); doubleClaimedBranches in packages/domain/src/rules/pulse.ts (all-terminal groups and phaseless plans); statusStateOf callers state-transition.ts:381-382 and :470 and state-sync.ts:123-124 with TERMINAL_PHASES exported from packages/domain/src/rules/branch-state.ts; the prefix and duplicate refusals in packages/domain/src/rules/workflow-phases.ts; DEFAULT_PHASE_MAP typed as Phase and the cast removed in packages/domain/src/entities/workflow.ts; a patch changeset for plot. The generated bundles under skills/plot/scripts/board/ stay uncommitted (scripts/check-no-bundle-diff.sh) --> <!-- tests: tests that fail before the change. The two corpus files, which fail first on the named disagreements: plan-phase :: <status draft with State TBD> :: rule="draft" shell="UNKNOWN", plan-phase :: <Phase before State> :: rule="draft" shell="approved", and double-claim :: <terminal pair> :: rule="claimed" shell="unclaimed", double-claim :: <phaseless plan branch> :: rule="claimed" shell="unclaimed". The bare-deferred case is a declared divergence, rule="unclaimed" shell="claimed". packages/domain/test/pulse.test.ts: doubleClaimedBranches answers no entry for a delivered-plus-superseded pair, and one entry for a live-plus-released pair. packages/domain/test/state-transition.test.ts and packages/domain/test/state-sync.test.ts: a fenced State: line and a Phase: line before State: leave the transition guard, the issue-owing check and the delivered read unchanged for a plan that reads right today. packages/domain/test/workflow-phases.test.ts: Plan:draft is refused naming the case-sensitive prefix; a duplicated member names both phases. The typecheck of packages/domain fails where a DEFAULT_PHASE_MAP name is not a Phase. --> → TBD → #4184
 
 ## Notes
 

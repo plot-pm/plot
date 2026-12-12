@@ -225,8 +225,16 @@ describe('the sync pull request through the entry', () => {
 
     const g = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } });
     deliver(g);
-    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it' });
+    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: null });
     expect(g.created).toEqual([]);
+
+    const h = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } }, [
+      { number: 5, head: 'plot/state', base: 'main', state: 'OPEN' },
+    ]);
+    deliver(h);
+    expect((await prOnce(h.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: 5 });
+    expect(h.created).toEqual([]);
+    expect(h.commented).toEqual([]);
   });
 
   it('reads a state ref the default branch already holds as nothing to open', async () => {

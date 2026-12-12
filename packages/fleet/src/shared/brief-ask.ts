@@ -98,18 +98,19 @@ export const briefAskPrompt = (
       `The dispatch gate reads that path on the clone's origin/${main}, so a brief left uncommitted is invisible to it.`;
 
 /**
- * Where `askForBrief` writes its log for one plan. `brief-ask-log.ts` reads
- * the same path through this function, and an implement refused by a brief's
- * lock names it, so the writer and the readers share one spelling.
+ * Where `askForBrief` writes its log for one branch of a plan.
+ * `brief-ask-log.ts` reads the same path through this function, so the writer
+ * and the readers share one spelling.
  *
  * @param repoRoot - absolute path to the repository root.
  * @param slug - the plan slug.
+ * @param branch - the branch the brief is asked for.
  * @returns the log's absolute path.
  */
 export const askForBriefLogPath = briefLogPath;
 
 /**
- * Starts the configured brief command for one plan through the `agentRun`
+ * Starts the configured brief command for one branch of a plan through the `agentRun`
  * port, and returns without waiting for it.
  *
  * **THE COMMAND IS A SHELL FRAGMENT AND THE PROMPT IS AN ARGUMENT.** The
@@ -134,7 +135,8 @@ export const askForBriefLogPath = briefLogPath;
  *
  * @param opts - the board's options; the command runs from the repo root.
  * @param command - the configured fragment, already checked usable.
- * @param slug - the plan slug, for the prompt and the log path.
+ * @param slug - the plan slug, for the lock and the log path.
+ * @param branch - the branch the brief is asked for, for the log path.
  * @param prompt - the assembled prompt, passed as one argument.
  * @param onLimit - called with the reset epoch (seconds) when the run ends at the account's usage limit.
  * @param onEnd - called when the run ends with no usage-limit reset, whatever its code. A start that
@@ -146,12 +148,13 @@ export const askForBrief = (
   opts: ActOptions,
   command: string,
   slug: string,
+  branch: string,
   prompt: string,
   onLimit?: (resetEpoch: number) => void,
   onEnd?: () => void,
   lockDeps: ImplementLockDeps = {},
 ): string | null => {
-  const log = askForBriefLogPath(opts.repoRoot, slug);
+  const log = askForBriefLogPath(opts.repoRoot, slug, branch);
   const couldNot = (why: string): '' => {
     console.log(`auto-dispatch: could not ask for ${slug}'s brief: ${why}`);
     return '';

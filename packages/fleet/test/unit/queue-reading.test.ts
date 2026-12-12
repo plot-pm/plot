@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
@@ -11,12 +12,12 @@ import {
 import { isAnswered, type PlanRecord } from '@plot-pm/domain';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { LandedAnswer } from '@plot-pm/domain/rules/landed';
-import { whyNotReady } from '@plot-pm/domain/rules/queue';
+import { matchQueue, whyNotReady } from '@plot-pm/domain/rules/queue';
 import { VIEWS_PER_PASS } from '@plot-pm/domain/rules/known-pr';
 import { ORPHANED_CLAIM_AGE_MS } from '@plot-pm/domain/rules/claim';
 import type { AgentEntry } from '../../src/shared/registry.js';
 import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
-import { mergeMemoOver } from '../../src/server/entry/registryd-main.js';
+import { mergeMemoOver, queueWorldForRepo } from '../../src/server/entry/registryd-main.js';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { shellContext } from '@plot-pm/domain/adapters/scripts';
 
@@ -1514,5 +1515,84 @@ describe('a plan only a sprint branch holds is queued from that branch', () => {
   it('queues the default-branch plan exactly as before when no sprint plan exists', async () => {
     const readings = await readQueue([], world({ sprintPlans: undefined }));
     expect(readings.slices.map((s) => [s.branch, s.base, s.claimable])).toEqual([['feature/one', '', true]]);
+  });
+});
+
+describe('a slice briefed on the State branch only reaches the matcher (#4143)', () => {
+  const SCRIPTS = new URL('../../../../skills/plot/scripts', import.meta.url).pathname;
+  const git = (cwd: string, ...args: string[]): void => {
+    execFileSync('git', args, { cwd, stdio: 'ignore' });
+  };
+
+  /** A clone whose `origin/plot/state` holds the brief for `feature/alpha`, if `briefed`, and whose `origin/main` holds none. */
+  const clone = (root: string, briefed: boolean): string => {
+    const bare = join(root, 'origin.git');
+    const author = join(root, 'author');
+    const local = join(root, 'local');
+    git(root, 'init', '-q', '--bare', '-b', 'main', bare);
+    git(root, 'clone', '-q', bare, author);
+    git(author, 'config', 'user.email', 't@t');
+    git(author, 'config', 'user.name', 't');
+    git(author, 'commit', '-q', '--allow-empty', '-m', 'init');
+    git(author, 'push', '-q', 'origin', 'main');
+    git(author, 'checkout', '-q', '-b', 'plot/state');
+    if (briefed) {
+      mkdirSync(join(author, '.plot/briefs'), { recursive: true });
+      writeFileSync(join(author, '.plot/briefs/alpha.md'), '# Brief\n');
+      git(author, 'add', '.plot/briefs/alpha.md');
+    }
+    git(author, 'commit', '-q', '--allow-empty', '-m', 'book the brief');
+    git(author, 'push', '-q', 'origin', 'plot/state');
+    git(root, 'clone', '-q', bare, local);
+    return local;
+  };
+
+  const world = (local: string): QueueWorld => {
+    const real = queueWorldForRepo(local, SCRIPTS, { calls: 0 }, undefined, undefined, undefined, undefined, undefined, Date.now,
+      () => 0, undefined, () => {}, async () => 'plot/state');
+    return {
+      plans: async () => [plan([['feature/alpha']])],
+      claimedBranches: async () => new Set<string>(),
+      mergedBranches: async () => wholeListing([]),
+      prIndexRows: async () => [],
+      viewLanded: async () => 'unknown',
+      briefPresent: real.briefPresent,
+      briefAt: real.briefAt,
+      sliceHasMerged: async () => false,
+      subjectProven: async () => null,
+      queuedHasLanded: async () => 'not-landed',
+      workerAlive: async () => true,
+      blocked: async () => false,
+      refused: async () => false,
+      remoteHead: async () => 'absent',
+      commitSubjects: async () => ({ ok: true, value: [] }),
+      now: () => 0,
+      defaultBranch: async () => 'main',
+    };
+  };
+  const agents = [{ session: 'a1', worktree: '/w/a1', reading: { state: 'running' as const, branch: '', sliceHasMerged: false } }];
+
+  it('is not held on no-brief, and the free agent is handed it', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'plot-queue-state-brief-')));
+    try {
+      const readings = await readQueue([], world(clone(root, true)));
+      const alpha = readings.slices.find((s) => s.branch === 'feature/alpha');
+      expect(whyNotReady(alpha!)).toBeNull();
+      expect(matchQueue({ ...readings, agents }).assignments.map((a) => a.branch)).toEqual(['feature/alpha']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('holds a slice no ref briefs on no-brief, naming the ref it read', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'plot-queue-state-brief-')));
+    try {
+      const readings = await readQueue([], world(clone(root, false)));
+      expect(matchQueue({ ...readings, agents }).held).toEqual([
+        expect.objectContaining({ branch: 'feature/alpha', hold: 'no-brief', briefAt: 'origin/main:.plot/briefs/alpha.md' }),
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
