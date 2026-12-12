@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-page-names-its-manifest`
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-opens-offline`
+- **Started:** 2026-12-12, Jan Wloka, `docs/the-board-skill-names-the-install`
 
 ## Changelog
 
