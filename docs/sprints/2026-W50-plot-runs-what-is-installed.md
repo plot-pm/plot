@@ -24,7 +24,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [ ] [a-new-mjs-file-fails-its-own-pr] A new mjs file fails its own PR (#4211) <!-- pr: #4212, branch: bug/a-new-mjs-file-fails-its-own-pr -->
 
 ### Could Have
-- [ ] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
+- [x] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
 - [x] [verify-reaches-git-and-node-through-ports] Verify reaches git and node through ports (#1834) <!-- pr: #4198, branch: bug/verify-reaches-git-and-node-through-ports -->
 
 ### Deferred

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:** #2862
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-12, jwloka, plan-PR #4199 merged
 - **Started:** 2026-12-12, Jan Wloka, `bug/the-review-nits-of-october-close-round-two`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
