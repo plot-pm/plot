@@ -34,6 +34,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [x] [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] The phase parser and the double-claim sweep have corpus pairs (#1854) <!-- pr: #4163, branch: bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs -->
 - [x] [the-sprint-member-gate-reads-plans-and-not-their-links] The sprint-member gate reads plans and not their links (#4187) <!-- pr: #4188, branch: bug/the-sprint-member-gate-reads-plans-and-not-their-links -->
 - [ ] [bitbucket-review-writer-falls-back-to-operator] The Bitbucket review status falls back to the operator account <!-- pr: #4192, branch: feature/bitbucket-review-writer-falls-back-to-operator -->
+- [ ] [every-plot-entry-runs-the-installed-plugin] Every Plot entry runs the installed plugin <!-- pr: #4193, branch: bug/a-gate-refuses-marketplace-paths -->
 
 ### Could Have
 - [x] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
@@ -57,4 +58,5 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - 2026-12-11: Added [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] to Should — older review findings, corrected after its review; approved by jwloka 2026-12-11
 - 2026-12-12: Added [the-sprint-member-gate-reads-plans-and-not-their-links] to Should — the gate refused every merge of new sprint plans (#4187); approved by jwloka 2026-12-12
 - 2026-12-12: Added [bitbucket-review-writer-falls-back-to-operator] to Should — Bitbucket review writer, taken over from another session; approved by jwloka 2026-12-12
+- 2026-12-12: Added [every-plot-entry-runs-the-installed-plugin] to Should — every plugin use runs the installed version, asked by jwloka 2026-12-12
 
