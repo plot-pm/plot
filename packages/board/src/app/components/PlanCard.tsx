@@ -1,7 +1,7 @@
 import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.js';
-import { checksVerdict, planRoute } from '@plot-pm/domain';
+import { checksVerdict, planRoute, planStatusWord } from '@plot-pm/domain';
 import { linkTargetOf, type BoardLinks } from '../lib/plan.js';
-import { presentCard, UNREADABLE_CARD, type CardBoard, type PresentedAction } from '../lib/card-presentation.js';
+import { presentCard, UNREADABLE_CARD, type CardBoard, type CardSections, type PresentedAction } from '../lib/card-presentation.js';
 import { Card, type LinkFor } from './Card.js';
 import { DISPATCHED_WORD, StartWorkButton } from './StartWorkButton.js';
 import { useDispatchNotice } from '../lib/dispatch-notice.js';
@@ -89,6 +89,21 @@ export const roundsBadgeClass = (card: Card): string =>
   roundsRecorded(card)
     ? ''
     : 'border border-dashed border-slate-400 bg-transparent italic text-slate-600 dark:border-slate-500 dark:bg-transparent dark:text-slate-300';
+
+/**
+ * The card's sections with its status word first among the signals, from
+ * `planStatusWord`; the sections unchanged where the status has no word.
+ */
+export const withStatusWord = (sections: CardSections, card: Card): CardSections => {
+  const status = planStatusWord(card.status);
+  if (status === null) return sections;
+  const word = {
+    text: status.word, tone: status.tone, pr: null, icon: null, dot: null, ref: null,
+    detail: 'Every slice of this tracer plan merged',
+    data: { 'status-word': status.word },
+  };
+  return { ...sections, status: { ...sections.status, signals: [{ kind: 'piece', piece: word }, ...sections.status.signals] } };
+};
 
 export interface PlanCardProps {
   card: Card;
@@ -213,7 +228,7 @@ export function PlanCard({
   };
   // The Testing column emphasises the status panel; every other planning column the footer.
   const where = board === 'plans' && accent === 'Testing' ? 'testing' : board;
-  const sections = presentCard(card.facts, where, { hide, unavailable, now: Date.now() });
+  const sections = withStatusWord(presentCard(card.facts, where, { hide, unavailable, now: Date.now() }), card);
 
   // The board's lookups, with this card's own story first: the card was handed it directly.
   const lookups: BoardLinks = {

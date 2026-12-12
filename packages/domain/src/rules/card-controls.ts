@@ -14,6 +14,7 @@ export const CardControlsSchema = z.object({
   readyToStart: z.boolean(),
   approveSpike: z.boolean().default(false),
   confirmSlices: z.boolean().default(false),
+  deliver: z.boolean().default(false),
   // plot-state: reading — where a Design plan stands against its spike; every board build re-reads it from the plan record and the pulse.
   spikeState: z.enum(['spike-not-approved', 'spike-approved', 'spike-merged']).nullable().default(null),
   // plot-state: reading — why a Design plan's spike record licenses no branch; every board build re-reads it from the plan record.
@@ -46,7 +47,8 @@ export interface CardControlsReadings {
  * `needsDesign` holds on the `draft` state only. `roundsBadge` holds on the
  * `draft` and `design` states: the interrogation-rounds badge shows on a
  * Draft or Design card. `dispatch` holds where `status` is `approved` or `in-progress`. `readyToStart` holds where
- * `dispatch` holds and the plan records no `Started:` entry.
+ * `dispatch` holds and the plan records no `Started:` entry. `deliver` holds where
+ * `status` is `deliverable` or `proven`.
  *
  * A control answers whether the card renders the button. It does not answer
  * whether the command succeeds: each command keeps its own preconditions.
@@ -88,6 +90,7 @@ export const cardControls = (readings: CardControlsReadings): CardControls => {
     readyToStart: dispatch && !readings.started,
     approveSpike,
     confirmSlices: underReview && spikeState !== null && !waits,
+    deliver: readings.status === 'deliverable' || readings.status === 'proven',
     spikeState,
     spikeUnlicensed: spikeCard?.reason ?? null,
   };
