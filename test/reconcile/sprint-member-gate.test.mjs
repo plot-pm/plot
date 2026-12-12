@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -145,4 +145,22 @@ test('sprint-member check: refuses a PR that adds a disagreeing member and notic
   const notice = spawnSync('node', [writerBundle, 'check', '--base', draftBase], { cwd: draft, env: cleanEnv(), encoding: 'utf8' });
   assert.equal(notice.status, 0, notice.stderr);
   assert.match(notice.stderr, /::notice::sprint-member: plan 'a'/);
+});
+
+test('sprint-member gate: a merge staging a plan, its index symlink and a sprint listing it passes', () => {
+  const dir = sandbox(null);
+  git(dir, 'checkout', '-q', '-b', 'incoming');
+  mkdirSync(path.join(dir, 'docs', 'plans', 'active'), { recursive: true });
+  writeFileSync(path.join(dir, 'docs', 'plans', '2026-12-11-n.md'), planText('next'));
+  symlinkSync('../2026-12-11-n.md', path.join(dir, 'docs', 'plans', 'active', 'n.md'));
+  writeFileSync(path.join(dir, 'docs', 'sprints', '2026-W50-next.md'), sprintText('Active', '### Must Have\n\n- [ ] [n] Item'));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'incoming');
+  git(dir, 'checkout', '-q', 'main');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'diverge');
+  git(dir, 'merge', '-q', '--no-ff', '--no-commit', 'incoming');
+  assert.equal(git(dir, 'ls-files', '-s', 'docs/plans/active/n.md').split(' ')[0], '120000');
+  const r = askGate(dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stderr, /field reads empty/);
 });

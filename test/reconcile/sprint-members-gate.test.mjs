@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { copyFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -143,4 +143,44 @@ test('an absent local branch argument is named with no fetch to run', withFixtur
   assert.match(r.out, /nosuch is absent/);
   assert.doesNotMatch(r.out, /git fetch/);
   assert.match(r.out, /Pass a remote-tracking ref/);
+}));
+
+/**
+ * Merges a branch from `main` that adds plan `n`, its `docs/plans/active/`
+ * symlink (a mode-120000 blob holding the target string) and sprint `next`
+ * listing `n` under Must, the shape of the merge refused on PR #4172.
+ */
+const mergeIndexedPlan = (dir, field) => {
+  git(dir, 'checkout', '-q', '-b', 'incoming', 'main');
+  mkdirSync(path.join(dir, 'docs', 'plans', 'active'), { recursive: true });
+  writeFileSync(path.join(dir, 'docs', 'plans', '2026-12-11-n.md'), planText(field));
+  symlinkSync('../2026-12-11-n.md', path.join(dir, 'docs', 'plans', 'active', 'n.md'));
+  writeFileSync(path.join(dir, 'docs', 'sprints', '2026-W50-next.md'), sprintText(`### Must Have\n\n${member('n')}`));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'main adds a plan, its index link and its sprint');
+  git(dir, 'checkout', '-q', 'slice');
+  git(dir, 'merge', '-q', '--no-ff', '-m', 'merge main', 'incoming');
+  assert.equal(git(dir, 'ls-files', '-s', 'docs/plans/active/n.md').split(' ')[0], '120000');
+};
+
+test('a merge carrying a plan, its index symlink and a sprint listing the plan passes', withFixture((dir) => {
+  mergeIndexedPlan(dir, 'next');
+  const r = run(dir, ['origin/sprint']);
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /field reads empty/);
+}));
+
+test('the same merge with the plan\'s Sprint: field empty refuses by name', withFixture((dir) => {
+  mergeIndexedPlan(dir, null);
+  const r = run(dir, ['origin/sprint']);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /plot-sprint-member\.mjs add next n --tier must/);
+}));
+
+test('the same merge with the plan\'s Sprint: field naming another sprint refuses', withFixture((dir) => {
+  mergeIndexedPlan(dir, 'demo');
+  const r = run(dir, ['origin/sprint']);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /'n'/);
+  assert.match(r.out, /next/);
 }));
