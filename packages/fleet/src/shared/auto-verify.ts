@@ -49,31 +49,35 @@ export const VERIFY_START_GRACE_MS = 5 * 60 * 1000;
 export const verifyRunDir = (repoRoot: string, slug: string): string =>
   path.join(repoRoot, '.plot', 'state', 'verify', slug);
 
+/** The skill files a verify run follows, relative to the run's tools root. */
+export const VERIFY_SKILL_FILES = {
+  deliver: 'skills/plot-deliver/SKILL.md',
+  panel: 'skills/plot-panel/SKILL.md',
+} as const;
+
 /**
  * The prompt handed to `Verify command`.
  *
- * The agent runs `prepare` first, because the tools tree it builds holds the
- * skill text the rest of the run follows. Every skill file the prompt names is
- * the tools tree's copy, by absolute path, never an installed skill.
+ * The agent runs `prepare` first, because only `prepare` names the tools root:
+ * the tools tree for a `vendored` run, the running Plot's root for an
+ * `installed` one. `prepare` prints it on its `tools-root:` line and records it
+ * as `toolsRoot` in `run.json`. Every skill file the prompt names lies below
+ * that root, never in an installed skill the agent loads by name.
  *
  * @param slug - the plan slug.
- * @param repoRoot - the repository the fleet serves, absolute.
  * @param scriptsDir - the directory that holds `board/plot-verify.mjs`, absolute.
  * @returns the prompt.
  */
-export const verifyPrompt = (slug: string, repoRoot: string, scriptsDir: string): string => {
-  const tools = path.join(verifyRunDir(repoRoot, slug), 'tools');
-  const deliver = path.join(tools, 'skills', 'plot-deliver', 'SKILL.md');
-  const panel = path.join(tools, 'skills', 'plot-panel', 'SKILL.md');
-  return [
+export const verifyPrompt = (slug: string, scriptsDir: string): string =>
+  [
     `Verify the Delivered plan ${slug}. This is /plot-deliver --verify ${slug}, run unattended by the fleet.`,
     `1. Run: node ${path.join(scriptsDir, 'board', 'plot-verify.mjs')} prepare ${slug}`,
     '   If it exits non-zero, stop and report the refusal it printed.',
-    `2. Read ${deliver}, section "Verify mode". Follow V4 to V6 of that file. The fleet checked V1 and V2, and step 1 is V3.`,
-    `3. In V5, run the panel as ${panel} says.`,
+    '   It prints a line "tools-root: <path>". That path is <tools root> below.',
+    `2. Read <tools root>/${VERIFY_SKILL_FILES.deliver}, section "Verify mode". Follow V4 to V6 of that file. The fleet checked V1 and V2, and step 1 is V3.`,
+    `3. In V5, run the panel as <tools root>/${VERIFY_SKILL_FILES.panel} says.`,
     'Do not use an installed /plot-deliver or /plot-panel skill. If a file named above does not exist, stop and name it.',
   ].join('\n');
-};
 
 /** One Delivered plan as the default branch reads it. */
 export interface VerifyCandidate extends VerifyPlanReading {
@@ -508,7 +512,7 @@ const startVerifyRun = async (opts: ActOptions, slug: string): Promise<void> => 
       role: 'verify',
       fragmentKey: VERIFY_COMMAND_KEY,
       tree: opts.repoRoot,
-      prompt: verifyPrompt(slug, opts.repoRoot, opts.scriptsDir),
+      prompt: verifyPrompt(slug, opts.scriptsDir),
       env: { PLOT_UNATTENDED: '1', PLOT_PLAN_SLUG: slug },
       logFile: verifyLogPath(opts.repoRoot, slug),
       statePath: null,

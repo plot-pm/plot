@@ -79,13 +79,31 @@ const handTree = (repoRoot: string, slug: string): string => {
 };
 
 describe('verifyPrompt', () => {
-  it('runs prepare, then names the tools tree\'s skill files by absolute path', () => {
-    const prompt = verifyPrompt('alpha', '/r', '/s');
+  /** The paths the prompt names below the tools root, as `<tools root>/<rel>`. */
+  const underToolsRoot = (prompt: string): string[] =>
+    [...prompt.matchAll(/<tools root>\/(\S+?)(?=[,.]?(\s|$))/g)].map((m) => m[1]!);
+
+  it('runs prepare, then names the skill files below the tools root prepare prints', () => {
+    const prompt = verifyPrompt('alpha', '/s');
     expect(prompt).toContain('node /s/board/plot-verify.mjs prepare alpha');
-    expect(prompt).toContain('/r/.plot/state/verify/alpha/tools/skills/plot-deliver/SKILL.md, section "Verify mode"');
-    expect(prompt).toContain('/r/.plot/state/verify/alpha/tools/skills/plot-panel/SKILL.md');
+    expect(prompt).toContain('tools-root:');
+    expect(prompt).toContain('<tools root>/skills/plot-deliver/SKILL.md, section "Verify mode"');
+    expect(prompt).toContain('<tools root>/skills/plot-panel/SKILL.md');
+    expect(prompt).not.toContain('.plot/state/verify');
     expect(prompt).toContain('Do not use an installed /plot-deliver or /plot-panel skill');
     expect(prompt.indexOf('prepare alpha')).toBeLessThan(prompt.indexOf('plot-deliver/SKILL.md'));
+  });
+
+  it('names for an installed run only paths that exist below the root prepare reports', () => {
+    // An installed run's tools root is the running Plot's root, three levels
+    // above its scripts directory; this checkout is such a Plot.
+    const scriptsDir = path.resolve(__dirname, '../../../../skills/plot/scripts');
+    const toolsRoot = path.resolve(scriptsDir, '..', '..', '..');
+    const prompt = verifyPrompt('alpha', scriptsDir);
+    const named = underToolsRoot(prompt);
+    expect(named).toEqual(['skills/plot-deliver/SKILL.md', 'skills/plot-panel/SKILL.md']);
+    for (const rel of named) expect(fs.existsSync(path.join(toolsRoot, rel)), rel).toBe(true);
+    expect(prompt).not.toContain('.plot/state/verify');
   });
 });
 
@@ -111,7 +129,7 @@ describe('runAutoVerifyPass', () => {
     const started = await runAutoVerifyPass(f, pulse, readings, 1000, world([candidate]));
     expect(started).toEqual(['alpha']);
     await boardRunsSettled();
-    expect(fs.readFileSync(f.marker, 'utf8').trim()).toBe(verifyPrompt('alpha', f.repoRoot, f.scriptsDir));
+    expect(fs.readFileSync(f.marker, 'utf8').trim()).toBe(verifyPrompt('alpha', f.scriptsDir));
   });
 
   it('starts at most one run per pass, and names running for the rest', async () => {
