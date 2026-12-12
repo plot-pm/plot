@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-12, jwloka, plan-PR #4212 merged
+- **Started:** 2026-12-12, Jan Wloka, `bug/a-new-mjs-file-fails-its-own-pr`
 
 ## Changelog
 
