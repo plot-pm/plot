@@ -18,7 +18,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [x] [every-plot-entry-runs-the-installed-plugin] Every Plot entry runs the installed plugin <!-- pr: #4193, branch: bug/a-gate-refuses-marketplace-paths -->
 
 ### Should Have
-- [ ] [the-board-installs-as-an-app] The board installs as an app <!-- pr: #3939, branch: docs/the-board-skill-names-the-install -->
+- [x] [the-board-installs-as-an-app] The board installs as an app <!-- pr: #3939, branch: docs/the-board-skill-names-the-install -->
 - [ ] [plot-runs-as-typescript-on-node-26] Plot runs as TypeScript on Node 26 <!-- pr: #3935, branch: infra/bundles-target-node-22 -->
 - [x] [the-helper-tests-start-no-real-process] The helper tests start no real process (#1853) <!-- pr: #4197, branch: bug/the-helper-tests-start-no-real-process -->
 - [x] [a-new-mjs-file-fails-its-own-pr] A new mjs file fails its own PR (#4211) <!-- pr: #4212, branch: bug/a-new-mjs-file-fails-its-own-pr -->

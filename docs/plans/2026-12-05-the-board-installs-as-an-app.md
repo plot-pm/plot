@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Assignee:** eins78
 - **Approved:** 2026-12-12, jwloka, plan-PR #3939 merged
@@ -14,6 +14,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-page-names-its-manifest`
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-opens-offline`
 - **Started:** 2026-12-12, Jan Wloka, `docs/the-board-skill-names-the-install`
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
