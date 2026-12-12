@@ -1,5 +1,5 @@
 import type { PrHoldRowFacts } from '@plot-pm/domain/rules/pr-hold-person';
-import type { AgentRow } from '../../../contract/schema.js';
+import type { AgentRow } from '../../../contract/schema.ts';
 
 /**
  * The facts `prHoldAction` and `prHoldRowLine` read of a row's PR, or `null` for a row with no PR.

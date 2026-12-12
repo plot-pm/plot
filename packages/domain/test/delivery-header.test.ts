@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { deliveryHeader, type DeliveryHeaderInput } from '../src/rules/delivery-header.js';
-import type { FleetGroup } from '../src/rules/delivery-placement.js';
-import type { MachineReading } from '../src/rules/machine-health.js';
+import { deliveryHeader, type DeliveryHeaderInput } from '../src/rules/delivery-header.ts';
+import type { FleetGroup } from '../src/rules/delivery-placement.ts';
+import type { MachineReading } from '../src/rules/machine-health.ts';
 
 const agents = (...groups: FleetGroup[]) => groups.map((group) => ({ group }));
 

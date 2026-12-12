@@ -1,4 +1,4 @@
-import type { PlanStatePhase, PlanStateWrite } from '../ports/tracker.js';
+import type { PlanStatePhase, PlanStateWrite } from '../ports/tracker.ts';
 
 /**
  * The status words a repository configured, one per finishing phase.
@@ -61,7 +61,7 @@ const PLAN_STATE_PHASES: readonly PlanStatePhase[] = ['draft', 'approved', 'deli
 /** Whether `phase` is one of the four {@link PlanStatePhase} values. */
 export const isPlanStatePhase = (phase: string): phase is PlanStatePhase => (PLAN_STATE_PHASES as readonly string[]).includes(phase);
 
-/** What a plan's phase owes a {@link import('../ports/tracker.js').Tracker.planStateWrite}. */
+/** What a plan's phase owes a {@link import('../ports/tracker.ts').Tracker.planStateWrite}. */
 export interface PlanStateReading {
   /** The plan's phase, lowercased as `plot-plan-meta.sh` reports it. */
   readonly phase: string;

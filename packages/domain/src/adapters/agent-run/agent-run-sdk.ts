@@ -32,28 +32,28 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 
-import { answered, type PortResult } from '../../port-result.js';
+import { answered, type PortResult } from '../../port-result.ts';
 import type {
   AgentRun,
   AgentRunLimitReading,
   AgentRunRequest,
   AgentRunResult,
   AgentRunUsage,
-} from '../../ports/agent-run.js';
-import type { Processes } from '../../ports/processes.js';
-import { agentSettingsRefusal } from '../../rules/agent-settings.js';
-import { boardHandBackKind } from '../../rules/board-run-end.js';
+} from '../../ports/agent-run.ts';
+import type { Processes } from '../../ports/processes.ts';
+import { agentSettingsRefusal } from '../../rules/agent-settings.ts';
+import { boardHandBackKind } from '../../rules/board-run-end.ts';
 import {
   agentRunEnv,
   BACKGROUND_DISALLOWED_TOOLS,
   backgroundSwitchRefusal,
   type SettingsEnvReading,
-} from '../../rules/agent-run-env.js';
-import { pollRefusal } from '../../rules/poll-refusal.js';
-import type { RoleAgentRef } from '../../rules/role-command.js';
-import type { PermissionDenialReading } from '../../rules/sample.js';
-import { asBoardHandBack, sdkRunExit, type SdkBoardHandBack, type SdkHandBack, type SdkRunReading } from '../../rules/sdk-run-exit.js';
-import { killTree, killTreeSync } from '../bounded-run/bounded-run-process.js';
+} from '../../rules/agent-run-env.ts';
+import { pollRefusal } from '../../rules/poll-refusal.ts';
+import type { RoleAgentRef } from '../../rules/role-command.ts';
+import type { PermissionDenialReading } from '../../rules/sample.ts';
+import { asBoardHandBack, sdkRunExit, type SdkBoardHandBack, type SdkHandBack, type SdkRunReading } from '../../rules/sdk-run-exit.ts';
+import { killTree, killTreeSync } from '../bounded-run/bounded-run-process.ts';
 
 /** The tools a fleet run disallows outright; the one list both runners read, from `rules/agent-run-env.ts`. */
 export { BACKGROUND_DISALLOWED_TOOLS };

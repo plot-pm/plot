@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { FleetReading } from '../entities/fleet.js';
-import type { RemoteTipReading } from '../rules/checks-verdict.js';
+import type { PortResult } from '../port-result.ts';
+import type { FleetReading } from '../entities/fleet.ts';
+import type { RemoteTipReading } from '../rules/checks-verdict.ts';
 
 /**
  * Whether a branch's work is on the default branch.

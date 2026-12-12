@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { StateHome } from '@plot-pm/domain';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
-import { revertWorldOf } from '../../src/shared/revert-start-world.js';
+import { revertWorldOf } from '../../src/shared/revert-start-world.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const scriptsDir = path.resolve(__dirname, '../../../../skills/plot/scripts');

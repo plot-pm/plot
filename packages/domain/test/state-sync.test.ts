@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.js';
+import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.ts';
 import {
   aheadSinceTreeEqual,
   forwardSync,
@@ -15,9 +15,9 @@ import {
   syncedByTrees,
   type ForwardSyncReading,
   type SyncPrReading,
-} from '../src/rules/state-sync.js';
-import { briefPath } from '../src/rules/brief-path.js';
-import { HOLD_FILE } from '../src/rules/hold-clear.js';
+} from '../src/rules/state-sync.ts';
+import { briefPath } from '../src/rules/brief-path.ts';
+import { HOLD_FILE } from '../src/rules/hold-clear.ts';
 
 const target = (key: string): StateWriteTarget => {
   const t = writeTarget(key, 'main');

@@ -1,5 +1,5 @@
-import type { StateHome } from '../entities/state-home.js';
-import { mainCheckoutOf } from './main-checkout.js';
+import type { StateHome } from '../entities/state-home.ts';
+import { mainCheckoutOf } from './main-checkout.ts';
 
 /** A found home, or the answer that none could be told. */
 export type StateHomeAnswer = { readonly home: StateHome } | { readonly unread: true };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deskBranch } from '../src/rules/desk-branch.js';
+import { deskBranch } from '../src/rules/desk-branch.ts';
 
 const LINK = '/var/folders/x/desk';
 const REAL = '/private/var/folders/x/desk';

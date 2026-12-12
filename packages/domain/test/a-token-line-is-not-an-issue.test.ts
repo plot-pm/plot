@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pageOf } from '../src/adapters/tracker/tracker-shell.js';
+import { pageOf } from '../src/adapters/tracker/tracker-shell.ts';
 
 // Every issue read goes through `pageOf`. A line with no `number` is not an
 // issue: PR #1653's review measured a Jira page token line,

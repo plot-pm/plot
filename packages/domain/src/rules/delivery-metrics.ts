@@ -4,7 +4,7 @@
  * design to approval, and the approvals per approver.
  */
 
-import { approverOf } from '../entities/plan.js';
+import { approverOf } from '../entities/plan.ts';
 
 /** The four dated transition records of one plan, as written after their field name. */
 export interface PlanTransitions {

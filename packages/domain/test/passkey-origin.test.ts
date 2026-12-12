@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf } from '../src/rules/passkey-origin.js';
-import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
+import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf } from '../src/rules/passkey-origin.ts';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.ts';
 
 const PORT = 4173;
 const LOCAL = `http://localhost:${PORT}`;

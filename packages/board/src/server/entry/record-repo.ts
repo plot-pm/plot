@@ -11,7 +11,7 @@ import type { PlanStore } from '@plot-pm/domain';
 import { recordHome, type RecordHome } from '@plot-pm/domain/rules/record-home';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 
-import type { LadderContext } from './ladder.js';
+import type { LadderContext } from './ladder.ts';
 
 /** A planning clone that receives the records, as a booking entry needs it. */
 export interface RecordSource {

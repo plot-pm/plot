@@ -5,7 +5,7 @@ import {
   parseQuestionEscalation,
   questionEscalation,
   type QuestionReading,
-} from '../src/rules/question-escalation.js';
+} from '../src/rules/question-escalation.ts';
 
 /**
  * `questionEscalation` — the registry tick's once-per-age notification rule.

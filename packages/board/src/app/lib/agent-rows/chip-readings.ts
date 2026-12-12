@@ -1,7 +1,7 @@
 import type { MineCounts, MineMode, Reader } from '@plot-pm/domain';
 import type { ChipRowReadings } from '@plot-pm/domain/rules/chip-row';
-import type { AgentEntry, AgentRow, FleetSprint } from '../../../contract/schema.js';
-import { ownedFromAgent, ownedFromRow } from './mine-filter.js';
+import type { AgentEntry, AgentRow, FleetSprint } from '../../../contract/schema.ts';
+import { ownedFromAgent, ownedFromRow } from './mine-filter.ts';
 
 /** The row fields the chip row reads: sprint membership and ownership. */
 type ChipRowSource = Pick<AgentRow, 'kind' | 'plan' | 'pr' | 'assignee' | 'author' | 'approver'> & { readonly branch?: string };

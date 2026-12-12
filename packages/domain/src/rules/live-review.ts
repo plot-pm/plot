@@ -1,6 +1,6 @@
-import type { RoleRun } from './agent-roles.js';
-import type { PrReading } from './delivery-placement.js';
-import { sameHead } from './review-run.js';
+import type { RoleRun } from './agent-roles.ts';
+import type { PrReading } from './delivery-placement.ts';
+import { sameHead } from './review-run.ts';
 
 /**
  * The review word the board shows for one open PR, with live reviewer runs applied.

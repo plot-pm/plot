@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process';
 
-import { budgetOpOf } from '../../entities/budget.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import type { HostRefusal, LimitObservation } from '../../ports/host.js';
-import type { Slots } from '../../ports/slots.js';
-import { refusalKindOfWords } from '../../rules/refusal.js';
+import { budgetOpOf } from '../../entities/budget.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import type { HostRefusal, LimitObservation } from '../../ports/host.ts';
+import type { Slots } from '../../ports/slots.ts';
+import { refusalKindOfWords } from '../../rules/refusal.ts';
 import {
   connectorHttps,
   headerNumber,
@@ -12,7 +12,7 @@ import {
   type ConnectorCall,
   type ConnectorReply,
   type Sent,
-} from './connector-https.js';
+} from './connector-https.ts';
 
 /** The environment variable that overrides the API base URL, as on Actions and for GitHub Enterprise Server. */
 export const GITHUB_API_URL_ENV = 'GITHUB_API_URL';

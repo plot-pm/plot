@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { DRAFT_PLAN_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { DRAFT_PLAN_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A Draft plan with named slices renders as ONE plan row over its slices in

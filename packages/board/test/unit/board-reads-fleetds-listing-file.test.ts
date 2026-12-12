@@ -17,7 +17,7 @@ import {
 import { scanListingFile, SCAN_LISTING_FILENAME } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import { freshScanState, scanOnce, type ScanWorld } from '@plot-pm/fleet/shared/fleet-scan';
 
-import { emptyWalk, withWalkRefs } from '../../../fleet/test/unit/walk-fake.js';
+import { emptyWalk, withWalkRefs } from '../../../fleet/test/unit/walk-fake.ts';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 

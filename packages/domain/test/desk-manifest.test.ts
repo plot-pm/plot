@@ -9,7 +9,7 @@ import {
   unnamedDeskLabel,
   watchedDesk,
   type ManifestReading,
-} from '../src/rules/desk-manifest.js';
+} from '../src/rules/desk-manifest.ts';
 
 /**
  * The join between a desk and the manifest that names it, in both directions:

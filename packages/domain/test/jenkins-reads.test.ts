@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import { buildJenkins } from '../src/adapters/build/build-jenkins.js';
-import { buildFor, buildShell } from '../src/adapters/build/build-resolve.js';
-import { jenkinsReads, type JenkinsAnswer, type JenkinsApi, type JenkinsRequest } from '../src/adapters/build/jenkins-api.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { buildJenkins } from '../src/adapters/build/build-jenkins.ts';
+import { buildFor, buildShell } from '../src/adapters/build/build-resolve.ts';
+import { jenkinsReads, type JenkinsAnswer, type JenkinsApi, type JenkinsRequest } from '../src/adapters/build/jenkins-api.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 const MULTI = 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject';
 const PLAIN = 'org.jenkinsci.plugins.workflow.job.WorkflowJob';

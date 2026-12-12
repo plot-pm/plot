@@ -1,5 +1,5 @@
-import { recordCensus, type CensusFixture, type CensusTolerance } from './census-report.js';
-import type { ExecRecord } from './strace-execs.js';
+import { recordCensus, type CensusFixture, type CensusTolerance } from './census-report.ts';
+import type { ExecRecord } from './strace-execs.ts';
 
 /** Who turns a zero row into a required pass: a plan, and its slice where the plan names one. */
 export type GreenBy = { plan: string; slice?: string; phase?: string };

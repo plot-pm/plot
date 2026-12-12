@@ -4,10 +4,10 @@ import { spawn } from 'node:child_process';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.js';
-import { decode, type ChannelMessage } from '../src/entities/channel-message.js';
-import type { Finding } from '../src/entities/finding.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.ts';
+import { decode, type ChannelMessage } from '../src/entities/channel-message.ts';
+import type { Finding } from '../src/entities/finding.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

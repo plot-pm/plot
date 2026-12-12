@@ -11,8 +11,8 @@ const answered = <T>(value: T) => ({ ok: true as const, value });
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
 import { jurorPath } from '@plot-pm/domain/rules/panel';
 import type { IssueOpen, PlanStore, Scripts } from '@plot-pm/domain';
-import { record, type Context } from '../../src/server/entry/verify.js';
-import type { PushLock } from '../../src/server/entry/ladder.js';
+import { record, type Context } from '../../src/server/entry/verify.ts';
+import type { PushLock } from '../../src/server/entry/ladder.ts';
 
 const PLAN = 'docs/plans/p.md';
 const JUDGED = 'b'.repeat(40);

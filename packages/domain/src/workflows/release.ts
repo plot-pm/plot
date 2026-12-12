@@ -1,7 +1,7 @@
-import type { ItemStatus, MoscowTier } from '../entities/sprint.js';
-import { normalizeVersion } from '../entities/release.js';
-import { keyFromText } from '../rules/sprint-release.js';
-import { liveOnMerge } from '../rules/pulse-omits-plan.js';
+import type { ItemStatus, MoscowTier } from '../entities/sprint.ts';
+import { normalizeVersion } from '../entities/release.ts';
+import { keyFromText } from '../rules/sprint-release.ts';
+import { liveOnMerge } from '../rules/pulse-omits-plan.ts';
 import {
   type Caller,
   type Outcome,
@@ -11,7 +11,7 @@ import {
   type Write,
   decide,
   refuse,
-} from './decision.js';
+} from './decision.ts';
 
 /**
  * Why `release` refused.

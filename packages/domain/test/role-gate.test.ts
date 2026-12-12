@@ -12,7 +12,7 @@ import {
   roleDeniesPath,
   roleOwnBranch,
   writesReviewStatus,
-} from '../src/rules/role-gate.js';
+} from '../src/rules/role-gate.ts';
 
 describe('callsCommitStatus', () => {
   it.each(['plot-host.sh commit-status abc123 success plot/review', 'skills/plot/scripts/plot-host.sh commit-status abc123 failure plot/review'])(

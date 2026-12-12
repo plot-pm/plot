@@ -1,4 +1,4 @@
-import { writeTarget } from './write-target.js';
+import { writeTarget } from './write-target.ts';
 
 /**
  * What adoption says about the `State branch` key.

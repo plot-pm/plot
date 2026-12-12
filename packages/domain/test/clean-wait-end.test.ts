@@ -5,7 +5,7 @@ import {
   killedWorkerEnding,
   needsPersonMarker,
   type EndingActionReadings,
-} from '../src/rules/ending-action.js';
+} from '../src/rules/ending-action.ts';
 
 const BRANCH = 'bug/a-slice-the-desk-held-before';
 

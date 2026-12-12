@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProcessProbe } from '@plot-pm/domain';
-import { CONTINUE_LOCK_BOUND_MS, continueLockHolder, continueLockPath } from '../../src/shared/continue-lock.js';
+import { CONTINUE_LOCK_BOUND_MS, continueLockHolder, continueLockPath } from '../../src/shared/continue-lock.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const NOW = 1_800_000_000_000;

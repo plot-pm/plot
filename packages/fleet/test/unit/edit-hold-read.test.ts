@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EditHoldAmendRecord } from '@plot-pm/domain/entities/edit-hold';
-import { readEditHold } from '../../src/shared/edit-hold-read.js';
+import { readEditHold } from '../../src/shared/edit-hold-read.ts';
 
 const amend: EditHoldAmendRecord = {
   v: 1, branch: 'feature/x', pr: 7, head: 'a'.repeat(40), at: '2026-12-07T10:00:00Z', by: 'jwloka',

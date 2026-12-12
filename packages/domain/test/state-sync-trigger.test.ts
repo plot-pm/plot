@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { stateSyncDue, stateSyncStamp } from '../src/rules/state-sync-trigger.js';
+import { stateSyncDue, stateSyncStamp } from '../src/rules/state-sync-trigger.ts';
 
 const tips = (over: Record<string, string> = {}) => {
   const held: Record<string, string> = {

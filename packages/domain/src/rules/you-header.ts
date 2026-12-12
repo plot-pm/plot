@@ -1,8 +1,8 @@
-import type { YouGroup } from './delivery-placement.js';
-import type { TrackerReading } from './issue-source.js';
-import type { Ownership } from './ownership.js';
-import { TICKETS_ANCHOR } from './tickets-section.js';
-import type { PhaseEntry, PhaseMap } from './workflow-phases.js';
+import type { YouGroup } from './delivery-placement.ts';
+import type { TrackerReading } from './issue-source.ts';
+import type { Ownership } from './ownership.ts';
+import { TICKETS_ANCHOR } from './tickets-section.ts';
+import type { PhaseEntry, PhaseMap } from './workflow-phases.ts';
 
 /** The DOM id a delivery group's heading carries. */
 export const deliveryGroupAnchor = (key: string): string => `delivery-group-${key}`;

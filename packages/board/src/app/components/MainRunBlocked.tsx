@@ -1,7 +1,7 @@
 import type { MainRunBlockedReading } from '@plot-pm/domain/rules/main-run-blocked';
 import { mainRunBlockedRow } from '@plot-pm/domain/rules/main-run-blocked';
-import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.js';
-import { boardUrl } from '../lib/board-path.js';
+import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * The You › Unblock row of the CI run that main's head waits behind.

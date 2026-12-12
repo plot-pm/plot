@@ -1,10 +1,10 @@
-import type { WorkerActivity } from '../../entities/fleet.js';
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { Processes } from '../../ports/processes.js';
-import { asLines, asText, runProcess, runScript } from '../run-script.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import type { ShellContext } from '../scripts.js';
-import { signalZero } from '../signal-zero.js';
+import type { WorkerActivity } from '../../entities/fleet.ts';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { Processes } from '../../ports/processes.ts';
+import { asLines, asText, runProcess, runScript } from '../run-script.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import type { ShellContext } from '../scripts.ts';
+import { signalZero } from '../signal-zero.ts';
 
 /**
  * `ps -o etime=` output → seconds, or null for anything it does not recognise.

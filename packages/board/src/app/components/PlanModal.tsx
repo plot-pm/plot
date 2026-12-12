@@ -1,8 +1,8 @@
-import type { Card, StoryCard } from '../../contract/schema.js';
+import type { Card, StoryCard } from '../../contract/schema.ts';
 import { planReference, planRoute } from '@plot-pm/domain';
-import { storyHref } from '../lib/plan.js';
-import { DocModal } from './DocModal.js';
-import { presentDetails } from '../lib/card-presentation.js';
+import { storyHref } from '../lib/plan.ts';
+import { DocModal } from './DocModal.tsx';
+import { presentDetails } from '../lib/card-presentation.ts';
 
 export interface PlanModalProps {
   card: Card;

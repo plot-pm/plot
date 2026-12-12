@@ -13,9 +13,9 @@ import type { FleetdHeartbeat } from '@plot-pm/domain/entities/fleetd-heartbeat'
 import type { StateHome } from '@plot-pm/domain';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
 
-import { refreshOnChange, runTiming, type DefaultBranchOutcome, type DefaultBranchWorld } from './default-branch-refresh.js';
-import { withHostSlot, type PrState } from './pr-refresh.js';
-import type { RecordReading } from './snapshot-fill.js';
+import { refreshOnChange, runTiming, type DefaultBranchOutcome, type DefaultBranchWorld } from './default-branch-refresh.ts';
+import { withHostSlot, type PrState } from './pr-refresh.ts';
+import type { RecordReading } from './snapshot-fill.ts';
 
 /** What {@link defaultBranchWorldFor} composes the default-branch refresh from. */
 export interface DefaultBranchWorldInput {

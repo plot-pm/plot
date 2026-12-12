@@ -8,7 +8,7 @@ import { fragmentStrictMcp } from '@plot-pm/domain/rules/fragment-strict-mcp';
 import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
 import type { DetachedRun } from '@plot-pm/domain/ports/agent-run';
 import { agentRunDetached } from '@plot-pm/domain/adapters/agent-run/agent-run-detached';
-import { readConfig as readConfigKey, type ConfigReadOptions } from './config-reader.js';
+import { readConfig as readConfigKey, type ConfigReadOptions } from './config-reader.ts';
 
 /** Which runner starts one board role's agent, the model its request names, and the connector. */
 export interface AgentRunChoice {

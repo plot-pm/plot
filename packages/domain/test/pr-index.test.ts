@@ -6,15 +6,15 @@ import {
   PR_INDEX_VERSION,
   type PrIndex,
   type PrIndexRow,
-} from '../src/entities/pr-index.js';
+} from '../src/entities/pr-index.ts';
 import {
   answerKind, boundShasFor, carriedChecks, foldPrIndex, fullReadLimited, pendingOpenPrNumbers, prWindowFor,
   mergeabilityOwedOf, needsReviewJudgment, reviewReaskPrNumbers, trustedReview, watermarkOf,
-} from '../src/rules/pr-index.js';
+} from '../src/rules/pr-index.ts';
 import {
   MERGEABILITY_REASK_PASSES, mergeabilityAskNumbers, nextMergeabilityOwed, withOwedMergeable,
   type MergeabilityAnswer,
-} from '../src/rules/mergeability-reask.js';
+} from '../src/rules/mergeability-reask.ts';
 
 /**
  * A row carrying only what every host answers, so a test adding an optional

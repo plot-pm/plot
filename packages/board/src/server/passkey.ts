@@ -7,16 +7,16 @@ import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } f
 import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
-import { agentLogPath } from './agent-log.js';
-import { recordActionReceipt } from './action-receipt.js';
-import type { BuildBoardOptions } from './board.js';
-import { declaredOrigins, isSameOrigin, readJsonBody } from './dispatch.js';
-import { finishContextFor, mergePortsFor } from './entry/merge-ports.js';
-import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.js';
+import { agentLogPath } from './agent-log.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import type { BuildBoardOptions } from './board.ts';
+import { declaredOrigins, isSameOrigin, readJsonBody } from './dispatch.ts';
+import { finishContextFor, mergePortsFor } from './entry/merge-ports.ts';
+import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.ts';
 import { prRecordKey } from '@plot-pm/domain/entities/release-finish-record';
-import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.js';
-import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.js';
-import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.js';
+import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.ts';
+import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.ts';
+import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.ts';
 
 /** The relying party id of `http://localhost:<port>`. An IP address is not a valid one, so the board is opened as `localhost`. */
 export const RP_ID = LOCAL_RP_ID;

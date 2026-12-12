@@ -5,18 +5,18 @@ import {
   DeliveredInputSchema,
   SprintsValueSchema,
   StoriesValueSchema,
-} from './board-readings.js';
-import { DefaultBranchReadingSchema } from './default-branch.js';
-import { LivenessBasisSchema, WorkerActivitySchema, WorkerStateSchema } from './fleet.js';
-import { IssueIndexRowSchema } from './issue-index.js';
-import { PrIndexRowSchema } from './pr-index.js';
+} from './board-readings.ts';
+import { DefaultBranchReadingSchema } from './default-branch.ts';
+import { LivenessBasisSchema, WorkerActivitySchema, WorkerStateSchema } from './fleet.ts';
+import { IssueIndexRowSchema } from './issue-index.ts';
+import { PrIndexRowSchema } from './pr-index.ts';
 import {
   BranchDatesValueSchema,
   BranchTextValueSchema,
   QuestionsValueSchema,
   UnmergedValueSchema,
   WalkValueSchema,
-} from './view-readings.js';
+} from './view-readings.ts';
 
 /**
  * The reading keys of a {@link RepoSnapshot}, one per source the snapshot holds.

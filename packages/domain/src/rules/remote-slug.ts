@@ -1,4 +1,4 @@
-import { hostAndPathOfRemote } from './remote-url.js';
+import { hostAndPathOfRemote } from './remote-url.ts';
 
 /**
  * The `<owner>/<repo>` slug a remote URL names on one git host, or `null` where it names none.

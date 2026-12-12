@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { deliveryHeader, TICKETS_ANCHOR, type DeliveryHeaderInput } from '@plot-pm/domain';
-import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.js';
-import { TONE_CLASS } from '../../src/app/lib/agent-rows/state-classes.js';
+import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.tsx';
+import { TONE_CLASS } from '../../src/app/lib/agent-rows/state-classes.ts';
 
 const input = (over: Partial<DeliveryHeaderInput> = {}): DeliveryHeaderInput => ({
   you: {

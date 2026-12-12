@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clearHolds } from '../src/rules/hold-clear.js';
+import { clearHolds } from '../src/rules/hold-clear.ts';
 
 describe('clearHolds', () => {
   it('removes an entry for each named branch, and no others', () => {

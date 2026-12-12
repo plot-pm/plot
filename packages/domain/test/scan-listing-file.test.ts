@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { SCAN_LISTING_FILENAME, SCAN_LISTING_HOME_ENV, scanListingFile } from '../src/adapters/scan-listing-index/scan-listing-file.js';
-import { SCAN_LISTING_INDEX_VERSION, encodeScanListingIndex, type ScanListingIndex } from '../src/entities/scan-listing-index.js';
+import { SCAN_LISTING_FILENAME, SCAN_LISTING_HOME_ENV, scanListingFile } from '../src/adapters/scan-listing-index/scan-listing-file.ts';
+import { SCAN_LISTING_INDEX_VERSION, encodeScanListingIndex, type ScanListingIndex } from '../src/entities/scan-listing-index.ts';
 
 const roots: string[] = [];
 

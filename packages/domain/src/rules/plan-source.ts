@@ -1,4 +1,4 @@
-import type { PlanPrFound, PlanPrRefusal } from './plan-pr.js';
+import type { PlanPrFound, PlanPrRefusal } from './plan-pr.ts';
 
 /** What a reader of a Draft or Design plan has read about where the plan is. */
 export interface PlanSourceReadings {

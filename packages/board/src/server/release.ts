@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import { agentLogPath } from './agent-log.js';
-import { scriptsFor, type BuildBoardOptions } from './board.js';
+import { agentLogPath } from './agent-log.ts';
+import { scriptsFor, type BuildBoardOptions } from './board.ts';
 import {
   isSameOrigin,
   readJsonBody,
   SLUG_RE,
-} from './dispatch.js';
-import { recordActionReceipt } from './action-receipt.js';
-import { NO_EXIT_RECORD, processStartedAt, readRunState, runMarker, STOPPED_RECORD, writeState } from './board-run.js';
-import { optionalProof, type PasskeyDeps } from './passkey.js';
+} from './dispatch.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import { NO_EXIT_RECORD, processStartedAt, readRunState, runMarker, STOPPED_RECORD, writeState } from './board-run.ts';
+import { optionalProof, type PasskeyDeps } from './passkey.ts';
 
 /**
  * The board's EIGHTH state-changing route, and the one that cuts a Delivered

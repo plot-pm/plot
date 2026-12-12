@@ -22,9 +22,9 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { EventEmitter } from 'node:events';
-import { writeGate } from '../../src/server/write-gate.js';
-import { boardAnswerAuthor, handleContinue } from '../../src/server/continue.js';
-import type { ContinueDeps } from '../../src/server/continue.js';
+import { writeGate } from '../../src/server/write-gate.ts';
+import { boardAnswerAuthor, handleContinue } from '../../src/server/continue.ts';
+import type { ContinueDeps } from '../../src/server/continue.ts';
 import {
   CONTINUATION_ENV,
   CONTINUATION_NAME,

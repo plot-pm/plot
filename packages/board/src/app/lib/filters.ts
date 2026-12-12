@@ -1,4 +1,4 @@
-import type { Board, Card, FleetSprint, SprintCard } from '../../contract/schema.js';
+import type { Board, Card, FleetSprint, SprintCard } from '../../contract/schema.ts';
 import { NO_SPRINT, type FilterOption } from '@plot-pm/domain';
 
 export { NO_SPRINT, type FilterOption };

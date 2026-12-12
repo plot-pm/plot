@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { removeTree } from '../rm-tree.mjs';
-import { censusGate, findStrace, requireStrace } from './strace-run.js';
+import { censusGate, findStrace, requireStrace } from './strace-run.ts';
 
 const sandboxes: string[] = [];
 

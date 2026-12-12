@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FindingNameSchema, type Finding, type FindingName } from './finding.js';
+import { FindingNameSchema, type Finding, type FindingName } from './finding.ts';
 
 /**
  * The version of the snapshot-and-delta protocol this build speaks.

@@ -7,14 +7,14 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildJenkins } from '../src/adapters/build/build-jenkins.js';
-import { jenkinsApi, jenkinsReads } from '../src/adapters/build/jenkins-api.js';
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import type { CiBuildMap } from '../src/rules/ci-build-map.js';
-import type { PortResult } from '../src/port-result.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { buildJenkins } from '../src/adapters/build/build-jenkins.ts';
+import { jenkinsApi, jenkinsReads } from '../src/adapters/build/jenkins-api.ts';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import type { CiBuildMap } from '../src/rules/ci-build-map.ts';
+import type { PortResult } from '../src/port-result.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process Jenkins reads and `plot-host.sh` answer alike from one

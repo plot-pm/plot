@@ -1,8 +1,8 @@
-import type { StoryRecord } from '../entities/board-readings.js';
-import { StoryStatusSchema } from '../entities/story.js';
-import { storyIssueValue } from './story-issue.js';
-import { storyPlanTableSlugs } from './story-plan-table.js';
-import { UNADMITTED_STATE } from './sprint-record.js';
+import type { StoryRecord } from '../entities/board-readings.ts';
+import { StoryStatusSchema } from '../entities/story.ts';
+import { storyIssueValue } from './story-issue.ts';
+import { storyPlanTableSlugs } from './story-plan-table.ts';
+import { UNADMITTED_STATE } from './sprint-record.ts';
 
 /**
  * Strips the surrounding quotes from a YAML flow scalar and decodes its escapes,

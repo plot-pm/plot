@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BoardView, boardGridColumns } from '../../src/app/components/Board.js';
-import { BoardSchema } from '../../src/contract/schema.js';
+import { BoardView, boardGridColumns } from '../../src/app/components/Board.tsx';
+import { BoardSchema } from '../../src/contract/schema.ts';
 
 // The board grid draws one xl track per declared column. A fixed track count
 // leaves an empty track under the four default plan phases and wraps a sixth

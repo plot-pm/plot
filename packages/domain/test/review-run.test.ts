@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { REVIEW_START_GRACE_MS, reviewRunLive, type ReviewRunEntry } from '../src/rules/review-run.js';
+import { REVIEW_START_GRACE_MS, reviewRunLive, type ReviewRunEntry } from '../src/rules/review-run.ts';
 
 const NOW = 100_000_000;
 const BOUND = 3_600_000;

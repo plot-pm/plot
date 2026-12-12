@@ -10,10 +10,10 @@ import type { FleetReading } from '@plot-pm/domain/entities/fleet';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { fleetScan, startFleetClock } from '../../src/shared/fleet-clock.js';
-import { freshScanState, REFRESH_MS, type ScanWorld } from '../../src/shared/fleet-scan.js';
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
-import { saidListingWorld } from './listing-over-said.js';
+import { fleetScan, startFleetClock } from '../../src/shared/fleet-clock.ts';
+import { freshScanState, REFRESH_MS, type ScanWorld } from '../../src/shared/fleet-scan.ts';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
+import { saidListingWorld } from './listing-over-said.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });

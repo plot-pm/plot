@@ -12,7 +12,7 @@ import { removeTree } from '../rm-tree.mjs';
  * a plan's `Spike approved:` record, read through the real plan store.
  */
 
-const { run } = await import('../../src/server/entry/main.js');
+const { run } = await import('../../src/server/entry/main.ts');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

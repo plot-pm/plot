@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { handedTo, type HandedReading } from '../src/index.js';
+import { handedTo, type HandedReading } from '../src/index.ts';
 
 /**
  * `handedTo` — which live agents the registry handed a branch to.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { Issue } from '../src/entities/issue.js';
-import { findOpenReviewIssue, isReviewIssueTitle, readTicketVerdict, reviewIssueTitle, reviewTicketSettled, ticketStayOpenComment, TICKET_TRIAGE_MARKER } from '../src/rules/review-issue.js';
+import type { Issue } from '../src/entities/issue.ts';
+import { findOpenReviewIssue, isReviewIssueTitle, readTicketVerdict, reviewIssueTitle, reviewTicketSettled, ticketStayOpenComment, TICKET_TRIAGE_MARKER } from '../src/rules/review-issue.ts';
 
 const issue = (id: string, title: string): Issue => ({
   id, title, url: '', createdAt: null, body: null, status: 'open', statusCategory: 'To Do', closedAt: null,

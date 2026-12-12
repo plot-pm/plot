@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLEETD_START_VERSION, decodeFleetdStart, encodeFleetdStart, type FleetdStart } from '../src/entities/fleetd-start.js';
+import { FLEETD_START_VERSION, decodeFleetdStart, encodeFleetdStart, type FleetdStart } from '../src/entities/fleetd-start.ts';
 
 const record: FleetdStart = {
   v: FLEETD_START_VERSION,

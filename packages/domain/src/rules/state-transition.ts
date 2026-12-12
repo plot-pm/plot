@@ -1,4 +1,4 @@
-import { chainedAddsOf, type ChainedAdd } from './chained-add.js';
+import { chainedAddsOf, type ChainedAdd } from './chained-add.ts';
 
 /** Whether a lifecycle file is a plan or a sprint. */
 export type LifecycleKind = 'plan' | 'sprint';

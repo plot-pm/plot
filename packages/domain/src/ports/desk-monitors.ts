@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Stops an AgentMonitor process that a desk launched before fleetd wrote the

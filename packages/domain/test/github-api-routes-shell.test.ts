@@ -7,9 +7,9 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { githubApi } from '../src/adapters/host/github-api.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { githubApi } from '../src/adapters/host/github-api.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
 
 /**
  * A client-written ledger line routes `plot-host.sh`.

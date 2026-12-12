@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { admissionCandidates, type AdmissionReadings, type AdmissionTicket } from '../src/rules/admission-candidates.js';
+import { admissionCandidates, type AdmissionReadings, type AdmissionTicket } from '../src/rules/admission-candidates.ts';
 
 const plan = (state: string, issue: string, slices = ''): string =>
   ['# A plan', '', '## Status', '', `- **State:** ${state}`, `- **Issue:** ${issue}`, '', '## Done when', '', '- done', '', '## Slices', '', slices].join('\n');

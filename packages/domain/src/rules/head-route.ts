@@ -1,4 +1,4 @@
-import type { ReviewRoutes } from './review-verdict.js';
+import type { ReviewRoutes } from './review-verdict.ts';
 
 /** One route per reviewed head, over its HIGH findings; `unrouted` where the verdict gives none. */
 export type HeadRoute = 'fixer' | 'ticket' | 'next-sprint' | 'unrouted';

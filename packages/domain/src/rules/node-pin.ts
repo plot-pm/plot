@@ -1,4 +1,4 @@
-import { nodeMajor } from './stack.js';
+import { nodeMajor } from './stack.ts';
 
 /** The running Node major judged against the major `.nvmrc` pins. */
 export interface NodePinReading {

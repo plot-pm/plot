@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { readConfig, type ConfigReadOptions } from './config-reader.js';
+import { readConfig, type ConfigReadOptions } from './config-reader.ts';
 
 /**
  * Shared machinery between the fleet's run kinds — today `auto-verify.ts` and

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOST_ANSWER_HINT, hostAnswer, machineHealth as health, type HostAnswer, type MachineReading } from '../src/rules/machine-health.js';
+import { HOST_ANSWER_HINT, hostAnswer, machineHealth as health, type HostAnswer, type MachineReading } from '../src/rules/machine-health.ts';
 
 const NAMES: Readonly<Record<string, string>> = { github: 'GitHub' };
 const machineHealth = (reading: MachineReading | null | undefined, answer?: HostAnswer) =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { warnOncePerPass } from '../../src/shared/warn-once.js';
+import { warnOncePerPass } from '../../src/shared/warn-once.ts';
 
 const collect = (): { lines: string[]; memo: ReturnType<typeof warnOncePerPass> } => {
   const lines: string[] = [];

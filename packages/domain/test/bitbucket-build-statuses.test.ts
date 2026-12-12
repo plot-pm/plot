@@ -8,8 +8,8 @@ import {
   reviewRowsToRead,
   rowsToRead,
   statusRowFields,
-} from '../src/adapters/host/bitbucket-build-statuses.js';
-import { SHA_LOOKUPS_PER_PASS } from '../src/rules/jenkins-pr-checks.js';
+} from '../src/adapters/host/bitbucket-build-statuses.ts';
+import { SHA_LOOKUPS_PER_PASS } from '../src/rules/jenkins-pr-checks.ts';
 
 const status = (key: string, state: string, created_on = '2026-12-01T10:00:00Z') => ({ key, state, created_on });
 

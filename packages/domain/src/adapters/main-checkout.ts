@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 
-import { readsCoreWorktree } from '../rules/main-checkout.js';
-import { stateHomeOf, type StateHomeAnswer } from '../rules/state-home.js';
-import { homeAt } from './state-home/state-home-git.js';
+import { readsCoreWorktree } from '../rules/main-checkout.ts';
+import { stateHomeOf, type StateHomeAnswer } from '../rules/state-home.ts';
+import { homeAt } from './state-home/state-home-git.ts';
 
 const stateHomes = new Map<string, StateHomeAnswer>();
 

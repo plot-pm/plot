@@ -7,7 +7,7 @@ import {
   prNextDueAt,
   prRefreshMsFor,
   waitOf,
-} from '../../src/shared/pr-refresh.js';
+} from '../../src/shared/pr-refresh.ts';
 
 /**
  * THE DEFECT THIS FILE EXISTS FOR: nothing reacted to a refusal. `plot-host.sh`

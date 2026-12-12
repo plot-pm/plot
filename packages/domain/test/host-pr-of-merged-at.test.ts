@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { prOf } from '../src/adapters/host/host-shell.js';
-import { prHasLanded } from '../src/entities/pr.js';
+import { prOf } from '../src/adapters/host/host-shell.ts';
+import { prHasLanded } from '../src/entities/pr.ts';
 
 describe('prOf reads mergedAt', () => {
   it('reads the empty mergedAt that plot-host.sh prints for an open PR as not merged', () => {

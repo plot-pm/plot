@@ -25,7 +25,7 @@ import {
   type ReviewPassReadings,
   type ReviewPassWorld,
   type ReviewTickReadings,
-} from '../../src/shared/auto-review.js';
+} from '../../src/shared/auto-review.ts';
 import { prIndexFile } from '@plot-pm/domain/adapters';
 import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
 import type { Refs } from '@plot-pm/domain/ports/refs';

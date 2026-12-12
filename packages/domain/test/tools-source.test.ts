@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toolsSourceOf } from '../src/rules/tools-source.js';
+import { toolsSourceOf } from '../src/rules/tools-source.ts';
 
 describe('toolsSourceOf', () => {
   it('answers vendored where the tools tree holds both bundles', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { nextWork, type SliceOutlookReading } from '../src/rules/waiting.js';
-import type { BranchState, SliceVerdict } from '../src/entities/fleet.js';
+import { nextWork, type SliceOutlookReading } from '../src/rules/waiting.ts';
+import type { BranchState, SliceVerdict } from '../src/entities/fleet.ts';
 
 /** One slice, spelled the way a plan reads: a verdict and `name:state` pairs. */
 const slice = (verdict: SliceVerdict, ...branches: string[]): SliceOutlookReading => ({

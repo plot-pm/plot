@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { BITBUCKET_NO_CREDENTIAL, type BitbucketApi, type BitbucketApiOptions } from '../src/adapters/host/bitbucket-api.js';
-import type { GithubApi, GithubApiOptions, GithubRequest } from '../src/adapters/host/github-api.js';
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { hostReadsFor, hostWithListing } from '../src/adapters/host/host-reads.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { apiForReads, hostForReads } from '../src/adapters/host/process-host-reads.js';
-import type { JenkinsReads } from '../src/adapters/build/jenkins-api.js';
-import type { Host, LimitObservation, PrListing } from '../src/ports/host.js';
+import { BITBUCKET_NO_CREDENTIAL, type BitbucketApi, type BitbucketApiOptions } from '../src/adapters/host/bitbucket-api.ts';
+import type { GithubApi, GithubApiOptions, GithubRequest } from '../src/adapters/host/github-api.ts';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { hostReadsFor, hostWithListing } from '../src/adapters/host/host-reads.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { apiForReads, hostForReads } from '../src/adapters/host/process-host-reads.ts';
+import type { JenkinsReads } from '../src/adapters/build/jenkins-api.ts';
+import type { Host, LimitObservation, PrListing } from '../src/ports/host.ts';
 
 const context = { repoRoot: '/nonexistent', scriptDir: '/nonexistent' };
 

@@ -1,10 +1,10 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { PinnedTips } from '../../ports/pinned-tips.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { runProcess } from '../run-script.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { PinnedTips } from '../../ports/pinned-tips.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { runProcess } from '../run-script.ts';
 
 /**
  * The environment variable naming the record's directory, for tests.

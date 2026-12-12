@@ -3,8 +3,8 @@ import { RUN_LOG_HOME_ENV, runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { nobodyHolds } from '@plot-pm/domain/rules/nobody-holds';
 import { commonGitDir } from '@plot-pm/fleet/shared/agent-log';
-import type { AgentRow } from '../contract/schema.js';
-import { fileStatKey, statCache, type StatCache } from './stat-cache.js';
+import type { AgentRow } from '../contract/schema.ts';
+import { fileStatKey, statCache, type StatCache } from './stat-cache.ts';
 
 /**
  * The path of a repository's `run-log.tsv`, as `runLogFile` places it: the

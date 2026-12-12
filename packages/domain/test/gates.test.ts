@@ -9,7 +9,7 @@ import {
   passesGates,
   ALL_GATES,
   type DeskReadings,
-} from '../src/rules/gates.js';
+} from '../src/rules/gates.ts';
 
 /**
  * The marker is assembled from `'<!' + '--'` rather than written literally, for

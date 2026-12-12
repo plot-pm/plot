@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { specRows } from '../../src/app/lib/agent-rows/spec-row.js';
-import { DesignStatusSchema, type DesignStatus } from '../../src/contract/schema.js';
+import { specRows } from '../../src/app/lib/agent-rows/spec-row.ts';
+import { DesignStatusSchema, type DesignStatus } from '../../src/contract/schema.ts';
 
 // A SPEC RUN THE FLEET MAKES ON A PLAN, NOT A BRANCH.
 //

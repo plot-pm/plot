@@ -1,4 +1,4 @@
-import type { BoardStatus } from './default-branch.js';
+import type { BoardStatus } from './default-branch.ts';
 
 /**
  * The status entry for the board's own checkout — the one it reads plans

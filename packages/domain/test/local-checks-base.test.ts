@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { baseCandidateBranches, baseLine, baseRefusal, localChecksBase, type LocalChecksBaseReadings } from '../src/rules/local-checks-base.js';
+import { baseCandidateBranches, baseLine, baseRefusal, localChecksBase, type LocalChecksBaseReadings } from '../src/rules/local-checks-base.ts';
 
 const held = ['main', 'sprint/triggers-and-connectors', 'sprint/nothing-runs', 'bug/x'];
 

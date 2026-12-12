@@ -3,11 +3,11 @@ import {
   continueOnDesk,
   type ContinuationOptions,
   type DeskContinuation,
-} from './continuation.js';
+} from './continuation.ts';
 import type { DeskMonitors } from '@plot-pm/domain';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendDeskActLine } from './person-line.js';
+import { appendDeskActLine } from './person-line.ts';
 
 const REFUSAL_DETAIL = {
   'no-pulse': 'no current fleet reading to look the branch up in',

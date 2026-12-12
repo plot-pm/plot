@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { processCandidate, processCandidates, processesReport } from '../src/rules/process-candidates.js';
+import { processCandidate, processCandidates, processesReport } from '../src/rules/process-candidates.ts';
 
 const SCAN = 'plot-fleet-scan.sh';
 const row = (args: string, pid = 101, ppid = 1, uid = 501): string => `  ${pid}     ${ppid}   ${uid} ${args}`;

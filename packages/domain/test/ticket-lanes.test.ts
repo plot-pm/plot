@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { doneTickets, DONE_LANE_LIMIT } from '../src/rules/ticket-lane.js';
-import type { TicketPlan } from '../src/rules/ticket-phase.js';
+import { doneTickets, DONE_LANE_LIMIT } from '../src/rules/ticket-lane.ts';
+import type { TicketPlan } from '../src/rules/ticket-phase.ts';
 import {
   ownerOf,
   ticketLanes,
@@ -8,7 +8,7 @@ import {
   type TicketLaneGroups,
   type TicketLanesReading,
   type TicketSourceRow,
-} from '../src/rules/ticket-lanes.js';
+} from '../src/rules/ticket-lanes.ts';
 
 const APPROVED_PLAN: TicketPlan = { slug: 'p', title: 'P', story: '', state: 'approved', total: 0, merged: null };
 

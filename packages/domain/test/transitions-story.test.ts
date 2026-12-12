@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Story } from '../src/entities/story.js';
+import type { Story } from '../src/entities/story.ts';
 import {
   archiveStory,
   derivedStanding,
@@ -11,7 +11,7 @@ import {
   storyArchivable,
   storyStatusSettable,
   STORY_LIFECYCLE,
-} from '../src/transitions/story.js';
+} from '../src/transitions/story.ts';
 
 /** A story in the status a test needs, with everything else valid. */
 const storyWith = (over: Partial<Story> = {}): Story => ({

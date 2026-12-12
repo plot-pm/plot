@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
 
 /** `locked` reads the filesystem only, so these cases need no repository. */
 let root = '';

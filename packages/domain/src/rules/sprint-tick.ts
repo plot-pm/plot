@@ -1,4 +1,4 @@
-import { memberLineIndex } from './sprint-membership.js';
+import { memberLineIndex } from './sprint-membership.ts';
 
 /**
  * Ticks a sprint item's checkbox: `[ ]` → `[x]` on the line naming `[<slug>]`.

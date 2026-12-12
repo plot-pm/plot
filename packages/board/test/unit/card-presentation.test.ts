@@ -6,7 +6,7 @@ import {
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import {
   createPlanRefusal, presentCard, presentDetails, reasonWords, relativeAge, workBar, type CardSections, type Part, type Piece,
-} from '../../src/app/lib/card-presentation.js';
+} from '../../src/app/lib/card-presentation.ts';
 
 const NOW = Date.parse('2026-11-06T12:00:00');
 

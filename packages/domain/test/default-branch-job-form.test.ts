@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { buildFor } from '../src/adapters/build/build-resolve.js';
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { apiForReads, recordHostReads } from '../src/adapters/host/process-host-reads.js';
-import type { GithubApi, GithubAnswer, GithubRequest } from '../src/adapters/host/github-api.js';
-import type { WorkflowShaRun } from '../src/entities/build.js';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
-import { repairMergeVerdict } from '../src/rules/repair-pr.js';
-import { readRepair } from '../src/workflows/merge.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import { declaredRuns, foldRuns, unmatchedChecks, workflowOfCheck } from '../src/rules/default-branch.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import { buildFor } from '../src/adapters/build/build-resolve.ts';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { apiForReads, recordHostReads } from '../src/adapters/host/process-host-reads.ts';
+import type { GithubApi, GithubAnswer, GithubRequest } from '../src/adapters/host/github-api.ts';
+import type { WorkflowShaRun } from '../src/entities/build.ts';
+import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.ts';
+import { repairMergeVerdict } from '../src/rules/repair-pr.ts';
+import { readRepair } from '../src/workflows/merge.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import { declaredRuns, foldRuns, unmatchedChecks, workflowOfCheck } from '../src/rules/default-branch.ts';
 
 const entry = (workflow: string, conclusion: string | null, status = 'completed'): WorkflowShaRun =>
   ({ sha: 's', status, conclusion, url: 'u', startedAt: '', workflow }) as WorkflowShaRun;

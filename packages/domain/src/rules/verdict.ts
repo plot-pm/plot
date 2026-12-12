@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { type BranchState, SliceVerdictSchema, type SliceVerdict } from '../entities/fleet.js';
+import { type BranchState, SliceVerdictSchema, type SliceVerdict } from '../entities/fleet.ts';
 
 /**
  * What a reader may do about one branch, or `null` when there is nothing to say.

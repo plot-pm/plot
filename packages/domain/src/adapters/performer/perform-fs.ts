@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 
-import type { Decision, Write } from '../../workflows/decision.js';
+import type { Decision, Write } from '../../workflows/decision.ts';
 import {
   HOLD_FILE,
   withPhase,
@@ -9,7 +9,7 @@ import {
   withSection,
   withSprintAnnotation,
   withoutHold,
-} from '../../workflows/rendering.js';
+} from '../../workflows/rendering.ts';
 
 /**
  * APPLIES A DECISION TO A REPOSITORY, and is the only thing in this package

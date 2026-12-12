@@ -3,7 +3,7 @@
  * in file order, then its `## Acceptance` items where it has that section.
  */
 
-import { fencedLines } from './fences.js';
+import { fencedLines } from './fences.ts';
 
 /** Matches a `## ` heading and captures its title. */
 const HEADING = /^##[ \t]+(.*?)[ \t]*$/;

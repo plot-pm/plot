@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentRun, AgentRunRequest } from '@plot-pm/domain/ports/agent-run';
 import type { PortResult } from '@plot-pm/domain';
 
-import { repairRoleOf, type RepairRoleDeps } from '../../src/shared/repair-role.js';
+import { repairRoleOf, type RepairRoleDeps } from '../../src/shared/repair-role.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });

@@ -9,8 +9,8 @@ import { refsFixture, scriptsShell } from '@plot-pm/domain/adapters';
 import type { Scripts } from '@plot-pm/domain';
 import type { TreeBlob } from '@plot-pm/domain/ports/refs';
 
-import type { BuildBoardOptions } from '../../src/server/board.js';
-import { planMetasAtDefault } from '../../src/server/fleet.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
+import { planMetasAtDefault } from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { promptAbsentRepair, startCommand as ask, type LoopScript, type PromptReading, type StartingAgent } from '../src/rules/start-command.js';
+import { promptAbsentRepair, startCommand as ask, type LoopScript, type PromptReading, type StartingAgent } from '../src/rules/start-command.ts';
 
 /** The loop as `plot-dispatch.sh` names it; the rule itself names no script. */
 const LOOP: LoopScript = {

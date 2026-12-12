@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bookingLeftovers, staleBookingTree, type BookingTreeReading } from '../src/rules/stale-booking.js';
+import { bookingLeftovers, staleBookingTree, type BookingTreeReading } from '../src/rules/stale-booking.ts';
 
 const DESK = '/repo/.worktrees';
 const OWN = `${DESK}/.plot-brief-book-s.500`;

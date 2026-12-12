@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters';
 import { SNAPSHOT_PROTOCOL } from '@plot-pm/domain/entities/subscription';
 import { emptySnapshot } from '@plot-pm/domain/entities/snapshot';
-import { startEventHub, type EventHub } from '../../src/server/channel-events.js';
-import { admitBeforeSnapshot } from '../../../domain/test/fixtures/admit-before-snapshot.js';
+import { startEventHub, type EventHub } from '../../src/server/channel-events.ts';
+import { admitBeforeSnapshot } from '../../../domain/test/fixtures/admit-before-snapshot.ts';
 
 /**
  * The hub's copy of fleetd's snapshot against a real channel socket: what it

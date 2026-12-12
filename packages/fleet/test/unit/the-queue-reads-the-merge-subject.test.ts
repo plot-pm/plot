@@ -5,8 +5,8 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { LandedAnswer } from '@plot-pm/domain/rules/landed';
 import { whyNotReady } from '@plot-pm/domain/rules/queue';
 
-import { readQueue, type QueueWorld } from '../../src/shared/queue-reading.js';
-import { subjectProvenOf } from '../../src/server/entry/registryd-main.js';
+import { readQueue, type QueueWorld } from '../../src/shared/queue-reading.ts';
+import { subjectProvenOf } from '../../src/server/entry/registryd-main.ts';
 
 /**
  * THE QUEUE READS THE MERGE SUBJECT (#1139).

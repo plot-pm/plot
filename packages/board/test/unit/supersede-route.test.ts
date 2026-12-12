@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { handleSupersede, refusalStatus } from '../../src/server/supersede.js';
+import { handleSupersede, refusalStatus } from '../../src/server/supersede.ts';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const OLD = 'docs/plans/2026-11-01-old.md';

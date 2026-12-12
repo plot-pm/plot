@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { bbAccountKey, bbLedgerKey } from '../src/adapters/host/bb-ledger-file.js';
+import { bbAccountKey, bbLedgerKey } from '../src/adapters/host/bb-ledger-file.ts';
 import {
   type BbPause,
   bbBudgetCount,
@@ -20,8 +20,8 @@ import {
   bbShownWait,
   bbStatePath,
   bbUtcHms,
-} from '../src/rules/bb-ledger.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+} from '../src/rules/bb-ledger.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the ledger rules answer what `bb` 1.15.3 (agent-skills #141) answers?

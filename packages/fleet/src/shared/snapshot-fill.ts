@@ -1,7 +1,7 @@
 import { emptySnapshot, READING_KEYS, type ReadingKey, type Readings, type RegistryEntry, type RepoSnapshot } from '@plot-pm/domain/entities/snapshot';
 import { recordReading } from '@plot-pm/domain/rules/snapshot-record';
 
-import type { AgentEntry } from './registry.js';
+import type { AgentEntry } from './registry.ts';
 
 /**
  * Records one reading in the daemon's snapshot.

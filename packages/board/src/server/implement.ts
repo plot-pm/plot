@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { readRunState } from './board-run.js';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { readRunState } from './board-run.ts';
 import {
   IMPLEMENT_COMMAND_KEY,
   IMPLEMENT_TIMEOUT_MS,
@@ -35,10 +35,10 @@ import { readAbsentBriefs } from '@plot-pm/fleet/shared/auto-dispatch';
 import { originPlanHome } from '@plot-pm/fleet/shared/origin-desk';
 import { readAllBriefSpent, removeBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { lastLines, usableCommand, type IdeaState } from './idea.js';
-import { localCapability } from './controllers/caller.js';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { lastLines, usableCommand, type IdeaState } from './idea.ts';
+import { localCapability } from './controllers/caller.ts';
 
 /**
  * Preparing an approved plan for implementation — the route behind the board's

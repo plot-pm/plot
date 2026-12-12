@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runLimitRefusal, DEFAULT_SLICE_MAX_RUNS } from '../src/rules/run-limit.js';
+import { runLimitRefusal, DEFAULT_SLICE_MAX_RUNS } from '../src/rules/run-limit.ts';
 
 describe('runLimitRefusal', () => {
   it('allows a run under the limit', () => {

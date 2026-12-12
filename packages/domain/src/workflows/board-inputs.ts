@@ -1,6 +1,6 @@
-import type { DeliveredInput, SprintsValue, StoriesValue } from '../entities/board-readings.js';
-import type { BranchPlansValue, PlanEntry, ReadingKey, RefEntry, RepoSnapshot } from '../entities/snapshot.js';
-import { parsedPlans } from '../rules/parsed-plans.js';
+import type { DeliveredInput, SprintsValue, StoriesValue } from '../entities/board-readings.ts';
+import type { BranchPlansValue, PlanEntry, ReadingKey, RefEntry, RepoSnapshot } from '../entities/snapshot.ts';
+import { parsedPlans } from '../rules/parsed-plans.ts';
 
 /** The remote prefix of the ref the `plans` reading names, such as `origin/main`. */
 const REMOTE_PREFIX = 'origin/';

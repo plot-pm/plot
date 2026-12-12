@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * How a cross-repo `owner/repo#N` reference finds the host it lives on.

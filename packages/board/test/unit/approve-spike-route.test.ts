@@ -11,8 +11,8 @@ import { Readable } from 'node:stream';
 
 const starts = vi.hoisted(() => [] as { script: string; args: readonly string[]; entry: string | undefined }[]);
 
-vi.mock('../../src/server/board.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/board.js')>();
+vi.mock('../../src/server/board.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/board.ts')>();
   return {
     ...real,
     scriptsFor: (opts: Parameters<typeof real.scriptsFor>[0]) => ({
@@ -30,7 +30,7 @@ vi.mock('../../src/server/board.js', async (importOriginal) => {
   };
 });
 
-import { handleApprove } from '../../src/server/approve.js';
+import { handleApprove } from '../../src/server/approve.ts';
 import { rmTree } from '../helpers.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

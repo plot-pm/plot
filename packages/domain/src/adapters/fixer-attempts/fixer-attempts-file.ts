@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeFixerAttempts,
   encodeFixerAttempts,
@@ -11,8 +11,8 @@ import {
   type FixerInFlight,
   type FixerReroute,
   type FixerRerun,
-} from '../../entities/fixer-attempts.js';
-import type { FixerAttemptsStore } from '../../ports/fixer-attempts.js';
+} from '../../entities/fixer-attempts.ts';
+import type { FixerAttemptsStore } from '../../ports/fixer-attempts.ts';
 
 /** The subdirectory under `.plot/state/` holding one file per PR. */
 const SUBDIR = 'fixer-attempts';

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   SprintStateSchema, MoscowTierSchema, ItemStatusSchema,
   scoreItem, isPromised, sprintMembers, sprintFrom, itemsFrom, type Sprint, type SprintItem,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * A timebox committing to a set of plans against a release.

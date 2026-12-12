@@ -13,7 +13,7 @@
  * nobody notices and the whole defect.
  */
 
-import type { SupervisionCause } from './supervision.js';
+import type { SupervisionCause } from './supervision.ts';
 
 /**
  * What the board knows about the supervisor.

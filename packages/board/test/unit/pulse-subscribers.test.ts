@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { addSubscriber, beat, createPulse, divisorFor, type Subscriber } from '@plot-pm/domain';
 
-import { boardDivisors, prRefreshMsFor } from '../../src/server/fleet.js';
+import { boardDivisors, prRefreshMsFor } from '../../src/server/fleet.ts';
 
 /**
  * THE BOARD'S TWO CADENCES, THROUGH ONE CLOCK.

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { answered, type PortResult } from '../../port-result.js';
-import type { StateReceipts } from '../../ports/state-receipts.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { StateReceipts } from '../../ports/state-receipts.ts';
 
 /**
  * Spends receipts from `<repoRoot>/.plot/state/state-receipts/`, the

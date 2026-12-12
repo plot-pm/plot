@@ -15,8 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { BranchMonitor, PlanMonitor } from '../../src/server/monitors.js';
-import { plansSignal, refsSignal } from '../../src/server/signals.js';
+import { BranchMonitor, PlanMonitor } from '../../src/server/monitors.ts';
+import { plansSignal, refsSignal } from '../../src/server/signals.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const planDir = path.join(repoRoot, 'docs', 'plans');

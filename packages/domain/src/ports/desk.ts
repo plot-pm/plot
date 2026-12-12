@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.js';
-import type { Finding } from '../entities/finding.js';
+import type { PortResult } from '../port-result.ts';
+import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.ts';
+import type { Finding } from '../entities/finding.ts';
 
 /** One record `writeEnding` lands, keyed by the fields `write_ending` carries. */
 export interface EndingRecord {

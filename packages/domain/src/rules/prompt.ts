@@ -1,4 +1,4 @@
-import type { CharterReading } from '../entities/charter.js';
+import type { CharterReading } from '../entities/charter.ts';
 
 /**
  * The prompt file a repo falls back to, relative to the repo root.

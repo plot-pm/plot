@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, scenario, board as buildBoard, card, column, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
-import { DRAFT_PLAN_NOTE, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, scenario, board as buildBoard, card, column, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
+import { DRAFT_PLAN_NOTE, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A Draft plan with no branch is SEEN in You › Input to the fleet — the browser half of

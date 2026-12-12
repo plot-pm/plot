@@ -1,12 +1,12 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { answered, unaskable, type PortResult } from '../../port-result.js';
-import type { GateContractReader, ResolvedGate } from '../../ports/gate-contract.js';
-import type { PluginRegistry } from '../../ports/plugin-registry.js';
-import { applicablePlotInstall, plotInstallRecords } from '../../rules/plugin-install.js';
-import { pluginRegistryFile } from '../plugin-registry/plugin-registry-file.js';
-import { runProcess } from '../run-script.js';
+import { answered, unaskable, type PortResult } from '../../port-result.ts';
+import type { GateContractReader, ResolvedGate } from '../../ports/gate-contract.ts';
+import type { PluginRegistry } from '../../ports/plugin-registry.ts';
+import { applicablePlotInstall, plotInstallRecords } from '../../rules/plugin-install.ts';
+import { pluginRegistryFile } from '../plugin-registry/plugin-registry-file.ts';
+import { runProcess } from '../run-script.ts';
 
 /** The relative path a plot plugin install carries its gate at, under its own `installPath`. */
 const GATE_RELATIVE_PATH = 'skills/plot/scripts/board/plot-gate.mjs';

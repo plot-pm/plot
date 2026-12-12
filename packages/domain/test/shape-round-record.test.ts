@@ -6,8 +6,8 @@ import {
   decodeShapeRoundRecord,
   encodeShapeRoundRecord,
   type ShapeRoundRecord,
-} from '../src/entities/shape-round-record.js';
-import { shapeRoundRecordFile, shapeRoundRecordPath } from '../src/adapters/shape-round-record/shape-round-record-file.js';
+} from '../src/entities/shape-round-record.ts';
+import { shapeRoundRecordFile, shapeRoundRecordPath } from '../src/adapters/shape-round-record/shape-round-record-file.ts';
 
 const made: string[] = [];
 afterEach(() => {

@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import type { ProcessRunner } from '../src/adapters/git-dirs/git-dirs.js';
-import { processesFiles, readWorkerReadings, type DeskFilesIo } from '../src/adapters/processes/processes-files.js';
-import { parseTable, processesTable, TABLE_ARGS } from '../src/adapters/processes/processes-table.js';
-import { answered, failed } from '../src/port-result.js';
-import type { ProcessRow } from '../src/rules/pid-current.js';
+import type { ProcessRunner } from '../src/adapters/git-dirs/git-dirs.ts';
+import { processesFiles, readWorkerReadings, type DeskFilesIo } from '../src/adapters/processes/processes-files.ts';
+import { parseTable, processesTable, TABLE_ARGS } from '../src/adapters/processes/processes-table.ts';
+import { answered, failed } from '../src/port-result.ts';
+import type { ProcessRow } from '../src/rules/pid-current.ts';
 
 const made = mkdtempSync(join(tmpdir(), 'plot-processes-files-'));
 afterAll(() => rmSync(made, { recursive: true, force: true }));

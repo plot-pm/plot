@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { sectionUnderFailure } from '../../src/server/fleet.js';
-import { sectionKey } from '../../src/contract/schema.js';
+import { sectionUnderFailure } from '../../src/server/fleet.ts';
+import { sectionKey } from '../../src/contract/schema.ts';
 import { branchState } from '@plot-pm/domain';
-import { rowsBySection } from '../../src/app/lib/agent-rows/sections.js';
-import type { WaitingGroup } from '../../src/contract/schema.js';
+import { rowsBySection } from '../../src/app/lib/agent-rows/sections.ts';
+import type { WaitingGroup } from '../../src/contract/schema.ts';
 
 /**
  * A FAILED SCAN KEEPS THE SECTIONS THE LAST GOOD ONE GAVE (#995).

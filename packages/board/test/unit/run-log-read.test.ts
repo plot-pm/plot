@@ -5,9 +5,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
-import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.js';
-import { runLogCache, runLogPathOf, withNobody } from '../../src/server/run-log-read.js';
-import { fileStatKey } from '../../src/server/stat-cache.js';
+import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.ts';
+import { runLogCache, runLogPathOf, withNobody } from '../../src/server/run-log-read.ts';
+import { fileStatKey } from '../../src/server/stat-cache.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const HEAD = 'a'.repeat(40);

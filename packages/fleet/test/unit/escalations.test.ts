@@ -11,7 +11,7 @@ import {
   readEscalations,
   recordedRungsFor,
   type EscalationRecord,
-} from '../../src/shared/escalations.js';
+} from '../../src/shared/escalations.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`

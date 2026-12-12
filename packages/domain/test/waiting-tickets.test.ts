@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { waitingTickets, hiddenSentence, shownSentence } from '../src/rules/waiting-tickets.js';
-import type { IssueIndexRow } from '../src/entities/issue-index.js';
-import type { Reader, TicketSource } from '../src/rules/ownership.js';
-import type { TicketPlan } from '../src/rules/ticket-phase.js';
+import { waitingTickets, hiddenSentence, shownSentence } from '../src/rules/waiting-tickets.ts';
+import type { IssueIndexRow } from '../src/entities/issue-index.ts';
+import type { Reader, TicketSource } from '../src/rules/ownership.ts';
+import type { TicketPlan } from '../src/rules/ticket-phase.ts';
 
 const GITHUB: TicketSource = { service: 'github', match: 'host-login' };
 const JIRA: TicketSource = { service: 'jira', match: 'tracker-account', prefix: 'jira:' };

@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
-import { buildBoard } from '../../src/server/board.js';
-import { lastCompletePulseFor, stopFleetRefresh } from '../../src/server/fleet.js';
+import { buildBoard } from '../../src/server/board.ts';
+import { lastCompletePulseFor, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 // A tracer plan whose every slice merged reads `proven` and stays in Design, and
 // its card still offers Deliver. A non-tracer plan with the same pulse reads

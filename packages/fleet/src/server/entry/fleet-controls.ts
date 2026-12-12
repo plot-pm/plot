@@ -7,7 +7,7 @@ import {
   readFleetSettingsSourced,
   type SourcedFleetSettings,
   type SwitchName,
-} from '../../shared/fleet-settings-store.js';
+} from '../../shared/fleet-settings-store.ts';
 
 /**
  * The fleet controls in force, as one line, for `plot-fleetctl.sh --start`,

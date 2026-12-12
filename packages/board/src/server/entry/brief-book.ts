@@ -33,9 +33,9 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, localDate, Refused, type LadderContext, type Printer } from './ladder.js';
-import { findPlanForBranch } from './plan-lookup.js';
-import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
+import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, localDate, Refused, type LadderContext, type Printer } from './ladder.ts';
+import { findPlanForBranch } from './plan-lookup.ts';
+import { readRecordHome, recordLadder, type RecordSource } from './record-repo.ts';
 
 const USAGE = 'usage: plot-brief-book.mjs [--branch <name>] <slug> <branch> <brief-file>';
 

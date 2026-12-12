@@ -7,7 +7,7 @@
  * message or a PR body that mentions a suite passes.
  */
 
-import { readShell } from './shell-reading.js';
+import { readShell } from './shell-reading.ts';
 
 /** A refused command, naming the suite it starts. */
 export interface CiSuiteRefusal {

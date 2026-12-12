@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isTerminalRow, mergedRowByHead } from '../src/rules/merged-row.js';
-import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.js';
+import { isTerminalRow, mergedRowByHead } from '../src/rules/merged-row.ts';
+import { PR_INDEX_VERSION, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.ts';
 
 const row = (number: number, head: string, state: string, draft = false): PrIndexRow => ({
   number,

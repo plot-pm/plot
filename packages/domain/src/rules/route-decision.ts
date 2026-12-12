@@ -1,5 +1,5 @@
-import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
-import type { RouteDecisionFileReading, RouteDecisionWord } from '../entities/route-decision.js';
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
+import type { RouteDecisionFileReading, RouteDecisionWord } from '../entities/route-decision.ts';
 
 type AttemptsReading = FixerAttemptsRecord | 'none' | 'unreadable';
 

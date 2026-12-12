@@ -7,5 +7,5 @@
  * narrow: re-exporting the one shape the board's contract re-exports in turn,
  * `AgentStateSchema`/`AgentIdentitySchema` and their inferred types.
  */
-export { AgentStateSchema, AgentIdentitySchema } from './shared/agent-wire.js';
-export type { AgentState, AgentIdentity } from './shared/agent-wire.js';
+export { AgentStateSchema, AgentIdentitySchema } from './shared/agent-wire.ts';
+export type { AgentState, AgentIdentity } from './shared/agent-wire.ts';

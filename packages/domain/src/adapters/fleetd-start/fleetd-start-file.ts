@@ -1,10 +1,10 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeFleetdStart, encodeFleetdStart, type FleetdStart } from '../../entities/fleetd-start.js';
-import type { FleetdStartStore } from '../../ports/fleetd-start.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeFleetdStart, encodeFleetdStart, type FleetdStart } from '../../entities/fleetd-start.ts';
+import type { FleetdStartStore } from '../../ports/fleetd-start.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable that names the record's directory, for tests.

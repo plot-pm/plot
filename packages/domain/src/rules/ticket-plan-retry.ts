@@ -1,6 +1,6 @@
-import type { TicketPlanRecord } from '../entities/ticket-plan-record.js';
-import type { Caller } from '../workflows/decision.js';
-import { ticketPlanRun, type TicketPlanLiveness } from './ticket-plan-run.js';
+import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
+import type { Caller } from '../workflows/decision.ts';
+import { ticketPlanRun, type TicketPlanLiveness } from './ticket-plan-run.ts';
 
 /** Why a ticket-plan retry refused. Each refusal writes nothing. */
 export type TicketPlanRetryRefusal = 'unattended' | 'unaskable' | 'no-record' | 'run-in-flight' | 'plan-exists';

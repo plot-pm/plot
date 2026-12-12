@@ -7,7 +7,7 @@ import {
   hasRoomToDispatch,
   dispatchDefers,
   deferralMessage,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The resource every other entity competes for, whose absence made four

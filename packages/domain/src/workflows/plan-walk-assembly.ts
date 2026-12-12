@@ -1,17 +1,17 @@
-import type { BranchState, SliceVerdict } from '../entities/fleet.js';
-import { failed, isAnswered, answered, type PortResult } from '../port-result.js';
-import { branchState, withPlanLandings } from '../rules/branch-state.js';
-import { isClaimable, sliceVerdicts, type SliceReadings } from '../rules/eligible.js';
-import { sliceReadingsOf } from '../rules/slice-readings.js';
-import { nextWork, type SliceOutlookReading } from '../rules/waiting.js';
-import type { PlanRecord } from '../ports/plan-store.js';
-import type { BranchReading, BranchStageReadings, PrDetail } from './plan-walk-branches.js';
-import type { DeskReading, DeskStageReadings } from './plan-walk-desks.js';
-import type { Estate } from './plan-walk-estate.js';
-import type { BbThrottleCause } from '../rules/bb-ledger.js';
-import { pulseOmitsPlan } from '../rules/pulse-omits-plan.js';
-import type { SpikeUnlicensed } from '../rules/spike.js';
-import { spikeCardState } from '../rules/spike-confirm.js';
+import type { BranchState, SliceVerdict } from '../entities/fleet.ts';
+import { failed, isAnswered, answered, type PortResult } from '../port-result.ts';
+import { branchState, withPlanLandings } from '../rules/branch-state.ts';
+import { isClaimable, sliceVerdicts, type SliceReadings } from '../rules/eligible.ts';
+import { sliceReadingsOf } from '../rules/slice-readings.ts';
+import { nextWork, type SliceOutlookReading } from '../rules/waiting.ts';
+import type { PlanRecord } from '../ports/plan-store.ts';
+import type { BranchReading, BranchStageReadings, PrDetail } from './plan-walk-branches.ts';
+import type { DeskReading, DeskStageReadings } from './plan-walk-desks.ts';
+import type { Estate } from './plan-walk-estate.ts';
+import type { BbThrottleCause } from '../rules/bb-ledger.ts';
+import { pulseOmitsPlan } from '../rules/pulse-omits-plan.ts';
+import type { SpikeUnlicensed } from '../rules/spike.ts';
+import { spikeCardState } from '../rules/spike-confirm.ts';
 
 /** The wire key the shell scan still emits for the per-plan slice list; the name belongs to that foreign process. */
 const WAVES_KEY = 'waves';

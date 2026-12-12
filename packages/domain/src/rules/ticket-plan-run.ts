@@ -1,4 +1,4 @@
-import type { TicketPlanRecord } from '../entities/ticket-plan-record.js';
+import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
 
 /** How long a start record with no pid reads as a run in flight: 10 minutes. */
 export const TICKET_PLAN_START_GRACE_MS = 10 * 60 * 1000;

@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { transcriptDir, transcriptFile, readTranscriptFacts } from './transcript.js';
-import { AgentStateSchema, type AgentState as ContractAgentState, type AgentIdentity } from './agent-wire.js';
+import { transcriptDir, transcriptFile, readTranscriptFacts } from './transcript.ts';
+import { AgentStateSchema, type AgentState as ContractAgentState, type AgentIdentity } from './agent-wire.ts';
 import { hostShell, prIndexFile, processesFiles, processReadingOf, readWorkerReadings, scriptsShell, shellContext, treesGit } from '@plot-pm/domain/adapters';
 import { deskFilesIo } from '@plot-pm/domain/adapters/processes/processes-files';
 import type { ProcessRunner } from '@plot-pm/domain/adapters/git-dirs/git-dirs';

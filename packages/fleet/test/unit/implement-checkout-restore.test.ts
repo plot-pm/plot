@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { decodeImplementHolder, encodeImplementHolder, type ImplementHolder } from '@plot-pm/domain';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
-import { boardRunsSettled } from '../../src/shared/board-run.js';
-import { IMPLEMENT_COMMAND_KEY, implementLockPath, liveCheckoutRuns, startImplement } from '../../src/shared/implement-run.js';
+import { boardRunsSettled } from '../../src/shared/board-run.ts';
+import { IMPLEMENT_COMMAND_KEY, implementLockPath, liveCheckoutRuns, startImplement } from '../../src/shared/implement-run.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // Reproduction + regression test for the 2026-10-20 incident

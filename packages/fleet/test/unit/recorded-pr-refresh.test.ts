@@ -12,15 +12,15 @@ import type { Host, PrListing, PrListingQuery } from '@plot-pm/domain/ports/host
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { fleetPrs } from '../../src/shared/fleet-clock.js';
-import { freshPrState, writePrStore, type PrState, type PrWorld } from '../../src/shared/pr-refresh.js';
+import { fleetPrs } from '../../src/shared/fleet-clock.ts';
+import { freshPrState, writePrStore, type PrState, type PrWorld } from '../../src/shared/pr-refresh.ts';
 import {
   RECORDED_PR_ASK_CAP,
   RECORDED_PR_REASK_MS,
   recordedPrWorld,
   refreshRecordedPrs,
   type RecordedPrPass,
-} from '../../src/shared/recorded-pr-refresh.js';
+} from '../../src/shared/recorded-pr-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const HELD: PrIndexRow = {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { run, EXIT } from '../../src/server/entry/plan-checks.js';
+import { run, EXIT } from '../../src/server/entry/plan-checks.ts';
 
 /** Runs the entry, capturing stdout and stderr rather than emitting them. */
 const call = (argv: string[], text: string) => {

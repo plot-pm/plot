@@ -10,7 +10,7 @@ import { PR_INDEX_VERSION, type PrIndexRow } from '@plot-pm/domain/entities/pr-i
 import type { Host } from '@plot-pm/domain/ports/host';
 import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
 
-import { deskMergedWords } from '../../src/server/entry/main.js';
+import { deskMergedWords } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const row = (number: number, head: string, state: string, draft = false): PrIndexRow => ({

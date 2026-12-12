@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { UnplacedView } from '../../src/app/lib/agent-rows/delivery-view.js';
-import { durationText, footerFact, freshnessState, type FooterInput } from '../../src/app/lib/agent-rows/footer-fact.js';
+import type { UnplacedView } from '../../src/app/lib/agent-rows/delivery-view.ts';
+import { durationText, footerFact, freshnessState, type FooterInput } from '../../src/app/lib/agent-rows/footer-fact.ts';
 
 const base: FooterInput = {
   boardAgeSeconds: 3, pollSeconds: 4, scanIntervalMs: 5_000, boardNextSeconds: 2,

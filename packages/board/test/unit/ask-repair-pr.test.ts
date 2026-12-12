@@ -9,9 +9,9 @@ import { answered, type StateHome } from '@plot-pm/domain';
 import { baseRepairFile, repairRecordFile } from '@plot-pm/domain/adapters';
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
 
-import type { MergePorts, NameRepairPrPorts } from '../../src/server/entry/merge.js';
+import type { MergePorts, NameRepairPrPorts } from '../../src/server/entry/merge.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /**
  * `plot-ask.mjs repair-pr <pr>` and the repair ports `plot-ask.mjs merge`
@@ -21,7 +21,7 @@ import { gitStateHome } from '../state-home-root.js';
 
 const named: NameRepairPrPorts[] = [];
 const merged: MergePorts[] = [];
-vi.mock('../../src/server/entry/merge.js', () => ({
+vi.mock('../../src/server/entry/merge.ts', () => ({
   nameRepairPrAt: vi.fn(async (ports: NameRepairPrPorts, pr: number) => {
     named.push(ports);
     return pr === 2942 ? { named: true, pr, branch: 'bug/main-repair-aaaaaaaaaaaa' } : { named: false, reason: 'pr-not-open', detail: 'stubbed' };
@@ -32,7 +32,7 @@ vi.mock('../../src/server/entry/merge.js', () => ({
   }),
 }));
 
-const { run } = await import('../../src/server/entry/main.js');
+const { run } = await import('../../src/server/entry/main.ts');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

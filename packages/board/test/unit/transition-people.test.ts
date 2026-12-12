@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, requestFrom } from '../../src/server/entry/transition.js';
+import { decide, requestFrom } from '../../src/server/entry/transition.ts';
 import { isRefusal } from '@plot-pm/domain';
 
 /**

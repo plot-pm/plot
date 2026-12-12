@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { dispatchAvailability } from './dispatch.js';
+import { dispatchAvailability } from './dispatch.ts';
 
 /**
  * THE LOOPBACK BOUNDARY, MADE A GATE.

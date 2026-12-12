@@ -6,7 +6,7 @@ import {
   hostTransportOf,
   hostTransportStatusLine,
   shellReasonOf,
-} from '../src/rules/host-transport.js';
+} from '../src/rules/host-transport.ts';
 
 const github = { backend: 'github', ci: 'github-actions', override: undefined, inProcessBackends: ['github'], shellCi: ['jenkins'] } as const;
 

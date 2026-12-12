@@ -17,7 +17,7 @@
  * @concept desk-lifecycle
  */
 
-import type { MergeReading } from './reapable.js';
+import type { MergeReading } from './reapable.ts';
 
 /** Where a desk sits in its life, named for the exit each one has. */
 export type DeskState =

@@ -5,7 +5,7 @@ import {
   headroomFor,
   HEADROOM_THRESHOLDS,
   type FleetSizeReadings,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * `fleetSize` — how many agents a start brings up, and why it is ever fewer.

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { deriveSlices } from '../../src/server/fleet.js';
+import { deriveSlices } from '../../src/server/fleet.ts';
 import {
   FleetReadingSchema, FleetSchema, PlanMetaSchema, SliceSchema, SliceSummarySchema,
   type FleetReading,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 
 // The wave the contract now carries. `the-wave-is-a-thing-the-board-can-hold`
 // settles that a wave is a THING with identity, branches, a verdict, ONE

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { deltaOf } from '../src/rules/snapshot-delta.js';
-import { SNAPSHOT_PROTOCOL } from '../src/entities/subscription.js';
-import { emptySnapshot } from '../src/entities/snapshot.js';
-import { recordReading } from '../src/rules/snapshot-record.js';
+import { deltaOf } from '../src/rules/snapshot-delta.ts';
+import { SNAPSHOT_PROTOCOL } from '../src/entities/subscription.ts';
+import { emptySnapshot } from '../src/entities/snapshot.ts';
+import { recordReading } from '../src/rules/snapshot-record.ts';
 
 describe('deltaOf', () => {
   const before = emptySnapshot();

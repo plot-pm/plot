@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { writtenPathResolution } from '../src/rules/written-path.js';
+import { writtenPathResolution } from '../src/rules/written-path.ts';
 
 describe('writtenPathResolution', () => {
   it('resolves a repository-relative path inside the root', () => {

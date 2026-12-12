@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PHASE_MAP, parsePhaseMap, phaseOfStory, type PhaseMap } from '../src/rules/workflow-phases.js';
-import { laneStanding, storyLane, storyLanes, type StoryLaneMap } from '../src/rules/story-lane.js';
-import type { StoryStanding } from '../src/transitions/story.js';
+import { DEFAULT_PHASE_MAP, parsePhaseMap, phaseOfStory, type PhaseMap } from '../src/rules/workflow-phases.ts';
+import { laneStanding, storyLane, storyLanes, type StoryLaneMap } from '../src/rules/story-lane.ts';
+import type { StoryStanding } from '../src/transitions/story.ts';
 
 const mapOf = (phaseMap: PhaseMap): StoryLaneMap => ({
   holds: (status) => phaseOfStory(phaseMap, status as Parameters<typeof phaseOfStory>[1]) !== null,

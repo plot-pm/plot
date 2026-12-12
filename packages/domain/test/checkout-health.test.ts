@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutHealthStatus } from '../src/rules/checkout-health.js';
+import { checkoutHealthStatus } from '../src/rules/checkout-health.ts';
 
 describe('checkoutHealthStatus', () => {
   it('reports nothing when the checkout is clean', () => {

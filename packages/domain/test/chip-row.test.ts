@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { chipRow, type ChipRowReadings, type SprintChipReadings } from '../src/rules/chip-row.js';
-import { parsePersonDirectory } from '../src/entities/person.js';
-import { MINE_STRICT_MINE_OFF, MINE_STRICT_NO_UNKNOWN, mineDisabledReason } from '../src/rules/mine-mode.js';
+import { chipRow, type ChipRowReadings, type SprintChipReadings } from '../src/rules/chip-row.ts';
+import { parsePersonDirectory } from '../src/entities/person.ts';
+import { MINE_STRICT_MINE_OFF, MINE_STRICT_NO_UNKNOWN, mineDisabledReason } from '../src/rules/mine-mode.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 

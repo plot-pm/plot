@@ -15,7 +15,7 @@ import {
   reviewRoutes,
   reviewSliceOf,
   reviewVerdict,
-} from '../src/rules/review-verdict.js';
+} from '../src/rules/review-verdict.ts';
 
 const refused = (text: string): string => {
   const verdict = reviewVerdict(text);

@@ -10,16 +10,16 @@ import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 
-import type { MergeResult } from '../../src/server/entry/merge.js';
+import type { MergeResult } from '../../src/server/entry/merge.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const SHA = 'b'.repeat(40);
 let answer: MergeResult = { merged: false, reason: 'host-refused', detail: 'stubbed' };
-vi.mock('../../src/server/entry/merge.js', () => ({
+vi.mock('../../src/server/entry/merge.ts', () => ({
   mergeAt: vi.fn(async () => answer),
 }));
 
-const { appendHandMergeLine, run } = await import('../../src/server/entry/main.js');
+const { appendHandMergeLine, run } = await import('../../src/server/entry/main.ts');
 
 const LANDED: MergeResult = { merged: true, pr: 41, sha: SHA, branch: 'feature/x', defaultBranchRead: true, unpinned: false };
 

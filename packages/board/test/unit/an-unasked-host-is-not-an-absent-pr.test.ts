@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
 
 /**
  * A FETCH THAT NEVER LANDED IS NOT A BRANCH NOBODY OPENED A PR FOR.

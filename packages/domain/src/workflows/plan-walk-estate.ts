@@ -1,8 +1,8 @@
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { PlanRecord, PlanStore } from '../ports/plan-store.js';
-import type { Refs } from '../ports/refs.js';
-import { listRecordBlobs } from './record-listing.js';
-import { estatePlans, type EstateIndexLink, type EstatePlanBlob } from '../rules/plan-walk-estate.js';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { PlanRecord, PlanStore } from '../ports/plan-store.ts';
+import type { Refs } from '../ports/refs.ts';
+import { listRecordBlobs } from './record-listing.ts';
+import { estatePlans, type EstateIndexLink, type EstatePlanBlob } from '../rules/plan-walk-estate.ts';
 
 /** What the estate stage is asked. */
 export interface EstateInput {

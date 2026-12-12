@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentRow } from '../../src/contract/schema.js';
-import { approveRelease, releaseReadingOf, type ReleaseApproveCalls } from '../../src/app/lib/release-approve.js';
+import type { AgentRow } from '../../src/contract/schema.ts';
+import { approveRelease, releaseReadingOf, type ReleaseApproveCalls } from '../../src/app/lib/release-approve.ts';
 
 const HEAD = 'f'.repeat(40);
 

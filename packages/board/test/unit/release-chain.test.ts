@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 import type { MergeDest } from '@plot-pm/domain/ports/host';
-import { carriedRelease, resolveRelease, type ResolvePorts } from '../../src/server/entry/release-chain.js';
+import { carriedRelease, resolveRelease, type ResolvePorts } from '../../src/server/entry/release-chain.ts';
 
 const input = {
   pr: '3488',

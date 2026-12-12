@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
-import { type Fleet } from '../../src/contract/schema.js';
-import { questionNote } from '../../src/server/fleet.js';
+import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
+import { type Fleet } from '../../src/contract/schema.ts';
+import { questionNote } from '../../src/server/fleet.ts';
 
 /**
  * A row whose desk holds a question renders under You › Unblock with the note

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { MoscowTierSchema } from './sprint.js';
+import { MoscowTierSchema } from './sprint.ts';
 
 /** One member line of a sprint file, as `sprintRecordOf` reads it. */
 export const SprintMemberRecordSchema = z.object({

@@ -12,7 +12,7 @@ import {
   waitingWorktrees,
   workerQuestions,
   QUESTION_MAX,
-} from '../../src/shared/worker-question.js';
+} from '../../src/shared/worker-question.ts';
 import type { FleetReading, WorkerState } from '@plot-pm/domain';
 import { answerRecordFile } from '@plot-pm/domain/adapters/answer-record/answer-record-file';
 

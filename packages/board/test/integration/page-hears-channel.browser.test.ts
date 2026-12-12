@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * The page refetches `/api/board` when the channel reports a change, at most

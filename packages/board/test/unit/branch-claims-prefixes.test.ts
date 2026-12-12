@@ -12,9 +12,9 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { answered, type Host, type PrIndexStore } from '@plot-pm/domain';
-import { runRelease, type Args, type Context } from '../../src/server/entry/deliver.js';
-import { resolvePlanRelease, type ReleasePorts } from '../../src/server/entry/release-chain.js';
-import { run as sliceClaims } from '../../src/server/entry/slice-claims.js';
+import { runRelease, type Args, type Context } from '../../src/server/entry/deliver.ts';
+import { resolvePlanRelease, type ReleasePorts } from '../../src/server/entry/release-chain.ts';
+import { run as sliceClaims } from '../../src/server/entry/slice-claims.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 

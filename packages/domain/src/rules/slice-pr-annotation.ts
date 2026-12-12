@@ -25,7 +25,7 @@
  * @concept slice-pr-annotation
  */
 
-import { HEADING_CLAIM, sectionLines, unquoted, type SectionLine } from './cross-repo-reference.js';
+import { HEADING_CLAIM, sectionLines, unquoted, type SectionLine } from './cross-repo-reference.ts';
 
 /** Why {@link annotateSlicePr} could not record the PR number. */
 export type SlicePrAnnotationRefusal =

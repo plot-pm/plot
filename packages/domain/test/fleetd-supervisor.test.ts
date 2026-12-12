@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.js';
-import { fleetdFacts, supervisorSource } from '../src/rules/fleetd-supervisor.js';
-import { supervisorState } from '../src/rules/supervisor-reading.js';
+import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.ts';
+import { fleetdFacts, supervisorSource } from '../src/rules/fleetd-supervisor.ts';
+import { supervisorState } from '../src/rules/supervisor-reading.ts';
 
 const T0 = 1_700_000_000_000;
 

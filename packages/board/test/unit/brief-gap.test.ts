@@ -8,11 +8,11 @@ import {
   expect,
   it } from 'vitest';
 import { briefState,
-  rowsFromPulse } from '../../src/server/fleet.js';
-import { briefGapNote, needsBrief } from '../../src/app/lib/agent-rows/row-identity.js';
+  rowsFromPulse } from '../../src/server/fleet.ts';
+import { briefGapNote, needsBrief } from '../../src/app/lib/agent-rows/row-identity.ts';
 import {
   AgentRowSchema, ELIGIBLE_NOTE, type AgentRow, type FleetReading,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

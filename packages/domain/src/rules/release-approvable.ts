@@ -1,7 +1,7 @@
-import type { Checks } from '../entities/pr.js';
-import { trustedReview, type ReviewReading } from './pr-index.js';
-import { ciCounted } from './release-checks-counted.js';
-import type { PasskeyRegistration } from './passkey-settings.js';
+import type { Checks } from '../entities/pr.ts';
+import { trustedReview, type ReviewReading } from './pr-index.ts';
+import { ciCounted } from './release-checks-counted.ts';
+import type { PasskeyRegistration } from './passkey-settings.ts';
 
 /** The wording of a disabled button while the registration read has not answered. */
 export const APPROVE_PENDING = 'Reading the registered passkey…';

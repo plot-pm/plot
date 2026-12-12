@@ -11,7 +11,7 @@ import {
 } from '@plot-pm/domain/rules/issue-status';
 import os from 'node:os';
 import path from 'node:path';
-import { type Printer, Refused, unlinkSyncSafe } from './ladder.js';
+import { type Printer, Refused, unlinkSyncSafe } from './ladder.ts';
 
 /** One plan this release booked, as the tracker step needs it. */
 export interface BookedPlan {

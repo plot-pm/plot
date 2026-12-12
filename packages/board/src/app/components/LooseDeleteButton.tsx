@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Delete branch* — deletes the remote ref of a loose branch.

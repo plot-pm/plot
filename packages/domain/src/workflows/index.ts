@@ -12,26 +12,26 @@
  * gate — stop, restart, migrate — live beside it in `dispatch-verbs.ts`,
  * because each reads one worktree where a fan-out reads a plan and a fleet.
  */
-export * from './decision.js';
+export * from './decision.ts';
 // The encoding half of the Decision/performer split: how one `Write` becomes
 // plan-file text. Exported here because a module the package cannot reach is a
 // module nothing can test — this file was written without its export, which is
 // why it read as 0% covered rather than as unreachable.
-export * from './rendering.js';
-export * from './approve.js';
-export * from './assign.js';
-export * from './deliver.js';
-export * from './dispatch.js';
-export * from './dispatch-verbs.js';
-export * from './reap.js';
-export * from './slice-spend.js';
-export * from './reconcile.js';
-export * from './implement.js';
-export * from './release.js';
-export * from './supervise.js';
-export * from './agent-loop.js';
-export * from './merge.js';
-export * from './release-approve.js';
-export * from './release-finish.js';
-export * from './repair-pr.js';
-export * from './spend-rate.js';
+export * from './rendering.ts';
+export * from './approve.ts';
+export * from './assign.ts';
+export * from './deliver.ts';
+export * from './dispatch.ts';
+export * from './dispatch-verbs.ts';
+export * from './reap.ts';
+export * from './slice-spend.ts';
+export * from './reconcile.ts';
+export * from './implement.ts';
+export * from './release.ts';
+export * from './supervise.ts';
+export * from './agent-loop.ts';
+export * from './merge.ts';
+export * from './release-approve.ts';
+export * from './release-finish.ts';
+export * from './repair-pr.ts';
+export * from './spend-rate.ts';

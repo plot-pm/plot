@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { RemoteHeadAnswer } from '../ports/refs.js';
-import { isEmptyClaim, realCommits, type CommitReading } from './empty-claim.js';
+import type { PortResult } from '../port-result.ts';
+import type { RemoteHeadAnswer } from '../ports/refs.ts';
+import { isEmptyClaim, realCommits, type CommitReading } from './empty-claim.ts';
 
 /**
  * What a branch's commits ahead of the default branch say about its claim.

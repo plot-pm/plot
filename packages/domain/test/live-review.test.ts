@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RoleRun } from '../src/rules/agent-roles.js';
-import { liveReviewOf } from '../src/rules/live-review.js';
+import type { RoleRun } from '../src/rules/agent-roles.ts';
+import { liveReviewOf } from '../src/rules/live-review.ts';
 
 const HEAD = 'abcdef1234567890abcdef1234567890abcdef12';
 

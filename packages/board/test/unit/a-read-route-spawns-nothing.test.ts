@@ -7,7 +7,7 @@ import {
   SYNC_SPAWNS,
   walkReadPath,
   walkWholeGraph,
-} from '../gate/no-sync-spawn.js';
+} from '../gate/no-sync-spawn.ts';
 
 /**
  * A READ ROUTE SPAWNS NOTHING — the gate, not the claim.

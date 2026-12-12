@@ -6,8 +6,8 @@ import { trackerFixture } from '@plot-pm/domain/adapters/tracker/tracker-fixture
 import { foldVerification } from '@plot-pm/domain/rules/verification';
 import type { IssueWrite } from '@plot-pm/domain';
 import type { IssueWriteSpool } from '@plot-pm/domain/ports/issue-write-spool';
-import { openRefutedIssues } from '../../src/server/entry/verify.js';
-import { writeStatuses } from '../../src/server/entry/issue-status.js';
+import { openRefutedIssues } from '../../src/server/entry/verify.ts';
+import { writeStatuses } from '../../src/server/entry/issue-status.ts';
 
 const spend = { connector: 'jira', account: 'jira:abc' };
 

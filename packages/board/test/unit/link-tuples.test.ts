@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { linkIconKind, planIndexOf } from '@plot-pm/domain';
-import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
+import { GLYPH_PATH } from '../../src/app/lib/glyphs.ts';
 import {
   LINK_ICON_PATH,
   linkTuplesOf,
@@ -8,7 +8,7 @@ import {
   splitBranch,
   tupleFromSlice,
   type TupleLink,
-} from '../../src/app/lib/tuple-row.js';
+} from '../../src/app/lib/tuple-row.ts';
 
 const noTickets = (): undefined => undefined;
 

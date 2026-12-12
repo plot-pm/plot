@@ -1,5 +1,5 @@
-import type { IssueAnswer } from '../entities/issue.js';
-import type { FilteredTicketLanes } from './lanes-for-topic.js';
+import type { IssueAnswer } from '../entities/issue.ts';
+import type { FilteredTicketLanes } from './lanes-for-topic.ts';
 
 /** Which Discovery lane groups the reader asked to see. */
 export type DiscoveryShow = 'tickets' | 'stories' | 'both';

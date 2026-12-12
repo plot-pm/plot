@@ -14,9 +14,9 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { bitbucketRichRow } from '@plot-pm/domain/rules/bitbucket-pr-row';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import { removeTree } from '../rm-tree.mjs';
-import { baseUnreadLine, declaredOnce, readFixerPass } from '../../src/shared/auto-fixer.js';
-import { readReviewOwners, readReviewPass } from '../../src/shared/auto-review.js';
-import { storeRow } from '../../src/shared/pr-refresh.js';
+import { baseUnreadLine, declaredOnce, readFixerPass } from '../../src/shared/auto-fixer.ts';
+import { readReviewOwners, readReviewPass } from '../../src/shared/auto-review.ts';
+import { storeRow } from '../../src/shared/pr-refresh.ts';
 
 const HEAD = 'a'.repeat(40);
 const NOW = 5_000_000_000;

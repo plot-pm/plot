@@ -1,4 +1,4 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
 
 /** One slice branch of a plan, and the PR numbers the plan records for it. */
 export interface SliceRecordReading {

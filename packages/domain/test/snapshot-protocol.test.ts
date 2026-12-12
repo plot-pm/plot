@@ -3,9 +3,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { z } from 'zod';
-import { decode, DeltaMessageSchema, SnapshotMessageSchema } from '../src/entities/channel-message.js';
-import { SNAPSHOT_PROTOCOL } from '../src/entities/subscription.js';
-import { applySnapshotMessage } from '../src/rules/snapshot-sync.js';
+import { decode, DeltaMessageSchema, SnapshotMessageSchema } from '../src/entities/channel-message.ts';
+import { SNAPSHOT_PROTOCOL } from '../src/entities/subscription.ts';
+import { applySnapshotMessage } from '../src/rules/snapshot-sync.ts';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'snapshot-protocol');
 const messages = (protocol: number): string[] =>

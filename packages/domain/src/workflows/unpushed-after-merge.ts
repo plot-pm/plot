@@ -1,5 +1,5 @@
-import type { Host } from '../ports/host.js';
-import type { Trees } from '../ports/trees.js';
+import type { Host } from '../ports/host.ts';
+import type { Trees } from '../ports/trees.ts';
 
 /** The ports {@link unpushedAfterMerge} reads. */
 export interface UnpushedAfterMergePorts {

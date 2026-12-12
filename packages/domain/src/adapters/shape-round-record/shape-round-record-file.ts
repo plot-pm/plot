@@ -1,13 +1,13 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeShapeRoundRecord,
   encodeShapeRoundRecord,
   type ShapeRoundRecord,
-} from '../../entities/shape-round-record.js';
-import type { ShapeRoundRecordStore } from '../../ports/shape-round-record.js';
+} from '../../entities/shape-round-record.ts';
+import type { ShapeRoundRecordStore } from '../../ports/shape-round-record.ts';
 
 /** The subdirectory under `.plot/state/` holding one file per plan, a sibling of `ticket-plans/`. */
 const SUBDIR = 'shape-rounds';

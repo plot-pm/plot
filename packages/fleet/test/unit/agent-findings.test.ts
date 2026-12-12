@@ -19,9 +19,9 @@ import { realCommits } from '@plot-pm/domain/rules/empty-claim';
 import type { BranchStageReadings } from '@plot-pm/domain/workflows/plan-walk-branches';
 import { readDeskReadings, type DeskStageReadings } from '@plot-pm/domain/workflows/plan-walk-desks';
 
-import { agentFindingsOver, wrapperFinalPass, wrapperFinalPassDeps } from '../../src/shared/agent-findings.js';
+import { agentFindingsOver, wrapperFinalPass, wrapperFinalPassDeps } from '../../src/shared/agent-findings.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { buildAgentDesks, DESK_NAMES, HOST_PRS, masked, type AgentDesks, type DeskName } from './agent-desks.js';
+import { buildAgentDesks, DESK_NAMES, HOST_PRS, masked, type AgentDesks, type DeskName } from './agent-desks.ts';
 
 const SCRIPTS = resolve(__dirname, '../../../../skills/plot/scripts');
 const ONCE = JSON.parse(readFileSync(resolve(__dirname, '../fixtures/agent-monitor-once.json'), 'utf8')) as Record<DeskName, string[]>;

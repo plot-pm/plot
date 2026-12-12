@@ -12,8 +12,8 @@ import {
   fleetIssueWrites,
   freshIssueState,
   type IssueWorld,
-} from '../../src/shared/issue-refresh.js';
-import { fleetDivisors } from '../../src/shared/fleet-clock.js';
+} from '../../src/shared/issue-refresh.ts';
+import { fleetDivisors } from '../../src/shared/fleet-clock.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const dirs: string[] = [];

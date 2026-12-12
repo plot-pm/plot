@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { StagedPath } from '../src/ports/refs.js';
+import type { StagedPath } from '../src/ports/refs.ts';
 import {
   DEFAULT_BRANCH_PREFIXES,
   type BriefNameReadings,
@@ -12,8 +12,8 @@ import {
   briefPrefixesOf,
   chainedStagesOf,
   misnamedBriefs,
-} from '../src/rules/brief-name.js';
-import { briefPath } from '../src/rules/brief-path.js';
+} from '../src/rules/brief-name.ts';
+import { briefPath } from '../src/rules/brief-path.ts';
 
 const defaults = briefPrefixesOf('');
 

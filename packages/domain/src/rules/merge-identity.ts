@@ -1,5 +1,5 @@
-import { asksMergerApp } from '../adapters/host/merger-backend.js';
-import type { HostBackend } from '../ports/host.js';
+import { asksMergerApp } from '../adapters/host/merger-backend.ts';
+import type { HostBackend } from '../ports/host.ts';
 
 /** The `Merger app` key as the adapter reads it. */
 export type MergerAppReading =

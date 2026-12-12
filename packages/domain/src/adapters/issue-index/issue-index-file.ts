@@ -1,10 +1,10 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeIssueIndex, encodeIssueIndex, type IssueIndex } from '../../entities/issue-index.js';
-import type { IssueIndexStore } from '../../ports/issue-index.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeIssueIndex, encodeIssueIndex, type IssueIndex } from '../../entities/issue-index.ts';
+import type { IssueIndexStore } from '../../ports/issue-index.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable that names the store's directory, for tests.

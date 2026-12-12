@@ -6,8 +6,8 @@
 // `/api/restart`, and does not show for a running one.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.js';
-import type { AgentRow, Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
+import type { AgentRow, Fleet } from '../../src/contract/schema.ts';
 import { expandAgentFolds } from '../helpers.mjs';
 
 const BRANCH = 'feature/talks';

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import type { AgentEntry, AgentRow, Fleet, Supervisor } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import type { AgentEntry, AgentRow, Fleet, Supervisor } from '../../src/contract/schema.ts';
 
 /**
  * THE SUPERVISOR BADGE — ONE BROWSER TEST, AND IT PROVES ONLY THAT THE BADGE

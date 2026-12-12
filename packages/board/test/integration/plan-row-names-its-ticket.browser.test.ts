@@ -3,8 +3,8 @@ import { type Page } from 'playwright';
 import {
   openCatalogue, board as buildBoard, card as buildCard, column,
   fleet as buildFleet, row as buildRow, type Catalogue,
-} from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Card, type DraftPlan, type Fleet } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Card, type DraftPlan, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A PLAN ROW NAMES ITS TICKET — the browser half. The label rule is asserted in

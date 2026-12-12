@@ -9,11 +9,11 @@ import {
   decodeFleetdHeartbeat,
   encodeFleetdHeartbeat,
   type FleetdHeartbeat,
-} from '../src/entities/fleetd-heartbeat.js';
-import { bridgeVouched, fleetdReadsIssues, fleetdReadsPrs, lateLoopNote, fleetdLiveness, lateLoops, observerFresh } from '../src/rules/fleetd-live.js';
-import { fleetdHeartbeatFile, fleetdHeartbeatIn, fleetdHeartbeatPath, readFleetdHeartbeatSync } from '../src/adapters/fleetd-heartbeat/fleetd-heartbeat-file.js';
-import { stateHomeAtSync } from '../src/adapters/main-checkout.js';
-import type { StateHome } from '../src/entities/state-home.js';
+} from '../src/entities/fleetd-heartbeat.ts';
+import { bridgeVouched, fleetdReadsIssues, fleetdReadsPrs, lateLoopNote, fleetdLiveness, lateLoops, observerFresh } from '../src/rules/fleetd-live.ts';
+import { fleetdHeartbeatFile, fleetdHeartbeatIn, fleetdHeartbeatPath, readFleetdHeartbeatSync } from '../src/adapters/fleetd-heartbeat/fleetd-heartbeat-file.ts';
+import { stateHomeAtSync } from '../src/adapters/main-checkout.ts';
+import type { StateHome } from '../src/entities/state-home.ts';
 
 const T0 = 1_700_000_000_000;
 

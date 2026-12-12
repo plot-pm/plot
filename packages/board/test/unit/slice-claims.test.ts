@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { run } from '../../src/server/entry/slice-claims.js';
+import { run } from '../../src/server/entry/slice-claims.ts';
 
 describe('plot-slice-claims', () => {
   it('prints one reference-tab-branch row per claimed PR, and `-` for a branch naming none', () => {

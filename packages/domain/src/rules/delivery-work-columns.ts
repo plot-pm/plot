@@ -7,9 +7,9 @@ import {
   type GatePart,
   type ItemRowFacts,
   type LinkTarget,
-} from './delivery-row-form.js';
-import type { ItemPlacement, WorkItemGroup } from './delivery-placement.js';
-import { pill, type PillTone, type StatusPill } from './status-pill.js';
+} from './delivery-row-form.ts';
+import type { ItemPlacement, WorkItemGroup } from './delivery-placement.ts';
+import { pill, type PillTone, type StatusPill } from './status-pill.ts';
 
 /**
  * The columns of a Work items row, in the order they render, for every group. `item` holds the item tuple with its

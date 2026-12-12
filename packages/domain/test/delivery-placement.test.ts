@@ -20,8 +20,8 @@ import {
   type AgentPlacementReading,
   type DeliveryInput,
   type WorkItemReading,
-} from '../src/rules/delivery-placement.js';
-import { mineOwnership, type Ownership } from '../src/rules/ownership.js';
+} from '../src/rules/delivery-placement.ts';
+import { mineOwnership, type Ownership } from '../src/rules/ownership.ts';
 
 const input = (over: Partial<DeliveryInput> = {}): DeliveryInput => ({
   mine: 'off',

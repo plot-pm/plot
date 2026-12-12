@@ -1,4 +1,4 @@
-import { jqOr } from './checks-of.js';
+import { jqOr } from './checks-of.ts';
 
 /** One pull request as Bitbucket's `pullrequests` endpoint exports it, for the fields `pr-list` reads. */
 export interface BitbucketPullRequest {

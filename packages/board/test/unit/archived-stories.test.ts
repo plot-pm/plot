@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collectArchivedStories, collectStories } from '../../src/server/board.js';
+import { collectArchivedStories, collectStories } from '../../src/server/board.ts';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import { rmTree } from '../helpers.mjs';
 

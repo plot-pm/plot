@@ -1,9 +1,9 @@
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
 import { releaseHoldMessage, type ReleaseHoldResult } from '@plot-pm/domain/workflows/release-hold';
-import type { AgentRow } from '../../contract/schema.js';
-import { assertWith, refusalWording } from './passkey.js';
-import { challenge, post } from './passkey-client.js';
-import { boardUrl } from './board-path.js';
+import type { AgentRow } from '../../contract/schema.ts';
+import { assertWith, refusalWording } from './passkey.ts';
+import { challenge, post } from './passkey-client.ts';
+import { boardUrl } from './board-path.ts';
 
 /**
  * The release PR's reading as the domain rule takes it.

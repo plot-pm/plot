@@ -1,6 +1,6 @@
-import type { PlanRecord } from '../ports/plan-store.js';
-import type { SliceReadings } from './eligible.js';
-import { licensedSpike, spikeOf } from './spike.js';
+import type { PlanRecord } from '../ports/plan-store.ts';
+import type { SliceReadings } from './eligible.ts';
+import { licensedSpike, spikeOf } from './spike.ts';
 
 /**
  * One plan's slices as {@link SliceReadings}, read the same way by every

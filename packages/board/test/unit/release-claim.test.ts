@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { rmTree } from '../helpers.mjs';
-import { gatherReadingsAndRelease } from '../../src/server/release-claim.js';
+import { gatherReadingsAndRelease } from '../../src/server/release-claim.ts';
 
 const temps: string[] = [];
 afterEach(() => {

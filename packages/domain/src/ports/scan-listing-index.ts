@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { ScanListingIndex } from '../entities/scan-listing-index.js';
+import type { PortResult } from '../port-result.ts';
+import type { ScanListingIndex } from '../entities/scan-listing-index.ts';
 
 /**
  * Keeps fleetd's carried PR listing in one local file, so a process that does

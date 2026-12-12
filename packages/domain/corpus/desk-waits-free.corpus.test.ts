@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { deskWaitsFree, FREE_WAIT_FILENAME } from '../src/rules/desk-loop-alive.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { deskWaitsFree, FREE_WAIT_FILENAME } from '../src/rules/desk-loop-alive.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * A RULE-VERSUS-SHELL COMPARISON: does `deskWaitsFree` answer what

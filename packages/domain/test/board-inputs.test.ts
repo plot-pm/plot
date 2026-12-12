@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { emptySnapshot, type Readings, type RepoSnapshot } from '../src/entities/snapshot.js';
-import { boardInputsFrom } from '../src/workflows/board-inputs.js';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { emptySnapshot, type Readings, type RepoSnapshot } from '../src/entities/snapshot.ts';
+import { boardInputsFrom } from '../src/workflows/board-inputs.ts';
 
 const AT = 1_700_000_000_000;
 const MAIN = 'a'.repeat(40);

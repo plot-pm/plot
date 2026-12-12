@@ -1,8 +1,8 @@
-import { mergeSubjectForms } from '../adapters/host/merge-subjects.js';
-import type { Pr } from '../entities/pr.js';
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { Host, HostRefusal, PrLookup } from '../ports/host.js';
-import type { Containment, Refs } from '../ports/refs.js';
+import { mergeSubjectForms } from '../adapters/host/merge-subjects.ts';
+import type { Pr } from '../entities/pr.ts';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { Host, HostRefusal, PrLookup } from '../ports/host.ts';
+import type { Containment, Refs } from '../ports/refs.ts';
 import {
   branchState,
   namedSlices,
@@ -10,22 +10,22 @@ import {
   type HostReach,
   type PrReading,
   type WaitsReading,
-} from '../rules/branch-state.js';
-import { realCommits } from '../rules/empty-claim.js';
-import { bbThrottleCause, type BbThrottleCause } from '../rules/bb-ledger.js';
-import { refusalKindOfWords } from '../rules/refusal.js';
-import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/scan-listing.js';
-import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.js';
-import { ownerOfRemote } from '../rules/remote-owner.js';
-import type { Estate } from './plan-walk-estate.js';
-import { planIsFinished } from '../rules/plan-names-branch.js';
-import type { CrossRepoReference } from '../rules/cross-repo-reference.js';
-import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.js';
-import { indexSettlesBranch } from '../rules/known-pr.js';
-import { foreignPrKey } from '../rules/foreign-pr-store.js';
-import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.js';
-import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.js';
-import { slicePrNumber } from '../rules/slice-pr-number.js';
+} from '../rules/branch-state.ts';
+import { realCommits } from '../rules/empty-claim.ts';
+import { bbThrottleCause, type BbThrottleCause } from '../rules/bb-ledger.ts';
+import { refusalKindOfWords } from '../rules/refusal.ts';
+import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/scan-listing.ts';
+import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.ts';
+import { ownerOfRemote } from '../rules/remote-owner.ts';
+import type { Estate } from './plan-walk-estate.ts';
+import { planIsFinished } from '../rules/plan-names-branch.ts';
+import type { CrossRepoReference } from '../rules/cross-repo-reference.ts';
+import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.ts';
+import { indexSettlesBranch } from '../rules/known-pr.ts';
+import { foreignPrKey } from '../rules/foreign-pr-store.ts';
+import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.ts';
+import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.ts';
+import { slicePrNumber } from '../rules/slice-pr-number.ts';
 
 /** How many merge commits the subject lookup walks, as the shell scan caps it. */
 const MERGE_WALK = 20000;

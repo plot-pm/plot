@@ -1,5 +1,5 @@
-import { MIN_CONCURRENCY } from './reaction.js';
-import type { LimitReading } from '../entities/limit.js';
+import { MIN_CONCURRENCY } from './reaction.ts';
+import type { LimitReading } from '../entities/limit.ts';
 
 /**
  * One process's claim on a slot — a pid, and when that pid started.

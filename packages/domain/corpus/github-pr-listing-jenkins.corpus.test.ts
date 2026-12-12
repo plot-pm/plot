@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { githubPrListing } from '../src/adapters/host/github-pr-listing.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import type { PrListing } from '../src/ports/host.js';
-import { canonical, replayClient, startGithubReplay, type ListingFixture } from '../test/fixtures/github-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
-import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from './jenkins-listing-replay.js';
+import { githubPrListing } from '../src/adapters/host/github-pr-listing.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import type { PrListing } from '../src/ports/host.ts';
+import { canonical, replayClient, startGithubReplay, type ListingFixture } from '../test/fixtures/github-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
+import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from './jenkins-listing-replay.ts';
 
 /**
  * Do the in-process GitHub PR listing with the Jenkins overlay and

@@ -1,5 +1,5 @@
-import type { RepairRecord } from '../entities/repair-record.js';
-import type { PortResult } from '../port-result.js';
+import type { RepairRecord } from '../entities/repair-record.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps one red episode's repair record — one file per repository, local to

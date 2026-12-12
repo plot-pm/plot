@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
-import { idleNow, type CommitReading, type DeskReading, type PidStatus } from '../src/rules/sample.js';
-import type { WorkerActivity } from '../src/entities/fleet.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { idleNow, type CommitReading, type DeskReading, type PidStatus } from '../src/rules/sample.ts';
+import type { WorkerActivity } from '../src/entities/fleet.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE FIFTH RULE-VERSUS-SHELL COMPARISON: does `idleNow` answer what

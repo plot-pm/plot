@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { bridgePath, fleetStateIn } from '../src/adapters/fleet-state/fleet-state-file.js';
-import { stateHomeAtSync } from '../src/adapters/main-checkout.js';
-import type { BridgedPulse } from '../src/ports/fleet-state.js';
+import { bridgePath, fleetStateIn } from '../src/adapters/fleet-state/fleet-state-file.ts';
+import { stateHomeAtSync } from '../src/adapters/main-checkout.ts';
+import type { BridgedPulse } from '../src/ports/fleet-state.ts';
 
 let sandbox = '';
 let main = '';

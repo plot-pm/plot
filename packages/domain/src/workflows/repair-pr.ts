@@ -1,14 +1,14 @@
-import type { DefaultBranchReading } from '../entities/default-branch.js';
-import type { Pr } from '../entities/pr.js';
-import { encodeRepairRecord, type RepairRecord } from '../entities/repair-record.js';
-import type { DefaultBranchStore } from '../ports/default-branch.js';
-import type { Host } from '../ports/host.js';
-import type { Refs } from '../ports/refs.js';
-import type { RepairRecordStore } from '../ports/repair-record.js';
-import { holdsApply } from '../rules/default-branch.js';
-import { EPISODE_LINE_DEPTH, mainRepairBranchOf, repairEpisode, sprintRepairBranchOf, type EpisodeReading, type RepairScope } from '../rules/repair-pr.js';
-import type { StateHomeRead } from '../rules/state-home.js';
-import type { Caller } from './decision.js';
+import type { DefaultBranchReading } from '../entities/default-branch.ts';
+import type { Pr } from '../entities/pr.ts';
+import { encodeRepairRecord, type RepairRecord } from '../entities/repair-record.ts';
+import type { DefaultBranchStore } from '../ports/default-branch.ts';
+import type { Host } from '../ports/host.ts';
+import type { Refs } from '../ports/refs.ts';
+import type { RepairRecordStore } from '../ports/repair-record.ts';
+import { holdsApply } from '../rules/default-branch.ts';
+import { EPISODE_LINE_DEPTH, mainRepairBranchOf, repairEpisode, sprintRepairBranchOf, type EpisodeReading, type RepairScope } from '../rules/repair-pr.ts';
+import type { StateHomeRead } from '../rules/state-home.ts';
+import type { Caller } from './decision.ts';
 
 /** Why recording a repair PR refused. Each ends the action: the record is unchanged. */
 export type NameRepairPrRefusal =

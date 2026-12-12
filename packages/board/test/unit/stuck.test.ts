@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   isArtifactOnly, stuckState, summarizeStuck, stuckSummaryLine,
   type StuckInput,
-} from '../../src/server/stuck.js';
-import { BOARD_ARTIFACT_PATHS, StuckSchema } from '../../src/contract/schema.js';
+} from '../../src/server/stuck.ts';
+import { BOARD_ARTIFACT_PATHS, StuckSchema } from '../../src/contract/schema.ts';
 
 // Detection is where this wave's judgments live: whether a branch can MOVE is a
 // different question from what it IS, and none of `classify`'s answers can say

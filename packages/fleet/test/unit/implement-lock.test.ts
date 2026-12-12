@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { decodeImplementHolder, encodeImplementHolder, type ProcessProbe } from '@plot-pm/domain';
-import { boardRunsSettled } from '../../src/shared/board-run.js';
+import { boardRunsSettled } from '../../src/shared/board-run.ts';
 import {
   IMPLEMENT_COMMAND_KEY,
   IMPLEMENT_LOCK_BOUND_MS,
@@ -15,7 +15,7 @@ import {
   releaseImplementLock,
   startImplement,
   takeImplementLock,
-} from '../../src/shared/implement-run.js';
+} from '../../src/shared/implement-run.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // The implement lock is a file beside the plan's state file, holding one record:
@@ -193,7 +193,7 @@ describe('implementRunning', () => {
     const first = startImplement(opts(), SLUG, 'sleep 1', undefined, configured('sleep 1'));
     expect(first).toHaveProperty('log');
     vi.resetModules();
-    const other = await import('../../src/shared/implement-run.js');
+    const other = await import('../../src/shared/implement-run.ts');
     expect(other.implementRunning).not.toBe(implementRunning);
     expect(other.implementRunning(repo, SLUG)).toBe(true);
     await boardRunsSettled();

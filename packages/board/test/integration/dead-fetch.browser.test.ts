@@ -2,9 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { launchBrowser } from '../catalogue/index.js';
+import { launchBrowser } from '../catalogue/index.ts';
 import { startServer } from '../helpers.mjs';
-import { DOC_FETCH_TIMEOUT_MS } from '../../src/app/lib/bounded-fetch.js';
+import { DOC_FETCH_TIMEOUT_MS } from '../../src/app/lib/bounded-fetch.ts';
 
 /**
  * A request that never answers must render the FAILURE branch, not `Loading…`.

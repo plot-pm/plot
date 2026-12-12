@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { run } from '../../src/server/entry/plan-for-branch.js';
+import { run } from '../../src/server/entry/plan-for-branch.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptDir = path.resolve(here, '../../../../skills/plot/scripts');

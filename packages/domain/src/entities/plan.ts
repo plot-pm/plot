@@ -54,7 +54,7 @@
 // plan's identity. `transitions/plan.ts:1` records the same measurement and made
 // the same choice. `sliceId` is exported from the barrel; a caller holding a
 // Slice composes `plan#name` through it.
-import type { PlanState } from '../transitions/plan.js';
+import type { PlanState } from '../transitions/plan.ts';
 
 /**
  * A plan's identity, from the dated filename the estate stores it under.

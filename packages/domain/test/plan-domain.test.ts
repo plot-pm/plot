@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planDomain } from '../src/rules/plan-domain.js';
+import { planDomain } from '../src/rules/plan-domain.ts';
 
 /** A plan with the given `## Status` lines and `## Design` lines. */
 const plan = (status: string[], design: string[]) =>

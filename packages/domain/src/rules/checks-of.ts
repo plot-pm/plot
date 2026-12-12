@@ -1,4 +1,4 @@
-import { MAIN_HOLD_STATUS_CONTEXT } from './main-hold-status.js';
+import { MAIN_HOLD_STATUS_CONTEXT } from './main-hold-status.ts';
 
 /**
  * One item of a pull request's check rollup, as `gh pr list --json

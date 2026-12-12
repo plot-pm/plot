@@ -1,7 +1,7 @@
-import { DRAFT_PLAN_NOTE, type Card, type DraftPlan } from '../../../contract/schema.js';
-import { tupleFromPlan } from '../tuple-row.js';
-import { TupleRowView } from '../../components/TupleRow.js';
-import { draftRoundsText } from './working-agents.js';
+import { DRAFT_PLAN_NOTE, type Card, type DraftPlan } from '../../../contract/schema.ts';
+import { tupleFromPlan } from '../tuple-row.ts';
+import { TupleRowView } from '../../components/TupleRow.tsx';
+import { draftRoundsText } from './working-agents.ts';
 import { openQuestionsChip, openQuestionsMore, openQuestionsTone, sliceCountChip, type OpenQuestionsTone, type PlanIndex } from '@plot-pm/domain';
 
 /** The chip class of each open-questions tone. */

@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { releaseHoldPersonAt } from '../src/adapters/release-hold-person/release-hold-person-file.js';
-import type { DefaultBranchReading } from '../src/entities/default-branch.js';
-import type { Pr } from '../src/entities/pr.js';
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import { decodeReleaseHoldPerson, type ReleaseHoldPersonRecord } from '../src/entities/release-hold-person.js';
-import type { ReleaseHoldRecord } from '../src/entities/release-hold.js';
-import { answered, failed } from '../src/port-result.js';
-import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.js';
+import { releaseHoldPersonAt } from '../src/adapters/release-hold-person/release-hold-person-file.ts';
+import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
+import type { Pr } from '../src/entities/pr.ts';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import { decodeReleaseHoldPerson, type ReleaseHoldPersonRecord } from '../src/entities/release-hold-person.ts';
+import type { ReleaseHoldRecord } from '../src/entities/release-hold.ts';
+import { answered, failed } from '../src/port-result.ts';
+import type { ReleaseHoldPersonStore } from '../src/ports/release-hold-person.ts';
 import {
   passkeyOriginReason,
   releaseHoldView,
@@ -22,14 +22,14 @@ import {
   releasePersonHold,
   releaseRowOf,
   RELEASE_HOLD_ENDING_STAGES,
-} from '../src/rules/release-hold-person.js';
-import { releaseHoldable, releaseStage, type ReleaseStage } from '../src/rules/release-prepare.js';
-import type { RepairMergeReading } from '../src/rules/repair-pr.js';
-import { autoReleaseHold } from '../src/rules/release-hold.js';
-import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
-import { merge, mergeAt, type MergePorts, type MergeReadings } from '../src/workflows/merge.js';
-import { releaseHoldAt, releaseHoldLiftAt, releaseHoldMessage, type ReleaseHoldPorts } from '../src/workflows/release-hold.js';
-import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+} from '../src/rules/release-hold-person.ts';
+import { releaseHoldable, releaseStage, type ReleaseStage } from '../src/rules/release-prepare.ts';
+import type { RepairMergeReading } from '../src/rules/repair-pr.ts';
+import { autoReleaseHold } from '../src/rules/release-hold.ts';
+import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.ts';
+import { merge, mergeAt, type MergePorts, type MergeReadings } from '../src/workflows/merge.ts';
+import { releaseHoldAt, releaseHoldLiftAt, releaseHoldMessage, type ReleaseHoldPorts } from '../src/workflows/release-hold.ts';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.ts';
 
 /** A PR hold store with no file for any PR: it holds nothing. */
 const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };

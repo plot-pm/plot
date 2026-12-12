@@ -2,7 +2,7 @@ import {
   PR_INDEX_VERSION,
   type PrIndex,
   type PrIndexRow,
-} from '../entities/pr-index.js';
+} from '../entities/pr-index.ts';
 
 /**
  * The newest `updatedAt` among some rows, or null where none carries one.

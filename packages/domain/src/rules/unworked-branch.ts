@@ -1,4 +1,4 @@
-import type { StartabilityVerdict } from './verdict.js';
+import type { StartabilityVerdict } from './verdict.ts';
 
 /**
  * What a branch's board row knows about a claimed or `wip` branch, to place it

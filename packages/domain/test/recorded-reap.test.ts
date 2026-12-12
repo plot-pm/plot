@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed } from '../src/port-result.js';
-import type { ReapRecordRow, ReapRecordSnapshot } from '../src/ports/reap-record.js';
+import { answered, failed } from '../src/port-result.ts';
+import type { ReapRecordRow, ReapRecordSnapshot } from '../src/ports/reap-record.ts';
 import {
   recordedBranchVerdict,
   recordedWorktreeVerdict,
@@ -9,8 +9,8 @@ import {
   recordRefusal,
   tipUnread,
   type BranchRowCheck,
-} from '../src/rules/recorded-reap.js';
-import type { TreeReadings } from '../src/rules/reapable.js';
+} from '../src/rules/recorded-reap.ts';
+import type { TreeReadings } from '../src/rules/reapable.ts';
 
 const branchRow = (overrides: Partial<ReapRecordRow> = {}): ReapRecordRow => ({
   kind: 'branch',

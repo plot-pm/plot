@@ -3,9 +3,9 @@ import {
   LimitBasisSchema,
   type LimitBasis,
   type LimitReading,
-} from '../../entities/limit.js';
-import type { Checks, Mergeability, Pr, PrState, ReviewVerdict } from '../../entities/pr.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
+} from '../../entities/limit.ts';
+import type { Checks, Mergeability, Pr, PrState, ReviewVerdict } from '../../entities/pr.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type {
   CommitStatusWrite,
   Host,
@@ -20,7 +20,7 @@ import type {
   PrLookup,
   PrConversationReading,
   PrReviewReading,
-} from '../../ports/host.js';
+} from '../../ports/host.ts';
 import {
   EXIT_BROKE,
   EXIT_OK,
@@ -28,9 +28,9 @@ import {
   EXIT_QUOTA,
   EXIT_SECONDARY,
   EXIT_UNASKABLE,
-} from '../host-exit.js';
-import { bbLimitReading } from '../../rules/bb-ledger.js';
-import { asksOtherHost, crossRepoAnswer } from '../../rules/cross-repo-probe.js';
+} from '../host-exit.ts';
+import { bbLimitReading } from '../../rules/bb-ledger.ts';
+import { asksOtherHost, crossRepoAnswer } from '../../rules/cross-repo-probe.ts';
 import {
   asJson,
   asJsonLines,
@@ -39,10 +39,10 @@ import {
   resultOf,
   type RunOptions,
   type ScriptRun,
-} from '../run-script.js';
-import { processAnswers, scriptRunner, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { listingCompleteness } from './listing-notices.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+} from '../run-script.ts';
+import { processAnswers, scriptRunner, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { listingCompleteness } from './listing-notices.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** One PR as `plot-host.sh` reports it, before it is read as the entity. */
 interface RawPr {

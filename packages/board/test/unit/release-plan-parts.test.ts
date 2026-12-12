@@ -3,10 +3,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PersonCard, PlanLinkKey } from '@plot-pm/domain';
 import { slicePills } from '@plot-pm/domain';
-import { lineBody, LineState, PhaseChip, PlanName, PLAN_TRACKS, PlanStrip, ReleaseHeaderCounts, ReleaseLine } from '../../src/app/components/ReleasePlanParts.js';
-import { ReleasePersonCards } from '../../src/app/components/ReleasePersonCards.js';
-import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.js';
-import { SEGMENT_CLASS } from '../../src/app/lib/agent-rows/state-classes.js';
+import { lineBody, LineState, PhaseChip, PlanName, PLAN_TRACKS, PlanStrip, ReleaseHeaderCounts, ReleaseLine } from '../../src/app/components/ReleasePlanParts.tsx';
+import { ReleasePersonCards } from '../../src/app/components/ReleasePersonCards.tsx';
+import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.tsx';
+import { SEGMENT_CLASS } from '../../src/app/lib/agent-rows/state-classes.ts';
 
 const strip = (over: Partial<Parameters<typeof PlanStrip>[0]['plan']> = {}) =>
   renderToStaticMarkup(createElement(PlanStrip, { plan: { strip: [], stripForm: 'segments', stripText: '', unread: 0, ...over } }));

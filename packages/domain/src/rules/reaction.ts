@@ -1,4 +1,4 @@
-import type { RefusalKind } from './refusal.js';
+import type { RefusalKind } from './refusal.ts';
 
 /**
  * How long a caller waits for a quota it was given no reset for.

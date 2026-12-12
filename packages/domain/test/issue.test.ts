@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   IssueAnswerSchema, sameIssue, bodyWasFetched, isRenderable, isStale,
   type Issue, type IssueFetch,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * A ticket in a tracker Plot reads and never writes.

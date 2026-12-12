@@ -1,4 +1,4 @@
-import { RELEASE_BRANCH_PREFIX } from './loose-delete.js';
+import { RELEASE_BRANCH_PREFIX } from './loose-delete.ts';
 
 /**
  * Every regex metacharacter, escaped so a string matches as literal text.

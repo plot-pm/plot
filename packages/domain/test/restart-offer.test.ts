@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { restartOffered } from '../src/rules/restart-offer.js';
-import { WorkerStateSchema } from '../src/entities/fleet.js';
+import { restartOffered } from '../src/rules/restart-offer.ts';
+import { WorkerStateSchema } from '../src/entities/fleet.ts';
 
 describe('restartOffered', () => {
   it.each(['stalled', 'failed', 'ended', 'none'] as const)('offers Restart for a %s worker', (state) => {

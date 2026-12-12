@@ -1,7 +1,7 @@
-import type { Refs } from '../ports/refs.js';
-import { briefPath } from '../rules/brief-path.js';
-import { sliceBaseRef } from '../rules/slice-base.js';
-import { readRefFor, type RecordSource } from './record-listing.js';
+import type { Refs } from '../ports/refs.ts';
+import { briefPath } from '../rules/brief-path.ts';
+import { sliceBaseRef } from '../rules/slice-base.ts';
+import { readRefFor, type RecordSource } from './record-listing.ts';
 
 /** Where a slice's brief is read, and whether that ref holds it. */
 export interface BriefReading {

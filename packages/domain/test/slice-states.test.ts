@@ -18,7 +18,7 @@ import {
   type DeliveryReadings,
   type FleetReading,
   type WorkItemReading,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const item = (over: Partial<WorkItemReading> & { id: string }): WorkItemReading => ({ kind: 'slice', ownership: 'mine', ...over });

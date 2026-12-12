@@ -10,8 +10,8 @@ import { freshWalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
 import type { RecordReading } from '@plot-pm/fleet/shared/snapshot-fill';
 import { walkOnce, type ScanWorld } from '@plot-pm/fleet/shared/fleet-scan';
 
-import { slicesFromPulse } from '../../src/server/board.js';
-import type { FleetReading, PlanMeta } from '../../src/contract/schema.js';
+import { slicesFromPulse } from '../../src/server/board.ts';
+import type { FleetReading, PlanMeta } from '../../src/contract/schema.ts';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 

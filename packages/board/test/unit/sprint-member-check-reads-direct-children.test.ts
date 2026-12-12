@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSprintMembers, type TreeReader } from '../../src/server/entry/sprint-member-check.js';
+import { checkSprintMembers, type TreeReader } from '../../src/server/entry/sprint-member-check.ts';
 
 /**
  * `checkSprintMembers` takes changed plans and sprints only from files

@@ -1,5 +1,5 @@
-import { checkWord, checksOf, ciChecksOf, isMainHoldItem, jqOr, PLOT_REVIEW_CONTEXT, type RollupItem } from './checks-of.js';
-import { mergeableOf } from './mergeable-of.js';
+import { checkWord, checksOf, ciChecksOf, isMainHoldItem, jqOr, PLOT_REVIEW_CONTEXT, type RollupItem } from './checks-of.ts';
+import { mergeableOf } from './mergeable-of.ts';
 
 /**
  * One pull request as `gh pr list --json` exports it, for the fields

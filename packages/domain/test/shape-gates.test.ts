@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shapeGatesOf } from '../src/rules/shape-gates.js';
+import { shapeGatesOf } from '../src/rules/shape-gates.ts';
 
 describe('shapeGatesOf', () => {
   it.each(['on', 'true'])('reads %s as on', (word) => {

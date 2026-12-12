@@ -5,7 +5,7 @@ import {
   ticketMarkOf,
   ticketRecordLine,
   ticketRecordOf,
-} from '../src/rules/sprint-ticket-record.js';
+} from '../src/rules/sprint-ticket-record.ts';
 
 const SPRINT = [
   '# Sprint', '', '- **State:** Active', '', '### Must Have', '', '- [ ] [plan-a] A', '',

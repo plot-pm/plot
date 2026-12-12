@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parallelAgentsCapText } from '../src/rules/parallel-agents-cap.js';
+import { parallelAgentsCapText } from '../src/rules/parallel-agents-cap.ts';
 
 describe('parallelAgentsCapText', () => {
   it('names the value as a cap in the label and in the value text', () => {

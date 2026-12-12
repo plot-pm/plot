@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { restartAnswer, MEMORY_CEILING_BYTES, type LoopRestartReadings } from '../src/rules/loop-restart.js';
+import { restartAnswer, MEMORY_CEILING_BYTES, type LoopRestartReadings } from '../src/rules/loop-restart.ts';
 
 /** A later check in a free wait: main moved forward onto a newer, clean bundle. */
 const later = (over: Partial<LoopRestartReadings> = {}): LoopRestartReadings => ({
@@ -22,7 +22,7 @@ const same = { pinnedHash: 'same', loadedHash: 'same', runningHashNow: 'same' };
 
 describe('restartAnswer — purity', () => {
   it('exports the rule and its ceiling only', async () => {
-    const mod = await import('../src/rules/loop-restart.js');
+    const mod = await import('../src/rules/loop-restart.ts');
     expect(Object.keys(mod).sort()).toEqual(['MEMORY_CEILING_BYTES', 'restartAnswer']);
   });
 });

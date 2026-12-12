@@ -3,7 +3,7 @@
  * push. `claimedBranches` reads every remote branch as a claim, so a ref the
  * brief run pushes holds the slice with no agent behind it (#2162).
  */
-import type { GitCallEntry } from './main-checkout-write.js';
+import type { GitCallEntry } from './main-checkout-write.ts';
 
 /** The variable a brief-only implement run's spawn sets to `1`. */
 export const BRIEF_ONLY_ENV = 'PLOT_BRIEF_ONLY';

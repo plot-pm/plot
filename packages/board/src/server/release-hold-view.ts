@@ -2,8 +2,8 @@ import { IN_PROCESS_BACKENDS } from '@plot-pm/domain/adapters';
 import type { PrIndex } from '@plot-pm/domain/entities/pr-index';
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
 import { releaseHoldView, releaseRowOf, releasePersonHold } from '@plot-pm/domain/rules/release-hold-person';
-import { realEstate, type EstateOptions } from './estate.js';
-import { releaseHoldPersonIn, stateHomeFor } from './state-home.js';
+import { realEstate, type EstateOptions } from './estate.ts';
+import { releaseHoldPersonIn, stateHomeFor } from './state-home.ts';
 
 /**
  * The person hold of a release as the board payload carries it.

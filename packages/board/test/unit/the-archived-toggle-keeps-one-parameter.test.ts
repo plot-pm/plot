@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archivedOn, boardPath, withArchived } from '../../src/app/lib/archived-toggle.js';
+import { archivedOn, boardPath, withArchived } from '../../src/app/lib/archived-toggle.ts';
 
 // Issue #1670 H3: the Discovery toggle lives in `?archived=1` and in no other
 // parameter, so the Planning tab's `?released=1` stays a control of its own.

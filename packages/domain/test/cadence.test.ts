@@ -16,7 +16,7 @@ import {
   othersPerHour,
   refreshIntervalMs,
   targetStretch,
-} from '../src/rules/cadence.js';
+} from '../src/rules/cadence.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: two boards spending on one account spend

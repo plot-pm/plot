@@ -11,7 +11,7 @@ import {
   readPanel,
   type Commitment,
   type JurorReading,
-} from '../src/rules/panel.js';
+} from '../src/rules/panel.ts';
 
 /**
  * The panel's gate, and the reason it is a test rather than a sentence.

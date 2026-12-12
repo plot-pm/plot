@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { isChainedHeading, type ChainedBranchLine } from '../src/rules/slice-chain.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { readEstatePlanMeta, readMainBranch, type Estate } from './production.js';
+import { isChainedHeading, type ChainedBranchLine } from '../src/rules/slice-chain.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { readEstatePlanMeta, readMainBranch, type Estate } from './production.ts';
 
 /**
  * THE SECOND RULE-VERSUS-SHELL COMPARISON: does `isChainedHeading` answer what

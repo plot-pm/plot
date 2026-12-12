@@ -9,7 +9,7 @@ import {
   renderChecklistEntry,
   withChecklistEntry,
   type ChecklistEntry,
-} from '../src/rules/release-checklist.js';
+} from '../src/rules/release-checklist.ts';
 
 const verified = (slug: string, tally: string): ChecklistEntry => ({
   slug,

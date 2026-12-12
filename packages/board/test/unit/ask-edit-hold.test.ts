@@ -10,9 +10,9 @@ import { editHoldFile, runLogFile } from '@plot-pm/domain/adapters';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { EditHoldAmendRecord, EditHoldPersonRecord } from '@plot-pm/domain/entities/edit-hold';
 
-import { run } from '../../src/server/entry/main.js';
+import { run } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /** `plot-ask.mjs edit-hold <branch>` and `edit-hold-lift <branch>` over a real state home. */
 

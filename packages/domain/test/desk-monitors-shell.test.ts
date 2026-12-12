@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import { deskMonitorsShell } from '../src/adapters/desk-monitors/desk-monitors-shell.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { deskMonitorsShell } from '../src/adapters/desk-monitors/desk-monitors-shell.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 /** `deskMonitorsShell.stop` against stub monitor scripts and plain processes. */
 

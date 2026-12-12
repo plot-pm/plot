@@ -1,14 +1,14 @@
-import type { PortResult } from '../port-result.js';
-import type { PrIndexRow } from '../entities/pr-index.js';
-import type { ReleaseHoldRecord } from '../entities/release-hold.js';
-import { RELEASE_HOLD_PERSON_VERSION, type ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
-import type { ReleaseHoldPersonStore } from '../ports/release-hold-person.js';
-import type { RemoteShaReading } from '../ports/refs.js';
-import type { ReleaseHeadReading } from '../rules/release-head.js';
-import { holdClock, releaseLiftTarget, releasePersonHold, releaseRowOf, type ReleaseLiftSource } from '../rules/release-hold-person.js';
-import { releaseHoldable, type ReleaseHoldable } from '../rules/release-prepare.js';
-import { sameCommit } from '../rules/same-commit.js';
-import type { Caller } from './decision.js';
+import type { PortResult } from '../port-result.ts';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import type { ReleaseHoldRecord } from '../entities/release-hold.ts';
+import { RELEASE_HOLD_PERSON_VERSION, type ReleaseHoldPersonRecord } from '../entities/release-hold-person.ts';
+import type { ReleaseHoldPersonStore } from '../ports/release-hold-person.ts';
+import type { RemoteShaReading } from '../ports/refs.ts';
+import type { ReleaseHeadReading } from '../rules/release-head.ts';
+import { holdClock, releaseLiftTarget, releasePersonHold, releaseRowOf, type ReleaseLiftSource } from '../rules/release-hold-person.ts';
+import { releaseHoldable, type ReleaseHoldable } from '../rules/release-prepare.ts';
+import { sameCommit } from '../rules/same-commit.ts';
+import type { Caller } from './decision.ts';
 
 /** Why a hold or a lift refused. Each is the end of the action: nothing is written. */
 export type ReleaseHoldRefusal =

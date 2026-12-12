@@ -1,13 +1,13 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { planningColumns } from '@plot-pm/domain/rules/workflow-phases';
-import type { Board, Card, StoryCard } from '../../contract/schema.js';
-import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } from '../lib/filters.js';
-import { boardLinksOf, checksUnaskableOn } from '../lib/plan.js';
-import { COLUMN_STEP, pageColumn, showNext, type ColumnPage } from '../lib/column-page.js';
-import { ColumnPager } from './ColumnPager.js';
-import { PlanCard } from './PlanCard.js';
-import { PlanSourceLine } from './PlanSourceLine.js';
-import { PlanningRepoRefusal } from './PlanningRepoRefusal.js';
+import type { Board, Card, StoryCard } from '../../contract/schema.ts';
+import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } from '../lib/filters.ts';
+import { boardLinksOf, checksUnaskableOn } from '../lib/plan.ts';
+import { COLUMN_STEP, pageColumn, showNext, type ColumnPage } from '../lib/column-page.ts';
+import { ColumnPager } from './ColumnPager.tsx';
+import { PlanCard } from './PlanCard.tsx';
+import { PlanSourceLine } from './PlanSourceLine.tsx';
+import { PlanningRepoRefusal } from './PlanningRepoRefusal.tsx';
 
 /**
  * How many cards a column shows before it offers the rest behind a control.

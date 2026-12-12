@@ -19,7 +19,7 @@ import {
   newActedMemory,
   openGateOf,
   type ActingPorts,
-} from '../../src/server/controllers/acting.js';
+} from '../../src/server/controllers/acting.ts';
 
 const BRANCH = 'feature/the-ports-have-adapters';
 

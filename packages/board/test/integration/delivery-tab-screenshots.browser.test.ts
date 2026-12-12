@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import { expandAgentFolds } from '../helpers.mjs';
 
 /**

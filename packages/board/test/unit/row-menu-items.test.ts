@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { CardSchema, IssueRowSchema, type DispatchInfo } from '../../src/contract/schema.js';
+import { CardSchema, IssueRowSchema, type DispatchInfo } from '../../src/contract/schema.ts';
 import {
   rowMenuOf,
   type BranchMenuFacts,
@@ -14,8 +14,8 @@ import {
   type SliceMenuFacts,
   type ScopeTicketMenuFacts,
   type TicketMenuFacts,
-} from '../../src/app/lib/agent-rows/delivery-view.js';
-import { SOME_FACTS } from '../fixtures/card-facts.js';
+} from '../../src/app/lib/agent-rows/delivery-view.ts';
+import { SOME_FACTS } from '../fixtures/card-facts.ts';
 import { NO_ADDRESS_REASON, NO_TICKET_ROW_REASON, PLAN_NAMED_REASON } from '@plot-pm/domain/rules/scope-tickets';
 
 /**

@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * The receipts a controller leaves under `.plot/state/action-receipts/`: one

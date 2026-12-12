@@ -1,6 +1,6 @@
 import { hiddenSentence, shownSentence, type TicketPlacement } from '@plot-pm/domain';
-import { ticketItemId } from './delivery-readings.js';
-import { type FleetWaiting, type IssueRow } from '../../../contract/schema.js';
+import { ticketItemId } from './delivery-readings.ts';
+import { type FleetWaiting, type IssueRow } from '../../../contract/schema.ts';
 
 /** The label of the control that switches *Waiting on you* to every ticket. */
 export const SHOW_EVERY_TICKET_LABEL = 'show every ticket';

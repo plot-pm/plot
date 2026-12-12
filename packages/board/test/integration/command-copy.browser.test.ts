@@ -23,12 +23,12 @@
 // worktree is `test/agent-panel.test.mjs`'s assertion, not this one.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Fleet, AgentRow } from '../../src/contract/schema.js';
+import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
 import { expandAgentFolds } from '../helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import type { DefaultBranchReading } from '../src/entities/default-branch.js';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
-import type { RepairMergeReading } from '../src/rules/repair-pr.js';
-import { mainHoldStatus, type MainHoldPr } from '../src/rules/main-hold-status.js';
+import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
+import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.ts';
+import type { RepairMergeReading } from '../src/rules/repair-pr.ts';
+import { mainHoldStatus, type MainHoldPr } from '../src/rules/main-hold-status.ts';
 
 const GREEN = 'a'.repeat(40);
 const RED = '17a7fc4385d0e2b1c9a8f7e6d5c4b3a291807f6e';

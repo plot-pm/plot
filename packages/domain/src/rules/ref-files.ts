@@ -1,5 +1,5 @@
-import type { Worktree } from '../entities/worktree.js';
-import type { BranchTip, RefScope, RefState } from '../ports/refs.js';
+import type { Worktree } from '../entities/worktree.ts';
+import type { BranchTip, RefScope, RefState } from '../ports/refs.ts';
 
 /**
  * Git's ref rules over the text of the files git keeps: loose refs,

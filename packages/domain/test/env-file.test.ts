@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { envFileCandidates, pickEnvFile, readEnvVar } from '../src/rules/env-file.js';
+import { envFileCandidates, pickEnvFile, readEnvVar } from '../src/rules/env-file.ts';
 
 describe('readEnvVar', () => {
   it('reads the first assignment, with export, quotes and surrounding whitespace removed', () => {

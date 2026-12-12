@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkWord, checksOf, ciChecksOf, colourOf, jqOr } from '../src/rules/checks-of.js';
-import { githubPlainRow, githubRichRow, isTerminalRow, withAbsentVerdicts } from '../src/rules/github-pr-row.js';
-import { mergeableOf } from '../src/rules/mergeable-of.js';
+import { checkWord, checksOf, ciChecksOf, colourOf, jqOr } from '../src/rules/checks-of.ts';
+import { githubPlainRow, githubRichRow, isTerminalRow, withAbsentVerdicts } from '../src/rules/github-pr-row.ts';
+import { mergeableOf } from '../src/rules/mergeable-of.ts';
 
 describe('checkWord', () => {
   it('reads a finished item by its conclusion', () => {

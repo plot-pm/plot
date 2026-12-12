@@ -4,9 +4,9 @@
  *
  * @concept plan-shape
  */
-import type { ArmShape } from './approval-arm.js';
-import type { SliceShape } from './plan-shape.js';
-import { planLetter, shapeSliceRefusal, type ShapeSliceRefusal } from './shape-slice-refusal.js';
+import type { ArmShape } from './approval-arm.ts';
+import type { SliceShape } from './plan-shape.ts';
+import { planLetter, shapeSliceRefusal, type ShapeSliceRefusal } from './shape-slice-refusal.ts';
 
 /**
  * The shape reading an approval takes: {@link ArmShape}, or the `Shape gates`

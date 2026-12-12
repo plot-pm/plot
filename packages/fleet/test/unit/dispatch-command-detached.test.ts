@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
-import { parseRunMarker } from '../../src/shared/board-run.js';
-import { implementStatePath } from '../../src/shared/implement-run.js';
+import { parseRunMarker } from '../../src/shared/board-run.ts';
+import { implementStatePath } from '../../src/shared/implement-run.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // The real detached path: the entry is bundled from source and run as a

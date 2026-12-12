@@ -17,7 +17,7 @@ import {
   runProcess,
   runScript,
   type ScriptRun,
-} from '../src/adapters/run-script.js';
+} from '../src/adapters/run-script.ts';
 
 /**
  * The exit-code contract, asserted in the one place it is written.

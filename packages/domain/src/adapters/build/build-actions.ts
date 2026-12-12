@@ -1,13 +1,13 @@
-import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { answered, unaskable, type PortResult } from '../../port-result.js';
-import type { BuildPort, BuildSystem } from '../../ports/build.js';
-import type { HostRefusal } from '../../ports/host.js';
-import { activeRunsOf, runsForShaOf, type GhRun } from '../../rules/runs-for-sha.js';
-import type { GithubApi } from '../host/github-api.js';
-import { githubRuns, type GhJob, type GithubRuns } from '../host/github-runs.js';
-import type { ShellContext } from '../scripts.js';
-import { buildReads, workflowShaRunOf } from './build-shell.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { answered, unaskable, type PortResult } from '../../port-result.ts';
+import type { BuildPort, BuildSystem } from '../../ports/build.ts';
+import type { HostRefusal } from '../../ports/host.ts';
+import { activeRunsOf, runsForShaOf, type GhRun } from '../../rules/runs-for-sha.ts';
+import type { GithubApi } from '../host/github-api.ts';
+import { githubRuns, type GhJob, type GithubRuns } from '../host/github-runs.ts';
+import type { ShellContext } from '../scripts.ts';
+import { buildReads, workflowShaRunOf } from './build-shell.ts';
 
 /** The system word `plot-host.sh` knows this connector by, and tags its limit with. */
 const SYSTEM = 'github-actions';

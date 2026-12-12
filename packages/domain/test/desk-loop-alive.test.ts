@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deskLoopAlive, deskWaitsFree, type DeskLoopReading, type DeskPidReading } from '../src/rules/desk-loop-alive.js';
+import { deskLoopAlive, deskWaitsFree, type DeskLoopReading, type DeskPidReading } from '../src/rules/desk-loop-alive.ts';
 
 const reading = (pids: readonly DeskPidReading[], aliveSet: ReadonlySet<string>): DeskLoopReading => ({
   pids,

@@ -1,7 +1,7 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { Revert, RevertOutcome } from '../../ports/revert.js';
-import { runProcess } from '../run-script.js';
-import type { ShellContext } from '../scripts.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { Revert, RevertOutcome } from '../../ports/revert.ts';
+import { runProcess } from '../run-script.ts';
+import type { ShellContext } from '../scripts.ts';
 
 /**
  * The {@link Revert} port over `git`.

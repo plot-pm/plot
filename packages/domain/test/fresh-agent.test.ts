@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshAgentAnswer } from '../src/rules/fresh-agent.js';
+import { freshAgentAnswer } from '../src/rules/fresh-agent.ts';
 
 describe('freshAgentAnswer', () => {
   const input = {

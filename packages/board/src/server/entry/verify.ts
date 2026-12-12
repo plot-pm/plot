@@ -51,7 +51,7 @@ import {
 } from '@plot-pm/domain/rules/verification';
 import { withRecord, withSection } from '@plot-pm/domain/workflows/rendering';
 import { readVerifyStatus, verifyStatusLines } from '@plot-pm/fleet/shared/auto-verify';
-import { commitAndPush, cutBooking, localDate, realPlanPath, Refused, type Printer, type PushLock } from './ladder.js';
+import { commitAndPush, cutBooking, localDate, realPlanPath, Refused, type Printer, type PushLock } from './ladder.ts';
 import {
   existsSync,
   mkdirSync,
@@ -63,7 +63,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { writeTicketRecords } from './sprint-ticket-write.js';
+import { writeTicketRecords } from './sprint-ticket-write.ts';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 

@@ -4,15 +4,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.js';
-import { subscribeSnapshot } from '../src/adapters/channel/channel-client.js';
-import { decode, encode, type ChannelMessage } from '../src/entities/channel-message.js';
-import { SNAPSHOT_PROTOCOL } from '../src/entities/subscription.js';
-import { emptySnapshot, type ReadingKey, type RepoSnapshot } from '../src/entities/snapshot.js';
-import type { Finding } from '../src/entities/finding.js';
-import { recordReading } from '../src/rules/snapshot-record.js';
-import type { SnapshotLink } from '../src/rules/snapshot-link.js';
-import { admitBeforeSnapshot } from './fixtures/admit-before-snapshot.js';
+import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.ts';
+import { subscribeSnapshot } from '../src/adapters/channel/channel-client.ts';
+import { decode, encode, type ChannelMessage } from '../src/entities/channel-message.ts';
+import { SNAPSHOT_PROTOCOL } from '../src/entities/subscription.ts';
+import { emptySnapshot, type ReadingKey, type RepoSnapshot } from '../src/entities/snapshot.ts';
+import type { Finding } from '../src/entities/finding.ts';
+import { recordReading } from '../src/rules/snapshot-record.ts';
+import type { SnapshotLink } from '../src/rules/snapshot-link.ts';
+import { admitBeforeSnapshot } from './fixtures/admit-before-snapshot.ts';
 
 /**
  * The snapshot purpose through a real socket: what fleetd serves, what an old

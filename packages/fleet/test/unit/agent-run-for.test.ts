@@ -2,7 +2,7 @@
 // starts: the config reader is injected and the connectors are only built.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
-import { agentRunFor, useSdkConnector } from '../../src/shared/agent-run-for.js';
+import { agentRunFor, useSdkConnector } from '../../src/shared/agent-run-for.ts';
 
 const opts = { repoRoot: '/estate', scriptsDir: '/estate/skills/plot/scripts' };
 const config = (values: Record<string, string>) => (_opts: unknown, key: string, fallback: string) =>

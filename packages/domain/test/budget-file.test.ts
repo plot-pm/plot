@@ -8,17 +8,17 @@ import {
   budgetFile,
   BUDGET_HOME_ENV,
   budgetFixture,
-} from '../src/adapters/index.js';
+} from '../src/adapters/index.ts';
 import {
   decodeEntry,
   encodeEntry,
   MAX_LINE_BYTES,
   type BudgetEntry,
   type BudgetKey,
-} from '../src/entities/budget.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import { readWindow } from '../src/rules/budget-record.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+} from '../src/entities/budget.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import { readWindow } from '../src/rules/budget-record.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

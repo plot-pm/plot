@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { verificationPayload } from '../../src/server/fleet.js';
-import { FleetShape, VerificationStatusSchema } from '../../src/contract/schema.js';
+import { verificationPayload } from '../../src/server/fleet.ts';
+import { FleetShape, VerificationStatusSchema } from '../../src/contract/schema.ts';
 
 /**
  * The fleet payload carries what the verify pass wrote: the halt, the runs it

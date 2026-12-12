@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { closeSync, openSync } from 'node:fs';
-import type { Detached } from '../../ports/detached.js';
+import type { Detached } from '../../ports/detached.ts';
 
 /**
  * The real {@link Detached}, backed by `child_process.spawn` with `detached: true`.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { oldLabelAction, labelAction } from '../src/rules/old-label-migration.js';
+import { oldLabelAction, labelAction } from '../src/rules/old-label-migration.ts';
 
 /**
  * `oldLabelAction` — what to do with a loaded `com.plot-pm.registryd` unit,

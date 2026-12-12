@@ -1,14 +1,14 @@
-import { FleetReadingSchema, type FleetReading } from '../entities/fleet.js';
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { readingValue, type PlanEntry, type RepoSnapshot } from '../entities/snapshot.js';
-import type { BranchDatesValue, QuestionsValue, WalkValue } from '../entities/view-readings.js';
-import { answered } from '../port-result.js';
-import { branchUrlBase, type BranchUrlScheme } from '../rules/branch-url.js';
-import { mapsOfRows, type PrRecord } from '../rules/pr-maps.js';
-import { assemblePlanWalk, fleetReading } from './plan-walk-assembly.js';
-import type { BranchStageReadings } from './plan-walk-branches.js';
-import type { DeskStageReadings } from './plan-walk-desks.js';
-import type { Estate } from './plan-walk-estate.js';
+import { FleetReadingSchema, type FleetReading } from '../entities/fleet.ts';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import { readingValue, type PlanEntry, type RepoSnapshot } from '../entities/snapshot.ts';
+import type { BranchDatesValue, QuestionsValue, WalkValue } from '../entities/view-readings.ts';
+import { answered } from '../port-result.ts';
+import { branchUrlBase, type BranchUrlScheme } from '../rules/branch-url.ts';
+import { mapsOfRows, type PrRecord } from '../rules/pr-maps.ts';
+import { assemblePlanWalk, fleetReading } from './plan-walk-assembly.ts';
+import type { BranchStageReadings } from './plan-walk-branches.ts';
+import type { DeskStageReadings } from './plan-walk-desks.ts';
+import type { Estate } from './plan-walk-estate.ts';
 
 /** What the board's cache entry holds, derived from one snapshot. `unknown` where a reading it needs is not `read`. */
 export interface BoardView {

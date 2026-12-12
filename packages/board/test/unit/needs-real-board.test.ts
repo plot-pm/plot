@@ -9,7 +9,7 @@ import {
   entitlementsHeld,
   judge,
   startsABoard,
-} from '../gate/needs-real-board.js';
+} from '../gate/needs-real-board.ts';
 
 /**
  * BOTH FAILURE DIRECTIONS, WHICH IS WHY THE PREDICATE IS A MODULE.
@@ -35,7 +35,7 @@ import {
 
 /** A file that serves its own state: both payloads stubbed, no server. */
 const SERVES_ITS_OWN_STATE = `
-import { openCatalogue } from '../catalogue/index.js';
+import { openCatalogue } from '../catalogue/index.ts';
 const cat = await openCatalogue();
 await page.route('**/api/board', (route) => route.fulfill({ json: board() }));
 await page.route('**/api/fleet', (route) => route.fulfill({ json: fleet() }));
@@ -141,7 +141,7 @@ const ASSERTS_PAGE_ASSEMBLY_WITH_TIMEOUT = ASSERTS_PAGE_ASSEMBLY.replace(
  * this file demonstrably does not need.
  */
 const SERVES_A_DOCUMENT = `
-import { openCatalogue } from '../catalogue/index.js';
+import { openCatalogue } from '../catalogue/index.ts';
 const cat = await openCatalogue();
 cat.mock.serveDoc('/story/berry-patch', '<h1>Pick the berry patch</h1>');
 const iframe = page.locator('iframe');
@@ -155,7 +155,7 @@ await expect.poll(async () => ((await iframe.getAttribute('srcdoc')) ?? '').incl
  * open. `waitForEvent('page')` alone therefore cannot be the signal.
  */
 const OPENS_A_POPUP_ONLY = `
-import { openCatalogue } from '../catalogue/index.js';
+import { openCatalogue } from '../catalogue/index.ts';
 const [popup] = await Promise.all([
   page.context().waitForEvent('page'),
   page.getByRole('link', { name: 'Open' }).click({ modifiers: ['Meta'] }),
@@ -172,7 +172,7 @@ await popup.close();
  * on purpose, because the claim is the honest fallback for a plan with no card.
  */
 const NAMES_A_DOCUMENT_ROUTE = `
-import { openCatalogue } from '../catalogue/index.js';
+import { openCatalogue } from '../catalogue/index.ts';
 // @needs-real-board: it links to a plan document
 const link = page.getByRole('link', { name: 'ghost-plan' }).first();
 expect(await link.getAttribute('href')).toBe('/plan/2099-01-01-ghost-plan.md');
@@ -499,7 +499,7 @@ describe('the arms have a population in the real suite', () => {
     it('counts a file whose browser the catalogue launches', () => {
       // 14 of the 44 browser files name Chromium nowhere: openCatalogue() does
       // it for them. A grep for the word would miss every migrated file.
-      expect(drivesAPage("import { openCatalogue } from '../catalogue/index.js';")).toBe(true);
+      expect(drivesAPage("import { openCatalogue } from '../catalogue/index.ts';")).toBe(true);
     });
 
     it('counts a file that drives the browser itself', () => {

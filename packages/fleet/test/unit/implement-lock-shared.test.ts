@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { encodeImplementHolder } from '@plot-pm/domain';
-import { askForBrief, askForBriefLogPath } from '../../src/shared/brief-ask.js';
-import { boardRunsSettled } from '../../src/shared/board-run.js';
-import { implementLockPath, implementLogPath, startImplement, takeImplementLock } from '../../src/shared/implement-run.js';
-import { mainCheckout } from '../../src/shared/main-checkout.js';
+import { askForBrief, askForBriefLogPath } from '../../src/shared/brief-ask.ts';
+import { boardRunsSettled } from '../../src/shared/board-run.ts';
+import { implementLockPath, implementLogPath, startImplement, takeImplementLock } from '../../src/shared/implement-run.ts';
+import { mainCheckout } from '../../src/shared/main-checkout.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // One lock per plan, shared by the implement start, the brief run and every

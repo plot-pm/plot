@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { progressPrPill, type LinkTarget } from '@plot-pm/domain';
-import type { AgentRow, Slice } from '../../src/contract/schema.js';
-import { deliveryMapping, rateLimitOf, sliceItemId, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { agentAnchor, itemAnchor } from '../../src/app/lib/agent-rows/delivery-view.js';
+import type { AgentRow, Slice } from '../../src/contract/schema.ts';
+import { deliveryMapping, rateLimitOf, sliceItemId, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { agentAnchor, itemAnchor } from '../../src/app/lib/agent-rows/delivery-view.ts';
 import {
   actionPlace, detailLines, linkLabel, resolveLink, type LinkContext,
-} from '../../src/app/lib/agent-rows/delivery-link-targets.js';
-import { agentRowFactsOf, itemRowFactsOf, rowConflictAction, switchesOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
+} from '../../src/app/lib/agent-rows/delivery-link-targets.ts';
+import { agentRowFactsOf, itemRowFactsOf, rowConflictAction, switchesOf } from '../../src/app/lib/agent-rows/delivery-row-facts.ts';
 
 const row = (over: Record<string, unknown>): AgentRow => ({
   branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'wip',

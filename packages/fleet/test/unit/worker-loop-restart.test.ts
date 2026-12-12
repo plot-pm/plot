@@ -44,7 +44,7 @@ import {
   type RestartPlatform,
   type StopTarget,
   type WorkerLoopPorts,
-} from '../../src/server/entry/worker-loop.js';
+} from '../../src/server/entry/worker-loop.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const SCRIPTS = path.join(REPO, 'skills', 'plot', 'scripts');

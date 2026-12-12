@@ -4,7 +4,7 @@
  * head's first-parent line.
  */
 
-import { ANCESTOR_WALK_DEPTH } from './default-branch.js';
+import { ANCESTOR_WALK_DEPTH } from './default-branch.ts';
 
 /** What the caller read. */
 export interface PushSelectionReadings {

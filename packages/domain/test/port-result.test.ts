@@ -6,7 +6,7 @@ import {
   isAnswered,
   valueOr,
   type PortResult,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The three-outcome result, pinned as a type rather than a discipline.

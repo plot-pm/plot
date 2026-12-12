@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fixerAttemptsPath } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
-import { withFixerInFlight } from '../../src/server/fleet.js';
-import type { AgentRow } from '../../src/contract/schema.js';
+import { withFixerInFlight } from '../../src/server/fleet.ts';
+import type { AgentRow } from '../../src/contract/schema.ts';
 
 const made: string[] = [];
 afterEach(() => {

@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import { expandAgentFolds } from '../helpers.mjs';
-import { type AgentRow, type Fleet, type Board } from '../../src/contract/schema.js';
-import { withFacts } from '../fixtures/card-facts.js';
+import { type AgentRow, type Fleet, type Board } from '../../src/contract/schema.ts';
+import { withFacts } from '../fixtures/card-facts.ts';
 
 /**
  * THE PLAN'S ACTS LIVE ON THE PLAN HEAD — what only a rendered page can settle.

@@ -11,10 +11,10 @@ import { deskRoot } from '@plot-pm/domain/rules/desk-root';
 import { prRecordKey, RELEASE_FINISH_RECORD_VERSION } from '@plot-pm/domain/entities/release-finish-record';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
 
-import { releaseFinishRecordIn, stateHomeFor } from '../state-home.js';
+import { releaseFinishRecordIn, stateHomeFor } from '../state-home.ts';
 
-import { commitAndPush, cutBooking, localDate, recordStateReceipt, Refused, type Printer, type PushLock } from './ladder.js';
-import { tellTrackerAbout } from './release-tracker.js';
+import { commitAndPush, cutBooking, localDate, recordStateReceipt, Refused, type Printer, type PushLock } from './ladder.ts';
+import { tellTrackerAbout } from './release-tracker.ts';
 import { readTagSlices, type TagSlicesPlan } from '@plot-pm/fleet/shared/release-tag-slices';
 
 /** The ports and settings the finish reads and writes through. */

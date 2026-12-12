@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deskQuietSeconds } from '../src/rules/desk-quiet.js';
+import { deskQuietSeconds } from '../src/rules/desk-quiet.ts';
 
 const now = 1_800_000_000_000;
 const ago = (seconds: number): number => now - seconds * 1000;

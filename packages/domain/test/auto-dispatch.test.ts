@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { firstBrieflessBranch, skippedClaimedBranches, planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan, type AutoDispatchAgent, type AutoDispatchControls } from '../src/index.js';
-import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as MachineEntity } from '../src/index.js';
-import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.js';
-import { dispatchReading, dispatchReadingFor } from '../src/rules/auto-dispatch.js';
-import { dispatchReadingForPulses } from '../src/rules/pulse-branch.js';
-import { sliceHold } from '../src/rules/verdict.js';
+import { firstBrieflessBranch, skippedClaimedBranches, planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan, type AutoDispatchAgent, type AutoDispatchControls } from '../src/index.ts';
+import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as MachineEntity } from '../src/index.ts';
+import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.ts';
+import { dispatchReading, dispatchReadingFor } from '../src/rules/auto-dispatch.ts';
+import { dispatchReadingForPulses } from '../src/rules/pulse-branch.ts';
+import { sliceHold } from '../src/rules/verdict.ts';
 type AgentEntry = AutoDispatchAgent & { checkout?: string; [k: string]: unknown };
 
 // Wave 3 of approval-hands-the-work-to-agents. The planner is the DECISION half

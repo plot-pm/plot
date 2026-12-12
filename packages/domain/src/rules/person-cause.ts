@@ -1,4 +1,4 @@
-import { jurorAbsentOwed, shapeDisputed, shapeOwed, type ArmShape } from './approval-arm.js';
+import { jurorAbsentOwed, shapeDisputed, shapeOwed, type ArmShape } from './approval-arm.ts';
 
 /** Why an approval owes a person. */
 export type PersonCause = 'shape-disagree' | 'shape-o' | 'shape-juror-absent' | 'design' | 'in-session';

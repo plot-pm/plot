@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.js';
-import { emptySnapshot, PrIndexRowSchema } from '../src/index.js';
-import type { PortResult } from '../src/port-result.js';
-import type { PrListing } from '../src/ports/host.js';
-import { recordReading } from '../src/rules/snapshot-record.js';
+import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.ts';
+import { emptySnapshot, PrIndexRowSchema } from '../src/index.ts';
+import type { PortResult } from '../src/port-result.ts';
+import type { PrListing } from '../src/ports/host.ts';
+import { recordReading } from '../src/rules/snapshot-record.ts';
 import {
   bitbucketReplayClient,
   startBitbucketReplay,
   type BitbucketReplay,
-} from './fixtures/bitbucket-replay.js';
+} from './fixtures/bitbucket-replay.ts';
 
 const SHA = (c: string): string => c.repeat(40);
 const BASE_SHA = SHA('b');

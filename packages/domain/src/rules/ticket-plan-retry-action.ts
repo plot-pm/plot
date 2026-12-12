@@ -1,5 +1,5 @@
-import type { TicketRecord } from '../entities/ticket-record.js';
-import { ticketPlanRetryFor, type TicketPlanRetryPersonRefusal, type TicketPlanRetryReadings } from './ticket-plan-retry.js';
+import type { TicketRecord } from '../entities/ticket-record.ts';
+import { ticketPlanRetryFor, type TicketPlanRetryPersonRefusal, type TicketPlanRetryReadings } from './ticket-plan-retry.ts';
 
 /** What {@link ticketPlanRetryFor} answers a person over the board's readings: `retry`, or the refusal it would name. */
 export type TicketPlanRetryAnswerWord = 'retry' | TicketPlanRetryPersonRefusal;

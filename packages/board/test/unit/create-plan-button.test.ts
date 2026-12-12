@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { armedLabel } from '../../src/app/components/CreatePlanButton.js';
-import type { IssueRow } from '../../src/contract/schema.js';
+import { armedLabel } from '../../src/app/components/CreatePlanButton.tsx';
+import type { IssueRow } from '../../src/contract/schema.ts';
 
 /**
  * The issue row's one action — the decisions that reduce to functions.

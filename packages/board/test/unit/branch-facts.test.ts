@@ -4,10 +4,10 @@ import {
   carriesSlice,
   isReleaseBranch,
   rowKind,
-} from '../../src/server/fleet.js';
-import { RowKindSchema, UNNAMED_SLICE } from '../../src/contract/schema.js';
-import { stuckState } from '../../src/server/stuck.js';
-import { prState } from '../../src/server/fleet.js';
+} from '../../src/server/fleet.ts';
+import { RowKindSchema, UNNAMED_SLICE } from '../../src/contract/schema.ts';
+import { stuckState } from '../../src/server/stuck.ts';
+import { prState } from '../../src/server/fleet.ts';
 
 /**
  * THE BRANCH ABSTRACTION — a branch row is the fallback, and it takes four

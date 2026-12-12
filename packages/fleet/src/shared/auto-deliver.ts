@@ -24,9 +24,9 @@ import {
   type PortResult,
   type Refs,
 } from '@plot-pm/domain';
-import { readConfig } from './config-reader.js';
-import { usableCommand } from './usable-command.js';
-import { deliverLogPath, hostOf, planStoreOf, refsOf, scriptsOf, runLogOf, type ActOptions } from './action-log.js';
+import { readConfig } from './config-reader.ts';
+import { usableCommand } from './usable-command.ts';
+import { deliverLogPath, hostOf, planStoreOf, refsOf, scriptsOf, runLogOf, type ActOptions } from './action-log.ts';
 import {
   IN_FLIGHT_RENEW_AFTER_MS,
   readInFlight,
@@ -34,9 +34,9 @@ import {
   writeDeliverState,
   type InFlightFile,
   type InFlightReading,
-} from './in-flight-store.js';
-import { recordActionReceipt } from './action-receipt.js';
-import { startBoardRun } from './board-run.js';
+} from './in-flight-store.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import { startBoardRun } from './board-run.ts';
 
 /**
  * A finished plan delivers itself, and its desks are cleared behind it.

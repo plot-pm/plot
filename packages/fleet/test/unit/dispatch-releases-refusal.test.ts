@@ -10,10 +10,10 @@ import type { Scripts, StartOptions } from '@plot-pm/domain';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import { failed, type PortResult } from '@plot-pm/domain';
 import type { RefusedSliceRecord, SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
-import { dispatchCallerOf, runHandOver, runRefusal } from '../../src/server/entry/dispatch-command.js';
-import { DISPATCH_CALLER_ENV } from '../../src/shared/action-log.js';
-import { runAutoDispatch } from '../../src/shared/auto-dispatch.js';
-import { refusalDryRunLine, refusalReleaseHint, refusalReleaseReport, releaseRefusedSlice } from '../../src/shared/dispatch-command.js';
+import { dispatchCallerOf, runHandOver, runRefusal } from '../../src/server/entry/dispatch-command.ts';
+import { DISPATCH_CALLER_ENV } from '../../src/shared/action-log.ts';
+import { runAutoDispatch } from '../../src/shared/auto-dispatch.ts';
+import { refusalDryRunLine, refusalReleaseHint, refusalReleaseReport, releaseRefusedSlice } from '../../src/shared/dispatch-command.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const BRANCH = 'bug/a';

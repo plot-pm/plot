@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * May a caller treat this branch as merged — and do the two lookups that answer

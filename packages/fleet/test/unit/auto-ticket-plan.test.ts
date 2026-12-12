@@ -10,9 +10,9 @@ import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { TicketPlanRecord } from '@plot-pm/domain/entities/ticket-plan-record';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { removeTree } from '../rm-tree.mjs';
-import type { BoardRunSpec } from '../../src/shared/board-run.js';
+import type { BoardRunSpec } from '../../src/shared/board-run.ts';
 import { ticketPlanRetryAt } from '@plot-pm/domain/workflows/ticket-plan-retry';
-import { runAutoTicketPlanPass, type TicketPlanWorld } from '../../src/shared/auto-ticket-plan.js';
+import { runAutoTicketPlanPass, type TicketPlanWorld } from '../../src/shared/auto-ticket-plan.ts';
 
 const HEAD = 'a'.repeat(40);
 const HEAD2 = 'b'.repeat(40);

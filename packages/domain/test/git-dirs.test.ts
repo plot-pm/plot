@@ -5,12 +5,12 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fixedAnswers, givenGitDirs, withFixedEnv, type ProcessRunner } from '../src/adapters/git-dirs/git-dirs.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { scriptsShell } from '../src/adapters/scripts/scripts-shell.js';
-import { readerLockIndexDir } from '../src/adapters/reader-lock/reader-lock-file.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { runProcess, type ScriptRun } from '../src/adapters/run-script.js';
+import { fixedAnswers, givenGitDirs, withFixedEnv, type ProcessRunner } from '../src/adapters/git-dirs/git-dirs.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { scriptsShell } from '../src/adapters/scripts/scripts-shell.ts';
+import { readerLockIndexDir } from '../src/adapters/reader-lock/reader-lock-file.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { runProcess, type ScriptRun } from '../src/adapters/run-script.ts';
 
 const ran = (code: number, stdout = ''): ScriptRun => ({ code, stdout, stderr: '' });
 

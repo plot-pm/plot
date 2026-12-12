@@ -12,9 +12,9 @@ import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
 import type { ReleaseHoldPersonRecord } from '@plot-pm/domain/entities/release-hold-person';
 
-import { run } from '../../src/server/entry/main.js';
+import { run } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /** `plot-ask.mjs release-hold <sha>` and `release-hold-lift <sha>` over a real state home. */
 

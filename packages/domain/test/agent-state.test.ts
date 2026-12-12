@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { AgentStateSchema, type AgentState } from '../src/entities/agent.js';
-import { agentState, type AgentStateReadings } from '../src/rules/agent-state.js';
-import { STATE_SOURCE } from '../src/transitions/agent.js';
-import type { TaskReadings } from '../src/rules/task.js';
+import { AgentStateSchema, type AgentState } from '../src/entities/agent.ts';
+import { agentState, type AgentStateReadings } from '../src/rules/agent-state.ts';
+import { STATE_SOURCE } from '../src/transitions/agent.ts';
+import type { TaskReadings } from '../src/rules/task.ts';
 
 /**
  * The readings of a desk nobody has touched: a worktree here, no pid recorded,

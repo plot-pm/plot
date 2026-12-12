@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACTING_CLASS } from '../../src/app/components/ui/ActingSpinner.js';
+import { ACTING_CLASS } from '../../src/app/components/ui/ActingSpinner.tsx';
 
 /**
  * WHAT THE TWO INDICATORS PROMISE, HELD APART AT THE SOURCE.

@@ -1,7 +1,7 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { readerIsStale, type ReaderClaim } from '../../rules/reader-election.js';
-import type { ReaderState } from '../../entities/reader-state.js';
-import type { ReaderLock } from '../../ports/reader-lock.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { readerIsStale, type ReaderClaim } from '../../rules/reader-election.ts';
+import type { ReaderState } from '../../entities/reader-state.ts';
+import type { ReaderLock } from '../../ports/reader-lock.ts';
 
 /** The seams a test sets directly, in place of a filesystem. */
 export interface ReaderLockFixtureOptions {

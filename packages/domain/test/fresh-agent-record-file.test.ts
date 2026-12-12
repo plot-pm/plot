@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   freshAgentRecordFile,
   decodeFreshAgentRow,
-} from '../src/adapters/fresh-agent-record/fresh-agent-record-file.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import type { FreshAgentRecord } from '../src/ports/fresh-agent-record.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+} from '../src/adapters/fresh-agent-record/fresh-agent-record-file.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import type { FreshAgentRecord } from '../src/ports/fresh-agent-record.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

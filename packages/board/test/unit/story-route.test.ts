@@ -32,8 +32,8 @@ import {
   storyPromptPath,
   type StoryDeps,
   type StoryRefusal,
-} from '../../src/server/story.js';
-import type { IssueDetail } from '../../src/server/idea.js';
+} from '../../src/server/story.ts';
+import type { IssueDetail } from '../../src/server/idea.ts';
 import { rmTree } from '../helpers.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

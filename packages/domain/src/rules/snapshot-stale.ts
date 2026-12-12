@@ -1,4 +1,4 @@
-import { READING_KEYS, type ReadingKey } from '../entities/snapshot.js';
+import { READING_KEYS, type ReadingKey } from '../entities/snapshot.ts';
 
 /**
  * One change a trigger reports, one kind per row of the *Triggers* table in

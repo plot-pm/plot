@@ -2,10 +2,10 @@ import { briefWriterNote } from '@plot-pm/domain';
 import {
   type AgentRow,
   type WaitingOn,
-} from '../../../contract/schema.js';
+} from '../../../contract/schema.ts';
 // One direction only: `tuple-row` imports nothing from this directory — it
 // reads the contract alone — so naming it here cannot close a cycle.
-import { tupleAgeText } from '../tuple-row.js';
+import { tupleAgeText } from '../tuple-row.ts';
 
 /**
  * Minutes as the board says them: `45m`, `3h`, `2d`, `5mo`.

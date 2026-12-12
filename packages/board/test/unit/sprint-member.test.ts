@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { run } from '../../src/server/entry/sprint-member.js';
+import { run } from '../../src/server/entry/sprint-member.ts';
 
 /**
  * The `plot-sprint-member` entry against a real temporary git repository, so

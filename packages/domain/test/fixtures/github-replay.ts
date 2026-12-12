@@ -4,10 +4,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { budgetFile } from '../../src/adapters/budget/budget-file.js';
-import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.js';
-import { slotsFile } from '../../src/adapters/slots/slots-file.js';
-import type { PrListingQuery } from '../../src/ports/host.js';
+import { budgetFile } from '../../src/adapters/budget/budget-file.ts';
+import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.ts';
+import { slotsFile } from '../../src/adapters/slots/slots-file.ts';
+import type { PrListingQuery } from '../../src/ports/host.ts';
 
 /** One GraphQL request `gh` sent and the answer the recorder's stub gave. */
 export interface RecordedExchange {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { answered, failed, unaskable, type PortResult } from '../src/port-result.js';
+import { answered, failed, unaskable, type PortResult } from '../src/port-result.ts';
 import {
   type WriteProbeReading,
   flagMissingFromPrint,
@@ -23,7 +23,7 @@ import {
   writeProbeResultReading,
   writeProbeRetryNote,
   writeProbeReusable,
-} from '../src/rules/write-probe.js';
+} from '../src/rules/write-probe.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The template as shipped before #2778: its print omits `--permission-mode`. */

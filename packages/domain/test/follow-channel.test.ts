@@ -11,8 +11,8 @@ import {
   turnGate,
   type FollowedFinding,
   type TurnGateState,
-} from '../src/rules/follow-channel.js';
-import { findingKey, type Finding } from '../src/entities/finding.js';
+} from '../src/rules/follow-channel.ts';
+import { findingKey, type Finding } from '../src/entities/finding.ts';
 
 const MIN = 60 * 1000;
 const T0 = Date.UTC(2026, 9, 10, 9, 0, 0);

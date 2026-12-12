@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { agentExitCode, monitorTime, workerEnding, workerEndingLine } from '../src/rules/worker-ending.js';
+import { agentExitCode, monitorTime, workerEnding, workerEndingLine } from '../src/rules/worker-ending.ts';
 
 describe('agentExitCode', () => {
   it('reads a normal exit as its own code', () => {

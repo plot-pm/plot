@@ -6,9 +6,9 @@ import {
   parseIssueState,
   renderIssueState,
   settleOpen,
-} from '../src/rules/refuted-issues.js';
-import type { RefutedClaim } from '../src/rules/verification-record.js';
-import { foldVerification } from '../src/rules/verification.js';
+} from '../src/rules/refuted-issues.ts';
+import type { RefutedClaim } from '../src/rules/verification-record.ts';
+import { foldVerification } from '../src/rules/verification.ts';
 
 const verdictsOf = (claims: string[], text: string) => {
   const fold = foldVerification(claims, [{ lens: 'a', text }]);

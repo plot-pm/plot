@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPlanRefusal } from '../card-presentation.js';
+import { createPlanRefusal } from '../card-presentation.ts';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { ScopeRowMenu } from '@plot-pm/domain/rules/scope-tickets';
-import { ACTION_TIMEOUT_MS } from '../bounded-fetch.js';
+import { ACTION_TIMEOUT_MS } from '../bounded-fetch.ts';
 import {
   type AgentEntry,
   type AgentRow,
@@ -11,34 +11,34 @@ import {
   type IssueAnswer,
   type IssueRow,
   isBrokenState,
-} from '../../../contract/schema.js';
+} from '../../../contract/schema.ts';
 import { offersReleaseClaim } from '@plot-pm/domain/rules/quiet';
-import { ReleaseClaimButton } from '../../components/ReleaseClaimButton.js';
-import { ApproveButton } from '../../components/ApproveButton.js';
-import { NeedsDesignButton } from '../../components/NeedsDesignButton.js';
-import { CreatePlanButton } from '../../components/CreatePlanButton.js';
+import { ReleaseClaimButton } from '../../components/ReleaseClaimButton.tsx';
+import { ApproveButton } from '../../components/ApproveButton.tsx';
+import { NeedsDesignButton } from '../../components/NeedsDesignButton.tsx';
+import { CreatePlanButton } from '../../components/CreatePlanButton.tsx';
 import {
   CreateStoryButton,
   refusalReason as storyRefusalReason,
-} from '../../components/CreateStoryButton.js';
-import { ResliceButton } from '../../components/ResliceButton.js';
-import { DeliverButton } from '../../components/DeliverButton.js';
-import { DropAgentButton } from '../../components/DropAgentButton.js';
-import { ImplementButton } from '../../components/ImplementButton.js';
-import { isDraft, isApproved } from '../../components/PlanCard.js';
-import { StartWorkButton } from '../../components/StartWorkButton.js';
-import { ACTING_CLASS, ActingSpinner } from '../../components/ui/ActingSpinner.js';
-import { WriteBriefButton } from '../../components/WriteBriefButton.js';
-import { offersChangedFiles } from './stuck.js';
-import { rowConflictAction } from './delivery-row-facts.js';
-import { isStartable, needsBrief } from './row-identity.js';
-import { WorkerLogModal } from '../../components/WorkerLogModal.js';
-import { amendFactsOf, type AmendReadings } from '../../components/AmendControls.js';
+} from '../../components/CreateStoryButton.tsx';
+import { ResliceButton } from '../../components/ResliceButton.tsx';
+import { DeliverButton } from '../../components/DeliverButton.tsx';
+import { DropAgentButton } from '../../components/DropAgentButton.tsx';
+import { ImplementButton } from '../../components/ImplementButton.tsx';
+import { isDraft, isApproved } from '../../components/PlanCard.tsx';
+import { StartWorkButton } from '../../components/StartWorkButton.tsx';
+import { ACTING_CLASS, ActingSpinner } from '../../components/ui/ActingSpinner.tsx';
+import { WriteBriefButton } from '../../components/WriteBriefButton.tsx';
+import { offersChangedFiles } from './stuck.ts';
+import { rowConflictAction } from './delivery-row-facts.ts';
+import { isStartable, needsBrief } from './row-identity.ts';
+import { WorkerLogModal } from '../../components/WorkerLogModal.tsx';
+import { amendFactsOf, type AmendReadings } from '../../components/AmendControls.tsx';
 import { amendAction, editHoldAction, editHoldViewOf } from '@plot-pm/domain/rules/amend-action';
-import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type RowMenuView, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.js';
-import { DispatchLogModal } from '../../components/DispatchLogModal.js';
-import { ChangedFilesModal } from '../../components/ChangedFilesModal.js';
-import { boardUrl } from '../board-path.js';
+import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type RowMenuView, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.ts';
+import { DispatchLogModal } from '../../components/DispatchLogModal.tsx';
+import { ChangedFilesModal } from '../../components/ChangedFilesModal.tsx';
+import { boardUrl } from '../board-path.ts';
 
 /**
  * Whether a row offers its worker's log.

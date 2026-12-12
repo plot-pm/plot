@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { refusedRetriesFile } from '../src/adapters/refused-retries/refused-retries-file.js';
+import { refusedRetriesFile } from '../src/adapters/refused-retries/refused-retries-file.ts';
 
 let home = '';
 

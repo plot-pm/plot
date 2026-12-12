@@ -4,10 +4,10 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { performerShell } from '../src/adapters/performer/performer-shell.js';
-import { performDecision } from '../src/adapters/performer/perform-fs.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import type { Write } from '../src/workflows/decision.js';
+import { performerShell } from '../src/adapters/performer/performer-shell.ts';
+import { performDecision } from '../src/adapters/performer/perform-fs.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import type { Write } from '../src/workflows/decision.ts';
 
 /**
  * `startFreeAgent` against a stub `plot-dispatch.sh`.

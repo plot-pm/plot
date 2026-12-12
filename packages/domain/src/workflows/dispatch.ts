@@ -1,5 +1,5 @@
-import type { SpikeUnlicensed } from '../rules/spike.js';
-import { type Outcome, type Refusal, type Write, decide, refuse } from './decision.js';
+import type { SpikeUnlicensed } from '../rules/spike.ts';
+import { type Outcome, type Refusal, type Write, decide, refuse } from './decision.ts';
 
 /**
  * Why `dispatch` refused a whole run.

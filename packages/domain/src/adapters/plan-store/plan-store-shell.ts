@@ -7,12 +7,12 @@ import type {
   PlanRecordSlice,
   PlanRecordUnreadBranchItem,
   PlanStore,
-} from '../../ports/plan-store.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import { parsedPlans } from '../../rules/parsed-plans.js';
-import { withClaimLines } from '../../rules/cross-repo-reference.js';
-import { asJsonLines, asText, runProcess, runScript, resultOf } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+} from '../../ports/plan-store.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import { parsedPlans } from '../../rules/parsed-plans.ts';
+import { withClaimLines } from '../../rules/cross-repo-reference.ts';
+import { asJsonLines, asText, runProcess, runScript, resultOf } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /**
  * One line of `plot-plan-meta.sh` output, before it is renamed to the port's

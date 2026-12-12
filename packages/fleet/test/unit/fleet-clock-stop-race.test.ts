@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bindChannelSlot, type ChannelSlot } from '../../src/server/entry/registryd-main.js';
+import { bindChannelSlot, type ChannelSlot } from '../../src/server/entry/registryd-main.ts';
 
 /**
  * Reproduces #1526 bullet 2: a bind retry that resolves after the daemon has

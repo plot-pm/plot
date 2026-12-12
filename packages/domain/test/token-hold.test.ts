@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { spawnAttachedHolding } from '../src/adapters/agent-run/agent-run-sdk.js';
-import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.js';
+import { spawnAttachedHolding } from '../src/adapters/agent-run/agent-run-sdk.ts';
+import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'plot-token-hold-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

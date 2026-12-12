@@ -15,7 +15,7 @@
 // Copy yield "the truncated render", which is exactly the defect the wave
 // removes.
 import { describe, it, expect } from 'vitest';
-import { commandFirstLine } from '../../src/app/components/AgentPanelFacts.js';
+import { commandFirstLine } from '../../src/app/components/AgentPanelFacts.tsx';
 
 // A realistic worker command: the dispatcher launches `claude -p` with a prose
 // brief that carries newlines. The collapsed preview must read as one line.

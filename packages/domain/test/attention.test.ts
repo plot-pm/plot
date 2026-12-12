@@ -9,8 +9,8 @@ import {
   findingReading,
   isErrand,
   monitorSubject,
-} from '../src/rules/attention.js';
-import { MEASURED_BY, type Finding, type FindingName } from '../src/entities/finding.js';
+} from '../src/rules/attention.ts';
+import { MEASURED_BY, type Finding, type FindingName } from '../src/entities/finding.ts';
 
 /** One reading; every test names the ONE field it changes. */
 const finding = (over: Partial<Finding> = {}): Finding => ({

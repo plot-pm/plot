@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import type { BranchTip, CommitSubject, Refs } from '../src/ports/refs.js';
-import { readReleaseVersions, readUnmerged } from '../src/workflows/board-reads.js';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import type { BranchTip, CommitSubject, Refs } from '../src/ports/refs.ts';
+import { readReleaseVersions, readUnmerged } from '../src/workflows/board-reads.ts';
 
 const commit = (subject: string, empty: boolean): CommitSubject => ({
   at: 0,

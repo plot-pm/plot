@@ -1,5 +1,5 @@
-import { claimLabel } from './claims.js';
-import { readJuror } from './panel.js';
+import { claimLabel } from './claims.ts';
+import { readJuror } from './panel.ts';
 
 /** The words a verification juror may commit to, per claim. */
 export const VERIFY_POSITIONS = ['supported', 'refuted'] as const;

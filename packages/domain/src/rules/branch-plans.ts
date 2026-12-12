@@ -1,4 +1,4 @@
-import type { Containment } from '../ports/refs.js';
+import type { Containment } from '../ports/refs.ts';
 
 /** One entry of a tree listing, as `Refs.listBlobs` answers it. */
 export interface BranchPlanBlob {

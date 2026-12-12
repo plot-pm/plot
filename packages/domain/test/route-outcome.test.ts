@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeRouteOutcome, routeOutcome, RouteOutcomeSchema } from '../src/rules/route-outcome.js';
+import { encodeRouteOutcome, routeOutcome, RouteOutcomeSchema } from '../src/rules/route-outcome.ts';
 
 describe('routeOutcome', () => {
   it('decodes a keyed reviewer line', () => {

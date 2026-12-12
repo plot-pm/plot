@@ -1,4 +1,4 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
 
 /** One PR as the host adapter reports it, collapsed to what the board's rows need. */
 export interface PrRecord {

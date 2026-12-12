@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerMovesPrAt, prAnsweredAt } from '../src/rules/pr-answered-at.js';
+import { answerMovesPrAt, prAnsweredAt } from '../src/rules/pr-answered-at.ts';
 
 describe('prAnsweredAt', () => {
   const rowsChanged = Date.parse('2026-11-25T10:00:00Z');

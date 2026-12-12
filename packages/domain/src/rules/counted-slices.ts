@@ -3,8 +3,8 @@
  *
  * @concept counted-slices
  */
-import { pulseOmitsPlan } from './pulse-omits-plan.js';
-import type { CountedSlice } from './slice-states.js';
+import { pulseOmitsPlan } from './pulse-omits-plan.ts';
+import type { CountedSlice } from './slice-states.ts';
 
 /** One counted slice, with the plan it belongs to. */
 export interface PlanCountedSlice extends CountedSlice {

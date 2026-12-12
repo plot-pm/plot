@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { agentStartShell, workerRecordsFile } from '../src/adapters/worker-records/worker-records-file.js';
-import type { LaunchRecordFiles } from '../src/ports/worker-records.js';
+import { agentStartShell, workerRecordsFile } from '../src/adapters/worker-records/worker-records-file.ts';
+import type { LaunchRecordFiles } from '../src/ports/worker-records.ts';
 
 let desk: string;
 let files: LaunchRecordFiles;

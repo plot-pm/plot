@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Host } from '@plot-pm/domain';
 
-import { run } from '../../src/server/entry/state-branch.js';
+import { run } from '../../src/server/entry/state-branch.ts';
 
 /** A host whose `branchRestrictions` answers as given and records the branch asked. */
 const hostAnswering = (answer: unknown, asked: string[] = []): Host =>

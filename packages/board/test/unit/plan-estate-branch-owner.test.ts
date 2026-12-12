@@ -5,10 +5,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parsePersonDirectory } from '@plot-pm/domain';
-import { buildBoard, planEstate } from '../../src/server/board.js';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
-import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.js';
+import { buildBoard, planEstate } from '../../src/server/board.ts';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
+import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.ts';
 import { rmTree } from '../helpers.mjs';
 
 // THE CASE #2389 REPORTS: a Draft plan that exists only on its `idea/` branch,

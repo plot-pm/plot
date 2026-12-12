@@ -1,14 +1,14 @@
-import type { Issue } from '../../entities/issue.js';
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.js';
-import { GH_PAGE_ROWS } from '../../rules/listing-page.js';
-import type { TrackerSpender } from '../../ports/tracker.js';
-import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.js';
-import type { ClosedIssues, IssueOpenOutcome, IssueRead } from '../../ports/tracker.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import { budgetAccount } from '../budget/budget-account.js';
-import { asJson, asJsonLines, resultOf, runProcess, type ScriptRun } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { ISSUE_MAY_EXIST } from '../../rules/refuted-issues.js';
+import type { Issue } from '../../entities/issue.ts';
+import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.ts';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.ts';
+import type { TrackerSpender } from '../../ports/tracker.ts';
+import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.ts';
+import type { ClosedIssues, IssueOpenOutcome, IssueRead } from '../../ports/tracker.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import { budgetAccount } from '../budget/budget-account.ts';
+import { asJson, asJsonLines, resultOf, runProcess, type ScriptRun } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { ISSUE_MAY_EXIST } from '../../rules/refuted-issues.ts';
 
 /** One issue as `plot-host.sh` reports it, before it is read as the entity. */
 interface RawIssue {

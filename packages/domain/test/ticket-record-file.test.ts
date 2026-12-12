@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../src/entities/ticket-record.js';
-import { ticketRecordFile, ticketRecordPath } from '../src/adapters/ticket-record/ticket-record-file.js';
+import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../src/entities/ticket-record.ts';
+import { ticketRecordFile, ticketRecordPath } from '../src/adapters/ticket-record/ticket-record-file.ts';
 
 const made: string[] = [];
 afterEach(() => {

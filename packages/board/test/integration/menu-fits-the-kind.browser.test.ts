@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import { expandAgentFolds } from '../helpers.mjs';
-import { type AgentRow, type Fleet, type Board, type Stuck } from '../../src/contract/schema.js';
+import { type AgentRow, type Fleet, type Board, type Stuck } from '../../src/contract/schema.ts';
 
 /**
  * THE MENU FITS THE KIND — what only a rendered page can settle.

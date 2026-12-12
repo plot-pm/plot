@@ -1,7 +1,7 @@
-import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.js';
-import { fleetdLiveness, observerFresh } from './fleetd-live.js';
-import type { ReaderVerdict } from './reader-election.js';
-import type { SnapshotLink } from './snapshot-link.js';
+import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.ts';
+import { fleetdLiveness, observerFresh } from './fleetd-live.ts';
+import type { ReaderVerdict } from './reader-election.ts';
+import type { SnapshotLink } from './snapshot-link.ts';
 
 /** What the board server knows about who watches it. */
 export interface BoardWatchReading {

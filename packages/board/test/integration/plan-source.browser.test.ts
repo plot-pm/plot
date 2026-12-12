@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Page } from 'playwright';
-import { openCatalogue, board, card, column, type Catalogue } from '../catalogue/index.js';
-import type { PlanSource } from '../../src/contract/schema.js';
+import { openCatalogue, board, card, column, type Catalogue } from '../catalogue/index.ts';
+import type { PlanSource } from '../../src/contract/schema.ts';
 
 /**
  * THE BOARD SAYS WHERE ITS PLANS CAME FROM, and marks the ones the ref has not

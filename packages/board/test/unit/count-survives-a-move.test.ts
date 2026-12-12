@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drivesAPage, stripComments } from '../gate/needs-real-board.js';
+import { drivesAPage, stripComments } from '../gate/needs-real-board.ts';
 
 /**
  * THE COUNT SURVIVES A FILE MOVING BETWEEN DIRECTORIES — proved by moving one.

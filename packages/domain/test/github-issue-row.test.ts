@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { githubIssueRow } from '../src/rules/github-issue-row.js';
-import { runsForShaOf } from '../src/rules/runs-for-sha.js';
+import { githubIssueRow } from '../src/rules/github-issue-row.ts';
+import { runsForShaOf } from '../src/rules/runs-for-sha.ts';
 
 describe('githubIssueRow projects an exported issue as the issue-list arm prints it', () => {
   it('an open read takes the asked state, and carries no closedAt, labels, updatedAt or type', () => {

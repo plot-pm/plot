@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { planStatusWord } from '../src/rules/plan-status-word.js';
-import { PlanStatusSchema } from '../src/rules/phase.js';
+import { planStatusWord } from '../src/rules/plan-status-word.ts';
+import { PlanStatusSchema } from '../src/rules/phase.ts';
 
 describe('planStatusWord', () => {
   it('answers the word proven for a proven plan', () => {

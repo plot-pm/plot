@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan } from '@plot-pm/domain';
-import { briefPath, refusedBranchesOf, runAutoDispatch } from '../../src/shared/auto-dispatch.js';
+import { briefPath, refusedBranchesOf, runAutoDispatch } from '../../src/shared/auto-dispatch.ts';
 import { refusedSlicesFixture, runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLogLine, Scripts } from '@plot-pm/domain';
 import { vi } from 'vitest';
@@ -12,11 +12,11 @@ import {
   writeInFlight,
   inFlightPath,
   IN_FLIGHT_TTL_MS,
-} from '../../src/shared/in-flight-store.js';
+} from '../../src/shared/in-flight-store.ts';
 import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as MachineEntity } from '@plot-pm/domain';
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';
-import type { AgentEntry } from '../../src/shared/registry.js';
-import type { FleetSettings } from '../../src/shared/fleet-settings-store.js';
+import type { AgentEntry } from '../../src/shared/registry.ts';
+import type { FleetSettings } from '../../src/shared/fleet-settings-store.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // Wave 3 of approval-hands-the-work-to-agents. The planner is the DECISION half

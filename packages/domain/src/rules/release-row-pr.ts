@@ -1,4 +1,4 @@
-import { sameCommit } from './same-commit.js';
+import { sameCommit } from './same-commit.ts';
 
 /** A PR as the release row reads it: the commit its head named. */
 export interface ReleaseRowCandidate {

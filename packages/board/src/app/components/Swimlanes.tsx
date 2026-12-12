@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { planningColumns } from '@plot-pm/domain/rules/workflow-phases';
-import type { Board, Card, StoryCard } from '../../contract/schema.js';
-import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } from '../lib/filters.js';
-import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.js';
-import { PlanCard } from './PlanCard.js';
-import { PlanSourceLine } from './PlanSourceLine.js';
-import { PlanningRepoRefusal } from './PlanningRepoRefusal.js';
-import { boardUrl } from '../lib/board-path.js';
+import type { Board, Card, StoryCard } from '../../contract/schema.ts';
+import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } from '../lib/filters.ts';
+import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.ts';
+import { PlanCard } from './PlanCard.tsx';
+import { PlanSourceLine } from './PlanSourceLine.tsx';
+import { PlanningRepoRefusal } from './PlanningRepoRefusal.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 export interface SwimlanesProps {
   board: Board;

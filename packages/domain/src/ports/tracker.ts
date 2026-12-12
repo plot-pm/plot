@@ -1,6 +1,6 @@
-import type { Issue } from '../entities/issue.js';
-import type { LimitReading } from '../entities/limit.js';
-import type { PortResult } from '../port-result.js';
+import type { Issue } from '../entities/issue.ts';
+import type { LimitReading } from '../entities/limit.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Which tracker answers — the scheme a repository declared, in its own word.

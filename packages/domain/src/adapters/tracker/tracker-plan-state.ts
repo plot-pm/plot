@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { link, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import { filled, planIssueComment, priorPlanLinesOf, PLAN_STATE_MARKER } from '../../rules/plan-issue-comment.js';
-import type { IssueCloseOutcome, IssueLabelOutcome, PlanStatePhase, PlanStateOutcome, PlanStateWrite } from '../../ports/tracker.js';
-import { processAnswers } from '../git-dirs/git-dirs.js';
-import { runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { unaskableReasonOf } from './tracker-shell.js';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import { filled, planIssueComment, priorPlanLinesOf, PLAN_STATE_MARKER } from '../../rules/plan-issue-comment.ts';
+import type { IssueCloseOutcome, IssueLabelOutcome, PlanStatePhase, PlanStateOutcome, PlanStateWrite } from '../../ports/tracker.ts';
+import { processAnswers } from '../git-dirs/git-dirs.ts';
+import { runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { unaskableReasonOf } from './tracker-shell.ts';
 
 /** The phases, in the order their labels are named. */
 const PHASES: readonly PlanStatePhase[] = ['draft', 'approved', 'delivered', 'released'];

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DISPATCH_NOTICE_MS, dispatchNoticeShows, noteDispatched } from '../../src/app/lib/dispatch-notice.js';
+import { DISPATCH_NOTICE_MS, dispatchNoticeShows, noteDispatched } from '../../src/app/lib/dispatch-notice.ts';
 
 describe('the dispatched notice', () => {
   beforeEach(() => { vi.useFakeTimers(); });

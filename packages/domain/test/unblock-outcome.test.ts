@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { unblockOutcome } from '../src/rules/unblock-outcome.js';
+import { unblockOutcome } from '../src/rules/unblock-outcome.ts';
 
 describe('unblockOutcome', () => {
   it('reads an `ANSWER` line as the answer, with the rest of the output as its text', () => {

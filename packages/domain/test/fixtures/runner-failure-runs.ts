@@ -1,4 +1,4 @@
-import type { ShaRun } from '../../src/entities/build.js';
+import type { ShaRun } from '../../src/entities/build.ts';
 
 /*
  * Recorded from GitHub's jobs API for plot-pm/plot on 2026-12-04: every job of

@@ -6,14 +6,14 @@ import {
   type ApproveInput,
   type ApproveReadings,
   type Write,
-} from '../src/workflows/index.js';
-import { planShape } from '../src/rules/plan-shape.js';
-import { planDomain } from '../src/rules/plan-domain.js';
-import type { ShapeReading } from '../src/rules/shape-reading.js';
+} from '../src/workflows/index.ts';
+import { planShape } from '../src/rules/plan-shape.ts';
+import { planDomain } from '../src/rules/plan-domain.ts';
+import type { ShapeReading } from '../src/rules/shape-reading.ts';
 import {
   approve as transitionApprove,
   isRefusal as isTransitionRefusal,
-} from '../src/transitions/plan.js';
+} from '../src/transitions/plan.ts';
 
 /**
  * A plan that approves cleanly, which each test spoils in exactly one way.

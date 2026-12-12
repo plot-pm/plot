@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ActionSchema, CardFactsSchema } from '../src/entities/card-facts.js';
+import { ActionSchema, CardFactsSchema } from '../src/entities/card-facts.ts';
 
 /**
  * The string fields `CardFacts` may hold: identifiers, ISO dates and content

@@ -1,7 +1,7 @@
 import { refsGit, shellContext, treesGit } from '@plot-pm/domain/adapters';
 import { isAnswered, type Refs, type Trees } from '@plot-pm/domain';
 
-import { readSignals, unchanged, type Signal, type Signals } from './signals.js';
+import { readSignals, unchanged, type Signal, type Signals } from './signals.ts';
 
 /**
  * The three monitors: hold the last answer, recompute only what a signal says

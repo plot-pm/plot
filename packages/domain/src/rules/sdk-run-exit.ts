@@ -5,7 +5,7 @@
  * `@anthropic-ai/claude-agent-sdk` reports a structured result instead, so
  * this rule reads that shape and answers the same questions.
  */
-import { limitAnswer, type LimitCause, type ResetReading } from './prompt-exit.js';
+import { limitAnswer, type LimitCause, type ResetReading } from './prompt-exit.ts';
 
 /** What the caller measured about one SDK run's structured result. */
 export interface SdkRunReading {

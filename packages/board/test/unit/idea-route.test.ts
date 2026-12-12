@@ -15,7 +15,7 @@
 // lost on CI, and a teardown racing a detached child.
 import { afterEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { writeGate } from '../../src/server/write-gate.js';
+import { writeGate } from '../../src/server/write-gate.ts';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -35,7 +35,7 @@ import {
   type IdeaDeps,
   type IdeaRefusal,
   type IssueDetail,
-} from '../../src/server/idea.js';
+} from '../../src/server/idea.ts';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
 import { rmTree } from '../helpers.mjs';
 
@@ -444,7 +444,7 @@ describe('the round trip: the plan removes the row that produced it', () => {
     // The SAME question the board asks on every refresh, through the same
     // parser. `referencedIssues` here mirrors `fleet.ts`'s — both read the
     // `issues` array `plot-plan-meta.sh` emits from the `Issue:` field.
-    const { referencedIssues } = await import('../../src/server/idea.js');
+    const { referencedIssues } = await import('../../src/server/idea.ts');
     const referenced = await referencedIssues({ repoRoot: dir, scriptsDir: SCRIPTS });
     assert.ok(referenced, 'the plans must be readable');
     assert.ok(
@@ -477,7 +477,7 @@ describe('the round trip: the plan removes the row that produced it', () => {
         '', '## Changelog', '', '- superseded', '',
       ].join('\n'),
     });
-    const { referencedIssues } = await import('../../src/server/idea.js');
+    const { referencedIssues } = await import('../../src/server/idea.ts');
     const referenced = await referencedIssues({ repoRoot: dir, scriptsDir: SCRIPTS });
     assert.ok(referenced, 'the plans must be readable');
     assert.deepEqual([...referenced], []);

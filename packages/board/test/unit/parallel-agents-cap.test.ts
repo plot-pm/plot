@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parallelAgentsCapText } from '@plot-pm/domain';
-import { ParallelAgentsStepper } from '../../src/app/components/FleetControls.js';
+import { ParallelAgentsStepper } from '../../src/app/components/FleetControls.tsx';
 
 const render = (value: number): string => renderToStaticMarkup(createElement(ParallelAgentsStepper, { value }));
 

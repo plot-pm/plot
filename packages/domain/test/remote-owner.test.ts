@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownerOfRemote } from '../src/rules/remote-owner.js';
+import { ownerOfRemote } from '../src/rules/remote-owner.ts';
 
 describe('ownerOfRemote', () => {
   describe('an https URL', () => {

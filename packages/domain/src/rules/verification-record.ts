@@ -4,8 +4,8 @@
  * `verifiedValue` and `verificationBody` render them.
  */
 
-import { fencedLines } from './fences.js';
-import { sameCommit } from './same-commit.js';
+import { fencedLines } from './fences.ts';
+import { sameCommit } from './same-commit.ts';
 
 /** What a Delivered plan's verification record answers. */
 export type Verification = 'unverified' | 'supported' | 'refuted' | 'stale';

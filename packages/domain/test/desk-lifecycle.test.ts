@@ -6,7 +6,7 @@ import {
   REFUSALS_LOG,
   type DeskReadings,
   type DeskState,
-} from '../src/rules/desk-lifecycle.js';
+} from '../src/rules/desk-lifecycle.ts';
 
 /** Every member of {@link DeskState}, named once so totality is tested over the real set. */
 const EVERY_STATE: readonly DeskState[] = [

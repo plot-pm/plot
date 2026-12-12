@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Reads and writes `.plot/state/refused-retries.tsv` — one line per branch

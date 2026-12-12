@@ -26,8 +26,8 @@ import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import type { ReleaseTickPorts } from './release-tick.js';
-import { readTagSlices, type TagSlicesPlan } from './release-tag-slices.js';
+import type { ReleaseTickPorts } from './release-tick.ts';
+import { readTagSlices, type TagSlicesPlan } from './release-tag-slices.ts';
 
 /** The adapters one release tick reads and writes through. */
 export interface ReleaseWorld {
@@ -147,7 +147,7 @@ export const planOfChangeset = (text: string): string => parseChangeset(text).pl
  * `unaskable` too: the index never says there is no release PR.
  *
  * @param world - the adapters.
- * @returns the ports {@link import('./release-tick.js').releaseTick} takes.
+ * @returns the ports {@link import('./release-tick.ts').releaseTick} takes.
  */
 export const releasePortsFor = (world: ReleaseWorld): ReleaseTickPorts => ({
   scope: () => sprintScopeRef(world.refs, world.scripts, world.ref),

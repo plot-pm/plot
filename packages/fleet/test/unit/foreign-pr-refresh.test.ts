@@ -9,10 +9,10 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { CrossRepoReference } from '@plot-pm/domain/rules/cross-repo-reference';
 
-import { FOREIGN_PR_STORE_REFRESH_MS, foreignPrWorld, refreshForeignPrStore } from '../../src/shared/foreign-pr-refresh.js';
-import { freshPrState, refreshPrs, type PrWorld } from '../../src/shared/pr-refresh.js';
+import { FOREIGN_PR_STORE_REFRESH_MS, foreignPrWorld, refreshForeignPrStore } from '../../src/shared/foreign-pr-refresh.ts';
+import { freshPrState, refreshPrs, type PrWorld } from '../../src/shared/pr-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
-import { withSaidListing } from './listing-over-said.js';
+import { withSaidListing } from './listing-over-said.ts';
 
 const T0 = Date.parse('2026-11-28T10:00:00Z');
 const PORTAL: CrossRepoReference = { repo: 'ws/portal', number: 31 };

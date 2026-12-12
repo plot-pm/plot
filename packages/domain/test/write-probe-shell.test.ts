@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { writeProbeShell } from '../src/adapters/write-probe/write-probe-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import { runProcess, type ScriptRun } from '../src/adapters/run-script.js';
-import type { ProbePrompt } from '../src/ports/write-probe.js';
-import { FALLBACK_PROMPT } from '../src/rules/prompt.js';
+import { writeProbeShell } from '../src/adapters/write-probe/write-probe-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { runProcess, type ScriptRun } from '../src/adapters/run-script.ts';
+import type { ProbePrompt } from '../src/ports/write-probe.ts';
+import { FALLBACK_PROMPT } from '../src/rules/prompt.ts';
 
 /** The prompt template Plot ships, which `plot-init` copies to `.plot/worker-prompt.sh`. */
 const templatePath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'plot', 'templates', 'worker-prompt.sh');

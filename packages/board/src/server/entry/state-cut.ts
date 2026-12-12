@@ -4,7 +4,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cutBooking, pushTargetOf, pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer } from './ladder.js';
+import { cutBooking, pushTargetOf, pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer } from './ladder.ts';
 
 /**
  * Cuts a booking worktree for a lifecycle write made outside the ladder, and

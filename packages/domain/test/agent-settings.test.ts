@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agentSettingsRefusal } from '../src/rules/agent-settings.js';
+import { agentSettingsRefusal } from '../src/rules/agent-settings.ts';
 
 /**
  * The refusal in front of every fleet agent's settings file.

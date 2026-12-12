@@ -1,5 +1,5 @@
-import type { RouteDecisionFileReading, RouteDecisionRecord } from '../entities/route-decision.js';
-import type { PortResult } from '../port-result.js';
+import type { RouteDecisionFileReading, RouteDecisionRecord } from '../entities/route-decision.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps a person's route decision on each PR: one file per PR under the shared

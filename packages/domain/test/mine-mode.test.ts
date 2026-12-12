@@ -10,7 +10,7 @@ import {
   parsePersonDirectory,
   type MineModeStorage,
   type Reader,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const reader: Reader = { hostUser: 'jwloka' };
 const storage = (mineOnly?: string, strict?: string): MineModeStorage => ({ mineOnly, strict });

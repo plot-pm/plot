@@ -2,17 +2,17 @@
 // the argument check and reach `mergeAt` — the floor the head-moved fix needs.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
-import type { MergePorts } from '../../src/server/entry/merge.js';
+import type { MergePorts } from '../../src/server/entry/merge.ts';
 
 const captured: [number, string][] = [];
-vi.mock('../../src/server/entry/merge.js', () => ({
+vi.mock('../../src/server/entry/merge.ts', () => ({
   mergeAt: vi.fn(async (_ports: MergePorts, pr: number, sha: string) => {
     captured.push([pr, sha]);
     return { merged: false, reason: 'host-refused', detail: 'stubbed' };
   }),
 }));
 
-const { run } = await import('../../src/server/entry/main.js');
+const { run } = await import('../../src/server/entry/main.ts');
 
 describe('plot-ask merge sha length', () => {
   afterEach(() => {

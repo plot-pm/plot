@@ -2,8 +2,8 @@
 // design's "Links by Row" table. One test per row of the table: a test that
 // checks only the slice-at-a-gate row passes with every other row wrong.
 import { describe, it, expect } from 'vitest';
-import { ACTING_ON_CHARS } from '../src/rules/elide-middle.js';
-import { youCaseOf, type AgentPlacement, type ItemPlacement, type PrReading, type YouReason } from '../src/rules/delivery-placement.js';
+import { ACTING_ON_CHARS } from '../src/rules/elide-middle.ts';
+import { youCaseOf, type AgentPlacement, type ItemPlacement, type PrReading, type YouReason } from '../src/rules/delivery-placement.ts';
 import {
   youFooter,
   ROW_COLUMNS,
@@ -27,9 +27,9 @@ import {
   type DeliverySwitches,
   type ItemRowFacts,
   noActorDo,
-} from '../src/rules/delivery-row-form.js';
-import { releaseScopeSprintOf } from '../src/rules/release-scope.js';
-import { releaseUnbooked } from '../src/rules/release-unbooked.js';
+} from '../src/rules/delivery-row-form.ts';
+import { releaseScopeSprintOf } from '../src/rules/release-scope.ts';
+import { releaseUnbooked } from '../src/rules/release-unbooked.ts';
 
 const work = (group: 'at-a-gate' | 'being-built' | 'queued', agents: string[] = [], kind: ItemPlacement['kind'] = 'slice'): ItemPlacement =>
   ({ id: 'slice:a', kind, section: 'work-items', group, reason: null, agents });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FileChange } from '../src/ports/refs.js';
-import { releaseHeadVerdict } from '../src/rules/release-head.js';
+import type { FileChange } from '../src/ports/refs.ts';
+import { releaseHeadVerdict } from '../src/rules/release-head.ts';
 
 const change = (path: string, over: Partial<FileChange> = {}): FileChange => ({ path, status: 'modified', hunks: [], ...over });
 const version = (path: string, from = '2.30.0', to = '2.31.0'): FileChange =>

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { branchState, type BranchReadings } from '@plot-pm/domain';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { PrRecord } from '../../src/server/fleet.js';
-import type { BranchState, FleetReading, WorkerState } from '../../src/contract/schema.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
+import type { BranchState, FleetReading, WorkerState } from '../../src/contract/schema.ts';
 
 // THE THREE ROWS MEASURED 2026-09-30, rebuilt as fixtures. Each state is
 // derived by the domain rule from the readings the row had, then placed by

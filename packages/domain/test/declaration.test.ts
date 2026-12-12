@@ -7,7 +7,7 @@ import {
   isComplete,
   readDeclaration,
   type Declaration,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The contract, and the four readings it must keep apart.

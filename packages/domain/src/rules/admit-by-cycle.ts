@@ -1,10 +1,10 @@
-import type { TicketRecord } from '../entities/ticket-record.js';
-import { knownPhaseOf, planPhaseOf } from './phase-gate.js';
-import { ADMITTED_BY_CYCLE, issuesOf } from './state-transition.js';
-import { activeSprintOf, ticketRecordOf } from './sprint-ticket-record.js';
-import { unstruckSprintMembers, type SprintFile } from './sprint-membership.js';
-import { branchClaims } from './cross-repo-reference.js';
-import { findMemberLine } from '../transitions/sprint-member.js';
+import type { TicketRecord } from '../entities/ticket-record.ts';
+import { knownPhaseOf, planPhaseOf } from './phase-gate.ts';
+import { ADMITTED_BY_CYCLE, issuesOf } from './state-transition.ts';
+import { activeSprintOf, ticketRecordOf } from './sprint-ticket-record.ts';
+import { unstruckSprintMembers, type SprintFile } from './sprint-membership.ts';
+import { branchClaims } from './cross-repo-reference.ts';
+import { findMemberLine } from '../transitions/sprint-member.ts';
 
 /** Why {@link admitByCycle} refused, named for a caller to branch on. */
 export type AdmitRefusalReason =

@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { Detached } from '../../ports/detached.js';
-import { KILL_GRACE_MS } from '../run-script.js';
-import { reviewLockPid, reviewRunLive, type ReviewRunEntry, type ReviewStart } from '../../rules/review-run.js';
+import type { Detached } from '../../ports/detached.ts';
+import { KILL_GRACE_MS } from '../run-script.ts';
+import { reviewLockPid, reviewRunLive, type ReviewRunEntry, type ReviewStart } from '../../rules/review-run.ts';
 
 /** Where the live review runs are recorded, one entry per PR and head. */
 export const reviewInFlightPath = (repoRoot: string): string =>

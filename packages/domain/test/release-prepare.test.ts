@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import type { Sprint } from '../src/entities/sprint.js';
-import { workflowOfCheck } from '../src/rules/default-branch.js';
-import type { FileChange } from '../src/ports/refs.js';
-import type { RunLogLine } from '../src/ports/run-log.js';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import type { Sprint } from '../src/entities/sprint.ts';
+import { workflowOfCheck } from '../src/rules/default-branch.ts';
+import type { FileChange } from '../src/ports/refs.ts';
+import type { RunLogLine } from '../src/ports/run-log.ts';
 import {
   encodeNotifyOutcome,
   groupChangesets,
@@ -14,7 +14,7 @@ import {
   type ReleasePrepareReadings,
   releaseStageView,
   releaseStageViewOf,
-} from '../src/rules/release-prepare.js';
+} from '../src/rules/release-prepare.ts';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);

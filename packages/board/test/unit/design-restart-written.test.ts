@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
-import { restart, type Context } from '../../src/server/entry/design.js';
+import { restart, type Context } from '../../src/server/entry/design.ts';
 
 const SLUG = 'ship-it';
 const PLAN = `docs/plans/x-${SLUG}.md`;

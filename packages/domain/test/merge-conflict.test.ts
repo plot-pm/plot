@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MERGE_CONFLICT_HEADING, mergeConflictCorrection } from '../src/rules/merge-conflict.js';
+import { MERGE_CONFLICT_HEADING, mergeConflictCorrection } from '../src/rules/merge-conflict.ts';
 
 const BRANCH = 'bug/a-desk-merges-main-when-its-pr-conflicts';
 

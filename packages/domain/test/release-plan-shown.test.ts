@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parsePersonDirectory } from '../src/entities/person.js';
-import { releasePlanCounts, releasePlanOwnership, releasePlanShown } from '../src/rules/release-plan-shown.js';
+import { parsePersonDirectory } from '../src/entities/person.ts';
+import { releasePlanCounts, releasePlanOwnership, releasePlanShown } from '../src/rules/release-plan-shown.ts';
 
 const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me, me@example.com; them = Them') };
 const assigned = (assignee: string) => ({ assignee });

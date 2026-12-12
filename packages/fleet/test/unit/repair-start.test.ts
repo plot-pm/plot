@@ -7,7 +7,7 @@ import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { PortResult } from '@plot-pm/domain';
 import { RERUN_GRACE_MS, type RoleRunReading } from '@plot-pm/domain/rules/repair-start';
 
-import { repairStartTick, type RepairStartWorld } from '../../src/shared/repair-start.js';
+import { repairStartTick, type RepairStartWorld } from '../../src/shared/repair-start.ts';
 
 const T0 = Date.parse('2026-10-30T10:00:00.000Z');
 const GREEN = 'g'.repeat(40);

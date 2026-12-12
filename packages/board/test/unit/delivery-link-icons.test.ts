@@ -3,14 +3,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { deliveryHeader, type LinkIconKind, type ReleaseGroupView } from '@plot-pm/domain';
 import { readFileSync } from 'node:fs';
-import { IssueRowSchema } from '../../src/contract/schema.js';
-import { LinkIcon, LINK_GLYPH } from '../../src/app/components/LinkIcon.js';
-import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
-import { LineLinks, LineSlice, PlanName, PlanOwner } from '../../src/app/components/ReleasePlanParts.js';
-import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.js';
-import { ReleaseGroup } from '../../src/app/components/ReleaseGroup.js';
-import { TicketsSectionView } from '../../src/app/components/TicketsSection.js';
-import { MasterAgentLine, RowCell, type LinkHandlers } from '../../src/app/components/DeliveryRows.js';
+import { IssueRowSchema } from '../../src/contract/schema.ts';
+import { LinkIcon, LINK_GLYPH } from '../../src/app/components/LinkIcon.tsx';
+import { GLYPH_PATH } from '../../src/app/lib/glyphs.ts';
+import { LineLinks, LineSlice, PlanName, PlanOwner } from '../../src/app/components/ReleasePlanParts.tsx';
+import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.tsx';
+import { ReleaseGroup } from '../../src/app/components/ReleaseGroup.tsx';
+import { TicketsSectionView } from '../../src/app/components/TicketsSection.tsx';
+import { MasterAgentLine, RowCell, type LinkHandlers } from '../../src/app/components/DeliveryRows.tsx';
 
 /**
  * Every Delivery-tab artifact draws as a link tuple: a bordered `data-link-tuple` pill whose segments each name their

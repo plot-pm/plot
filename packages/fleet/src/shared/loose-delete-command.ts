@@ -4,8 +4,8 @@ import { answered, failed, looseDelete, type Caller, type Host, type LooseDelete
 import { hostShell, refsGit, refsRemoteGit, treesGit } from '@plot-pm/domain/adapters';
 import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
 import type { OriginPlanReading } from '@plot-pm/domain/rules/origin-resume';
-import { originNamingPlanFor } from './origin-desk.js';
-import { resolveManifestDir } from './registry.js';
+import { originNamingPlanFor } from './origin-desk.ts';
+import { resolveManifestDir } from './registry.ts';
 
 /** The ports the delete controller reads and writes through; a test replaces each. */
 export interface LooseDeletePorts {

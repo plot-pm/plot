@@ -13,7 +13,7 @@ import {
   implementStatePath,
   startImplement,
 } from '@plot-pm/fleet/shared/implement-run';
-import { endHeldRuns, parseRunMarker, readRunState } from '../../src/server/board-run.js';
+import { endHeldRuns, parseRunMarker, readRunState } from '../../src/server/board-run.ts';
 import { rmTree } from '../helpers.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

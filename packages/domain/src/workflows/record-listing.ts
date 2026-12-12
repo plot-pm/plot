@@ -1,5 +1,5 @@
-import { answered, type PortResult } from '../port-result.js';
-import type { Refs, TreeBlob } from '../ports/refs.js';
+import { answered, type PortResult } from '../port-result.ts';
+import type { Refs, TreeBlob } from '../ports/refs.ts';
 import {
   DEFAULT_STATE_BRANCH,
   lagLine,
@@ -12,8 +12,8 @@ import {
   type LagLine,
   type RecordRef,
   type RemovedKeyFinding,
-} from '../rules/record-ref.js';
-import { commitsAhead } from './state-sync.js';
+} from '../rules/record-ref.ts';
+import { commitsAhead } from './state-sync.ts';
 
 /** Where plan records live: the `State branch` key and the default branch. */
 export interface RecordSource {

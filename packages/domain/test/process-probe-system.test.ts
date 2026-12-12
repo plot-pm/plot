@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 
-import { processProbeSystem } from '../src/adapters/process-probe/process-probe-system.js';
-import { IMPLEMENT_LOCK_SKEW_MS } from '../src/rules/implement-lock.js';
+import { processProbeSystem } from '../src/adapters/process-probe/process-probe-system.ts';
+import { IMPLEMENT_LOCK_SKEW_MS } from '../src/rules/implement-lock.ts';
 
 /** A pid no process holds: one that just exited. */
 const deadPid = (): number => {

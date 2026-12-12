@@ -1,4 +1,4 @@
-import { BranchStateSchema, type BranchState } from '../entities/fleet.js';
+import { BranchStateSchema, type BranchState } from '../entities/fleet.ts';
 
 /*
  * A BRANCH'S STATE IS DERIVED FROM GIT AND THE HOST, so a transition here is a

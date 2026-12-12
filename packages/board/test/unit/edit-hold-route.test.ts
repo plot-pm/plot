@@ -13,7 +13,7 @@ import type { EditHoldPorts } from '@plot-pm/domain/workflows/edit-hold';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
-import { handleEditHold, handleEditHoldLift } from '../../src/server/edit-hold-route.js';
+import { handleEditHold, handleEditHoldLift } from '../../src/server/edit-hold-route.ts';
 
 const AT = Date.parse('2026-12-08T10:00:00Z');
 const branch = 'feature/in-review';

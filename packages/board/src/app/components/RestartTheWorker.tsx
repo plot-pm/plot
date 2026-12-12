@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ContinueRefusal } from '@plot-pm/domain';
-import { refusalWord } from './ContinueWithAnAnswer.js';
-import { boardUrl } from '../lib/board-path.js';
+import { refusalWord } from './ContinueWithAnAnswer.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** The button's label. */
 export const RESTART_LABEL = 'Restart the worker';

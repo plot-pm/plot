@@ -18,8 +18,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { performLoopWrites, type LoopWrite, type LoopWritePorts } from '@plot-pm/fleet/server/entry/loop-writes';
-import { findingsInLog, MONITOR_LOGS } from '../../src/server/findings.js';
-import { FindingSchema } from '../../src/contract/index.js';
+import { findingsInLog, MONITOR_LOGS } from '../../src/server/findings.ts';
+import { FindingSchema } from '../../src/contract/index.ts';
 import { rmTree } from '../helpers.mjs';
 
 /** A `Processes` double that answers nothing — unused by this write kind. */

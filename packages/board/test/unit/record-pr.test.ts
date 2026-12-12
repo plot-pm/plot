@@ -3,8 +3,8 @@ import type { PlanStore, PortResult } from '@plot-pm/domain';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { Refused, type PushLock } from '../../src/server/entry/ladder.js';
-import { parseRecordPrArgs, recordPr, type RecordPrContext } from '../../src/server/entry/record-pr.js';
+import { Refused, type PushLock } from '../../src/server/entry/ladder.ts';
+import { parseRecordPrArgs, recordPr, type RecordPrContext } from '../../src/server/entry/record-pr.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 

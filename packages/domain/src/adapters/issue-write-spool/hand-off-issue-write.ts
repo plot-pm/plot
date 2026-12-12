@@ -1,6 +1,6 @@
-import type { IssueWrite } from '../../entities/issue-write.js';
-import type { IssueWriteSpool } from '../../ports/issue-write-spool.js';
-import type { Tracker } from '../../ports/tracker.js';
+import type { IssueWrite } from '../../entities/issue-write.ts';
+import type { IssueWriteSpool } from '../../ports/issue-write-spool.ts';
+import type { Tracker } from '../../ports/tracker.ts';
 
 /**
  * Hands the row a successful tracker write changed to the spool fleetd drains

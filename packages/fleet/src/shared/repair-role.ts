@@ -9,7 +9,7 @@ import { failedStart } from '@plot-pm/domain/rules/failed-start';
 import { roleCommand, type RoleAgentRef } from '@plot-pm/domain/rules/role-command';
 import type { RoleRunReading } from '@plot-pm/domain/rules/repair-start';
 import { roleRunAlive } from '@plot-pm/domain/rules/role-run-alive';
-import { roleFilesAt } from './role-files.js';
+import { roleFilesAt } from './role-files.ts';
 
 /** What the starter reads and acts through. */
 export interface RepairRoleDeps {

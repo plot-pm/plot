@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { linkAfter, linkAfterEnd, type SnapshotLink } from '../src/rules/snapshot-link.js';
-import { emptySnapshot } from '../src/entities/snapshot.js';
+import { linkAfter, linkAfterEnd, type SnapshotLink } from '../src/rules/snapshot-link.ts';
+import { emptySnapshot } from '../src/entities/snapshot.ts';
 
 describe('linkAfter', () => {
   const held = { epoch: 'e1', snapshot: { ...emptySnapshot(), generation: 4 } };

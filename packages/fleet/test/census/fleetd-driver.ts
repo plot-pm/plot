@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
-import { startSession, type Session, type SessionEnd } from './census-session.js';
-import type { FleetdEntry } from './fleetd-entry-build.js';
-import { SYSTEMD_UNIT_VARS, type Sandbox } from './sandbox.js';
+import { startSession, type Session, type SessionEnd } from './census-session.ts';
+import type { FleetdEntry } from './fleetd-entry-build.ts';
+import { SYSTEMD_UNIT_VARS, type Sandbox } from './sandbox.ts';
 
 export type FleetdRun = {
   session: Session;

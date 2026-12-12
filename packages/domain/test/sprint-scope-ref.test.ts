@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { sprintScopeRef } from '../src/adapters/sprint-scope-ref.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { answered } from '../src/port-result.js';
-import type { Scripts } from '../src/ports/scripts.js';
+import { sprintScopeRef } from '../src/adapters/sprint-scope-ref.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { answered } from '../src/port-result.ts';
+import type { Scripts } from '../src/ports/scripts.ts';
 
 /**
  * `sprintScopeRef` against a REAL repository, to prove the one property a

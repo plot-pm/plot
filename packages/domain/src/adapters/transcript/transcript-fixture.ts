@@ -1,5 +1,5 @@
-import { answered, type PortResult } from '../../port-result.js';
-import type { QuietReading, Transcript } from '../../ports/transcript.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { QuietReading, Transcript } from '../../ports/transcript.ts';
 
 /** What a fixture `Transcript` answers from, keyed by worktree. */
 export interface TranscriptFixture {

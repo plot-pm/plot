@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { Host, HostRefusal } from '@plot-pm/domain/ports/host';
-import { approveHostOf } from '../../src/server/entry/approve.js';
+import { approveHostOf } from '../../src/server/entry/approve.ts';
 
 const row = (number: number): Pr => ({
   number, repo: '', head: `idea/p${number}`, base: 'main', state: 'MERGED', mergedAt: '2026-11-17T10:00:00Z', mergeCommit: 'm',

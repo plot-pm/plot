@@ -4,13 +4,13 @@ import { bookReleasedAction } from '@plot-pm/domain/rules/delivery-row-form';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import { releaseHoldRowLine } from '@plot-pm/domain/rules/release-hold-person';
-import type { ReleaseGroupOf } from '../lib/agent-rows/delivery-readings.js';
-import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.js';
-import { readRegistration } from '../lib/passkey-client.js';
-import { finishReleaseVersion } from '../lib/release-finish.js';
-import { artifactTuple } from '../lib/tuple-row.js';
-import { LinkTupleView } from './TupleRow.js';
-import { ReleaseApprove } from './ReleaseApprove.js';
+import type { ReleaseGroupOf } from '../lib/agent-rows/delivery-readings.ts';
+import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.ts';
+import { readRegistration } from '../lib/passkey-client.ts';
+import { finishReleaseVersion } from '../lib/release-finish.ts';
+import { artifactTuple } from '../lib/tuple-row.ts';
+import { LinkTupleView } from './TupleRow.tsx';
+import { ReleaseApprove } from './ReleaseApprove.tsx';
 
 const noTicket = () => undefined;
 

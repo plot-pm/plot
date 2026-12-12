@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, scenario, fleet, row, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, fleet, row, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * A PERSON'S UNANSWERED COMMENT — what is seen.

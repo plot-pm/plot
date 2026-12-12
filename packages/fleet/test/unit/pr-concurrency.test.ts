@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyReaction, freshPrState, hostReaction, prConcurrencyBound } from '../../src/shared/pr-refresh.js';
+import { applyReaction, freshPrState, hostReaction, prConcurrencyBound } from '../../src/shared/pr-refresh.ts';
 
 /**
  * THE DEFECT THIS FILE EXISTS FOR: nothing bounded how many host calls were open

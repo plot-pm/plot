@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { JiraApi } from '../src/adapters/tracker/jira-api.js';
-import { trackerReadsFor } from '../src/adapters/tracker/tracker-transport.js';
-import { trackerFor } from '../src/adapters/tracker/tracker-resolve.js';
-import { trackerTransportLine, trackerTransportOf, trackerTransportStatusLine } from '../src/rules/tracker-transport.js';
+import type { JiraApi } from '../src/adapters/tracker/jira-api.ts';
+import { trackerReadsFor } from '../src/adapters/tracker/tracker-transport.ts';
+import { trackerFor } from '../src/adapters/tracker/tracker-resolve.ts';
+import { trackerTransportLine, trackerTransportOf, trackerTransportStatusLine } from '../src/rules/tracker-transport.ts';
 
 /** Every script path is absent: a read that started a process would fail, so an answer proves none started. */
 const context = { repoRoot: '/nonexistent', scriptDir: '/nonexistent' };

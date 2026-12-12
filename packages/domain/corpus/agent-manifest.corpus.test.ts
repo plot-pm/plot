@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { agentsFs } from '../src/adapters/agents/agents-fs.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { agentsFs } from '../src/adapters/agents/agents-fs.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE DECLARED DUPLICATE: `agentsFs(...).register` and the dispatcher's

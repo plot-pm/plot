@@ -14,8 +14,8 @@ import {
   runLogFixture,
 } from '@plot-pm/domain/adapters';
 import type { BoundedRun, Write } from '@plot-pm/domain';
-import type { LoopWrite, LoopWritePorts } from '../../src/server/entry/loop-writes.js';
-import { performLoopWrites } from '../../src/server/entry/loop-writes.js';
+import type { LoopWrite, LoopWritePorts } from '../../src/server/entry/loop-writes.ts';
+import { performLoopWrites } from '../../src/server/entry/loop-writes.ts';
 
 const WORKTREE = '/tmp/desk';
 

@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { fleetStoppedFile, fleetStoppedPath } from '../src/adapters/fleet-stopped/fleet-stopped-file.js';
-import { FLEET_STOPPED_VERSION, type FleetStopped } from '../src/entities/fleet-stopped.js';
+import { fleetStoppedFile, fleetStoppedPath } from '../src/adapters/fleet-stopped/fleet-stopped-file.ts';
+import { FLEET_STOPPED_VERSION, type FleetStopped } from '../src/entities/fleet-stopped.ts';
 
 const record: FleetStopped = {
   v: FLEET_STOPPED_VERSION,

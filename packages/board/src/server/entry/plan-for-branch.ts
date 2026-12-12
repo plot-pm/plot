@@ -29,7 +29,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { findPlanForBranch, planBaseFor } from './plan-lookup.js';
+import { findPlanForBranch, planBaseFor } from './plan-lookup.ts';
 
 /** One printed line: the plan file, the slice, the base and the title. */
 const lineOf = (file: string, slice: string, base: string, title: string): string =>

@@ -3,9 +3,9 @@
  *
  * @module
  */
-import { approvalArm } from './approval-arm.js';
-import { panelDir, readJuror, readPanel, type Commitment } from './panel.js';
-import { shapeRefusal, type ApproveShape } from './shape-refusal.js';
+import { approvalArm } from './approval-arm.ts';
+import { panelDir, readJuror, readPanel, type Commitment } from './panel.ts';
+import { shapeRefusal, type ApproveShape } from './shape-refusal.ts';
 
 /** The commitment a cycle plan's decision panel writes: `Position: <proceed|amend|reject>`. */
 export const CYCLE_PLAN_COMMITMENT: Commitment = { label: 'Position', positions: ['proceed', 'amend', 'reject'] };

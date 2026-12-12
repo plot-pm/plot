@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { startableSlices } from '../src/workflows/assign.js';
-import type { HeldSlice } from '../src/rules/queue.js';
+import { startableSlices } from '../src/workflows/assign.ts';
+import type { HeldSlice } from '../src/rules/queue.ts';
 
 const held = (hold: HeldSlice['hold']): HeldSlice => ({
   branch: `feature/${hold}`,

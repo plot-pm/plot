@@ -5,7 +5,7 @@ import {
   publishedDescription,
   MIN_DESCRIPTION,
   type ChangesetProblem,
-} from '../src/rules/changeset.js';
+} from '../src/rules/changeset.ts';
 
 /**
  * The changeset rule, tested against the file shapes that produced the defect.

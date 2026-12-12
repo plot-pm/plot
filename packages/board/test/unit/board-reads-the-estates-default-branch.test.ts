@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DefaultBranchReading } from '@plot-pm/domain';
 import { defaultBranchFile } from '@plot-pm/domain/adapters';
 
-import { boardState } from '../../src/server/controllers/fleet-state.js';
-import { askOnce } from '../../src/server/entry/ask.js';
-import { boardQueryFor, mockEstate, realEstate } from '../../src/server/estate.js';
-import { stopFleetRefresh } from '../../src/server/fleet.js';
+import { boardState } from '../../src/server/controllers/fleet-state.ts';
+import { askOnce } from '../../src/server/entry/ask.ts';
+import { boardQueryFor, mockEstate, realEstate } from '../../src/server/estate.ts';
+import { stopFleetRefresh } from '../../src/server/fleet.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /**
  * THE BOARD READS THE DEFAULT-BRANCH READING FROM THE ESTATE THE PROCESS CHOSE

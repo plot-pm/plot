@@ -1,7 +1,7 @@
-import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { unaskable, type PortResult } from '../../port-result.js';
-import type { BuildPort, BuildSystem } from '../../ports/build.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { unaskable, type PortResult } from '../../port-result.ts';
+import type { BuildPort, BuildSystem } from '../../ports/build.ts';
 
 /**
  * A CI system a repository never declared.

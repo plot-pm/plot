@@ -1,6 +1,6 @@
-import type { PasskeyCredential, PasskeyStore } from '../entities/passkey.js';
-import type { PortResult } from '../port-result.js';
-import type { PasskeyCheck } from '../rules/passkey-verdict.js';
+import type { PasskeyCredential, PasskeyStore } from '../entities/passkey.ts';
+import type { PortResult } from '../port-result.ts';
+import type { PasskeyCheck } from '../rules/passkey-verdict.ts';
 
 /** The fields of a WebAuthn assertion the server needs, each base64url as the browser sent it. */
 export interface PasskeyAssertion {

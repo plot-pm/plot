@@ -2,9 +2,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.js';
-import { spawnLogOf, startFleetd } from './fleetd-driver.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
+import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.ts';
+import { spawnLogOf, startFleetd } from './fleetd-driver.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
 
 // The census entry, run without `strace`: it must drive fleetd's `run` through
 // completed passes on the manual clock, reach the calls the census rows count,

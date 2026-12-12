@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import type { WorkflowShaRun } from '../src/entities/build.js';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
-import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entities/default-branch.js';
-import { redMainStep } from '../src/rules/repair.js';
+import type { WorkflowShaRun } from '../src/entities/build.ts';
+import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.ts';
+import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entities/default-branch.ts';
+import { redMainStep } from '../src/rules/repair.ts';
 import {
   RERUN_GRACE_MS,
   lastGreenRerunOverdue,
@@ -12,7 +12,7 @@ import {
   rerunSettledOf,
   type RepairStartActionInput,
   type RerunReading,
-} from '../src/rules/repair-start.js';
+} from '../src/rules/repair-start.ts';
 
 const ASKED = Date.parse('2026-10-30T07:00:00Z');
 const AFTER = ASKED + RERUN_GRACE_MS;

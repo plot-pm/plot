@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shapeReadingAt } from '../src/rules/shape-reading.js';
+import { shapeReadingAt } from '../src/rules/shape-reading.ts';
 
 /** A plan whose Status names the given shape, or no Shape line. */
 const plan = (shape?: string): string =>

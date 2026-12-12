@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunLogLine } from '../src/ports/run-log.js';
-import { nobodyEpisodeKey, nobodyEpisodesOf, whoseTurn, type TurnTick } from '../src/rules/whose-turn.js';
+import type { RunLogLine } from '../src/ports/run-log.ts';
+import { nobodyEpisodeKey, nobodyEpisodesOf, whoseTurn, type TurnTick } from '../src/rules/whose-turn.ts';
 
 const HEAD = 'a'.repeat(40);
 

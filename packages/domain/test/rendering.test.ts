@@ -8,8 +8,8 @@ import {
   pathsOf,
   pathsNamedBy,
   HOLD_FILE,
-} from '../src/index.js';
-import type { Decision, Write } from '../src/index.js';
+} from '../src/index.ts';
+import type { Decision, Write } from '../src/index.ts';
 
 /** `memberLineIndex` recognizes a member line only under a Must, Should or Could heading. */
 const MUST = (line: string): string => `### Must Have\n\n${line}`;

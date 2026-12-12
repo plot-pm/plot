@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { appKeyShell } from '../src/adapters/merger-app/app-key-shell.js';
-import { appKeyStartLines } from '../src/rules/app-key-start-lines.js';
-import { probeAppKeysAtStart } from '../src/workflows/app-key-start-probe.js';
+import { appKeyShell } from '../src/adapters/merger-app/app-key-shell.ts';
+import { appKeyStartLines } from '../src/rules/app-key-start-lines.ts';
+import { probeAppKeysAtStart } from '../src/workflows/app-key-start-probe.ts';
 
 const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../skills/plot/scripts');
 const KEY_ENV = ['PLOT_REVIEW_APP_KEY', 'PLOT_MERGER_APP_KEY', 'PLOT_WRITER_APP_KEY', 'XDG_CONFIG_HOME'];

@@ -92,9 +92,9 @@ import { processAnswers } from '@plot-pm/domain/adapters/git-dirs/git-dirs';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
 import { readBrief } from '@plot-pm/domain/workflows/brief-ref';
 import { briefPath } from '@plot-pm/domain/rules/brief-path';
-import { startWatchSet, type RunningWatchSet } from '../../shared/watch-set.js';
-import { startSafetyNet } from '../../shared/safety-net.js';
-import { tickWake } from '../../shared/tick-wake.js';
+import { startWatchSet, type RunningWatchSet } from '../../shared/watch-set.ts';
+import { startSafetyNet } from '../../shared/safety-net.ts';
+import { tickWake } from '../../shared/tick-wake.ts';
 import type { SliceRefusal, RefusedSliceRecord } from '@plot-pm/domain/ports/refused-slices';
 import type { RefusedRetryMarks } from '@plot-pm/domain/ports/refused-retries';
 import { refusedRetryDue } from '@plot-pm/domain/rules/refused-retry';
@@ -121,12 +121,12 @@ import type { Performer } from '@plot-pm/domain/ports/performer';
 import type { Host, MergedAnswer, PrListingRow } from '@plot-pm/domain/ports/host';
 import { earliestDeadline, ISSUE_REFRESH_MS, nextDeadline, PR_READ_BEAT_MS, settledRed, type NextDeadline } from '@plot-pm/domain';
 import type { FleetdLoop, HeldSlice, PortResult, StateHome, StateHomeAnswer } from '@plot-pm/domain';
-import { stateHomeOfOpts } from '../../shared/action-log.js';
-import { editHoldReader, type EditHoldReader } from '../../shared/edit-hold-read.js';
-import { refusalReleaseHint } from '../../shared/dispatch-command.js';
+import { stateHomeOfOpts } from '../../shared/action-log.ts';
+import { editHoldReader, type EditHoldReader } from '../../shared/edit-hold-read.ts';
+import { refusalReleaseHint } from '../../shared/dispatch-command.ts';
 import { answered, failed } from '@plot-pm/domain';
-import { agentFindingsOver } from '../../shared/agent-findings.js';
-import { startFleetdHeartbeat, supervisedFrom, trackBridgeWrites } from '../../shared/fleetd-heartbeat.js';
+import { agentFindingsOver } from '../../shared/agent-findings.ts';
+import { startFleetdHeartbeat, supervisedFrom, trackBridgeWrites } from '../../shared/fleetd-heartbeat.ts';
 import { deskDead, type DeskDeadAnswer } from '@plot-pm/domain/rules/desk-dead';
 import type { Processes } from '@plot-pm/domain/ports/processes';
 import { landed, type LandedAnswer } from '@plot-pm/domain/rules/landed';
@@ -164,47 +164,47 @@ import { roleCommand, type RoleAgentRef } from '@plot-pm/domain/rules/role-comma
 import { UNBLOCKER_BOUND_SECONDS } from '@plot-pm/domain/rules/unblocker-due';
 import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
 
-import { parseManifest, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type AgentEntry } from '../../shared/registry.js';
-import { fleetPrs, fleetScan, startFleetClock } from '../../shared/fleet-clock.js';
-import { foreignPrWorld } from '../../shared/foreign-pr-refresh.js';
-import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, recordedPrNumbersOf, storeReadTimesOf, type NamedForeignPrsPorts } from '../../shared/walk-index.js';
-import { recordedPrWorld } from '../../shared/recorded-pr-refresh.js';
+import { parseManifest, AGENT_MANIFEST_DIR, AGENT_MANIFEST_DIR_KEY, type AgentEntry } from '../../shared/registry.ts';
+import { fleetPrs, fleetScan, startFleetClock } from '../../shared/fleet-clock.ts';
+import { foreignPrWorld } from '../../shared/foreign-pr-refresh.ts';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, recordedPrNumbersOf, storeReadTimesOf, type NamedForeignPrsPorts } from '../../shared/walk-index.ts';
+import { recordedPrWorld } from '../../shared/recorded-pr-refresh.ts';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
-import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.js';
-import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.js';
-import { fleetAutoWrites } from '../../shared/auto-writes.js';
-import { heldPlanNames, planLinesFor, readPlanLines } from '../../shared/plan-lines.js';
-import type { ConversationHolds, NotOpenHolds } from '../../shared/auto-merge.js';
-import { verifyingCount } from '../../shared/auto-verify.js';
-import { specRunningCount } from '../../shared/auto-design.js';
-import { boundSecondsOf, boundSecondsOfKey, pidAlive } from '../../shared/fleet-run.js';
-import { readAutoReview, REVIEW_BOUND_MS } from '../../shared/auto-review.js';
-import { releaseLine, releaseTick } from '../../shared/release-tick.js';
-import { repairStartWorldOf } from '../../shared/repair-start-world.js';
-import { repairStartTick } from '../../shared/repair-start.js';
-import { repairRevertTick } from '../../shared/revert-start.js';
-import { revertWorldOf } from '../../shared/revert-start-world.js';
-import { releasePortsFor } from '../../shared/release-world.js';
+import { stateSyncStampOf, stateSyncTick } from '../../shared/state-sync-tick.ts';
+import { escalationPostWorldFor, postEscalation } from '../../shared/escalation-post.ts';
+import { fleetAutoWrites } from '../../shared/auto-writes.ts';
+import { heldPlanNames, planLinesFor, readPlanLines } from '../../shared/plan-lines.ts';
+import type { ConversationHolds, NotOpenHolds } from '../../shared/auto-merge.ts';
+import { verifyingCount } from '../../shared/auto-verify.ts';
+import { specRunningCount } from '../../shared/auto-design.ts';
+import { boundSecondsOf, boundSecondsOfKey, pidAlive } from '../../shared/fleet-run.ts';
+import { readAutoReview, REVIEW_BOUND_MS } from '../../shared/auto-review.ts';
+import { releaseLine, releaseTick } from '../../shared/release-tick.ts';
+import { repairStartWorldOf } from '../../shared/repair-start-world.ts';
+import { repairStartTick } from '../../shared/repair-start.ts';
+import { repairRevertTick } from '../../shared/revert-start.ts';
+import { revertWorldOf } from '../../shared/revert-start-world.ts';
+import { releasePortsFor } from '../../shared/release-world.ts';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
-import { runDeskRelay } from '../../shared/desk-relay.js';
-import { runIndexMonitor, sliceBranchesAtTip, sliceBranchesOf } from '../../shared/index-monitor.js';
-import { fleetIssues, fleetIssueWrites, freshIssueState, issueGateOf } from '../../shared/issue-refresh.js';
-import { freshPrState, withHostSlot } from '../../shared/pr-refresh.js';
-import { refreshOnChange, refreshWithBases } from '../../shared/default-branch-refresh.js';
-import { defaultBranchWorldFor, tipMovedFor } from '../../shared/default-branch-world.js';
-import { createSnapshotHolder, failUnread, readOf, registryEntryOf, type RecordReading, type SnapshotHolder } from '../../shared/snapshot-fill.js';
+import { runDeskRelay } from '../../shared/desk-relay.ts';
+import { runIndexMonitor, sliceBranchesAtTip, sliceBranchesOf } from '../../shared/index-monitor.ts';
+import { fleetIssues, fleetIssueWrites, freshIssueState, issueGateOf } from '../../shared/issue-refresh.ts';
+import { freshPrState, withHostSlot } from '../../shared/pr-refresh.ts';
+import { refreshOnChange, refreshWithBases } from '../../shared/default-branch-refresh.ts';
+import { defaultBranchWorldFor, tipMovedFor } from '../../shared/default-branch-world.ts';
+import { createSnapshotHolder, failUnread, readOf, registryEntryOf, type RecordReading, type SnapshotHolder } from '../../shared/snapshot-fill.ts';
 import type { RegistryEntry, RepoSnapshot } from '@plot-pm/domain/entities/snapshot';
-import { freshScanState, planDirectory } from '../../shared/fleet-scan.js';
-import { budgetSpendReader, type SpendReader } from '../../shared/spend-reader.js';
-import { readFleetSettings } from '../../shared/fleet-settings-store.js';
-import { readConfigAsync } from '../../shared/config-reader.js';
-import { sliceAgentOf } from '../../shared/slice-agent.js';
-import { startPromptOf, type StartPromptReadings } from '../../shared/probe-prompt.js';
-import { answer as promptAnswer } from './prompt.js';
-import { markerReading, markerText } from '../../shared/worker-question.js';
-import { mainCheckout } from '../../shared/main-checkout.js';
-import { deskDeadFromWorkerState } from '../../shared/auto-fixer.js';
-import { roleFilesAt } from '../../shared/role-files.js';
+import { freshScanState, planDirectory } from '../../shared/fleet-scan.ts';
+import { budgetSpendReader, type SpendReader } from '../../shared/spend-reader.ts';
+import { readFleetSettings } from '../../shared/fleet-settings-store.ts';
+import { readConfigAsync } from '../../shared/config-reader.ts';
+import { sliceAgentOf } from '../../shared/slice-agent.ts';
+import { startPromptOf, type StartPromptReadings } from '../../shared/probe-prompt.ts';
+import { answer as promptAnswer } from './prompt.ts';
+import { markerReading, markerText } from '../../shared/worker-question.ts';
+import { mainCheckout } from '../../shared/main-checkout.ts';
+import { deskDeadFromWorkerState } from '../../shared/auto-fixer.ts';
+import { roleFilesAt } from '../../shared/role-files.ts';
 import {
   appendEscalation,
   escalationMemory,
@@ -213,14 +213,14 @@ import {
   recordedRungsFor,
   rememberEscalation,
   type EscalationMemory,
-} from '../../shared/escalations.js';
+} from '../../shared/escalations.ts';
 import {
   fileOrNull,
   worldFrom,
   type SupervisorWorld,
   type TreeReading,
-} from '../../shared/supervisor.js';
-import type { QueueWorld, HandOverWorld, MergedListing } from '../../shared/queue-reading.js';
+} from '../../shared/supervisor.ts';
+import type { QueueWorld, HandOverWorld, MergedListing } from '../../shared/queue-reading.ts';
 import {
   tick,
   tickLine,
@@ -254,8 +254,8 @@ import {
   type applyUnblockDecisions,
   unblockApplier,
   unblockLines,
-} from './registryd.js';
-import { gatherReadingsAndRelease } from '../../shared/release-claim-reader.js';
+} from './registryd.ts';
+import { gatherReadingsAndRelease } from '../../shared/release-claim-reader.ts';
 import type { CommitReading } from '@plot-pm/domain/rules/sample';
 import type { PrOpenReading } from '@plot-pm/domain/rules/ending-action';
 import { loopSpendPerHour, type LoopSpend } from '@plot-pm/domain/rules/cadence';
@@ -273,12 +273,12 @@ import {
   type SupervisionReport,
 } from '@plot-pm/domain/entities/supervision-report';
 import type { SupervisionReportStore } from '@plot-pm/domain/ports/supervision-report';
-import { logDir, processLog, truncateInherited } from '../../shared/process-log.js';
-import { readConfig } from '../../shared/config-reader.js';
-import { continueOnDesk, deskTranscriptHandles, type DeskContinuation, type DeskContinuationInput } from '../../shared/continuation.js';
-import { recordRoleSessions } from '../../shared/role-sessions.js';
-import { readDeskLoop } from '../../shared/desk-loop.js';
-import { warnOncePerPass } from '../../shared/warn-once.js';
+import { logDir, processLog, truncateInherited } from '../../shared/process-log.ts';
+import { readConfig } from '../../shared/config-reader.ts';
+import { continueOnDesk, deskTranscriptHandles, type DeskContinuation, type DeskContinuationInput } from '../../shared/continuation.ts';
+import { recordRoleSessions } from '../../shared/role-sessions.ts';
+import { readDeskLoop } from '../../shared/desk-loop.ts';
+import { warnOncePerPass } from '../../shared/warn-once.ts';
 import type { Desk } from '@plot-pm/domain/ports/desk';
 import { randomUUID } from 'node:crypto';
 import type { Agents } from '@plot-pm/domain/ports/agents';

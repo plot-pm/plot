@@ -7,8 +7,8 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
 import { SCAN_LISTING_BOUND_MS, SCAN_LISTING_INDEX_VERSION, type ScanListingIndex } from '@plot-pm/domain/entities/scan-listing-index';
 
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
-import { LISTING_REFRESH_MS, freshScanState, scanOnce, type ScanWorld } from '../../src/shared/fleet-scan.js';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
+import { LISTING_REFRESH_MS, freshScanState, scanOnce, type ScanWorld } from '../../src/shared/fleet-scan.ts';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 

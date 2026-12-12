@@ -1,7 +1,7 @@
 import { IN_PROCESS_BACKENDS } from '@plot-pm/domain/adapters';
 import { prPersonHold, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
-import { realEstate, type EstateOptions } from './estate.js';
-import { prHoldPersonIn, stateHomeFor } from './state-home.js';
+import { realEstate, type EstateOptions } from './estate.ts';
+import { prHoldPersonIn, stateHomeFor } from './state-home.ts';
 
 /** A hold the board payload carries: a person's hold, or a hold file that does not read. */
 export type PrHoldHeld = Extract<PrPersonHold, { holds: true }>;

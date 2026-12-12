@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { removeTree } from '../rm-tree.mjs';
-import { parseStraceExecs, type ExecRecord, type StraceCensus } from './strace-execs.js';
-import { requireStrace, STRACE_ARGS } from './strace-run.js';
+import { parseStraceExecs, type ExecRecord, type StraceCensus } from './strace-execs.ts';
+import { requireStrace, STRACE_ARGS } from './strace-run.ts';
 
 /** The first argument every mark image carries; `fleetd-census-entry.ts` and `board-host.mjs` start it. */
 export const MARK_ARG = 'census-mark';

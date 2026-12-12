@@ -1,4 +1,4 @@
-import type { ShaRun } from '../entities/build.js';
+import type { ShaRun } from '../entities/build.ts';
 
 /**
  * Whether an agent that finished a prompt still waits for its pull request's

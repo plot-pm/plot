@@ -13,8 +13,8 @@ import {
   jenUrlFor,
   jenUrlHost,
   jenUrlencode,
-} from '../src/rules/jen-url.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+} from '../src/rules/jen-url.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the Jenkins URL rules answer what `jen` 0.4.0 answers?

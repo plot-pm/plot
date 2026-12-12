@@ -16,13 +16,13 @@ import {
   tupleFromPlan,
   tupleFromRow,
   tupleFromSlice,
-} from '../../src/app/lib/tuple-row.js';
+} from '../../src/app/lib/tuple-row.ts';
 import {
   AgentRowSchema, IssueRowSchema, RowKindSchema,
   type AgentRow, type IssueRow, type RowKind,
-} from '../../src/contract/schema.js';
-import { rowKind, rowsFromPulse, RELEASE_BRANCH } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
+import { rowKind, rowsFromPulse, RELEASE_BRANCH } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
 import { planIndexOf } from '@plot-pm/domain';
 
 /**

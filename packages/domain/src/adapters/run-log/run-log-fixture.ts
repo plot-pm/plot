@@ -1,5 +1,5 @@
-import { answered, type PortResult } from '../../port-result.js';
-import type { RunLog, RunLogLine } from '../../ports/run-log.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { RunLog, RunLogLine } from '../../ports/run-log.ts';
 
 /** An in-memory {@link RunLog}, with the appended lines exposed for assertions. */
 export interface RunLogFixture extends RunLog {

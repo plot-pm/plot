@@ -1,5 +1,5 @@
-import type { WorkerState } from '../entities/fleet.js';
-import type { Finding } from '../entities/finding.js';
+import type { WorkerState } from '../entities/fleet.ts';
+import type { Finding } from '../entities/finding.ts';
 
 /** The four findings the AgentMonitor reports about a desk. */
 export type AgentFindingName = 'owes an answer' | 'holds unlanded work' | 'owes a review' | 'owes a gate';

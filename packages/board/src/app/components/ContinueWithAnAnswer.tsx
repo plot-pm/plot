@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ContinueRefusal } from '@plot-pm/domain';
-import { BOARD_ANSWER_AUTHOR } from '../../contract/schema.js';
-import { boardUrl } from '../lib/board-path.js';
+import { BOARD_ANSWER_AUTHOR } from '../../contract/schema.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * The control that answers a stopped agent — **named as a continuation, and the

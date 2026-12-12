@@ -1,5 +1,5 @@
-import type { TicketPlanRecord } from '../entities/ticket-plan-record.js';
-import type { PortResult } from '../port-result.js';
+import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
+import type { PortResult } from '../port-result.ts';
 
 /** Keeps one repository's ticket-plan start records, one per ticket. */
 export interface TicketPlanRecordStore {

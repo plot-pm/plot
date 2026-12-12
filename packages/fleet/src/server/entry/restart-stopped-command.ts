@@ -5,8 +5,8 @@ import { fleetStateVouched, fleetStoppedFile } from '@plot-pm/domain/adapters';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { callerOf, mergeStopped, restartKept, type Caller, type FleetReading } from '@plot-pm/domain';
 import { FLEET_STOPPED_VERSION } from '@plot-pm/domain';
-import { restartBranch as realRestartBranch, type RestartBranchInput } from '../../shared/restart-command.js';
-import type { DeskContinuation } from '../../shared/continuation.js';
+import { restartBranch as realRestartBranch, type RestartBranchInput } from '../../shared/restart-command.ts';
+import type { DeskContinuation } from '../../shared/continuation.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
 /**

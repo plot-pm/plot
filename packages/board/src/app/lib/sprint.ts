@@ -1,4 +1,4 @@
-import type { Card, SprintMember } from '../../contract/schema.js';
+import type { Card, SprintMember } from '../../contract/schema.ts';
 
 /**
  * The member list of a sprint the client synthesizes from the cards that name

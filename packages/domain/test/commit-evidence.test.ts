@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commitVerdict, isForeignCommit } from '../src/rules/commit-evidence.js';
+import { commitVerdict, isForeignCommit } from '../src/rules/commit-evidence.ts';
 
 describe('commitVerdict', () => {
   it('reads landed only when every commit is contained', () => {

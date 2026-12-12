@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { listBlobsThrough, objectsBatch } from '../src/adapters/refs/objects-batch.js';
-import type { TreeBlob } from '../src/ports/refs.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { listBlobsThrough, objectsBatch } from '../src/adapters/refs/objects-batch.ts';
+import type { TreeBlob } from '../src/ports/refs.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE TREE PARSER AGAINST GIT: does `listBlobsThrough`, which reads tree

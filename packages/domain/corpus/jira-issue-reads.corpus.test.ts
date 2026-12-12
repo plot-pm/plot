@@ -6,15 +6,15 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { jiraApi } from '../src/adapters/tracker/jira-api.js';
-import { trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import type { PortResult } from '../src/port-result.js';
-import type { IssueRead, Tracker } from '../src/ports/tracker.js';
-import { jiraRelativeMinutes } from '../src/rules/jira-jql.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import { jiraApi } from '../src/adapters/tracker/jira-api.ts';
+import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import type { PortResult } from '../src/port-result.ts';
+import type { IssueRead, Tracker } from '../src/ports/tracker.ts';
+import { jiraRelativeMinutes } from '../src/rules/jira-jql.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process Jira issue reads and `plot-host.sh issue-list` answer the

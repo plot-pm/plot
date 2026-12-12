@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import { askForBrief, askForBriefLogPath, briefAskPrompt, briefCommand } from './brief-ask.js';
-import { readBriefSpent, removeBriefSpent, writeBriefSpent } from './brief-spent.js';
-import { removeImplementBranchState } from './implement-run.js';
-import { recordActionReceipt } from './action-receipt.js';
-import type { FleetSettings } from './fleet-settings-store.js';
+import { askForBrief, askForBriefLogPath, briefAskPrompt, briefCommand } from './brief-ask.ts';
+import { readBriefSpent, removeBriefSpent, writeBriefSpent } from './brief-spent.ts';
+import { removeImplementBranchState } from './implement-run.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import type { FleetSettings } from './fleet-settings-store.ts';
 import { prIndexFile, refsGit, refusedSlicesFile, shellContext } from '@plot-pm/domain/adapters';
 import {
   LIVE_STATES,
@@ -35,10 +35,10 @@ import {
   type RefusedSliceRecord,
   type Machine as MachineEntity,
 } from '@plot-pm/domain';
-import type { AgentEntry } from './registry.js';
-import { DISPATCH_CALLER_ENV, DISPATCH_SCRIPT, dispatchLogPath, hostOf, scriptsOf, runLogOf, type ActOptions } from './action-log.js';
-import { readInFlight, writeInFlight } from './in-flight-store.js';
-import { briefPath } from './brief-path.js';
+import type { AgentEntry } from './registry.ts';
+import { DISPATCH_CALLER_ENV, DISPATCH_SCRIPT, dispatchLogPath, hostOf, scriptsOf, runLogOf, type ActOptions } from './action-log.ts';
+import { readInFlight, writeInFlight } from './in-flight-store.ts';
+import { briefPath } from './brief-path.ts';
 
 export { briefPath };
 

@@ -1,5 +1,5 @@
-import { WorkerStateSchema, type WorkerState } from '../entities/fleet.js';
-import { STATE_SOURCE, type StateSource } from './agent.js';
+import { WorkerStateSchema, type WorkerState } from '../entities/fleet.ts';
+import { STATE_SOURCE, type StateSource } from './agent.ts';
 
 /*
  * THE MOVE GRAPH IS `transitions/agent.ts`'s AND IS NOT REDECLARED HERE.

@@ -1,9 +1,9 @@
-import { type Caller, type Outcome, type Write, decide, refuse } from './decision.js';
-import type { WorkerState } from '../entities/fleet.js';
-import type { DispatchRefusal } from './dispatch.js';
-import { type PortResult, isAnswered } from '../port-result.js';
-import type { DeskLoop } from '../rules/desk-loop-alive.js';
-import type { IndexedPrNumbers } from '../rules/known-pr.js';
+import { type Caller, type Outcome, type Write, decide, refuse } from './decision.ts';
+import type { WorkerState } from '../entities/fleet.ts';
+import type { DispatchRefusal } from './dispatch.ts';
+import { type PortResult, isAnswered } from '../port-result.ts';
+import type { DeskLoop } from '../rules/desk-loop-alive.ts';
+import type { IndexedPrNumbers } from '../rules/known-pr.ts';
 
 /**
  * The three verbs that run BEFORE the phase gate, and why they must.

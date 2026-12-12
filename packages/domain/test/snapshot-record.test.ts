@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptySnapshot, type RepoSnapshot } from '../src/entities/snapshot.js';
-import { recordReading } from '../src/rules/snapshot-record.js';
-import { fullSnapshot } from './fixtures/snapshot.js';
+import { emptySnapshot, type RepoSnapshot } from '../src/entities/snapshot.ts';
+import { recordReading } from '../src/rules/snapshot-record.ts';
+import { fullSnapshot } from './fixtures/snapshot.ts';
 
 const sha = (c: string): string => c.repeat(40);
 

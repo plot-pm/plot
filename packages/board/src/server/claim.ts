@@ -1,8 +1,8 @@
 import http from 'node:http';
-import type { ClaimResult } from '../contract/index.js';
-import { scriptsFor, type BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { DISPATCH_SCRIPT } from './dispatch.js';
+import type { ClaimResult } from '../contract/index.ts';
+import { scriptsFor, type BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { DISPATCH_SCRIPT } from './dispatch.ts';
 
 /**
  * `POST /api/claim` — reserve one branch of a plan, and say what resulted.

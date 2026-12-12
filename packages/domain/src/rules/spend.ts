@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CharterBounds } from '../entities/charter.js';
+import type { CharterBounds } from '../entities/charter.ts';
 
 /**
  * How much of its context an agent has left.

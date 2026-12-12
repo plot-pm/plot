@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fragmentStrictMcp } from '../src/rules/fragment-strict-mcp.js';
+import { fragmentStrictMcp } from '../src/rules/fragment-strict-mcp.ts';
 
 describe('fragmentStrictMcp', () => {
   it('answers true where the fragment names --strict-mcp-config', () => {

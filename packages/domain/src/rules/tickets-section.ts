@@ -1,5 +1,5 @@
-import type { IssueAnswer } from '../entities/issue.js';
-import type { TrackerReading } from './issue-source.js';
+import type { IssueAnswer } from '../entities/issue.ts';
+import type { TrackerReading } from './issue-source.ts';
 
 /** How many rows of the Tickets section show before the fold. */
 export const TICKETS_SHOWN = 5;

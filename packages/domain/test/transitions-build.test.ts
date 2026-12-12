@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BuildStateSchema, type Build, type BuildState } from '../src/entities/build.js';
+import { BuildStateSchema, type Build, type BuildState } from '../src/entities/build.ts';
 import {
   BUILD_LIFECYCLE,
   buildStateObservable,
   isDecision,
   isRefusal,
   observeBuildState,
-} from '../src/transitions/build.js';
+} from '../src/transitions/build.ts';
 
 const URL = 'https://github.com/plot-pm/plot/actions/runs/34031043261';
 

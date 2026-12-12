@@ -1,7 +1,7 @@
 // The Fleet header's counts and its today's-output-tokens figure.
 import { describe, it, expect } from 'vitest';
-import { finishedRuns, fleetCountText, fleetTokensFigure, tokensOnDay } from '../src/rules/agent-run-tokens.js';
-import { placeDelivery, type AgentPlacementReading } from '../src/rules/delivery-placement.js';
+import { finishedRuns, fleetCountText, fleetTokensFigure, tokensOnDay } from '../src/rules/agent-run-tokens.ts';
+import { placeDelivery, type AgentPlacementReading } from '../src/rules/delivery-placement.ts';
 
 const model = (over: Record<string, number> = {}) => ({ inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0, costUsd: 0, ...over });
 const run = (over: Record<string, unknown>): string => JSON.stringify({

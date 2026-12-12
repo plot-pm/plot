@@ -1,4 +1,4 @@
-import type { CheckRun } from '../entities/pr.js';
+import type { CheckRun } from '../entities/pr.ts';
 
 /** What the named checks read on the head. */
 export type MergeChecksVerdict =

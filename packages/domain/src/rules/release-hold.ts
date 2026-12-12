@@ -1,9 +1,9 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { RELEASE_HOLD_VERSION, type ReleaseHoldRecord } from '../entities/release-hold.js';
-import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
-import { RELEASE_BRANCH } from './release-branch.js';
-import { releasePersonHold } from './release-hold-person.js';
-import type { ReleaseHoldable } from './release-prepare.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import { RELEASE_HOLD_VERSION, type ReleaseHoldRecord } from '../entities/release-hold.ts';
+import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.ts';
+import { RELEASE_BRANCH } from './release-branch.ts';
+import { releasePersonHold } from './release-hold-person.ts';
+import type { ReleaseHoldable } from './release-prepare.ts';
 
 /**
  * The longest time one merge pass may follow the last, in ms: the fleet scan's

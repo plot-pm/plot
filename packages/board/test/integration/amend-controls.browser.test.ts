@@ -1,9 +1,9 @@
 // Amend and Hold for edit at 375 px: the instruction field, its reasons and Lift stay inside the panel's and the menu's edge.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Locator, type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.js';
-import type { Fleet, AgentRow } from '../../src/contract/schema.js';
-import type { AgentPanel } from '../../src/server/agent-panel.js';
+import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
+import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
+import type { AgentPanel } from '../../src/server/agent-panel.ts';
 import { expandAgentFolds } from '../helpers.mjs';
 
 const BRANCH = 'bug/the-board-amends-a-slice-in-review-with-a-long-branch-name';

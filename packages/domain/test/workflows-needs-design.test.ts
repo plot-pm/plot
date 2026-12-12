@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { decided, refused, type Write } from '../src/workflows/decision.js';
+import { decided, refused, type Write } from '../src/workflows/decision.ts';
 import {
   planNeedsDesign,
   SPEC_PLACEHOLDER,
   specOf,
   type NeedsDesignReadings,
-} from '../src/workflows/needs-design.js';
+} from '../src/workflows/needs-design.ts';
 
 const ready = (over: Partial<NeedsDesignReadings> = {}): NeedsDesignReadings => ({
   slug: 'a-plan',

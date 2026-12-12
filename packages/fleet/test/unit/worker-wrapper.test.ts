@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { AgentStart, LaunchRecords } from '@plot-pm/domain/ports/worker-records';
 import type { AgentEndReading } from '@plot-pm/domain/rules/worker-ending';
 
-import { runWorkerWrapper, wrapperInput, type WrapperDeps, type WrapperInput } from '../../src/server/entry/worker-wrapper.js';
-import type { Stamp } from '../../src/shared/manifest-stamp.js';
+import { runWorkerWrapper, wrapperInput, type WrapperDeps, type WrapperInput } from '../../src/server/entry/worker-wrapper.ts';
+import type { Stamp } from '../../src/shared/manifest-stamp.ts';
 
 const ENV = {
   PLOT_EXIT_FILE: '/w/.plot-worker.exit',

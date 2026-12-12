@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, row, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * The person hold of a release is SEEN. `releaseHoldView` and `releaseHoldRowLine` decide

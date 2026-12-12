@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { shellContext } from '../src/adapters/scripts.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { bundlePathsOf, deskDirtFilter } from '../src/rules/desk-dirt-filter.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { bundlePathsOf, deskDirtFilter } from '../src/rules/desk-dirt-filter.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * A RULE-VERSUS-SHELL COMPARISON: does `deskDirtFilter` keep what

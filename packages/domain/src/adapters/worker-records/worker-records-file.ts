@@ -3,8 +3,8 @@ import { execFileSync, spawn, type StdioOptions } from 'node:child_process';
 import { constants } from 'node:os';
 import { join } from 'node:path';
 
-import type { AgentStart, StartedAgent, LaunchRecordFiles, LaunchRecords } from '../../ports/worker-records.js';
-import type { AgentEndReading } from '../../rules/worker-ending.js';
+import type { AgentStart, StartedAgent, LaunchRecordFiles, LaunchRecords } from '../../ports/worker-records.ts';
+import type { AgentEndReading } from '../../rules/worker-ending.ts';
 
 /** The file name, inside a desk, of the WorkerMonitor's findings. */
 const WORKER_FINDINGS_FILENAME = '.plot-worker.monitor.worker.jsonl';

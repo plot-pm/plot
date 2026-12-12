@@ -11,10 +11,10 @@ import { releaseFinishRecordPath } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import type { ReleaseFinishRecord } from '@plot-pm/domain/entities/release-finish-record';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
-import { agentLogPathReadOnly } from '../../src/server/agent-log.js';
-import type { BuildBoardOptions } from '../../src/server/board.js';
-import type { FinishContext } from '../../src/server/entry/release-finish.js';
-import { startFinish } from '../../src/server/passkey.js';
+import { agentLogPathReadOnly } from '../../src/server/agent-log.ts';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
+import type { FinishContext } from '../../src/server/entry/release-finish.ts';
+import { startFinish } from '../../src/server/passkey.ts';
 
 const roots: string[] = [];
 afterEach(() => {

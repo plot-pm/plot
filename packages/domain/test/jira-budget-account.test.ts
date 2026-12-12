@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { jiraBudgetAccount, UNKNOWN_BUDGET_ACCOUNT } from '../src/rules/jira-budget-account.js';
+import { jiraBudgetAccount, UNKNOWN_BUDGET_ACCOUNT } from '../src/rules/jira-budget-account.ts';
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 

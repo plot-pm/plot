@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { admitOutcome, admitRefusalKey, admitRefusalsOf, encodeAdmitOutcome } from '../src/rules/admit-outcome.js';
-import type { RunLogLine } from '../src/ports/run-log.js';
+import { admitOutcome, admitRefusalKey, admitRefusalsOf, encodeAdmitOutcome } from '../src/rules/admit-outcome.ts';
+import type { RunLogLine } from '../src/ports/run-log.ts';
 
 describe('admit outcome', () => {
   it('round-trips a refusal through the encoder and the decoder', () => {

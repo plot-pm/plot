@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answered, failed } from '@plot-pm/domain';
 import type { Host, HostRefusal, Trees } from '@plot-pm/domain';
-import { runBranchKind, runClaimKind, type Context } from '../../src/server/entry/reap.js';
+import { runBranchKind, runClaimKind, type Context } from '../../src/server/entry/reap.ts';
 
 /**
  * What the branch kind keeps when the host's merge answer is degraded rather

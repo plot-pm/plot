@@ -13,9 +13,9 @@ import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { nobodyHolds } from '@plot-pm/domain/rules/nobody-holds';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { removeTree } from '../rm-tree.mjs';
-import type { BoardRunSpec } from '../../src/shared/board-run.js';
-import { runAutoCycleApprovalPass, type CycleApprovalWorld } from '../../src/shared/auto-cycle-approval.js';
-import { fleetSettingsPath, readSwitch } from '../../src/shared/fleet-settings-store.js';
+import type { BoardRunSpec } from '../../src/shared/board-run.ts';
+import { runAutoCycleApprovalPass, type CycleApprovalWorld } from '../../src/shared/auto-cycle-approval.ts';
+import { fleetSettingsPath, readSwitch } from '../../src/shared/fleet-settings-store.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const HEAD = 'a'.repeat(40);

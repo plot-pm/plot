@@ -27,8 +27,8 @@ import {
   runStateOf,
   type RunMarkerReading,
 } from '@plot-pm/domain/rules/run-state';
-import { agentRunFor } from './agent-run-for.js';
-import { readConfig, type ConfigReadOptions } from './config-reader.js';
+import { agentRunFor } from './agent-run-for.ts';
+import { readConfig, type ConfigReadOptions } from './config-reader.ts';
 
 /** Reads one `## Plot Config` key, as {@link readConfig} does. */
 export type BoardConfigReader = (opts: ConfigReadOptions, key: string, fallback: string) => string;

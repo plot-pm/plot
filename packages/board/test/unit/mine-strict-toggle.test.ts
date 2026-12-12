@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { MINE_STRICT_MINE_OFF, type MineStrictControl } from '@plot-pm/domain';
-import { MineStrictToggle } from '../../src/app/components/MineStrictToggle.js';
+import { MineStrictToggle } from '../../src/app/components/MineStrictToggle.tsx';
 
 type ButtonProps = { disabled: boolean; title?: string; onClick?: () => void; children: string };
 

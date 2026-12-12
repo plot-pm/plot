@@ -1,19 +1,19 @@
-import type { ClaimHolderAnswer } from '../rules/claim.js';
-import type { ChecksFromRuns, RemoteTipReading } from '../rules/checks-verdict.js';
-import type { LoopRegistration } from '../rules/desk-manifest.js';
-import type { Mergeability } from '../entities/pr.js';
-import { markReadyDecision } from '../rules/mark-ready.js';
-import type { PromptExit } from '../rules/prompt-exit.js';
-import type { ResetRefusal } from '../rules/reapable.js';
-import type { CommitReading, MonitorVerdict, PermissionDenialReading } from '../rules/sample.js';
-import { backgroundDropCorrection } from '../rules/background-drop.js';
-import { mergeConflictCorrection } from '../rules/merge-conflict.js';
-import { runLimitRefusal } from '../rules/run-limit.js';
-import { sliceSpendRefusal } from '../rules/slice-spend-refusal.js';
-import { sliceTokenCap } from '../rules/slice-token-cap.js';
-import type { TokenCounts } from '../rules/slice-tokens.js';
-import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.js';
-import { type Decision, type Write, decide } from './decision.js';
+import type { ClaimHolderAnswer } from '../rules/claim.ts';
+import type { ChecksFromRuns, RemoteTipReading } from '../rules/checks-verdict.ts';
+import type { LoopRegistration } from '../rules/desk-manifest.ts';
+import type { Mergeability } from '../entities/pr.ts';
+import { markReadyDecision } from '../rules/mark-ready.ts';
+import type { PromptExit } from '../rules/prompt-exit.ts';
+import type { ResetRefusal } from '../rules/reapable.ts';
+import type { CommitReading, MonitorVerdict, PermissionDenialReading } from '../rules/sample.ts';
+import { backgroundDropCorrection } from '../rules/background-drop.ts';
+import { mergeConflictCorrection } from '../rules/merge-conflict.ts';
+import { runLimitRefusal } from '../rules/run-limit.ts';
+import { sliceSpendRefusal } from '../rules/slice-spend-refusal.ts';
+import { sliceTokenCap } from '../rules/slice-token-cap.ts';
+import type { TokenCounts } from '../rules/slice-tokens.ts';
+import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.ts';
+import { type Decision, type Write, decide } from './decision.ts';
 
 /**
  * What ONE PASS of the loop asks: given what it measured, what does it write

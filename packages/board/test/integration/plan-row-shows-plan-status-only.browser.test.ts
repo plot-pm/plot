@@ -4,8 +4,8 @@ import {
   openCatalogue, board as buildBoard, card as buildCard, column,
   fleet as buildFleet, row as buildRow, slice as buildSlice,
   type Catalogue,
-} from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Slice } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Slice } from '../../src/contract/schema.ts';
 
 /**
  * A PLAN ROW SHOWS PLAN STATUS ONLY — the DOM half.

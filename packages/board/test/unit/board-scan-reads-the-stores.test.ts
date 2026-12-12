@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
 import { foreignPrIndexFile, hostFixture, prIndexFile } from '@plot-pm/domain/adapters';
 
-import type { BuildBoardOptions } from '../../src/server/board.js';
-import { boardScanWalk } from '../../src/server/fleet.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
+import { boardScanWalk } from '../../src/server/fleet.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /**

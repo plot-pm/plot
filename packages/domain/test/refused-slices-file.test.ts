@@ -8,8 +8,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { refusedSlicesFile } from '../src/adapters/refused-slices/refused-slices-file.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
+import { refusedSlicesFile } from '../src/adapters/refused-slices/refused-slices-file.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
 
 const answer = <T>(result: PortResult<T>): T => {
   expect(isAnswered(result)).toBe(true);

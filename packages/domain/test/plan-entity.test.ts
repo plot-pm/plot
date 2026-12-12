@@ -3,7 +3,7 @@ import {
   planIdOf, planStateOf, planStateIsReadable, branchesWanted, slicesDeferred,
   planSlugOf, sliceId, approverOf,
   type Plan, type Slice, type SliceIntent, type PlanState,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * THE PLAN AND THE SLICE — the two entities a plan file writes.

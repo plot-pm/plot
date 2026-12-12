@@ -1,4 +1,4 @@
-import type { TokenReading } from '../rules/worker-liveness.js';
+import type { TokenReading } from '../rules/worker-liveness.ts';
 
 /** A token the wrapper made and still holds open. */
 export interface MadeToken {

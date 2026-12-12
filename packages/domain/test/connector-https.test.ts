@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
 import {
   connectorHttps,
   headerNumber,
@@ -14,10 +14,10 @@ import {
   throttledOf,
   type ConnectorCall,
   type ConnectorReply,
-} from '../src/adapters/host/connector-https.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.js';
-import type { LimitObservation } from '../src/ports/host.js';
+} from '../src/adapters/host/connector-https.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
+import type { LimitObservation } from '../src/ports/host.ts';
 
 const servers: net.Server[] = [];
 let root = '';

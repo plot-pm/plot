@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sprintLineCounts } from '../src/rules/sprint-line.js';
-import type { PlanStatus } from '../src/rules/phase.js';
+import { sprintLineCounts } from '../src/rules/sprint-line.ts';
+import type { PlanStatus } from '../src/rules/phase.ts';
 
 describe('sprintLineCounts', () => {
   it('counts the sprint\'s own items only, ignoring how many other plans exist in the estate', () => {

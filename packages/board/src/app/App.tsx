@@ -1,31 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Board, Card, Fleet, SprintCard, StoryCard, TicketLaneGroups } from '../contract/schema.js';
+import type { Board, Card, Fleet, SprintCard, StoryCard, TicketLaneGroups } from '../contract/schema.ts';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import { AgentList } from './components/AgentList.js';
-import { BoardView } from './components/Board.js';
-import { Swimlanes } from './components/Swimlanes.js';
-import { SettingsView } from './components/SettingsView.js';
-import { readRegistration } from './lib/passkey-client.js';
-import { PlanModal } from './components/PlanModal.js';
-import { SprintModal } from './components/SprintModal.js';
+import { AgentList } from './components/AgentList.tsx';
+import { BoardView } from './components/Board.tsx';
+import { Swimlanes } from './components/Swimlanes.tsx';
+import { SettingsView } from './components/SettingsView.tsx';
+import { readRegistration } from './lib/passkey-client.ts';
+import { PlanModal } from './components/PlanModal.tsx';
+import { SprintModal } from './components/SprintModal.tsx';
 import { boardTabOf, type BoardTab } from '@plot-pm/domain/rules/board-tab';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import { planLinkClick } from '@plot-pm/domain/rules/plan-link-click';
 import { revealsReleased } from '@plot-pm/domain/rules/workflow-phases';
 import type { DiscoveryShow, MineMode } from '@plot-pm/domain';
 import { mineDisabledReason, mineMode, mineStrictControl, comparableLogin, planIndexOf, planRoute } from '@plot-pm/domain';
-import { MineStrictToggle } from './components/MineStrictToggle.js';
+import { MineStrictToggle } from './components/MineStrictToggle.tsx';
 import { sanitizeSelection } from '@plot-pm/domain/rules/sprint-selection';
 import { finishLoad, IDLE_LOAD_GATE, requestLoad, type BoardLoadGate, type LoadCause } from '@plot-pm/domain/rules/board-load-gate';
-import { StoriesTab } from './components/StoriesTab.js';
-import { StoryModal } from './components/StoryModal.js';
-import { boardLinksOf } from './lib/plan.js';
-import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.js';
-import { AmendReadingsContext, type AmendReadings } from './components/AmendControls.js';
-import { BLOCKED_REASON, UnreachableOverlay } from './components/UnreachableOverlay.js';
-import { MultiSelect } from './components/ui/MultiSelect.js';
-import { listenForEvents, pollWhileShown } from './lib/event-listener.js';
-import { synthesizedSprintMembers } from './lib/sprint.js';
+import { StoriesTab } from './components/StoriesTab.tsx';
+import { StoryModal } from './components/StoryModal.tsx';
+import { boardLinksOf } from './lib/plan.ts';
+import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.tsx';
+import { AmendReadingsContext, type AmendReadings } from './components/AmendControls.tsx';
+import { BLOCKED_REASON, UnreachableOverlay } from './components/UnreachableOverlay.tsx';
+import { MultiSelect } from './components/ui/MultiSelect.tsx';
+import { listenForEvents, pollWhileShown } from './lib/event-listener.ts';
+import { synthesizedSprintMembers } from './lib/sprint.ts';
 import {
   boardForReader,
   readMineOnly,
@@ -33,10 +33,10 @@ import {
   readerFrom,
   writeMineOnly,
   writeMineStrict,
-} from './lib/agent-rows/mine-filter.js';
-import { planFileForSlug } from './lib/agent-rows/plan-level-row.js';
-import { archivedOn, boardPath, withArchived } from './lib/archived-toggle.js';
-import { showOf, withShow } from './lib/show-toggle.js';
+} from './lib/agent-rows/mine-filter.ts';
+import { planFileForSlug } from './lib/agent-rows/plan-level-row.tsx';
+import { archivedOn, boardPath, withArchived } from './lib/archived-toggle.ts';
+import { showOf, withShow } from './lib/show-toggle.ts';
 import {
   NO_SPRINT,
   NO_STORY,
@@ -46,8 +46,8 @@ import {
   withCounts,
   withSprintCounts,
   writeList,
-} from './lib/filters.js';
-import { boardUrl } from './lib/board-path.js';
+} from './lib/filters.ts';
+import { boardUrl } from './lib/board-path.ts';
 
 // Artifacts move in days, agents in minutes — different time axes, and the
 // reason these are two tabs rather than one view. The split is also what lets

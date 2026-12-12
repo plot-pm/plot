@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boardTabOf } from '../src/rules/board-tab.js';
+import { boardTabOf } from '../src/rules/board-tab.ts';
 
 describe('boardTabOf', () => {
   it.each([

@@ -1,6 +1,6 @@
-import { ticketPlanRecordStem } from '../adapters/ticket-plan-record/ticket-plan-record-file.js';
-import type { TicketPlanRecord } from '../entities/ticket-plan-record.js';
-import type { PortResult } from '../port-result.js';
+import { ticketPlanRecordStem } from '../adapters/ticket-plan-record/ticket-plan-record-file.ts';
+import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Whether fleetd wrote a plan, read from its ticket's start record: `yes` for

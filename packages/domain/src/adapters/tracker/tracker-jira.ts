@@ -1,6 +1,6 @@
-import type { Issue } from '../../entities/issue.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
+import type { Issue } from '../../entities/issue.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import {
   VERSION_NOT_FOUND,
   type ClosedIssues,
@@ -17,15 +17,15 @@ import {
   type TrackerConfig,
   type TrackerSpender,
   type VersionRead,
-} from '../../ports/tracker.js';
-import { asText, runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { noTransitionOutcome } from '../../rules/issue-status.js';
-import { jiraProjects } from '../../rules/jira-jql.js';
-import { UNKNOWN_BUDGET_ACCOUNT } from '../../rules/jira-budget-account.js';
-import type { JiraApi } from './jira-api.js';
-import { jiraInProcessReads } from './tracker-jira-reads.js';
-import { issueOpenOf, trackerReads, type RawVersion } from './tracker-shell.js';
+} from '../../ports/tracker.ts';
+import { asText, runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { noTransitionOutcome } from '../../rules/issue-status.ts';
+import { jiraProjects } from '../../rules/jira-jql.ts';
+import { UNKNOWN_BUDGET_ACCOUNT } from '../../rules/jira-budget-account.ts';
+import type { JiraApi } from './jira-api.ts';
+import { jiraInProcessReads } from './tracker-jira-reads.ts';
+import { issueOpenOf, trackerReads, type RawVersion } from './tracker-shell.ts';
 
 /**
  * Folds the same-named versions of several projects into one.

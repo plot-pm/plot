@@ -3,7 +3,7 @@ import {
   type SliceVerdict,
   type RowKind,
   UNNAMED_SLICE,
-} from '../../../contract/schema.js';
+} from '../../../contract/schema.ts';
 
 /**
  * How many of a slice's branches have MERGED, where its branches disagree on

@@ -1,5 +1,5 @@
 import { machineHealth as domainMachineHealth, type HostAnswer, type MachineHealth } from '@plot-pm/domain/rules/machine-health';
-import type { FleetMachine } from '../../../contract/schema.js';
+import type { FleetMachine } from '../../../contract/schema.ts';
 
 export type { MachineDot, MachineHealth, MachineRow } from '@plot-pm/domain/rules/machine-health';
 

@@ -1,20 +1,20 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { agentLogDir, agentLogPath } from './agent-log.js';
+import { agentLogDir, agentLogPath } from './agent-log.ts';
 import { execFileSync } from 'node:child_process';
 import {
   collectStoryCards, configFor, defaultBranchOf, readConfig, readConfigAsync, refsFor, scriptsFor,
   type BuildBoardOptions,
-} from './board.js';
+} from './board.ts';
 import { jiraProjectsOf, planAnswersTicket, repoIssuePrefixOf, STORY_SLUG_PATTERN, storyIsLive, type StoryIssueContext } from '@plot-pm/domain';
 import { refFilesFs, TRACKER_PROJECT_KEY_SCHEMES } from '@plot-pm/domain/adapters';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
-import { ticketStoriesOf } from './story-facts.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { localCapability } from './controllers/caller.js';
-import { branchUrlBaseFor, planMetasAtDefault } from './fleet.js';
+import { ticketStoriesOf } from './story-facts.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { localCapability } from './controllers/caller.ts';
+import { branchUrlBaseFor, planMetasAtDefault } from './fleet.ts';
 
 /**
  * Turning an issue into a plan — the row's one action, and the board's FOURTH

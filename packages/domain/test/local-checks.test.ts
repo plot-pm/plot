@@ -24,7 +24,7 @@ import {
   type LocalChecksReadings,
   type SelectionReadings,
   type TestFile,
-} from '../src/rules/local-checks.js';
+} from '../src/rules/local-checks.ts';
 
 const CHECKS = parseLocalChecks(
   'test/reconcile/*.test.mjs = node --test {tests}; ' +

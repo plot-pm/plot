@@ -1,6 +1,6 @@
-import type { IdleInputs } from '../entities/ending.js';
-import type { WorkerActivity } from '../entities/fleet.js';
-import type { ProcessRow } from './pid-current.js';
+import type { IdleInputs } from '../entities/ending.ts';
+import type { WorkerActivity } from '../entities/fleet.ts';
+import type { ProcessRow } from './pid-current.ts';
 
 /** One reading of `.plot-worker.log`. */
 export interface LogStat {

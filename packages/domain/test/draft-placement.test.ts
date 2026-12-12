@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draftPlacement, type DraftPlacementReadings } from '../src/rules/draft-placement.js';
+import { draftPlacement, type DraftPlacementReadings } from '../src/rules/draft-placement.ts';
 
 /**
  * A Draft plan's fresh `open` branch — the base case every test below names

@@ -1,11 +1,11 @@
-import type { Supervision, SupervisionReadings } from '../rules/supervision.js';
-import { supervise as superviseOne } from '../rules/supervision.js';
+import type { Supervision, SupervisionReadings } from '../rules/supervision.ts';
+import { supervise as superviseOne } from '../rules/supervision.ts';
 import {
   unclaimedTrees,
   type RegisteredTreeReadings,
   type UnclaimedTree,
-} from '../rules/unclaimed.js';
-import { type Decision, type Write, decide } from './decision.js';
+} from '../rules/unclaimed.ts';
+import { type Decision, type Write, decide } from './decision.ts';
 
 /**
  * What ONE tick read of the estate.

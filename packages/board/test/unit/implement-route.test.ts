@@ -30,9 +30,9 @@ import {
   IMPLEMENT_COMMAND_KEY,
   type ImplementDeps,
   type ImplementRefusal,
-} from '../../src/server/implement.js';
+} from '../../src/server/implement.ts';
 import { rmTree } from '../helpers.mjs';
-import { boardRunsSettled } from '../../src/server/board-run.js';
+import { boardRunsSettled } from '../../src/server/board-run.ts';
 import { implementRunning } from '@plot-pm/fleet/shared/implement-run';
 import { startReadingFromPulses } from '@plot-pm/fleet/shared/dispatch-command';
 import type { FleetReading } from '@plot-pm/domain';

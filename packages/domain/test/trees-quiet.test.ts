@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
 
 /**
  * `quietSeconds` and `hasCommits` against a REAL repository, for the reason

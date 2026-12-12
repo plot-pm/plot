@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sliceHold, startabilityVerdict, waveVerdict, type HoldBranch } from '../src/rules/verdict.js';
+import { sliceHold, startabilityVerdict, waveVerdict, type HoldBranch } from '../src/rules/verdict.ts';
 
 /**
  * The verdicts, as rules rather than as board functions.

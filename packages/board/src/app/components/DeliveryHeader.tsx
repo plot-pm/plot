@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { TICKETS_ANCHOR, type DeliveryHeader as DeliveryHeaderFacts, type HeaderGroupBase, type HeaderNumber } from '@plot-pm/domain';
-import type { ActivityPace } from '../lib/agent-rows/activity.js';
-import { sectionAnchor } from '../lib/agent-rows/delivery-view.js';
-import { ActivitySpinner } from '../lib/agent-rows/marks.js';
-import { TONE_CLASS } from '../lib/agent-rows/state-classes.js';
-import { LinkIcon } from './LinkIcon.js';
+import type { ActivityPace } from '../lib/agent-rows/activity.ts';
+import { sectionAnchor } from '../lib/agent-rows/delivery-view.ts';
+import { ActivitySpinner } from '../lib/agent-rows/marks.tsx';
+import { TONE_CLASS } from '../lib/agent-rows/state-classes.ts';
+import { LinkIcon } from './LinkIcon.tsx';
 
 type OnJump = (anchor: string) => void;
 

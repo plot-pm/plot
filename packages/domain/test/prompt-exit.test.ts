@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { promptExit, type LimitPatterns, type PromptExitInput } from '../src/rules/prompt-exit.js';
-import { HARNESS_LIMIT_LINES } from '../src/adapters/harness/limit-lines.js';
+import { promptExit, type LimitPatterns, type PromptExitInput } from '../src/rules/prompt-exit.ts';
+import { HARNESS_LIMIT_LINES } from '../src/adapters/harness/limit-lines.ts';
 
 /**
  * What one prompt exit was.

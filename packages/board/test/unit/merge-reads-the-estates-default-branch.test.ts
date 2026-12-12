@@ -9,9 +9,9 @@ import type { DefaultBranchReading, DefaultBranchStore } from '@plot-pm/domain';
 import { answered } from '@plot-pm/domain';
 import { defaultBranchFile } from '@plot-pm/domain/adapters';
 
-import type { MergePorts } from '../../src/server/entry/merge.js';
+import type { MergePorts } from '../../src/server/entry/merge.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /**
  * `plot-ask.mjs merge` READS THE DEFAULT-BRANCH STORE OF THE REAL ESTATE
@@ -23,7 +23,7 @@ import { gitStateHome } from '../state-home-root.js';
  */
 
 const captured: MergePorts[] = [];
-vi.mock('../../src/server/entry/merge.js', () => ({
+vi.mock('../../src/server/entry/merge.ts', () => ({
   mergeAt: vi.fn(async (ports: MergePorts) => {
     captured.push(ports);
     return { merged: false, reason: 'host-refused', detail: 'stubbed' };
@@ -35,8 +35,8 @@ const SENTINEL: DefaultBranchStore = {
   write: async () => answered(undefined),
 };
 let replaceStore = false;
-vi.mock('../../src/server/estate.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/server/estate.js')>();
+vi.mock('../../src/server/estate.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/server/estate.ts')>();
   return {
     ...actual,
     realEstate: (opts: Parameters<typeof actual.realEstate>[0]) => {
@@ -46,7 +46,7 @@ vi.mock('../../src/server/estate.js', async (importOriginal) => {
   };
 });
 
-const { run } = await import('../../src/server/entry/main.js');
+const { run } = await import('../../src/server/entry/main.ts');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

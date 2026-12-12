@@ -1,11 +1,11 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { shellContext } from '../src/adapters/scripts.js';
-import { processesShell } from '../src/adapters/processes/processes-shell.js';
-import { processesTable } from '../src/adapters/processes/processes-table.js';
-import { cpuDeltaCentis } from '../src/rules/log-activity.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { processesShell } from '../src/adapters/processes/processes-shell.ts';
+import { processesTable } from '../src/adapters/processes/processes-table.ts';
+import { cpuDeltaCentis } from '../src/rules/log-activity.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE NINTH RULE-VERSUS-SHELL COMPARISON: does `processesShell().activity`

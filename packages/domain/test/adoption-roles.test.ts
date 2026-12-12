@@ -7,8 +7,8 @@ import {
   roleDefinitionPath,
   roleFilePaths,
   roleSettingsPath,
-} from '../src/rules/adoption-roles.js';
-import { ROLE_NAMES } from '../src/rules/role-command.js';
+} from '../src/rules/adoption-roles.ts';
+import { ROLE_NAMES } from '../src/rules/role-command.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 

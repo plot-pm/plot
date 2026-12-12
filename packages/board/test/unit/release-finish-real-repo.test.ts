@@ -15,7 +15,7 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { answered, failed } from '@plot-pm/domain';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import type { Host } from '@plot-pm/domain';
-import { finishExitCode, finishRelease, finishReleaseVersion, type FinishContext } from '../../src/server/entry/release-finish.js';
+import { finishExitCode, finishRelease, finishReleaseVersion, type FinishContext } from '../../src/server/entry/release-finish.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const noWait = async (): Promise<void> => {};

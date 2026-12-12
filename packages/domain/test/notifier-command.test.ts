@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { notifierCommand, NOTIFY_MESSAGE_ENV } from '../src/adapters/notifier/notifier-command.js';
+import { notifierCommand, NOTIFY_MESSAGE_ENV } from '../src/adapters/notifier/notifier-command.ts';
 
 /**
  * `notifierCommand` against a stub command, run through `sh -c`. A message

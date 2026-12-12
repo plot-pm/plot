@@ -329,7 +329,7 @@ const stateGate: Gate = {
       stateTransitionsOf,
     } = await import('@plot-pm/domain/rules/state-transition');
     const { writeTarget } = await import('@plot-pm/domain/rules/write-target');
-    const { gitBlobOid } = await import('./ladder.js');
+    const { gitBlobOid } = await import('./ladder.ts');
 
     const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -545,7 +545,7 @@ const sprintMemberGate: Gate = {
     const { commitCallsOf } = await import('@plot-pm/domain/rules/main-checkout-write');
     const { effectivePaths } = await import('@plot-pm/domain/rules/state-transition');
     const { sprintMemberRefusalText } = await import('@plot-pm/domain/rules/sprint-member-gate');
-    const { checkSprintMembers } = await import('./sprint-member-check.js');
+    const { checkSprintMembers } = await import('./sprint-member-check.ts');
 
     const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1172,7 +1172,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     let arm = controllerGateArm(read);
     if (arm === 'ci-suite' && root.ok) {
       try {
-        const { refuse } = await import('./local-checks.js');
+        const { refuse } = await import('./local-checks.ts');
         let text = '';
         const code = await refuse(root.value, scriptDir, stripped, (s) => {
           text += s;

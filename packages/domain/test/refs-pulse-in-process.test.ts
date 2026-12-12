@@ -4,17 +4,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import * as runScriptModule from '../src/adapters/run-script.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { recordHostReads } from '../src/adapters/host/process-host-reads.js';
-import type { Host } from '../src/ports/host.js';
+import * as runScriptModule from '../src/adapters/run-script.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { recordHostReads } from '../src/adapters/host/process-host-reads.ts';
+import type { Host } from '../src/ports/host.ts';
 
 /** Every argv the adapter layer started, as one string per call. */
 const started: string[] = [];
 
-vi.mock('../src/adapters/run-script.js', async (importOriginal) => {
+vi.mock('../src/adapters/run-script.ts', async (importOriginal) => {
   const real = await importOriginal<typeof runScriptModule>();
   const note = (command: string, args: readonly string[]): void => {
     started.push([command, ...args].join(' '));

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 import { removeTree } from '../rm-tree.mjs';
-import { parseStraceExecs, type StraceCensus } from './strace-execs.js';
+import { parseStraceExecs, type StraceCensus } from './strace-execs.ts';
 
 /** The syscalls the census traces: every new image, and every fork that could precede one. */
 export const STRACE_ARGS = ['-f', '-qq', '-s', '4096', '-e', 'trace=execve,execveat,clone,clone3,fork,vfork'];

@@ -11,8 +11,8 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { admitAt, run, type AdmitContext } from '../../src/server/entry/sprint-member.js';
-import { gitBlobOid, type PushLock } from '../../src/server/entry/ladder.js';
+import { admitAt, run, type AdmitContext } from '../../src/server/entry/sprint-member.ts';
+import { gitBlobOid, type PushLock } from '../../src/server/entry/ladder.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const SPRINT = 'docs/sprints/2026-W50-cycle.md';

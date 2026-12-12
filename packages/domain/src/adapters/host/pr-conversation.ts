@@ -1,8 +1,8 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { Host, HostRefusal, PrConversationReading, PrConversationRow } from '../../ports/host.js';
-import { bitbucketConversation } from '../../rules/bitbucket-pr-reading.js';
-import type { BitbucketApi } from './bitbucket-api.js';
-import type { GithubApi } from './github-api.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { Host, HostRefusal, PrConversationReading, PrConversationRow } from '../../ports/host.ts';
+import { bitbucketConversation } from '../../rules/bitbucket-pr-reading.ts';
+import type { BitbucketApi } from './bitbucket-api.ts';
+import type { GithubApi } from './github-api.ts';
 
 /** The rows one GitHub REST page holds at most. */
 const PAGE_ROWS = 100;

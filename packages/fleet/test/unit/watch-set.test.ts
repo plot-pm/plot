@@ -10,8 +10,8 @@ import { answered, decodeFleetdHeartbeat, encodeFleetdHeartbeat, type SnapshotCh
 import type { FleetdHeartbeatStore } from '@plot-pm/domain/ports/fleetd-heartbeat';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
 
-import { startFleetdHeartbeat } from '../../src/shared/fleetd-heartbeat.js';
-import { startWatchSet, type RunningWatchSet } from '../../src/shared/watch-set.js';
+import { startFleetdHeartbeat } from '../../src/shared/fleetd-heartbeat.ts';
+import { startWatchSet, type RunningWatchSet } from '../../src/shared/watch-set.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const git = (cwd: string, ...args: string[]): string =>

@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { clockManual } from '@plot-pm/domain/adapters';
 import type { WatchListener } from '@plot-pm/domain/ports/watch';
 
-import { loopSpends, run, type RunSeams, type StopFlag } from '../../src/server/entry/registryd-main.js';
-import type { TickReport } from '../../src/server/entry/registryd.js';
+import { loopSpends, run, type RunSeams, type StopFlag } from '../../src/server/entry/registryd-main.ts';
+import type { TickReport } from '../../src/server/entry/registryd.ts';
 
 const HOUR = 3_600_000;
 const settle = async (turns = 8): Promise<void> => {

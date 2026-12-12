@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cutRef, isStateRef, NO_STATE_BRANCH, writeTarget, type StateWriteTarget } from '../src/rules/write-target.js';
+import { cutRef, isStateRef, NO_STATE_BRANCH, writeTarget, type StateWriteTarget } from '../src/rules/write-target.ts';
 
 const state = (key: string): StateWriteTarget => {
   const target = writeTarget(key, 'main');

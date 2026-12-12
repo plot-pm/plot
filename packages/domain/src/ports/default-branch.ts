@@ -1,6 +1,6 @@
-import type { DefaultBranchReading } from '../entities/default-branch.js';
-import type { MainRunBlocking } from '../entities/main-run-blocking.js';
-import type { PortResult } from '../port-result.js';
+import type { DefaultBranchReading } from '../entities/default-branch.ts';
+import type { MainRunBlocking } from '../entities/main-run-blocking.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps the default-branch reading — one file per repository.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openQuestionsChip, openQuestionsMore, openQuestionsTone, planOpenQuestions, sliceCountChip } from '../src/rules/plan-open-questions.js';
+import { openQuestionsChip, openQuestionsMore, openQuestionsTone, planOpenQuestions, sliceCountChip } from '../src/rules/plan-open-questions.ts';
 
 describe('planOpenQuestions', () => {
   it('counts the unchecked items of both headings', () => {

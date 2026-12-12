@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { run as runDeliver } from './deliver.js';
+import { run as runDeliver } from './deliver.ts';
 
 /**
  * A person's `deliver`, with no board and no receipt.

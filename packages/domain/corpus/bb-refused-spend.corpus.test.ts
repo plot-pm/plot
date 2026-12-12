@@ -5,8 +5,8 @@ import path from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { bbThrottleCause } from '../src/rules/bb-ledger.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { bbThrottleCause } from '../src/rules/bb-ledger.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `bb_sent` in `plot-host.sh` answer what `bbThrottleCause` answers?

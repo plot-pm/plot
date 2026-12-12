@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { serverPlanRefAgeSeconds, pagePlanRefAgeSeconds } from '../src/index.js';
+import { serverPlanRefAgeSeconds, pagePlanRefAgeSeconds } from '../src/index.ts';
 
 describe('serverPlanRefAgeSeconds', () => {
   it('is null for a null fetchedAt', () => {

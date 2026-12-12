@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FleetReading } from '../contract/schema.js';
-import type { BuildBoardOptions } from './board.js';
+import type { FleetReading } from '../contract/schema.ts';
+import type { BuildBoardOptions } from './board.ts';
 import { lookupBranch, pulseBranchReading, type LogMissReason } from '@plot-pm/domain';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
 
 /**
  * What `plot-dispatch.sh` names the worker's log inside the worktree it made

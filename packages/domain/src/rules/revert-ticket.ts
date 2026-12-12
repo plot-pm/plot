@@ -1,4 +1,4 @@
-import { REVIEW_ISSUE_LABEL } from './review-issue.js';
+import { REVIEW_ISSUE_LABEL } from './review-issue.ts';
 
 /** The label a revert ticket carries; the one every ticket Plot writes carries. */
 export const REVERT_TICKET_LABEL = REVIEW_ISSUE_LABEL;

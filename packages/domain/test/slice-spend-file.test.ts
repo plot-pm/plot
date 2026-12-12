@@ -13,13 +13,13 @@ import { join, resolve } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { sliceSpendFile, transcriptDirFor } from '../src/adapters/slice-spend/slice-spend-file.js';
-import { decodeEntry } from '../src/entities/budget.js';
-import type { SliceSpendRun, SliceSpendSeal } from '../src/entities/slice-spend.js';
-import type { AgentRunResult } from '../src/ports/agent-run.js';
-import { recordRunLimits } from '../src/workflows/run-limits.js';
-import { recordSliceRun, recordSliceSpend, readSliceSpend } from '../src/workflows/slice-spend.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { sliceSpendFile, transcriptDirFor } from '../src/adapters/slice-spend/slice-spend-file.ts';
+import { decodeEntry } from '../src/entities/budget.ts';
+import type { SliceSpendRun, SliceSpendSeal } from '../src/entities/slice-spend.ts';
+import type { AgentRunResult } from '../src/ports/agent-run.ts';
+import { recordRunLimits } from '../src/workflows/run-limits.ts';
+import { recordSliceRun, recordSliceSpend, readSliceSpend } from '../src/workflows/slice-spend.ts';
 
 /** Runs git quietly in a directory. */
 const git = (cwd: string, ...args: string[]): string =>

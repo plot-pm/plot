@@ -1,5 +1,5 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { AgentDesk, AgentManifest, AgentRegistration, Agents } from '../../ports/agents.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { AgentDesk, AgentManifest, AgentRegistration, Agents } from '../../ports/agents.ts';
 
 /** The estate a fixture {@link Agents} answers from. */
 export interface AgentsFixture {

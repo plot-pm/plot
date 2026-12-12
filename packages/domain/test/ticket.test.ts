@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../src/entities/ticket-record.js';
-import { acceptedReading, reviewStatus, ticketFindingsBody, ticketReading, type AcceptedReading, type TicketReading } from '../src/rules/ticket.js';
-import type { RouteDecisionFileReading } from '../src/entities/route-decision.js';
+import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../src/entities/ticket-record.ts';
+import { acceptedReading, reviewStatus, ticketFindingsBody, ticketReading, type AcceptedReading, type TicketReading } from '../src/rules/ticket.ts';
+import type { RouteDecisionFileReading } from '../src/entities/route-decision.ts';
 
 const HEAD = 'a'.repeat(40);
 const opened: TicketRecord = { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] };

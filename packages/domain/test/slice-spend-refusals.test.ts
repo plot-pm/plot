@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import { encodeSliceSpend, type SliceSpendSeal } from '../src/entities/slice-spend.js';
-import type { SliceSpendRecord } from '../src/ports/slice-spend.js';
-import type { TranscriptLine } from '../src/rules/slice-tokens.js';
-import { readSpend } from '../src/rules/slice-spend-record.js';
-import { sliceTokens } from '../src/rules/slice-tokens.js';
-import { readSliceSpend, recordSliceSpend } from '../src/workflows/slice-spend.js';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import { encodeSliceSpend, type SliceSpendSeal } from '../src/entities/slice-spend.ts';
+import type { SliceSpendRecord } from '../src/ports/slice-spend.ts';
+import type { TranscriptLine } from '../src/rules/slice-tokens.ts';
+import { readSpend } from '../src/rules/slice-spend-record.ts';
+import { sliceTokens } from '../src/rules/slice-tokens.ts';
+import { readSliceSpend, recordSliceSpend } from '../src/workflows/slice-spend.ts';
 
 /**
  * THE REFUSAL PATHS, WHICH ARE THE PLAN'S ACTUAL DELIVERABLE.

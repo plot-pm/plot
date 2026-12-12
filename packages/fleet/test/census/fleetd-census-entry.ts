@@ -48,7 +48,7 @@ import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import type { ChildProcess } from 'node:child_process';
 
-import { passSettled, scanBusy, scanEndedSince, type BridgeReading } from './census-settle.js';
+import { passSettled, scanBusy, scanEndedSince, type BridgeReading } from './census-settle.ts';
 
 /** The image a mark starts; the census filters it out by its first argument. */
 export const MARK_IMAGE = '/usr/bin/true';

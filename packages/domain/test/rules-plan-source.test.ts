@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { planSourceOf, type PlanSourceReadings } from '../src/rules/plan-source.js';
-import type { PlanPrFound } from '../src/rules/plan-pr.js';
+import { planSourceOf, type PlanSourceReadings } from '../src/rules/plan-source.ts';
+import type { PlanPrFound } from '../src/rules/plan-pr.ts';
 
 const FILE = 'docs/plans/2026-11-16-the-tab-header.md';
 

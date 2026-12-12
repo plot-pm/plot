@@ -4,12 +4,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import { failed } from '../src/port-result.js';
-import type { Refs, TreeBlob } from '../src/ports/refs.js';
+import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { failed } from '../src/port-result.ts';
+import type { Refs, TreeBlob } from '../src/ports/refs.ts';
 
 const REPO_ROOT = new URL('../../..', import.meta.url).pathname;
 

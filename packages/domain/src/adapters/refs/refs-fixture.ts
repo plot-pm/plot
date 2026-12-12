@@ -1,7 +1,7 @@
-import { globToRegExp } from '../../rules/local-checks.js';
-import type { FleetReading } from '../../entities/fleet.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { RemoteTipReading } from '../../rules/checks-verdict.js';
+import { globToRegExp } from '../../rules/local-checks.ts';
+import type { FleetReading } from '../../entities/fleet.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
 import type {
   BranchDate,
   BranchTip,
@@ -22,7 +22,7 @@ import type {
   StagedPath,
   TreeBlob,
   TreeEntry,
-} from '../../ports/refs.js';
+} from '../../ports/refs.ts';
 
 /** The estate a fixture `Refs` answers from. */
 export interface RefsFixture {

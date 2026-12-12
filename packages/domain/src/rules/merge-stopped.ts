@@ -1,4 +1,4 @@
-import { FLEET_STOPPED_VERSION, type FleetStopped } from '../entities/fleet-stopped.js';
+import { FLEET_STOPPED_VERSION, type FleetStopped } from '../entities/fleet-stopped.ts';
 
 /** One branch a `--stop` run confirmed stopped, with the desk path it computed, if any. */
 export interface StoppedRow {

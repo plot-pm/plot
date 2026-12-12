@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { FleetReading } from '../entities/fleet.js';
+import type { PortResult } from '../port-result.ts';
+import type { FleetReading } from '../entities/fleet.ts';
 
 /**
  * The last good fleet pulse, bridged across process restarts.

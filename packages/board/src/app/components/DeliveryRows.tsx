@@ -1,9 +1,9 @@
 import type { Cell, LinkTarget, StatusPill } from '@plot-pm/domain';
-import { RoleChip } from './RoleChip.js';
-import { LinkTupleView, type SegmentControl } from './TupleRow.js';
-import { artifactTuple, elidedSegment } from '../lib/tuple-row.js';
-import { cellArtifact, linkLabel, resolveLink, type LinkContext, type ResolvedLink } from '../lib/agent-rows/delivery-link-targets.js';
-import { boardUrl } from '../lib/board-path.js';
+import { RoleChip } from './RoleChip.tsx';
+import { LinkTupleView, type SegmentControl } from './TupleRow.tsx';
+import { artifactTuple, elidedSegment } from '../lib/tuple-row.ts';
+import { cellArtifact, linkLabel, resolveLink, type LinkContext, type ResolvedLink } from '../lib/agent-rows/delivery-link-targets.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** What the tab does when a link is clicked. */
 export interface LinkHandlers {

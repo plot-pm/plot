@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { continueTarget, type ContinueTargetReading } from '../src/rules/continue-target.js';
-import type { DeskManifest } from '../src/rules/desk-manifest.js';
-import type { DeskLoop } from '../src/rules/desk-loop-alive.js';
-import type { EndingReading } from '../src/entities/ending.js';
+import { continueTarget, type ContinueTargetReading } from '../src/rules/continue-target.ts';
+import type { DeskManifest } from '../src/rules/desk-manifest.ts';
+import type { DeskLoop } from '../src/rules/desk-loop-alive.ts';
+import type { EndingReading } from '../src/entities/ending.ts';
 
 const NO_LOOP: DeskLoop = { kind: 'none' };
 const LOOP_ALIVE: DeskLoop = { kind: 'alive', pid: '111', source: '.plot-worker.pid' };

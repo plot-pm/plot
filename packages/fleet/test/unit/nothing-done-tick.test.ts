@@ -12,7 +12,7 @@ import {
   prOpenReading,
   type NothingDoneCandidateReadings,
   type NothingDoneDecision,
-} from '../../src/server/entry/registryd.js';
+} from '../../src/server/entry/registryd.ts';
 
 const PLAN = '2026-10-05-a-plan';
 

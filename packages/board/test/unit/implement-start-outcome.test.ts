@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { implementStartOutcome } from '../../src/app/lib/implement-start-outcome.js';
+import { implementStartOutcome } from '../../src/app/lib/implement-start-outcome.ts';
 
 describe('implementStartOutcome', () => {
   it('reads the running refusal of this checkout\'s implement run as running', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SprintStateSchema, type Sprint, type SprintItem, type SprintState } from '../src/entities/sprint.js';
+import { SprintStateSchema, type Sprint, type SprintItem, type SprintState } from '../src/entities/sprint.ts';
 import {
   isDecision,
   isRefusal,
@@ -7,7 +7,7 @@ import {
   setSprintState,
   sprintStateSettable,
   SPRINT_LIFECYCLE,
-} from '../src/transitions/sprint.js';
+} from '../src/transitions/sprint.ts';
 
 const item = (over: Partial<SprintItem> = {}): SprintItem => ({
   tier: 'must',

@@ -10,25 +10,25 @@ import path from 'node:path';
 import type { FleetReading } from '@plot-pm/domain';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
-vi.mock('../../src/shared/auto-dispatch.js', () => ({
+vi.mock('../../src/shared/auto-dispatch.ts', () => ({
   maybeAutoDispatch: (_o: unknown, _p: unknown, _c: unknown, _a: unknown, own: Set<string>) => own,
   briefHomeOf: async () => undefined,
 }));
-vi.mock('../../src/shared/machine-reading.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/shared/machine-reading.js')>()),
+vi.mock('../../src/shared/machine-reading.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/shared/machine-reading.ts')>()),
   readMachine: async () => ({ headroom: 'clear' }),
 }));
-vi.mock('../../src/shared/fleet-settings-store.js', () => ({
+vi.mock('../../src/shared/fleet-settings-store.ts', () => ({
   readFleetSettings: async () => ({ autoDispatch: false, parallelAgents: 2, machineOverride: false }),
 }));
-vi.mock('../../src/shared/registry.js', () => ({
+vi.mock('../../src/shared/registry.ts', () => ({
   deskCleanliness: async () => [],
   readAgentRegistryWithInfo: async () => ({ entries: [], info: {} }),
 }));
 
-import { fleetAutoWrites } from '../../src/shared/auto-writes.js';
-import * as real from '../../src/shared/auto-deliver.js';
-import { inFlightPath } from '../../src/shared/in-flight-store.js';
+import { fleetAutoWrites } from '../../src/shared/auto-writes.ts';
+import * as real from '../../src/shared/auto-deliver.ts';
+import { inFlightPath } from '../../src/shared/in-flight-store.ts';
 
 const PULSE = { main: 'main', head: 'abc', plans: [], summary: {} } as unknown as FleetReading;
 

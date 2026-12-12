@@ -13,8 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn as spawnProcess, spawnSync } from 'node:child_process';
 
-import { useSdkConnector, type BuildBoardOptions } from '../../src/server/board.js';
-import { boardSdkConnector } from '../../src/server/sdk-runner.js';
+import { useSdkConnector, type BuildBoardOptions } from '../../src/server/board.ts';
+import { boardSdkConnector } from '../../src/server/sdk-runner.ts';
 import {
   boardRunsSettled,
   endHeldRuns,
@@ -26,7 +26,7 @@ import {
   NO_EXIT_RECORD,
   STOPPED_RECORD,
   type BoardConfigReader,
-} from '../../src/server/board-run.js';
+} from '../../src/server/board-run.ts';
 import { rmTree } from '../helpers.mjs';
 import { signalRecorded } from '../../../../test/reconcile/own-process.mjs';
 

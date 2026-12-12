@@ -1,5 +1,5 @@
-import type { RunsState, SettledReading } from '../entities/default-branch.js';
-import type { RepairRecord } from '../entities/repair-record.js';
+import type { RunsState, SettledReading } from '../entities/default-branch.ts';
+import type { RepairRecord } from '../entities/repair-record.ts';
 
 /** How many hex characters of the last green SHA the main-repair branch name carries. */
 export const REPAIR_BRANCH_SHA_LENGTH = 12;

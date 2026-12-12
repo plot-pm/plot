@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { fleetStateFile } from '../src/adapters/fleet-state/fleet-state-file.js';
-import { repairRecordFile } from '../src/adapters/repair-record/repair-record-file.js';
-import { stateHomeOf, stateHomeReadOf } from '../src/rules/state-home.js';
+import { fleetStateFile } from '../src/adapters/fleet-state/fleet-state-file.ts';
+import { repairRecordFile } from '../src/adapters/repair-record/repair-record-file.ts';
+import { stateHomeOf, stateHomeReadOf } from '../src/rules/state-home.ts';
 
 describe('stateHomeReadOf', () => {
   it('answers read for a found home', () => {

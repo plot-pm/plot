@@ -1,10 +1,10 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodePrHoldPerson, encodePrHoldPerson, type PrHoldPersonRecord, type PrHoldReading } from '../../entities/pr-hold-person.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { PrHoldPersonStore } from '../../ports/pr-hold-person.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodePrHoldPerson, encodePrHoldPerson, type PrHoldPersonRecord, type PrHoldReading } from '../../entities/pr-hold-person.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { PrHoldPersonStore } from '../../ports/pr-hold-person.ts';
 
 /** The directory the PR hold files live in under a state home. */
 export const prHoldPersonDir = (home: StateHome): string => join(home, '.plot', 'state', 'pr-hold');

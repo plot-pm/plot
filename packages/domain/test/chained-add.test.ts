@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { TREE_FLAGS, chainedAddsOf } from '../src/rules/chained-add.js';
+import { TREE_FLAGS, chainedAddsOf } from '../src/rules/chained-add.ts';
 
 describe('chainedAddsOf', () => {
   it('reads every tree flag as the whole tree', () => {

@@ -24,9 +24,9 @@
 // silently land in the unknown-phase arm (→ DONE) and prove nothing.
 
 import { describe, it, expect } from 'vitest';
-import { classify, rowsFromPulse, withHandOver } from '../../src/server/fleet.js';
-import type { PrRecord } from '../../src/server/fleet.js';
-import type { AgentEntry, AgentRow, BranchState, FleetReading, WaitingGroup, SliceVerdict, WorkerState } from '../../src/contract/schema.js';
+import { classify, rowsFromPulse, withHandOver } from '../../src/server/fleet.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
+import type { AgentEntry, AgentRow, BranchState, FleetReading, WaitingGroup, SliceVerdict, WorkerState } from '../../src/contract/schema.ts';
 // WHERE THE WAVE'S SECTION NOW LIVES. `classify` answers per BRANCH and still
 // does — a merged branch of an eligible wave is `done` to it, correctly, for a
 // branch. The wave's ONE section is decided a layer up, by `sliceSection` reading
@@ -40,7 +40,7 @@ import type { AgentEntry, AgentRow, BranchState, FleetReading, WaitingGroup, Sli
 // released plan is `done` — and the Released half of `DONE ⇒ Development or
 // Testing` is re-asserted against `rowsFromPulse`, which is the layer that
 // drops it. `done-holds-finished-plans-only` is the commit that earns it.
-import { sliceSection } from '../../src/app/lib/agent-rows/sections.js';
+import { sliceSection } from '../../src/app/lib/agent-rows/sections.ts';
 
 /**
  * A PR row as `classify` reads it — it consults `checks` and `mergeable`, never

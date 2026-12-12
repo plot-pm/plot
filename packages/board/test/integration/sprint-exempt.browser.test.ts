@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, expandAgentFolds, type Catalogue } from '../catalogue/index.js';
-import { type AgentRow, type Fleet, type FleetSprint, type IssueRow } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, expandAgentFolds, type Catalogue } from '../catalogue/index.ts';
+import { type AgentRow, type Fleet, type FleetSprint, type IssueRow } from '../../src/contract/schema.ts';
 
 /**
  * A SPRINT VIEW SAYS WHAT IT HID — #1058, measured in a browser.

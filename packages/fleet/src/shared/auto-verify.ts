@@ -24,12 +24,12 @@ import { verificationOf } from '@plot-pm/domain/rules/verification-record';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { BoardRunRecord } from '@plot-pm/domain/rules/board-run-end';
-import { readConfig } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
-import { usableCommand } from './usable-command.js';
-import { scriptsOf, verifyLogPath, type ActOptions } from './action-log.js';
-import { startBoardRun } from './board-run.js';
-import { boundSecondsOf as sharedBoundSecondsOf, pidAlive, readRunState, runGoing, updateRunState } from './fleet-run.js';
+import { readConfig } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
+import { usableCommand } from './usable-command.ts';
+import { scriptsOf, verifyLogPath, type ActOptions } from './action-log.ts';
+import { startBoardRun } from './board-run.ts';
+import { boundSecondsOf as sharedBoundSecondsOf, pidAlive, readRunState, runGoing, updateRunState } from './fleet-run.ts';
 
 /** The `## Plot Config` key naming the command that starts a verify run. */
 export const VERIFY_COMMAND_KEY = 'Verify command';
@@ -37,7 +37,7 @@ export const VERIFY_COMMAND_KEY = 'Verify command';
 /** The `## Plot Config` key that switches automatic verification on. */
 export const AUTO_VERIFY_KEY = 'Auto-verify';
 
-export { WORKER_BOUND_KEY } from './fleet-run.js';
+export { WORKER_BOUND_KEY } from './fleet-run.ts';
 
 /** `Worker bound` where the key is absent or not a positive whole number of seconds. */
 export const DEFAULT_VERIFY_BOUND_SECONDS = 28800;

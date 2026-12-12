@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { openCatalogue, board as buildBoard, expandAgentFolds, fleet as buildFleet, scenario, type Catalogue } from '../catalogue/index.js';
-import { type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, expandAgentFolds, fleet as buildFleet, scenario, type Catalogue } from '../catalogue/index.ts';
+import { type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A ticket assigned to the reader that no plan names is SEEN in the Tickets section and absent from You › Input to the fleet.

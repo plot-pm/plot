@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CharterSchema } from '../src/entities/charter.js';
+import { CharterSchema } from '../src/entities/charter.ts';
 import {
   CONTEXT_USAGE_FIELDS,
   agentIsSpent,
@@ -8,7 +8,7 @@ import {
   contextVerdict,
   hasContextForAnotherSlice,
   type ContextReadings,
-} from '../src/rules/spend.js';
+} from '../src/rules/spend.ts';
 
 /** A million-token window, the one the plan's measurement was taken against. */
 const WINDOW = 1_000_000;

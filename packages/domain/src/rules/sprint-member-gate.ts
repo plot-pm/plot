@@ -1,6 +1,6 @@
-import { itemsFrom, type MoscowTier } from '../entities/sprint.js';
-import { slugOf } from './state-transition.js';
-import { sprintOfPlan, unstruckSprintMembers, type SprintFile } from './sprint-membership.js';
+import { itemsFrom, type MoscowTier } from '../entities/sprint.ts';
+import { slugOf } from './state-transition.ts';
+import { sprintOfPlan, unstruckSprintMembers, type SprintFile } from './sprint-membership.ts';
 
 /** One sprint file a commit changed: its text before and after. */
 export interface SprintChange {

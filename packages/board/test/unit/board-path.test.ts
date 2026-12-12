@@ -6,7 +6,7 @@ import {
   boardUrl,
   boardUrlAt,
   canonicalBoardPath,
-} from '../../src/app/lib/board-path.js';
+} from '../../src/app/lib/board-path.ts';
 
 /** A deterministic stream of path segments, so a failure names the same input on every run. */
 const segments = (seed: number, count: number): string[] => {

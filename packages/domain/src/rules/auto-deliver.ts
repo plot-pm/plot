@@ -1,9 +1,9 @@
-import { allSlicesConfirmed, allSlicesMerged, type PlanFile } from './deliverable.js';
-import type { FleetReading } from '../entities/fleet.js';
-import type { PlanRecord } from '../ports/plan-store.js';
-import type { PortResult } from '../port-result.js';
-import { planSlug } from './auto-dispatch.js';
-import { restrictsPushOrMerge } from './state-branch.js';
+import { allSlicesConfirmed, allSlicesMerged, type PlanFile } from './deliverable.ts';
+import type { FleetReading } from '../entities/fleet.ts';
+import type { PlanRecord } from '../ports/plan-store.ts';
+import type { PortResult } from '../port-result.ts';
+import { planSlug } from './auto-dispatch.ts';
+import { restrictsPushOrMerge } from './state-branch.ts';
 
 export { planSlug };
 

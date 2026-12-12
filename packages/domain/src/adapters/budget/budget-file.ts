@@ -2,10 +2,10 @@ import { appendFile, mkdir, open, readFile, rename, rm, writeFile } from 'node:f
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { budgetCallerOf, encodeEntry, withinLineCap, type BudgetEntry } from '../../entities/budget.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import { rotationDue } from '../../rules/budget-rotation.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { budgetCallerOf, encodeEntry, withinLineCap, type BudgetEntry } from '../../entities/budget.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import { rotationDue } from '../../rules/budget-rotation.ts';
 
 /**
  * The environment variable that names the record's directory.

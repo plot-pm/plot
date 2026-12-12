@@ -8,7 +8,7 @@ import {
   prStaleness,
   prStatus,
   prStatusLevel,
-} from '../src/rules/pr-status.js';
+} from '../src/rules/pr-status.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: the PR footer's level, cause and backoff

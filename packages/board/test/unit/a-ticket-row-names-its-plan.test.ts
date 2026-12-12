@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { planIndexOf } from '@plot-pm/domain';
-import { IssueRowSchema } from '../../src/contract/schema.js';
-import { IssueRowView } from '../../src/app/lib/agent-rows/rows.js';
+import { IssueRowSchema } from '../../src/contract/schema.ts';
+import { IssueRowView } from '../../src/app/lib/agent-rows/rows.tsx';
 
 const index = planIndexOf({
   cards: [{

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { classify } from '../../src/server/fleet.js';
-import type { BranchState, WorkerState } from '../../src/contract/schema.js';
+import { classify } from '../../src/server/fleet.ts';
+import type { BranchState, WorkerState } from '../../src/contract/schema.ts';
 
 // THE INVARIANT: no row pairs `verdict: unapproved` with `group: not-started`.
 //

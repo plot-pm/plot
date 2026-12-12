@@ -3,7 +3,7 @@ import {
   type BranchState,
   type Stuck,
   type StuckRun,
-} from '../contract/schema.js';
+} from '../contract/schema.ts';
 
 /**
  * Whether a branch can MOVE — a different question from what it IS, and the one

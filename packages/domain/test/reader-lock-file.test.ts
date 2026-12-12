@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readerLockFile, readerLockIndexDir, READER_LOCK_HOME_ENV } from '../src/adapters/reader-lock/reader-lock-file.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import { READER_STALE_MS, type ReaderClaim } from '../src/rules/reader-election.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { readerLockFile, readerLockIndexDir, READER_LOCK_HOME_ENV } from '../src/adapters/reader-lock/reader-lock-file.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import { READER_STALE_MS, type ReaderClaim } from '../src/rules/reader-election.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

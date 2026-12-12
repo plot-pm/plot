@@ -7,9 +7,9 @@
 // the markup.
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { agentPanel, branchFromPulse, parseEtime, uptimeSeconds } from '../../src/server/agent-panel.js';
-import { panelMissWord } from '../../src/app/components/AgentPanelFacts.js';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import { agentPanel, branchFromPulse, parseEtime, uptimeSeconds } from '../../src/server/agent-panel.ts';
+import { panelMissWord } from '../../src/app/components/AgentPanelFacts.tsx';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 
 describe('parsing what ps reports', () => {
   // The four shapes measured from `ps -o etime=` on 2026-08-19. Linux adds no

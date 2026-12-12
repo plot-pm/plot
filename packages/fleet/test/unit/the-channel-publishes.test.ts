@@ -9,12 +9,12 @@ import { connect } from 'node:net';
 import { decode } from '@plot-pm/domain/entities/channel-message';
 import { SNAPSHOT_PROTOCOL } from '@plot-pm/domain/entities/subscription';
 
-import { run, startFleetChannel } from '../../src/server/entry/registryd-main.js';
-import { fleetDivisors } from '../../src/shared/fleet-clock.js';
-import { createSnapshotHolder } from '../../src/shared/snapshot-fill.js';
-import { scanBusy, type BridgeReading } from '../census/census-settle.js';
-import { buildSandbox, type Sandbox } from '../census/sandbox.js';
-import { SOCKET_TEMP_ROOT } from '../socket-root.js';
+import { run, startFleetChannel } from '../../src/server/entry/registryd-main.ts';
+import { fleetDivisors } from '../../src/shared/fleet-clock.ts';
+import { createSnapshotHolder } from '../../src/shared/snapshot-fill.ts';
+import { scanBusy, type BridgeReading } from '../census/census-settle.ts';
+import { buildSandbox, type Sandbox } from '../census/sandbox.ts';
+import { SOCKET_TEMP_ROOT } from '../socket-root.ts';
 
 // The census fixture for GitHub (three desks, five open PRs) with fleetd's
 // real channel: a snapshot subscriber follows the daemon through three passes.

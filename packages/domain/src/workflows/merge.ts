@@ -1,24 +1,24 @@
-import type { PortResult } from '../port-result.js';
-import type { DefaultBranchReading, SettledReading } from '../entities/default-branch.js';
-import type { Pr } from '../entities/pr.js';
-import type { BuildPort } from '../ports/build.js';
-import type { DefaultBranchStore } from '../ports/default-branch.js';
-import type { Host, PrConversationReading, PrReviewReading } from '../ports/host.js';
-import { checkedReview, reviewPasses } from '../rules/checked-review.js';
-import type { Refs } from '../ports/refs.js';
-import type { RepairRecordStore } from '../ports/repair-record.js';
-import type { ReleaseHoldPersonStore } from '../ports/release-hold-person.js';
-import type { PrHoldPersonStore } from '../ports/pr-hold-person.js';
-import type { PrHoldReading } from '../entities/pr-hold-person.js';
-import { prPersonHold, type PrHoldWord } from '../rules/pr-hold-person.js';
-import type { ReleaseHoldStore } from '../ports/release-hold.js';
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { holdClock } from '../rules/release-hold-person.js';
-import { releaseWaiting } from '../rules/release-hold.js';
-import type { ReleaseHoldReading } from '../rules/slice-pr-next.js';
-import type { Scripts } from '../ports/scripts.js';
-import { minHexLenFor } from '../adapters/host/min-hex-len.js';
-import { baseBranchRed, declaredRuns, defaultBranchAgeMs, foldRuns, holdsApply } from '../rules/default-branch.js';
+import type { PortResult } from '../port-result.ts';
+import type { DefaultBranchReading, SettledReading } from '../entities/default-branch.ts';
+import type { Pr } from '../entities/pr.ts';
+import type { BuildPort } from '../ports/build.ts';
+import type { DefaultBranchStore } from '../ports/default-branch.ts';
+import type { Host, PrConversationReading, PrReviewReading } from '../ports/host.ts';
+import { checkedReview, reviewPasses } from '../rules/checked-review.ts';
+import type { Refs } from '../ports/refs.ts';
+import type { RepairRecordStore } from '../ports/repair-record.ts';
+import type { ReleaseHoldPersonStore } from '../ports/release-hold-person.ts';
+import type { PrHoldPersonStore } from '../ports/pr-hold-person.ts';
+import type { PrHoldReading } from '../entities/pr-hold-person.ts';
+import { prPersonHold, type PrHoldWord } from '../rules/pr-hold-person.ts';
+import type { ReleaseHoldStore } from '../ports/release-hold.ts';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import { holdClock } from '../rules/release-hold-person.ts';
+import { releaseWaiting } from '../rules/release-hold.ts';
+import type { ReleaseHoldReading } from '../rules/slice-pr-next.ts';
+import type { Scripts } from '../ports/scripts.ts';
+import { minHexLenFor } from '../adapters/host/min-hex-len.ts';
+import { baseBranchRed, declaredRuns, defaultBranchAgeMs, foldRuns, holdsApply } from '../rules/default-branch.ts';
 import {
   EPISODE_LINE_DEPTH,
   repairEpisode,
@@ -28,19 +28,19 @@ import {
   type RepairMergeRefusal,
   type RepairRole,
   type RepairScope,
-} from '../rules/repair-pr.js';
-import { humanCommentOpen } from '../rules/human-comment-open.js';
-import { mergeChecksVerdict } from '../rules/merge-checks.js';
-import { sameCommit } from '../rules/same-commit.js';
-import type { UnsettledReading } from '../rules/settled-past.js';
-import { type StackPaths, stackDetail, stackLineVerdict, stackVerdict } from '../rules/stack-verdict.js';
-import { readUnsettled } from './unsettled-line.js';
-import { isSyncPr, mayBeSyncPr, syncPathVerdict, type UnreadSyncGate } from '../rules/state-sync.js';
-import type { StateWriteTarget } from '../rules/write-target.js';
-import { RELEASE_BRANCH } from '../rules/release-branch.js';
-import { SPRINT_BRANCH_PREFIX } from '../rules/slice-base.js';
-import type { StateHomeRead } from '../rules/state-home.js';
-import { type Caller, type Outcome, decide, refuse } from './decision.js';
+} from '../rules/repair-pr.ts';
+import { humanCommentOpen } from '../rules/human-comment-open.ts';
+import { mergeChecksVerdict } from '../rules/merge-checks.ts';
+import { sameCommit } from '../rules/same-commit.ts';
+import type { UnsettledReading } from '../rules/settled-past.ts';
+import { type StackPaths, stackDetail, stackLineVerdict, stackVerdict } from '../rules/stack-verdict.ts';
+import { readUnsettled } from './unsettled-line.ts';
+import { isSyncPr, mayBeSyncPr, syncPathVerdict, type UnreadSyncGate } from '../rules/state-sync.ts';
+import type { StateWriteTarget } from '../rules/write-target.ts';
+import { RELEASE_BRANCH } from '../rules/release-branch.ts';
+import { SPRINT_BRANCH_PREFIX } from '../rules/slice-base.ts';
+import type { StateHomeRead } from '../rules/state-home.ts';
+import { type Caller, type Outcome, decide, refuse } from './decision.ts';
 
 /**
  * Why `merge` refused. Each is the end of the action: nothing merges, and no

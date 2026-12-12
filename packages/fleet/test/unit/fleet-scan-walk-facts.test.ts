@@ -7,8 +7,8 @@ import type { Processes } from '@plot-pm/domain/ports/processes';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
-import { freshScanState, scanOnce, type ScanOptions, type ScanWorld } from '../../src/shared/fleet-scan.js';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
+import { freshScanState, scanOnce, type ScanOptions, type ScanWorld } from '../../src/shared/fleet-scan.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: the in-process pulse carries the facts

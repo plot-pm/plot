@@ -14,7 +14,7 @@ import {
   type UnrecordedSlicePr,
 } from '@plot-pm/domain';
 import type { CardFacts, Known } from '@plot-pm/domain/entities/card-facts';
-import type { Card, Column, DispatchInfo, SprintCard, StoryCard } from '../contract/schema.js';
+import type { Card, Column, DispatchInfo, SprintCard, StoryCard } from '../contract/schema.ts';
 
 /** A plan card before its facts are attached. */
 export type CardFields = Omit<Card, 'facts'>;

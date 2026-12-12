@@ -25,7 +25,7 @@ import {
   bbThrottleCause,
   bbThrottleTime,
   bbUtcHms,
-} from '../src/rules/bb-ledger.js';
+} from '../src/rules/bb-ledger.ts';
 
 // 2026-08-29T10:42:03Z, 2523 s into its hour.
 const NOW = 1_788_000_123;

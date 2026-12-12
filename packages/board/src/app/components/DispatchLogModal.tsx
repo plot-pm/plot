@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DispatchLog } from '../../server/dispatch.js';
-import { LOG_POLL_MS, sizeLabel } from './WorkerLogModal.js';
-import { boardUrl } from '../lib/board-path.js';
+import type { DispatchLog } from '../../server/dispatch.ts';
+import { LOG_POLL_MS, sizeLabel } from './WorkerLogModal.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * THE DISPATCHER'S OWN WORDS, on demand — the durable home the button's old

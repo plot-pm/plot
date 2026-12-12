@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { budgetFixture } from '../src/adapters/budget/budget-fixture.js';
-import { failed } from '../src/port-result.js';
-import { readSpendRate } from '../src/workflows/spend-rate.js';
+import { budgetFixture } from '../src/adapters/budget/budget-fixture.ts';
+import { failed } from '../src/port-result.ts';
+import { readSpendRate } from '../src/workflows/spend-rate.ts';
 
 const NOW = 1_788_269_670_000;
 const line = (at: number): string => `b1\tgithub\tjwloka\tcore\t${at}\t1\t5000\t4990\t-\tactual`;

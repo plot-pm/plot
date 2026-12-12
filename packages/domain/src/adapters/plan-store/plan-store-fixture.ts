@@ -1,5 +1,5 @@
-import type { PlanRecord, PlanStore } from '../../ports/plan-store.js';
-import { answered, failed, type PortResult } from '../../port-result.js';
+import type { PlanRecord, PlanStore } from '../../ports/plan-store.ts';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 
 /** The estate a fixture `PlanStore` answers from. */
 export interface PlanStoreFixture {

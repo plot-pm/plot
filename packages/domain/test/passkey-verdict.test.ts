@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { passkeyFile, passkeyPath } from '../src/adapters/passkey/passkey-file.js';
-import { decodePasskeyStore, encodePasskeyStore, type PasskeyCredential, type PasskeyStore } from '../src/entities/passkey.js';
-import { FLAG_UP, FLAG_UV, passkeyVerdict } from '../src/rules/passkey-verdict.js';
+import { passkeyFile, passkeyPath } from '../src/adapters/passkey/passkey-file.ts';
+import { decodePasskeyStore, encodePasskeyStore, type PasskeyCredential, type PasskeyStore } from '../src/entities/passkey.ts';
+import { FLAG_UP, FLAG_UV, passkeyVerdict } from '../src/rules/passkey-verdict.ts';
 
 const ORIGIN = 'http://localhost:4455';
 const RP_ID = 'localhost';

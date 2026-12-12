@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord, replaceStatusRecord, reverseDelivery } from '../src/rules/plan-record-edit.js';
+import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord, replaceStatusRecord, reverseDelivery } from '../src/rules/plan-record-edit.ts';
 
 describe('flipStatusValue', () => {
   it('flips State: Approved to Delivered inside ## Status', () => {

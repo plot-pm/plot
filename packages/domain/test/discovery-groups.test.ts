@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   discoveryGroups, parseDiscoveryShow, ticketGroupReason, TICKETS_NOT_READ_REASON, TICKETS_READ_FAILED_REASON,
   TICKETS_UNLISTED_REASON, topicCountFor,
-} from '../src/rules/discovery-groups.js';
-import { lanesForTopic } from '../src/rules/lanes-for-topic.js';
-import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.js';
+} from '../src/rules/discovery-groups.ts';
+import { lanesForTopic } from '../src/rules/lanes-for-topic.ts';
+import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.ts';
 
 const ticket = (id: string): TicketLaneRow => ({
   id,

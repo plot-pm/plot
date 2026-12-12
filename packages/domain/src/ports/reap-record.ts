@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** What kind of leftover one recorded row names. */
 export type ReapRecordRowKind = 'worktree' | 'branch' | 'claim';

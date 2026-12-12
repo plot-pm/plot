@@ -6,9 +6,9 @@ import { HARNESS_LIMIT_LINES } from '@plot-pm/domain/adapters/harness/limit-line
 import type { StateHome } from '@plot-pm/domain';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
 
-import { pidAlive } from './fleet-run.js';
-import { repairRoleOf } from './repair-role.js';
-import type { RepairStartWorld } from './repair-start.js';
+import { pidAlive } from './fleet-run.ts';
+import { repairRoleOf } from './repair-role.ts';
+import type { RepairStartWorld } from './repair-start.ts';
 
 /** What the production world needs beyond the repository's own adapters. */
 export interface RepairStartWorldOptions {
