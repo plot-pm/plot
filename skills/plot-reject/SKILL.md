@@ -119,7 +119,7 @@ bash ../plot/scripts/plot-undeliver.sh <slug> --why "<reason>"
 
 The script performs the whole write: `State:` flips to `Approved`, the `Rejected: YYYY-MM-DD (<reason>)` record goes above the kept `Delivered:` line, the state receipt is recorded, and the `delivered/` index entry moves to `active/`. The skill edits none of these by hand. It commits nothing.
 
-**A refusal ends the rejection.** Exit 1 means the domain refused. The script prints the refused rule and writes nothing to the plan. Stop here, do not edit `State:` or either index symlink by hand, and tell the operator the next move for the refusal named:
+**A refusal ends the rejection.** Exit 1 is a refusal: the script prints the refused rule and writes nothing to the plan. Stop here, do not edit `State:` or either index symlink by hand, and tell the operator the next move for the refusal named:
 
 - `refs-swept` — a branch has no ref, no host `mergedAt`, and a closed unmerged PR, so real work is unaccounted for. Write a new plan that captures the lost work, then retry. Alternatively, confirm the loss is acceptable and handle it outside `/plot-reject`.
 - `refs-unknown` — origin or the host did not answer for at least one branch. Retry once both answer. The refusal does not claim anything was deleted.
@@ -163,7 +163,6 @@ node ../plot/scripts/board/plot-state-cut.mjs --land
 **Important:** RC tags are NEVER deleted. They are preserved as historical records of what was attempted. The rejection commit documents why the delivery was reversed.
 
 ### 7. Summary
-
 
 Print:
 
