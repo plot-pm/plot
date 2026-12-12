@@ -184,8 +184,13 @@ export const pluginArtifact = (readings: PluginArtifactReadings): PluginArtifact
 
 /** The install that applies to a repository, as the plugin-install bundle reports it. */
 export interface PluginInstall {
-  /** `installed` where an install applies; `unread` and `no-install` as {@link RegistryReading} defines them. */
-  readonly registry: Extract<RegistryReading, 'installed' | 'unread' | 'no-install'>;
+  /**
+   * `installed` where an install applies; `unread` and `no-install` as
+   * {@link RegistryReading} defines them, with `no-install` limited to a
+   * registry that holds no Plot record at all; `other-install` where the
+   * registry holds Plot records and none applies to this repository.
+   */
+  readonly registry: Extract<RegistryReading, 'installed' | 'unread' | 'no-install'> | 'other-install';
   /** The install's scope, or `''` where none applies. */
   readonly scope: ApplicableInstall['scope'] | '';
   /** The install's `installPath`, or `''` where none applies. */
@@ -200,12 +205,17 @@ export interface PluginInstall {
  * @param registry - the parsed registry, or `null` where it is absent or does not parse.
  * @param repoRoot - the repository's MAIN checkout root.
  * @returns `installed` with the install's fields; `unread` for a `null`
- *   registry and `no-install` where no record applies, both with empty fields.
- *   An unread registry never answers `no-install`.
+ *   registry, `no-install` for a registry with no Plot record, and
+ *   `other-install` for a registry whose Plot records all belong to other
+ *   repositories, each with empty fields. An unread registry never answers
+ *   `no-install` or `other-install`.
  */
 export const pluginInstall = (registry: unknown, repoRoot: string): PluginInstall => {
   if (registry === null) return { registry: 'unread', scope: '', installPath: '', version: '' };
-  const install = applicablePlotInstall(plotInstallRecords(registry), repoRoot);
-  if (install === null) return { registry: 'no-install', scope: '', installPath: '', version: '' };
+  const records = plotInstallRecords(registry);
+  const install = applicablePlotInstall(records, repoRoot);
+  if (install === null) {
+    return { registry: records.length === 0 ? 'no-install' : 'other-install', scope: '', installPath: '', version: '' };
+  }
   return { registry: 'installed', ...install };
 };

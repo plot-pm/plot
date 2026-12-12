@@ -98,6 +98,8 @@ esac
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$script_dir/plot-tmp.sh"
+# shellcheck source=plot-desk-root.sh
+. "$script_dir/plot-desk-root.sh"
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
   echo "plot-install-hooks: not a git repository" >&2
@@ -220,14 +222,19 @@ if [ "$verify_only" = 1 ]; then
   }
 
   # A MARKETPLACE INSTALL IS RECOGNISED BY A RECORD, NEVER BY A GUESS. It holds
-  # only where this installer's plugin root equals an `installPath` in
-  # `~/.claude/plugins/installed_plugins.json`. A copied plugin has the same
-  # files and no such record, so it never reads as a plugin install.
+  # only where this installer's plugin root equals the `installPath` of the
+  # install that APPLIES to this repository, which `board/plot-plugin-install.mjs`
+  # reads from `installed_plugins.json` under `PLOT_PLUGIN_ROOT` or its default.
+  # A copied plugin, and another repository's project install, never read as a
+  # plugin install. A registry the bundle cannot read, and a missing bundle,
+  # read `recorded=0`.
   plugin_root=$(cd "$script_dir/../../.." && pwd -P)
-  install_paths=$(jq -r '.. | .installPath? // empty' "$HOME/.claude/plugins/installed_plugins.json" 2>/dev/null \
-    | while IFS= read -r p; do (cd "$p" 2>/dev/null && pwd -P); done)
+  install_bundle="$script_dir/board/plot-plugin-install.mjs"
   recorded=0
-  printf '%s\n' "$install_paths" | grep -qxF "$plugin_root" && recorded=1
+  if install=$(node "$install_bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null); then
+    IFS=$'\t' read -r install_word _ _ install_path <<< "$install"
+    [ "$install_word" = installed ] && [ "$(cd "$install_path" 2>/dev/null && pwd -P)" = "$plugin_root" ] && recorded=1
+  fi
   plugin_reason="registered by the plugin's hooks/hooks.json, which a settings.json probe cannot prove"
 
   # A scratch git repo. Fresh per probe, because a spent receipt and a staged

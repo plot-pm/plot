@@ -297,8 +297,12 @@ test('dispatch: the script never invokes a skill', () => {
  * because the marketplace half of the key is not fixed and the script matches
  * the `plot@` prefix. A registry written with a different marketplace name must
  * still be read.
+ *
+ * The entry is a `project` entry for `projectPath`, the fixture repository's
+ * physical main checkout: only an install that applies to the repository
+ * decides, and a project entry applies only to its own `projectPath`.
  */
-function pluginRegistry(dir, { reach, version = '1.2.0' } = {}) {
+function pluginRegistry(dir, { reach, version = '1.2.0', projectPath } = {}) {
   const root = path.join(dir, 'plugins');
   const install = path.join(root, 'cache', 'some-marketplace', 'plot', version);
   fs.mkdirSync(path.join(install, 'skills', 'plot-approve'), { recursive: true });
@@ -315,7 +319,7 @@ function pluginRegistry(dir, { reach, version = '1.2.0' } = {}) {
       }],
       'plot@some-marketplace': [{
         scope: 'project',
-        projectPath: '/somewhere/else/entirely',
+        projectPath,
         installPath: install,
         version,
         installedAt: '2026-05-08T08:10:16.467Z',
@@ -373,7 +377,7 @@ function repoForBrief(label, { brief, briefCommand, pluginReach = true } = {}) {
   // would make every brief test's result depend on which plugins the operator
   // happens to have installed — the `PLOT_PLUGIN_ROOT` override exists for
   // exactly that, and `plot-board-probe.sh` already uses it the same way.
-  const plugins = pluginRegistry(t, { reach: pluginReach });
+  const plugins = pluginRegistry(t, { reach: pluginReach, projectPath: fs.realpathSync(r) });
   return {
     tmp: t, repo: r, sentinel, worktree: wt, briefRan, plugins,
     // Set the `Brief command` AFTER construction, for the tests that need it to
@@ -978,6 +982,68 @@ test('dispatch: an absent plugin registry allows, and says it could not verify',
   assert.equal(f.briefCommandRan(), true,
     'a repository with no plugin install must still get its brief session');
 
+  f.cleanup();
+});
+
+/**
+ * A registry under `<f.tmp>/<label>` holding `plugins`, with an install
+ * directory per `plot@` record; `reach` on a record places its
+ * `skills/plot-implement/`. Returns the registry root and the install paths.
+ */
+const customRegistry = (f, label, records) => {
+  const dir = path.join(f.tmp, label);
+  const plugins = {};
+  const installs = records.map((r, i) => {
+    const install = path.join(dir, 'cache', 'm', 'plot', `${i}.0.0`);
+    fs.mkdirSync(path.join(install, 'skills', 'plot-approve'), { recursive: true });
+    if (r.reach) fs.mkdirSync(path.join(install, 'skills', 'plot-implement'), { recursive: true });
+    plugins[r.key ?? `plot@m${i}`] = [{ scope: r.scope, projectPath: r.projectPath, installPath: install, version: `${i}.0.0` }];
+    return install;
+  });
+  fs.writeFileSync(path.join(dir, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins }));
+  return { dir, installs };
+};
+
+test("dispatch: another repository's install carrying the skill does not reach this one", () => {
+  // THE APPLICABLE INSTALL DECIDES. A `project` entry applies only to its own
+  // `projectPath`; the plugin installed for another repository is somewhere
+  // else, and its `skills/plot-implement/` is not this repository's.
+  const f = repoForBrief('otherrepo');
+  f.setBriefCommand(`sh -c 'touch ${f.briefRan}' plot-brief`);
+  const { dir } = customRegistry(f, 'other', [{ scope: 'project', projectPath: '/somewhere/else/entirely', reach: true }]);
+  const out = f.dispatch(['--offline', 'b'], { timeout: 30_000, env: { PLOT_PLUGIN_ROOT: dir } });
+  assert.match(out, /no-implement-skill/, `another repository's install must not rescue this one:\n${out}`);
+  assert.match(out, /another repository/, `the refusal must say whose install it read:\n${out}`);
+  assert.equal(f.briefCommandRan(), false, 'the brief session must not be spawned');
+  f.cleanup();
+});
+
+test("dispatch: a user install without the skill is not rescued by another repository's install", () => {
+  const f = repoForBrief('userother');
+  f.setBriefCommand(`sh -c 'touch ${f.briefRan}' plot-brief`);
+  const { dir, installs } = customRegistry(f, 'userother', [
+    { scope: 'user', reach: false },
+    { scope: 'project', projectPath: '/somewhere/else/entirely', reach: true },
+  ]);
+  const out = f.dispatch(['--offline', 'b'], { timeout: 30_000, env: { PLOT_PLUGIN_ROOT: dir } });
+  assert.match(out, /no-implement-skill/, `the user install lacks the skill:\n${out}`);
+  assert.ok(out.includes(installs[0]), `the refusal must name the applicable install:\n${out}`);
+  assert.match(out, /user scope, version 0\.0\.0/, `it names the install's scope and version:\n${out}`);
+  assert.ok(!out.includes(installs[1]), `another repository's install is not named:\n${out}`);
+  assert.equal(f.briefCommandRan(), false, 'the brief session must not be spawned');
+  f.cleanup();
+});
+
+test('dispatch: a registry with no plot@ record allows, and says it could not verify', () => {
+  // A registry without Plot is a project running Plot from a checkout, which
+  // is "cannot verify", never a refusal.
+  const f = repoForBrief('noplot');
+  f.setBriefCommand(`sh -c 'touch ${f.briefRan}' plot-brief`);
+  const { dir } = customRegistry(f, 'noplot', [{ key: 'essentials@m', scope: 'user', reach: true }]);
+  const out = f.dispatch(['--offline', 'b'], { timeout: 30_000, env: { PLOT_PLUGIN_ROOT: dir } });
+  assert.doesNotMatch(out, /no-implement-skill/, `a registry without Plot is not a refusal:\n${out}`);
+  assert.match(out, /could not verify/, `it must say the check could not be made:\n${out}`);
+  assert.equal(f.briefCommandRan(), true, 'the brief session must still be spawned');
   f.cleanup();
 });
 

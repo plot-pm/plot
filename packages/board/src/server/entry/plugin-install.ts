@@ -20,7 +20,9 @@ import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
  * ```
  *
  * One line, four tab-separated fields: what the registry said (`installed`,
- * `unread` or `no-install`), the install's scope, its version and its
+ * `unread`, `no-install` where it holds no Plot record, or `other-install`
+ * where its Plot records all belong to other repositories), the install's
+ * scope, its version and its
  * `installPath`, each `-` where empty. `-` rather than an empty field, because
  * a tab is IFS whitespace in bash's `read`. The plugin root defaults to
  * `PLOT_PLUGIN_ROOT`, else `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins`. The

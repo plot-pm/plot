@@ -22,7 +22,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, chmodSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, chmodSync, copyFileSync, readdirSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -42,6 +42,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const installer = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-install-hooks.sh');
 const tmpHelper = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-tmp.sh');
+const deskRootHelper = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-desk-root.sh');
+const installBundle = path.join(repoRoot, 'skills', 'plot', 'scripts', 'board', 'plot-plugin-install.mjs');
 const shippedHooks = path.join(repoRoot, 'hooks', 'hooks.json');
 
 // The gates the shipped file actually registers — read, never named here, for
@@ -68,8 +70,9 @@ function repo({ settings, vendored = true } = {}) {
   const localInstaller = path.join(dir, 'skills', 'plot', 'scripts', 'plot-install-hooks.sh');
   copyFileSync(installer, localInstaller);
   chmodSync(localInstaller, 0o755);
-  // The installer sources plot-tmp.sh from beside itself.
+  // The installer sources plot-tmp.sh and plot-desk-root.sh from beside itself.
   copyFileSync(tmpHelper, path.join(dir, 'skills', 'plot', 'scripts', 'plot-tmp.sh'));
+  copyFileSync(deskRootHelper, path.join(dir, 'skills', 'plot', 'scripts', 'plot-desk-root.sh'));
   // The shipped hooks.json names plot-gates.sh, and the one-hook form needs
   // board/plot-gate.mjs beside the installer to know which gates it lists —
   // without it the install refuses outright, the way a real one would if its
@@ -438,7 +441,7 @@ test('/plot-init reports an unproved gate and continues rather than failing adop
 // the shape `repoWithGates()` cannot express. `vendorGates` puts the gates where
 // the registered command points; `siblingGates` puts them beside the installer.
 // The two are independent, which is exactly the point.
-function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle = false, entries = 'project', installed = null } = {}) {
+function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle = false, entries = 'project', installed = null, pluginRootEnv = false } = {}) {
   const tmp = scratch('plot-install-hooks-split-');
   const consumer = path.join(tmp, 'consumer');
   // Three below `plugin/` so the installer's own `../../../hooks/hooks.json`
@@ -454,6 +457,10 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
   copyFileSync(installer, installerPath);
   chmodSync(installerPath, 0o755);
   copyFileSync(tmpHelper, path.join(plugin, 'plot-tmp.sh'));
+  copyFileSync(deskRootHelper, path.join(plugin, 'plot-desk-root.sh'));
+  // The recorded-install reading asks the shipped bundle, which `pnpm build:board` writes.
+  mkdirSync(path.join(plugin, 'board'), { recursive: true });
+  copyFileSync(installBundle, path.join(plugin, 'board', 'plot-plugin-install.mjs'));
 
   const place = (dest) => {
     mkdirSync(dest, { recursive: true });
@@ -482,17 +489,32 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
   }
 
   // A scratch HOME, so the record read is this fixture's and never the
-  // operator's. `installed`: the installPaths `installed_plugins.json` holds,
-  // where `'self'` stands for this fixture's plugin root.
+  // operator's. `installed`: the records `installed_plugins.json` holds. A
+  // string is a user-scope record, under a `plot@` key for `'self'` (this
+  // fixture's plugin root) and under another plugin's key otherwise. An object
+  // is a `plot@` record: `{ scope, installPath, projectPath }`, where
+  // `installPath: 'self'` and `projectPath: 'consumer'` stand for this
+  // fixture's plugin root and the consumer's main checkout. `pluginRootEnv`
+  // writes the registry under a `PLOT_PLUGIN_ROOT` directory instead of HOME.
   const home = path.join(tmp, 'home');
   mkdirSync(home, { recursive: true });
+  const registryRoot = pluginRootEnv ? path.join(tmp, 'plot-plugin-root') : path.join(home, '.claude', 'plugins');
   if (installed) {
     const pluginRoot = path.join(tmp, 'plugin');
-    const records = installed.map((p, i) => [`p${i}@m`, [{ scope: 'user', installPath: p === 'self' ? pluginRoot : p, version: '1.0.0' }]]);
-    mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true });
-    writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: Object.fromEntries(records) }));
+    const self = (p) => (p === 'self' ? pluginRoot : p);
+    const records = installed.map((p, i) =>
+      typeof p === 'string'
+        ? [p === 'self' ? 'plot@m' : `p${i}@m`, [{ scope: 'user', installPath: self(p), version: '1.0.0' }]]
+        : [`plot@m${i}`, [{ ...p, installPath: self(p.installPath), version: '1.0.0', ...(p.projectPath === 'consumer' ? { projectPath: realpathSync(consumer) } : {}) }]],
+    );
+    mkdirSync(registryRoot, { recursive: true });
+    writeFileSync(path.join(registryRoot, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: Object.fromEntries(records) }));
   }
-  return { consumer, installer: installerPath, env: { ...process.env, HOME: home } };
+  const env = { ...process.env, HOME: home };
+  delete env.CLAUDE_CONFIG_DIR;
+  delete env.PLOT_PLUGIN_ROOT;
+  if (pluginRootEnv) env.PLOT_PLUGIN_ROOT = registryRoot;
+  return { consumer, installer: installerPath, env };
 }
 
 const runAt = (cwd, script, args = [], env = process.env) => {
@@ -589,6 +611,39 @@ test('--verify reads a ${CLAUDE_PLUGIN_ROOT} entry as unprobed with the record, 
   const b = runAt(without.consumer, without.installer, ['--verify'], without.env);
   assert.equal(b.code, 3, `out: ${b.out}`);
   assert.match(b.out, /missing\s+plot-controller-gate\.sh — \S*\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/plot\/scripts\/plot-gates\.sh does not exist/);
+});
+
+// The record that counts is the install that APPLIES to the consumer, as
+// `board/plot-plugin-install.mjs` answers it: Claude Code's scope order, and a
+// project entry only where its `projectPath` is the consumer's main checkout.
+const unprobedRe = /unprobed\s+plot-controller-gate\.sh — registered by the plugin's hooks\/hooks\.json/;
+
+test('--verify reads a plugin root recorded only for another repository as not recorded', () => {
+  const { consumer, installer: inst, env } = splitInstall({
+    siblingGates: true, entries: 'none',
+    installed: [{ scope: 'project', installPath: 'self', projectPath: '/nowhere/another-repository' }],
+  });
+  const { code, out } = runAt(consumer, inst, ['--verify'], env);
+  assert.equal(code, 3, `out: ${out}`);
+  assert.match(out, /unverified\s+plot-controller-gate\.sh — not registered/);
+  assert.doesNotMatch(out, unprobedRe, `another repository's install is not this one's:\n${out}`);
+});
+
+test('--verify reads the registry under PLOT_PLUGIN_ROOT, not under HOME', () => {
+  const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none', installed: ['self'], pluginRootEnv: true });
+  const { out } = runAt(consumer, inst, ['--verify'], env);
+  assert.match(out, unprobedRe, `the registry under PLOT_PLUGIN_ROOT must be read:\n${out}`);
+});
+
+test('--verify reads a user-scope or this-repository project record of the plugin root as recorded', () => {
+  for (const record of [
+    { scope: 'user', installPath: 'self' },
+    { scope: 'project', installPath: 'self', projectPath: 'consumer' },
+  ]) {
+    const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none', installed: [record] });
+    const { out } = runAt(consumer, inst, ['--verify'], env);
+    assert.match(out, unprobedRe, `a ${record.scope} record of the plugin root must read recorded:\n${out}`);
+  }
 });
 
 // --- the write: a repository-relative entry only where the script exists ------
