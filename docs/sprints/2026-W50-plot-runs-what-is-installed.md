@@ -21,6 +21,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [ ] [the-board-installs-as-an-app] The board installs as an app <!-- pr: #3939, branch: docs/the-board-skill-names-the-install -->
 - [ ] [plot-runs-as-typescript-on-node-26] Plot runs as TypeScript on Node 26 <!-- pr: #3935, branch: infra/bundles-target-node-22 -->
 - [x] [the-helper-tests-start-no-real-process] The helper tests start no real process (#1853) <!-- pr: #4197, branch: bug/the-helper-tests-start-no-real-process -->
+- [ ] [a-new-mjs-file-fails-its-own-pr] A new mjs file fails its own PR (#4211) <!-- pr: #4212, branch: bug/a-new-mjs-file-fails-its-own-pr -->
 
 ### Could Have
 - [ ] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
@@ -38,4 +39,5 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - 2026-12-12: Added [the-helper-tests-start-no-real-process] to Should — triaged 2026-12-12; approved by jwloka
 - 2026-12-12: Added [the-review-nits-of-october-close-round-two] to Could — triaged 2026-12-12; approved by jwloka
 - 2026-12-12: Added [verify-reaches-git-and-node-through-ports] to Could — triaged 2026-12-12; approved by jwloka
+- 2026-12-12: Added [a-new-mjs-file-fails-its-own-pr] to Should — main went red twice on new .mjs tests (#4211); approved by jwloka 2026-12-12
 
