@@ -15,7 +15,8 @@
 //       `bitbucketReview` gives a status without the operator marker) where it
 //       reads `separate`, nothing where it is absent, empty or `operator` (the
 //       reading is unchecked, so a status written as the operator counts), and
-//       exits 4 naming any other word. Bitbucket keeps no writer, so this is
+//       exits 4 naming any other word, and prints nothing where no
+//       `origin/<default>` ref exists. Bitbucket keeps no writer, so this is
 //       the one check it has: under `separate`, a status that says it was
 //       written as the operator is foreign.
 //
@@ -66,6 +67,10 @@ const configValueOf = (text, key) => {
 };
 
 const ref = defaultRef();
+const bitbucket = process.argv[2] === 'bitbucket';
+// Bitbucket keeps no writer, and its reading was unchecked before `Review
+// identity` existed, so no ref to read the key from answers unchecked.
+if (!ref && bitbucket) process.exit(0);
 if (!ref) refuse('no origin/<default> ref to read `Review app` from');
 
 /** The committed value of `key` on `ref`: CLAUDE.md first, then AGENTS.md; null where neither declares it. */
@@ -78,7 +83,7 @@ const committed = (key) => {
   return null;
 };
 
-if (process.argv[2] === 'bitbucket') {
+if (bitbucket) {
   const identity = committed('Review identity') ?? '';
   const word = identity.toLowerCase();
   if (word === 'separate') process.stdout.write('review account\n');

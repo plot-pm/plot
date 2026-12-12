@@ -212,3 +212,12 @@ test('bitbucket: the Review app key is not read and GET /app is not asked', asyn
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, '');
 });
+
+test('bitbucket: with no origin/<default> ref it answers nothing: no committed config declares separate', async () => {
+  // GitHub mode refuses here, because a Review app login is a real writer
+  // check. Bitbucket keeps no writer, and before `Review identity` existed its
+  // reading was unchecked without reading config; a missing ref keeps that.
+  const r = await runBitbucket(repo({ pushed: null, push: false }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+});
