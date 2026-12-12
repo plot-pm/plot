@@ -1,0 +1,1 @@
+../2026-12-12-the-sprint-member-gate-reads-plans-and-not-their-links.md
