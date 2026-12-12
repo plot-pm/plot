@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import { boardUrl } from '../lib/board-path.js';
+import { WriteBlock } from '../lib/offline-copy.js';
 import { parallelAgentsCapText, workingCounts } from '@plot-pm/domain';
 import type { Fleet, RegistryInfo, Supervisor } from '../../contract/schema.js';
 import type { NotWorkingEntry } from '../lib/agent-rows/working-agents.js';
@@ -79,6 +80,8 @@ export function AutoDispatchSwitch({ value }: { value: boolean }) {
   // The local echo, seeded from the server and re-seeded by every poll UNLESS a
   // write is in flight — see the effect below.
   const [checked, setChecked] = useState(value);
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
   const [busy, setBusy] = useState(false);
   // Whether a write is outstanding, in a ref so the reconciling effect reads the
   // live value rather than a closed-over stale one.
@@ -92,6 +95,7 @@ export function AutoDispatchSwitch({ value }: { value: boolean }) {
   }, [value]);
 
   const toggle = async () => {
+    if (block !== null) return;
     const next = !checked;
     setChecked(next); // optimistic
     setBusy(true);
@@ -105,12 +109,12 @@ export function AutoDispatchSwitch({ value }: { value: boolean }) {
   };
 
   return (
-    <label className="delivery-fleet-switch flex items-center gap-1.5">
+    <label className="delivery-fleet-switch flex items-center gap-1.5" title={block ?? undefined}>
       <input
         type="checkbox"
         data-fleet-auto-dispatch
         checked={checked}
-        disabled={busy}
+        disabled={busy || block !== null}
         onChange={() => void toggle()}
       />
       auto-dispatch
@@ -137,6 +141,8 @@ export type AutoSwitchName = keyof typeof AUTO_SWITCHES;
  */
 export function AutoSwitch({ name, value }: { name: AutoSwitchName; value: boolean }) {
   const [checked, setChecked] = useState(value);
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
 
@@ -145,6 +151,7 @@ export function AutoSwitch({ name, value }: { name: AutoSwitchName; value: boole
   }, [value]);
 
   const toggle = async () => {
+    if (block !== null) return;
     const next = !checked;
     setChecked(next);
     setBusy(true);
@@ -156,12 +163,12 @@ export function AutoSwitch({ name, value }: { name: AutoSwitchName; value: boole
   };
 
   return (
-    <label className="delivery-fleet-switch flex items-center gap-1.5">
+    <label className="delivery-fleet-switch flex items-center gap-1.5" title={block ?? undefined}>
       <input
         type="checkbox"
         data-fleet-auto-switch={name}
         checked={checked}
-        disabled={busy}
+        disabled={busy || block !== null}
         onChange={() => void toggle()}
       />
       {AUTO_SWITCHES[name]}
@@ -185,6 +192,8 @@ export function AutoSwitch({ name, value }: { name: AutoSwitchName; value: boole
  */
 export function ParallelAgentsStepper({ value }: { value: number }) {
   const [count, setCount] = useState(value);
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
 
@@ -196,6 +205,7 @@ export function ParallelAgentsStepper({ value }: { value: number }) {
     // The floor lives here as well as on the server: a control that let the
     // value reach 0 and relied on the endpoint to raise it would flash a 0 the
     // fleet never runs at.
+    if (block !== null) return;
     const bounded = Math.max(MIN_PARALLEL_AGENTS, next);
     if (bounded === count && !writing.current) return;
     setCount(bounded); // optimistic
@@ -218,6 +228,8 @@ export function ParallelAgentsStepper({ value }: { value: number }) {
       aria-valuenow={count}
       aria-valuemin={MIN_PARALLEL_AGENTS}
       aria-valuetext={words.valueText}
+      aria-disabled={block !== null || undefined}
+      title={block ?? undefined}
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === 'ArrowUp') {
@@ -250,7 +262,7 @@ export function ParallelAgentsStepper({ value }: { value: number }) {
         // spinbutton, which is the role's own interaction.
         aria-hidden
         tabIndex={-1}
-        disabled={busy || atFloor}
+        disabled={busy || atFloor || block !== null}
         onClick={() => void commit(count - 1)}
         className="delivery-fleet-step flex items-center justify-center leading-none"
       >
@@ -264,7 +276,7 @@ export function ParallelAgentsStepper({ value }: { value: number }) {
         data-fleet-parallel-increment
         aria-hidden
         tabIndex={-1}
-        disabled={busy}
+        disabled={busy || block !== null}
         onClick={() => void commit(count + 1)}
         className="delivery-fleet-step flex items-center justify-center leading-none"
       >

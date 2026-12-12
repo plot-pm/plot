@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { prHoldAction, prHoldRowLine, type PrHoldRowFacts, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import { boardUrl } from '../lib/board-path.js';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
 
 /** The props of {@link PrHoldControl}. */
 export interface PrHoldControlProps {
@@ -24,7 +25,7 @@ type State = { kind: 'idle' } | { kind: 'armed'; reason: string } | { kind: 'sen
  */
 export const PrHoldControl = ({ pr, facts, hold, fetcher = fetch }: PrHoldControlProps) => {
   const [state, setState] = useState<State>({ kind: 'idle' });
-  const action = prHoldAction(facts, hold, state.kind === 'sending');
+  const action = blockedControl(prHoldAction(facts, hold, state.kind === 'sending'), useContext(WriteBlock));
   const line = prHoldRowLine(facts, hold);
 
   const send = async (path: string, body: Record<string, unknown>) => {

@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { OFFLINE_COPY_HEADER } from '../../server/service-worker.js';
 import { BLOCKED_REASON } from '../components/UnreachableOverlay.js';
 
@@ -89,6 +90,26 @@ export const OFFLINE_REASON = "offline — the board's machine cannot be reached
  */
 export const writeBlockOf = (offline: boolean, dimmed: boolean): string | null =>
   offline ? OFFLINE_REASON : dimmed ? BLOCKED_REASON : null;
+
+/**
+ * The reason every write control carries while the page shows a copy, or
+ * `null` where the page is live.
+ *
+ * The board's own `*Info` objects carry the reason to the controls that read
+ * them. Every other write control reads this context, so no control posts to
+ * the host on data from the copy.
+ */
+export const WriteBlock = createContext<string | null>(null);
+
+/**
+ * A control's verdict with the write block applied.
+ *
+ * @param control - the control's own verdict: whether it acts, and why not.
+ * @param block - the reason from {@link WriteBlock}, or `null` for none.
+ * @returns `control` where `block` is `null`; otherwise `control`, disabled with `block` as its reason.
+ */
+export const blockedControl = <C extends { enabled: boolean; reason?: string | null }>(control: C, block: string | null): C =>
+  block === null ? control : ({ ...control, enabled: false, reason: block } as C);
 
 /**
  * What a document modal says where its read failed.

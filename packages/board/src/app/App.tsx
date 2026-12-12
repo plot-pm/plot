@@ -48,7 +48,7 @@ import {
   writeList,
 } from './lib/filters.js';
 import { boardUrl } from './lib/board-path.js';
-import { answerSourceOf, LIVE, offlineCopyOf, offlineLine, writeBlockOf, type AnswerSource } from './lib/offline-copy.js';
+import { answerSourceOf, LIVE, OFFLINE_REASON, offlineCopyOf, offlineLine, writeBlockOf, WriteBlock, type AnswerSource } from './lib/offline-copy.js';
 
 // Artifacts move in days, agents in minutes — different time axes, and the
 // reason these are two tabs rather than one view. The split is also what lets
@@ -1321,6 +1321,9 @@ export function App() {
   return (
     <TicketHrefContext.Provider value={ticketHref}>
     <AmendReadingsContext.Provider value={amendReadings}>
+    {/* The offline reason for every write control that reads no `*Info`
+        object. A copy dims nothing, so no scrim blocks those controls. */}
+    <WriteBlock.Provider value={offline ? OFFLINE_REASON : null}>
     <div className="mx-auto min-h-screen max-w-[1600px] px-4 py-4">
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-bold tracking-tight">Plot</h1>
@@ -1748,6 +1751,7 @@ export function App() {
         />
       )}
     </div>
+    </WriteBlock.Provider>
     </AmendReadingsContext.Provider>
     </TicketHrefContext.Provider>
   );

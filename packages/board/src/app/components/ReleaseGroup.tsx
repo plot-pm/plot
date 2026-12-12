@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { SLICE_STATE_WORDS, releaseStatusLine } from '@plot-pm/domain';
 import { bookReleasedAction } from '@plot-pm/domain/rules/delivery-row-form';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
@@ -8,6 +8,7 @@ import type { ReleaseGroupOf } from '../lib/agent-rows/delivery-readings.js';
 import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.js';
 import { readRegistration } from '../lib/passkey-client.js';
 import { finishReleaseVersion } from '../lib/release-finish.js';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
 import { artifactTuple } from '../lib/tuple-row.js';
 import { LinkTupleView } from './TupleRow.js';
 import { ReleaseApprove } from './ReleaseApprove.js';
@@ -18,7 +19,7 @@ const noTicket = () => undefined;
 const BookReleased = ({ unbooked }: { unbooked: ReleaseUnbooked }) => {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const action = bookReleasedAction(unbooked, busy);
+  const action = blockedControl(bookReleasedAction(unbooked, busy), useContext(WriteBlock));
   const click = async () => {
     if (!action.enabled) return;
     setBusy(true);

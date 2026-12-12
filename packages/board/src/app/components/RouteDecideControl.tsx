@@ -3,6 +3,7 @@ import { routeDecideAction, type RouteDecideControl as Control } from '@plot-pm/
 import type { AgentRow } from '../../contract/schema.js';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import { boardUrl } from '../lib/board-path.js';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
 import { AmendReadingsContext } from './AmendControls.js';
 
 /** The props of {@link RouteDecideControl}. */
@@ -25,6 +26,7 @@ type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'failed'; message:
  */
 export const RouteDecideControl = ({ row, unattended, fetcher = fetch }: RouteDecideControlProps) => {
   const readings = useContext(AmendReadingsContext);
+  const block = useContext(WriteBlock);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const pr = row.pr?.number;
   const head = row.pr?.headSha ?? '';
@@ -72,8 +74,8 @@ export const RouteDecideControl = ({ row, unattended, fetcher = fetch }: RouteDe
 
   return (
     <span data-route-decide="" className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 break-words">
-      {button('accept', 'Accept', actions.accept)}
-      {button('fixer', 'Send to fixer', actions.fixer)}
+      {button('accept', 'Accept', blockedControl(actions.accept, block))}
+      {button('fixer', 'Send to fixer', blockedControl(actions.fixer, block))}
       {state.kind === 'failed' && <span data-route-decide-failed className="min-w-0 break-words text-rose-600 dark:text-rose-400">{state.message}</span>}
     </span>
   );

@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
 import { boardUrl } from '../lib/board-path.js';
+import { WriteBlock } from '../lib/offline-copy.js';
+import { useReasonTooltip } from './ui/reason-tooltip.js';
 
 /**
  * *Release claim* — removes the claim on a branch that holds no work.
@@ -32,6 +34,9 @@ type State =
 
 export const ReleaseClaimButton = ({ branch, fetcher = fetch, label: idle = 'Release claim', confirmText }: ReleaseClaimButtonProps) => {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  // The offline reason, while the page shows the service worker's copy.
+  const block = useContext(WriteBlock);
+  const tip = useReasonTooltip(block);
 
   const release = async () => {
     setState({ kind: 'running' });
@@ -51,6 +56,10 @@ export const ReleaseClaimButton = ({ branch, fetcher = fetch, label: idle = 'Rel
   };
 
   const onClick = () => {
+    if (block !== null) {
+      tip.show();
+      return;
+    }
     if (state.kind === 'running' || state.kind === 'released') return;
     if (state.kind === 'armed') void release();
     else setState({ kind: 'armed' });
@@ -67,16 +76,21 @@ export const ReleaseClaimButton = ({ branch, fetcher = fetch, label: idle = 'Rel
       {state.kind === 'armed' && confirmText !== undefined && (
         <span data-release-claim-confirm className="mr-2 block text-xs">{confirmText}</span>
       )}
-      <button
-        type="button"
-        data-release-claim
-        onClick={onClick}
-        disabled={state.kind === 'running' || state.kind === 'released'}
-        aria-label={`Release the claim on ${branch}`}
-        className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-40 dark:text-blue-400"
-      >
-        {label}
-      </button>
+      <span {...tip.wrapperProps}>
+        <button
+          {...tip.triggerProps}
+          aria-disabled={block !== null || undefined}
+          type="button"
+          data-release-claim
+          onClick={onClick}
+          disabled={state.kind === 'running' || state.kind === 'released'}
+          aria-label={`Release the claim on ${branch}`}
+          className={`text-xs font-medium text-blue-600 hover:underline disabled:opacity-40 dark:text-blue-400${block !== null ? ' cursor-not-allowed opacity-40' : ''}`}
+        >
+          {label}
+        </button>
+        {tip.tooltip}
+      </span>
       {state.kind === 'released' && (
         <span data-release-claim-done className="ml-2 text-xs text-emerald-700 dark:text-emerald-400">
           {state.detail}
