@@ -199,7 +199,7 @@ describe('planStoreRef — a SIGTERM during the parse leaves no stage directory'
       `const store = planStoreRef(refs, { repoRoot: ${JSON.stringify(root)}, scriptDir: ${JSON.stringify(scripts)} }, 'origin/main', 'docs/plans');`,
       "await store.readPlans(['docs/plans/a.md']);",
     ].join('\n');
-    const proc = spawn(process.execPath, ['--experimental-strip-types', '--import', here('./fixtures/ts-strip-loader.mjs'), '--input-type=module', '-e', source], {
+    const proc = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', source], {
       env: { ...process.env, TMPDIR: tmp },
       stdio: 'ignore',
     });

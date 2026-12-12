@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
-const LOADER = here('../../../domain/test/fixtures/ts-strip-loader.mjs');
 
 describe('fleetd and the stage-directory registry', () => {
   it('installs the exit-only installer, never the signal one', () => {
@@ -36,7 +35,7 @@ describe('fleetd and the stage-directory registry', () => {
       'process.exitCode = 0;',
       'process.exit(0);',
     ].join('\n');
-    const proc = spawn(process.execPath, ['--experimental-strip-types', '--import', LOADER, '--input-type=module', '-e', source], {
+    const proc = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', source], {
       env: { ...process.env, TMPDIR: tmp },
       stdio: 'ignore',
     });
