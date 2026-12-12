@@ -1153,7 +1153,7 @@ const collectPlanSources = async (
   planDir: string,
   ref: string,
   source?: RecordSource,
-): Promise<{ sources: PlanSource[]; report: PlanSourceReport }> => {
+): Promise<{ sources: PlanSource[]; report: PlanSourceReport; tip: string | null }> => {
   const fromRef = await readPlansFromRef(refs, ref, planDir, source);
   // An empty listing is ambiguous on its own — an unreadable ref and a repo
   // with no plans yet look identical — so the ref is resolved SEPARATELY. Only
@@ -1163,7 +1163,9 @@ const collectPlanSources = async (
   // `^{commit}` is carried into the ref rather than being a separate flag: it
   // is what makes an existing-but-not-a-commit ref answer no, and the port
   // takes any revision git accepts.
-  const resolved = (await refs.resolve(`${ref}^{commit}`)).ok;
+  const read = await refs.resolve(`${ref}^{commit}`);
+  const resolved = read.ok;
+  const tip = read.ok && read.value.trim() !== '' ? read.value.trim() : null;
   const sources: PlanSource[] = [];
   for (const [relPath, content] of fromRef) {
     sources.push({ path: relPath, content, local: false });
@@ -1180,6 +1182,7 @@ const collectPlanSources = async (
   return {
     sources,
     report: { ref, resolved, localOnly, behind: await measureBehind(refs, ref, resolved) },
+    tip,
   };
 };
 
@@ -2573,12 +2576,14 @@ const recordCommitMemos = new Map<string, RecordCommitMemo>();
 /**
  * The record-commit memo of one repository, read at this build's `origin/<main>`.
  *
+ * @param tip - the commit this build already resolved `origin/<main>` to, or
+ *   `null`; read from `refs` where omitted.
  * @returns the memo, its held answers dropped where `origin/<main>` moved.
  */
-const recordCommitsAt = async (refs: Refs, repoRoot: string, defaultBranch: string): Promise<RecordCommitMemo> => {
+const recordCommitsAt = async (refs: Refs, repoRoot: string, defaultBranch: string, tip?: string | null): Promise<RecordCommitMemo> => {
   const memo = recordCommitMemos.get(repoRoot) ?? recordCommitMemo();
   recordCommitMemos.set(repoRoot, memo);
-  await memo.build(refs, defaultBranch);
+  await memo.build(refs, defaultBranch, tip);
   return memo;
 };
 
@@ -2592,7 +2597,7 @@ const readOwnEstate = async (
   // it. See `collectPlanSources` for the one-directional rule and why the
   // direction is the whole fix.
   const recordSource: RecordSource | undefined = stateBranch === '' ? undefined : { stateBranch, defaultBranch };
-  const { sources: planSources, report: planSource } = await collectPlanSources(
+  const { sources: planSources, report: planSource, tip: mainTip } = await collectPlanSources(
     refs, repoRoot, planDir, `origin/${defaultBranch}`, recordSource,
   );
   // Which plans the ref did not have — carried by repo-relative path, the one
@@ -2747,7 +2752,7 @@ const readOwnEstate = async (
         continue;
       }
       // The Delivered record sits at the state ref where one holds the records.
-      const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch))
+      const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch, mainTip))
         .recordCommit(refs, rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
       if (!found.ok) continue;
       deliveredReadings.set(rel, { text, deliveryCommit: found.value });

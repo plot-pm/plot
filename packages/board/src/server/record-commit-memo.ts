@@ -11,16 +11,20 @@ import { answered, type PortResult, type Refs } from '@plot-pm/domain';
  */
 export interface RecordCommitMemo {
   /**
-   * Reads `origin/<defaultBranch>` for this build and drops every held answer
-   * where it names another commit than the last build read.
+   * Starts a build at `origin/<defaultBranch>` and drops every held answer
+   * where it names another commit than the last build read, or none.
    *
    * @param refs - the ref reader.
    * @param defaultBranch - the default branch's name, without `origin/`.
+   * @param tip - the commit `origin/<defaultBranch>^{commit}` resolved to in
+   *   this build, or `null` where it did not resolve; read from `refs` where
+   *   omitted.
    */
-  build(refs: Refs, defaultBranch: string): Promise<void>;
+  build(refs: Refs, defaultBranch: string, tip?: string | null): Promise<void>;
   /**
    * Answers `Refs.recordCommit(file, field, ref)` from a held answer where one
-   * exists for the commit `ref` resolves to, and asks otherwise.
+   * exists for the commit `ref` resolves to, and asks otherwise. Each ref is
+   * resolved at most once per build, and `origin/<defaultBranch>` not at all.
    *
    * @param refs - the ref reader.
    * @param file - the file to read, relative to the repository root.
@@ -39,18 +43,29 @@ export interface RecordCommitMemo {
 export const recordCommitMemo = (): RecordCommitMemo => {
   let main: string | null = null;
   const held = new Map<string, string | null>();
+  /** The commit each ref resolved to in the current build. */
+  let commits = new Map<string, string>();
+  const commitOf = async (refs: Refs, ref: string): Promise<string | null> => {
+    const known = commits.get(ref);
+    if (known !== undefined) return known;
+    const read = await refs.resolve(`${ref}^{commit}`);
+    if (!read.ok || read.value.trim() === '') return null;
+    commits.set(ref, read.value.trim());
+    return read.value.trim();
+  };
   return {
-    build: async (refs, defaultBranch) => {
-      const tip = await refs.resolve(`origin/${defaultBranch}^{commit}`);
-      const sha = tip.ok && tip.value.trim() !== '' ? tip.value.trim() : null;
+    build: async (refs, defaultBranch, tip) => {
+      commits = new Map();
+      const sha = tip === undefined ? await commitOf(refs, `origin/${defaultBranch}`) : tip;
       if (sha !== main || sha === null) held.clear();
       main = sha;
+      if (sha !== null) commits.set(`origin/${defaultBranch}`, sha);
     },
     recordCommit: async (refs, file, field, ref) => {
       if (main === null) return refs.recordCommit(file, field, ref);
-      const tip = await refs.resolve(`${ref}^{commit}`);
-      if (!tip.ok || tip.value.trim() === '') return refs.recordCommit(file, field, ref);
-      const key = `${file}\0${field}\0${tip.value.trim()}`;
+      const commit = await commitOf(refs, ref);
+      if (commit === null) return refs.recordCommit(file, field, ref);
+      const key = `${file}\0${field}\0${commit}`;
       if (held.has(key)) return answered(held.get(key) ?? null);
       const found = await refs.recordCommit(file, field, ref);
       if (found.ok) held.set(key, found.value);
