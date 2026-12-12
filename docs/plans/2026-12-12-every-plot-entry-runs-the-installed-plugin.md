@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-12, jwloka, plan-PR #4193 merged
 - **Started:** 2026-12-12, Jan Wloka, `bug/the-install-rule-answers-through-one-bundle`
+- **Started:** 2026-12-12, Jan Wloka, `bug/dispatch-and-hooks-ask-the-install-bundle`
 
 ## Changelog
 
