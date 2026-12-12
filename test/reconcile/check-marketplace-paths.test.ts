@@ -18,10 +18,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-marketplace-paths.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /** A throwaway tree holding the given files, keyed by path relative to its root. */
-const treeOf = (files) => {
+const treeOf = (files: Record<string, string>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-marketplace-gate-'));
   for (const [rel, body] of Object.entries(files)) {
     const full = path.join(dir, rel);
@@ -32,7 +32,7 @@ const treeOf = (files) => {
 };
 
 /** Runs the gate over a tree of `files` and removes the tree. */
-const gateOver = (files) => {
+const gateOver = (files: Record<string, string>) => {
   const dir = treeOf(files);
   try {
     return run(dir);
