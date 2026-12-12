@@ -15,7 +15,7 @@
 On 2026-12-11 seven tickets showed the fleet misreading state it had already written: a squash-merged slice offered again (#4142), a brief on the state branch read as missing (#4143), verification that cannot run in an adopting repository (#4147), a quoted PR arrow that blocked delivery (#4148), a delivery that hides the sync it hands to fleetd (#4151), a corpus pin that reddens every PR on a sprint change (#4152), and a changeset check that let 2.46.0 compute as 2.45.1 (#4153). The sprint also takes the still-holding Should findings of the October review tickets. It ends when each Must is delivered and every fix carries a test that fails on main before it.
 
 ### Must Have
-- [ ] [verify-runs-the-installed-plot-in-an-adopting-repository] Verify runs the installed Plot in an adopting repository (#4147) <!-- pr: #4156, branch: bug/verify-runs-the-installed-plot-in-an-adopting-repository -->
+- [x] [verify-runs-the-installed-plot-in-an-adopting-repository] Verify runs the installed Plot in an adopting repository (#4147) <!-- pr: #4156, branch: bug/verify-runs-the-installed-plot-in-an-adopting-repository -->
 - [ ] [a-refless-slice-asks-its-named-pr] A refless slice asks its named PR (#4142) <!-- pr: #4160, branch: bug/a-refless-slice-asks-its-named-pr -->
 - [x] [a-changeset-floors-its-plot-level] A changeset floors its plot level (#4153) <!-- pr: #4155, branch: bug/a-changeset-floors-its-plot-level -->
 - [x] [the-queue-reads-a-brief-from-the-state-branch] The queue reads a brief from the state branch (#4143) <!-- pr: #4157, branch: bug/the-queue-reads-a-brief-from-the-state-branch -->
