@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Committed
+- **State:** Active
 - **Start:** 2026-12-12
 - **End:** 2026-12-19
 - **Owner:** jwloka
