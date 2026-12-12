@@ -5,15 +5,17 @@ import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { runProcess } from '@plot-pm/domain/adapters/run-script';
+import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
+import { verifyRunProcess } from '@plot-pm/domain/adapters/verify-run/verify-run-process';
 import { processAnswers } from '@plot-pm/domain/adapters/git-dirs/git-dirs';
 import { stateHomeAt } from '@plot-pm/domain/adapters/state-home/state-home-git';
 import { handOffIssueWrite } from '@plot-pm/domain/adapters/issue-write-spool/hand-off-issue-write';
 import { issueWriteSpoolFile } from '@plot-pm/domain/adapters/issue-write-spool/issue-write-spool-file';
 import { reviewIssueUrl } from '@plot-pm/domain/adapters/tracker/tracker-issue-url';
 import { trackerForIssues } from '@plot-pm/domain/adapters/tracker/tracker-resolve';
-import type { Host, PlanStore, Refs, Scripts, Tracker, Trees } from '@plot-pm/domain';
+import type { Host, PlanStore, PortResult, Refs, RemoteHeadAnswer, Scripts, Tracker, Trees } from '@plot-pm/domain';
 import type { IssueWriteSpool } from '@plot-pm/domain/ports/issue-write-spool';
+import type { VerifyRun } from '@plot-pm/domain/ports/verify-run';
 import { claimsOf, renderClaims } from '@plot-pm/domain/rules/claims';
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
 import { archiveRound, isArchivedRound, jurorPath, moderationPath, panelDir } from '@plot-pm/domain/rules/panel';
@@ -146,13 +148,21 @@ export interface RunFacts {
   files: readonly string[];
 }
 
-/** The ports and paths one invocation needs. */
+/**
+ * The ports and paths one invocation needs.
+ *
+ * Every git answer comes from `refs`, and every child process from `run`: the
+ * entry starts no process of its own.
+ */
 export interface Context {
   repoRoot: string;
   scriptDir: string;
   /** `scriptDir` relative to the root of the tree that holds it. */
   scriptsRel: string;
+  /** The repository's refs, `fetchRemoteHead` included. */
   refs: Refs;
+  /** Starts the hand-over to the tools tree's bundle and the pinned tree's install. */
+  run: VerifyRun;
   host: Host;
   planStore: PlanStore;
   scripts: Scripts;
@@ -209,28 +219,31 @@ const parseArgs = (argv: readonly string[]): Args | string => {
 const runDir = (repoRoot: string, slug: string): string => path.join(repoRoot, VERIFY_DIR, slug);
 
 /**
- * Runs `git` in the repository.
- *
- * @param repoRoot - the directory to run in.
- * @param args - git's arguments.
- * @returns the exit code and both streams.
- */
-const git = (repoRoot: string, args: readonly string[]) => runProcess('git', ['-C', repoRoot, ...args]);
-
-/**
  * Resolves the default branch: the local `origin/HEAD`, then the host, then `main`.
  *
  * @param ctx - the ports and paths.
  * @returns the branch name.
  */
 const resolveMain = async (ctx: Context): Promise<string> => {
-  const local = await git(ctx.repoRoot, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
-  const trimmed = local.stdout.trim().replace(/^origin\//, '');
-  if (local.code === 0 && trimmed !== '') return trimmed;
+  const local = await ctx.refs.defaultBranch();
+  const trimmed = local.ok ? local.value.trim().replace(/^origin\//, '') : '';
+  if (trimmed !== '') return trimmed;
   const hosted = await ctx.scripts.host(['default-branch']);
   const named = hosted.ok ? hosted.value.trim() : '';
   return named !== '' ? named : 'main';
 };
+
+/**
+ * The `fetch-failed` refusal text for a fetch that did not answer `present`.
+ *
+ * @param main - the default branch.
+ * @param fetched - what `Refs.fetchRemoteHead` answered.
+ * @returns the refusal message.
+ */
+const fetchRefusal = (main: string, fetched: PortResult<RemoteHeadAnswer>): string =>
+  fetched.ok
+    ? `fetch-failed: git fetch origin ${main} exited non-zero, and origin's ${main} reads ${fetched.value}`
+    : `fetch-failed: git fetch origin ${main} could not be asked (${fetched.why})`;
 
 /**
  * Finds a plan's file by slug in the plan directory.
@@ -406,14 +419,14 @@ const handOver = async (
   const pin = path.join(runDir(ctx.repoRoot, slug), 'pin');
   const cwd = existsSync(pin) ? pin : path.join(runDir(ctx.repoRoot, slug), 'tools');
   warn(`plot-verify: hand over to ${bundle}\n`);
-  const ran = await runProcess('node', [bundle, ...argv], {
-    cwd,
-    env: { [HANDOVER_ENV]: '1' },
-    timeoutMs: HANDOVER_TIMEOUT_MS,
-  });
-  write(ran.stdout);
-  warn(ran.stderr);
-  return ran.code;
+  const ran = await ctx.run.handOver(bundle, argv, { cwd });
+  if (!ran.ok) {
+    warn(`plot-verify: could not start ${bundle}\n`);
+    return 1;
+  }
+  write(ran.value.stdout);
+  warn(ran.value.stderr);
+  return ran.value.code;
 };
 
 /**
@@ -433,18 +446,18 @@ const handOver = async (
  */
 const prepareTools = async (ctx: Context, slug: string): Promise<ToolsSource> => {
   const main = await resolveMain(ctx);
-  const fetched = await git(ctx.repoRoot, ['fetch', '-q', 'origin', main]);
-  if (fetched.code !== 0) {
-    throw new Refused(`fetch-failed: git fetch origin ${main} exited ${fetched.code}\n${fetched.stderr.trim()}`);
+  const fetched = await ctx.refs.fetchRemoteHead(main);
+  if (!fetched.ok || fetched.value !== 'present') {
+    throw new Refused(fetchRefusal(main, fetched));
   }
-  const head = await git(ctx.repoRoot, ['rev-parse', '--verify', '--quiet', `origin/${main}^{commit}`]);
-  if (head.code !== 0) throw new Refused(`fetch-failed: origin/${main} names no commit after the fetch`);
+  const head = await ctx.refs.resolve(`origin/${main}^{commit}`);
+  if (!head.ok) throw new Refused(`fetch-failed: origin/${main} names no commit after the fetch`);
 
   await removeRun(ctx, slug);
   const tools = path.join(runDir(ctx.repoRoot, slug), 'tools');
   mkdirSync(path.dirname(tools), { recursive: true });
   try {
-    const added = await ctx.trees.add(tools, head.stdout.trim());
+    const added = await ctx.trees.add(tools, head.value.trim());
     if (!added.ok) throw new Refused(`tools-unavailable: could not add a tree at origin/${main}`);
     const vendoredAt = (name: string): string => path.join(tools, ctx.scriptsRel, 'board', name);
     const source = toolsSourceOf({
@@ -505,9 +518,9 @@ const preparePin = async (ctx: Context, args: Args, rel: string, source: ToolsSo
     let toolsId: string;
     let toolsRoot: string;
     if (source === 'vendored') {
-      const toolsHead = existsSync(tools) ? await git(tools, ['rev-parse', 'HEAD']) : null;
-      if (toolsHead === null || toolsHead.code !== 0) throw new Refused(`tools-unavailable: no tools tree at ${tools}`);
-      toolsId = toolsHead.stdout.trim();
+      const toolsHead = existsSync(tools) ? await ctx.refs.headOf(tools) : null;
+      if (toolsHead === null || !toolsHead.ok) throw new Refused(`tools-unavailable: no tools tree at ${tools}`);
+      toolsId = toolsHead.value.trim();
       toolsRoot = tools;
     } else {
       toolsRoot = installRootOf(ctx.scriptDir);
@@ -522,9 +535,9 @@ const preparePin = async (ctx: Context, args: Args, rel: string, source: ToolsSo
       throw new Refused(`pin-not-found: no commit on the default branch added a filled 'Delivered:' to ${rel}`);
     }
     const wanted = args.at === '' ? delivery : args.at;
-    const resolved = await git(ctx.repoRoot, ['rev-parse', '--verify', '--quiet', `${wanted}^{commit}`]);
-    if (resolved.code !== 0) throw new Refused(`pin-not-found: ${wanted} names no commit`);
-    const judged = resolved.stdout.trim();
+    const resolved = await ctx.refs.resolve(`${wanted}^{commit}`);
+    if (!resolved.ok) throw new Refused(`pin-not-found: ${wanted} names no commit`);
+    const judged = resolved.value.trim();
     const atDelivery = await ctx.refs.showFile(delivery, rel);
     const deliveredOn = (atDelivery.ok ? DELIVERED_ON.exec(atDelivery.value)?.[1] : undefined) ?? '';
 
@@ -534,13 +547,11 @@ const preparePin = async (ctx: Context, args: Args, rel: string, source: ToolsSo
     await ctx.trees.excludePath(pin, '.plot-verify.pid');
 
     const started = Date.now();
-    const install = await runProcess('pnpm', ['install', '--frozen-lockfile'], {
-      cwd: pin,
-      timeoutMs: INSTALL_TIMEOUT_MS,
-    });
+    const install = await ctx.run.installDependencies(pin);
     const installMs = Date.now() - started;
-    if (install.code !== 0) {
-      throw new Refused(`install-failed: pnpm install --frozen-lockfile exited ${install.code} in ${pin}\n${install.stderr.trim()}`);
+    if (!install.ok) throw new Refused(`install-failed: the frozen install could not start in ${pin}`);
+    if (install.value.code !== 0) {
+      throw new Refused(`install-failed: pnpm install --frozen-lockfile exited ${install.value.code} in ${pin}\n${install.value.stderr.trim()}`);
     }
 
     const record = await ctx.planStore.readPlan(path.join(pin, rel));
@@ -585,7 +596,7 @@ const preparePin = async (ctx: Context, args: Args, rel: string, source: ToolsSo
  * @throws {Refused} on `fetch-failed`, `tools-unavailable`, `pin-not-found`
  *   and `install-failed`.
  */
-const prepare = async (
+export const prepare = async (
   ctx: Context,
   args: Args,
   argv: readonly string[],
@@ -613,7 +624,7 @@ const prepare = async (
  * @param write - where the list goes.
  * @returns the exit code.
  */
-const claims = async (ctx: Context, args: Args, write: Printer): Promise<number> => {
+export const claims = async (ctx: Context, args: Args, write: Printer): Promise<number> => {
   const planFile = await findPlanFile(ctx, args.slug);
   if (planFile === '') throw new Refused(`no plan found for '${args.slug}'`);
   const text = await ctx.refs.showFile(args.sha, realPlanPath(ctx.repoRoot, planFile) ?? planFile);
@@ -844,10 +855,11 @@ export const record = async (ctx: Context, args: Args, write: Printer, warn: Pri
   if (verdicts === null) return 1;
 
   const main = await resolveMain(ctx);
-  const who = process.env.PLOT_VERIFY_WHO || (await git(ctx.repoRoot, ['config', 'user.name'])).stdout.trim() || 'plot';
-  const fetched = await git(ctx.repoRoot, ['fetch', '-q', 'origin', main]);
-  if (fetched.code !== 0) {
-    throw new Refused(`fetch-failed: git fetch origin ${main} exited ${fetched.code}\n${fetched.stderr.trim()}\n  Nothing was written.`);
+  const configured = process.env.PLOT_VERIFY_WHO ? null : await ctx.refs.configValue('user.name');
+  const who = process.env.PLOT_VERIFY_WHO || (configured?.ok ? configured.value?.trim() : '') || 'plot';
+  const fetched = await ctx.refs.fetchRemoteHead(main);
+  if (!fetched.ok || fetched.value !== 'present') {
+    throw new Refused(`${fetchRefusal(main, fetched)}\n  Nothing was written.`);
   }
 
   const wtRootCfg = await ctx.scripts.config('Worktree root', '');
@@ -1038,7 +1050,12 @@ export const run = async (
     repoRoot,
     scriptDir,
     scriptsRel: await scriptsRelOf(scriptDir, repoRoot),
-    refs: refsGit(context),
+    refs: { ...refsGit(context), fetchRemoteHead: refsRemoteGit(context).fetchRemoteHead },
+    run: verifyRunProcess({
+      handOverTimeoutMs: HANDOVER_TIMEOUT_MS,
+      installTimeoutMs: INSTALL_TIMEOUT_MS,
+      handOverEnv: HANDOVER_ENV,
+    }),
     host: hostShell(context),
     planStore: planStoreShell(context),
     scripts: scriptsShell(context),

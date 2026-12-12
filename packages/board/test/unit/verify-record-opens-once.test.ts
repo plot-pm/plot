@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
+import { verifyRunFixture } from '@plot-pm/domain/adapters/verify-run/verify-run-fixture';
 import { trackerFixture } from '@plot-pm/domain/adapters/tracker/tracker-fixture';
 import { treesFixture } from '@plot-pm/domain/adapters/trees/trees-fixture';
 const answered = <T>(value: T) => ({ ok: true as const, value });
@@ -65,7 +66,8 @@ describe('record opens one issue across a rejected push', () => {
       repoRoot: repo,
       scriptDir: repo,
       scriptsRel: '',
-      refs: refsFixture({ files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
+      run: verifyRunFixture(),
+      refs: refsFixture({ branches: ['main'], files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
       host: hostFixture({ backend: 'github' }),
       planStore: {
         listDir: async () => answered([]),
@@ -121,7 +123,8 @@ describe('record opens one issue across a rejected push', () => {
       repoRoot: repo,
       scriptDir: repo,
       scriptsRel: '',
-      refs: refsFixture({ files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
+      run: verifyRunFixture(),
+      refs: refsFixture({ branches: ['main'], files: { [`${JUDGED}:${PLAN}`]: ON_MAIN } }),
       host: hostFixture({ backend: 'github' }),
       planStore: {
         listDir: async () => answered([]),
