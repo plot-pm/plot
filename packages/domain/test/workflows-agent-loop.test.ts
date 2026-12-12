@@ -11,10 +11,10 @@ import { deskLifecycle, type DeskReadings as LifecycleDeskReadings } from '../sr
 import { endingIsAttributable, isDecision, isRefusal } from '../src/transitions/agent.js';
 import { readDeclaration } from '../src/entities/declaration.js';
 import { performDecision } from '../src/adapters/performer/perform-fs.js';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { hostScripts } from './fixtures/host-that.js';
 
 const BRANCH = 'infra/the-loop-has-a-workflow';
 const WORKTREE = '/estate/.worktrees/infra-the-loop-has-a-workflow';
@@ -70,23 +70,8 @@ const freeLoop: AgentLoopReadings = {
   session: SESSION,
 };
 
-const jenkinsHostRoots: string[] = [];
-
-/** A context whose `plot-host.sh` is the given body, as `build-runs-for-sha.test.ts` builds one. */
-const jenkinsHostThat = (body: string): ShellContext => {
-  const root = mkdtempSync(join(tmpdir(), 'plot-agent-loop-jenkins-'));
-  jenkinsHostRoots.push(root);
-  const scriptDir = join(root, 'scripts');
-  mkdirSync(scriptDir);
-  const file = join(scriptDir, 'plot-host.sh');
-  writeFileSync(file, `#!/usr/bin/env bash\n${body}\n`);
-  chmodSync(file, 0o755);
-  return { repoRoot: root, scriptDir };
-};
-
-afterAll(() => {
-  for (const dir of jenkinsHostRoots) rmSync(dir, { recursive: true, force: true });
-});
+const { hostThat: jenkinsHostThat, removeAll: removeJenkinsHosts } = hostScripts('plot-agent-loop-jenkins-');
+afterAll(removeJenkinsHosts);
 
 const kindsOf = (writes: readonly Write[]) => writes.map((w) => w.kind);
 
@@ -1744,7 +1729,7 @@ describe('agentLoop — Jenkins run-for-sha conclusion settles the CI wait', () 
       pushed: true,
       prOpen: true,
       checks,
-      checksPassed: true,
+      checksPassed: run.ok && run.value?.conclusion === 'success',
     });
     expect(declarationWrite(result.writes)?.status).toBe('ok');
     expect(endWrite(result.writes)).toBeUndefined();
@@ -1778,7 +1763,7 @@ describe('agentLoop — Jenkins run-for-sha conclusion settles the CI wait', () 
       pushed: true,
       prOpen: true,
       checks,
-      checksPassed: false,
+      checksPassed: run.ok && run.value?.conclusion === 'success',
       correctionAttempts: 0,
       correctionBudget: 2,
       correctionText: 'the build failed',

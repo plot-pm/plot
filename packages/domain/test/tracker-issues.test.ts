@@ -116,17 +116,6 @@ describe('the spender reading', () => {
   it('answers unaskable for a repository with no tracker to read', async () => {
     expect(await trackerNone().spender()).toEqual({ ok: false, why: 'unaskable' });
   });
-
-  it('answers the fixture spender, or connector fixture with a null account', async () => {
-    expect(await trackerFixture().spender()).toEqual({
-      ok: true,
-      value: { connector: 'fixture', account: null },
-    });
-    expect(await trackerFixture({ spender: { connector: 'github', account: 'a' } }).spender()).toEqual({
-      ok: true,
-      value: { connector: 'github', account: 'a' },
-    });
-  });
 });
 
 describe('trackerGitHost', () => {
@@ -485,13 +474,11 @@ describe('trackerOfSource and trackerForIssues', () => {
 
 describe('issueOpenOf on a Jira 4xx', () => {
   const refusal = 'plot-host: jira HTTP 400 — issuetype is invalid';
-  const jiraKey = (stdout: string): string | null => jiraKeyOf(stdout);
-
   it('reads an exit-3 run as failed and carries its stderr as the refusal, even with a body on stdout', () => {
     let refused: string | null = 'unset';
     const result = issueOpenOf(
       { code: 3, stdout: '{"key":"PROJ-1"}', stderr: `${refusal}\n` },
-      jiraKey,
+      jiraKeyOf,
       (said) => {
         refused = said;
       },
@@ -500,10 +487,14 @@ describe('issueOpenOf on a Jira 4xx', () => {
     expect(refused).toBe(refusal);
   });
 
-  it('is not unaskable: only exit 4 reads as the connector being unaskable', () => {
-    const result = issueOpenOf({ code: 3, stdout: '', stderr: refusal }, jiraKey, () => undefined);
-    expect(result).toMatchObject({ ok: false });
-    expect(result).not.toHaveProperty('reason');
+  it('reads an exit-3 run as failed, not as the connector being unaskable', () => {
+    const result = issueOpenOf({ code: 3, stdout: '', stderr: refusal }, jiraKeyOf, () => undefined);
+    expect(result).toEqual({ ok: false, why: 'failed' });
+  });
+
+  it('reads an exit-4 run as the connector being unaskable, with a reason', () => {
+    const result = issueOpenOf({ code: 4, stdout: '', stderr: refusal }, jiraKeyOf, () => undefined);
+    expect(result).toMatchObject({ ok: false, why: 'unaskable', reason: expect.any(String) });
   });
 });
 

@@ -1,7 +1,3 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildActions } from '../src/adapters/build/build-actions.js';
@@ -9,25 +5,10 @@ import { buildFixture } from '../src/adapters/build/build-fixture.js';
 import { buildJenkins, jenkinsConclusion } from '../src/adapters/build/build-jenkins.js';
 import { foldRuns } from '../src/rules/default-branch.js';
 import { buildNone } from '../src/adapters/build/build-none.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { hostScripts } from './fixtures/host-that.js';
 
-const roots: string[] = [];
-
-/** A context whose `plot-host.sh` is the given body, as `build-shell.test.ts` builds one. */
-const hostThat = (body: string): ShellContext => {
-  const root = mkdtempSync(join(tmpdir(), 'plot-runs-for-sha-'));
-  roots.push(root);
-  const scriptDir = join(root, 'scripts');
-  mkdirSync(scriptDir);
-  const file = join(scriptDir, 'plot-host.sh');
-  writeFileSync(file, `#!/usr/bin/env bash\n${body}\n`);
-  chmodSync(file, 0o755);
-  return { repoRoot: root, scriptDir };
-};
-
-afterAll(() => {
-  for (const dir of roots) rmSync(dir, { recursive: true, force: true });
-});
+const { hostThat, removeAll } = hostScripts('plot-runs-for-sha-');
+afterAll(removeAll);
 
 const SHA = 'a'.repeat(40);
 

@@ -55,8 +55,7 @@ const CONFIG_VITEST = [
  */
 const MAP = 'packages/board/dist/bundle-inputs.json';
 
-const sandbox = (config = CONFIG) => {
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-'));
+const sandbox = (config = CONFIG, repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-'))) => {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
   const write = (file, content) => {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
@@ -253,14 +252,15 @@ test('a root reported through a symlink is printed as its real path, and the com
   }
 });
 
-test('the non-symlinked case still prints the path as given, unchanged by the symlink fix', () => {
-  const repo = sandbox();
+test('a repository at a real path, with no symlink in it, prints that path as given', () => {
+  // `os.tmpdir()` is a symlink on macOS, so the control resolves its directory first.
+  const repo = sandbox(CONFIG, fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-'))));
   try {
+    assert.equal(fs.realpathSync(repo), repo, 'the control path holds a symlink, so it proves nothing');
     const res = runIn(repo);
     assert.equal(res.status, 0, res.stderr);
-    const real = fs.realpathSync(repo);
     const line = res.stdout.trim().split('\n')[1];
-    assert.equal(line, `node --test ${real}/test/tool.test.mjs`);
+    assert.equal(line, `node --test ${repo}/test/tool.test.mjs`);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
