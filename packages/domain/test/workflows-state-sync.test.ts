@@ -206,6 +206,15 @@ describe('the readings', () => {
     expect(await deliveredPending(portsOf({ changed: [P], files }).refs, source())).toBe(false);
   });
 
+  it('reads a plan with a Phase line before State and a fenced example as it reads today', async () => {
+    const decorated = (state: string): string =>
+      `# P\n\n## Status\n\n- Phase: ${state}\n- State: ${state}\n\n\`\`\`\n- State: Draft\n\`\`\`\n`;
+    const pending = { [`refs/remotes/origin/plot/state:${P}`]: decorated('Delivered'), [`refs/remotes/origin/main:${P}`]: decorated('Approved') };
+    expect(await deliveredPending(portsOf({ changed: [P], files: pending }).refs, source())).toBe(true);
+    const booked = { [`refs/remotes/origin/plot/state:${P}`]: decorated('Delivered'), [`refs/remotes/origin/main:${P}`]: decorated('Released') };
+    expect(await deliveredPending(portsOf({ changed: [P], files: booked }).refs, source())).toBe(false);
+  });
+
   it('counts a new plan file absent from the default branch as pending', async () => {
     const files = { [`refs/remotes/origin/plot/state:${P}`]: plan('Delivered') };
     expect(await deliveredPending(portsOf({ changed: [P], files }).refs, source())).toBe(true);

@@ -35,8 +35,8 @@ export type PhaseMapResult =
   | { ok: true; map: PhaseMap }
   | { ok: false; refusal: PhaseMapRefusal };
 
-/** The map a repository gets when it declares no `Workflow phases` key. */
-export const DEFAULT_PHASE_MAP: PhaseMap = [
+/** The map a repository gets when it declares no `Workflow phases` key. Each name is a {@link Phase}. */
+export const DEFAULT_PHASE_MAP: readonly (PhaseEntry & { name: Phase })[] = [
   { name: 'Discovery', plan: [], story: [...StoryStatusSchema.options] },
   { name: 'Design', plan: ['draft', 'design'], story: [] },
   { name: 'Development', plan: ['approved'], story: [] },
@@ -85,6 +85,9 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
       const kind = colon < 0 ? '' : member.slice(0, colon).trim();
       const word = colon < 0 ? '' : member.slice(colon + 1).trim();
       if (kind !== 'plan' && kind !== 'story') {
+        if (kind.toLowerCase() === 'plan' || kind.toLowerCase() === 'story') {
+          return refuse(raw, `member "${member}" has the prefix "${kind}", which is case-sensitive; use "plan:" or "story:"`);
+        }
         return refuse(raw, `member "${member}" lacks a "plan:" or "story:" prefix`);
       }
       if (word === '') return refuse(raw, `member "${member}" names nothing after the prefix`);
@@ -98,7 +101,7 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
         }
         const state = word as DeclarablePlanState;
         const owner = planOwner.get(state);
-        if (owner !== undefined) return refuse(raw, `plan:${state} is already held by "${owner}"`);
+        if (owner !== undefined) return refuse(raw, `plan:${state} is held by both "${owner}" and "${name}"`);
         planOwner.set(state, name);
         plan.push(state);
         continue;
@@ -114,7 +117,7 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
       }
       for (const status of statuses) {
         const owner = storyOwner.get(status);
-        if (owner !== undefined) return refuse(raw, `story:${status} is already held by "${owner}"`);
+        if (owner !== undefined) return refuse(raw, `story:${status} is held by both "${owner}" and "${name}"`);
         storyOwner.set(status, name);
         story.push(status);
       }
@@ -299,8 +302,10 @@ const WORKFLOW_ACTS_ON: readonly (readonly [WorkflowName, readonly DeclarablePla
  * @param map - the declared phases.
  * @returns the workflows per phase name, every declared phase present.
  */
-export const phaseWorkflows = (map: PhaseMap): Record<string, readonly WorkflowName[]> => {
-  const result: Record<string, WorkflowName[]> = Object.fromEntries(map.map((entry) => [entry.name, []]));
+export const phaseWorkflows = <N extends string>(
+  map: readonly (PhaseEntry & { name: N })[],
+): Record<N, readonly WorkflowName[]> => {
+  const result = Object.fromEntries(map.map((entry): [N, WorkflowName[]] => [entry.name, []])) as Record<N, WorkflowName[]>;
   for (const [workflow, states] of WORKFLOW_ACTS_ON) {
     const owner = map.find((entry) => entry.plan.some((state) => states.includes(state)));
     if (owner) result[owner.name]!.push(workflow);

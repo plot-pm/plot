@@ -60,6 +60,36 @@ describe('statusStateOf', () => {
   it('takes the first match', () => {
     expect(statusStateOf('## Status\n- State: A\n- State: B\n')).toBe('A');
   });
+
+  it('skips fenced lines, a fenced heading included', () => {
+    expect(statusStateOf('```\n## Status\n- State: Draft\n```\n\n## Status\n\n- State: Approved\n')).toBe('Approved');
+    expect(statusStateOf('## Status\n\n~~~\n- State: Draft\n~~~\n- State: Approved\n')).toBe('Approved');
+  });
+
+  it('reads State over an earlier Phase line, and Phase where State holds no value', () => {
+    expect(statusStateOf('## Status\n- Phase: Draft\n- State: Approved\n')).toBe('Approved');
+    expect(statusStateOf('## Status\n- State:\n- Phase: Draft\n')).toBe('Draft');
+  });
+});
+
+/** A plan that reads `state` today, with a `Phase:` line before `State:` and a fenced example after it. */
+const decorated = (state: string, issue = ''): string =>
+  `# P\n\n## Status\n\n- **Phase:** ${state}\n- **State:** ${state}\n${issue === '' ? '' : `- **Issue:** ${issue}\n`}- **Type:** feature\n\n\`\`\`\n- **State:** Draft\n\`\`\`\n`;
+
+describe('statusStateOf callers, for a plan that reads right today', () => {
+  it('leaves the transition guard unchanged', () => {
+    const path = 'docs/plans/2026-01-01-x.md';
+    expect(stateTransitionOf(path, 'plan', decorated('Approved'), decorated('Delivered'))).toEqual({
+      path, kind: 'plan', before: 'Approved', after: 'Delivered',
+    });
+    expect(stateTransitionOf(path, 'plan', decorated('Approved'), decorated('Approved'))).toBeNull();
+  });
+
+  it('leaves the issue-owing check unchanged', () => {
+    const path = 'docs/plans/2026-01-01-x.md';
+    expect(issueTransitionOf(path, 'plan', decorated('Released', '#1'), decorated('Released', '#1, #2')).map((t) => t.after)).toEqual(['2']);
+    expect(issueTransitionOf(path, 'plan', decorated('Draft', '#1'), decorated('Draft', '#1, #2'))).toEqual([]);
+  });
 });
 
 describe('lifecycleKindOf', () => {

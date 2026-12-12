@@ -691,6 +691,7 @@ const phaseGate: Gate = {
       outsidePlanDir,
       phaseGateRefusal,
       planPathFor,
+      knownPhaseOf,
       planPhaseOf,
       slugOfBranch,
       unpushedPlanNote,
@@ -835,7 +836,7 @@ const phaseGate: Gate = {
 
       const text = await refs.showFile(ref, planPath);
       if (!text.ok) continue;
-      const phase = planPhaseOf(text.value);
+      const phase = knownPhaseOf(planPhaseOf(text.value));
       // Only a Design plan can admit a branch, so only then is the plan parsed.
       const spike = phase === 'design' ? await licensedSpikeOf(text.value, planPath, root, scriptDir) : undefined;
       const refusal = phaseGateRefusal({
