@@ -80,6 +80,14 @@ const withoutFetchMethod = (code: string): string => {
   return without(without(code, 'fetch'), 'fetchRef');
 };
 
+/**
+ * `code` with the worker's DOM event name removed: `'fetch'` as the type an
+ * `addEventListener` call or a listener signature names. The worker runs in
+ * the browser and starts no process, so its `fetch` is the page's request and
+ * never `git fetch`; any other quoted `fetch` in the file is still caught.
+ */
+const withoutFetchEvent = (code: string) => code.replace(/(addEventListener\(\s*|type:\s*)['"]fetch['"]/g, '$1');
+
 const read = (file: string, at: string) => ({
   file,
   text: fs.readFileSync(at, 'utf8'),
@@ -112,8 +120,16 @@ describe('the board never reaches the network to read refs', () => {
     // `Trees.fetch`'s own body, in `trees-git.ts`, is exempt: the lifecycle
     // writes (`entry/approve.ts`) call it once before booking. The request path
     // is the server directory, and it is swept below for a call to that method.
-    const offenders = sources.filter((s) => /['"]fetch['"]/.test(s.file === 'trees-git.ts' ? withoutFetchMethod(s.code) : s.code));
+    // `service-worker.ts` names `'fetch'` as a DOM event type, which
+    // `withoutFetchEvent` removes; the worker spawns nothing, asserted below.
+    const swept = (s: { file: string; code: string }) =>
+      s.file === 'trees-git.ts' ? withoutFetchMethod(s.code)
+        : s.file === 'service-worker.ts' ? withoutFetchEvent(s.code)
+        : s.code;
+    const offenders = sources.filter((s) => /['"]fetch['"]/.test(swept(s)));
     expect(offenders.map((s) => s.file)).toEqual([]);
+    const worker = sources.find((s) => s.file === 'service-worker.ts');
+    expect(worker?.code ?? '').not.toMatch(/\bimport\b|runProcess|spawn|execFile/);
     // `refs-git.ts` holds the one other caller: `pulse()` IS the scan, and the
     // scan fetches on its own timer, so its in-process walk keeps that fetch.
     const callers = sources.filter((s) => s.file !== 'refs-git.ts' && /\btrees\.fetch\(/.test(s.code));
