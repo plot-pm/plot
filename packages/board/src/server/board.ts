@@ -125,6 +125,7 @@ import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
 import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
 import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
+import { recordCommitMemo, type RecordCommitMemo } from './record-commit-memo.js';
 import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
 import { releaseHoldViewFor } from './release-hold-view.js';
 import { prHoldsViewFor } from './pr-hold-view.js';
@@ -2566,6 +2567,21 @@ interface EstateConfig {
  * The plan estate as the board reads it for itself: from `origin/<default>`,
  * the working tree, the prefixed branches and one `plot-plan-meta.sh` run.
  */
+/** The record-commit answers each repository's builds share, for the life of the process. */
+const recordCommitMemos = new Map<string, RecordCommitMemo>();
+
+/**
+ * The record-commit memo of one repository, read at this build's `origin/<main>`.
+ *
+ * @returns the memo, its held answers dropped where `origin/<main>` moved.
+ */
+const recordCommitsAt = async (refs: Refs, repoRoot: string, defaultBranch: string): Promise<RecordCommitMemo> => {
+  const memo = recordCommitMemos.get(repoRoot) ?? recordCommitMemo();
+  recordCommitMemos.set(repoRoot, memo);
+  await memo.build(refs, defaultBranch);
+  return memo;
+};
+
 const readOwnEstate = async (
   opts: BuildBoardOptions,
   refs: Refs,
@@ -2703,6 +2719,7 @@ const readOwnEstate = async (
     // verification record is read from is taken while they exist. A plan whose
     // delivery commit cannot be read gets no verification: an error is not a
     // reading that agrees with the record.
+    let recordCommits: RecordCommitMemo | undefined;
     for (const meta of metas) {
       const superseded = meta.phase.toLowerCase() === 'superseded';
       if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
@@ -2730,7 +2747,8 @@ const readOwnEstate = async (
         continue;
       }
       // The Delivered record sits at the state ref where one holds the records.
-      const found = await refs.recordCommit(rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
+      const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch))
+        .recordCommit(refs, rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
       if (!found.ok) continue;
       deliveredReadings.set(rel, { text, deliveryCommit: found.value });
     }
@@ -2998,6 +3016,7 @@ const readServedEstate = async (
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
   const superseded = new Map<string, string>();
+  let recordCommits: RecordCommitMemo | undefined;
   for (const meta of metas) {
     if (meta.phase.toLowerCase() === 'superseded') {
       const planText = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
@@ -3019,7 +3038,8 @@ const readServedEstate = async (
     // A Delivered plan only the working tree holds: its text and record, read as the board's own path reads them.
     const text = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
     if (text === null) continue;
-    const found = await refs.recordCommit(meta.file, 'Delivered', recordSource === undefined ? planRef : (await resolveRecordRef(refs, recordSource)).ref);
+    const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch))
+      .recordCommit(refs, meta.file, 'Delivered', recordSource === undefined ? planRef : (await resolveRecordRef(refs, recordSource)).ref);
     if (found.ok) delivered.set(meta.file, { text, deliveryCommit: found.value });
   }
   const storyOf = (record: StoryRecord): RefStory => ({
