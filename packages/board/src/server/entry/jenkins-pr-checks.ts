@@ -14,7 +14,7 @@ import {
   rowsToRead,
   type BuildStatus,
   type CheckedRowHead,
-} from '@plot-pm/domain/rules/bitbucket-build-statuses';
+} from '@plot-pm/domain/adapters/host/bitbucket-build-statuses';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';

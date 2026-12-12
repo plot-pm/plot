@@ -2,7 +2,7 @@ import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrL
 import type { Refs } from '../../ports/refs.js';
 import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPrRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.js';
 import { bitbucketMergeable, type MergeableReading } from '../../rules/bitbucket-mergeable.js';
-import { bindReviewRows, bindStatusRows, reviewRowsToRead, rowsToRead, type BuildStatus } from '../../rules/bitbucket-build-statuses.js';
+import { bindReviewRows, bindStatusRows, reviewRowsToRead, rowsToRead, type BuildStatus } from './bitbucket-build-statuses.js';
 import { listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListedPage } from '../../rules/listing-page.js';
 import type { BitbucketApi } from './bitbucket-api.js';
 import { overlayCiRows, type CiBuildReader } from './ci-overlay.js';

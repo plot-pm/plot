@@ -1,6 +1,6 @@
-import { bitbucketReview } from './bitbucket-pr-reading.js';
-import { MAIN_HOLD_STATUS_CONTEXT } from './main-hold-status.js';
-import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from './sha-lookups.js';
+import { bitbucketReview } from '../../rules/bitbucket-pr-reading.js';
+import { MAIN_HOLD_STATUS_CONTEXT } from '../../rules/main-hold-status.js';
+import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from '../../rules/sha-lookups.js';
 
 /** A Bitbucket commit build status, reduced to the fields the fold reads. */
 export interface BuildStatus {
