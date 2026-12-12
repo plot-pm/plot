@@ -167,12 +167,35 @@ describe('ticketLanes', () => {
     expect(ids(ticketLanes([], [undated], null, stated, true, NOW).lanes?.done)).toEqual(['4']);
   });
 
-  it('reads the toggle rows in place of the window rows with the toggle on, newest first and uncapped', () => {
+  it('reads the toggle rows beside the window rows with the toggle on, newest first and uncapped', () => {
     const toggleRows = Array.from({ length: 25 }, (_, i) => closedRow(String(i + 1), 40 + i));
     const on = ticketLanes([], [closedRow('99', 1)], toggleRows, reading(), true, NOW);
-    expect(on.lanes?.done).toHaveLength(25);
+    expect(on.lanes?.done).toHaveLength(26);
     expect(on.lanes?.moreCount).toBe(0);
-    expect(ids(on.lanes?.done)[0]).toBe('1');
+    expect(ids(on.lanes?.done).slice(0, 2)).toEqual(['99', '1']);
+  });
+
+  it('lanes a row the window holds and the toggle read lacks, with the toggle on', () => {
+    const result = ticketLanes([], [closedRow('99', 1)], [closedRow('1', 40)], reading(), true, NOW);
+    expect(ids(result.lanes?.done)).toEqual(['99', '1']);
+  });
+
+  it('lanes a row only the toggle read holds, with the toggle on', () => {
+    const result = ticketLanes([], [], [closedRow('1', 40)], reading(), true, NOW);
+    expect(ids(result.lanes?.done)).toEqual(['1']);
+  });
+
+  it('keeps the window row where both closed lists hold one number, with the toggle on', () => {
+    const fresh = row('7', { closedAt: ago(2), status: 'closed', title: 'fresh', createdAt: ago(100) });
+    const stale = row('7', { closedAt: ago(50), status: 'closed', title: 'stale', createdAt: ago(100) });
+    const result = ticketLanes([], [fresh], [stale], reading(), true, NOW);
+    expect(result.lanes?.done.map((r) => r.title)).toEqual(['fresh']);
+  });
+
+  it('lanes an open number once although both closed lists hold it, with the toggle on', () => {
+    const result = ticketLanes([row('5')], [closedRow('5', 1)], [closedRow('5', 40)], reading(), true, NOW);
+    expect(ids(result.lanes?.open)).toEqual(['5']);
+    expect(result.lanes?.done).toEqual([]);
   });
 
   it('ignores the toggle rows with the toggle off', () => {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { discoveryGroups, parseDiscoveryShow, TICKETS_NOT_READ_REASON, topicCountFor } from '../src/rules/discovery-groups.js';
+import {
+  discoveryGroups, parseDiscoveryShow, ticketGroupReason, TICKETS_NOT_READ_REASON, TICKETS_READ_FAILED_REASON,
+  TICKETS_UNLISTED_REASON, topicCountFor,
+} from '../src/rules/discovery-groups.js';
 import { lanesForTopic } from '../src/rules/lanes-for-topic.js';
 import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.js';
 
@@ -80,18 +83,18 @@ describe('discoveryGroups', () => {
     const f = lanesForTopic(STORIES, null, null);
     const sentence = 'Open issues are not listed: the tracker has no connector.';
     for (const v of [null, 'both', 'tickets']) {
-      expect(discoveryGroups(v, f.storyLanes, f.tickets, sentence).tickets).toMatchObject({ shows: false, reason: sentence });
+      expect(discoveryGroups(v, f.storyLanes, f.tickets, { issueAbsence: sentence }).tickets).toMatchObject({ shows: false, reason: sentence });
     }
   });
 
   it('gives an unread ticket group no reason where the reader chose stories alone', () => {
-    const g = discoveryGroups('stories', [], null, 'Open issues are not listed: x.');
+    const g = discoveryGroups('stories', [], null, { issueAbsence: 'Open issues are not listed: x.' });
     expect(g.tickets).toMatchObject({ shows: false, reason: null });
   });
 
   it('never gives the stories group a reason', () => {
     for (const v of [null, 'both', 'tickets', 'stories']) {
-      expect(discoveryGroups(v, [], null, 'x').stories.reason).toBeNull();
+      expect(discoveryGroups(v, [], null, { issueAbsence: 'x' }).stories.reason).toBeNull();
       expect(groups(v).stories.reason).toBeNull();
     }
   });
@@ -103,6 +106,88 @@ describe('discoveryGroups', () => {
   it('keeps a group that holds no rows shown, with a zero count', () => {
     const g = discoveryGroups(null, [{ rows: [] }], null);
     expect(g.stories).toEqual({ shows: true, heading: 'Stories (0)', count: 0, reason: null });
+  });
+});
+
+describe('discoveryGroups with the issue answer', () => {
+  const EMPTY: TicketLaneGroups = { open: [], 'in-progress': [], done: [], moreCount: 0 };
+  const sentence = 'Open issues are not listed: the tracker has no connector.';
+  const failure = 'the issue index was written for another source';
+  const lanes = (t: TicketLaneGroups | null) => lanesForTopic(STORIES, t, null);
+
+  it('gives the failure text as the reason where the issue read failed', () => {
+    const f = lanes(null);
+    for (const v of [null, 'both', 'tickets']) {
+      expect(discoveryGroups(v, f.storyLanes, f.tickets, { issueAnswer: 'failed', issueError: failure }).tickets)
+        .toEqual({ shows: false, heading: 'Tickets', count: null, reason: failure });
+    }
+  });
+
+  it('hides three empty lanes read as unsupported and gives the absence sentence', () => {
+    const f = lanes(EMPTY);
+    expect(discoveryGroups(null, f.storyLanes, f.tickets, { issueAnswer: 'unsupported', issueAbsence: sentence }).tickets)
+      .toEqual({ shows: false, heading: 'Tickets', count: null, reason: sentence });
+  });
+
+  it('hides lanes read as unsupported whatever they hold', () => {
+    const f = lanes(TICKETS);
+    expect(discoveryGroups(null, f.storyLanes, f.tickets, { issueAnswer: 'unsupported', issueAbsence: sentence }).tickets)
+      .toMatchObject({ shows: false, count: null, reason: sentence });
+  });
+
+  it('shows kept lanes under the failure text where the issue read failed', () => {
+    const f = lanes(TICKETS);
+    expect(discoveryGroups(null, f.storyLanes, f.tickets, { issueAnswer: 'failed', issueError: failure }).tickets)
+      .toEqual({ shows: true, heading: 'Tickets (11)', count: 11, reason: failure });
+  });
+
+  it('gives no second reason where the plans could not be read', () => {
+    const f = lanes(null);
+    expect(discoveryGroups(null, f.storyLanes, f.tickets, { plansUnreadable: true }).tickets)
+      .toEqual({ shows: false, heading: 'Tickets', count: null, reason: null });
+    expect(discoveryGroups(null, f.storyLanes, f.tickets, { plansUnreadable: true, issueAnswer: 'failed', issueError: failure }).tickets.reason)
+      .toBeNull();
+  });
+
+  it('gives no reason where the reader chose stories alone, whatever the answer', () => {
+    for (const issueAnswer of ['failed', 'unsupported', 'answered', null] as const) {
+      expect(discoveryGroups('stories', [], null, { issueAnswer, issueError: failure, issueAbsence: sentence }).tickets.reason)
+        .toBeNull();
+    }
+  });
+});
+
+describe('ticketGroupReason', () => {
+  const sentence = 'Open issues are not listed: x.';
+
+  it('names the failure text where the read failed with a text', () => {
+    expect(ticketGroupReason({ issueAnswer: 'failed', issueError: 'boom', issueAbsence: sentence }, false)).toBe('boom');
+    expect(ticketGroupReason({ issueAnswer: 'failed', issueError: 'boom' }, true)).toBe('boom');
+  });
+
+  it('names the absence sentence, else its own sentence, where the tracker cannot list issues', () => {
+    expect(ticketGroupReason({ issueAnswer: 'unsupported', issueAbsence: sentence }, false)).toBe(sentence);
+    expect(ticketGroupReason({ issueAnswer: 'unsupported' }, false)).toBe(TICKETS_UNLISTED_REASON);
+  });
+
+  it('names a failed read with no text as a failure, never as unread', () => {
+    expect(ticketGroupReason({ issueAnswer: 'failed', issueError: '  ' }, false)).toBe(TICKETS_READ_FAILED_REASON);
+    expect(ticketGroupReason({ issueAnswer: 'failed', issueError: null, issueAbsence: sentence }, false)).toBe(sentence);
+  });
+
+  it('names the unread sentence only where no answer is known', () => {
+    expect(ticketGroupReason({}, false)).toBe(TICKETS_NOT_READ_REASON);
+    expect(ticketGroupReason({ issueAnswer: null }, false)).toBe(TICKETS_NOT_READ_REASON);
+    expect(ticketGroupReason({ issueAnswer: 'answered' }, false)).toBe(TICKETS_NOT_READ_REASON);
+  });
+
+  it('names nothing for read lanes that did not fail', () => {
+    expect(ticketGroupReason({ issueAnswer: 'answered' }, true)).toBeNull();
+    expect(ticketGroupReason({}, true)).toBeNull();
+  });
+
+  it('names nothing where the plans could not be read', () => {
+    expect(ticketGroupReason({ plansUnreadable: true, issueAnswer: 'failed', issueError: 'boom' }, false)).toBeNull();
   });
 });
 

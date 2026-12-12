@@ -367,6 +367,20 @@ describe('the Discovery lanes read what the route kept', () => {
   });
 });
 
+describe('the Discovery lanes carry the issue failure text', () => {
+  const board = { stories: [], archivedStories: [] };
+
+  it('returns issueError beside issueAnswer', async () => {
+    const { opts } = fixture();
+    const entry = await settledEntry(opts);
+    entry.issueSets = null;
+    entry.issueAnswer = 'failed';
+    entry.issueError = 'the issue index was written for another source';
+    const lanes = await discoveryLanes(opts, board, false, await ticketLaneData(opts), NO_FACTS);
+    expect(lanes).toMatchObject({ issueAnswer: 'failed', issueError: 'the issue index was written for another source' });
+  });
+});
+
 describe('/api/fleet carries no closed issue', () => {
   it('leaves the closed rows out of the fleet payload', async () => {
     const { opts } = fixture();

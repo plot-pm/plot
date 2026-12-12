@@ -166,10 +166,11 @@ const laneOf = (
  *
  * `rows` and `closedRows` are laned by `ticketLane`. With `toggle` on, a ticket
  * that lane `hidden` (closed more than 14 days ago, or stated Done with no
- * `closedAt`) goes to Done, the Done cap lifts, and `toggleRows` — every closed
- * ticket the toggle read — replaces `closedRows`, which it contains. With
- * `toggle` off, `toggleRows` is ignored. A number present in `rows` is not read
- * again from a closed list.
+ * `closedAt`) goes to Done, the Done cap lifts, and the closed rows are
+ * `closedRows` followed by `toggleRows` — every closed ticket the toggle read.
+ * A number both lists hold is laned once, from `closedRows`. With `toggle` off,
+ * or `toggleRows` null, the closed rows are `closedRows` alone. A number
+ * present in `rows` is not read again from a closed list.
  *
  * Where `reading.plans` is `null` the plans could not be read, and the answer
  * is `reading.kept` with `plansUnreadable` true; no row is laned.
@@ -192,7 +193,7 @@ export const ticketLanes = (
 ): TicketLanesResult => {
   const { plans } = reading;
   if (plans === null) return { lanes: reading.kept, plansUnreadable: true };
-  const closed = toggle && toggleRows !== null ? toggleRows : closedRows;
+  const closed = toggle && toggleRows !== null ? [...closedRows, ...toggleRows] : closedRows;
   const seen = new Set<string>();
   const laned = [...rows, ...closed]
     .filter((row) => !seen.has(row.number) && seen.add(row.number))
