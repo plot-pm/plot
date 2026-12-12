@@ -747,13 +747,15 @@ request_brief() { # $1 = branch, $2 = slug → 0 if a command was started
   _brief_settings="$(bash "$(dirname "${BASH_SOURCE[0]}")/plot-agent-settings.sh" 2>/dev/null || echo "")"
   # THE SPAWN CONTRACT, READ FROM THE BUNDLE — not hand-constructed, so a gate
   # version bump changes one number in one file (spawn-contract.ts) and every
-  # spawner, including this shell one, picks it up with no shell edit. `export`
-  # ahead of `exec`, never a `${var:+VAR=...}` prefix: bash recognises an
-  # assignment prefix before expanding parameters, so that conditional form is
-  # not an assignment at all and fails `command not found` on the non-empty case.
-  export PLOT_SPAWN_CONTRACT="$(node "$script_dir/board/plot-prompt.mjs" --background-gate 2>/dev/null | sed -n "s/^export PLOT_SPAWN_CONTRACT='\\(.*\\)'$/\\1/p")"
+  # spawner, including this shell one, picks it up with no shell edit. The spawn
+  # names it as an UNCONDITIONAL prefix beside `PLOT_UNATTENDED`, never as a
+  # `${var:+VAR=...}` prefix: bash recognises an assignment prefix before
+  # expanding parameters, so that conditional form is not an assignment at all
+  # and fails `command not found` on the non-empty case. No `export`: the
+  # variable reaches the spawn only and stays unset in this process.
+  _brief_contract="$(node "$script_dir/board/plot-prompt.mjs" --background-gate 2>/dev/null | sed -n "s/^export PLOT_SPAWN_CONTRACT='\\(.*\\)'$/\\1/p")"
   ( set -m; cd "$repo_root" \
-    && PLOT_UNATTENDED=1 PLOT_MAIN_CHECKOUT_WRITER=1 PLOT_PLAN_SLUG="$bslug" PLOT_BRIEF_BRANCH="$branch" \
+    && PLOT_UNATTENDED=1 PLOT_SPAWN_CONTRACT="$_brief_contract" PLOT_MAIN_CHECKOUT_WRITER=1 PLOT_PLAN_SLUG="$bslug" PLOT_BRIEF_BRANCH="$branch" \
        PLOT_AGENT_SETTINGS="$_brief_settings" PLOT_GIT_COMMON_DIR= \
        exec nohup sh -c "$cmd \"\$@\"" plot-brief \
        "$(brief_prompt "$branch" "$bslug")" \

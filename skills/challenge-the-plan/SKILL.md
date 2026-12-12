@@ -350,7 +350,7 @@ This phase then does what an interview round does, and **nothing more**:
    the section this skill already owns. A `reject` is recorded with the lens that
    holds it, because that is what a later round must clear.
 2. **Phase 5b, unchanged** — one round, recorded by exactly the rule below.
-3. **Phase 7b, unchanged** — the panel never runs Phase 6 or 7 (there is no
+3. **Phase 7b** — the panel never runs Phase 6 or 7 (there is no
    interview loop to complete), but it owes the same push: if this run's plan
    file is a detached checkout of a plan PR's head, the round is lost the
    moment this run ends unless Phase 7b carries it back to that branch.
@@ -553,33 +553,31 @@ git symbolic-ref -q HEAD >/dev/null 2>&1 && echo attached || echo detached
   `prepareInterrogateWorktree` just created, and a guess here risks pushing
   to the wrong branch.
 
-**Then commit and push, mirroring `bookOnPlanPr`
-(`packages/board/src/server/entry/needs-design.ts:501-543`) — the one place
+**Then commit and push, mirroring `bookOnPlanPr` in
+`packages/board/src/server/entry/needs-design.ts` — the one place
 this repo already pushes a write onto an open plan PR's branch. That
 function uses the `Trees` domain port because it is board TypeScript code;
 this phase is markdown run by an agent, so it runs the same steps as plain
 `git`:**
 
 1. **Refuse if the branch moved underneath this run.** Fetch and compare the
-   remote tip to the commit this worktree started from (its merge base with
-   `origin/<branch>`, or simply its own pre-round `HEAD` if that was recorded
-   — the point is: did someone else push to `<branch>` while this round ran?):
+   remote tip `REMOTE_NOW` to this worktree's `HEAD`:
 
    ```bash
    git fetch -q origin "$BRANCH"
    STARTED_AT=$(git merge-base HEAD "refs/remotes/origin/$BRANCH")
    REMOTE_NOW=$(git rev-parse "refs/remotes/origin/$BRANCH")
+   [ "$REMOTE_NOW" = "$(git rev-parse HEAD)" ] || git merge-base --is-ancestor "$REMOTE_NOW" HEAD || echo plan-pr-branch-moved
    ```
 
-   If `origin/$BRANCH` advanced to a commit this worktree's `HEAD` does not
-   already contain as an ancestor, **refuse by name**: do not rebase, do not
+   If `REMOTE_NOW` differs from `HEAD` and `HEAD` does not contain
+   `REMOTE_NOW` as an ancestor, **refuse by name**: do not rebase, do not
    retry, do not overwrite. Leave the worktree's uncommitted plan edits and
    the remote branch exactly as they are, and report
    `plan-pr-branch-moved: origin/$BRANCH advanced during this round; the
    round's edits are uncommitted in <worktree path> for a person to
-   reconcile.` This matches `bookOnPlanPr`'s own guard
-   (`needs-design.ts:512-514`): a branch holding someone else's work is not
-   this skill's to discard.
+   reconcile.` This matches `bookOnPlanPr`'s own guard: a branch holding
+   someone else's work is not this skill's to discard.
 
 2. **Stage and check for an empty diff** — the existing idiom for "nothing to
    commit" (`hasStagedChanges` in `bookOnPlanPr`):
@@ -604,8 +602,10 @@ this phase is markdown run by an agent, so it runs the same steps as plain
 
    Pushing `HEAD:refs/heads/<branch>` works from a detached HEAD without
    creating a local branch — there is nothing to clean up afterward. A
-   rejected push (the branch moved between the fetch above and this push)
-   is the same refusal as step 1: report it by name, do not retry.
+   rejected push means the branch moved between the fetch above and this
+   push, after the round was committed. Do not retry, and report
+   `plan-pr-push-rejected: the round is committed in <worktree path>;
+   origin/$BRANCH moved after the fetch`.
 
 **The default branch is the one exception to "do not rebase".** When
 `$BRANCH` is the default branch (`git symbolic-ref --short

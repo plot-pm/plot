@@ -491,13 +491,16 @@ test('state gate: a symlink removed from the active index passes', () => {
   }
 });
 
-// /plot-reject steps 4, 5 and 7, as SKILL.md writes them.
+// The unowned-action escape for a /plot-reject write done by hand: the State:
+// flip under a hand-made receipt and the symlink moved back. SKILL.md runs
+// plot-undeliver.sh for the whole write; this holds the gate's answer when a
+// person makes the same write without it.
 test('state gate: /plot-reject moving the symlink back with its receipted write passes', () => {
   const dir = repo({ committed: { 'docs/plans/2026-01-01-x.md': plan('Delivered') } });
   link(dir, 'docs/plans/delivered/x.md', '../2026-01-01-x.md');
   execSync('git add -A && git commit -qm delivered --no-verify', { cwd: dir });
   writeFileSync(path.join(dir, 'docs', 'plans', '2026-01-01-x.md'), plan('Approved'));
-  const e = unowned(dir, 'docs/plans/2026-01-01-x.md', 'Approved', '/plot-reject has no controller');
+  const e = unowned(dir, 'docs/plans/2026-01-01-x.md', 'Approved', 'a /plot-reject write done by hand');
   assert.equal(e.status, 0, `escape must succeed (stderr: ${e.stderr})`);
   execSync('git rm -q docs/plans/delivered/x.md', { cwd: dir });
   link(dir, 'docs/plans/active/x.md', '../2026-01-01-x.md');
