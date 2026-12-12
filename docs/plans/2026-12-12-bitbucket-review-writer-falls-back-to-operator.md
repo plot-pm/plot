@@ -4,13 +4,14 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Assignee:** jwloka
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-12, jwloka, plan-PR #4192 merged
+- **Delivered:** 2026-12-12
 
 ## Changelog
 
