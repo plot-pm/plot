@@ -6,6 +6,8 @@ import {
   pluginInstall,
   plotInstallRecords,
   runningFromMarketplace,
+  staleUnitLine,
+  unitFleetd,
   type FoundArtifact,
   type PluginInstall,
 } from '../src/rules/plugin-install.js';
@@ -183,6 +185,7 @@ describe('runningFromMarketplace', () => {
     expect(runningFromMarketplace('/plugins/cache/plot-marketplace/plot/2.45.0/skills/plot/scripts', '/plugins')).toBe(false);
     expect(runningFromMarketplace('/work/repo/skills/plot/scripts', '/plugins')).toBe(false);
     expect(runningFromMarketplace('/plugins/marketplaces', '/plugins')).toBe(false);
+    expect(runningFromMarketplace('/plugins/marketplaces/', '/plugins')).toBe(false);
     expect(runningFromMarketplace('/plugins-other/marketplaces/m/skills', '/plugins')).toBe(false);
     expect(runningFromMarketplace('/plugins/marketplaces/m/skills', '')).toBe(false);
   });
@@ -204,5 +207,67 @@ describe('marketplaceRefusal', () => {
       expect(marketplaceRefusal(SCRIPT, '/plugins', { registry, scope: '', installPath: '', version: '' })).toBe('');
     }
     expect(marketplaceRefusal(`${USER}/skills/plot/scripts/plot-host.sh`, '/plugins', installed)).toBe('');
+  });
+
+  it('names the version unknown where the record carries none', () => {
+    expect(marketplaceRefusal(SCRIPT, '/plugins', { ...installed, version: '' })).toContain('(plot@plot-marketplace unknown, user scope)');
+  });
+});
+
+describe('unitFleetd', () => {
+  const OWN = '/copy/skills/plot/scripts/';
+  const installed: PluginInstall = { registry: 'installed', scope: 'user', installPath: `${USER}/`, version: '2.45.0' };
+  const asked: string[] = [];
+  const exists =
+    (answer: boolean) =>
+    (path: string): boolean => {
+      asked.push(path);
+      return answer;
+    };
+
+  it('names the install bundle where the registry answers installed and the bundle exists', () => {
+    expect(unitFleetd(installed, OWN, exists(true))).toEqual({
+      registry: 'installed',
+      fleetd: `${USER}/skills/plot/scripts/board/plot-fleetd.mjs`,
+    });
+    expect(asked.at(-1)).toBe(`${USER}/skills/plot/scripts/board/plot-fleetd.mjs`);
+  });
+
+  it('names the running copy with install-missing-artifact where the install has no bundle', () => {
+    expect(unitFleetd(installed, OWN, exists(false))).toEqual({
+      registry: 'install-missing-artifact',
+      fleetd: '/copy/skills/plot/scripts/board/plot-fleetd.mjs',
+    });
+  });
+
+  it('names the running copy with the registry word for every other word, asking nothing', () => {
+    asked.length = 0;
+    for (const registry of ['unread', 'no-install', 'other-install'] as const) {
+      expect(unitFleetd({ registry, scope: '', installPath: '', version: '' }, OWN, exists(true))).toEqual({
+        registry,
+        fleetd: '/copy/skills/plot/scripts/board/plot-fleetd.mjs',
+      });
+    }
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('staleUnitLine', () => {
+  const installed: PluginInstall = { registry: 'installed', scope: 'user', installPath: USER, version: '2.45.0' };
+  const BUNDLE = `${USER}/skills/plot/scripts/board/plot-fleetd.mjs`;
+  const OLD = '/plugins/cache/plot-marketplace/plot/2.39.0/skills/plot/scripts/board/plot-fleetd.mjs';
+
+  it('names the loaded bundle and the install bundle where they differ', () => {
+    expect(staleUnitLine(OLD, installed, () => true)).toBe(
+      `  STALE UNIT: it runs ${OLD}, not the applicable install ${BUNDLE} (plot 2.45.0, user scope)\n    Reload it: /plot-fleet --start`,
+    );
+    expect(staleUnitLine(OLD, { ...installed, version: '' }, () => true)).toContain('(plot unknown, user scope)');
+  });
+
+  it('prints nothing for the install bundle, an unread path, an install without the bundle, or no install', () => {
+    expect(staleUnitLine(BUNDLE, installed, () => true)).toBe('');
+    expect(staleUnitLine('', installed, () => true)).toBe('');
+    expect(staleUnitLine(OLD, installed, () => false)).toBe('');
+    expect(staleUnitLine(OLD, { registry: 'unread', scope: '', installPath: '', version: '' }, () => true)).toBe('');
   });
 });

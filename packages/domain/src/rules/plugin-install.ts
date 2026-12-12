@@ -234,7 +234,8 @@ const MARKETPLACES_DIR = 'marketplaces';
 const marketplaceCheckoutOf = (scriptDir: string, pluginRoot: string): string => {
   const prefix = `${pluginRoot.replace(/\/+$/, '')}/${MARKETPLACES_DIR}/`;
   if (pluginRoot === '' || !scriptDir.startsWith(prefix)) return '';
-  const name = scriptDir.slice(prefix.length).split('/')[0] ?? '';
+  const rest = `${scriptDir.slice(prefix.length)}/`;
+  const name = rest.slice(0, rest.indexOf('/'));
   return name === '' ? '' : `${prefix}${name}`;
 };
 
