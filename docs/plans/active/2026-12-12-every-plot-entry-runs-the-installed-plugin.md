@@ -1,0 +1,1 @@
+../2026-12-12-every-plot-entry-runs-the-installed-plugin.md
