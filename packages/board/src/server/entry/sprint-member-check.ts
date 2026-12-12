@@ -9,7 +9,7 @@ import { unstruckSprintMembers, type SprintFile } from '@plot-pm/domain/rules/sp
 
 /** Where one tree pair — a base and its successor — is read from. */
 export interface TreeReader {
-  /** The `.md` paths directly under `dir` in the successor tree. */
+  /** The `.md` paths directly under `dir` in the successor tree, never a path in a subdirectory of it. */
   list(dir: string): Promise<readonly string[]>;
   /** A path's text at the base, or `null` where it is absent. */
   before(path: string): Promise<string | null>;
@@ -23,7 +23,11 @@ export interface SprintMemberCheck {
   notices: SprintFieldNotice[];
 }
 
-const inDir = (path: string, dir: string): boolean => path.startsWith(`${dir.replace(/\/+$/, '')}/`) && path.endsWith('.md');
+/** Whether `path` is a `.md` file whose parent directory is exactly `dir`. */
+const directChildOf = (path: string, dir: string): boolean => {
+  const prefix = `${dir.replace(/\/+$/, '')}/`;
+  return path.startsWith(prefix) && path.endsWith('.md') && !path.slice(prefix.length).includes('/');
+};
 
 /**
  * Runs the sprint-member rule over the files a change touched.
@@ -32,8 +36,13 @@ const inDir = (path: string, dir: string): boolean => path.startsWith(`${dir.rep
  * `sprintOfPlan` answers over all of them, but only the plan files a changed
  * sprint names and the plan files the change touched.
  *
+ * A changed path counts only where it is a `.md` file directly in `planDir`
+ * or `sprintDir`, the same selection `reader.list` makes. A path in a
+ * subdirectory, such as an index symlink under `active/` or `delivered/`, is
+ * never read.
+ *
  * @param reader - where the two trees are read from.
- * @param changed - the repository-relative paths the change touched.
+ * @param changed - the repository-relative paths the change touched; only direct children of the two directories count.
  * @param planDir - the `Plan directory` value.
  * @param sprintDir - the `Sprint directory` value.
  */
@@ -43,8 +52,8 @@ export const checkSprintMembers = async (
   planDir: string,
   sprintDir: string,
 ): Promise<SprintMemberCheck> => {
-  const changedSprints = changed.filter((p) => inDir(p, sprintDir));
-  const changedPlans = changed.filter((p) => inDir(p, planDir));
+  const changedSprints = changed.filter((p) => directChildOf(p, sprintDir));
+  const changedPlans = changed.filter((p) => directChildOf(p, planDir));
   if (changedSprints.length === 0 && changedPlans.length === 0) return { refusals: [], notices: [] };
 
   const sprints: SprintFile[] = [];
