@@ -1,5 +1,4 @@
-import { REFERENCE } from './cross-repo-reference.js';
-import { unquoted } from './slice-foreign-repo.js';
+import { REFERENCE, unquoted } from './cross-repo-reference.js';
 
 /**
  * The number of the PR of this repository that a slice line names.
