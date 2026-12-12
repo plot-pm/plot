@@ -75,7 +75,7 @@ Out of scope, each a plan of its own if it is wanted: a login on write routes of
 
 ### Implementation
 
-- `feature/the-board-opens-offline` — the service worker, the stored time on a copy, the offline status line, disabled writes, and the update rule with its test <!-- builds: the board's service worker (sw.js) and its offline status line -->
+- `feature/the-board-opens-offline` — the service worker, the stored time on a copy, the offline status line, disabled writes, and the update rule with its test <!-- builds: the board's service worker (sw.js) and its offline status line --> → #4210
 
 ### Docs
 
