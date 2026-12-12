@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** infra
+- **Sprint:** plot-runs-what-is-installed
 - **Assignee:** eins78
 - **Review:** pr
 - **Impl:** own branches
