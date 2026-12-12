@@ -551,10 +551,8 @@ agents_pass() {
 # One line per desk whose agent process is alive, `  <desk> (pid <pid>)`, the
 # same pid reading `agents_pass` takes. Prints nothing when no agent runs.
 running_agents() {
-  local wt pid
   resolve_wt_root
   for wt in "$wt_root"/"$wt_prefix"*; do
-    [ -d "$wt" ] || continue
     pid=$(_plot_pid_readings "$wt" | cut -f1)
     [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && printf '  %s (pid %s)\n' "$(basename "$wt")" "$pid"
   done
@@ -846,7 +844,7 @@ if [ "$mode" = "status" ]; then
     # spawn-contract line below cannot name it: its drift reading needs a hash
     # of the bundle, and a removed file has none.
     bundle=$(supervisor_bundle_path)
-    [ -z "$bundle" ] || node "$script_dir/board/plot-plugin-install.mjs" --stale-unit "$bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null
+    node "$script_dir/board/plot-plugin-install.mjs" --stale-unit "$bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null
     [ -n "$bundle" ] && [ ! -f "$bundle" ] && printf '  BUNDLE MISSING: %s no longer exists — the loaded unit still names it\n    Rebuild it, or reinstall: /plot-fleet --stop, then /plot-fleet --start\n' "$bundle"
     # `plot-ask.mjs spawner` (#2728, docs/plans/2026-10-26-a-board-or-fleetd-
     # older-than.md) reads `fleetd-start.json`, compares it against the gate's
@@ -877,8 +875,7 @@ if [ "$mode" = "status" ]; then
     [ -z "$tick_age" ] || echo "  last tick: ${tick_age}s ago (a busy tick writes at most every 60 s)"
     # A LOADED UNIT IS STALE WITH NO PROCESS BEHIND IT TOO: after `/plugin
     # update` removes the old cache directory, the job it names exits at once.
-    bundle=$(supervisor_bundle_path)
-    [ -z "$bundle" ] || node "$script_dir/board/plot-plugin-install.mjs" --stale-unit "$bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null
+    node "$script_dir/board/plot-plugin-install.mjs" --stale-unit "$(supervisor_bundle_path)" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null
     printf '  Most often a crash loop: KeepAlive restarts it and it exits again, so the label stays held.\n  Read why before restarting: %s (startup and crash output: fleetd.err, or the journal under systemd)\n  then repair it: /plot-fleet --stop, then /plot-fleet --start\n' "$repo_root/.plot/logs/fleetd.log"
   else
     # THREE STATES WHERE THERE WERE TWO, AND THE REPAIR IS PRINTED. The two
@@ -1133,20 +1130,14 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # A LOADED UNIT OF THIS CHECKOUT THAT NAMES ANOTHER BUNDLE THAN THE INSTALL'S
   # IS RELOADED, the way the old label is migrated above: decided here, unloaded
   # after the write probe, then filled and loaded below. `--status` names such a
-  # unit as STALE. Only an `installed` answer reloads: every other word fills
-  # this copy's own bundle, which may be older than the loaded one or a desk's.
-  # THE RELOAD REFUSES WHILE AN AGENT RUNS. The unload is `launchctl bootout` or
+  # unit as STALE. `unitReload` decides, in `rules/plugin-install.ts`: only an
+  # `installed` answer reloads, because every other word fills this copy's own
+  # bundle, which may be older than the loaded one or a desk's; and it refuses
+  # while an agent runs, because the unload is `launchctl bootout` or
   # `systemctl --user disable --now`, which stop every agent the supervisor
-  # started (see `--restart` below), so the refusal names each agent and the
-  # sequence that stops them on purpose.
-  loaded_fleetd=$(supervisor_bundle_path)
-  if [ "$mode" = start ] && [ "${plugin_word:-}" = installed ] && [ -n "$loaded_fleetd" ] && [ "$loaded_fleetd" != "$fleetd" ] && ! old_label_refuses stop "$(plot_repo_root)" 2>/dev/null; then
-    echo "reloading '$LABEL': it runs $loaded_fleetd"; reloading=1
-    live_agents=$(running_agents) || exit 1
-    if [ -n "$live_agents" ]; then
-      printf "plot-fleetctl: reloading '%s' would stop these running agents:\n%s\n  Stop the fleet first: /plot-fleet --stop, then /plot-fleet --start\n" "$LABEL" "$live_agents" >&2
-      exit 1
-    fi
+  # started (see `--restart` below). It prints 1 for a reload and 0 otherwise.
+  if [ "$mode" = start ] && ! old_label_refuses stop "$(plot_repo_root)" 2>/dev/null; then
+    reloading=$(running_agents | node "$script_dir/board/plot-plugin-install.mjs" --reload "$(supervisor_bundle_path)" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" "$LABEL") || exit 1
   fi
   [ "${reloading:-0}" = 1 ] || ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
   [ "$LABEL" = com.plot-pm.fleetd ] || { ! LABEL=com.plot-pm.fleetd UNIT_NAME=plot-fleetd old_label_refuses start-default || exit 1; }

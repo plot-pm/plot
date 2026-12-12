@@ -116,4 +116,28 @@ describe('plot-plugin-install entry', () => {
       `STALE UNIT: it runs /plugins/cache/plot-marketplace/plot/2.39.0/skills/plot/scripts/board/plot-fleetd.mjs, not the applicable install ${INSTALL}/skills/plot/scripts/board/plot-fleetd.mjs (plot 2.45.0, user scope)`,
     );
   });
+
+  it('--stale-unit answers nothing for an empty bundle path', () => {
+    const port = portOf([{ scope: 'user', installPath: INSTALL, version: '2.45.0' }]);
+    let o = '';
+    expect(run(['--stale-unit', '', REPO, '/plugins'], (s) => (o += s), port, () => {}, () => true)).toBe(EXIT.ok);
+    expect(o).toBe('');
+  });
+
+  it('--reload prints 1 or 0, and refuses while an agent runs', () => {
+    const port = portOf([{ scope: 'user', installPath: INSTALL, version: '2.45.0' }]);
+    const OLD = '/plugins/cache/plot-marketplace/plot/2.39.0/skills/plot/scripts/board/plot-fleetd.mjs';
+    const ask = (loaded: string, agents: string): { code: number; out: string; err: string } => {
+      let out = '';
+      let err = '';
+      const code = run(['--reload', loaded, REPO, '', 'com.plot-pm.fleetd'], (s) => (out += s), port, (s) => (err += s), () => true, () => agents);
+      return { code, out, err };
+    };
+    expect(ask(OLD, '')).toEqual({ code: EXIT.ok, out: '1\n', err: `reloading 'com.plot-pm.fleetd': it runs ${OLD}\n` });
+    expect(ask('', '')).toEqual({ code: EXIT.ok, out: '0\n', err: '' });
+    const refused = ask(OLD, '  desk-a (pid 11)\n');
+    expect(refused.code).toBe(EXIT.refused);
+    expect(refused.out).toBe('');
+    expect(refused.err).toContain('would stop these running agents:\n  desk-a (pid 11)\n');
+  });
 });

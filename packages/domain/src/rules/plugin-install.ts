@@ -319,3 +319,45 @@ export const staleUnitLine = (loaded: string, install: PluginInstall, exists: (p
     `(plot ${install.version || 'unknown'}, ${install.scope} scope)\n    Reload it: /plot-fleet --start (it refuses while agents run; then /plot-fleet --stop, then /plot-fleet --start)`
   );
 };
+
+/** What `plot-fleetctl.sh --start` does with a loaded unit, and the text it prints. */
+export interface UnitReload {
+  /** `keep` leaves the unit; `reload` unloads it after every other refusal; `refuse` ends the start. */
+  readonly verdict: 'keep' | 'reload' | 'refuse';
+  /** The notice for `reload`, the refusal for `refuse`, `''` for `keep`. */
+  readonly text: string;
+}
+
+/**
+ * Whether `--start` reloads a loaded unit that names another bundle than the
+ * applicable install's.
+ *
+ * @param loaded - the bundle path the loaded unit's arguments name, `''` where none was read.
+ * @param install - from {@link pluginInstall}.
+ * @param exists - whether a file exists at a path; asked only of the install's bundle.
+ * @param label - the unit's label.
+ * @param agents - one line per running agent, `  <desk> (pid <pid>)`; blank where none runs.
+ * @returns `keep` where the registry answers anything but `installed`, the
+ *   install has no bundle, no bundle path was read, or the unit names the
+ *   install's bundle; `refuse` naming each agent where an agent runs, because
+ *   the unload stops every agent the supervisor started; otherwise `reload`.
+ */
+export const unitReload = (
+  loaded: string,
+  install: PluginInstall,
+  exists: (path: string) => boolean,
+  label: string,
+  agents: string,
+): UnitReload => {
+  const wanted = unitFleetd(install, '', exists);
+  if (loaded === '' || wanted.registry !== 'installed' || wanted.fleetd === loaded) return { verdict: 'keep', text: '' };
+  const notice = `reloading '${label}': it runs ${loaded}`;
+  const running = agents.replace(/\s+$/, '');
+  if (running.trim() === '') return { verdict: 'reload', text: notice };
+  return {
+    verdict: 'refuse',
+    text:
+      `${notice}\nplot-fleetctl: reloading '${label}' would stop these running agents:\n${running}\n` +
+      '  Stop the fleet first: /plot-fleet --stop, then /plot-fleet --start',
+  };
+};

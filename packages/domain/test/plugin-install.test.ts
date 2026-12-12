@@ -8,6 +8,7 @@ import {
   runningFromMarketplace,
   staleUnitLine,
   unitFleetd,
+  unitReload,
   type FoundArtifact,
   type PluginInstall,
 } from '../src/rules/plugin-install.js';
@@ -269,5 +270,38 @@ describe('staleUnitLine', () => {
     expect(staleUnitLine('', installed, () => true)).toBe('');
     expect(staleUnitLine(OLD, installed, () => false)).toBe('');
     expect(staleUnitLine(OLD, { registry: 'unread', scope: '', installPath: '', version: '' }, () => true)).toBe('');
+  });
+});
+
+describe('unitReload', () => {
+  const installed: PluginInstall = { registry: 'installed', scope: 'user', installPath: USER, version: '2.45.0' };
+  const BUNDLE = `${USER}/skills/plot/scripts/board/plot-fleetd.mjs`;
+  const OLD = '/plugins/cache/plot-marketplace/plot/2.39.0/skills/plot/scripts/board/plot-fleetd.mjs';
+  const LABEL = 'com.plot-pm.fleetd';
+
+  it('reloads a unit naming another bundle than the install where no agent runs', () => {
+    expect(unitReload(OLD, installed, () => true, LABEL, '\n')).toEqual({
+      verdict: 'reload',
+      text: `reloading '${LABEL}': it runs ${OLD}`,
+    });
+  });
+
+  it('refuses while an agent runs, naming each agent and the stop-then-start sequence', () => {
+    expect(unitReload(OLD, installed, () => true, LABEL, '  desk-a (pid 11)\n  desk-b (pid 12)\n')).toEqual({
+      verdict: 'refuse',
+      text:
+        `reloading '${LABEL}': it runs ${OLD}\nplot-fleetctl: reloading '${LABEL}' would stop these running agents:\n` +
+        '  desk-a (pid 11)\n  desk-b (pid 12)\n  Stop the fleet first: /plot-fleet --stop, then /plot-fleet --start',
+    });
+  });
+
+  it('keeps the unit for every word but installed, an install without the bundle, an unread path, and the install bundle', () => {
+    const keep = { verdict: 'keep', text: '' };
+    for (const registry of ['unread', 'no-install', 'other-install'] as const) {
+      expect(unitReload(OLD, { registry, scope: '', installPath: '', version: '' }, () => true, LABEL, '  a (pid 1)')).toEqual(keep);
+    }
+    expect(unitReload(OLD, installed, () => false, LABEL, '')).toEqual(keep);
+    expect(unitReload('', installed, () => true, LABEL, '')).toEqual(keep);
+    expect(unitReload(BUNDLE, installed, () => true, LABEL, '  a (pid 1)')).toEqual(keep);
   });
 });
