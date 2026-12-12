@@ -261,3 +261,69 @@ test('bitbucket build statuses: pr-state --with-checks reads broken where the re
   assert.equal(row.checksLookup, 'broken');
   assert.ok(existsSync(stub.dir));
 });
+
+// The `plot/review` fields the review arm and the merge arm read (`plotReview`,
+// `plotReviewSha`, `plotReviewAt`, beside `ciChecks`), in the words the GitHub
+// rollup arm uses. They come from the same statuses read as `checks`, so they
+// cost no request of their own.
+test('bitbucket build statuses: pr-list reads plot/review in GitHub\'s words, bound to the head, from the same read', () => {
+  const stub = makeBbStub({
+    prs: [pr({ id: 1, sha: 'aaa111' }), pr({ id: 2, sha: 'bbb222' }), pr({ id: 3, sha: 'ccc333' }), pr({ id: 4, sha: 'ddd444' })],
+    statuses: {
+      aaa111: [status('ci/build', 'SUCCESSFUL')],
+      bbb222: [status('ci/build', 'SUCCESSFUL'), status('plot/review', 'SUCCESSFUL', '2026-12-01T10:30:00Z')],
+      ccc333: [status('ci/build', 'SUCCESSFUL'), status('plot/review', 'FAILED')],
+      ddd444: [status('ci/build', 'SUCCESSFUL'), status('plot/review', 'INPROGRESS')],
+    },
+  });
+  const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
+  const pick = (r) => ({ plotReview: r.plotReview, plotReviewSha: r.plotReviewSha, plotReviewAt: r.plotReviewAt });
+  assert.deepEqual(pick(rows.get('b1')), { plotReview: 'absent', plotReviewSha: undefined, plotReviewAt: undefined });
+  assert.deepEqual(pick(rows.get('b2')), { plotReview: 'success', plotReviewSha: 'bbb222', plotReviewAt: '2026-12-01T10:30:00Z' });
+  assert.equal(rows.get('b3').plotReview, 'failure');
+  assert.equal(rows.get('b3').plotReviewSha, 'ccc333');
+  assert.equal(rows.get('b4').plotReview, 'pending');
+  assert.equal(stub.statusCalls().length, 4, 'one status read per open head, the review included');
+});
+
+test('bitbucket build statuses: a plot/review on an older commit is not the head\'s', () => {
+  const stub = makeBbStub({
+    prs: [pr({ id: 1, sha: 'newhead' })],
+    statuses: {
+      oldhead: [status('ci/build', 'SUCCESSFUL'), status('plot/review', 'SUCCESSFUL')],
+      newhead: [status('ci/build', 'SUCCESSFUL')],
+    },
+  });
+  const row = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })).get('b1');
+  assert.equal(row.plotReview, 'absent');
+  assert.equal(row.plotReviewSha, undefined);
+  assert.ok(stub.statusCalls().every((l) => l.includes('/commit/newhead/')), stub.statusCalls().join('\n'));
+});
+
+test('bitbucket build statuses: plot/review leaves the CI colour alone', () => {
+  const stub = makeBbStub({
+    prs: [pr({ id: 1, sha: 'aaa111' }), pr({ id: 2, sha: 'bbb222' })],
+    statuses: {
+      aaa111: [status('ci/build', 'SUCCESSFUL'), status('plot/review', 'INPROGRESS')],
+      bbb222: [status('ci/build', 'SUCCESSFUL'), status('plot/review', 'FAILED')],
+    },
+  });
+  const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
+  for (const head of ['b1', 'b2']) {
+    assert.equal(rows.get(head).checks, 'green', `${head}: a review is not a check`);
+    assert.equal(rows.get(head).ciChecks, 'green', `${head}: ciChecks leaves plot/review out`);
+    assert.deepEqual(rows.get(head).failing_checks, []);
+  }
+});
+
+test('bitbucket build statuses: a row whose read failed or was skipped carries no plotReview', () => {
+  const prs = [pr({ id: 1, sha: 'aaa111' }), ...Array.from({ length: SHA_LOOKUPS_PER_PASS }, (_, i) => pr({ id: i + 10, sha: `sha${i + 10}` }))];
+  const statuses = { aaa111: { fail: true }, ...Object.fromEntries(prs.slice(1).map((p) => [p.source.commit.hash, [status('ci/build', 'SUCCESSFUL')]])) };
+  const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub: makeBbStub({ prs, statuses }) }));
+  const notAsked = [...rows.values()].filter((r) => r.checksLookup !== undefined);
+  assert.ok(notAsked.length >= 1);
+  for (const r of notAsked) {
+    assert.equal(r.plotReview, undefined, `${r.head} was not asked, so it is not absent either`);
+    assert.equal(r.ciChecks, undefined);
+  }
+});

@@ -2140,12 +2140,16 @@ jenkins_bind_rows() {
 # `_bb_paged_walk` of the commit's statuses, the read `pr-review` makes. A walk
 # that fails prints nothing, and `status-bind` reads that row `checksLookup:
 # broken`. A bundle that cannot answer prints nothing, and the caller reads
-# every row `unknown`.
+# every row `unknown`. A row read in full also carries `ciChecks` and
+# `plotReview`/`plotReviewSha`/`plotReviewAt` from the same statuses, so the
+# review costs no request of its own. $4 = optional, where Jenkins answered:
+# its bound checks (`jenkins_bind_rows`' answer); the overlay then reads
+# `plot/review` alone, for the rows Jenkins reads green on their head.
 bb_status_overlay() {
   local _b _s _rows="$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:(.source.commit.hash // ""),updatedAt:.updated_on}]' <<<"$2")"
-  node "$here/board/plot-jenkins-pr-checks.mjs" status-rows "$_rows" "${3:-null}" </dev/null 2>/dev/null | while IFS=$'\t' read -r _b _s; do
+  node "$here/board/plot-jenkins-pr-checks.mjs" status-rows "$_rows" "${3:-null}" ${4:+"$4"} </dev/null 2>/dev/null | while IFS=$'\t' read -r _b _s; do
     printf '%s\t%s\n' "$_b" "$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$_s/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on" "bitbucket $1" "the row reads checksLookup: broken" "" ${repo_args[@]+"${repo_args[@]}"} </dev/null)"
-  done | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind "$_rows" "${3:-null}" 2>/dev/null
+  done | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind "$_rows" "${3:-null}" ${4:+"$4"} 2>/dev/null
 }
 
 # Seconds `bb_fold_mergeable` allows one `git fetch` of the base before
@@ -4734,7 +4738,13 @@ case "$op" in
           # `$PR_LIST_BIND_FN` once for the one request that asks every state,
           # and the bind names OPEN rows only: the pass spends at most
           # `SHA_LOOKUPS_PER_PASS`.
-          _bb_jen_bind() { local s n named_file; plot_tmpfile named_file host-bbprlist-named; s="$(jenkins_bind_rows pr-list "$jen_map" "$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:.source.commit.hash,updatedAt:.updated_on}]' <<<"$1")" "$named_file" "$_bound_shas")"; n="$(jq -R -c -s 'split("\n") | map(select(length > 0))' <"$named_file")"; PR_LIST_JQ_ARGS=(--argjson jmap "$jen_map" --arg jstatus "$jen_status" --argjson shamap "${s:-null}" --argjson named "${n:-[]}"); } # $1 = this state's raw Bitbucket rows
+          #
+          # `plot/review` IS NOT JENKINS', so it costs a status read: only an
+          # OPEN row Jenkins reads green on its head is asked, at most
+          # `SHA_LOOKUPS_PER_PASS` (`bb_status_overlay`'s 4th argument). A row
+          # not asked carries no `plotReview`, and the review arm reads it
+          # `not-asked`. `ciChecks` is `checks`: Jenkins' colour is CI only.
+          _bb_jen_bind() { local s n named_file; plot_tmpfile named_file host-bbprlist-named; s="$(jenkins_bind_rows pr-list "$jen_map" "$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:.source.commit.hash,updatedAt:.updated_on}]' <<<"$1")" "$named_file" "$_bound_shas")"; n="$(jq -R -c -s 'split("\n") | map(select(length > 0))' <"$named_file")"; PR_LIST_JQ_ARGS=(--argjson jmap "$jen_map" --arg jstatus "$jen_status" --argjson shamap "${s:-null}" --argjson named "${n:-[]}" --arg ov "$(bb_status_overlay pr-list "$1" "$_bound_shas" "${s:-null}")"); } # $1 = this state's raw Bitbucket rows
           PR_LIST_BIND_FN=_bb_jen_bind
           pr_list_states bitbucket "$limit" "$bb_states" '.[] |
                 (.state == "OPEN") as $open | ($jmap[.source.branch.name]) as $colour | (($colour.checks == "green" or $colour.checks == "failing")) as $ambiguous | (.source.branch.name) as $head | ((.source.commit.hash // "") != "") as $hasSha | (($named | index($head)) != null) as $wasNamed | ($open and $ambiguous and $hasSha and ($wasNamed | not)) as $capped | ($open and $ambiguous and $wasNamed and ($shamap[.source.branch.name] == null)) as $broken | ($shamap[.source.branch.name] // (if ($capped or $broken) then null else $colour end) // null) as $jentry |
@@ -4764,7 +4774,7 @@ case "$op" in
                   updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:($jentry.checksSha // ""),
                   author:(.author.nickname // ""),
                   failing_checks:(if $jentry != null and $jentry.checks == "failing" then [$jentry.job] else [] end), base:(.destination.branch.name // "")
-                } + (if $jstatus == "ok" and $jentry == null then (if $broken then {checksLookup:"broken"} elif $capped then {checksLookup:"skipped"} else {} end) else {} end)' "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
+                } + (if $jstatus == "ok" and $jentry == null then (if $broken then {checksLookup:"broken"} elif $capped then {checksLookup:"skipped"} else {} end) else {} end) + (if .state == "OPEN" then (($ov | fromjson?)[.source.branch.name] // {}) else {} end) | .ciChecks = .checks' "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
         else
           # Bitbucket with no Jenkins that answered, `CI: jenkins` declared and
           # unreadable included: `checks` from the OPEN head commits' build

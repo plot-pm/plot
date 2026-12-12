@@ -2,7 +2,7 @@ import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrL
 import type { Refs } from '../../ports/refs.js';
 import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPrRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.js';
 import { bitbucketMergeable, type MergeableReading } from '../../rules/bitbucket-mergeable.js';
-import { bindStatusRows, rowsToRead, type BuildStatus } from '../../rules/bitbucket-build-statuses.js';
+import { bindReviewRows, bindStatusRows, reviewRowsToRead, rowsToRead, type BuildStatus } from '../../rules/bitbucket-build-statuses.js';
 import { listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListedPage } from '../../rules/listing-page.js';
 import type { BitbucketApi } from './bitbucket-api.js';
 import { overlayCiRows, type CiBuildReader } from './ci-overlay.js';
@@ -331,6 +331,31 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
     return rows.map((row) => (row.state === 'OPEN' ? { ...row, ...(checks[text(row.head)] ?? {}) } : row));
   };
 
+  /**
+   * The rows the CI system answered, with `ciChecks` and the `plot/review` fields.
+   *
+   * `ciChecks` is `checks`: the CI system's colour holds no review. The review
+   * costs a status read of its own, made only for an OPEN row whose `checks`
+   * is green on its head, at most `SHA_LOOKUPS_PER_PASS` (`reviewRowsToRead`);
+   * a row not read carries no `plotReview`.
+   */
+  const overlayReviews = async (rows: readonly PrListingRow[], bound: Readonly<Record<string, string>>): Promise<PrListingRow[]> => {
+    const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+    const heads = rows
+      .filter((row) => row.state === 'OPEN')
+      .map((row) => ({
+        headRefName: text(row.head), headRefOid: text(row.headSha), updatedAt: text(row.updatedAt),
+        checks: text(row.checks), checksSha: text(row.checksSha),
+      }));
+    const answers: Record<string, readonly BuildStatus[]> = {};
+    for (const { branch, sha } of reviewRowsToRead(heads, bound)) {
+      const statuses = await statusesOf(sha);
+      if (statuses !== null) answers[branch] = statuses;
+    }
+    const reviews = bindReviewRows(heads, bound, answers);
+    return rows.map((row) => ({ ...row, ciChecks: row.checks, ...(row.state === 'OPEN' ? (reviews[text(row.head)] ?? {}) : {}) }));
+  };
+
   const listing = async (query: PrListingQuery): Promise<PrListing> => {
     const read = await listed(query);
     if ((query.rich !== true && query.richOpen !== true) || read.answer === 'failed' || read.answer === 'unaskable') return read;
@@ -346,7 +371,7 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
           const complete: Record<string, PrListingCompleteness> = { [query.state]: 'possibly-truncated' };
           return { answer: 'failed', rows: [], complete, refusal: { kind: 'failed', said: overlaid.said } };
         }
-        return { ...read, rows: overlaid.rows };
+        return { ...read, rows: await overlayReviews(overlaid.rows, query.boundShas ?? {}) };
       }
     }
     return { ...read, rows: await overlayStatuses(read.rows, query.boundShas ?? {}) };
