@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:** the-fleet-reads-what-it-delivered
+- **Sprint:** plot-runs-what-is-installed
 - **Issue:**
 - **Assignee:** jwloka
 - **Review:** pr
