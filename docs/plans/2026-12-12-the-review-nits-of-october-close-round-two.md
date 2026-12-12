@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** plot-runs-what-is-installed
 - **Issue:** #2862
 - **Assignee:** jwloka
 - **Review:** pr
