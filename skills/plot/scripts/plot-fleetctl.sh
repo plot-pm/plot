@@ -852,6 +852,7 @@ if [ "$mode" = "status" ]; then
     # spawn-contract line below cannot name it: its drift reading needs a hash
     # of the bundle, and a removed file has none.
     bundle=$(supervisor_bundle_path)
+    [ -z "$bundle" ] || node "$script_dir/board/plot-plugin-install.mjs" --stale-unit "$bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null
     [ -n "$bundle" ] && [ ! -f "$bundle" ] && printf '  BUNDLE MISSING: %s no longer exists — the loaded unit still names it\n    Rebuild it, or reinstall: /plot-fleet --stop, then /plot-fleet --start\n' "$bundle"
     # `plot-ask.mjs spawner` (#2728, docs/plans/2026-10-26-a-board-or-fleetd-
     # older-than.md) reads `fleetd-start.json`, compares it against the gate's
@@ -1039,6 +1040,14 @@ fi
 # --start: probe, fill, load, then the agents
 # ---------------------------------------------------------------------------
 if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
+  # THE UNIT NAMES THE APPLICABLE INSTALL, not the copy that ran `--start`
+  # (`unitFleetd`, `rules/plugin-install.ts`): a start from an older cached
+  # version otherwise keeps launching it after `/plugin update`. Every word but
+  # `installed` keeps this copy's bundle, and the line names the word.
+  IFS=$'\t' read -r plugin_word unit_fleetd < <(node "$script_dir/board/plot-plugin-install.mjs" --fleetd "$script_dir" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null)
+  fleetd=${unit_fleetd:-$fleetd}
+  echo "fleetd: $fleetd (registry ${plugin_word:-unread})"
+
   # REFUSAL 1 — nothing to start.
   [ -f "$fleetd" ] || broken_install "no supervisor artifact at $fleetd" '  The unit would name a file that does not exist.\n' || exit 1
 
@@ -1123,7 +1132,15 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # `--restart` asks with the `stop` verb: `start` refuses a unit that is loaded
   # whatever it serves, and a restart's unit is loaded by definition. `stop`
   # proceeds for `this` and refuses `another` and `unknown`.
-  ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
+  # A LOADED UNIT OF THIS CHECKOUT THAT NAMES ANOTHER BUNDLE IS RELOADED, the
+  # way the old label is migrated above: unloaded here, then filled and loaded
+  # below. `--status` names such a unit as STALE.
+  loaded_fleetd=$(supervisor_bundle_path)
+  if [ "$mode" = start ] && [ -n "$loaded_fleetd" ] && [ "$loaded_fleetd" != "$fleetd" ] && ! old_label_refuses stop "$(plot_repo_root)" 2>/dev/null; then
+    echo "reloading '$LABEL': it runs $loaded_fleetd"; reloading=1
+    [ "$dry_run" = 1 ] || unload_supervisor || { printf "plot-fleetctl: '%s' did NOT unload within %ss (the unload exited %s)\n" "$LABEL" "$wait_bound" "$unload_rc" >&2; exit 1; }
+  fi
+  [ "${reloading:-0}$dry_run" = 11 ] || ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
   [ "$LABEL" = com.plot-pm.fleetd ] || { ! LABEL=com.plot-pm.fleetd UNIT_NAME=plot-fleetd old_label_refuses start-default || exit 1; }
 
   # REFUSAL 5 — the worker command cannot write. One `-p` run of the project's

@@ -161,3 +161,12 @@ plot_exclude_desk_root() {
   fi
   return 0
 }
+
+# A launcher run from a marketplace checkout refuses where the registry names an
+# installed copy (`runningFromMarketplace`, `rules/plugin-install.ts`). The case
+# asks the bundle only for a directory under the plugin root and outside its
+# cache, so a desk probe starts no program; only exit 3 refuses.
+case "${_plot_desk_root_mjs%/board/*}/" in
+  "${PLOT_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins}"/cache/*) ;;
+  "${PLOT_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins}"/*) node "${_plot_desk_root_mjs%/*}/plot-plugin-install.mjs" --refuse-marketplace "${_plot_desk_root_mjs%/board/*}/${0##*/}" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" || [ "$?" -ne 3 ] || exit 1 ;;
+esac
