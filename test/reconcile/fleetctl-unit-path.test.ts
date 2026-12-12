@@ -14,7 +14,7 @@ import path from 'node:path';
  * prints the word.
  */
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -22,7 +22,7 @@ after(() => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const units = path.join(here, '..', '..', 'skills', 'plot', 'units');
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 const major = process.versions.node.split('.')[0];
 
 const COPIED = [
@@ -31,7 +31,7 @@ const COPIED = [
 ];
 
 /** A plugin copy at `<plugins>/cache/m/plot/<version>/` holding the fleet scripts and a stub fleetd. */
-const pluginCopy = (plugins, version) => {
+const pluginCopy = (plugins: string, version: string) => {
   const top = path.join(plugins, 'cache', 'm', 'plot', version);
   const dst = path.join(top, 'skills', 'plot', 'scripts');
   fs.mkdirSync(path.join(dst, 'board'), { recursive: true });
@@ -43,7 +43,7 @@ const pluginCopy = (plugins, version) => {
   return { top, ctl: path.join(dst, 'plot-fleetctl.sh') };
 };
 
-const sandbox = (label) => {
+const sandbox = (label: string) => {
   const box = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-unit-path-${label}-`)));
   made.push(box);
   const plugins = path.join(box, 'plugins');
@@ -63,9 +63,9 @@ const sandbox = (label) => {
   return { box, plugins, old, root, bin, home };
 };
 
-const registry = (plugins, entries) => fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'plot@m': entries } }));
+const registry = (plugins: string, entries: { scope: string; installPath: string; version: string; }[]) => fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'plot@m': entries } }));
 
-const dryStart = ({ old, root, bin, home, plugins }) => {
+const dryStart = ({ old, root, bin, home, plugins }: ReturnType<typeof sandbox>) => {
   try {
     return execFileSync('bash', [old.ctl, '--start', '--dry-run'], {
       encoding: 'utf8',
@@ -81,7 +81,8 @@ const dryStart = ({ old, root, bin, home, plugins }) => {
       },
     });
   } catch (e) {
-    assert.fail(`--start --dry-run exited ${e.status}\n${e.stdout}${e.stderr}`);
+    const failure = e as { status?: number | null; stdout?: string; stderr?: string };
+    assert.fail(`--start --dry-run exited ${failure.status}\n${failure.stdout}${failure.stderr}`);
   }
 };
 
@@ -116,7 +117,7 @@ test('an install with no fleetd bundle keeps the running copy and names the word
  * a 2.46.0 install. A desk under `.worktrees/` holds a live pid when `agent`
  * is set.
  */
-const loadedStale = (name, agent) => {
+const loadedStale = (name: string, agent: boolean) => {
   const s = sandbox(name);
   const installed = pluginCopy(s.plugins, '2.46.0');
   registry(s.plugins, [{ scope: 'user', installPath: installed.top, version: '2.46.0' }]);

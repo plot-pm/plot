@@ -14,7 +14,7 @@ import path from 'node:path';
  * checkout.
  */
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -24,7 +24,10 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const COPIED = ['plot-quiet-stretch.sh', 'plot-quiet-stretch.mjs', 'plot-desk-root.sh', 'plot-config.sh', 'board/plot-desk-root.mjs', 'board/plot-plugin-install.mjs'];
 const INSTALL = '/plugins-elsewhere/cache/m/plot/2.46.0';
 
-const sandbox = (label, plotRecords) => {
+/** One `installed_plugins.json` record. `projectPath` is set where `scope` is `project`. */
+type InstallRecord = { scope: string; installPath: string; version: string; projectPath?: string };
+
+const sandbox = (label: string, plotRecords?: { 'plot@m'?: InstallRecord[] }) => {
   const box = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-marketplace-${label}-`)));
   made.push(box);
   const plugins = path.join(box, 'plugins');
@@ -41,7 +44,7 @@ const sandbox = (label, plotRecords) => {
   return { root, plugins, launcher: path.join(dst, 'plot-quiet-stretch.sh') };
 };
 
-const launch = ({ root, plugins, launcher }) => {
+const launch = ({ root, plugins, launcher }: ReturnType<typeof sandbox>) => {
   const r = spawnSync('bash', [launcher, '--worktrees', path.join(root, '.worktrees')], {
     encoding: 'utf8',
     cwd: root,
