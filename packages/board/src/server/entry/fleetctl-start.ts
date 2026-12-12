@@ -6,7 +6,7 @@ import {
   restartReport,
   startProbeRefusal,
 } from '@plot-pm/domain/rules/fleetctl-start';
-import { processCandidates } from '@plot-pm/domain/rules/process-candidates';
+import { processCandidates, processesReport } from '@plot-pm/domain/rules/process-candidates';
 import { accessSync, constants, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,6 +22,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * node plot-fleetctl-start.mjs agents <dry-run> <desk> <pid> <state> <branch> <blocked> <dirty> <pr> <started-at> <pid-started-at> <current>
  * node plot-fleetctl-start.mjs reload <label> <platform> <unit>
  * ps axww -o pid=,ppid=,uid=,args= | node plot-fleetctl-start.mjs candidates <scan-script>
+ * printf '%s' "$rows" | node plot-fleetctl-start.mjs processes
  * launchctl kickstart -k gui/501/com.plot-pm.fleetd
  * node plot-fleetctl-start.mjs reload-failed <label> <exit-code> <reload-cmd> <read-cmd>
  * node plot-fleetctl-start.mjs restarted <label> <old-pid> <new-pid> <commit> <wait> <read-cmd>
@@ -55,6 +56,9 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * lines on stdout, with `<scan-script>` the fleet scan script's file name; it
  * exits 0. Both streams are read and written as latin1, so
  * a byte that is not valid UTF-8 reaches the shell as it was in the snapshot.
+ *
+ * `processes` reads the `--status` process rows on stdin and prints the
+ * `processesReport` block on stdout, as latin1; it exits 0.
  *
  * `reload-failed` prints the reload's failure, naming its exit code and its
  * command, on stderr and exits 1.
@@ -107,7 +111,7 @@ const prStateOf = (json: string): string | undefined => {
 };
 
 /** The number of arguments each verb takes after the verb itself. */
-const ARITY: Readonly<Record<string, number>> = { probe: 6, restart: 6, agents: 11, reload: 3, candidates: 1, 'reload-failed': 4, restarted: 6 };
+const ARITY: Readonly<Record<string, number>> = { probe: 6, restart: 6, agents: 11, reload: 3, candidates: 1, processes: 0, 'reload-failed': 4, restarted: 6 };
 
 /**
  * Answers one verb.
@@ -116,8 +120,8 @@ const ARITY: Readonly<Record<string, number>> = { probe: 6, restart: 6, agents: 
  * @param write - where a stdout answer goes.
  * @param writeErr - where a refusal or failure goes.
  * @param uid - the user id `reload` names in the launchd domain.
- * @param readStdin - the whole of stdin, as latin1; only `candidates` reads it.
- * @param writeBytes - where `candidates` writes its latin1 answer.
+ * @param readStdin - the whole of stdin, as latin1; only `candidates` and `processes` read it.
+ * @param writeBytes - where `candidates` and `processes` write their latin1 answer.
  * @returns the process exit code: 0 proceed, 1 refuse, 2 unknown verb or missing argument.
  */
 export const run = (
@@ -131,7 +135,7 @@ export const run = (
   const [verb, ...args] = argv;
   const arity = verb === undefined ? undefined : ARITY[verb];
   if (arity === undefined || args.length < arity) {
-    writeErr(`plot-fleetctl-start: expected one of probe, restart, agents, reload, candidates, reload-failed, restarted with its arguments, got '${argv.join(' ')}'\n`);
+    writeErr(`plot-fleetctl-start: expected one of probe, restart, agents, reload, candidates, processes, reload-failed, restarted with its arguments, got '${argv.join(' ')}'\n`);
     return 2;
   }
   const a = (i: number): string => args[i] ?? '';
@@ -191,6 +195,9 @@ export const run = (
     }
     case 'candidates':
       writeBytes(processCandidates(readStdin(), a(0)));
+      return 0;
+    case 'processes':
+      writeBytes(processesReport(readStdin()));
       return 0;
     case 'reload': {
       const words = reloadCommand({ label: a(0), platform: a(1), unit: a(2), uid });

@@ -127,3 +127,40 @@ export const processCandidates = (snapshot: string, scanScript: string): string 
     .filter((line): line is string => line !== undefined)
     .map((line) => `${line}\n`)
     .join('');
+
+/**
+ * Renders the `plot processes on this machine:` block of `plot-fleetctl.sh
+ * --status` from the rows its process walk built.
+ *
+ * Supervisors print first, then boards, each with the checkout it serves and
+ * the install it runs. Scans group by that pair, in first-seen order, and print
+ * one line per group with the count in flight and the count orphaned.
+ *
+ * @param rows - one row per process, `kind<TAB>pid<TAB>orphaned<TAB>serves<TAB>installed<TAB>label`,
+ *   each ending in a newline; `orphaned` is `1` for an orphan and `0` otherwise.
+ * @returns the block, starting with an empty line and the heading, each line ending in a newline.
+ */
+export const processesReport = (rows: string): string => {
+  const parsed = rows
+    .split('\n')
+    .filter((row) => row !== '')
+    .map((row) => {
+      const [kind = '', pid = '', orphaned = '', serves = '', installed = '', label = ''] = row.split('\t');
+      return { kind, pid, orphaned: orphaned === '1', serves, installed, label };
+    });
+  const where = (r: { serves: string; installed: string }): string => `    serves:     ${r.serves}\n    installed:  ${r.installed}\n`;
+  const groups = new Map<string, { first: (typeof parsed)[number]; live: number; orphaned: number }>();
+  for (const r of parsed.filter((p) => p.kind === 'scan')) {
+    const key = `${r.serves}\t${r.installed}`;
+    const g = groups.get(key) ?? { first: r, live: 0, orphaned: 0 };
+    if (r.orphaned) g.orphaned++;
+    else g.live++;
+    groups.set(key, g);
+  }
+  return [
+    '\nplot processes on this machine:\n',
+    ...parsed.filter((p) => p.kind === 'supervisor').map((r) => `  supervisor  pid ${r.pid}${r.label === '' ? '' : `  ${r.label}`}\n${where(r)}`),
+    ...parsed.filter((p) => p.kind === 'board').map((r) => `  board       pid ${r.pid}\n${where(r)}`),
+    ...[...groups.values()].map((g) => `  scans       ${g.live} in flight, ${g.orphaned} orphaned\n${where(g.first)}`),
+  ].join('');
+};
