@@ -21,7 +21,7 @@ import { personCause } from './person-cause.js';
 import { shapeRefusal, type ApproveShape } from './shape-refusal.js';
 import { PlanTypeSchema, type PlanStatus } from './phase.js';
 import { successorName, successorReference } from './supersede-successor.js';
-import { refutedBadge } from './verification-record.js';
+import { refutedBadgeKind } from './verification-record.js';
 import type { UnrecordedSlicePr } from './unrecorded-slice-prs.js';
 
 /** A branch of the plan, and the pull request the host reports for it. */
@@ -437,7 +437,7 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
         : null,
       verification: readings.verification === null
         ? null
-        : { ...readings.verification, badge: refutedBadge(readings.verification.state, readings.verification.refuted) },
+        : { ...readings.verification, badge: refutedBadgeKind(readings.verification.state, readings.verification.refuted) },
       successor: successorOf(records.supersededRaw),
       cost: readings.cost ?? { value: { tokens: null, measured: 0, absent: 0, unreadable: 0, fromRuns: 0, slices: 0 } },
     },

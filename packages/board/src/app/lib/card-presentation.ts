@@ -708,8 +708,9 @@ export const presentCard = (facts: CardFacts, board: CardBoard, options: Present
       data: { successor: unverified ? 'unverified' : 'recorded' },
     })));
   }
-  if (verification !== null && verification.badge !== '') {
-    signals.push(one(piece(verification.badge, {
+  if (verification !== null && verification.badge !== 'none') {
+    // `uncounted`: the record says refuted and no claim line could be counted, so the badge names no number.
+    signals.push(one(piece(verification.badge === 'counted' ? `${verification.refuted} refuted` : 'refuted', {
       tone: 'alert',
       dot: 'red',
       detail: 'Verification refuted claims of this delivered plan; see ## Verification in the plan',

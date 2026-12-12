@@ -199,8 +199,15 @@ same<z.infer<typeof VerificationSchema>, Verification>(true);
 export const VerificationReadingSchema = z.object({ state: VerificationSchema, refuted: z.number() });
 export type VerificationReading = z.infer<typeof VerificationReadingSchema>;
 
-/** A Delivered plan's verification on its card: the reading and its badge text, `''` for no badge. */
-export const VerificationFactSchema = VerificationReadingSchema.extend({ badge: z.string() });
+/**
+ * A Delivered plan's refuted badge: `counted` draws the number of refuted
+ * claims, `uncounted` draws a badge with no number, and `none` draws no badge.
+ */
+export const RefutedBadgeKindSchema = z.enum(['none', 'counted', 'uncounted']);
+export type RefutedBadgeKind = z.infer<typeof RefutedBadgeKindSchema>;
+
+/** A Delivered plan's verification on its card: the reading and the kind of its refuted badge. */
+export const VerificationFactSchema = VerificationReadingSchema.extend({ badge: RefutedBadgeKindSchema });
 export type VerificationFact = z.infer<typeof VerificationFactSchema>;
 
 /**
