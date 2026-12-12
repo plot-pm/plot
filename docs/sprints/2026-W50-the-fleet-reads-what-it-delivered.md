@@ -4,7 +4,8 @@
 
 ## Status
 
-- **State:** Active
+- **State:** Closed
+- **Actual End:** 2026-12-12
 - **Start:** 2026-12-11
 - **End:** 2026-12-18
 - **Owner:** jwloka

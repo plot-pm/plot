@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Assignee:** jwloka
@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-12, jwloka, plan-PR #4192 merged
 - **Delivered:** 2026-12-12
+- **Released:** 2026-12-12, v2.47.0
 
 ## Changelog
 

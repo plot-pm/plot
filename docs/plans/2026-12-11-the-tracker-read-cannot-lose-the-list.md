@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-fleet-reads-what-it-delivered
 - **Issue:** #1829
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-11, jwloka, plan-PR #4167 merged
 - **Started:** 2026-12-11, Jan Wloka, `bug/the-tracker-read-cannot-lose-the-list`
 - **Delivered:** 2026-12-11
+- **Released:** 2026-12-12, v2.47.0
 
 ## Changelog
 
