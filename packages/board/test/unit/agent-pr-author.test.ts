@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { agentPr, type PrRecord } from '../../src/server/fleet.js';
-import { AgentRowSchema } from '../../src/contract/schema.js';
+import { agentPr, type PrRecord } from '../../src/server/fleet.ts';
+import { AgentRowSchema } from '../../src/contract/schema.ts';
 
 /**
  * A section row's PR says whose it is, the way a card's PR does.

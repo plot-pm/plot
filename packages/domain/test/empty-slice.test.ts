@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { allSlicesMerged, type FleetReading, type BranchState, type SliceVerdict } from '../src/index.js';
-import { sliceVerdict, sliceVerdicts } from '../src/rules/eligible.js';
+import { allSlicesMerged, type FleetReading, type BranchState, type SliceVerdict } from '../src/index.ts';
+import { sliceVerdict, sliceVerdicts } from '../src/rules/eligible.ts';
 
 /**
  * A SLICE THAT NAMES NO BRANCH, held to ONE answer by both rules that read it.

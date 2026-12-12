@@ -9,7 +9,7 @@
  * change, and whether the change runs the corpus tier.
  */
 
-import { syncPathSet, syncPathVerdict, type SyncPathKeys } from './state-sync.js';
+import { syncPathSet, syncPathVerdict, type SyncPathKeys } from './state-sync.ts';
 
 /** One `glob = command` pair from `Local checks`. */
 export interface LocalCheck {

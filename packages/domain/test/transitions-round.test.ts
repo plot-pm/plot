@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recordRound, isDecision, isRefusal } from '../src/transitions/round.js';
+import { recordRound, isDecision, isRefusal } from '../src/transitions/round.ts';
 
 /**
  * `recordRound`, tested at the domain boundary.

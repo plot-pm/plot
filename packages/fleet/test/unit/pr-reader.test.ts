@@ -10,7 +10,7 @@ import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '@plot-pm/domain/
 import { clockManual, fleetdHeartbeatIn, hostFixture, readerLockFile, readerLockFixture } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 
-import { run, scriptDirFor, stillFollowed } from '../../src/server/entry/pr-reader.js';
+import { run, scriptDirFor, stillFollowed } from '../../src/server/entry/pr-reader.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /** A fleetd heartbeat file that beat at `beatAt`. */
@@ -74,12 +74,12 @@ const quietWorld = (now: number) =>
       location: async () => ({ ok: true as const, value: '/dev/null' }),
     },
     now: () => now,
-  }) as unknown as import('../../src/shared/pr-refresh.js').PrWorld;
+  }) as unknown as import('../../src/shared/pr-refresh.ts').PrWorld;
 
 describe('the reader and fleetd heartbeat under different names', () => {
   it('a reader pass heartbeats as reader.<pid>, which stillFollowed never counts as fleetd or as a follower', async () => {
-    const { fleetPrs } = await import('../../src/shared/fleet-clock.js');
-    const { freshPrState } = await import('../../src/shared/pr-refresh.js');
+    const { fleetPrs } = await import('../../src/shared/fleet-clock.ts');
+    const { freshPrState } = await import('../../src/shared/pr-refresh.ts');
     const lock = readerLockFixture();
     const now = Date.now();
     await fleetPrs(quietWorld(now), freshPrState(), { lock, name: `reader.${process.pid}` }, () => undefined)();
@@ -106,8 +106,8 @@ describe('the reader and fleetd heartbeat under different names', () => {
   });
 
   it('a fleetd pass that reads held against a live reader still publishes its fleetd heartbeat', async () => {
-    const { fleetPrs } = await import('../../src/shared/fleet-clock.js');
-    const { freshPrState } = await import('../../src/shared/pr-refresh.js');
+    const { fleetPrs } = await import('../../src/shared/fleet-clock.ts');
+    const { freshPrState } = await import('../../src/shared/pr-refresh.ts');
     const lock = readerLockFixture({ isAlive: () => true });
     const now = Date.now();
     // The standalone reader: another live process holding a fresh claim.

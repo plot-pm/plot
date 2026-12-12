@@ -5,8 +5,8 @@ import type { ReleaseHoldRecord } from '@plot-pm/domain/entities/release-hold';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 import type { ReleaseHoldStore } from '@plot-pm/domain/ports/release-hold';
 import { RELEASE_HOLD_PASS_MS } from '@plot-pm/domain/rules/release-hold';
-import { FLEET_SCAN_BUDGET_MS, REFRESH_MS } from '../../src/shared/fleet-scan.js';
-import { releaseHoldPass, type ReleaseHoldPassInputs } from '../../src/shared/auto-merge.js';
+import { FLEET_SCAN_BUDGET_MS, REFRESH_MS } from '../../src/shared/fleet-scan.ts';
+import { releaseHoldPass, type ReleaseHoldPassInputs } from '../../src/shared/auto-merge.ts';
 
 const HEAD = 'e150fd7c1'.padEnd(40, '0');
 const NOW = Date.parse('2026-11-26T20:31:00.000Z');

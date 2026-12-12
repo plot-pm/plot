@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
 
 /** `Refs.headOf` and `Refs.configValue` against a real repository and a plain directory. */
 

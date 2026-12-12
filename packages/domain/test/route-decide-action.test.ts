@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
-import { routeDecideAction, routeDecideRowFacts, type RouteDecideFacts } from '../src/rules/route-decide-action.js';
+import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.ts';
+import { routeDecideAction, routeDecideRowFacts, type RouteDecideFacts } from '../src/rules/route-decide-action.ts';
 
 const facts = (over: Partial<RouteDecideFacts> = {}): RouteDecideFacts => ({
   unattended: false, busy: false, held: true, ticketCovers: true, budgetSpent: false, ...over,

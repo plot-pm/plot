@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trackerFixture } from '@plot-pm/domain/adapters';
 import { unaskable } from '@plot-pm/domain';
 import type { Issue } from '@plot-pm/domain/entities/issue';
-import { CALLS_PER_WRITE, EXIT, MIN_REMAINING, run, type Deps } from '../../src/server/entry/released-labels.js';
+import { CALLS_PER_WRITE, EXIT, MIN_REMAINING, run, type Deps } from '../../src/server/entry/released-labels.ts';
 
 const closed = (id: string, labels: string[] = []): Issue => ({
   id, title: `t${id}`, url: '', status: 'closed', statusCategory: 'Done', assignees: [], createdAt: '', closedAt: '2026-01-02T00:00:00Z', labels,

@@ -7,7 +7,7 @@ import {
   reapRefusals,
   isReapable,
   type Worktree,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The agent's desk — the only entity that exists as bytes on a disk.

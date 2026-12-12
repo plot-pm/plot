@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { supervise } from '../src/workflows/supervise.js';
-import { MAX_ATTEMPTS, type SupervisionReadings } from '../src/rules/supervision.js';
-import type { DeskReadings } from '../src/rules/gates.js';
-import type { Write } from '../src/workflows/decision.js';
-import { firstMarkerLine } from '../src/adapters/agents/agents-fs.js';
+import { supervise } from '../src/workflows/supervise.ts';
+import { MAX_ATTEMPTS, type SupervisionReadings } from '../src/rules/supervision.ts';
+import type { DeskReadings } from '../src/rules/gates.ts';
+import type { Write } from '../src/workflows/decision.ts';
+import { firstMarkerLine } from '../src/adapters/agents/agents-fs.ts';
 
 const OPEN = '<!' + '--';
 const CLOSE = '--' + '>';

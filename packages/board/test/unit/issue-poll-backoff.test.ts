@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   refreshIssues, freshCacheEntry, prNextDueAt, prRefreshMsFor,
-} from '../../src/server/fleet.js';
+} from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.mjs';
 
 // The defect this file exists for, measured on this repo 2026-08-20: GraphQL

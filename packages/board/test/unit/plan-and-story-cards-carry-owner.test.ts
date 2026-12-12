@@ -2,12 +2,12 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collectStories } from '../../src/server/board.js';
-import { CardSchema, StoryCardSchema } from '../../src/contract/schema.js';
-import { controlsFor } from '../fixtures/card-controls.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
+import { collectStories } from '../../src/server/board.ts';
+import { CardSchema, StoryCardSchema } from '../../src/contract/schema.ts';
+import { controlsFor } from '../fixtures/card-controls.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
 import { rmTree } from '../helpers.mjs';
-import type { StoryFactsContext } from '../../src/server/story-facts.js';
+import type { StoryFactsContext } from '../../src/server/story-facts.ts';
 
 const trackedTempPaths: string[] = [];
 afterAll(() => {

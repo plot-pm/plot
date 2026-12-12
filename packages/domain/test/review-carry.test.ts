@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carriedReview, diffIdentity } from '../src/rules/review-carry.js';
+import { carriedReview, diffIdentity } from '../src/rules/review-carry.ts';
 
 const OLD = 'a'.repeat(40);
 const NEW = 'b'.repeat(40);

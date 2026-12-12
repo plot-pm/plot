@@ -1,6 +1,6 @@
-import type { FixerAttemptsRecord } from '../entities/fixer-attempts.js';
-import { FIXER_BOUND_SECONDS } from './fixer-attempts.js';
-import { slotRefusal, type SlotRefusal, type SlotRefusalInput } from './fleet-run.js';
+import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
+import { FIXER_BOUND_SECONDS } from './fixer-attempts.ts';
+import { slotRefusal, type SlotRefusal, type SlotRefusalInput } from './fleet-run.ts';
 
 /** How many fixers may run at once across all pull requests. */
 export const FIXER_MAX_RUNNING = 1;

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startEventHub, type EventHub } from '../../src/server/channel-events.js';
+import { startEventHub, type EventHub } from '../../src/server/channel-events.ts';
 
 /**
  * `onClients` reports the stream count on every attach and every detach, so the

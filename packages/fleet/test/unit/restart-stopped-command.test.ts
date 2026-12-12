@@ -7,9 +7,9 @@ import { fleetStoppedFile } from '@plot-pm/domain/adapters/fleet-stopped/fleet-s
 import { FLEET_STOPPED_VERSION } from '@plot-pm/domain/entities/fleet-stopped';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import type { FleetReading } from '@plot-pm/domain';
-import { run } from '../../src/server/entry/restart-stopped-command.js';
-import type { RestartBranchInput } from '../../src/shared/restart-command.js';
-import type { DeskContinuation } from '../../src/shared/continuation.js';
+import { run } from '../../src/server/entry/restart-stopped-command.ts';
+import type { RestartBranchInput } from '../../src/shared/restart-command.ts';
+import type { DeskContinuation } from '../../src/shared/continuation.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // `plot-fleetctl.sh --stop` records the branches it stopped, with `--record`;

@@ -7,7 +7,7 @@ import {
   appManifestFor,
   appNameOf,
   renderIconPng,
-} from '../../src/server/app-manifest.js';
+} from '../../src/server/app-manifest.ts';
 
 describe('the app name', () => {
   it('is the basename of the served root', () => {

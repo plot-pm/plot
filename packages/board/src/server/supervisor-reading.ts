@@ -1,5 +1,5 @@
 import type { Scripts, SupervisorRun } from '@plot-pm/domain';
-import { scriptsFor, type BuildBoardOptions } from './board.js';
+import { scriptsFor, type BuildBoardOptions } from './board.ts';
 
 /**
  * THE SUPERVISOR READING, TAKEN ON THE REFRESH'S CLOCK.

@@ -1,6 +1,6 @@
 import { checksUnaskableNote, ciDisplayName, pagePlanRefAgeSeconds } from '@plot-pm/domain';
 import { useEffect, useRef, useState } from 'react';
-import type { PlanSource } from '../../contract/schema.js';
+import type { PlanSource } from '../../contract/schema.ts';
 
 /**
  * WHERE THE CARDS ABOVE CAME FROM — the board's plan estate, named and dated.

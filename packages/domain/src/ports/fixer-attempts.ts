@@ -1,5 +1,5 @@
-import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight, FixerReroute, FixerRerun } from '../entities/fixer-attempts.js';
-import type { PortResult } from '../port-result.js';
+import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight, FixerReroute, FixerRerun } from '../entities/fixer-attempts.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps one PR's fixer attempts — one file per PR, under `.plot/state/` in

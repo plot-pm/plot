@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { STORY_STATUS_SLUG, storyOfContent, withStoryStatus } from '../src/rules/story-status-edit.js';
+import { STORY_STATUS_SLUG, storyOfContent, withStoryStatus } from '../src/rules/story-status-edit.ts';
 
 const story = (front: string[]): string => ['---', ...front, '---', '', '# Title', '', 'status: not front matter', ''].join('\n');
 

@@ -1,14 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import type { PlanBlobRef, PlanRecord, PlanStore } from '../../ports/plan-store.js';
-import type { Refs } from '../../ports/refs.js';
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { asJsonLines, runProcess, resultOf } from '../run-script.js';
-import { makeStageDir, removeStageDir } from '../stage-dirs.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { planOf, planStoreShell, prefixArgs, statusField, type RawPlan } from './plan-store-shell.js';
-import { withClaimLines } from '../../rules/cross-repo-reference.js';
+import type { PlanBlobRef, PlanRecord, PlanStore } from '../../ports/plan-store.ts';
+import type { Refs } from '../../ports/refs.ts';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { asJsonLines, runProcess, resultOf } from '../run-script.ts';
+import { makeStageDir, removeStageDir } from '../stage-dirs.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { planOf, planStoreShell, prefixArgs, statusField, type RawPlan } from './plan-store-shell.ts';
+import { withClaimLines } from '../../rules/cross-repo-reference.ts';
 
 /**
  * Escapes the control characters that JSON whitespace does not use in the parser's

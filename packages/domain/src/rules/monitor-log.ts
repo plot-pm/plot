@@ -1,5 +1,5 @@
-import { FindingSchema, type Finding } from '../entities/finding.js';
-import { currentFindings } from './attention.js';
+import { FindingSchema, type Finding } from '../entities/finding.ts';
+import { currentFindings } from './attention.ts';
 
 /**
  * The three logs a desk can hold, by the filenames the monitors write.

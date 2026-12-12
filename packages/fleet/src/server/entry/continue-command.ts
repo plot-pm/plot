@@ -4,8 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fleetStateVouched } from '@plot-pm/domain/adapters/fleet-state/fleet-state-file';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { callerOf, type Caller, type DeskMonitors, type FleetReading } from '@plot-pm/domain';
-import { continueBranch } from '../../shared/continue-command.js';
-import { ANSWER_MAX, type ContinuationSession } from '../../shared/continuation.js';
+import { continueBranch } from '../../shared/continue-command.ts';
+import { ANSWER_MAX, type ContinuationSession } from '../../shared/continuation.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
 /**

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CardFactsSchema, type Known, type Ref } from '../src/entities/card-facts.js';
-import { ticketCardFacts } from '../src/rules/ticket-card-facts.js';
-import type { TicketLane } from '../src/rules/ticket-lane.js';
-import type { TicketLaneRow } from '../src/rules/ticket-lanes.js';
-import type { TicketPlan } from '../src/rules/ticket-phase.js';
+import { CardFactsSchema, type Known, type Ref } from '../src/entities/card-facts.ts';
+import { ticketCardFacts } from '../src/rules/ticket-card-facts.ts';
+import type { TicketLane } from '../src/rules/ticket-lane.ts';
+import type { TicketLaneRow } from '../src/rules/ticket-lanes.ts';
+import type { TicketPlan } from '../src/rules/ticket-phase.ts';
 
 const row = (over: Partial<TicketLaneRow> = {}): TicketLaneRow => ({
   id: '3102',

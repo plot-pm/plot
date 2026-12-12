@@ -1,8 +1,8 @@
-import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.js';
-import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.js';
-import { answered, type PortResult } from '../../port-result.js';
-import { asJson, asJsonLines, resultOf, runProcess, type ScriptRun } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../../entities/build.ts';
+import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.ts';
+import { answered, type PortResult } from '../../port-result.ts';
+import { asJson, asJsonLines, resultOf, runProcess, type ScriptRun } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** One run as `plot-host.sh runs` reports it. */
 interface RawRun {

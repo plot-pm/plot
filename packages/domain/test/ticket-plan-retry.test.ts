@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { answered, failed } from '../src/port-result.js';
-import { TICKET_PLAN_RECORD_VERSION, type TicketPlanRecord } from '../src/entities/ticket-plan-record.js';
-import type { TicketPlanRecordStore } from '../src/ports/ticket-plan-record.js';
-import { ticketPlanRetry, type TicketPlanRetryReadings } from '../src/rules/ticket-plan-retry.js';
-import { ticketPlanRun, TICKET_PLAN_START_GRACE_MS } from '../src/rules/ticket-plan-run.js';
+import { answered, failed } from '../src/port-result.ts';
+import { TICKET_PLAN_RECORD_VERSION, type TicketPlanRecord } from '../src/entities/ticket-plan-record.ts';
+import type { TicketPlanRecordStore } from '../src/ports/ticket-plan-record.ts';
+import { ticketPlanRetry, type TicketPlanRetryReadings } from '../src/rules/ticket-plan-retry.ts';
+import { ticketPlanRun, TICKET_PLAN_START_GRACE_MS } from '../src/rules/ticket-plan-run.ts';
 import {
   ticketPlanRetryAction,
   ticketPlanRetryAnswerWord,
   ticketPlanRetryKey,
-} from '../src/rules/ticket-plan-retry-action.js';
-import { ticketPlanRetryAt, type TicketPlanRetryPorts } from '../src/workflows/ticket-plan-retry.js';
+} from '../src/rules/ticket-plan-retry-action.ts';
+import { ticketPlanRetryAt, type TicketPlanRetryPorts } from '../src/workflows/ticket-plan-retry.ts';
 
 const NOW = Date.parse('2026-12-09T12:00:00Z');
 const AT = '2026-12-09T10:00:00.000Z';

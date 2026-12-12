@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { WriteProbeReading } from '../rules/write-probe.js';
+import type { PortResult } from '../port-result.ts';
+import type { WriteProbeReading } from '../rules/write-probe.ts';
 
 /**
  * One prompt file the probe tests, or the refusal of the charter that names it.

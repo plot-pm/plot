@@ -1,22 +1,22 @@
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
-import type { Refs } from '../../ports/refs.js';
-import type { PlanStore } from '../../ports/plan-store.js';
-import type { Trees } from '../../ports/trees.js';
-import { planIsFinished } from '../../rules/plan-names-branch.js';
+import type { Refs } from '../../ports/refs.ts';
+import type { PlanStore } from '../../ports/plan-store.ts';
+import type { Trees } from '../../ports/trees.ts';
+import { planIsFinished } from '../../rules/plan-names-branch.ts';
 import {
   planningCloneSentence,
   planningCloneVerdict,
   type PlanningCloneFacts,
   type PlanningCloneRefusal,
-} from '../../rules/planning-clone.js';
-import { repoOfRemote } from '../../rules/slice-foreign-repo.js';
-import { refsGit } from '../refs/refs-git.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
-import type { ShellContext } from '../scripts.js';
-import { treesGit } from '../trees/trees-git.js';
-import { planStoreRef } from './plan-store-ref.js';
+} from '../../rules/planning-clone.ts';
+import { repoOfRemote } from '../../rules/slice-foreign-repo.ts';
+import { refsGit } from '../refs/refs-git.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
+import type { ShellContext } from '../scripts.ts';
+import { treesGit } from '../trees/trees-git.ts';
+import { planStoreRef } from './plan-store-ref.ts';
 
 /** A declared planning clone that reads: where its plans are and how to read them. */
 export interface PlanningClone {

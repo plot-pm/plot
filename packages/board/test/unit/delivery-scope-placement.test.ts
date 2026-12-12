@@ -1,8 +1,8 @@
 // The My sprint scope narrows You and Work items and leaves Fleet and Tickets as they are.
 import { describe, it, expect } from 'vitest';
 import { deliveryScope, parsePersonDirectory, placeDelivery, rowInSprintSelection } from '@plot-pm/domain';
-import type { AgentRow } from '../../src/contract/schema.js';
-import { deliveryMapping, type DeliveryMapInput, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
+import type { AgentRow } from '../../src/contract/schema.ts';
+import { deliveryMapping, type DeliveryMapInput, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
 
 const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me; them = Them') };
 const sprints = [{ slug: 'alpha', ownerHandle: 'me' }, { slug: 'beta', ownerHandle: 'them' }];

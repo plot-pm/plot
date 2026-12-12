@@ -1,5 +1,5 @@
-import type { WatchEvent } from '../ports/watch.js';
-import type { SnapshotChange, StaleReading } from './snapshot-stale.js';
+import type { WatchEvent } from '../ports/watch.ts';
+import type { SnapshotChange, StaleReading } from './snapshot-stale.ts';
 
 /** One desk the watch set covers: its checkout and the git admin directory that holds its `HEAD` and `index`. */
 export interface WatchDesk {

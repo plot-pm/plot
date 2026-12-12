@@ -36,7 +36,7 @@ import {
   type SdkRunDeps,
   type WorkerLoopPorts,
   writeManifestResumeId,
-} from '../../src/server/entry/worker-loop.js';
+} from '../../src/server/entry/worker-loop.ts';
 
 const BRANCH = 'infra/x';
 const ASSIGNED = { session: 'sess-1', worktree: '', branch: BRANCH, attempts: 0, correctionAttempts: 0, resumeId: 'h-1' };
@@ -599,7 +599,7 @@ describe('writeManifestResumeId', () => {
 describe('the manifest across a hop, and a run it cannot count', () => {
   it('writeHop resets the correction count on a hop from another branch, and keeps it on the same branch', async () => {
     const r = rig([], async () => ({ passed: true }), { ...ASSIGNED, correctionAttempts: 2 });
-    const { writeHop } = await import('../../src/server/entry/worker-loop.js');
+    const { writeHop } = await import('../../src/server/entry/worker-loop.ts');
     await writeHop(r.deps.manifestFile, 'h-2', 'infra/old');
     expect(r.read()).toMatchObject({ correctionAttempts: 0, resumeId: 'h-2' });
     fs.writeFileSync(r.deps.manifestFile, JSON.stringify({ ...r.read(), correctionAttempts: 1 }));

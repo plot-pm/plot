@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { headRoute } from '../src/rules/head-route.js';
-import type { FindingRoute, FindingSeverity, ReviewRoutes } from '../src/rules/review-verdict.js';
+import { headRoute } from '../src/rules/head-route.ts';
+import type { FindingRoute, FindingSeverity, ReviewRoutes } from '../src/rules/review-verdict.ts';
 
 const routed = (...findings: Array<[FindingSeverity, FindingRoute]>): ReviewRoutes => ({
   read: 'routed',

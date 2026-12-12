@@ -2,9 +2,9 @@ import {
   type AgentRow,
   type WaitingGroup,
   type Slice,
-} from '../../../contract/schema.js';
-import { type SliceGroup, groupBySlice } from './slices.js';
-import { isStartable, isUnbegun } from './row-identity.js';
+} from '../../../contract/schema.ts';
+import { type SliceGroup, groupBySlice } from './slices.ts';
+import { isStartable, isUnbegun } from './row-identity.ts';
 
 /**
  * The one section a SLICE belongs in — a function of the slice, never of a single

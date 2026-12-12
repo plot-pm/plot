@@ -3,7 +3,7 @@ import {
   appKeyStartLines,
   type AppKeyProbed,
   type AppKeyReading,
-} from '../rules/app-key-start-lines.js';
+} from '../rules/app-key-start-lines.ts';
 
 /**
  * Reads every declared App key once and writes one line per key that is

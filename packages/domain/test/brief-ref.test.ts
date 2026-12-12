@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { refsFixture } from '../src/adapters/index.js';
-import { failed } from '../src/port-result.js';
-import { briefRefOf, readBrief } from '../src/workflows/brief-ref.js';
+import { refsFixture } from '../src/adapters/index.ts';
+import { failed } from '../src/port-result.ts';
+import { briefRefOf, readBrief } from '../src/workflows/brief-ref.ts';
 
 const STATE = 'refs/remotes/origin/plot/state';
 const PATH = '.plot/briefs/a.md';

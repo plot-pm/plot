@@ -14,7 +14,7 @@ import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
 import { readRecordFindings } from '@plot-pm/domain/workflows/record-listing';
-import { forwardOnce, prOnce, run, type StateSyncDeps } from '../../src/server/entry/state-sync.js';
+import { forwardOnce, prOnce, run, type StateSyncDeps } from '../../src/server/entry/state-sync.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const PLAN = 'docs/plans/2026-11-01-p.md';

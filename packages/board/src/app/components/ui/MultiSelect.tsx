@@ -1,6 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
 import * as Checkbox from '@radix-ui/react-checkbox';
-import { cn } from '../../lib/utils.js';
+import { cn } from '../../lib/utils.ts';
 
 export interface MultiSelectOption {
   value: string;

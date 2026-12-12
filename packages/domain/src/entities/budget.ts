@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { LimitBasisSchema, type LimitBasis, type LimitReading } from './limit.js';
+import { LimitBasisSchema, type LimitBasis, type LimitReading } from './limit.ts';
 
 /**
  * Which budget this is — `(connector, account, bucket)`.

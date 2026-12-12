@@ -23,8 +23,8 @@ import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 import type { IssueWriteSpool } from '@plot-pm/domain/ports/issue-write-spool';
 import type { ClosedIssues, IssueRead, TrackerSpender } from '@plot-pm/domain/ports/tracker';
 
-import { hostReaction, prGateOpen, waitOf, type IssueGateReading } from './pr-refresh.js';
-import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
+import { hostReaction, prGateOpen, waitOf, type IssueGateReading } from './pr-refresh.ts';
+import { failedOf, readOf, type RecordReading } from './snapshot-fill.ts';
 
 /** What the issue gate keeps from one pass to the next. */
 export interface IssueState {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { answered, failed } from '@plot-pm/domain';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 
-import { freshDeskHold, holdDeskReads } from '../../src/shared/desk-hold.js';
+import { freshDeskHold, holdDeskReads } from '../../src/shared/desk-hold.ts';
 
 const counting = () => {
   const calls: string[] = [];

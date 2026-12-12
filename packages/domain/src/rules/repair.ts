@@ -1,8 +1,8 @@
-import type { Containment, FirstParentCommit } from '../ports/refs.js';
-import type { WorkflowShaRun } from '../entities/build.js';
-import type { DefaultBranchReading } from '../entities/default-branch.js';
-import type { CandidateCommit, RepairRecord } from '../entities/repair-record.js';
-import { type CandidateRuns, defaultBranchRed } from './default-branch.js';
+import type { Containment, FirstParentCommit } from '../ports/refs.ts';
+import type { WorkflowShaRun } from '../entities/build.ts';
+import type { DefaultBranchReading } from '../entities/default-branch.ts';
+import type { CandidateCommit, RepairRecord } from '../entities/repair-record.ts';
+import { type CandidateRuns, defaultBranchRed } from './default-branch.ts';
 
 /**
  * The episode's candidates: the first-parent commits of `lastGreenSha..firstRedSha`.

@@ -1,5 +1,5 @@
-import { correctForRefusal, type LimitReading } from '../../entities/limit.js';
-import type { Pr } from '../../entities/pr.js';
+import { correctForRefusal, type LimitReading } from '../../entities/limit.ts';
+import type { Pr } from '../../entities/pr.ts';
 import type {
   CommitStatusWrite,
   Host,
@@ -13,8 +13,8 @@ import type {
   PrLookup,
   PrConversationReading,
   PrReviewReading,
-} from '../../ports/host.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
+} from '../../ports/host.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 
 /** The host a fixture answers as. */
 export interface HostFixture {

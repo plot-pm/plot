@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { cardControls } from '../src/rules/card-controls.js';
-import { carriesSpikeFlag, controllerRefusal } from '../src/rules/controller-gate.js';
+import { cardControls } from '../src/rules/card-controls.ts';
+import { carriesSpikeFlag, controllerRefusal } from '../src/rules/controller-gate.ts';
 import {
   receiptOf,
   spikeApprovalOf,
@@ -9,15 +9,15 @@ import {
   spikeTransitionOf,
   stateTransitionRefusal,
   stateTransitionsOf,
-} from '../src/rules/state-transition.js';
-import { approveSpike as transition } from '../src/transitions/plan.js';
+} from '../src/rules/state-transition.ts';
+import { approveSpike as transition } from '../src/transitions/plan.ts';
 import {
   approveSpike,
   decided,
   refused,
   type ApproveInput,
   type ApproveReadings,
-} from '../src/workflows/index.js';
+} from '../src/workflows/index.ts';
 
 const SPIKE = [{ name: 'The spike', branches: [{ branch: 'feature/spike', spike: true }] }, { name: 'The rest', branches: [{ branch: 'feature/rest' }] }];
 

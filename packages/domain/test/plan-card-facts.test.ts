@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CardFactsSchema } from '../src/entities/card-facts.js';
-import { cardControls, type CardControlsReadings } from '../src/rules/card-controls.js';
+import { CardFactsSchema } from '../src/entities/card-facts.ts';
+import { cardControls, type CardControlsReadings } from '../src/rules/card-controls.ts';
 import {
   planCardFacts,
   supersedeAction,
   withActionAvailability,
   type PlanCardFactsReadings,
   type PlanShapeGateReading,
-} from '../src/rules/plan-card-facts.js';
-import { shapeRefusal, type ApproveShape } from '../src/rules/shape-refusal.js';
-import type { ShapeReading } from '../src/rules/shape-reading.js';
-import { approve, refused, type ApproveReadings } from '../src/workflows/index.js';
+} from '../src/rules/plan-card-facts.ts';
+import { shapeRefusal, type ApproveShape } from '../src/rules/shape-refusal.ts';
+import type { ShapeReading } from '../src/rules/shape-reading.ts';
+import { approve, refused, type ApproveReadings } from '../src/workflows/index.ts';
 
 const controls = (over: Partial<CardControlsReadings> = {}) =>
   cardControls({ state: 'approved', status: 'approved', started: false, ...over });

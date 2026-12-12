@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { clockManual } from '@plot-pm/domain/adapters';
 
-import { fleetDivisors, startFleetClock } from '../../src/shared/fleet-clock.js';
-import { REFRESH_MS } from '../../src/shared/fleet-scan.js';
-import { tick, tickLine } from '../../src/server/entry/registryd.js';
-import type { TickReport } from '../../src/server/entry/registryd.js';
-import type { SupervisorWorld } from '../../src/shared/supervisor.js';
+import { fleetDivisors, startFleetClock } from '../../src/shared/fleet-clock.ts';
+import { REFRESH_MS } from '../../src/shared/fleet-scan.ts';
+import { tick, tickLine } from '../../src/server/entry/registryd.ts';
+import type { TickReport } from '../../src/server/entry/registryd.ts';
+import type { SupervisorWorld } from '../../src/shared/supervisor.ts';
 
 const quietWorld: SupervisorWorld = {
   workerAlive: async () => false,

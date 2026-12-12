@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { notifierNone } from '../src/adapters/notifier/notifier-none.js';
+import { notifierNone } from '../src/adapters/notifier/notifier-none.ts';
 
 describe('notifierNone', () => {
   it('answers unaskable, never a failure', async () => {

@@ -15,26 +15,26 @@ import {
   splitBranch,
   isUnpushed,
   coldState,
-} from '../../src/app/components/AgentList.js';
-import { CARD_BELOW_PX, COLLAPSED_BY_DEFAULT, isCollapsible, isFoldable, isFolded, readCollapsed, writeCollapsed } from '../../src/app/lib/agent-rows/collapse.js';
-import { MINE_ONLY_BY_DEFAULT, readMineOnly, rowsForReader, writeMineOnly } from '../../src/app/lib/agent-rows/mine-filter.js';
-import { ACTIVITY_MARK_PLACE, ActivityEcho, CHANGE_FADE, CHANGE_MARK_MS, JUST_NOW, activitySignal, signalAge, ChangeMarks, LOCK_ECHO_MS, activeRowKeys, activityPace, changedRows, groupPace, headingPace, isUnreadable, sameWatched, type WatchedState, watchedState } from '../../src/app/lib/agent-rows/activity.js';
-import { isActive, isLive, soleRowStatus } from '../../src/app/lib/agent-rows/stuck.js';
-import { elsewhereNote, groupByPlan, planGroupShape, rowsBySection, sectionTally, showPlanHeading, tallyLabel, unfilteredNote, type PlanGroup, type SectionTally, sliceKeyOf, sliceSection, slicesElsewhere } from '../../src/app/lib/agent-rows/sections.js';
-import { countdown } from '../../src/app/lib/agent-rows/actions.js';
-import { HOST_ANSWER_HINT, HOST_CANNOT_REPORT_HINT, hostAnswer, hostCannotReportCi, hostErrorState, issueNote, noteWithoutPr, prStateWord, prStatusEntry, scanHostNote } from '../../src/app/lib/agent-rows/host-notes.js';
-import { isFinished, isStartable, rowKey, waitingLabel, waitingTone } from '../../src/app/lib/agent-rows/row-identity.js';
-import { groupBySlice, groupedNote, sliceDissent, sliceLabel } from '../../src/app/lib/agent-rows/slices.js';
-import { readList, writeList } from '../../src/app/lib/filters.js';
+} from '../../src/app/components/AgentList.tsx';
+import { CARD_BELOW_PX, COLLAPSED_BY_DEFAULT, isCollapsible, isFoldable, isFolded, readCollapsed, writeCollapsed } from '../../src/app/lib/agent-rows/collapse.ts';
+import { MINE_ONLY_BY_DEFAULT, readMineOnly, rowsForReader, writeMineOnly } from '../../src/app/lib/agent-rows/mine-filter.ts';
+import { ACTIVITY_MARK_PLACE, ActivityEcho, CHANGE_FADE, CHANGE_MARK_MS, JUST_NOW, activitySignal, signalAge, ChangeMarks, LOCK_ECHO_MS, activeRowKeys, activityPace, changedRows, groupPace, headingPace, isUnreadable, sameWatched, type WatchedState, watchedState } from '../../src/app/lib/agent-rows/activity.ts';
+import { isActive, isLive, soleRowStatus } from '../../src/app/lib/agent-rows/stuck.ts';
+import { elsewhereNote, groupByPlan, planGroupShape, rowsBySection, sectionTally, showPlanHeading, tallyLabel, unfilteredNote, type PlanGroup, type SectionTally, sliceKeyOf, sliceSection, slicesElsewhere } from '../../src/app/lib/agent-rows/sections.ts';
+import { countdown } from '../../src/app/lib/agent-rows/actions.ts';
+import { HOST_ANSWER_HINT, HOST_CANNOT_REPORT_HINT, hostAnswer, hostCannotReportCi, hostErrorState, issueNote, noteWithoutPr, prStateWord, prStatusEntry, scanHostNote } from '../../src/app/lib/agent-rows/host-notes.ts';
+import { isFinished, isStartable, rowKey, waitingLabel, waitingTone } from '../../src/app/lib/agent-rows/row-identity.ts';
+import { groupBySlice, groupedNote, sliceDissent, sliceLabel } from '../../src/app/lib/agent-rows/slices.ts';
+import { readList, writeList } from '../../src/app/lib/filters.ts';
 import { sanitizeSelection, showsSprintSlug } from '@plot-pm/domain/rules/sprint-selection';
 // THE ONE GRID, from the component that owns it. It was `ROW_TRACKS` in
 // `AgentList.tsx` beside a second grid; `one-component-renders-every-row`
 // collapsed both into this.
-import { TUPLE_TRACKS } from '../../src/app/components/TupleRow.js';
-import type { DispatchInfo } from '../../src/contract/schema.js';
+import { TUPLE_TRACKS } from '../../src/app/components/TupleRow.tsx';
+import type { DispatchInfo } from '../../src/contract/schema.ts';
 import {
   AgentRowSchema, DRAFT_PLAN_NOTE, ELIGIBLE_NOTE, WaitingGroupSchema, type AgentRow, type Fleet, type Slice,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 
 /** The served `group` vocabulary: still carried on every row, no longer a tab section. */
 const WAITING_GROUPS = WaitingGroupSchema.options;

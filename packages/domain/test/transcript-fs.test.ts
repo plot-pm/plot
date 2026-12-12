@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { transcriptFs } from '../src/adapters/transcript/transcript-fs.js';
-import { transcriptDirFor } from '../src/adapters/slice-spend/slice-spend-file.js';
-import { idleNow, type DeskReading } from '../src/rules/sample.js';
+import { transcriptFs } from '../src/adapters/transcript/transcript-fs.ts';
+import { transcriptDirFor } from '../src/adapters/slice-spend/slice-spend-file.ts';
+import { idleNow, type DeskReading } from '../src/rules/sample.ts';
 
 let home: string;
 

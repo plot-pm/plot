@@ -6,10 +6,10 @@ import path from 'node:path';
 import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
 import {
   buildFleet, mergePlan, partialSummary, pulseShrink, runStreaming, stopFleetRefresh,
-} from '../../src/server/fleet.js';
-import { summariseFromPulse } from '../../src/server/board.js';
+} from '../../src/server/fleet.ts';
+import { summariseFromPulse } from '../../src/server/board.ts';
 import { inFlightPath } from '@plot-pm/fleet/shared/in-flight-store';
-import { FleetSchema, PlanMetaSchema, type FleetReading } from '../../src/contract/schema.js';
+import { FleetSchema, PlanMetaSchema, type FleetReading } from '../../src/contract/schema.ts';
 
 // The measurement this file exists for, taken on this repo 2026-08-19: the
 // board refreshes every 5 s and a full scan takes 18.3 s, of which git alone is

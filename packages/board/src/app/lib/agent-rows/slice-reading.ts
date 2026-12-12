@@ -1,6 +1,6 @@
 import { sliceHold } from '@plot-pm/domain';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import type { AgentRow, SliceVerdict, WaitingOn } from '../../../contract/schema.js';
+import type { AgentRow, SliceVerdict, WaitingOn } from '../../../contract/schema.ts';
 
 /** What a slice row says about itself, before its branch or its count speak. */
 export interface SliceRowReading {

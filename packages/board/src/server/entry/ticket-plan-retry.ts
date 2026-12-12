@@ -2,7 +2,7 @@ import { ticketPlanRecordFile } from '@plot-pm/domain/adapters';
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { TicketPlanRetryPorts } from '@plot-pm/domain/workflows/ticket-plan-retry';
 import { ticketPlanLiveness, ticketPlanSearch } from '@plot-pm/fleet/shared/auto-ticket-plan';
-import type { BuildBoardOptions } from '../board.js';
+import type { BuildBoardOptions } from '../board.ts';
 
 export { ticketPlanRetryAt, type TicketPlanRetryResult } from '@plot-pm/domain/workflows/ticket-plan-retry';
 

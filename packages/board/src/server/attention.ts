@@ -40,9 +40,9 @@ import {
   type AttentionVerdict,
   type Claimable,
   type Finding,
-} from '../contract/index.js';
-import { type BuildBoardOptions } from './board.js';
-import { buildFleet } from './fleet.js';
+} from '../contract/index.ts';
+import { type BuildBoardOptions } from './board.ts';
+import { buildFleet } from './fleet.ts';
 import { briefPath } from '@plot-pm/fleet/shared/brief-path';
 
 /**

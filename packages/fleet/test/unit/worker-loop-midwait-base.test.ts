@@ -20,7 +20,7 @@ import {
 } from '@plot-pm/domain/adapters';
 import type { Pr, Refs, Trees } from '@plot-pm/domain';
 import { removeTree } from '../rm-tree.mjs';
-import { PASS_INTERVAL_MS, readPass, type WorkerLoopPorts } from '../../src/server/entry/worker-loop.js';
+import { PASS_INTERVAL_MS, readPass, type WorkerLoopPorts } from '../../src/server/entry/worker-loop.ts';
 
 const BRANCH = 'bug/x';
 

@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collectStories } from '../../src/server/board.js';
+import { collectStories } from '../../src/server/board.ts';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSliceSpike, licensedSpike, spikeOf, spikeSliceOf } from '../src/rules/spike.js';
+import { isSliceSpike, licensedSpike, spikeOf, spikeSliceOf } from '../src/rules/spike.ts';
 
 describe('spikeOf', () => {
   it('names the annotated branch and its slice', () => {

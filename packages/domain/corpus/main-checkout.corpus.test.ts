@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { mainCheckoutOf, readsCoreWorktree } from '../src/rules/main-checkout.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { mainCheckoutOf, readsCoreWorktree } from '../src/rules/main-checkout.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * A RULE-VERSUS-SHELL COMPARISON: does `mainCheckoutOf` answer what

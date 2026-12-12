@@ -23,8 +23,8 @@ import { deskManifest, type ManifestReading } from '@plot-pm/domain/rules/desk-m
 import type { RegisteredTreeReadings } from '@plot-pm/domain/rules/unclaimed';
 import type { SuperviseReadings } from '@plot-pm/domain/workflows/supervise';
 
-import { type AgentEntry } from './registry.js';
-import { transcriptDir, transcriptFile } from './transcript.js';
+import { type AgentEntry } from './registry.ts';
+import { transcriptDir, transcriptFile } from './transcript.ts';
 
 /**
  * What the supervisor reads the world through, so a test can hand it a world.

@@ -11,7 +11,7 @@ import {
   type JobMap,
   type JobReuse,
   type ReuseKey,
-} from '../src/rules/ci-reuse.js';
+} from '../src/rules/ci-reuse.ts';
 
 const BASE = 'a'.repeat(40);
 const OTHER_BASE = 'b'.repeat(40);

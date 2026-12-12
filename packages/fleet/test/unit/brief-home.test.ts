@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { briefHomeOf, findMissingBriefs, type BriefHome } from '../../src/shared/auto-dispatch.js';
-import { briefAskPrompt } from '../../src/shared/brief-ask.js';
+import { briefHomeOf, findMissingBriefs, type BriefHome } from '../../src/shared/auto-dispatch.ts';
+import { briefAskPrompt } from '../../src/shared/brief-ask.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const git = (cwd: string, ...args: string[]): string =>

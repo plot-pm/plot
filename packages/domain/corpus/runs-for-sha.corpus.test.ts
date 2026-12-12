@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import type { WorkflowShaRun } from '../src/entities/build.js';
-import type { PortResult } from '../src/port-result.js';
-import { canonical } from '../test/fixtures/github-replay.js';
-import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeFixture, type SentRequest } from '../test/fixtures/github-exchange-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import type { WorkflowShaRun } from '../src/entities/build.ts';
+import type { PortResult } from '../src/port-result.ts';
+import { canonical } from '../test/fixtures/github-replay.ts';
+import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeFixture, type SentRequest } from '../test/fixtures/github-exchange-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process `runsForSha` and `plot-host.sh runs-for-sha` pick the

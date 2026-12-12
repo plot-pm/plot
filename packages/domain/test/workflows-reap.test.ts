@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { reap, type ReapCandidate, type ReapReadings } from '../src/workflows/index.js';
-import type { Worktree } from '../src/entities/worktree.js';
+import { reap, type ReapCandidate, type ReapReadings } from '../src/workflows/index.ts';
+import type { Worktree } from '../src/entities/worktree.ts';
 
 const tree = (over: Partial<Worktree> = {}): Worktree => ({
   path: '/repo/.worktrees/plot-wt-one',

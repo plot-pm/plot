@@ -6,8 +6,8 @@ import { rmTree } from '../helpers.mjs';
 import {
   refreshRuns, branchIsWatched, freshCacheEntry,
   type PrRecord, type CacheEntry,
-} from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
+} from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
 import { buildActions } from '@plot-pm/domain/adapters';
 
 // The measurement this file exists for, taken on this repo 2026-08-27 after the

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { notesOpenFor, orderStatuses, type BoardStatus } from '../../src/app/components/StatusPanel.js';
+import { notesOpenFor, orderStatuses, type BoardStatus } from '../../src/app/components/StatusPanel.tsx';
 
 // bug/a-degraded-view-says-so-at-the-top, corrected: every board status lives in
 // ONE panel, ordered most-severe-first with a just-arrived status flashing at

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import type { ShaRun } from '../src/entities/build.js';
-import { runFailureCause, type RunFailureReadings } from '../src/rules/run-failure-cause.js';
+import type { ShaRun } from '../src/entities/build.ts';
+import { runFailureCause, type RunFailureReadings } from '../src/rules/run-failure-cause.ts';
 import {
   RUN_46899555051,
   RUN_47236711883,
   RUN_47238382825_ATTEMPT_1,
   RUN_47238382825_ATTEMPT_2,
-} from './fixtures/runner-failure-runs.js';
+} from './fixtures/runner-failure-runs.ts';
 
 const PLAYWRIGHT = 'Install Playwright system packages';
 const AGGREGATE = 'Require the selected jobs';

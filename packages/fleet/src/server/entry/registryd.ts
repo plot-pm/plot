@@ -41,11 +41,11 @@ import type { AnswerRecordStore } from '@plot-pm/domain/ports/answer-record';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { Desk } from '@plot-pm/domain/ports/desk';
 
-import { readTick, type SupervisorWorld } from '../../shared/supervisor.js';
-import { readQueue, type QueueWorld } from '../../shared/queue-reading.js';
-import type { AgentEntry } from '../../shared/registry.js';
-import type { MarkerReading } from '../../shared/worker-question.js';
-import type { DeskContinuation } from '../../shared/continuation.js';
+import { readTick, type SupervisorWorld } from '../../shared/supervisor.ts';
+import { readQueue, type QueueWorld } from '../../shared/queue-reading.ts';
+import type { AgentEntry } from '../../shared/registry.ts';
+import type { MarkerReading } from '../../shared/worker-question.ts';
+import type { DeskContinuation } from '../../shared/continuation.ts';
 
 /**
  * How long the daemon waits between ticks, in milliseconds.

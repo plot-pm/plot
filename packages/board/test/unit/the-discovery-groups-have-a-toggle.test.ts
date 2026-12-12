@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { archivedOn, boardPath, withArchived } from '../../src/app/lib/archived-toggle.js';
-import { showOf, withShow } from '../../src/app/lib/show-toggle.js';
+import { archivedOn, boardPath, withArchived } from '../../src/app/lib/archived-toggle.ts';
+import { showOf, withShow } from '../../src/app/lib/show-toggle.ts';
 
 describe('the Discovery group control reads and writes ?show=', () => {
   it('reads tickets and stories, and everything else as both', () => {

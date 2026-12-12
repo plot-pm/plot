@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { remoteSlug } from '@plot-pm/domain/rules/remote-slug';
 import { ownerOfRemote } from '@plot-pm/domain/rules/remote-owner';
 
-import { branchUrlBase } from '../../src/shared/fleet-scan.js';
+import { branchUrlBase } from '../../src/shared/fleet-scan.ts';
 
 /**
  * `remoteSlug`, `ownerOfRemote` and `branchUrlBase` each split a remote URL

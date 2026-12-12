@@ -1,6 +1,6 @@
 import { checksUnaskable, planRoute } from '@plot-pm/domain';
 import type { Ref } from '@plot-pm/domain/entities/card-facts';
-import type { Board, Card, StoryCard } from '../../contract/schema.js';
+import type { Board, Card, StoryCard } from '../../contract/schema.ts';
 
 /**
  * The board-server route that renders a story's own file — or "" where the

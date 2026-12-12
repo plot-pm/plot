@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.js';
-import { doubleClaimedBranches } from '../src/rules/pulse.js';
-import { readPlanMeta, type Estate } from './production.js';
+import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.ts';
+import { doubleClaimedBranches } from '../src/rules/pulse.ts';
+import { readPlanMeta, type Estate } from './production.ts';
 
 /**
  * `doubleClaimedBranches` against section 14 of `plot-reconcile-scan.sh`: do

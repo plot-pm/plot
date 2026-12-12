@@ -1,9 +1,9 @@
 import { linkIconKind, type LinkTarget } from '@plot-pm/domain';
-import { tupleWhatOf, type TupleLink } from '../tuple-row.js';
-import type { AgentRow } from '../../../contract/schema.js';
-import type { RegistryAgent } from './delivery-readings.js';
-import { sliceItemId } from './delivery-readings.js';
-import { agentAnchor, itemAnchor } from './delivery-view.js';
+import { tupleWhatOf, type TupleLink } from '../tuple-row.ts';
+import type { AgentRow } from '../../../contract/schema.ts';
+import type { RegistryAgent } from './delivery-readings.ts';
+import { sliceItemId } from './delivery-readings.ts';
+import { agentAnchor, itemAnchor } from './delivery-view.ts';
 
 /** What a click on a cell link does. `none` renders the value as plain text. */
 export type ResolvedLink =

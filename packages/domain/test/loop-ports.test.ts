@@ -8,13 +8,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { processesShell } from '../src/adapters/processes/processes-shell.js';
-import { agentsFs } from '../src/adapters/agents/agents-fs.js';
-import { deskFs } from '../src/adapters/desk/desk-fs.js';
-import { readEnding } from '../src/entities/ending.js';
-import { FindingSchema } from '../src/entities/finding.js';
-import type { Trees } from '../src/ports/trees.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { processesShell } from '../src/adapters/processes/processes-shell.ts';
+import { agentsFs } from '../src/adapters/agents/agents-fs.ts';
+import { deskFs } from '../src/adapters/desk/desk-fs.ts';
+import { readEnding } from '../src/entities/ending.ts';
+import { FindingSchema } from '../src/entities/finding.ts';
+import type { Trees } from '../src/ports/trees.ts';
 
 const git = (cwd: string, args: readonly string[]): string =>
   execFileSync('git', [...args], { cwd, encoding: 'utf8' });

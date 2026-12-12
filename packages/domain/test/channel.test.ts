@@ -8,10 +8,10 @@ import {
   missedBeatsTolerance,
   onJoin,
   route,
-} from '../src/rules/channel.js';
-import { findingKey, type Finding } from '../src/entities/finding.js';
-import { serves, isServed, type Subscription } from '../src/entities/subscription.js';
-import { decode, encode, type ChannelMessage } from '../src/entities/channel-message.js';
+} from '../src/rules/channel.ts';
+import { findingKey, type Finding } from '../src/entities/finding.ts';
+import { serves, isServed, type Subscription } from '../src/entities/subscription.ts';
+import { decode, encode, type ChannelMessage } from '../src/entities/channel-message.ts';
 
 /**
  * One reading, as a monitor publishes it.

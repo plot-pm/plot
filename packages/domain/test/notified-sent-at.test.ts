@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunLogLine } from '../src/ports/run-log.js';
-import { encodeNotifiedOutcome, notifiedSentAt } from '../src/rules/notified-sent-at.js';
+import type { RunLogLine } from '../src/ports/run-log.ts';
+import { encodeNotifiedOutcome, notifiedSentAt } from '../src/rules/notified-sent-at.ts';
 
 const SENT = '2026-12-08T10:15:00.000Z';
 

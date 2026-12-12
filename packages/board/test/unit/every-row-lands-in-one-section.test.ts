@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { PrRecord } from '../../src/server/fleet.js';
-import { WaitingGroupSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.js';
-import { rowsBySection } from '../../src/app/lib/agent-rows/sections.js';
-import { claimedWithoutWorkerRows } from '../../src/app/lib/agent-rows/working-agents.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
+import { WaitingGroupSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.ts';
+import { rowsBySection } from '../../src/app/lib/agent-rows/sections.ts';
+import { claimedWithoutWorkerRows } from '../../src/app/lib/agent-rows/working-agents.ts';
 
 // EVERY BRANCH ROW IS DRAWN IN ONE SECTION.
 //

@@ -1,6 +1,6 @@
 import { machineSystem, shellContext } from '@plot-pm/domain/adapters';
 import { measureMachine, isAnswered, type Headroom, type HeldSlice, type Machine as MachineEntity } from '@plot-pm/domain';
-import type { ConfigReadOptions } from './config-reader.js';
+import type { ConfigReadOptions } from './config-reader.ts';
 
 /**
  * THE MACHINE READING, TAKEN ON THE SCAN'S CLOCK.

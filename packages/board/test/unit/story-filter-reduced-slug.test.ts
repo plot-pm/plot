@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { passesFilter } from '../../src/app/lib/filters.js';
-import { buildLanes } from '../../src/app/components/Swimlanes.js';
-import { board, card, story } from '../catalogue/build.js';
+import { passesFilter } from '../../src/app/lib/filters.ts';
+import { buildLanes } from '../../src/app/components/Swimlanes.tsx';
+import { board, card, story } from '../catalogue/build.ts';
 import { SCRIPTS_DIR, rmTree } from '../helpers.mjs';
 
 /**

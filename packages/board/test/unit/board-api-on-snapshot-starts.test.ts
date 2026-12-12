@@ -46,11 +46,11 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...counted, default: counted };
 });
 
-import { boardAnswer } from '../../src/server/controllers/board-answer.js';
-import { realEstate } from '../../src/server/estate.js';
-import { ensureCache, pauseFleetRefresh, stopFleetRefresh } from '../../src/server/fleet.js';
+import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
+import { realEstate } from '../../src/server/estate.ts';
+import { ensureCache, pauseFleetRefresh, stopFleetRefresh } from '../../src/server/fleet.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { servedSnapshotOf } from './served-snapshot.js';
+import { servedSnapshotOf } from './served-snapshot.ts';
 
 // THE ROUTE'S SPAWN INVENTORY, plan `board-api-starts-nothing`, slices Readings
 // and Serve. fleetd's heartbeat is live and the channel holds the snapshot

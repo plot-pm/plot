@@ -1,9 +1,9 @@
 import { useContext, useId, useState } from 'react';
 import { successorCandidates, successorEntry } from '@plot-pm/domain/rules/supersede-successor';
-import type { Card } from '../../contract/schema.js';
-import { boardUrl } from '../lib/board-path.js';
-import { WriteBlock } from '../lib/offline-copy.js';
-import { useReasonTooltip } from './ui/reason-tooltip.js';
+import type { Card } from '../../contract/schema.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
 
 /**
  * *Supersede* — a person marks a plan Superseded by the plan that replaces it.

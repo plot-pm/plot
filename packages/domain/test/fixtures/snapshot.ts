@@ -1,4 +1,4 @@
-import type { PlanEntry, PlansValue, RepoSnapshot } from '../../src/entities/snapshot.js';
+import type { PlanEntry, PlansValue, RepoSnapshot } from '../../src/entities/snapshot.ts';
 
 /** A `plans` value at `ref` holding `records`, with no author and no Delivered plan. */
 export const plansOf = (records: readonly PlanEntry[], ref = 'origin/main'): PlansValue => ({

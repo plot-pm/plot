@@ -3,11 +3,11 @@ import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { appendPersonLine } from './entry/person-line.js';
-import { holdWho } from './entry/release-hold.js';
-import { routeDecide, routeDecidePortsFor } from './entry/route-decide.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { appendPersonLine } from './entry/person-line.ts';
+import { holdWho } from './entry/release-hold.ts';
+import { routeDecide, routeDecidePortsFor } from './entry/route-decide.ts';
 
 /** What the route decision route needs of the server. */
 export interface RouteDecideOptions extends BuildBoardOptions {

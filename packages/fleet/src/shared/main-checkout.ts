@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { commonGitDir } from './agent-log.js';
+import { commonGitDir } from './agent-log.ts';
 
 /**
  * The main checkout of the repository `repoRoot` belongs to: the parent of the

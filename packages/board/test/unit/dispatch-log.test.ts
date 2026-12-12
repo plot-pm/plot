@@ -7,7 +7,7 @@ import {
   dispatchLogExists,
   dispatchLogPath,
   type DispatchLog,
-} from '../../src/server/dispatch.js';
+} from '../../src/server/dispatch.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

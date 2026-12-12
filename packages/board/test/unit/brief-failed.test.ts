@@ -17,18 +17,18 @@ import {
   describe,
   expect,
   it } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
 import {
   implementBranchRecordPath, implementBranchStatePath, implementLogPath, implementStatePath,
-} from '../../src/server/implement.js';
+} from '../../src/server/implement.ts';
 import { briefPath } from '@plot-pm/fleet/shared/brief-path';
 import {
   briefFailedNote, briefNote, briefWriterFailed, briefWriting, needsBrief,
-} from '../../src/app/lib/agent-rows/row-identity.js';
+} from '../../src/app/lib/agent-rows/row-identity.ts';
 import { BRIEF_WRITER_STATES, type BriefWriterState } from '@plot-pm/domain';
 import {
   type AgentRow, AgentRowSchema, BriefWriterStateSchema, type BriefWriterStateValue, type FleetReading,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 const QUIET = 30;

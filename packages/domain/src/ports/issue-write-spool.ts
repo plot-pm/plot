@@ -1,5 +1,5 @@
-import type { IssueWrite } from '../entities/issue-write.js';
-import type { PortResult } from '../port-result.js';
+import type { IssueWrite } from '../entities/issue-write.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Carries the writes Plot made to a tracker from the process that made them

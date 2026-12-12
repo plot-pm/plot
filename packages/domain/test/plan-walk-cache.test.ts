@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { answered, failed } from '../src/port-result.js';
-import type { PlanStore } from '../src/ports/plan-store.js';
-import type { Refs } from '../src/ports/refs.js';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { answered, failed } from '../src/port-result.ts';
+import type { PlanStore } from '../src/ports/plan-store.ts';
+import type { Refs } from '../src/ports/refs.ts';
 import {
   cachedPlanMetas,
   cachedPlans,
@@ -13,7 +13,7 @@ import {
   freshWalkCache,
   readRefSnapshot,
   snapshotOf,
-} from '../src/workflows/plan-walk-cache.js';
+} from '../src/workflows/plan-walk-cache.ts';
 
 const oid = (n: number): string => n.toString(16).padStart(40, '0');
 const MAIN = oid(1);

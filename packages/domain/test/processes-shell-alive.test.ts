@@ -2,9 +2,9 @@ import * as childProcess from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { processesShell } from '../src/adapters/processes/processes-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { signalZero } from '../src/adapters/signal-zero.js';
+import { processesShell } from '../src/adapters/processes/processes-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { signalZero } from '../src/adapters/signal-zero.ts';
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();

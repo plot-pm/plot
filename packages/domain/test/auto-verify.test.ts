@@ -16,7 +16,7 @@ import {
   type QueuedSlice,
   type VerifyStartInput,
   type VerifyStore,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const EMPTY: VerifyStore = { failures: {}, failedAt: [], lastSuccessAt: 0 };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentRootOf } from '../../src/server/board.js';
+import { documentRootOf } from '../../src/server/board.ts';
 
 /** Where `root` + `route` lands for a page at `page`, as a browser resolves it. */
 const landsAt = (page: string, root: string, route: string): string =>

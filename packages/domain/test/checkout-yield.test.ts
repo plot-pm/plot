@@ -4,7 +4,7 @@ import {
   checkoutYield,
   type CheckoutReadings,
   type CheckoutYieldCondition,
-} from '../src/rules/checkout-yield.js';
+} from '../src/rules/checkout-yield.ts';
 
 /**
  * The measured case from #1151: the checkout agent `11945014` was blocked by

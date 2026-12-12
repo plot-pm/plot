@@ -1,5 +1,5 @@
-import type { IssueIndexRow } from '../entities/issue-index.js';
-import { releaseOf } from './release-of.js';
+import type { IssueIndexRow } from '../entities/issue-index.ts';
+import { releaseOf } from './release-of.ts';
 
 /** The one field of an issue row the release counts read. */
 export type ReleaseRow = Pick<IssueIndexRow, 'releases'>;

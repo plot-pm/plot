@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PR_INDEX_VERSION, decodePrIndex, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.js';
+import { PR_INDEX_VERSION, decodePrIndex, type PrIndex, type PrIndexRow } from '../src/entities/pr-index.ts';
 import {
   MERGED_DELTA_OVERLAP_MS,
   VIEWS_PER_PASS,
@@ -17,8 +17,8 @@ import {
   MERGED_SET_WHOLE_MAX_MS,
   mergedSliceWord,
   viewLanded,
-} from '../src/rules/known-pr.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
+} from '../src/rules/known-pr.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
 
 const row = (number: number, head: string, state: string, draft = false): PrIndexRow => ({
   number,

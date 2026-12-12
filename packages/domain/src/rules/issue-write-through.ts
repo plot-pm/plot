@@ -1,6 +1,6 @@
-import type { IssueIndex, IssueIndexRow } from '../entities/issue-index.js';
-import type { IssueWrite } from '../entities/issue-write.js';
-import { foldIssueRows } from './fold-issue-rows.js';
+import type { IssueIndex, IssueIndexRow } from '../entities/issue-index.ts';
+import type { IssueWrite } from '../entities/issue-write.ts';
+import { foldIssueRows } from './fold-issue-rows.ts';
 
 /** The `statusCategory` word that closes an issue, as {@link foldChangedIssueRows} reads it. */
 const CLOSED = 'Done';

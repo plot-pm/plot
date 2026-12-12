@@ -1,8 +1,8 @@
-import type { Issue } from '../../entities/issue.js';
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.js';
-import { GH_PAGE_ROWS } from '../../rules/listing-page.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
+import type { Issue } from '../../entities/issue.ts';
+import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.ts';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import {
   VERSION_NOT_FOUND,
   type ClosedIssues,
@@ -20,7 +20,7 @@ import {
   type TrackerConfig,
   type TrackerSpender,
   type VersionRead,
-} from '../../ports/tracker.js';
+} from '../../ports/tracker.ts';
 
 /** The tracker a fixture answers as. */
 export interface TrackerFixture {

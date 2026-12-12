@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parsePromptFile, promptCandidates, renderPrompt } from '../src/rules/worker-prompt-text.js';
-import { CHECKS_TAIL_LINES, failedCheck, printedCommands } from '../src/rules/local-checks-run.js';
+import { parsePromptFile, promptCandidates, renderPrompt } from '../src/rules/worker-prompt-text.ts';
+import { CHECKS_TAIL_LINES, failedCheck, printedCommands } from '../src/rules/local-checks-run.ts';
 
 describe('promptCandidates', () => {
   it("reads a charter's .md prompt first, then the project file", () => {

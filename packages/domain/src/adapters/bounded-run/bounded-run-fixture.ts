@@ -1,5 +1,5 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { BoundedRun, BoundedRunResult } from '../../ports/bounded-run.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { BoundedRun, BoundedRunResult } from '../../ports/bounded-run.ts';
 
 /** What a fixture `BoundedRun` answers, regardless of the command asked for. */
 export interface BoundedRunFixture {

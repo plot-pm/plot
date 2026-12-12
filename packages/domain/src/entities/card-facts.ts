@@ -1,19 +1,19 @@
 import { z } from 'zod';
 
-import { ChecksSchema, MergeabilitySchema } from './pr.js';
-import { SprintStateSchema } from './sprint.js';
-import { StoryStatusSchema } from './story.js';
-import { TokenCountsSchema } from './slice-spend.js';
-import { PlanStatusSchema, PlanTypeSchema } from '../rules/phase.js';
-import type { HostReach } from '../rules/branch-state.js';
-import type { ShapeRefusal } from '../rules/shape-refusal.js';
-import type { ShapeLetter } from '../rules/plan-shape.js';
-import type { SpikeUnlicensed } from '../rules/spike.js';
-import type { SpikeCardState } from '../rules/spike-confirm.js';
-import type { TicketLane } from '../rules/ticket-lane.js';
-import type { Verification } from '../rules/verification-record.js';
-import type { PlanState } from '../transitions/plan.js';
-import type { StoryStanding } from '../transitions/story.js';
+import { ChecksSchema, MergeabilitySchema } from './pr.ts';
+import { SprintStateSchema } from './sprint.ts';
+import { StoryStatusSchema } from './story.ts';
+import { TokenCountsSchema } from './slice-spend.ts';
+import { PlanStatusSchema, PlanTypeSchema } from '../rules/phase.ts';
+import type { HostReach } from '../rules/branch-state.ts';
+import type { ShapeRefusal } from '../rules/shape-refusal.ts';
+import type { ShapeLetter } from '../rules/plan-shape.ts';
+import type { SpikeUnlicensed } from '../rules/spike.ts';
+import type { SpikeCardState } from '../rules/spike-confirm.ts';
+import type { TicketLane } from '../rules/ticket-lane.ts';
+import type { Verification } from '../rules/verification-record.ts';
+import type { PlanState } from '../transitions/plan.ts';
+import type { StoryStanding } from '../transitions/story.ts';
 
 export type { SpikeCardState, SpikeUnlicensed };
 

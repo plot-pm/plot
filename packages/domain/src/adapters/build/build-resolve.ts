@@ -1,11 +1,11 @@
-import type { BuildPort } from '../../ports/build.js';
-import { runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import type { GithubApi } from '../host/github-api.js';
-import { buildActions } from './build-actions.js';
-import { buildJenkins } from './build-jenkins.js';
-import type { JenkinsApi } from './jenkins-api.js';
-import { buildNone } from './build-none.js';
+import type { BuildPort } from '../../ports/build.ts';
+import { runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import type { GithubApi } from '../host/github-api.ts';
+import { buildActions } from './build-actions.ts';
+import { buildJenkins } from './build-jenkins.ts';
+import type { JenkinsApi } from './jenkins-api.ts';
+import { buildNone } from './build-none.ts';
 
 /** Where a repository declares which CI system it builds on. */
 const CI_KEY = 'CI';

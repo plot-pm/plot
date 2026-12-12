@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AgentRunEnd } from '../src/ports/agent-run.js';
-import { BOUND_CODE, boardHandBackKind, boardRunEnd } from '../src/rules/board-run-end.js';
+import type { AgentRunEnd } from '../src/ports/agent-run.ts';
+import { BOUND_CODE, boardHandBackKind, boardRunEnd } from '../src/rules/board-run-end.ts';
 
 const TREE = '/repo';
 const read = (

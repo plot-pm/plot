@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { unrecordedSlicePrs, type SliceHeadRow } from '../src/rules/unrecorded-slice-prs.js';
+import { unrecordedSlicePrs, type SliceHeadRow } from '../src/rules/unrecorded-slice-prs.ts';
 
 const row = (over: Partial<SliceHeadRow>): SliceHeadRow => ({
   number: 41,

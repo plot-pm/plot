@@ -5,7 +5,7 @@ import path from 'node:path';
 import { issueIndexFile } from '@plot-pm/domain/adapters';
 import { ISSUE_INDEX_VERSION, type IssueIndex } from '@plot-pm/domain';
 import { rmTree } from '../helpers.mjs';
-import { freshCacheEntry, installIssueIndex, refreshIssues } from '../../src/server/fleet.js';
+import { freshCacheEntry, installIssueIndex, refreshIssues } from '../../src/server/fleet.ts';
 
 // #2384 and #2372: `offlineIssueRowsInto` must not set `entry.issueAt` on a
 // path that leaves `entry.issues` untouched, and a failed poll that lands on

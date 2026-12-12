@@ -5,7 +5,7 @@ import { planRecord } from '@plot-pm/domain/adapters/plan-store/plan-store-fixtu
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 
-import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, recordedPrNumbersOf, storeReadTimesOf } from '../../src/shared/walk-index.js';
+import { foreignMergedOf, namedForeignPrsOf, prIndexRowsOf, recordedPrNumbersOf, storeReadTimesOf } from '../../src/shared/walk-index.ts';
 
 const host = (backend: string | null) => ({ backend: async () => (backend === null ? failed() : answered(backend)) }) as unknown as Host;
 

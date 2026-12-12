@@ -1,7 +1,7 @@
 // The tier label, grouping mode and tier heading of the Delivery tab's sprint filter.
 import { describe, it, expect } from 'vitest';
-import { releaseRowTier, tierGrouping, tierHeading, tierOfRow, type ReleaseTierSprint, type TierSprint } from '../src/rules/sprint-tier.js';
-import type { CountedSlice } from '../src/rules/slice-states.js';
+import { releaseRowTier, tierGrouping, tierHeading, tierOfRow, type ReleaseTierSprint, type TierSprint } from '../src/rules/sprint-tier.ts';
+import type { CountedSlice } from '../src/rules/slice-states.ts';
 
 const sprints = new Map<string, TierSprint>([
   ['s1', { title: 'Sprint One', members: [{ slug: 'alpha', tier: 'must', known: true }, { slug: 'beta', tier: 'should' }, { slug: 'gone', tier: 'deferred' }] }],

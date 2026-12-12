@@ -1,4 +1,4 @@
-import type { Finding, FindingName } from '../entities/finding.js';
+import type { Finding, FindingName } from '../entities/finding.ts';
 
 /**
  * The one act a report may take by itself, and the branches it is safe on.

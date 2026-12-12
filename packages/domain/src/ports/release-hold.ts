@@ -1,5 +1,5 @@
-import type { ReleaseHoldRecord } from '../entities/release-hold.js';
-import type { PortResult } from '../port-result.js';
+import type { ReleaseHoldRecord } from '../entities/release-hold.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps fleetd's automatic release hold: one file per repository, local to the

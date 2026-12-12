@@ -12,7 +12,7 @@ import {
 } from '@plot-pm/domain';
 import { agentsFs, processesFiles, refsGit, hostShell, claimReleaseShell, prIndexFile } from '@plot-pm/domain/adapters';
 import { indexPrNumbers, type IndexedPrNumbers } from '@plot-pm/domain/rules/known-pr';
-import { prIndexRowsOf } from './walk-index.js';
+import { prIndexRowsOf } from './walk-index.ts';
 
 /**
  * The host-call counter a reading adds to — the same shape

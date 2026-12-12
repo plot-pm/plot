@@ -1,4 +1,4 @@
-import type { SnapshotReading, ReadingKey, Readings, RepoSnapshot } from '../entities/snapshot.js';
+import type { SnapshotReading, ReadingKey, Readings, RepoSnapshot } from '../entities/snapshot.ts';
 
 /** What {@link recordReading} returns: the snapshot after the record, and the keys whose content changed. */
 export interface Recorded {

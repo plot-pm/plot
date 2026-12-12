@@ -13,7 +13,7 @@ import {
   trackerWriteSummary,
   unfinishedIssuesOf,
   type IssueStatusWords,
-} from '../src/rules/issue-status.js';
+} from '../src/rules/issue-status.ts';
 
 const both: IssueStatusWords = { approved: 'Approved', delivered: 'In Review', released: 'Done' };
 

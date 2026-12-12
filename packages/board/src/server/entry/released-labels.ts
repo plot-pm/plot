@@ -11,7 +11,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { planMetasAtDefault } from '../fleet.js';
+import { planMetasAtDefault } from '../fleet.ts';
 
 /**
  * Gives a closed issue named by a Released plan the `plan:released` label it

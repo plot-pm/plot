@@ -27,9 +27,9 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, Refused, type LadderContext, type Printer } from './ladder.js';
-import { findPlanForBranch, planBaseFor } from './plan-lookup.js';
-import { readRecordHome, recordLadder, type RecordSource } from './record-repo.js';
+import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, Refused, type LadderContext, type Printer } from './ladder.ts';
+import { findPlanForBranch, planBaseFor } from './plan-lookup.ts';
+import { readRecordHome, recordLadder, type RecordSource } from './record-repo.ts';
 
 const USAGE = 'usage: plot-record-pr.sh [--branch <name>] <branch> <pr-number>';
 

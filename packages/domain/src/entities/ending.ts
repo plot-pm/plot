@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { WorkerActivitySchema } from './fleet.js';
+import { WorkerActivitySchema } from './fleet.ts';
 
 /**
  * The file a worker leaves in its worktree naming why it ended.

@@ -18,8 +18,8 @@ import { join } from 'node:path';
 import { hostFixture, refsFixture, startChannel, type RunningChannel } from '@plot-pm/domain/adapters';
 import type { Finding, PrCreateRequest } from '@plot-pm/domain';
 
-import { actOnFindings, type ActingAgent } from '../../src/server/entry/act.js';
-import type { ActingPorts } from '../../src/server/controllers/acting.js';
+import { actOnFindings, type ActingAgent } from '../../src/server/entry/act.ts';
+import type { ActingPorts } from '../../src/server/controllers/acting.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. This file created sandboxes and removed none, so each run left them

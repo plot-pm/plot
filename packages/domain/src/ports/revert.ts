@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** What reverting one commit came to. */
 export type RevertOutcome = 'reverted' | 'conflict';

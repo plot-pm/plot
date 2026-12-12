@@ -3,13 +3,13 @@ import {
   parseSprintContent,
   parseStoryContent,
   UNADMITTED_STATE,
-} from '../../src/server/board.js';
+} from '../../src/server/board.ts';
 import {
   SPRINT_PHASES,
   SprintStateSchema,
   StoryStatusSchema,
   STORY_LIFECYCLE,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 
 /**
  * A state a file states is one the domain admits, or it reads `UNKNOWN`.

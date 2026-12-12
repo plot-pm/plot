@@ -1,11 +1,11 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeScanListingIndex, encodeScanListingIndex, type ScanListingIndex } from '../../entities/scan-listing-index.js';
-import type { ScanListingIndexStore } from '../../ports/scan-listing-index.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { ISSUE_INDEX_HOME_ENV } from '../issue-index/issue-index-file.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeScanListingIndex, encodeScanListingIndex, type ScanListingIndex } from '../../entities/scan-listing-index.ts';
+import type { ScanListingIndexStore } from '../../ports/scan-listing-index.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { ISSUE_INDEX_HOME_ENV } from '../issue-index/issue-index-file.ts';
 
 /**
  * The environment variable that names the file's directory: the issue index's

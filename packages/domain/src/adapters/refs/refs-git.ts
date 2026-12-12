@@ -1,10 +1,10 @@
 import { realpathSync } from 'node:fs';
 import { isAbsolute, relative, sep } from 'node:path';
 
-import { FleetReadingSchema, type FleetReading } from '../../entities/fleet.js';
-import { compareVersions } from '../../entities/version.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { RemoteTipReading } from '../../rules/checks-verdict.js';
+import { FleetReadingSchema, type FleetReading } from '../../entities/fleet.ts';
+import { compareVersions } from '../../entities/version.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
 import type {
   BranchDate,
   BranchTip,
@@ -25,7 +25,7 @@ import type {
   StagedPath,
   TreeBlob,
   TreeEntry,
-} from '../../ports/refs.js';
+} from '../../ports/refs.ts';
 import {
   asLines,
   asText,
@@ -35,24 +35,24 @@ import {
   runScript,
   runScriptSync,
   resultOf,
-} from '../run-script.js';
-import { parseDiff } from './diff-parse.js';
-import { listBlobsThrough, type ObjectsBatch } from './objects-batch.js';
-import { processObjects, type ObjectReaders } from './object-readers.js';
-import { refFilesFs, type RefFiles } from './ref-files-fs.js';
-import { parseTree } from '../../rules/git-tree.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { agentsFs } from '../agents/agents-fs.js';
-import { hostForReads } from '../host/process-host-reads.js';
-import { planStoreRef } from '../plan-store/plan-store-ref.js';
-import { processesFiles } from '../processes/processes-files.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
-import { treesGit } from '../trees/trees-git.js';
-import { type ShellContext } from '../scripts.js';
-import { readBranchConflicts, readBranchReadings } from '../../workflows/plan-walk-branches.js';
-import { readDeskReadings } from '../../workflows/plan-walk-desks.js';
-import { readEstate } from '../../workflows/plan-walk-estate.js';
-import { assemblePlanWalk, fleetReading } from '../../workflows/plan-walk-assembly.js';
+} from '../run-script.ts';
+import { parseDiff } from './diff-parse.ts';
+import { listBlobsThrough, type ObjectsBatch } from './objects-batch.ts';
+import { processObjects, type ObjectReaders } from './object-readers.ts';
+import { refFilesFs, type RefFiles } from './ref-files-fs.ts';
+import { parseTree } from '../../rules/git-tree.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { agentsFs } from '../agents/agents-fs.ts';
+import { hostForReads } from '../host/process-host-reads.ts';
+import { planStoreRef } from '../plan-store/plan-store-ref.ts';
+import { processesFiles } from '../processes/processes-files.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
+import { treesGit } from '../trees/trees-git.ts';
+import { type ShellContext } from '../scripts.ts';
+import { readBranchConflicts, readBranchReadings } from '../../workflows/plan-walk-branches.ts';
+import { readDeskReadings } from '../../workflows/plan-walk-desks.ts';
+import { readEstate } from '../../workflows/plan-walk-estate.ts';
+import { assemblePlanWalk, fleetReading } from '../../workflows/plan-walk-assembly.ts';
 
 /**
  * Sixty-four megabytes, for the batch read.

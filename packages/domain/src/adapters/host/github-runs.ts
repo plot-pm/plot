@@ -1,6 +1,6 @@
-import type { HostRefusal } from '../../ports/host.js';
-import type { GhRun } from '../../rules/runs-for-sha.js';
-import type { GithubApi } from './github-api.js';
+import type { HostRefusal } from '../../ports/host.ts';
+import type { GhRun } from '../../rules/runs-for-sha.ts';
+import type { GithubApi } from './github-api.ts';
 
 /** The runs `plot-host.sh runs-for-sha` asks `gh run list` for. */
 export const RUNS_FOR_SHA_LIMIT = 20;

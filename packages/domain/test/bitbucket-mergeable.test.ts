@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bitbucketMergeable, foldBitbucketMergeable, gitSupportsMergeTree } from '../src/rules/bitbucket-mergeable.js';
+import { bitbucketMergeable, foldBitbucketMergeable, gitSupportsMergeTree } from '../src/rules/bitbucket-mergeable.ts';
 
 describe('gitSupportsMergeTree', () => {
   it.each([

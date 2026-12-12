@@ -12,9 +12,9 @@ import { bridgeVouched } from '@plot-pm/domain/rules/fleetd-live';
 import { fleetOwnsScan } from '@plot-pm/domain/rules/scan-owner';
 import type { FleetdHeartbeatStore } from '@plot-pm/domain/ports/fleetd-heartbeat';
 
-import { run, type RunSeams, type StopFlag } from '../../src/server/entry/registryd-main.js';
-import type { TickReport } from '../../src/server/entry/registryd.js';
-import { startFleetdHeartbeat, supervisedFrom, trackBridgeWrites } from '../../src/shared/fleetd-heartbeat.js';
+import { run, type RunSeams, type StopFlag } from '../../src/server/entry/registryd-main.ts';
+import type { TickReport } from '../../src/server/entry/registryd.ts';
+import { startFleetdHeartbeat, supervisedFrom, trackBridgeWrites } from '../../src/shared/fleetd-heartbeat.ts';
 
 const settle = async (turns = 5): Promise<void> => {
   for (let i = 0; i < turns; i += 1) await new Promise((r) => setImmediate(r));

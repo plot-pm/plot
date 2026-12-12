@@ -1,7 +1,7 @@
-import type { WorkflowShaRun } from '../entities/build.js';
-import type { RepairAttempt, RepairRecord } from '../entities/repair-record.js';
-import { declaredRuns, foldRuns } from './default-branch.js';
-import { type RedMainStepAnswer, repairBoundReached } from './repair.js';
+import type { WorkflowShaRun } from '../entities/build.ts';
+import type { RepairAttempt, RepairRecord } from '../entities/repair-record.ts';
+import { declaredRuns, foldRuns } from './default-branch.ts';
+import { type RedMainStepAnswer, repairBoundReached } from './repair.ts';
 
 /**
  * How long after the re-run was asked a reading of the first red SHA's runs

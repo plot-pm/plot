@@ -14,7 +14,7 @@ import { ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
 import { editHoldAt } from '@plot-pm/domain/adapters/edit-hold/edit-hold-file';
 import type { AmendPr, FleetReading } from '@plot-pm/domain';
 import { adapterAmendReaders, type AmendReaders } from '@plot-pm/fleet/shared/amend-command';
-import { handleAmend } from '../../src/server/amend.js';
+import { handleAmend } from '../../src/server/amend.ts';
 
 const scriptDir = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const branch = 'feature/in-review';

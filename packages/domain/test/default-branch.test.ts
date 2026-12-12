@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { WorkflowShaRun } from '../src/entities/build.js';
+import type { WorkflowShaRun } from '../src/entities/build.ts';
 import {
   DEFAULT_BRANCH_VERSION,
   decodeDefaultBranch,
   encodeDefaultBranch,
   type DefaultBranchReading,
-} from '../src/entities/default-branch.js';
+} from '../src/entities/default-branch.ts';
 import {
   advanceSettled,
   ancestorStep,
@@ -26,7 +26,7 @@ import {
   mainRepairBoundMsOf,
   unmatchedChecks,
   ageInWords,
-} from '../src/rules/default-branch.js';
+} from '../src/rules/default-branch.ts';
 
 const run = (
   conclusion: string | null,

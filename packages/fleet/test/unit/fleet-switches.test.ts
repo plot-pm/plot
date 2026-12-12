@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { removeTree } from '../rm-tree.mjs';
-import { run as raiseCap } from '../../src/server/entry/fleet-cap.js';
+import { run as raiseCap } from '../../src/server/entry/fleet-cap.ts';
 import {
   defaultFleetSettings,
   readFleetSettings,
@@ -14,7 +14,7 @@ import {
   fleetSettingsPath,
   fleetSettingsLogPath,
   type FleetSettings,
-} from '../../src/shared/fleet-settings-store.js';
+} from '../../src/shared/fleet-settings-store.ts';
 
 let root: string;
 const opts = () => ({ repoRoot: root, scriptsDir: path.join(root, 'no-scripts') });

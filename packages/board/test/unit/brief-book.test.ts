@@ -3,8 +3,8 @@ import type { PlanStore, PortResult } from '@plot-pm/domain';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { bookBrief, type BriefBookContext, parseBriefBookArgs } from '../../src/server/entry/brief-book.js';
-import { Refused, type PushLock } from '../../src/server/entry/ladder.js';
+import { bookBrief, type BriefBookContext, parseBriefBookArgs } from '../../src/server/entry/brief-book.ts';
+import { Refused, type PushLock } from '../../src/server/entry/ladder.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 

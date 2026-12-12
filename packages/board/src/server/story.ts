@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
-import { agentLogPath } from './agent-log.js';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { usableCommand, readIssue, lastLines, BODY_MAX, type IssueDetail } from './idea.js';
-import { localCapability } from './controllers/caller.js';
+import { agentLogPath } from './agent-log.ts';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { usableCommand, readIssue, lastLines, BODY_MAX, type IssueDetail } from './idea.ts';
+import { localCapability } from './controllers/caller.ts';
 
 /**
  * Turning a ticket into a story — the issue row's SECOND action, and the twin

@@ -12,9 +12,9 @@ import {
   slotVerdict,
   waitExhausted,
   type SlotClaim,
-} from '../src/rules/concurrency.js';
-import { MIN_CONCURRENCY } from '../src/rules/reaction.js';
-import { actualLimit, predictedLimit, unknownLimit } from '../src/entities/limit.js';
+} from '../src/rules/concurrency.ts';
+import { MIN_CONCURRENCY } from '../src/rules/reaction.ts';
+import { actualLimit, predictedLimit, unknownLimit } from '../src/entities/limit.ts';
 
 const NOW = 1_756_700_000_000;
 

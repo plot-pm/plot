@@ -1,26 +1,26 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { agentLogDir, agentLogPath } from './agent-log.js';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
+import { agentLogDir, agentLogPath } from './agent-log.ts';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
 import {
   dispatchAvailability,
   isSameOrigin,
   readJsonBody,
   SLUG_RE,
   type DispatchAvailability,
-} from './dispatch.js';
-import { scriptsFor } from './board.js';
-import { recordActionReceipt } from './action-receipt.js';
+} from './dispatch.ts';
+import { scriptsFor } from './board.ts';
+import { recordActionReceipt } from './action-receipt.ts';
 import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
 import { jurorAbsentWords, personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
-import { fleetdWroteFor, ticketPlanRecordsIn } from './fleetd-wrote-read.js';
-import { stateHomeFor } from './state-home.js';
+import { fleetdWroteFor, ticketPlanRecordsIn } from './fleetd-wrote-read.ts';
+import { stateHomeFor } from './state-home.ts';
 import { panelDir } from '@plot-pm/domain/rules/panel';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
-import { PlanMetaSchema } from '../contract/schema.js';
+import { PlanMetaSchema } from '../contract/schema.ts';
 
 /**
  * The board's SECOND state-changing route — and the one that acts on the git

@@ -3,8 +3,8 @@ import { type Page } from 'playwright';
 import {
   openCatalogue, scenario, board, card, column, fleet as buildFleet, row as buildRow, sprint,
   type Catalogue,
-} from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type Fleet } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A CLICK ON A PLAN NAME — `a-click-on-a-plan-story`, and the fetch-bound

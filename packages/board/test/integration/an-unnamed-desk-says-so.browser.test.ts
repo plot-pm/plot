@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { type AgentEntry, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { type AgentEntry, type Fleet } from '../../src/contract/schema.ts';
 import { unnamedDeskLabel } from '@plot-pm/domain/rules/desk-manifest';
 
 /**

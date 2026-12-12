@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Pins a branch's tip before `plot-reap` deletes it, so the delete is

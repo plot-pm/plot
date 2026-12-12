@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { encodeEntry, measureMachine, spendRate, type BudgetEntry } from '@plot-pm/domain';
-import { machineBudgets, machineReader, MACHINE_REFRESH_MS } from '../../src/server/machine-reading.js';
+import { machineBudgets, machineReader, MACHINE_REFRESH_MS } from '../../src/server/machine-reading.ts';
 
 const reading = (spawnCostMs: number | null) =>
   measureMachine({ spawnCostMs, measuredAt: 0, sampleMs: 5, loadAverage: [2.1, 3, 4], cores: 10 });

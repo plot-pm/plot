@@ -1,6 +1,6 @@
-import { SliceVerdictSchema, type SliceVerdict } from '../entities/fleet.js';
-import type { WaitPrerequisite } from '../rules/eligible.js';
-import { waitVerdict } from '../rules/eligible.js';
+import { SliceVerdictSchema, type SliceVerdict } from '../entities/fleet.ts';
+import type { WaitPrerequisite } from '../rules/eligible.ts';
+import { waitVerdict } from '../rules/eligible.ts';
 
 /*
  * A SLICE'S STATE IS DERIVED, NOT STATED — so a transition here is a VERDICT on

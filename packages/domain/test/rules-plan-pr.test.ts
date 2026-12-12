@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Pr } from '../src/entities/pr.js';
+import type { Pr } from '../src/entities/pr.ts';
 import {
   isPlanFile,
   namesPlan,
@@ -8,7 +8,7 @@ import {
   planSlugOf,
   type OpenPr,
   type PlanPrReadings,
-} from '../src/rules/plan-pr.js';
+} from '../src/rules/plan-pr.ts';
 
 const DIR = 'docs/plans/';
 const FIRST = 'docs/plans/2026-10-12-first-plan.md';

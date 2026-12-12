@@ -1,7 +1,7 @@
 // The tier group, row label and group heading of the Delivery tab's sprint filter.
 import { describe, it, expect } from 'vitest';
-import { TIER_GROUP_ORDER, tierGroupHeading, tierGroupOf, tierLabelOf } from '../src/rules/sprint-tier-groups.js';
-import type { TierPlanReading, TierSprint } from '../src/rules/sprint-tier.js';
+import { TIER_GROUP_ORDER, tierGroupHeading, tierGroupOf, tierLabelOf } from '../src/rules/sprint-tier-groups.ts';
+import type { TierPlanReading, TierSprint } from '../src/rules/sprint-tier.ts';
 
 const sprints = new Map<string, TierSprint>([
   ['s1', { title: 'Sprint One', members: [

@@ -13,8 +13,8 @@ import { removeTree } from '../rm-tree.mjs';
 /** Counts the `ticketLaneData` calls a request makes, and otherwise runs the real one. */
 const lanes = vi.hoisted(() => ({ calls: 0 }));
 
-vi.mock('../../src/server/fleet.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/fleet.js')>();
+vi.mock('../../src/server/fleet.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/fleet.ts')>();
   return {
     ...real,
     ticketLaneData: (...a: Parameters<typeof real.ticketLaneData>) => {
@@ -24,9 +24,9 @@ vi.mock('../../src/server/fleet.js', async (importOriginal) => {
   };
 });
 
-import { boardAnswer } from '../../src/server/controllers/board-answer.js';
-import { mockEstate } from '../../src/server/estate.js';
-import { planMetasAtDefault, stopFleetRefresh } from '../../src/server/fleet.js';
+import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
+import { mockEstate } from '../../src/server/estate.ts';
+import { planMetasAtDefault, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

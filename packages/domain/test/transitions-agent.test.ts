@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AgentStateSchema, type AgentState } from '../src/entities/agent.js';
-import { EndingActorSchema } from '../src/entities/ending.js';
+import { AgentStateSchema, type AgentState } from '../src/entities/agent.ts';
+import { EndingActorSchema } from '../src/entities/ending.ts';
 import {
   agentStateObservable,
   elsewhereIsHonest,
@@ -12,7 +12,7 @@ import {
   observeAgentState,
   STATE_SOURCE,
   type StateSource,
-} from '../src/transitions/agent.js';
+} from '../src/transitions/agent.ts';
 
 /** The session id every case uses — one agent, so a refusal's subject is never in doubt. */
 const SESSION = 'plot-wt-feature-an-agent-lifecycle-refuses';

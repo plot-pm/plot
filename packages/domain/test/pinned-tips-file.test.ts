@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { pinnedTipsFile } from '../src/adapters/pinned-tips/pinned-tips-file.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { pinnedTipsFile } from '../src/adapters/pinned-tips/pinned-tips-file.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

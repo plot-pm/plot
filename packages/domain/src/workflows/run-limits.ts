@@ -1,6 +1,6 @@
-import type { AgentRunResult } from '../ports/agent-run.js';
-import type { BudgetRecord } from '../ports/budget.js';
-import { rateLimitEntry } from '../rules/rate-limit-entry.js';
+import type { AgentRunResult } from '../ports/agent-run.ts';
+import type { BudgetRecord } from '../ports/budget.ts';
+import { rateLimitEntry } from '../rules/rate-limit-entry.ts';
 
 /** What {@link recordRunLimits} did: how many entries it wrote, and how many it could not. */
 export interface RunLimitsOutcome {

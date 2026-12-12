@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { SupervisionReport } from '../entities/supervision-report.js';
+import type { PortResult } from '../port-result.ts';
+import type { SupervisionReport } from '../entities/supervision-report.ts';
 
 /**
  * Carries one tick's judgement of every desk from the daemon to the board.

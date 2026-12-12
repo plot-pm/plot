@@ -2,15 +2,15 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { FleetReadingSchema } from '../../entities/fleet.js';
-import type { FleetdHeartbeat } from '../../entities/fleetd-heartbeat.js';
-import { bridgeVouched } from '../../rules/fleetd-live.js';
-import { readFleetdHeartbeatSync } from '../fleetd-heartbeat/fleetd-heartbeat-file.js';
-import { stateHomeAtSync } from '../main-checkout.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { StateHomeAnswer } from '../../rules/state-home.js';
-import type { BridgedPulse, FleetState, ScanAttempt } from '../../ports/fleet-state.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { FleetReadingSchema } from '../../entities/fleet.ts';
+import type { FleetdHeartbeat } from '../../entities/fleetd-heartbeat.ts';
+import { bridgeVouched } from '../../rules/fleetd-live.ts';
+import { readFleetdHeartbeatSync } from '../fleetd-heartbeat/fleetd-heartbeat-file.ts';
+import { stateHomeAtSync } from '../main-checkout.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { StateHomeAnswer } from '../../rules/state-home.ts';
+import type { BridgedPulse, FleetState, ScanAttempt } from '../../ports/fleet-state.ts';
 
 /**
  * How old a bridged pulse may be before it is discarded unread.

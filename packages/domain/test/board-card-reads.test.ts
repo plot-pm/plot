@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import type { PlanBlobRef, PlanStore } from '../src/ports/plan-store.js';
-import type { BranchTip, Containment, Refs, TreeBlob } from '../src/ports/refs.js';
-import { readBranchPlans, readDeliveredInputs, readSprints, readStories } from '../src/workflows/board-card-reads.js';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import type { PlanBlobRef, PlanStore } from '../src/ports/plan-store.ts';
+import type { BranchTip, Containment, Refs, TreeBlob } from '../src/ports/refs.ts';
+import { readBranchPlans, readDeliveredInputs, readSprints, readStories } from '../src/workflows/board-card-reads.ts';
 
 const MAIN = 'a'.repeat(40);
 const EMPTY = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';

@@ -2,10 +2,10 @@ import http from 'node:http';
 import { ticketPlanRecordStem } from '@plot-pm/domain/adapters';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { TicketPlanRetryPorts } from '@plot-pm/domain/workflows/ticket-plan-retry';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { holdWho } from './entry/release-hold.js';
-import { ticketPlanRetryAt, ticketPlanRetryPortsFor } from './entry/ticket-plan-retry.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { holdWho } from './entry/release-hold.ts';
+import { ticketPlanRetryAt, ticketPlanRetryPortsFor } from './entry/ticket-plan-retry.ts';
 
 /** What the ticket-plan retry route needs of the server. */
 export interface TicketPlanRetryOptions extends BuildBoardOptions {

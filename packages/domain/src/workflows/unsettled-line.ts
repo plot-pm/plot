@@ -1,6 +1,6 @@
-import type { Refs } from '../ports/refs.js';
-import { ANCESTOR_WALK_DEPTH } from '../rules/default-branch.js';
-import type { UnsettledReading } from '../rules/settled-past.js';
+import type { Refs } from '../ports/refs.ts';
+import { ANCESTOR_WALK_DEPTH } from '../rules/default-branch.ts';
+import type { UnsettledReading } from '../rules/settled-past.ts';
 
 /**
  * Reads the first-parent commits between a settled commit and the head, each

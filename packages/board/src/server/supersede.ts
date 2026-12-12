@@ -1,12 +1,12 @@
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
 import {
   supersedePlan,
   supersessionContext,
   type Context,
   type SupersedeRefusalReason,
-} from './entry/supersession.js';
+} from './entry/supersession.ts';
 
 /** What the route needs of the server. */
 export interface SupersedeOptions extends BuildBoardOptions {

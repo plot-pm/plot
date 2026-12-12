@@ -1,9 +1,9 @@
 import { connect, type Socket } from 'node:net';
-import { decode, type ChannelMessage } from '../../entities/channel-message.js';
-import type { Finding } from '../../entities/finding.js';
-import { SNAPSHOT_PROTOCOL, type Purpose, type SubscribeRequest } from '../../entities/subscription.js';
-import { linkAfter, linkAfterEnd, type SnapshotLink } from '../../rules/snapshot-link.js';
-import { applySnapshotMessage, type HeldSnapshot } from '../../rules/snapshot-sync.js';
+import { decode, type ChannelMessage } from '../../entities/channel-message.ts';
+import type { Finding } from '../../entities/finding.ts';
+import { SNAPSHOT_PROTOCOL, type Purpose, type SubscribeRequest } from '../../entities/subscription.ts';
+import { linkAfter, linkAfterEnd, type SnapshotLink } from '../../rules/snapshot-link.ts';
+import { applySnapshotMessage, type HeldSnapshot } from '../../rules/snapshot-sync.ts';
 
 /**
  * The subscriber's half of the channel — the side the master agent connects on.

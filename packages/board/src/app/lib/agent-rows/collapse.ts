@@ -1,5 +1,5 @@
 import { DELIVERY_LAYOUT } from '@plot-pm/domain';
-import { boardScoped } from '../board-path.js';
+import { boardScoped } from '../board-path.ts';
 
 /** A section or a group of `DELIVERY_LAYOUT`: the keys a collapse toggle holds. */
 export type CollapseKey = string;

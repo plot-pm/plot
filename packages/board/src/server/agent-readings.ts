@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { finishedRuns, lastRunIndexOf, type DayBounds, type FinishedRun, type LastRunIndex } from '@plot-pm/domain';
-import { readConfigAsync, spendRecordFor, type BuildBoardOptions } from './board.js';
-import { fileStatKey, statCache, type StatCache } from './stat-cache.js';
+import { readConfigAsync, spendRecordFor, type BuildBoardOptions } from './board.ts';
+import { fileStatKey, statCache, type StatCache } from './stat-cache.ts';
 
 /**
  * `Worker bound` in seconds, or `null` where the key is absent or not a

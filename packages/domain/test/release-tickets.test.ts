@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releaseTargets, releaseTicketCounts, releaseTicketWording, type ReleaseTicketReading } from '../src/rules/release-tickets.js';
+import { releaseTargets, releaseTicketCounts, releaseTicketWording, type ReleaseTicketReading } from '../src/rules/release-tickets.ts';
 
 const reading = (over: Partial<ReleaseTicketReading> = {}): ReleaseTicketReading => ({
   open: [{ releases: ['2.32.0'] }, { releases: [] }, {}],

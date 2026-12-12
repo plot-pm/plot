@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { PR_INDEX_VERSION, encodePrIndex, type PrIndex } from '@plot-pm/domain/entities/pr-index';
 
-import { gatherReadingsAndRelease } from '../../src/shared/release-claim-reader.js';
+import { gatherReadingsAndRelease } from '../../src/shared/release-claim-reader.ts';
 
 // A REPO WITH NO MATCHING BRANCH AND NO MANIFEST: `releaseClaim` answers
 // `hadClaim: false` and returns before `claimReleaseShell` ever runs, so the

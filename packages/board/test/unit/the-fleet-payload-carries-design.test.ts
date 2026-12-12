@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { designPayload } from '../../src/server/fleet.js';
-import { FleetShape, DesignStatusSchema } from '../../src/contract/schema.js';
+import { designPayload } from '../../src/server/fleet.ts';
+import { FleetShape, DesignStatusSchema } from '../../src/contract/schema.ts';
 
 /**
  * The fleet payload carries what the spec pass wrote: the halt, the runs it

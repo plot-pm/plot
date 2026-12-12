@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import type { AgentRow, Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import type { AgentRow, Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A GROUP HEADING CARRIES THE ACTIVITY OF THE ROWS BEHIND IT.

@@ -21,8 +21,8 @@ import {
   type VerifyCandidatePorts,
   type VerifyPassWorld,
   type VerifyStateFile,
-} from '../../src/shared/auto-verify.js';
-import { boardRunsSettled } from '../../src/shared/board-run.js';
+} from '../../src/shared/auto-verify.ts';
+import { boardRunsSettled } from '../../src/shared/board-run.ts';
 
 const made: string[] = [];
 afterEach(async () => {

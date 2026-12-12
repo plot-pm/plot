@@ -1,5 +1,5 @@
-import { type Outcome, type Write, decide, refuse } from './decision.js';
-import { isRefusal, needsDesign, type NeedsDesignInput, type PlanState } from '../transitions/plan.js';
+import { type Outcome, type Write, decide, refuse } from './decision.ts';
+import { isRefusal, needsDesign, type NeedsDesignInput, type PlanState } from '../transitions/plan.ts';
 
 /** The placeholder an empty `## Spec` section carries. */
 export const SPEC_PLACEHOLDER = '_To be filled in during Design._';

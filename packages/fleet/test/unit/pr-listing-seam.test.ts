@@ -11,9 +11,9 @@ import type { Host, PrListing, PrListingQuery } from '@plot-pm/domain/ports/host
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { freshPrState, hostReaction, refreshPrs, type PrState } from '../../src/shared/pr-refresh.js';
-import { freshScanState, scanOnce, type ScanState, type ScanWorld } from '../../src/shared/fleet-scan.js';
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
+import { freshPrState, hostReaction, refreshPrs, type PrState } from '../../src/shared/pr-refresh.ts';
+import { freshScanState, scanOnce, type ScanState, type ScanWorld } from '../../src/shared/fleet-scan.ts';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /**

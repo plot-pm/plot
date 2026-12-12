@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { shellContext } from '../src/adapters/scripts.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE SEVENTH AND EIGHTH RULE-VERSUS-SHELL COMPARISONS: do `treesGit().quietSeconds`

@@ -4,9 +4,9 @@ import { prIndexFile, refsRemoteGit, releaseHoldFile } from '@plot-pm/domain/ada
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
-import { readConfigAsync, type BuildBoardOptions } from '../board.js';
-import { realEstate } from '../estate.js';
-import { releaseHoldPersonIn, stateHomeFor } from '../state-home.js';
+import { readConfigAsync, type BuildBoardOptions } from '../board.ts';
+import { realEstate } from '../estate.ts';
+import { releaseHoldPersonIn, stateHomeFor } from '../state-home.ts';
 
 export { releaseHoldAt, releaseHoldLiftAt, type ReleaseHoldResult } from '@plot-pm/domain/workflows/release-hold';
 

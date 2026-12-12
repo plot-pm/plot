@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fleetCard } from '@plot-pm/domain/rules/fleet-card';
-import type { AgentRow, Slice } from '../../src/contract/schema.js';
-import { deliveryMapping, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.js';
+import type { AgentRow, Slice } from '../../src/contract/schema.ts';
+import { deliveryMapping, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.ts';
 import { deliveryHeader, placeDelivery } from '@plot-pm/domain';
-import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.js';
-import { AutoDispatchSwitch, AutoSwitch, ParallelAgentsStepper } from '../../src/app/components/FleetControls.js';
+import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.tsx';
+import { AutoDispatchSwitch, AutoSwitch, ParallelAgentsStepper } from '../../src/app/components/FleetControls.tsx';
 
 const row = (over: Record<string, unknown>): AgentRow => ({
   branch: '', plan: '', wave: '', kind: 'branch', phase: 'Development', planState: 'approved', state: 'wip',

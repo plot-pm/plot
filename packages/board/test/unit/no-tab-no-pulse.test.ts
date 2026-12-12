@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { clockManual } from '@plot-pm/domain/adapters';
 import { HEARTBEAT_STALE_MS } from '@plot-pm/domain/rules/reader-election';
 
-import { coldRead, freshCacheEntry, watchEntry, type CacheEntry, type FleetWatchDeps } from '../../src/server/fleet.js';
+import { coldRead, freshCacheEntry, watchEntry, type CacheEntry, type FleetWatchDeps } from '../../src/server/fleet.ts';
 
 /**
  * The board runs its pulse exactly while an event stream is attached, and a

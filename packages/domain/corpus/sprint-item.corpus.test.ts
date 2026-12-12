@@ -4,8 +4,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { listSprintSlugs, readSprintRelease, type Estate, type SprintRow } from './production.js';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { listSprintSlugs, readSprintRelease, type Estate, type SprintRow } from './production.ts';
 
 /**
  * DO THE THREE READERS AGREE ABOUT WHICH LINES ARE ITEMS, AND AT WHICH TIER?

@@ -4,7 +4,7 @@ import {
   LISTING_BACKOFF_BASE_MS,
   LISTING_BACKOFF_MAX_MS,
   listingBackoff,
-} from '../src/rules/listing-backoff.js';
+} from '../src/rules/listing-backoff.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: a refused scan listing backs off instead

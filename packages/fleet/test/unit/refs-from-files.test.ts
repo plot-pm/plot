@@ -6,10 +6,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { refsGit, shellContext, treesGit } from '@plot-pm/domain/adapters';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
 
-import { run } from '../../src/server/entry/registryd-main.js';
-import { gitWorktrees } from '../../src/shared/registry.js';
-import { createSnapshotHolder } from '../../src/shared/snapshot-fill.js';
-import { buildSandbox, type Sandbox } from '../census/sandbox.js';
+import { run } from '../../src/server/entry/registryd-main.ts';
+import { gitWorktrees } from '../../src/shared/registry.ts';
+import { createSnapshotHolder } from '../../src/shared/snapshot-fill.ts';
+import { buildSandbox, type Sandbox } from '../census/sandbox.ts';
 
 // The census fixture for GitHub with three desks. A `git` shim first on PATH
 // records every git process with its parent pid, so a call this process starts

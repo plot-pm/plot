@@ -1,12 +1,12 @@
-import { compareSemver, isSemver, normalizeVersion } from '../entities/version.js';
-import type { ReleaseHoldView } from '../entities/release-hold-person.js';
-import { passkeyOriginReason } from './release-hold-person.js';
-import type { PersonDirectory } from '../entities/person.js';
-import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
-import type { DeliveryScopeKind } from './delivery-scope.js';
-import type { PasskeyRegistration } from './passkey-settings.js';
-import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
-import { releaseApproveButton } from './release-approve-button.js';
+import { compareSemver, isSemver, normalizeVersion } from '../entities/version.ts';
+import type { ReleaseHoldView } from '../entities/release-hold-person.ts';
+import { passkeyOriginReason } from './release-hold-person.ts';
+import type { PersonDirectory } from '../entities/person.ts';
+import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
+import type { DeliveryScopeKind } from './delivery-scope.ts';
+import type { PasskeyRegistration } from './passkey-settings.ts';
+import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
+import { releaseApproveButton } from './release-approve-button.ts';
 import {
   NO_RELEASE_TARGETED,
   RELEASE_READING_MISSING,
@@ -15,9 +15,9 @@ import {
   type ReleaseCardReleased,
   type ReleaseCardView,
   type ReleaseRowReading,
-} from './release-card.js';
-import { SLICE_STATES, type CountedSlice } from './slice-states.js';
-import { sprintBarOf, type BarSegment, type SprintCardSprint } from './sprint-card.js';
+} from './release-card.ts';
+import { SLICE_STATES, type CountedSlice } from './slice-states.ts';
+import { sprintBarOf, type BarSegment, type SprintCardSprint } from './sprint-card.ts';
 
 /** The last version a plan records as released, and the date of that record. */
 export interface LastRelease {

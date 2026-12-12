@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
-import type { AppKeyReading } from '../../rules/app-key-start-lines.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { AppKeyReading } from '../../rules/app-key-start-lines.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 const APP_KEY_SCRIPT = 'plot-merger-token.mjs';
 

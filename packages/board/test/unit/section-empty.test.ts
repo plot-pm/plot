@@ -7,9 +7,9 @@ import {
   offersScopeOff,
   sectionEmptyKind,
   type EmptyScope,
-} from '../../src/app/lib/agent-rows/section-empty.js';
-import { sectionHiddenCounts, type DeliveryView } from '../../src/app/lib/agent-rows/delivery-view.js';
-import type { Supervisor } from '../../src/contract/schema.js';
+} from '../../src/app/lib/agent-rows/section-empty.ts';
+import { sectionHiddenCounts, type DeliveryView } from '../../src/app/lib/agent-rows/delivery-view.ts';
+import type { Supervisor } from '../../src/contract/schema.ts';
 
 const RELEASE: EmptyScope = { kind: 'release', sprints: [] };
 const ONE_SPRINT: EmptyScope = { kind: 'my-sprint', sprints: ['Sprint A'] };

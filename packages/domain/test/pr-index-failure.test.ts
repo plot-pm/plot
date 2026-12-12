@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { prIndexFailure, PR_INDEX_COLD_FAILURE, PR_INDEX_WARM_FAILURE } from '../src/rules/pr-index-failure.js';
+import { prIndexFailure, PR_INDEX_COLD_FAILURE, PR_INDEX_WARM_FAILURE } from '../src/rules/pr-index-failure.ts';
 
 describe('prIndexFailure', () => {
   for (const outcome of ['missing', 'unreadable'] as const) {

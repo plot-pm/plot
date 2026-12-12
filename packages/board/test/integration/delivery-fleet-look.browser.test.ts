@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, scenario, type Catalogue } from '../catalogue/index.js';
-import type { Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, scenario, type Catalogue } from '../catalogue/index.ts';
+import type { Fleet } from '../../src/contract/schema.ts';
 
 /**
  * THE FLEET SECTION DRAWS FROM `delivery-fleet.css`, in a real browser against the shipped artifact.

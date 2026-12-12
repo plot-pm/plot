@@ -1,6 +1,6 @@
-import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.js';
+import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '../src/entities/fleetd-heartbeat.ts';
 import { describe, expect, it } from 'vitest';
-import { FLEETD_RESTART_COMMAND, boardChannelOf, boardSource, boardSourceOf, coldReadDue, heldViewNote, pulseWanted, readerWanted, type BoardSourceFacts, type BoardSourceReading, type ColdReadReading, type ReaderWatchReading } from '../src/rules/board-watch.js';
+import { FLEETD_RESTART_COMMAND, boardChannelOf, boardSource, boardSourceOf, coldReadDue, heldViewNote, pulseWanted, readerWanted, type BoardSourceFacts, type BoardSourceReading, type ColdReadReading, type ReaderWatchReading } from '../src/rules/board-watch.ts';
 
 describe('pulseWanted', () => {
   it('answers false with no client attached', () => {

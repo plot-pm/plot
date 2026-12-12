@@ -5,9 +5,9 @@ import {
   encodeRepairRecord,
   REPAIR_RECORD_VERSION,
   type RepairRecord,
-} from '../src/entities/repair-record.js';
-import { candidatesFromCommits } from '../src/rules/repair.js';
-import { moveRepairState } from '../src/transitions/repair-record.js';
+} from '../src/entities/repair-record.ts';
+import { candidatesFromCommits } from '../src/rules/repair.ts';
+import { moveRepairState } from '../src/transitions/repair-record.ts';
 
 const AT = '2026-10-10T00:00:00.000Z';
 

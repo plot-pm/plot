@@ -1,15 +1,15 @@
-import { scoreItem, type MoscowTier } from '../entities/sprint.js';
-import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
-import type { Reader } from './ownership.js';
-import { sprintIsMine } from './sprint-ownership.js';
-import { declaresSpelling } from '../entities/person.js';
+import { scoreItem, type MoscowTier } from '../entities/sprint.ts';
+import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
+import type { Reader } from './ownership.ts';
+import { sprintIsMine } from './sprint-ownership.ts';
+import { declaresSpelling } from '../entities/person.ts';
 import {
   countSliceStatesOver,
   SLICE_STATES,
   type CountedSlice,
   type SliceState,
   type SliceStateCounts,
-} from './slice-states.js';
+} from './slice-states.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 const MONTHS = [

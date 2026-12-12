@@ -11,11 +11,11 @@ import type { Host, PlanStore, Refs, StateHomeAnswer } from '@plot-pm/domain';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
 
-import type { EstateSource, FleetStateQuery } from './controllers/fleet-state.js';
-import { realEstateSource } from './controllers/fleet-state.js';
-import type { BuildBoardOptions } from './board.js';
-import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.js';
-import { mockCards, mockFleet, mockPlans, mockPulse, mockRequested } from './mock-fleet.js';
+import type { EstateSource, FleetStateQuery } from './controllers/fleet-state.ts';
+import { realEstateSource } from './controllers/fleet-state.ts';
+import type { BuildBoardOptions } from './board.ts';
+import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.ts';
+import { mockCards, mockFleet, mockPlans, mockPulse, mockRequested } from './mock-fleet.ts';
 
 /**
  * The driven side, as one process holds it.

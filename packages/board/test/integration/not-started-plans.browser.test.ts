@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * NOT STARTED counts PLANS — what only a rendered page can settle.

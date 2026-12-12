@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { offlineIssueRows, type OfflineIssueReading } from '../src/rules/issue-offline-fallback.js';
-import { ISSUE_INDEX_VERSION, type IssueIndex, type IssueIndexRow } from '../src/entities/issue-index.js';
+import { offlineIssueRows, type OfflineIssueReading } from '../src/rules/issue-offline-fallback.ts';
+import { ISSUE_INDEX_VERSION, type IssueIndex, type IssueIndexRow } from '../src/entities/issue-index.ts';
 
 const row = (over: Partial<IssueIndexRow> = {}): IssueIndexRow => ({
   number: '1',

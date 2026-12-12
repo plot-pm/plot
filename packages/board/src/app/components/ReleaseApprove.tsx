@@ -1,8 +1,8 @@
 import { useContext, useState } from 'react';
 import type { ReleaseApprovable } from '@plot-pm/domain/rules/release-approvable';
-import type { AgentRow } from '../../contract/schema.js';
-import { approveRelease } from '../lib/release-approve.js';
-import { WriteBlock } from '../lib/offline-copy.js';
+import type { AgentRow } from '../../contract/schema.ts';
+import { approveRelease } from '../lib/release-approve.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
 
 /**
  * The Release group's "Approve release" button.

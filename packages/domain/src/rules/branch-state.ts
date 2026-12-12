@@ -1,4 +1,4 @@
-import type { BranchState } from '../entities/fleet.js';
+import type { BranchState } from '../entities/fleet.ts';
 
 /*
  * THE ONE PLACE A BRANCH'S STATE IS DECIDED.

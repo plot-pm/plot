@@ -1,10 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { WorkGridContext } from '../../components/TupleRow.js';
-import { type AgentRow } from '../../../contract/schema.js';
-import { sliceItemId } from './delivery-readings.js';
-import { itemAnchor, type Jump } from './delivery-view.js';
-import { ACTIVITY_MARK_PLACE, CHANGE_FADE, type ActivityPace } from './activity.js';
-import { stuckEvidence, stuckWord } from './stuck.js';
+import { WorkGridContext } from '../../components/TupleRow.tsx';
+import { type AgentRow } from '../../../contract/schema.ts';
+import { sliceItemId } from './delivery-readings.ts';
+import { itemAnchor, type Jump } from './delivery-view.ts';
+import { ACTIVITY_MARK_PLACE, CHANGE_FADE, type ActivityPace } from './activity.ts';
+import { stuckEvidence, stuckWord } from './stuck.ts';
 import { readingAgeLabel } from '@plot-pm/domain/rules/stale-reading';
 
 /**

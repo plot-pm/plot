@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
 import { expandAgentFolds } from '../helpers.mjs';
-import { expandTickets } from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Fleet, type IssueRow } from '../../src/contract/schema.js';
+import { expandTickets } from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Fleet, type IssueRow } from '../../src/contract/schema.ts';
 
 /**
  * An issue becomes a plan — what only a rendered page can settle.

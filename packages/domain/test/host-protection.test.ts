@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { bitbucketProtection, githubProtection } from '../src/adapters/host/host-protection.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
+import { bitbucketProtection, githubProtection } from '../src/adapters/host/host-protection.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
 
 const refusal = { kind: 'auth', said: 'HTTP 403' } as const;
 

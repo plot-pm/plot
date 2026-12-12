@@ -1,9 +1,9 @@
-import type { TrackerReading } from './issue-source.js';
-import { youCaseOf, type ItemKind, type YouMarker, type YouReason, type ItemPlacement } from './delivery-placement.js';
-import { reasonVerb, youKindWord } from './delivery-row-form.js';
-import type { ReleaseTodoEntry } from './release-card.js';
-import { TICKETS_ANCHOR } from './tickets-section.js';
-import { linkIconKind, type LinkIconKind } from './link-icon.js';
+import type { TrackerReading } from './issue-source.ts';
+import { youCaseOf, type ItemKind, type YouMarker, type YouReason, type ItemPlacement } from './delivery-placement.ts';
+import { reasonVerb, youKindWord } from './delivery-row-form.ts';
+import type { ReleaseTodoEntry } from './release-card.ts';
+import { TICKETS_ANCHOR } from './tickets-section.ts';
+import { linkIconKind, type LinkIconKind } from './link-icon.ts';
 
 /** A line's marker: a You marker, or `waits` for a release approval that cannot run yet. */
 export type TodoMarker = YouMarker | 'waits';

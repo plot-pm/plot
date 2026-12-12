@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { HeaderMeter, HeaderNumber } from '../src/rules/delivery-header.js';
-import { SLICE_STATES } from '../src/rules/slice-states.js';
+import type { HeaderMeter, HeaderNumber } from '../src/rules/delivery-header.ts';
+import { SLICE_STATES } from '../src/rules/slice-states.ts';
 import {
   fleetSummary,
   MACHINE_CHIP_SHARE,
@@ -12,7 +12,7 @@ import {
   youSummary,
   type SummaryChip,
   type SummaryPart,
-} from '../src/rules/section-summary.js';
+} from '../src/rules/section-summary.ts';
 
 const num = (key: string, count: number, words: string, tone: HeaderNumber['tone']): HeaderNumber => ({ key, count, words, tone });
 const chips = (parts: SummaryPart[]): SummaryChip[] => parts.filter((p): p is SummaryChip => p.kind === 'chip');

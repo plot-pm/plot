@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ticketCardIssueRow } from '../src/rules/ticket-card.js';
-import type { TicketLaneRow } from '../src/rules/ticket-lanes.js';
+import { ticketCardIssueRow } from '../src/rules/ticket-card.ts';
+import type { TicketLaneRow } from '../src/rules/ticket-lanes.ts';
 
 const NOW = Date.parse('2026-10-14T12:00:00.000Z');
 const MINUTE_MS = 60 * 1000;

@@ -1,11 +1,11 @@
 import { useContext } from 'react';
 import { linkIconKind, type HeaderCountPart, type PlanLine, type PlanSliceLine } from '@plot-pm/domain';
-import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../lib/agent-rows/delivery-view.js';
-import { artifactTuple, linkTuplesOf, type TupleLink } from '../lib/tuple-row.js';
-import { TicketHrefContext } from './PlanTicketKeys.js';
-import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.js';
-import { LinkIcon } from './LinkIcon.js';
-import { LinkTupleView } from './TupleRow.js';
+import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../lib/agent-rows/delivery-view.ts';
+import { artifactTuple, linkTuplesOf, type TupleLink } from '../lib/tuple-row.ts';
+import { TicketHrefContext } from './PlanTicketKeys.tsx';
+import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.ts';
+import { LinkIcon } from './LinkIcon.tsx';
+import { LinkTupleView } from './TupleRow.tsx';
 
 /** The hue of a Release header count, by key; a key not named here takes the body colour. */
 const COUNT_HUE: Readonly<Partial<Record<HeaderCountPart['key'], string>>> = {

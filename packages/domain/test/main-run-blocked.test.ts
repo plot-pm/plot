@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BlockingRun } from '../src/entities/build.js';
+import type { BlockingRun } from '../src/entities/build.ts';
 import {
   decodeMainRunBlocking,
   encodeMainRunBlocking,
   MAIN_RUN_BLOCKING_VERSION,
   type MainRunBlocking,
-} from '../src/entities/main-run-blocking.js';
-import { mainRunBlocked, mainRunBlockedFromFile, mainRunBlockedLine, mainRunBlockedRow } from '../src/rules/main-run-blocked.js';
-import { activeRunsOf, type GhRun } from '../src/rules/runs-for-sha.js';
+} from '../src/entities/main-run-blocking.ts';
+import { mainRunBlocked, mainRunBlockedFromFile, mainRunBlockedLine, mainRunBlockedRow } from '../src/rules/main-run-blocked.ts';
+import { activeRunsOf, type GhRun } from '../src/rules/runs-for-sha.ts';
 
 const WAIT = 3_600_000;
 const NOW = Date.parse('2026-12-10T11:23:00Z');

@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 import { deliveryReadings, planSlug, planAutoDeliver, pruneDelivering } from '@plot-pm/domain';
-import { maybeAutoDeliver, runAutoDeliverPass, DELIVER_COMMAND_KEY, RESTRICTION_MEMO_MS, type RestrictionMemo } from '../../src/shared/auto-deliver.js';
+import { maybeAutoDeliver, runAutoDeliverPass, DELIVER_COMMAND_KEY, RESTRICTION_MEMO_MS, type RestrictionMemo } from '../../src/shared/auto-deliver.ts';
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';
 import { allSlicesMerged } from '@plot-pm/domain';
 import {
@@ -35,9 +35,9 @@ import {
   IN_FLIGHT_PASS_GAP_MS,
   IN_FLIGHT_RENEW_AFTER_MS,
   updateDeliverState,
-} from '../../src/shared/in-flight-store.js';
-import { FLEET_SCAN_BUDGET_MS } from '../../src/shared/fleet-scan.js';
-import { deliverLogPath } from '../../src/shared/action-log.js';
+} from '../../src/shared/in-flight-store.ts';
+import { FLEET_SCAN_BUDGET_MS } from '../../src/shared/fleet-scan.ts';
+import { deliverLogPath } from '../../src/shared/action-log.ts';
 import { AUTO_DELIVER_MAX_FAILURES, retryDelayMs } from '@plot-pm/domain';
 import type { Scripts, StartOptions } from '@plot-pm/domain/ports/scripts';
 import { planStoreFixture, planRecord, runLogFixture } from '@plot-pm/domain/adapters';
@@ -45,7 +45,7 @@ import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import type { Host, Refs } from '@plot-pm/domain';
 import { refsGit } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
-import { pulsePlanStore } from '../../src/server/entry/registryd-main.js';
+import { pulsePlanStore } from '../../src/server/entry/registryd-main.ts';
 
 const made: string[] = [];
 afterEach(() => {

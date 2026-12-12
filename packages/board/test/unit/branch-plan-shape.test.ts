@@ -3,7 +3,7 @@ import type { Refs } from '@plot-pm/domain/ports/refs';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { planCardFacts, type PlanCardFactsReadings } from '@plot-pm/domain';
 import { cardControls } from '@plot-pm/domain/rules/card-controls';
-import { cardShapeOf, readBranchPlans } from '../../src/server/board.js';
+import { cardShapeOf, readBranchPlans } from '../../src/server/board.ts';
 
 const PLAN_DIR = 'docs/plans';
 const PLAN = `${PLAN_DIR}/2026-12-09-x.md`;

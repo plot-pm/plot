@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { processesFiles, processReadingOf, readingsLine, readWorkerReadings, deskFilesIo } from '../src/adapters/processes/processes-files.js';
-import { processesTable } from '../src/adapters/processes/processes-table.js';
-import { livenessTokenFifo } from '../src/adapters/liveness-token/liveness-token-fifo.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import { lstartMs, pidIsCurrent, type ProcessRow } from '../src/rules/pid-current.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { readDesks, type AgentStateRow } from './production.js';
+import { processesFiles, processReadingOf, readingsLine, readWorkerReadings, deskFilesIo } from '../src/adapters/processes/processes-files.ts';
+import { processesTable } from '../src/adapters/processes/processes-table.ts';
+import { livenessTokenFifo } from '../src/adapters/liveness-token/liveness-token-fifo.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { lstartMs, pidIsCurrent, type ProcessRow } from '../src/rules/pid-current.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { readDesks, type AgentStateRow } from './production.ts';
 
 /**
  * A READER-VERSUS-SHELL COMPARISON: does `readWorkerReadings` gather what

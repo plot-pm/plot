@@ -1,4 +1,4 @@
-import { type Outcome, type Write, decide, refuse } from './decision.js';
+import { type Outcome, type Write, decide, refuse } from './decision.ts';
 
 /**
  * Why `deliver` refused.

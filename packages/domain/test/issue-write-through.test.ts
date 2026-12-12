@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { ISSUE_INDEX_VERSION, type IssueIndex, type IssueIndexRow } from '../src/entities/issue-index.js';
-import type { IssueWrite } from '../src/entities/issue-write.js';
-import { issueWriteThrough } from '../src/rules/issue-write-through.js';
+import { ISSUE_INDEX_VERSION, type IssueIndex, type IssueIndexRow } from '../src/entities/issue-index.ts';
+import type { IssueWrite } from '../src/entities/issue-write.ts';
+import { issueWriteThrough } from '../src/rules/issue-write-through.ts';
 
 const row = (n: string, over: Partial<IssueIndexRow> = {}): IssueIndexRow => ({
   number: n,

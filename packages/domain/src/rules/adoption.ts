@@ -1,4 +1,4 @@
-import { isProposal, isQuestion, type StackProposal } from './stack.js';
+import { isProposal, isQuestion, type StackProposal } from './stack.ts';
 
 /**
  * What adoption writes into a repository, and the four refusals that stop it.

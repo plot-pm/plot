@@ -1,11 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeForeignPrIndex, encodeForeignPrIndex, type ForeignPrIndex } from '../../entities/foreign-pr-index.js';
-import type { ForeignPrIndexStore } from '../../ports/foreign-pr-index.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { PR_INDEX_HOME_ENV } from '../pr-index/pr-index-file.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeForeignPrIndex, encodeForeignPrIndex, type ForeignPrIndex } from '../../entities/foreign-pr-index.ts';
+import type { ForeignPrIndexStore } from '../../ports/foreign-pr-index.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { PR_INDEX_HOME_ENV } from '../pr-index/pr-index-file.ts';
 
 /** The store's filename under the index directory. */
 const FILENAME = 'foreign-prs.json';

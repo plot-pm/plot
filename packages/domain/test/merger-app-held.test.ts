@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { mergerAppHeld, mergerKeyStamp } from '../src/adapters/merger-app/merger-app-held.js';
-import type { MergerAppReading } from '../src/rules/merge-identity.js';
+import { mergerAppHeld, mergerKeyStamp } from '../src/adapters/merger-app/merger-app-held.ts';
+import type { MergerAppReading } from '../src/rules/merge-identity.ts';
 
 let root = '';
 beforeAll(() => {

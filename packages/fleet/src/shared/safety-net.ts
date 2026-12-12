@@ -1,7 +1,7 @@
 import { missedChangeLine, missedChanges, safetyNetDue, scanTrigger, type Readings, type RepoSnapshot, type ScanPlan } from '@plot-pm/domain';
 
-import type { RecordReading } from './snapshot-fill.js';
-import type { RunningWatchSet } from './watch-set.js';
+import type { RecordReading } from './snapshot-fill.ts';
+import type { RunningWatchSet } from './watch-set.ts';
 
 /** What the safety net reads through. */
 export interface SafetyNetWorld {

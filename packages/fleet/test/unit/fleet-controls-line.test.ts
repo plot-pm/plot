@@ -5,12 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { removeTree } from '../rm-tree.mjs';
-import { controlsLine, run } from '../../src/server/entry/fleet-controls.js';
+import { controlsLine, run } from '../../src/server/entry/fleet-controls.ts';
 import {
   fleetSettingsPath,
   readFleetSettingsSourced,
   type FleetSettings,
-} from '../../src/shared/fleet-settings-store.js';
+} from '../../src/shared/fleet-settings-store.ts';
 
 let root: string;
 const opts = () => ({ repoRoot: root, scriptsDir: path.join(root, 'no-scripts') });

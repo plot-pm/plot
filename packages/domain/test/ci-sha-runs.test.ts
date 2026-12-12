@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ciRunsOf, type CiRunsInput } from '../src/rules/ci-sha-runs.js';
+import { ciRunsOf, type CiRunsInput } from '../src/rules/ci-sha-runs.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);

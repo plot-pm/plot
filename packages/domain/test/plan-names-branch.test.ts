@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { planIsFinished, planNamesBranch } from '../src/rules/plan-names-branch.js';
-import { looseDelete, type LooseDeleteReadings } from '../src/rules/loose-delete.js';
+import { planIsFinished, planNamesBranch } from '../src/rules/plan-names-branch.ts';
+import { looseDelete, type LooseDeleteReadings } from '../src/rules/loose-delete.ts';
 
 const BRANCH = 'feature/one-pr-reader-per-machine-and';
 

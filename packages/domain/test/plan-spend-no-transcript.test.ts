@@ -4,12 +4,12 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { sliceSpendFile } from '../src/adapters/slice-spend/slice-spend-file.js';
-import { encodeSliceSpend } from '../src/entities/slice-spend.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import type { SliceSpendRecord } from '../src/ports/slice-spend.js';
-import type { TranscriptLine } from '../src/rules/slice-tokens.js';
-import { readPlanSpend, readSliceSpend } from '../src/workflows/slice-spend.js';
+import { sliceSpendFile } from '../src/adapters/slice-spend/slice-spend-file.ts';
+import { encodeSliceSpend } from '../src/entities/slice-spend.ts';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import type { SliceSpendRecord } from '../src/ports/slice-spend.ts';
+import type { TranscriptLine } from '../src/rules/slice-tokens.ts';
+import { readPlanSpend, readSliceSpend } from '../src/workflows/slice-spend.ts';
 
 /**
  * THE GATE THE DELIVERED SLICE CLAIMED AND NEVER WROTE.

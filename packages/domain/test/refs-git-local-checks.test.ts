@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
 
 /**
  * The three readings `localChecks` takes from git, against a real repository:

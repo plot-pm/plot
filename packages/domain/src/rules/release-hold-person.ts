@@ -1,11 +1,11 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
-import type { ReleaseHoldRecord } from '../entities/release-hold.js';
-import type { ReleaseHoldPersonRecord, ReleaseHoldView } from '../entities/release-hold-person.js';
-import type { BoardStatus } from './default-branch.js';
-import { RELEASE_BRANCH } from './release-branch.js';
-import type { ReleaseHeadReading } from './release-head.js';
-import { releaseHoldable, type ReleaseStage } from './release-prepare.js';
-import { sameCommit } from './same-commit.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import type { ReleaseHoldRecord } from '../entities/release-hold.ts';
+import type { ReleaseHoldPersonRecord, ReleaseHoldView } from '../entities/release-hold-person.ts';
+import type { BoardStatus } from './default-branch.ts';
+import { RELEASE_BRANCH } from './release-branch.ts';
+import type { ReleaseHeadReading } from './release-head.ts';
+import { releaseHoldable, type ReleaseStage } from './release-prepare.ts';
+import { sameCommit } from './same-commit.ts';
 
 /** The release stages that end a person hold. */
 export const RELEASE_HOLD_ENDING_STAGES: readonly ReleaseStage[] = ['merged', 'publishing', 'released', 'failed', 'release-head-foreign'];

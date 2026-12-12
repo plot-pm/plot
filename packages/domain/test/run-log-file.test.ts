@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { decodeRunLogLine, runLogFile } from '../src/adapters/run-log/run-log-file.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import type { RunLogLine } from '../src/ports/run-log.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { decodeRunLogLine, runLogFile } from '../src/adapters/run-log/run-log-file.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import type { RunLogLine } from '../src/ports/run-log.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

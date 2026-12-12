@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { recordBridge } from '../../src/server/entry/pulse-log.js';
+import { recordBridge } from '../../src/server/entry/pulse-log.ts';
 
 describe('recordBridge where the state home is unread', () => {
   let dir: string;

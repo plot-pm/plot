@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Scripts } from '@plot-pm/domain';
-import type { BuildBoardOptions } from '../../src/server/board.js';
-import { readSupervisor } from '../../src/server/supervisor-reading.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
+import { readSupervisor } from '../../src/server/supervisor-reading.ts';
 
 /**
  * The tick age travels on the `summary:` line only. The prose above it prints

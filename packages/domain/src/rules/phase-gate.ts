@@ -1,5 +1,5 @@
-import type { SpikeUnlicensed } from './spike.js';
-import { statusStateOf } from './state-transition.js';
+import type { SpikeUnlicensed } from './spike.ts';
+import { statusStateOf } from './state-transition.ts';
 
 /** The phases a plan can be read as, the words `plot-plan-meta.sh` normalises to. */
 export type PlanPhase = 'draft' | 'design' | 'approved' | 'delivered' | 'released' | 'rejected' | 'superseded';

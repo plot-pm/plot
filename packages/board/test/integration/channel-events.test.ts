@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Finding } from '@plot-pm/domain';
 import { startChannel, subscribe, type RunningChannel, type Subscribed } from '@plot-pm/domain/adapters';
-import { startEventHub, type EventHub } from '../../src/server/channel-events.js';
+import { startEventHub, type EventHub } from '../../src/server/channel-events.ts';
 
 /**
  * The SSE fan-out against a real channel socket and a real HTTP listener.

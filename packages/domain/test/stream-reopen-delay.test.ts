@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { streamReopenDelay, STREAM_REOPEN_CAP_MS, STREAM_REOPEN_FIRST_MS } from '../src/rules/stream-reopen-delay.js';
+import { streamReopenDelay, STREAM_REOPEN_CAP_MS, STREAM_REOPEN_FIRST_MS } from '../src/rules/stream-reopen-delay.ts';
 
 describe('streamReopenDelay', () => {
   it('answers null for CONNECTING and OPEN at any attempt count', () => {

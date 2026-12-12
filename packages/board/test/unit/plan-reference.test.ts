@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { planReference, planIndexOf, type PlanReferenceAnswer } from '@plot-pm/domain';
-import { PlanReference, isPlainPlanClick } from '../../src/app/components/PlanReference.js';
-import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.js';
+import { PlanReference, isPlainPlanClick } from '../../src/app/components/PlanReference.tsx';
+import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.tsx';
 
 const render = (answer: PlanReferenceAnswer, file?: string, onOpenPlan?: (file: string) => boolean): string =>
   renderToStaticMarkup(createElement(PlanReference, { answer, file, onOpenPlan }));

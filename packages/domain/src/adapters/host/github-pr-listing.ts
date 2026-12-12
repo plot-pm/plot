@@ -1,9 +1,9 @@
-import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrListingRow } from '../../ports/host.js';
-import type { RollupItem } from '../../rules/checks-of.js';
-import { githubPlainRow, githubRichRow, isTerminalRow, withAbsentVerdicts, type GhPullRequest } from '../../rules/github-pr-row.js';
-import { GH_PAGE_ROWS } from '../../rules/listing-page.js';
-import type { GithubApi, GithubReply } from './github-api.js';
-import { overlayCiRows, type CiBuildReader } from './ci-overlay.js';
+import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrListingRow } from '../../ports/host.ts';
+import type { RollupItem } from '../../rules/checks-of.ts';
+import { githubPlainRow, githubRichRow, isTerminalRow, withAbsentVerdicts, type GhPullRequest } from '../../rules/github-pr-row.ts';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.ts';
+import type { GithubApi, GithubReply } from './github-api.ts';
+import { overlayCiRows, type CiBuildReader } from './ci-overlay.ts';
 
 /** The `gh` version whose GraphQL requests this adapter sends, as recorded in the corpus fixtures. */
 export const GH_QUERIES_FROM = 'gh version 2.103.3 (2026-10-26)';

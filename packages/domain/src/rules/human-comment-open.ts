@@ -1,4 +1,4 @@
-import type { PrConversationReading, PrConversationRow } from '../ports/host.js';
+import type { PrConversationReading, PrConversationRow } from '../ports/host.ts';
 
 /** The comment that holds a merge, and what the rest of the conversation adds to it. */
 export interface HumanCommentOpen {

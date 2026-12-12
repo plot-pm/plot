@@ -1,8 +1,8 @@
 import type { DeliveryMine, DeliveryScopeKind, DeliverySection, TicketsSection } from '@plot-pm/domain';
 import type { MachineHeadroom } from '@plot-pm/domain/rules/machine-health';
-import type { Supervisor } from '../../../contract/schema.js';
-import type { DeliveryView, SectionHiddenCounts } from './delivery-view.js';
-import type { MachineHealth } from './machine-health.js';
+import type { Supervisor } from '../../../contract/schema.ts';
+import type { DeliveryView, SectionHiddenCounts } from './delivery-view.ts';
+import type { MachineHealth } from './machine-health.ts';
 
 /**
  * What an empty section says: `clear` has nothing to do, `unread` lost a reading, `stopped` has a source that does not

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { draftPlanOf, type PlanOwnerFields } from '../../src/server/board.js';
-import { draftPlanRows, draftRoundsText } from '../../src/app/lib/agent-rows/working-agents.js';
-import { PlanMetaSchema, type AgentRow } from '../../src/contract/schema.js';
+import { draftPlanOf, type PlanOwnerFields } from '../../src/server/board.ts';
+import { draftPlanRows, draftRoundsText } from '../../src/app/lib/agent-rows/working-agents.ts';
+import { PlanMetaSchema, type AgentRow } from '../../src/contract/schema.ts';
 
 // No owner named — the common case these fixtures exercise; `planEstate` tests
 // below cover a Draft plan whose fields resolve to someone.

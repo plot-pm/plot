@@ -35,8 +35,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-import { boardState, type FleetStateQuery } from '../../src/server/controllers/fleet-state.js';
-import { isLocalCaller, localCapability } from '../../src/server/controllers/caller.js';
+import { boardState, type FleetStateQuery } from '../../src/server/controllers/fleet-state.ts';
+import { isLocalCaller, localCapability } from '../../src/server/controllers/caller.ts';
 import { rmTree } from '../helpers.mjs';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');

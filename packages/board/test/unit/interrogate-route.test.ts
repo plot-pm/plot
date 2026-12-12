@@ -25,10 +25,10 @@ import {
   type InterrogateDeps,
   type InterrogateRefusal,
   type PlanPrLookup,
-} from '../../src/server/interrogate.js';
-import { agentLogPath } from '../../src/server/agent-log.js';
-import { boardRunsSettled, endHeldRuns } from '../../src/server/board-run.js';
-import { lastModel, settled, useFakeClaude } from './fake-claude.js';
+} from '../../src/server/interrogate.ts';
+import { agentLogPath } from '../../src/server/agent-log.ts';
+import { boardRunsSettled, endHeldRuns } from '../../src/server/board-run.ts';
+import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
 import { rmTree } from '../helpers.mjs';
 import { hostFixture } from '@plot-pm/domain/adapters';
 import type { Pr } from '@plot-pm/domain';

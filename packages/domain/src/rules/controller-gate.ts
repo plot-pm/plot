@@ -5,9 +5,9 @@
  * heredoc strip, the message-sink strip, the prefilter, the unpinned-merge
  * reading and the refusal texts.
  */
-import { isReadSegment, programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.js';
-import { blankSpans, readShell, type ShellCommand, type ShellWord } from './shell-reading.js';
-import type { PrPersonHold } from './pr-hold-person.js';
+import { isReadSegment, programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.ts';
+import { blankSpans, readShell, type ShellCommand, type ShellWord } from './shell-reading.ts';
+import type { PrPersonHold } from './pr-hold-person.ts';
 
 /** The actions a controller owns. */
 export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';

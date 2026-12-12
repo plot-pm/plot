@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ExecRecord } from './strace-execs.js';
+import type { ExecRecord } from './strace-execs.ts';
 
 // The census report: what a census row records, and what the merge-base
 // comparison reads. No relative runtime import, so `census-gate.mjs` loads this

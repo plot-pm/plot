@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releaseFinishWording } from '../../src/app/lib/release-finish.js';
+import { releaseFinishWording } from '../../src/app/lib/release-finish.ts';
 
 describe('releaseFinishWording', () => {
   it('names the booked plans', () => {

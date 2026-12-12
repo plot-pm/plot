@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { annotateSlicePr } from '../src/rules/slice-pr-annotation.js';
+import { annotateSlicePr } from '../src/rules/slice-pr-annotation.ts';
 
 describe('annotateSlicePr', () => {
   it('appends the PR number to the branch\'s bulleted line', () => {

@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { runLogFile } from '@plot-pm/domain/adapters';
 
-import { correctionLine } from '../../src/server/entry/worker-loop.js';
+import { correctionLine } from '../../src/server/entry/worker-loop.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const made: string[] = [];

@@ -18,10 +18,10 @@ import {
   stopFleetRefresh,
   ticketLaneData,
   type CacheEntry,
-} from '../../src/server/fleet.js';
-import { discoveryLanes } from '../../src/server/discovery-lanes.js';
+} from '../../src/server/fleet.ts';
+import { discoveryLanes } from '../../src/server/discovery-lanes.ts';
 import { rmTree } from '../helpers.mjs';
-import { writeFleetdHeartbeat } from './live-fleetd.js';
+import { writeFleetdHeartbeat } from './live-fleetd.ts';
 
 // Issue #1670 H2 and H3: `GET /api/issues/closed` keeps its answer for one
 // issue interval, honours a live backoff, keeps a wait of its own after a

@@ -2,8 +2,8 @@
  * The environment a prompt file receives from the worker loop, and the part of
  * a `Worker command` that reaches it.
  */
-import { backgroundGateEnv } from './agent-run-env.js';
-import { spawnContractEnv } from './spawn-contract.js';
+import { backgroundGateEnv } from './agent-run-env.ts';
+import { spawnContractEnv } from './spawn-contract.ts';
 
 /** The session a prompt resumes or starts; absent for a run that has none, such as the write probe. */
 export interface PromptSession {

@@ -20,10 +20,10 @@ import {
   type FleetReading,
   answered,
   failed,
-} from '../src/index.js';
-import { planRecord } from '../src/adapters/index.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import { assemblePlanWalk, planRow } from '../src/workflows/plan-walk-assembly.js';
+} from '../src/index.ts';
+import { planRecord } from '../src/adapters/index.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import { assemblePlanWalk, planRow } from '../src/workflows/plan-walk-assembly.ts';
 
 type St = 'open' | 'merged' | 'deferred';
 

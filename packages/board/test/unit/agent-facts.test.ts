@@ -13,7 +13,7 @@ import {
   agoLabel,
   tokenLabel,
   uptimeLabel,
-} from '../../src/app/components/AgentPanelFacts.js';
+} from '../../src/app/components/AgentPanelFacts.tsx';
 
 describe('uptime reads as the shortest true phrase', () => {
   const cases: [number, string][] = [

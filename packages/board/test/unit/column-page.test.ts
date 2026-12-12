@@ -1,6 +1,6 @@
 // The pager every card column in the Board and Discovery tabs shares.
 import { describe, it, expect } from 'vitest';
-import { COLUMN_STEP, pageColumn, recencyOf, showNext } from '../../src/app/lib/column-page.js';
+import { COLUMN_STEP, pageColumn, recencyOf, showNext } from '../../src/app/lib/column-page.ts';
 
 interface Item {
   id: string;

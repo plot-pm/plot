@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Browser, type Page } from 'playwright';
 import { startServer } from '../helpers.mjs';
-import { launchBrowser, startMockBoard, type MockBoard } from '../catalogue/index.js';
+import { launchBrowser, startMockBoard, type MockBoard } from '../catalogue/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(here, '../fixtures/tiny-garden');

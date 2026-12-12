@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type http from 'node:http';
 import { Readable } from 'node:stream';
-import { handleLooseDelete } from '../../src/server/loose-delete.js';
+import { handleLooseDelete } from '../../src/server/loose-delete.ts';
 import type { LooseDeletePorts } from '@plot-pm/fleet/shared/loose-delete-command';
 
 const opts = { host: '127.0.0.1', port: 4399, repoRoot: '/nonexistent', scriptsDir: '/nonexistent' } as never;

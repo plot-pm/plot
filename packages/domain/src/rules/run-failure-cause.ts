@@ -1,5 +1,5 @@
-import type { ShaRun } from '../entities/build.js';
-import { runWasNotAcquired } from './checks-verdict.js';
+import type { ShaRun } from '../entities/build.ts';
+import { runWasNotAcquired } from './checks-verdict.ts';
 
 /**
  * The cause of a head's failed runs.

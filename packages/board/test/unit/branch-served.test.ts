@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 import { rmTree } from '../helpers.mjs';
 
 const dirs: string[] = [];
@@ -50,7 +50,7 @@ function repo(opts: { branch?: string; detach?: boolean } = {}): string {
 /** Fresh module (memo cleared), pointed at `repoRoot`, returns its serverInfo. */
 async function serverInfoIn(repoRoot: string) {
   vi.resetModules();
-  const mod = await import('../../src/server/server-info.js');
+  const mod = await import('../../src/server/server-info.ts');
   const opts = { repoRoot, scriptsDir: repoRoot } as unknown as BuildBoardOptions;
   return mod.serverInfo(opts, 7777);
 }
@@ -119,7 +119,7 @@ describe('the server names the branch it is serving', () => {
     // so the branch is fixed at first read. This also proves the fork is not
     // repeated per call — the request path pays nothing.
     vi.resetModules();
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     const dir = repo({ branch: 'feature/first' });
     const opts = { repoRoot: dir, scriptsDir: dir } as unknown as BuildBoardOptions;
     expect((await mod.serverInfo(opts, 7777)).branch).toBe('feature/first');

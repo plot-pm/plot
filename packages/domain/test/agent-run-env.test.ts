@@ -7,7 +7,7 @@ import {
   BACKGROUND_DISALLOWED_TOOLS,
   BACKGROUND_TASKS_ENV_VAR,
   type SettingsEnvReading,
-} from '../src/rules/agent-run-env.js';
+} from '../src/rules/agent-run-env.ts';
 
 describe('agentRunEnv', () => {
   it('merges the inherited environment with the PLOT_* values rather than replacing it', () => {

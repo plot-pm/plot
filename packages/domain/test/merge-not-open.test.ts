@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { notOpenHolds } from '../src/rules/merge-not-open.js';
-import { OPEN_SWEEP_MS } from '../src/rules/open-sweep.js';
+import { notOpenHolds } from '../src/rules/merge-not-open.ts';
+import { OPEN_SWEEP_MS } from '../src/rules/open-sweep.ts';
 
 const SINCE = Date.parse('2026-12-08T10:00:00Z');
 const hold = { head: 'sha-1', at: '2026-12-08T10:00:00Z', since: SINCE };

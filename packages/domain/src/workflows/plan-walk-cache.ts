@@ -1,6 +1,6 @@
-import { answered, type PortResult } from '../port-result.js';
-import type { PlanBlobRef, PlanRecord, PlanStore } from '../ports/plan-store.js';
-import type { PrReading } from '../rules/branch-state.js';
+import { answered, type PortResult } from '../port-result.ts';
+import type { PlanBlobRef, PlanRecord, PlanStore } from '../ports/plan-store.ts';
+import type { PrReading } from '../rules/branch-state.ts';
 import type {
   BranchTip,
   CommitSubject,
@@ -9,7 +9,7 @@ import type {
   RefState,
   Refs,
   TreeBlob,
-} from '../ports/refs.js';
+} from '../ports/refs.ts';
 
 /** A full object id: 40 hex digits (SHA-1) or 64 (SHA-256). */
 const FULL_OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;

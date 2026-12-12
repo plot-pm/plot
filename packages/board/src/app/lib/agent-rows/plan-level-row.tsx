@@ -1,4 +1,4 @@
-import type { VerificationStatus } from '../../../contract/schema.js';
+import type { VerificationStatus } from '../../../contract/schema.ts';
 
 /**
  * A run the fleet makes ON A PLAN rather than on a branch — a plan, a sentence,

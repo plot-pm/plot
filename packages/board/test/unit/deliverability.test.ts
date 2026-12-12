@@ -20,7 +20,7 @@ import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import {
   deliverabilityOf,
   type DeliverabilityPorts,
-} from '../../src/server/controllers/deliverability.js';
+} from '../../src/server/controllers/deliverability.ts';
 
 const FILE = 'docs/plans/x.md';
 const SLUG = 'x';

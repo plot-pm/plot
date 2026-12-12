@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { planCardFacts, cardControls } from '@plot-pm/domain';
-import { sliceRowReading, unrecordedPrWords } from '../../src/app/lib/agent-rows/slice-reading.js';
-import type { AgentRow } from '../../src/contract/schema.js';
+import { sliceRowReading, unrecordedPrWords } from '../../src/app/lib/agent-rows/slice-reading.ts';
+import type { AgentRow } from '../../src/contract/schema.ts';
 
 type R = Pick<AgentRow, 'branch' | 'state' | 'startability' | 'note'>;
 

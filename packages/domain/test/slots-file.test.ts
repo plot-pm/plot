@@ -4,10 +4,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { slotsFile, slotsFixture, SLOTS_HOME_ENV } from '../src/adapters/index.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import { CLAIM_STALE_MS, heldSlots, slotVerdict } from '../src/rules/concurrency.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { slotsFile, slotsFixture, SLOTS_HOME_ENV } from '../src/adapters/index.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import { CLAIM_STALE_MS, heldSlots, slotVerdict } from '../src/rules/concurrency.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

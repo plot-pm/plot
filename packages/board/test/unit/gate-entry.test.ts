@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT, GATES, NAME_ONLY_GATES, commandOf, pathOf, runGates, type Gate } from '../../src/server/entry/gate.js';
+import { EXIT, GATES, NAME_ONLY_GATES, commandOf, pathOf, runGates, type Gate } from '../../src/server/entry/gate.ts';
 
 /**
  * The dispatch of `plot-gate.mjs`: which gates run for a command, how their

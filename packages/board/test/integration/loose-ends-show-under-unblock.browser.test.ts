@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { openCatalogue, scenario, fleet, row, board as buildBoard, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, scenario, fleet, row, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * A LOOSE BRANCH SHOWS ITS ACTIONS — what is seen.

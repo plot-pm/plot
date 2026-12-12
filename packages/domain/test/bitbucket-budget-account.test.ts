@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bitbucketBudgetAccount } from '../src/rules/bitbucket-budget-account.js';
+import { bitbucketBudgetAccount } from '../src/rules/bitbucket-budget-account.ts';
 
 describe('bitbucketBudgetAccount', () => {
   it('reads the workspace from the remote forms git prints', () => {

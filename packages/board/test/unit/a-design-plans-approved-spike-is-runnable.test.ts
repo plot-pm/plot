@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { classify, rowsFromPulse } from '../../src/server/fleet.js';
+import { classify, rowsFromPulse } from '../../src/server/fleet.ts';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
-import { approvedSpikeKey, spikeBranchMerged } from '../../src/server/board.js';
-import type { BranchState, FleetReading, PlanMeta, WorkerState } from '../../src/contract/schema.js';
+import { approvedSpikeKey, spikeBranchMerged } from '../../src/server/board.ts';
+import type { BranchState, FleetReading, PlanMeta, WorkerState } from '../../src/contract/schema.ts';
 
 // A DESIGN PLAN'S BRANCHES WAIT ON ITS APPROVAL, EXCEPT THE APPROVED SPIKE.
 //

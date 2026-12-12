@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { watchFs } from '../src/adapters/watch/watch-fs.js';
-import type { WatchEvent } from '../src/ports/watch.js';
+import { watchFs } from '../src/adapters/watch/watch-fs.ts';
+import type { WatchEvent } from '../src/ports/watch.ts';
 
 let root: string | undefined;
 

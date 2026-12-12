@@ -5,7 +5,7 @@ import {
   workerLiveness,
   type TokenReading,
   type LivenessReadings,
-} from '../src/rules/worker-liveness.js';
+} from '../src/rules/worker-liveness.ts';
 
 const MADE = 1_000_000;
 const BOUND = 28_800_000;

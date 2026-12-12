@@ -1,5 +1,5 @@
-import type { IssueAnswer } from '../entities/issue.js';
-import type { TicketSource } from './ownership.js';
+import type { IssueAnswer } from '../entities/issue.ts';
+import type { TicketSource } from './ownership.ts';
 
 /** A tracker scheme some connector can list open issues from. */
 export interface IssueLister {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AgentStateReadings } from '../src/rules/agent-state.js';
-import { deskDead } from '../src/rules/desk-dead.js';
+import type { AgentStateReadings } from '../src/rules/agent-state.ts';
+import { deskDead } from '../src/rules/desk-dead.ts';
 
 const desk = (over: Partial<AgentStateReadings> = {}) =>
   ({

@@ -1,4 +1,4 @@
-import type { RunLogLine } from '../ports/run-log.js';
+import type { RunLogLine } from '../ports/run-log.ts';
 
 /** A refusal reason as `admit` names it: lower case, digits and dashes. */
 const REASON = /^[a-z][a-z0-9-]*$/;

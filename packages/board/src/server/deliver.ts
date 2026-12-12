@@ -5,22 +5,22 @@ import path from 'node:path';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
 import { confirmedLanding, deliveryLanding, type Refs, type Scripts } from '@plot-pm/domain';
 import { refsGit } from '@plot-pm/domain/adapters';
-import { agentLogPath } from './agent-log.js';
-import { deliverabilityOf, type DeliverabilityPorts } from './controllers/deliverability.js';
-import { realEstate } from './estate.js';
+import { agentLogPath } from './agent-log.ts';
+import { deliverabilityOf, type DeliverabilityPorts } from './controllers/deliverability.ts';
+import { realEstate } from './estate.ts';
 import {
   readConfig,
   deliveryPulse,
   scriptsFor,
   type BuildBoardOptions,
-} from './board.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { recordActionReceipt } from './action-receipt.js';
-import { pulseFor, pulseCompleteFor, lastCompletePulseFor } from './fleet.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
+} from './board.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import { pulseFor, pulseCompleteFor, lastCompletePulseFor } from './fleet.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
 import { bodyBranch } from '@plot-pm/fleet/shared/dispatch-command';
 import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
-import { PlanMetaSchema } from '../contract/schema.js';
+import { PlanMetaSchema } from '../contract/schema.ts';
 import {
   IDEA_COMMAND_KEY,
   IDEA_PROMPT_ENV,
@@ -28,7 +28,7 @@ import {
   lastLines,
   usableCommand,
   type IdeaState,
-} from './idea.js';
+} from './idea.ts';
 
 /**
  * Delivering a plan whose every slice has merged — the board's SEVENTH

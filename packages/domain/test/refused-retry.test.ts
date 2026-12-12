@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { REFUSED_RETRY_MS, refusedRetryDue } from '../src/rules/refused-retry.js';
+import { REFUSED_RETRY_MS, refusedRetryDue } from '../src/rules/refused-retry.ts';
 
 const AT = '2026-12-08T08:26:00.000Z';
 const T0 = Date.parse(AT);

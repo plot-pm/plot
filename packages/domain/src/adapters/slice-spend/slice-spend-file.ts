@@ -2,11 +2,11 @@ import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { encodeSliceSpend, type SliceSpend } from '../../entities/slice-spend.js';
-import type { TranscriptLine } from '../../rules/slice-tokens.js';
-import type { SliceSpendRecord } from '../../ports/slice-spend.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { encodeSliceSpend, type SliceSpend } from '../../entities/slice-spend.ts';
+import type { TranscriptLine } from '../../rules/slice-tokens.ts';
+import type { SliceSpendRecord } from '../../ports/slice-spend.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable that names the record's directory, for tests.

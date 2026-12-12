@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { DRAFT_PLAN_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { DRAFT_PLAN_NOTE, type AgentRow, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A FOLDED WAVE HEAD SAYS WHAT ITS VERDICT SAYS — the DOM half, and the only

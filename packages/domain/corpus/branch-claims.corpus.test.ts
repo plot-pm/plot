@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { branchClaims, DEFAULT_BRANCH_PREFIXES, parseBranchPrefixes } from '../src/rules/cross-repo-reference.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { listPlanFiles, readPlanMeta, type Estate } from './production.js';
+import { branchClaims, DEFAULT_BRANCH_PREFIXES, parseBranchPrefixes } from '../src/rules/cross-repo-reference.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { listPlanFiles, readPlanMeta, type Estate } from './production.ts';
 
 /**
  * `branchClaims` against `plot-plan-meta.sh`: do they name the same branches

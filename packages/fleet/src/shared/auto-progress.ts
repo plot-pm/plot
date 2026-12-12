@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { joinKey, sliceProgress, type FleetReading } from '@plot-pm/domain';
-import { planDirectory } from './fleet-scan.js';
-import { scriptsOf, type ActOptions } from './action-log.js';
+import { planDirectory } from './fleet-scan.ts';
+import { scriptsOf, type ActOptions } from './action-log.ts';
 
 /**
  * An approved plan's merged-slice count, written to its issue comment.

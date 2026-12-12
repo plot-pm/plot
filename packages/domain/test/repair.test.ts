@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entities/default-branch.js';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
+import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entities/default-branch.ts';
+import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.ts';
 import {
   episodeOpen,
   failingJobsOf,
@@ -13,7 +13,7 @@ import {
   skippedCandidate,
   type RedMainCandidate,
   type RedMainStepInput,
-} from '../src/rules/repair.js';
+} from '../src/rules/repair.ts';
 
 const AT = '2026-10-10T00:00:00.000Z';
 const WAIT = 3_600_000;

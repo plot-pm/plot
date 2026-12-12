@@ -1,5 +1,5 @@
-import type { RunLogLine } from '../ports/run-log.js';
-import type { SlicePrStep } from './slice-pr-next.js';
+import type { RunLogLine } from '../ports/run-log.ts';
+import type { SlicePrStep } from './slice-pr-next.ts';
 
 /**
  * One fixer tick's result for one PR, as {@link whoseTurn} reads it: the step

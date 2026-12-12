@@ -7,7 +7,7 @@ import {
   type AdoptionAnswers,
   type AdoptionInput,
   type AdoptionReadings,
-} from '../src/rules/adoption.js';
+} from '../src/rules/adoption.ts';
 import {
   BB_INSTALL,
   proposeBbCli,
@@ -15,7 +15,7 @@ import {
   proposeStack,
   proposeTicket,
   type StackProposal,
-} from '../src/rules/stack.js';
+} from '../src/rules/stack.ts';
 
 const readings = (over: Partial<AdoptionReadings> = {}): AdoptionReadings => ({
   hasPlotConfig: false,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amendInstruction, amendTarget, type AmendDesk, type AmendReadings } from '../src/rules/amend-target.js';
+import { amendInstruction, amendTarget, type AmendDesk, type AmendReadings } from '../src/rules/amend-target.ts';
 
 const desk = (over: Partial<AmendDesk> = {}): AmendDesk => ({
   pr: { kind: 'open', number: 42, head: 'abc123' },

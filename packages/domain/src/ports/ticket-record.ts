@@ -1,5 +1,5 @@
-import type { TicketRecord } from '../entities/ticket-record.js';
-import type { PortResult } from '../port-result.js';
+import type { TicketRecord } from '../entities/ticket-record.ts';
+import type { PortResult } from '../port-result.ts';
 
 /** Keeps one repository's ticket records, one per PR. */
 export interface TicketRecordStore {

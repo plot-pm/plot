@@ -1,5 +1,5 @@
-import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.js';
-import type { PortResult } from '../port-result.js';
+import type { ReleaseHoldPersonRecord } from '../entities/release-hold-person.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Keeps a person's last act on the release hold: one file per repository,

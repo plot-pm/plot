@@ -26,7 +26,7 @@
  * what changed, so the shape and the number cannot drift apart silently.
  */
 
-import type { BoardStatus } from './default-branch.js';
+import type { BoardStatus } from './default-branch.ts';
 
 /** The number every unattended spawn's environment carries today. */
 export const SPAWN_CONTRACT = 9;

@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, rmSync, statSync, writeFileSync, chmodSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { tempSweepDue, TEMP_SWEEP_EVERY_MS } from '../src/rules/temp-sweep.js';
-import { tempSweepShell, TEMP_SWEEP_MARKER } from '../src/adapters/temp-sweep/temp-sweep-shell.js';
+import { tempSweepDue, TEMP_SWEEP_EVERY_MS } from '../src/rules/temp-sweep.ts';
+import { tempSweepShell, TEMP_SWEEP_MARKER } from '../src/adapters/temp-sweep/temp-sweep-shell.ts';
 
 describe('tempSweepDue', () => {
   it('is due when no sweep has run', () => {

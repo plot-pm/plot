@@ -10,11 +10,11 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import type { Host } from '@plot-pm/domain';
-import { tagEstate, throwingHost, V110_BOOKED } from '../../../fleet/test/release-tag-estate.js';
-import { finishReleaseVersion, type FinishContext } from '../../src/server/entry/release-finish.js';
-import { readUnbooked } from '../../src/server/entry/release-unbooked.js';
-import { ownUnbookedRead } from '../../src/server/release-unbooked-reading.js';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import { tagEstate, throwingHost, V110_BOOKED } from '../../../fleet/test/release-tag-estate.ts';
+import { finishReleaseVersion, type FinishContext } from '../../src/server/entry/release-finish.ts';
+import { readUnbooked } from '../../src/server/entry/release-unbooked.ts';
+import { ownUnbookedRead } from '../../src/server/release-unbooked-reading.ts';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const noWait = async (): Promise<void> => {};

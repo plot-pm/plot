@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { EXIT, mainCheckoutGateOf, runGates, type MainCheckoutReadings, type Where } from '../../src/server/entry/gate.js';
+import { EXIT, mainCheckoutGateOf, runGates, type MainCheckoutReadings, type Where } from '../../src/server/entry/gate.ts';
 import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
 
 /** Readings that answer `where`, or throw it, and record each directory asked. */

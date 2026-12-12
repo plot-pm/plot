@@ -28,10 +28,10 @@ import { issuesOf, slugOf } from '@plot-pm/domain/rules/state-transition';
 import { refsGit, shapeRoundRecordFile, ticketPlanRecordFile, ticketRecordFile } from '@plot-pm/domain/adapters';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
-import { runLogOf, scriptsOf, type ActOptions } from './action-log.js';
-import { readConfig } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
-import { panelFilesAt, planBlobs, planPrDrafts, readPrRows } from './auto-shape-round.js';
+import { runLogOf, scriptsOf, type ActOptions } from './action-log.ts';
+import { readConfig } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
+import { panelFilesAt, planBlobs, planPrDrafts, readPrRows } from './auto-shape-round.ts';
 
 /** The script the pass runs, relative to the scripts directory. */
 export const ADMIT_SCRIPT = 'board/plot-sprint-member.mjs';

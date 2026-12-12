@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { STORY_SLUG_PATTERN, StoryStatusSchema, storyIsLive } from '@plot-pm/domain';
-import { agentLogPath } from './agent-log.js';
-import { readCommittedStory, readConfig, type BuildBoardOptions, type CommittedStory } from './board.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { BODY_MAX, IDEA_COMMAND_KEY, IDEA_PROMPT_ENV, lastLines, prepareIdeaTree, usableCommand } from './idea.js';
+import { agentLogPath } from './agent-log.ts';
+import { readCommittedStory, readConfig, type BuildBoardOptions, type CommittedStory } from './board.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { BODY_MAX, IDEA_COMMAND_KEY, IDEA_PROMPT_ENV, lastLines, prepareIdeaTree, usableCommand } from './idea.ts';
 
 /**
  * *Add plan* on a story card: `/plot-idea` creates a Draft plan inside the

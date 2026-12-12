@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cycleApprovalPrompt, cycleJurorFiles, cyclePlanApproval, planReviewField } from '../src/rules/cycle-plan-approval.js';
-import type { ShapeReading } from '../src/rules/shape-reading.js';
+import { cycleApprovalPrompt, cycleJurorFiles, cyclePlanApproval, planReviewField } from '../src/rules/cycle-plan-approval.ts';
+import type { ShapeReading } from '../src/rules/shape-reading.ts';
 
 const verdict = (position: string): string => `# Verdict\n\nPosition: ${position}\n\nReason.\n`;
 const reading = (author: string, juror: ShapeReading['juror']): ShapeReading =>

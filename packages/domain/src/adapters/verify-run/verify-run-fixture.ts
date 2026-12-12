@@ -1,5 +1,5 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { HandOverOptions, VerifyRun, VerifyRunResult } from '../../ports/verify-run.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { HandOverOptions, VerifyRun, VerifyRunResult } from '../../ports/verify-run.ts';
 
 /** One call a fixture `VerifyRun` received. */
 export type VerifyRunCall =

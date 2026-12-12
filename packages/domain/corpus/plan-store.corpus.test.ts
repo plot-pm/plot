@@ -4,12 +4,12 @@ import { join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { planOf, planStoreShell, type RawPlan } from '../src/adapters/plan-store/plan-store-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import { isAnswered } from '../src/port-result.js';
-import { compareField, describeDisagreement, type Disagreement } from './compare.js';
-import { listPlanFiles, readPlanMeta, type Estate } from './production.js';
+import { planOf, planStoreShell, type RawPlan } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { compareField, describeDisagreement, type Disagreement } from './compare.ts';
+import { listPlanFiles, readPlanMeta, type Estate } from './production.ts';
 
 /**
  * THE CORPUS TIER FOR `PlanStore`: does the adapter feed the domain the same

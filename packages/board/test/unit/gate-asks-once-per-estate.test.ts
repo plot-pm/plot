@@ -32,13 +32,13 @@ import {
   askOncePerEstate,
   askedWithoutTransport,
   newMemory,
-} from '../../src/server/entry/ask.js';
-import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-fingerprint.js';
-import { boardState } from '../../src/server/controllers/fleet-state.js';
-import type { Board, Column } from '../../src/contract/schema.js';
-import type { EstateSource } from '../../src/server/controllers/fleet-state.js';
+} from '../../src/server/entry/ask.ts';
+import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-fingerprint.ts';
+import { boardState } from '../../src/server/controllers/fleet-state.ts';
+import type { Board, Column } from '../../src/contract/schema.ts';
+import type { EstateSource } from '../../src/server/controllers/fleet-state.ts';
 import { rmTree } from '../helpers.mjs';
-import { stopFleetRefresh } from '../../src/server/fleet.js';
+import { stopFleetRefresh } from '../../src/server/fleet.ts';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, 'skills/plot/scripts');

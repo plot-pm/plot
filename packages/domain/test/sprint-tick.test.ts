@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { tickSprintItem } from '../src/rules/sprint-tick.js';
+import { tickSprintItem } from '../src/rules/sprint-tick.ts';
 
 /** A Must Have tier line is what {@link memberLineIndex} requires to recognize a member line. */
 const MUST = (line: string): string => `### Must Have\n\n${line}`;

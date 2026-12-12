@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { LastFinish } from '@plot-pm/domain/entities/release-finish-record';
-import { UnbookedRelease } from '../../src/app/components/UnbookedRelease.js';
+import { UnbookedRelease } from '../../src/app/components/UnbookedRelease.tsx';
 
 /**
  * `UnbookedRelease` as markup: the row shows the line `unbookedReleaseRow`

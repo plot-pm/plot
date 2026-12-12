@@ -1,7 +1,7 @@
-import { comparableLogin, type Reader } from './ownership.js';
-import { mineCounts, mineDisabledReason, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.js';
-import { MY_SPRINT_DISABLED } from './delivery-scope.js';
-import { rowInSprintSelection } from './sprint-selection.js';
+import { comparableLogin, type Reader } from './ownership.ts';
+import { mineCounts, mineDisabledReason, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.ts';
+import { MY_SPRINT_DISABLED } from './delivery-scope.ts';
+import { rowInSprintSelection } from './sprint-selection.ts';
 
 /**
  * One toggle chip on the Delivery tab's filter row.

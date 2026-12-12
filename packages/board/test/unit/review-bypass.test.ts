@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hostFixture } from '@plot-pm/domain/adapters/host/host-fixture';
 import type { Pr } from '@plot-pm/domain';
-import { run } from '../../src/server/entry/review-bypass.js';
+import { run } from '../../src/server/entry/review-bypass.ts';
 
 const pr = (number: number, mergedAt: string | null): Pr => ({
   number, repo: '', head: `feature/pr-${number}`, state: 'MERGED', mergedAt, mergeCommit: '',

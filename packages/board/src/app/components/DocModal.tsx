@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { fetchDoc } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
-import { answerSourceOf, docFailureText, offlineLine, type AnswerSource } from '../lib/offline-copy.js';
+import { fetchDoc } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { answerSourceOf, docFailureText, offlineLine, type AnswerSource } from '../lib/offline-copy.ts';
 
 export interface DocModalProps {
   /** The static chrome label — "Plan" or "Story", never the document's title. */

@@ -1,6 +1,6 @@
 import { statSync, watch, type FSWatcher } from 'node:fs';
 
-import type { Watch, WatchHandle } from '../../ports/watch.js';
+import type { Watch, WatchHandle } from '../../ports/watch.ts';
 
 /**
  * `Watch` over `fs.watch`, on directories only.

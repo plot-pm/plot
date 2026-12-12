@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { branchUrlBase } from '../../src/server/fleet.js';
+import { branchUrlBase } from '../../src/server/fleet.ts';
 
 // The board may name an address only where it knows one. Deriving a branch URL
 // from a PR URL was rejected for a reason this file pins: it works only for rows

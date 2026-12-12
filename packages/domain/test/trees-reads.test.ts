@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import type { Trees } from '../src/ports/trees.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import type { Trees } from '../src/ports/trees.ts';
 
 /**
  * The worktree adapters against a REAL repository with a REAL linked worktree,

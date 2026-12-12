@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { closeSync, constants, lstatSync, openSync, readSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { LivenessToken, MadeToken } from '../../ports/liveness-token.js';
-import { TOKEN_FILENAME, type TokenReading } from '../../rules/worker-liveness.js';
+import type { LivenessToken, MadeToken } from '../../ports/liveness-token.ts';
+import { TOKEN_FILENAME, type TokenReading } from '../../rules/worker-liveness.ts';
 
 /** The answer for a path that holds no FIFO. */
 const NONE: TokenReading = { state: 'none', madeAtMs: null };

@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, describe, it, expect } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { buildJenkins } from '../src/adapters/build/build-jenkins.js';
-import { buildFor, buildShell } from '../src/adapters/build/build-resolve.js';
-import { buildReads, type BuildShell } from '../src/adapters/build/build-shell.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import { buildJenkins } from '../src/adapters/build/build-jenkins.ts';
+import { buildFor, buildShell } from '../src/adapters/build/build-resolve.ts';
+import { buildReads, type BuildShell } from '../src/adapters/build/build-shell.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 /**
  * A MOCKED CI SYSTEM FAILS ON DEMAND.

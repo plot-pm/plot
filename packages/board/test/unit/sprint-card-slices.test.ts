@@ -1,8 +1,8 @@
 // The sprint card's plan key comes out of a slice item's id, not out of a payload field.
 import { describe, it, expect } from 'vitest';
 import { parsePersonDirectory } from '@plot-pm/domain';
-import type { AgentRow, DraftPlan, Slice } from '../../src/contract/schema.js';
-import { countedPlanFactsOf, countedSlicesByPlan, releaseCardsOf, sliceItemId, sprintCardViewOf, type DeliveryMapInput } from '../../src/app/lib/agent-rows/delivery-readings.js';
+import type { AgentRow, DraftPlan, Slice } from '../../src/contract/schema.ts';
+import { countedPlanFactsOf, countedSlicesByPlan, releaseCardsOf, sliceItemId, sprintCardViewOf, type DeliveryMapInput } from '../../src/app/lib/agent-rows/delivery-readings.ts';
 
 describe('countedSlicesByPlan', () => {
   it('groups slice items by the plan before the NUL and reads delivered as merged', () => {

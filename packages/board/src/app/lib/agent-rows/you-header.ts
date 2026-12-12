@@ -9,10 +9,10 @@ import {
   type YouHeader,
 } from '@plot-pm/domain';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import type { AgentRow, Board, Card, StoryCard } from '../../../contract/schema.js';
-import { releaseTodoEntriesOf } from './todo-list.js';
-import { ownedFromCard } from './mine-filter.js';
-import type { DeliveryView } from './delivery-view.js';
+import type { AgentRow, Board, Card, StoryCard } from '../../../contract/schema.ts';
+import { releaseTodoEntriesOf } from './todo-list.ts';
+import { ownedFromCard } from './mine-filter.ts';
+import type { DeliveryView } from './delivery-view.ts';
 
 type WirePhaseMap = Board['phaseMap'];
 

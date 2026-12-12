@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import type { LimitReading } from '../src/entities/limit.js';
-import { bbLimitReading } from '../src/rules/bb-ledger.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import type { LimitReading } from '../src/entities/limit.ts';
+import { bbLimitReading } from '../src/rules/bb-ledger.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Does `plot-host.sh limit` on Bitbucket, read through `hostShell`, answer what

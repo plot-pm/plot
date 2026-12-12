@@ -4,8 +4,8 @@
  *
  * @concept sprint-tier
  */
-import type { ScopeTier } from './release-scope.js';
-import { tierHeading, tierOfRow, type TierPlanReading, type TierSprint } from './sprint-tier.js';
+import type { ScopeTier } from './release-scope.ts';
+import { tierHeading, tierOfRow, type TierPlanReading, type TierSprint } from './sprint-tier.ts';
 
 /** A Work items tier group: one of the three tiers, or `no-tier` for a row the selected sprint gives no tier. */
 export type TierGroupKey = ScopeTier | 'no-tier';

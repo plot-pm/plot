@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { stripComments } from '../gate/needs-real-board.js';
+import { stripComments } from '../gate/needs-real-board.ts';
 
 /**
  * Every address the board page requests or links goes through `boardUrl`, so a

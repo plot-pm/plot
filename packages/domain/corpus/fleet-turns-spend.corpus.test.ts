@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
-import { readSpend } from '../src/rules/slice-spend-record.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { readSpend } from '../src/rules/slice-spend-record.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE RULE-VERSUS-SCRIPT COMPARISON FOR `count-fleet-turns.mjs`: does its

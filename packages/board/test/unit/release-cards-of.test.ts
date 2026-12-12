@@ -1,11 +1,11 @@
 // The board's release card and Release group adapters: release rows from every payload row, bound to cards and the group, whatever the reader.
 import { describe, it, expect } from 'vitest';
 import { NO_RELEASE_TARGETED, parsePersonDirectory, placeDelivery, releaseStatusLine } from '@plot-pm/domain';
-import type { AgentRow, Slice } from '../../src/contract/schema.js';
-import { countedPlanFactsOf, deliveryMapping, releaseCardsOf, releaseGroupOf, type DeliveryMapInput } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { releaseTodoEntriesOf, todoListOf } from '../../src/app/lib/agent-rows/todo-list.js';
-import { youHeaderOf } from '../../src/app/lib/agent-rows/you-header.js';
-import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.js';
+import type { AgentRow, Slice } from '../../src/contract/schema.ts';
+import { countedPlanFactsOf, deliveryMapping, releaseCardsOf, releaseGroupOf, type DeliveryMapInput } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { releaseTodoEntriesOf, todoListOf } from '../../src/app/lib/agent-rows/todo-list.ts';
+import { youHeaderOf } from '../../src/app/lib/agent-rows/you-header.ts';
+import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka');
 const reader = { hostUser: 'jwloka', directory };

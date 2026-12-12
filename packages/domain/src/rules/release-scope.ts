@@ -1,8 +1,8 @@
-import { normalizeVersion } from '../entities/release.js';
-import { itemsFrom } from '../entities/sprint.js';
-import { planSlug } from './auto-dispatch.js';
-import { groupChangesets, type ReleaseChangeset } from './release-prepare.js';
-import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from './release-tag.js';
+import { normalizeVersion } from '../entities/release.ts';
+import { itemsFrom } from '../entities/sprint.ts';
+import { planSlug } from './auto-dispatch.ts';
+import { groupChangesets, type ReleaseChangeset } from './release-prepare.ts';
+import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from './release-tag.ts';
 
 /** The MoSCoW tier a sprint file lists a plan under. */
 export type ScopeTier = 'must' | 'should' | 'could';

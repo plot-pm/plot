@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { storyRecordOf } from '../src/rules/story-record.js';
+import { storyRecordOf } from '../src/rules/story-record.ts';
 
 describe('storyRecordOf objective', () => {
   it('holds the whole section in objectiveText and the card cut in objective', () => {

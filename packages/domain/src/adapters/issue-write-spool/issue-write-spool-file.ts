@@ -1,11 +1,11 @@
 import { appendFile, mkdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeIssueWrite, encodeIssueWrite, type IssueWrite } from '../../entities/issue-write.js';
-import type { IssueIndexStore } from '../../ports/issue-index.js';
-import type { IssueWriteSpool } from '../../ports/issue-write-spool.js';
-import { issueIndexFile, type IssueIndexFileOptions } from '../issue-index/issue-index-file.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeIssueWrite, encodeIssueWrite, type IssueWrite } from '../../entities/issue-write.ts';
+import type { IssueIndexStore } from '../../ports/issue-index.ts';
+import type { IssueWriteSpool } from '../../ports/issue-write-spool.ts';
+import { issueIndexFile, type IssueIndexFileOptions } from '../issue-index/issue-index-file.ts';
 
 /** The spool's filename, beside `issues.json`. */
 const FILENAME = 'issue-writes.jsonl';

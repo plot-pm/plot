@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT, run } from '../../src/server/entry/empty-claim.js';
+import { EXIT, run } from '../../src/server/entry/empty-claim.ts';
 
 /**
  * The wire of `plot-empty-claim.mjs`: which lines reach a bash caller for the

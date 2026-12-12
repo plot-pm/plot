@@ -5,7 +5,7 @@ import {
   PR_ANSWER_MAX,
   openSlicePr,
   type SlicePrReadings,
-} from '../src/rules/slice-pr.js';
+} from '../src/rules/slice-pr.ts';
 
 const readings = (over: Partial<SlicePrReadings> = {}): SlicePrReadings => ({
   branch: 'feature/a-pr-is-opened-by-a-controller',

@@ -1,6 +1,6 @@
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
 import { readFleetSettings, writeFleetSettings, type FleetSettings } from '@plot-pm/fleet/shared/fleet-settings-store';
 
 /**

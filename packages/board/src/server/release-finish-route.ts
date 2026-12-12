@@ -1,15 +1,15 @@
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
-import { versionFinishContextFor } from './entry/merge-ports.js';
+import { versionFinishContextFor } from './entry/merge-ports.ts';
 import {
   finishReleaseVersion,
   releaseVersionArg,
   type FinishContext,
   type FinishOutcome,
-} from './entry/release-finish.js';
-import { forgetReleaseUnbooked } from './release-unbooked-reading.js';
+} from './entry/release-finish.ts';
+import { forgetReleaseUnbooked } from './release-unbooked-reading.ts';
 
 /** What the route needs of the server. */
 export interface ReleaseFinishOptions extends BuildBoardOptions {

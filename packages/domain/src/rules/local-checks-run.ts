@@ -2,7 +2,7 @@
  * Reads what `plot-local-checks.mjs` printed, and what a failed check hands
  * back to the agent.
  */
-import type { LocalChecksReading } from '../workflows/agent-loop.js';
+import type { LocalChecksReading } from '../workflows/agent-loop.ts';
 
 /** How many lines of a failed check's output the resume carries. */
 export const CHECKS_TAIL_LINES = 80;

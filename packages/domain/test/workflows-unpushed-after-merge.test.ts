@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed, type PortResult } from '../src/index.js';
-import { unpushedAfterMerge, type UnpushedAfterMergePorts } from '../src/workflows/unpushed-after-merge.js';
+import { answered, failed, type PortResult } from '../src/index.ts';
+import { unpushedAfterMerge, type UnpushedAfterMergePorts } from '../src/workflows/unpushed-after-merge.ts';
 
 type Lines = PortResult<readonly string[]>;
 

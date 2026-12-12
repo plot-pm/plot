@@ -4,7 +4,7 @@ import {
   runStateOf,
   STOPPED_RECORD,
   type RunStateReading,
-} from '../src/rules/run-state.js';
+} from '../src/rules/run-state.ts';
 
 const reading = (over: Partial<RunStateReading> = {}): RunStateReading => ({
   recorded: 'running 4242 1700000000000 detached',

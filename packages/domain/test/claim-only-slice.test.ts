@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { carriedWorkOf, carriedWorkOrCommits, holdFromClaimOnly } from '../src/index.js';
-import type { Host, Refs } from '../src/index.js';
+import { carriedWorkOf, carriedWorkOrCommits, holdFromClaimOnly } from '../src/index.ts';
+import type { Host, Refs } from '../src/index.ts';
 
 const ports = (sha: { ok: boolean; value?: string }, files: { ok: boolean; value?: string[] }) =>
   ({

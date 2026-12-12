@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { READING_KEYS } from '../src/entities/snapshot.js';
-import { staleReadings, type SnapshotChange } from '../src/rules/snapshot-stale.js';
+import { READING_KEYS } from '../src/entities/snapshot.ts';
+import { staleReadings, type SnapshotChange } from '../src/rules/snapshot-stale.ts';
 
 const desk = '/repo/.worktrees/x';
 

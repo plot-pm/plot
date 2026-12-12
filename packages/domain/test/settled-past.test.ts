@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { settledPast, type UnsettledReading } from '../src/rules/settled-past.js';
-import { readUnsettled } from '../src/workflows/unsettled-line.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
+import { settledPast, type UnsettledReading } from '../src/rules/settled-past.ts';
+import { readUnsettled } from '../src/workflows/unsettled-line.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 
 const SETTLED = { sha: 's'.repeat(40) };
 const SET = ['docs/plans/', '.plot/briefs/', 'skills/plot/scripts/board/board-server.mjs'];

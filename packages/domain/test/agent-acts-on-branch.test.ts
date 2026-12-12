@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentActsOnBranch } from '../src/rules/agent-acts-on-branch.js';
+import { agentActsOnBranch } from '../src/rules/agent-acts-on-branch.ts';
 
 describe('agentActsOnBranch', () => {
   it('reads the branch where the registry recorded one', () => {

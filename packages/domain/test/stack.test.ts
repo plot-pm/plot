@@ -21,7 +21,7 @@ import {
   BB_INSTALL,
   bbLineIsOther,
   proposeBbCli,
-} from '../src/rules/stack.js';
+} from '../src/rules/stack.ts';
 
 const counts = (over: Partial<CommitStyleCounts> = {}): CommitStyleCounts => ({
   colon: 0,

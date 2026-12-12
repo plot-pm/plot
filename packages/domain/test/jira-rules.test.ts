@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { jiraIssueRow } from '../src/rules/jira-issue-row.js';
-import { jiraPageSize, jiraProjects, jiraQuery, jiraRelativeMinutes } from '../src/rules/jira-jql.js';
+import { jiraIssueRow } from '../src/rules/jira-issue-row.ts';
+import { jiraPageSize, jiraProjects, jiraQuery, jiraRelativeMinutes } from '../src/rules/jira-jql.ts';
 
 const BASE = 'https://example.atlassian.net';
 

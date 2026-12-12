@@ -41,12 +41,12 @@ import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
 import { liveReviewOf } from '@plot-pm/domain/rules/live-review';
 import { prHoldViewOf, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import { ticketMarkOf, ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
-import type { AgentEntry, AgentRow, DraftPlan, IssueRow, ReleaseTickets, Slice, TicketSourceShape } from '../../../contract/schema.js';
-import { ownedFromCard, ownedFromRow, ownedFromTicket, plansOfTicket, rowMineOwnership, ticketMineOwnership, type PlanOwners } from './mine-filter.js';
-import { releaseReadingOf } from '../release-approve.js';
-import { sliceKeyOf } from './sections.js';
-import { needsBrief } from './row-identity.js';
-import { SLICE_LINKING_KINDS } from './slices.js';
+import type { AgentEntry, AgentRow, DraftPlan, IssueRow, ReleaseTickets, Slice, TicketSourceShape } from '../../../contract/schema.ts';
+import { ownedFromCard, ownedFromRow, ownedFromTicket, plansOfTicket, rowMineOwnership, ticketMineOwnership, type PlanOwners } from './mine-filter.ts';
+import { releaseReadingOf } from '../release-approve.ts';
+import { sliceKeyOf } from './sections.ts';
+import { needsBrief } from './row-identity.ts';
+import { SLICE_LINKING_KINDS } from './slices.ts';
 
 /** The two `## Plot Config` keys the rule reads, as the server carried them. */
 export interface DeliveryConfig {

@@ -1,5 +1,5 @@
-import type { Notifier, NotifySendResult } from '../../ports/notifier.js';
-import { runProcess } from '../run-script.js';
+import type { Notifier, NotifySendResult } from '../../ports/notifier.ts';
+import { runProcess } from '../run-script.ts';
 
 /** The environment variable the message is passed in. */
 export const NOTIFY_MESSAGE_ENV = 'PLOT_NOTIFY_MESSAGE';

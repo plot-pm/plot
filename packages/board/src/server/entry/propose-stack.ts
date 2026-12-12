@@ -1,6 +1,6 @@
 import { proposeStack, type StackProposal }
   from '@plot-pm/domain/rules/stack';
-import { readingsFrom } from './stack-readings.js';
+import { readingsFrom } from './stack-readings.ts';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';

@@ -1,4 +1,4 @@
-import type { PrAnswerKind } from './pr-index.js';
+import type { PrAnswerKind } from './pr-index.ts';
 
 /**
  * When the PR data a board serves from a snapshot was last answered by the host.

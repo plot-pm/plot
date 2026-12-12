@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { between, treeOf } from './census-session.js';
-import type { ExecRecord, StraceCensus } from './strace-execs.js';
+import { between, treeOf } from './census-session.ts';
+import type { ExecRecord, StraceCensus } from './strace-execs.ts';
 
 const exec = (pid: number, ppid: number | null, ...argv: string[]): ExecRecord => ({
   pid,

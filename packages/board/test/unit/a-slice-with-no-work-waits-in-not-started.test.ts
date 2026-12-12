@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { classify, rowsFromPulse } from '../../src/server/fleet.js';
-import type { PrRecord } from '../../src/server/fleet.js';
-import type { AgentRow, BranchState, FleetReading, WorkerState } from '../../src/contract/schema.js';
+import { classify, rowsFromPulse } from '../../src/server/fleet.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
+import type { AgentRow, BranchState, FleetReading, WorkerState } from '../../src/contract/schema.ts';
 
 // A SLICE NOBODY WORKED ON READS NOT STARTED.
 //

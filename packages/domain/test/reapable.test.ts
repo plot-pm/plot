@@ -14,7 +14,7 @@ import {
   type TreeReadings,
   type RefReadings,
   type FinishedWithReadings,
-} from '../src/rules/reapable.js';
+} from '../src/rules/reapable.ts';
 
 /**
  * A finished desk whose work landed — every refusal passes.

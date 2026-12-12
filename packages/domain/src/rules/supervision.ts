@@ -1,10 +1,10 @@
-import type { DeclarationReading } from '../entities/declaration.js';
-import { isBlocked, isComplete } from '../entities/declaration.js';
-import type { Headroom } from '../entities/machine.js';
-import type { DeskReadings, Gate } from './gates.js';
-import { ALL_GATES, gateFailures } from './gates.js';
-import type { ResumeAvailability, ResumeReadings } from './resume.js';
-import { correctionPrompt, resumeAvailability } from './resume.js';
+import type { DeclarationReading } from '../entities/declaration.ts';
+import { isBlocked, isComplete } from '../entities/declaration.ts';
+import type { Headroom } from '../entities/machine.ts';
+import type { DeskReadings, Gate } from './gates.ts';
+import { ALL_GATES, gateFailures } from './gates.ts';
+import type { ResumeAvailability, ResumeReadings } from './resume.ts';
+import { correctionPrompt, resumeAvailability } from './resume.ts';
 
 /**
  * How many times the supervisor may pick one agent up before it stops.

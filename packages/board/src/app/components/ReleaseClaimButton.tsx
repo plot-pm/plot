@@ -1,8 +1,8 @@
 import { useContext, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
-import { WriteBlock } from '../lib/offline-copy.js';
-import { useReasonTooltip } from './ui/reason-tooltip.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
 
 /**
  * *Release claim* — removes the claim on a branch that holds no work.

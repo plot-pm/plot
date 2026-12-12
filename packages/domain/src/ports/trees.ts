@@ -1,9 +1,9 @@
-import type { Mergeability } from '../entities/pr.js';
-import type { PortResult } from '../port-result.js';
-import type { Worktree } from '../entities/worktree.js';
-import type { ContinueLockReading } from '../rules/continue-lock.js';
-import type { TreePresence } from '../rules/reapable.js';
-import type { CommitReading } from '../rules/sample.js';
+import type { Mergeability } from '../entities/pr.ts';
+import type { PortResult } from '../port-result.ts';
+import type { Worktree } from '../entities/worktree.ts';
+import type { ContinueLockReading } from '../rules/continue-lock.ts';
+import type { TreePresence } from '../rules/reapable.ts';
+import type { CommitReading } from '../rules/sample.ts';
 
 /**
  * Reads the worktrees on this machine — the DERIVED source of truth about desks.

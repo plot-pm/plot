@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed } from '../src/port-result.js';
-import { encodeSliceSpend, type SliceSpendRun, type SliceSpendSeal } from '../src/entities/slice-spend.js';
-import type { SliceSpendRecord } from '../src/ports/slice-spend.js';
-import type { TranscriptLine } from '../src/rules/slice-tokens.js';
-import { countedTokens, sliceTokenCap } from '../src/rules/slice-token-cap.js';
-import { readSliceTokens } from '../src/workflows/slice-spend.js';
+import { answered, failed } from '../src/port-result.ts';
+import { encodeSliceSpend, type SliceSpendRun, type SliceSpendSeal } from '../src/entities/slice-spend.ts';
+import type { SliceSpendRecord } from '../src/ports/slice-spend.ts';
+import type { TranscriptLine } from '../src/rules/slice-tokens.ts';
+import { countedTokens, sliceTokenCap } from '../src/rules/slice-token-cap.ts';
+import { readSliceTokens } from '../src/workflows/slice-spend.ts';
 
 const BRANCH = 'feature/the-default-runner-has-a-spend-cap';
 const DESK = '/desk';

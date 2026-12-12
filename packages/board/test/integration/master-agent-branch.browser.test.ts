@@ -15,8 +15,8 @@
 // RENDER.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { type Fleet } from '../../src/contract/schema.js';
-import { openCatalogue, board as buildBoard, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
+import { type Fleet } from '../../src/contract/schema.ts';
+import { openCatalogue, board as buildBoard, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
 
 
 /** A minimal board payload — needed because the Board tab fetches /api/board. */

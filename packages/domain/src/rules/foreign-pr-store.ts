@@ -1,9 +1,9 @@
-import type { ForeignPrIndex, ForeignPrIndexRow } from '../entities/foreign-pr-index.js';
-import { FOREIGN_PR_INDEX_VERSION } from '../entities/foreign-pr-index.js';
-import type { PlanRecord } from '../ports/plan-store.js';
-import type { CrossRepoReference } from './cross-repo-reference.js';
-import { planIsFinished } from './plan-names-branch.js';
-import { sliceForeignReference } from './slice-foreign-repo.js';
+import type { ForeignPrIndex, ForeignPrIndexRow } from '../entities/foreign-pr-index.ts';
+import { FOREIGN_PR_INDEX_VERSION } from '../entities/foreign-pr-index.ts';
+import type { PlanRecord } from '../ports/plan-store.ts';
+import type { CrossRepoReference } from './cross-repo-reference.ts';
+import { planIsFinished } from './plan-names-branch.ts';
+import { sliceForeignReference } from './slice-foreign-repo.ts';
 
 /**
  * The key one foreign PR is held under, by the walk's memo and by the store:

@@ -1,10 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
-import { WriteBlock } from '../lib/offline-copy.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { WriteBlock } from '../lib/offline-copy.ts';
 import { parallelAgentsCapText, workingCounts } from '@plot-pm/domain';
-import type { Fleet, RegistryInfo, Supervisor } from '../../contract/schema.js';
-import type { NotWorkingEntry } from '../lib/agent-rows/working-agents.js';
+import type { Fleet, RegistryInfo, Supervisor } from '../../contract/schema.ts';
+import type { NotWorkingEntry } from '../lib/agent-rows/working-agents.ts';
 
 /**
  * THE TWO SECTION-HEADER CONTROLS: a switch on NOT STARTED, a stepper on

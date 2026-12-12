@@ -14,9 +14,9 @@ import type { WorkflowShaRun } from '@plot-pm/domain/entities/build';
 import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
 import { defaultBranchAgeMs } from '@plot-pm/domain/rules/default-branch';
 
-import { refreshOnChange, type DefaultBranchOutcome, type DefaultBranchWorld } from '../../src/shared/default-branch-refresh.js';
-import { readerMainPass } from '../../src/shared/default-branch-world.js';
-import { run } from '../../src/server/entry/pr-reader.js';
+import { refreshOnChange, type DefaultBranchOutcome, type DefaultBranchWorld } from '../../src/shared/default-branch-refresh.ts';
+import { readerMainPass } from '../../src/shared/default-branch-world.ts';
+import { run } from '../../src/server/entry/pr-reader.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const WAIT = 3_600_000;

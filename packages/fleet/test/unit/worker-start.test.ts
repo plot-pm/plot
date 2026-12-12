@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Detached } from '@plot-pm/domain/ports/detached';
 
-import { pinFileFor, startArgs, startWorker, type StartInput } from '../../src/server/entry/worker-start.js';
+import { pinFileFor, startArgs, startWorker, type StartInput } from '../../src/server/entry/worker-start.ts';
 
 /** A Detached that records each start and answers `pid`. */
 const recording = (pid: number): { detached: Detached; starts: unknown[][] } => {

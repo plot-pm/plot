@@ -1,7 +1,7 @@
-import type { StagedPath } from '../ports/refs.js';
-import { BRIEFS_DIR, briefPath } from './brief-path.js';
-import { chainedAddsOf, type ChainedAdd } from './chained-add.js';
-import { commitDirs, gitCallsWhere } from './main-checkout-write.js';
+import type { StagedPath } from '../ports/refs.ts';
+import { BRIEFS_DIR, briefPath } from './brief-path.ts';
+import { chainedAddsOf, type ChainedAdd } from './chained-add.ts';
+import { commitDirs, gitCallsWhere } from './main-checkout-write.ts';
 
 /** The `Branch prefixes` fallback, the same list `plot-phase-gate.sh` and `plot-release-refs.sh` use. */
 export const DEFAULT_BRANCH_PREFIXES = 'idea/, feature/, bug/, docs/, infra/';

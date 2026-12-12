@@ -10,10 +10,10 @@ import { SAFETY_NET_MS, type StaleReading } from '@plot-pm/domain';
 import type { Watch } from '@plot-pm/domain/ports/watch';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
 
-import { startSafetyNet, type SafetyNet } from '../../src/shared/safety-net.js';
-import { createSnapshotHolder, readOf, type SnapshotHolder } from '../../src/shared/snapshot-fill.js';
+import { startSafetyNet, type SafetyNet } from '../../src/shared/safety-net.ts';
+import { createSnapshotHolder, readOf, type SnapshotHolder } from '../../src/shared/snapshot-fill.ts';
 import type { ScanPlan } from '@plot-pm/domain';
-import { startWatchSet, type RunningWatchSet } from '../../src/shared/watch-set.js';
+import { startWatchSet, type RunningWatchSet } from '../../src/shared/watch-set.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const git = (cwd: string, ...args: string[]): string =>

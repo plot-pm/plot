@@ -1,9 +1,9 @@
 import http from 'node:http';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
-import { BOARD_ANSWER_AUTHOR, type FleetReading } from '../contract/schema.js';
-import { localCapability } from './controllers/caller.js';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
+import { BOARD_ANSWER_AUTHOR, type FleetReading } from '../contract/schema.ts';
+import { localCapability } from './controllers/caller.ts';
 import type { ContinueRefusal, DeskMonitors } from '@plot-pm/domain';
 import { continueBranch } from '@plot-pm/fleet/shared/continue-command';
 import { ANSWER_MAX, BODY_LIMIT } from '@plot-pm/fleet/shared/continuation';

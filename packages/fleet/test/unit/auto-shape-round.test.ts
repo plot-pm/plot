@@ -9,8 +9,8 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { ShapeRoundRecord } from '@plot-pm/domain/entities/shape-round-record';
 import type { TreeBlob } from '@plot-pm/domain/ports/refs';
 import { removeTree } from '../rm-tree.mjs';
-import type { BoardRunSpec } from '../../src/shared/board-run.js';
-import { runAutoShapeRoundPass, type ShapeRoundWorld } from '../../src/shared/auto-shape-round.js';
+import type { BoardRunSpec } from '../../src/shared/board-run.ts';
+import { runAutoShapeRoundPass, type ShapeRoundWorld } from '../../src/shared/auto-shape-round.ts';
 
 const HEAD = 'a'.repeat(40);
 const HEAD2 = 'b'.repeat(40);

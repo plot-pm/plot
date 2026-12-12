@@ -1,8 +1,8 @@
 import { notWorkingReason, type NotWorkingReason } from '@plot-pm/domain';
-import { isLiveState, isBrokenState, type AgentEntry, type AgentRow, type DraftPlan } from '../../../contract/schema.js';
+import { isLiveState, isBrokenState, type AgentEntry, type AgentRow, type DraftPlan } from '../../../contract/schema.ts';
 import { identityWasDeclared } from '@plot-pm/domain/entities/agent';
-import { agentAvailability, worktreeName } from '../tuple-row.js';
-import { noteWithoutPr } from './host-notes.js';
+import { agentAvailability, worktreeName } from '../tuple-row.ts';
+import { noteWithoutPr } from './host-notes.ts';
 
 /**
  * One WORKING row per LIVE registry entry, joined to a branch row where one

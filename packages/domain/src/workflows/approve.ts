@@ -1,16 +1,16 @@
-import { type Outcome, type Write, decide, refuse } from './decision.js';
-import { approvalArm, shapeOwed, type ArmShape } from '../rules/approval-arm.js';
-import { shapeRefusal, type ApproveShape } from '../rules/shape-refusal.js';
-import { personCause, personCauseDetail, shapeLetters } from '../rules/person-cause.js';
-import { HOLD_FILE } from '../rules/hold-clear.js';
-import { approveSpike as approveSpikeTransition } from '../transitions/plan.js';
-import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.js';
-import type { PlanPrUnnamedCause } from '../rules/plan-pr.js';
+import { type Outcome, type Write, decide, refuse } from './decision.ts';
+import { approvalArm, shapeOwed, type ArmShape } from '../rules/approval-arm.ts';
+import { shapeRefusal, type ApproveShape } from '../rules/shape-refusal.ts';
+import { personCause, personCauseDetail, shapeLetters } from '../rules/person-cause.ts';
+import { HOLD_FILE } from '../rules/hold-clear.ts';
+import { approveSpike as approveSpikeTransition } from '../transitions/plan.ts';
+import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.ts';
+import type { PlanPrUnnamedCause } from '../rules/plan-pr.ts';
 import {
   unnamedBranchDetail,
   unnamedBranches,
   type NamedSlice,
-} from '../rules/slice-name.js';
+} from '../rules/slice-name.ts';
 
 /**
  * Why `approve` refused.

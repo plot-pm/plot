@@ -1,13 +1,13 @@
-import { boardState, fleetState, type EstateSource } from '../controllers/fleet-state.js';
-import { deliverabilityOf, type DeliverabilityAnswer } from '../controllers/deliverability.js';
-import type { BuildBoardOptions } from '../board.js';
-import { realEstate, type Estate } from '../estate.js';
-import type { Board, Fleet } from '../../contract/schema.js';
+import { boardState, fleetState, type EstateSource } from '../controllers/fleet-state.ts';
+import { deliverabilityOf, type DeliverabilityAnswer } from '../controllers/deliverability.ts';
+import type { BuildBoardOptions } from '../board.ts';
+import { realEstate, type Estate } from '../estate.ts';
+import type { Board, Fleet } from '../../contract/schema.ts';
 import {
   estateFingerprint,
   sameEstate,
   type EstateFingerprint,
-} from './estate-fingerprint.js';
+} from './estate-fingerprint.ts';
 
 /**
  * The master agent's entry point: one call, no HTTP, the controller's own

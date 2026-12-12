@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { centisOf, processesShell, subtreeCentis } from '../src/adapters/processes/processes-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
+import { centisOf, processesShell, subtreeCentis } from '../src/adapters/processes/processes-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
 
 /** `ps -o time=` parsing and the subtree sum that `plot_worker_activity` is read against. */
 describe('centisOf', () => {

@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { answered, failed, placeDelivery } from '@plot-pm/domain';
-import { rowsFromPulse, withDesks, withFixerInFlight } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
-import { deliveryMapping, type DeliveryMapInput, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
+import { rowsFromPulse, withDesks, withFixerInFlight } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
+import { deliveryMapping, type DeliveryMapInput, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
 
 // A planless branch or PR reaches the board through the two planless loops in
 // `rowsFromPulse`, which state `wip` or `claimed` for every row they build. The

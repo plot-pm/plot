@@ -1,5 +1,5 @@
-import { ANCESTOR_WALK_DEPTH } from './default-branch.js';
-import { syncPathVerdict } from './state-sync.js';
+import { ANCESTOR_WALK_DEPTH } from './default-branch.ts';
+import { syncPathVerdict } from './state-sync.ts';
 
 /** One first-parent commit past the settled commit, with the paths it changed. */
 export interface UnsettledCommit {

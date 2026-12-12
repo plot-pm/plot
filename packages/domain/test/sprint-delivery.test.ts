@@ -6,7 +6,7 @@ import {
   sprintDeliveryTitle,
   sprintGroupHeader,
   type Reader,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 const jan: Reader = { hostUser: 'jwloka', directory };

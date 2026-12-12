@@ -12,8 +12,8 @@ import { verifyRunFixture, type VerifyRunCall } from '@plot-pm/domain/adapters/v
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
 import { jurorPath } from '@plot-pm/domain/rules/panel';
 import type { PlanStore, Scripts, Trees } from '@plot-pm/domain';
-import { claims, prepare, record, type Context } from '../../src/server/entry/verify.js';
-import type { PushLock } from '../../src/server/entry/ladder.js';
+import { claims, prepare, record, type Context } from '../../src/server/entry/verify.ts';
+import type { PushLock } from '../../src/server/entry/ladder.ts';
 
 /** Every child process any module started while armed: the API name and the program. */
 const spawned = vi.hoisted(() => ({ armed: false, calls: [] as [string, unknown][] }));

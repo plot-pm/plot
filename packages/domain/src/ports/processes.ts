@@ -1,8 +1,8 @@
-import type { PortResult } from '../port-result.js';
-import type { WorkerState, WorkerActivity } from '../entities/fleet.js';
-import type { ProcessRow } from '../rules/pid-current.js';
+import type { PortResult } from '../port-result.ts';
+import type { WorkerState, WorkerActivity } from '../entities/fleet.ts';
+import type { ProcessRow } from '../rules/pid-current.ts';
 
-export type { ProcessRow } from '../rules/pid-current.js';
+export type { ProcessRow } from '../rules/pid-current.ts';
 
 /**
  * What a caller already read of a desk in the same pass, so the worker-state

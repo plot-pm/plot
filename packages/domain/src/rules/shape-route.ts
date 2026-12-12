@@ -4,12 +4,12 @@
  *
  * @concept plan-shape
  */
-import type { ShapeRoundRecord } from '../entities/shape-round-record.js';
-import type { RunLogLine } from '../ports/run-log.js';
-import { approvalArm, type ArmShape } from './approval-arm.js';
-import { personCause } from './person-cause.js';
-import { routeOutcome, type RouteSeverity } from './route-outcome.js';
-import { shapeRefusal } from './shape-refusal.js';
+import type { ShapeRoundRecord } from '../entities/shape-round-record.ts';
+import type { RunLogLine } from '../ports/run-log.ts';
+import { approvalArm, type ArmShape } from './approval-arm.ts';
+import { personCause } from './person-cause.ts';
+import { routeOutcome, type RouteSeverity } from './route-outcome.ts';
+import { shapeRefusal } from './shape-refusal.ts';
 
 /** Why a ticket plan waits for a person, as its route line names it. */
 export type ShapeRouteCause = 'shape-h' | 'shape-disagreement' | 'shape-o' | 'shape-juror-absent';

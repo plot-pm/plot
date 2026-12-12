@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import type { AgentRow, Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import type { AgentRow, Fleet } from '../../src/contract/schema.ts';
 
 /**
  * A WAVE ROW IS A WAVE ROW EVERYWHERE — measured in a browser, WORKING included.

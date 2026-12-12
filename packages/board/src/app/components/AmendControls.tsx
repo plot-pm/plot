@@ -2,10 +2,10 @@ import { createContext, useContext, useState } from 'react';
 import { amendAction, editHoldAction, editHoldLine, editHoldViewOf, type AmendFacts } from '@plot-pm/domain/rules/amend-action';
 import type { AmendPr } from '@plot-pm/domain/rules/amend-target';
 import type { EditHold } from '@plot-pm/domain/rules/edit-hold';
-import type { AgentRow, RoleRunPayload } from '../../contract/schema.js';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
-import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
+import type { AgentRow, RoleRunPayload } from '../../contract/schema.ts';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
 
 /** What the board holds for the amend controls: the fleet rows, the role runs, the edit holds, and the unattended flag. */
 export interface AmendReadings {

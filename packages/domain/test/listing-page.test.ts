@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { listingPagingFor, walkToLimit } from '../src/adapters/host/listing-paging.js';
+import { listingPagingFor, walkToLimit } from '../src/adapters/host/listing-paging.ts';
 import {
   GH_PAGE_ROWS, githubExtraPages, githubListingPages, listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListingPaging,
-} from '../src/rules/listing-page.js';
+} from '../src/rules/listing-page.ts';
 
 const honours: ListingPaging = { kind: 'honours-limit' };
 const fifty: ListingPaging = { kind: 'fixed-page', pageLength: 50 };

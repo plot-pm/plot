@@ -1,16 +1,16 @@
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { unlinkSync } from 'node:fs';
-import type { ChannelConnection, ChannelPort } from '../../ports/channel.js';
+import type { ChannelConnection, ChannelPort } from '../../ports/channel.ts';
 import {
   decode,
   encode,
   type ChannelMessage,
-} from '../../entities/channel-message.js';
-import { MEASURABLE, absorb, admit, monitorLiveness, onJoin, route } from '../../rules/channel.js';
-import { FindingSchema, type Finding, type MonitorName } from '../../entities/finding.js';
-import { SNAPSHOT_PROTOCOL, isServed, type Subscription } from '../../entities/subscription.js';
-import type { ReadingKey, RepoSnapshot } from '../../entities/snapshot.js';
-import { deltaOf } from '../../rules/snapshot-delta.js';
+} from '../../entities/channel-message.ts';
+import { MEASURABLE, absorb, admit, monitorLiveness, onJoin, route } from '../../rules/channel.ts';
+import { FindingSchema, type Finding, type MonitorName } from '../../entities/finding.ts';
+import { SNAPSHOT_PROTOCOL, isServed, type Subscription } from '../../entities/subscription.ts';
+import type { ReadingKey, RepoSnapshot } from '../../entities/snapshot.ts';
+import { deltaOf } from '../../rules/snapshot-delta.ts';
 
 /**
  * The channel's transport: a unix socket under `.plot/`, speaking NDJSON.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
+import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.ts';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
 import {
   commitsAhead,
   commitsBetween,
@@ -13,7 +13,7 @@ import {
   syncPrAt,
   type StateSyncPorts,
   type StateSyncSource,
-} from '../src/workflows/state-sync.js';
+} from '../src/workflows/state-sync.ts';
 
 const stateTarget = (key: string): StateWriteTarget => {
   const t = writeTarget(key, 'main');

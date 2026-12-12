@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deskFixture, deskFixtureCalls } from '../src/adapters/desk/desk-fixture.js';
-import { deskFs } from '../src/adapters/desk/desk-fs.js';
-import type { Finding } from '../src/entities/finding.js';
-import { findingsInText, MAX_LOG_BYTES } from '../src/rules/monitor-log.js';
+import { deskFixture, deskFixtureCalls } from '../src/adapters/desk/desk-fixture.ts';
+import { deskFs } from '../src/adapters/desk/desk-fs.ts';
+import type { Finding } from '../src/entities/finding.ts';
+import { findingsInText, MAX_LOG_BYTES } from '../src/rules/monitor-log.ts';
 
 const finding = (over: Partial<Finding> = {}): Finding => ({
   monitor: 'AgentMonitor',

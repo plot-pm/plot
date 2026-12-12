@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   BuildStateSchema, buildIsRunning, buildConclusion, buildFailed,
   type Build, type BuildPipeline,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * Two entities, not one — and a rollup that is neither.

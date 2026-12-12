@@ -8,8 +8,8 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
 import type { Finding, MonitorName } from '@plot-pm/domain/entities/finding';
 import type { Worktree } from '@plot-pm/domain/entities/worktree';
 import type { ChannelMessage } from '@plot-pm/domain/entities/channel-message';
-import { runIndexMonitor } from '../../src/shared/index-monitor.js';
-import { runDeskRelay, type DeskRelayWorld } from '../../src/shared/desk-relay.js';
+import { runIndexMonitor } from '../../src/shared/index-monitor.ts';
+import { runDeskRelay, type DeskRelayWorld } from '../../src/shared/desk-relay.ts';
 
 const NOW = '2026-10-10T12:00:00Z';
 

@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { additionsOf, authorsOf, commitSubjectsOf, firstParentCommitsOf, mergesOf, refsGit, stagedEntriesOf, stagedPathsOf } from '../src/adapters/refs/refs-git.js';
-import { runBytes, runProcess, asText } from '../src/adapters/run-script.js';
-import { commitsAhead } from '../src/workflows/state-sync.js';
+import { additionsOf, authorsOf, commitSubjectsOf, firstParentCommitsOf, mergesOf, refsGit, stagedEntriesOf, stagedPathsOf } from '../src/adapters/refs/refs-git.ts';
+import { runBytes, runProcess, asText } from '../src/adapters/run-script.ts';
+import { commitsAhead } from '../src/workflows/state-sync.ts';
 
 /**
  * The git adapter against a REAL repository, because that is the only thing it

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { openMemoAnswer, type OpenListingMemo } from '../src/rules/open-listing-memo.js';
+import { openMemoAnswer, type OpenListingMemo } from '../src/rules/open-listing-memo.ts';
 
 const T = 1_700_000_000_000;
 const BEAT = 60_000;

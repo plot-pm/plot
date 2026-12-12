@@ -1,4 +1,4 @@
-import type { Checks } from '../entities/pr.js';
+import type { Checks } from '../entities/pr.ts';
 
 /**
  * Whether the merge counts a passing CI check on the pinned head.

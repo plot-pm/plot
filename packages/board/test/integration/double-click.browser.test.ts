@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
 import { startServer, rmTree, boxedDir } from '../helpers.mjs';
-import { openCatalogue, type Catalogue, launchBrowser } from '../catalogue/index.js';
+import { openCatalogue, type Catalogue, launchBrowser } from '../catalogue/index.ts';
 
 // @needs-real-board: the last test asserts that both buttons refuse over a non-localhost binding, which no mock can be
 //

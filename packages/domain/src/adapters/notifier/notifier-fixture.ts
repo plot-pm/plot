@@ -1,4 +1,4 @@
-import type { Notifier, NotifySendResult } from '../../ports/notifier.js';
+import type { Notifier, NotifySendResult } from '../../ports/notifier.ts';
 
 /** What a fixture notifier answers from. */
 export interface NotifierFixture {

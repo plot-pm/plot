@@ -1,4 +1,4 @@
-import type { PrIndex, PrIndexRow } from '../entities/pr-index.js';
+import type { PrIndex, PrIndexRow } from '../entities/pr-index.ts';
 
 /**
  * The one PR state a stored row is trusted for without asking the host.

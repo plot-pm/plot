@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { classify } from '../../src/server/fleet.js';
-import { DRAFT_PLAN_NOTE } from '../../src/contract/schema.js';
-import type { BranchState, WorkerState } from '../../src/contract/schema.js';
+import { classify } from '../../src/server/fleet.ts';
+import { DRAFT_PLAN_NOTE } from '../../src/contract/schema.ts';
+import type { BranchState, WorkerState } from '../../src/contract/schema.ts';
 
 // THE DRAFT RULE READS EVERY STATE.
 //

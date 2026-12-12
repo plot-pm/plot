@@ -15,11 +15,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
-import { buildBoard } from '../../src/server/board.js';
-import { deliverability } from '../../src/server/deliver.js';
+import { buildBoard } from '../../src/server/board.ts';
+import { deliverability } from '../../src/server/deliver.ts';
 import {
   lastCompletePulseFor, stopFleetRefresh,
-} from '../../src/server/fleet.js';
+} from '../../src/server/fleet.ts';
 
 /** The real helpers, for the parse `deliverability` makes of a plan FILE. */
 const REAL_SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

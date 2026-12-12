@@ -1,14 +1,14 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeReleaseHold,
   encodeReleaseHold,
   type ReleaseHoldRecord,
-} from '../../entities/release-hold.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { ReleaseHoldStore } from '../../ports/release-hold.js';
+} from '../../entities/release-hold.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { ReleaseHoldStore } from '../../ports/release-hold.ts';
 
 /** Where the record lives under a state home. */
 export const releaseHoldPath = (home: StateHome): string =>

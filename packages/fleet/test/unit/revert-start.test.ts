@@ -8,7 +8,7 @@ import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entiti
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { CandidateRuns } from '@plot-pm/domain/rules/default-branch';
 
-import { repairRevertTick, type RevertWorld } from '../../src/shared/revert-start.js';
+import { repairRevertTick, type RevertWorld } from '../../src/shared/revert-start.ts';
 
 const T0 = Date.parse('2026-10-30T10:00:00.000Z');
 const HOUR = 3_600_000;

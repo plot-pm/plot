@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { clockManual } from '../src/adapters/clock/clock-system.js';
-import { CLOCK_DRIFT_BOUND_MS, clockDrift, type ClockReading } from '../src/rules/clock-drift.js';
+import { clockManual } from '../src/adapters/clock/clock-system.ts';
+import { CLOCK_DRIFT_BOUND_MS, clockDrift, type ClockReading } from '../src/rules/clock-drift.ts';
 
 const at = (wall: number, monotonic: number): ClockReading => ({ wall, monotonic });
 

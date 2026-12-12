@@ -6,8 +6,8 @@ import { trackerFixture } from '@plot-pm/domain/adapters/tracker/tracker-fixture
 import { foldVerification } from '@plot-pm/domain/rules/verification';
 import { ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
 import type { PlanStore } from '@plot-pm/domain';
-import { openRefutedIssues } from '../../src/server/entry/verify.js';
-import { writeTicketRecords } from '../../src/server/entry/sprint-ticket-write.js';
+import { openRefutedIssues } from '../../src/server/entry/verify.ts';
+import { writeTicketRecords } from '../../src/server/entry/sprint-ticket-write.ts';
 
 const sprintText = (state: string, member: string): string =>
   `- **State:** ${state}\n\n### Must Have\n\n${member}\n\n## Notes\n\n### Scope Changes\n\n- 2026-11-08: x\n`;
@@ -95,7 +95,7 @@ describe('the opener of a ticket', () => {
 
 describe('the ticket mark', () => {
   it('shows for a recorded ticket and stays absent for a ticket with no record', async () => {
-    const { ticketMarkFor } = await import('../../src/app/lib/agent-rows/delivery-readings.js');
+    const { ticketMarkFor } = await import('../../src/app/lib/agent-rows/delivery-readings.ts');
     const { recordOpenedTicket } = await import('@plot-pm/domain/rules/sprint-ticket-record');
     const { content } = recordOpenedTicket(sprintText('Active', '- [ ] [p] P'), '2026-11-10', '3301', 'feature/x');
     expect(ticketMarkFor([content], '3301')).toBe('opened by sprint');

@@ -13,7 +13,7 @@ import {
   changesetsIn,
   worldFrom,
   type SupervisorWorld,
-} from '../../src/shared/supervisor.js';
+} from '../../src/shared/supervisor.ts';
 import {
   tick,
   tickLine,
@@ -27,13 +27,13 @@ import {
   unblockApplier,
   unblockLines,
   type UnblockPorts,
-} from '../../src/server/entry/registryd.js';
+} from '../../src/server/entry/registryd.ts';
 import type { UnblockWrite } from '@plot-pm/domain/workflows/decision';
-import type { QueueWorld } from '../../src/shared/queue-reading.js';
-import type { AgentEntry } from '../../src/shared/registry.js';
-import { markerReading, type MarkerReading } from '../../src/shared/worker-question.js';
-import { escalationMemory, readEscalations, recordedRungsFor } from '../../src/shared/escalations.js';
-import { notifyEscalations, queueWorldForRepo } from '../../src/server/entry/registryd-main.js';
+import type { QueueWorld } from '../../src/shared/queue-reading.ts';
+import type { AgentEntry } from '../../src/shared/registry.ts';
+import { markerReading, type MarkerReading } from '../../src/shared/worker-question.ts';
+import { escalationMemory, readEscalations, recordedRungsFor } from '../../src/shared/escalations.ts';
+import { notifyEscalations, queueWorldForRepo } from '../../src/server/entry/registryd-main.ts';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { answered, PR_INDEX_VERSION } from '@plot-pm/domain';
 import { parseQuestionEscalation } from '@plot-pm/domain/rules/question-escalation';

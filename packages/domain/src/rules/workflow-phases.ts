@@ -1,7 +1,7 @@
-import type { StoryStatus } from '../entities/story.js';
-import { StoryStatusSchema } from '../entities/story.js';
-import type { WorkflowName } from '../entities/workflow.js';
-import type { Phase } from '../entities/workflow.js';
+import type { StoryStatus } from '../entities/story.ts';
+import { StoryStatusSchema } from '../entities/story.ts';
+import type { WorkflowName } from '../entities/workflow.ts';
+import type { Phase } from '../entities/workflow.ts';
 
 /** A plan state a phase can hold. `rejected` and `superseded` are absent: no phase holds them. */
 export type DeclarablePlanState = 'draft' | 'design' | 'approved' | 'delivered' | 'released';

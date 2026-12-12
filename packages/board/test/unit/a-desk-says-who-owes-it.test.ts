@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import { readSupervisionReport, NO_SUPERVISION_REPORT } from '../../src/server/supervision-report-reading.js';
-import { tupleFromRow, statusWithCause } from '../../src/app/lib/tuple-row.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import { readSupervisionReport, NO_SUPERVISION_REPORT } from '../../src/server/supervision-report-reading.ts';
+import { tupleFromRow, statusWithCause } from '../../src/app/lib/tuple-row.ts';
 import { FLEET_TICK_STALE_SECONDS } from '@plot-pm/domain';
-import type { FleetReading, AgentRow } from '../../src/contract/schema.js';
+import type { FleetReading, AgentRow } from '../../src/contract/schema.ts';
 import type { SupervisionReport } from '@plot-pm/domain/entities/supervision-report';
 import type { SupervisionReportStore } from '@plot-pm/domain/ports/supervision-report';
 

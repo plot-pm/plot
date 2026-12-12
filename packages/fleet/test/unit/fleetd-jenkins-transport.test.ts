@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeJenkins, type JenkinsComposition } from '@plot-pm/domain/adapters/build/jenkins-api';
 import { hostTransportLine } from '@plot-pm/domain/rules/host-transport';
-import { jenkinsTransportOf, withJenkinsTransport } from '../../src/server/entry/registryd-main.js';
+import { jenkinsTransportOf, withJenkinsTransport } from '../../src/server/entry/registryd-main.ts';
 
 const instance = async (): Promise<string> => 'jenkins.example.org/team/portal';
 const choice = { transport: 'in-process', reason: 'a token resolved', tokenSource: 'GH_TOKEN' } as const;

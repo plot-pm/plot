@@ -1,6 +1,6 @@
-import type { ReapRefusal } from '../entities/worktree.js';
-import type { ContinueLockReading } from './continue-lock.js';
-import type { AheadReading } from './movable.js';
+import type { ReapRefusal } from '../entities/worktree.ts';
+import type { ContinueLockReading } from './continue-lock.ts';
+import type { AheadReading } from './movable.ts';
 
 /**
  * What the host was able to say about whether a branch's work landed.

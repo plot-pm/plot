@@ -3,16 +3,16 @@ import { join } from 'node:path';
 import { SCAN_LISTING_FILENAME } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { between, treeOf } from './census-session.js';
-import { CENSUS_ROWS, recordCount, rowTitle } from './census-rows.js';
-import type { CensusFixture } from './census-report.js';
-import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.js';
-import { startFleetd } from './fleetd-driver.js';
-import { buildSandbox, githubPr, type Sandbox } from './sandbox.js';
-import { BITBUCKET_ROUTE, JENKINS_ROUTE, REALM_ROUTE } from './stub-host.js';
-import { passWindows } from './census-settle.js';
-import { censusGate, findStrace } from './strace-run.js';
-import type { ExecRecord, StraceCensus } from './strace-execs.js';
+import { between, treeOf } from './census-session.ts';
+import { CENSUS_ROWS, recordCount, rowTitle } from './census-rows.ts';
+import type { CensusFixture } from './census-report.ts';
+import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.ts';
+import { startFleetd } from './fleetd-driver.ts';
+import { buildSandbox, githubPr, type Sandbox } from './sandbox.ts';
+import { BITBUCKET_ROUTE, JENKINS_ROUTE, REALM_ROUTE } from './stub-host.ts';
+import { passWindows } from './census-settle.ts';
+import { censusGate, findStrace } from './strace-run.ts';
+import type { ExecRecord, StraceCensus } from './strace-execs.ts';
 
 // fleetd per completed pass (S4, S5, S6, S8, P2, P3, P4, P5, P7, P8, P9, P10, P11), counted under `strace -f`
 // over the census entry, which runs fleetd's `run` in its loop mode on a clock

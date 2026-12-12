@@ -5,7 +5,7 @@ import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { OPEN_SWEEP_MS, openSweepDue, vanishedOpenNumbers } from '@plot-pm/domain/rules/open-sweep';
 import { mapsOfRows, type PrRecord } from '@plot-pm/domain/rules/pr-maps';
 
-import { PR_LIMIT, applyPrMaps, storeRow, writePrStore, type IssueGateReading, type PrState } from './pr-refresh.js';
+import { PR_LIMIT, applyPrMaps, storeRow, writePrStore, type IssueGateReading, type PrState } from './pr-refresh.ts';
 
 /** The most recorded numbers one pass asks the host about. */
 export const RECORDED_PR_ASK_CAP = 5;

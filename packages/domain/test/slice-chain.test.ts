@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isChainedHeading, type ChainedBranchLine } from '../src/rules/slice-chain.js';
+import { isChainedHeading, type ChainedBranchLine } from '../src/rules/slice-chain.ts';
 
 describe('isChainedHeading', () => {
   it('reads a heading of one branch as a chain', () => {

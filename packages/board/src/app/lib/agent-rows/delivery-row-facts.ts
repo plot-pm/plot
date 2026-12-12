@@ -17,10 +17,10 @@ import {
 import { resolvePerson } from '@plot-pm/domain/entities/person';
 import { unnamedDeskLabel } from '@plot-pm/domain/rules/desk-manifest';
 import { releaseWaitingOf } from '@plot-pm/domain/rules/release-hold-person';
-import { isLiveState, type AgentRow } from '../../../contract/schema.js';
-import { agentLabel, ciOf, itemIdOfRow, reviewOf, type DeliveryMapping } from './delivery-readings.js';
-import { shortSessionId, worktreeName } from '../tuple-row.js';
-import { activityPace } from './activity.js';
+import { isLiveState, type AgentRow } from '../../../contract/schema.ts';
+import { agentLabel, ciOf, itemIdOfRow, reviewOf, type DeliveryMapping } from './delivery-readings.ts';
+import { shortSessionId, worktreeName } from '../tuple-row.ts';
+import { activityPace } from './activity.ts';
 
 const youngest = (values: readonly (number | null | undefined)[]): number | undefined => {
   const known = values.filter((v): v is number => typeof v === 'number');

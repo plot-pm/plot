@@ -1,6 +1,6 @@
-import type { Ending, EndingReading, EndingReason } from '../entities/ending.js';
-import type { CommitReading } from './sample.js';
-import type { DeskDeadAnswer } from './desk-dead.js';
+import type { Ending, EndingReading, EndingReason } from '../entities/ending.ts';
+import type { CommitReading } from './sample.ts';
+import type { DeskDeadAnswer } from './desk-dead.ts';
 
 /**
  * What one tick read of a desk whose worker ended, for {@link endingAction}

@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { readingsFrom } from '../../board/src/server/entry/agent-state.js';
-import { agentState } from '../src/rules/agent-state.js';
-import { AgentStateSchema } from '../src/entities/agent.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { readDesks, type AgentStateRow, type Estate } from './production.js';
+import { readingsFrom } from '../../board/src/server/entry/agent-state.ts';
+import { agentState } from '../src/rules/agent-state.ts';
+import { AgentStateSchema } from '../src/entities/agent.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { readDesks, type AgentStateRow, type Estate } from './production.ts';
 
 /**
  * DOES `agentState` ANSWER WHAT `plot_worker_state` ANSWERS, on every desk on

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import type { GithubAnswer, GithubApi, GithubRequest } from '../src/adapters/host/github-api.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import type { GithubAnswer, GithubApi, GithubRequest } from '../src/adapters/host/github-api.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 const FIRST_RED = '35539a20c'.padEnd(40, '0');
 const LATER_RED = '501d32861'.padEnd(40, '0');

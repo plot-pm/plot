@@ -5,9 +5,9 @@ import { PrIndexRowSchema, type PrIndexRow } from '@plot-pm/domain/entities/pr-i
 import { emptySnapshot } from '@plot-pm/domain/entities/snapshot';
 import { recordReading } from '@plot-pm/domain/rules/snapshot-record';
 
-import { readListingFixtures, replayClient, startGithubReplay, type RecordedExchange } from '../../../domain/test/fixtures/github-replay.js';
-import { storeRow, type PrRecord } from '../../src/shared/pr-refresh.js';
-import { readOf } from '../../src/shared/snapshot-fill.js';
+import { readListingFixtures, replayClient, startGithubReplay, type RecordedExchange } from '../../../domain/test/fixtures/github-replay.ts';
+import { storeRow, type PrRecord } from '../../src/shared/pr-refresh.ts';
+import { readOf } from '../../src/shared/snapshot-fill.ts';
 
 /**
  * A change in any field a rule reads from the in-process listing is a change

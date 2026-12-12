@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { conflictActionOf, type ConflictActionReadings } from '../src/rules/conflict-action.js';
+import { conflictActionOf, type ConflictActionReadings } from '../src/rules/conflict-action.ts';
 
 const base: ConflictActionReadings = { fixer: 'unread', fleet: 'running', liveWorker: false };
 

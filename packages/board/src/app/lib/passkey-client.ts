@@ -2,9 +2,9 @@
 // (registration) and the release PR row (release approval). The server decides;
 // this file only calls.
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import { ACTION_TIMEOUT_MS } from './bounded-fetch.js';
-import { assertWith, b64url, refusalWording, registrationKey, type IssuedChallenge } from './passkey.js';
-import { boardBase, boardScopedAt, boardUrl } from './board-path.js';
+import { ACTION_TIMEOUT_MS } from './bounded-fetch.ts';
+import { assertWith, b64url, refusalWording, registrationKey, type IssuedChallenge } from './passkey.ts';
+import { boardBase, boardScopedAt, boardUrl } from './board-path.ts';
 
 /**
  * The user handle a board registers its passkey under.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { markReadyDecision, type MarkReadyReadings } from '../src/rules/mark-ready.js';
-import type { AgentState } from '../src/entities/agent.js';
+import { markReadyDecision, type MarkReadyReadings } from '../src/rules/mark-ready.ts';
+import type { AgentState } from '../src/entities/agent.ts';
 
 const SHA = 'abc1234';
 

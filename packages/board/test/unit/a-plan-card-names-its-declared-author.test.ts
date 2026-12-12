@@ -9,8 +9,8 @@ import { planRecord, refsFixture, type RefsFixture } from '@plot-pm/domain/adapt
 import type { TreeBlob } from '@plot-pm/domain/ports/refs';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 
-import { buildBoard, buildBoardFrom } from '../../src/server/board.js';
-import type { Card } from '../../src/contract/schema.js';
+import { buildBoard, buildBoardFrom } from '../../src/server/board.ts';
+import type { Card } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

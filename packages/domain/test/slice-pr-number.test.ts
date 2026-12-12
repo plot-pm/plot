@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { slicePrNumber } from '../src/rules/slice-pr-number.js';
+import { slicePrNumber } from '../src/rules/slice-pr-number.ts';
 
 describe('slicePrNumber — the PR of this repository a slice line names', () => {
   it('reads the number of an arrow', () => {

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
-import { FleetReadingSchema } from '../src/entities/fleet.js';
-import { answered, isAnswered } from '../src/port-result.js';
-import type { Host } from '../src/ports/host.js';
-import { readCarriedPrStates } from '../src/rules/scan-listing.js';
-import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
-import { readBranchReadings } from '../src/workflows/plan-walk-branches.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { FleetReadingSchema } from '../src/entities/fleet.ts';
+import { answered, isAnswered } from '../src/port-result.ts';
+import type { Host } from '../src/ports/host.ts';
+import { readCarriedPrStates } from '../src/rules/scan-listing.ts';
+import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
+import { readBranchReadings } from '../src/workflows/plan-walk-branches.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
 
 const PLAN = 'docs/plans/2026-12-01-a-plan.md';
 

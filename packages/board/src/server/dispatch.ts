@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { readConfig, scriptsFor } from './board.js';
-import { readTail, type LogMissReason } from './worker-log.js';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
-import { localCapability } from './controllers/caller.js';
+import type { BuildBoardOptions } from './board.ts';
+import { readConfig, scriptsFor } from './board.ts';
+import { readTail, type LogMissReason } from './worker-log.ts';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
+import { localCapability } from './controllers/caller.ts';
 import { bodyBranch, dispatchHome, startReadingFromPulses, startDispatch } from '@plot-pm/fleet/shared/dispatch-command';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';

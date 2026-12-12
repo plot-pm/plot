@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { UnblockerDueReading } from '../src/rules/unblocker-due.js';
-import { unblockerDue } from '../src/rules/unblocker-due.js';
+import type { UnblockerDueReading } from '../src/rules/unblocker-due.ts';
+import { unblockerDue } from '../src/rules/unblocker-due.ts';
 
 const reading = (over: Partial<UnblockerDueReading> = {}): UnblockerDueReading => ({
   marker: { askedAt: '2026-10-30T12:00:00.000Z' },

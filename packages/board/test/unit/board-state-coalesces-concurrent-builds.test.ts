@@ -13,7 +13,7 @@
 // coalescing cases.
 import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import type { Board } from '../../src/contract/schema.js';
+import type { Board } from '../../src/contract/schema.ts';
 import type { PortResult, RefState, Refs } from '@plot-pm/domain';
 
 const calls = vi.hoisted(() => ({ count: 0, failing: false }));
@@ -26,8 +26,8 @@ const FIXTURE_BOARD: Board = {
   server: { restartCommand: '', port: 0, branch: '', hostUser: '', gitEmail: '', people: {}, repo: '', ci: '' },
 } as unknown as Board;
 
-vi.mock('../../src/server/board.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/board.js')>();
+vi.mock('../../src/server/board.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/board.ts')>();
   return {
     ...real,
     buildBoard: async (): Promise<Board> => {
@@ -39,8 +39,8 @@ vi.mock('../../src/server/board.js', async (importOriginal) => {
   };
 });
 
-import { boardState, realEstateSource, type EstateSource } from '../../src/server/controllers/fleet-state.js';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import { boardState, realEstateSource, type EstateSource } from '../../src/server/controllers/fleet-state.ts';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 
 const opts = { repoRoot: process.cwd(), scriptsDir: 'skills/plot/scripts' } as BuildBoardOptions;
 

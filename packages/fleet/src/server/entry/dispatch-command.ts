@@ -8,9 +8,9 @@ import { refusedSlicesFile } from '@plot-pm/domain/adapters/refused-slices/refus
 import { refusedRetriesFile } from '@plot-pm/domain/adapters/refused-retries/refused-retries-file';
 import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
 import { callerOf, type Caller, type DetachedProcess, type FleetReading, type RefusedRetryMarks, type RefusedSliceRecord, type RunLog, type Scripts } from '@plot-pm/domain';
-import { agentLogPath } from '../../shared/agent-log.js';
-import { parseRunMarker, type BoardConfigReader } from '../../shared/board-run.js';
-import { implementLogPath, implementStatePath } from '../../shared/implement-run.js';
+import { agentLogPath } from '../../shared/agent-log.ts';
+import { parseRunMarker, type BoardConfigReader } from '../../shared/board-run.ts';
+import { implementLogPath, implementStatePath } from '../../shared/implement-run.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import {
   BRANCH_RE,
@@ -22,7 +22,7 @@ import {
   SLUG_RE,
   startReadingFromPulse,
   startDispatch,
-} from '../../shared/dispatch-command.js';
+} from '../../shared/dispatch-command.ts';
 
 /**
  * The master agent's `dispatch` controller, with no board and no HTTP.

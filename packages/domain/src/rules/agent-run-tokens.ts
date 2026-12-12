@@ -1,5 +1,5 @@
-import { decodeSliceSpend, isRunLine, type SliceSpendRun, type TokenCountsRecord } from '../entities/slice-spend.js';
-import type { AgentRole } from './delivery-placement.js';
+import { decodeSliceSpend, isRunLine, type SliceSpendRun, type TokenCountsRecord } from '../entities/slice-spend.ts';
+import type { AgentRole } from './delivery-placement.ts';
 
 /** The `role` a run line carries for an agent role: the worker loop writes `worker`, every other role its own name. */
 export const runLineRoleOf = (role: AgentRole): string => (role === 'loop' ? 'worker' : role);

@@ -22,9 +22,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { readAgentRegistry, AGENT_MANIFEST_DIR, type AgentEntry } from '@plot-pm/fleet/shared/registry';
-import { agentAvailability, agentStateStatus } from '../../src/app/lib/tuple-row.js';
+import { agentAvailability, agentStateStatus } from '../../src/app/lib/tuple-row.ts';
 import { freeAgentCount, freeAgentLabels } from '@plot-pm/domain';
-import type { FleetReading } from '../../src/contract/schema.js';
+import type { FleetReading } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.mjs';
 
 let root = '';

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { refusalKind } from '@plot-pm/domain';
 
-import { prStatusEntry } from '../../src/app/lib/agent-rows/host-notes.js';
-import type { Fleet } from '../../src/contract/schema.js';
+import { prStatusEntry } from '../../src/app/lib/agent-rows/host-notes.ts';
+import type { Fleet } from '../../src/contract/schema.ts';
 
 /** A refused credential reads "sign in" with the connector's fix, never as an outage. */
 describe('a refused credential on the PR footer', () => {

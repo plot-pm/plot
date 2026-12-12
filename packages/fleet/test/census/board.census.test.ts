@@ -3,15 +3,15 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { startBoard, type BoardRun } from './board-driver.js';
-import { between, treeOf } from './census-session.js';
-import { CENSUS_ROWS, recordCount, rowTitle } from './census-rows.js';
-import type { CensusFixture } from './census-report.js';
-import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.js';
-import { startFleetd, type FleetdRun } from './fleetd-driver.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
-import { censusGate, findStrace } from './strace-run.js';
-import type { ExecRecord, StraceCensus } from './strace-execs.js';
+import { startBoard, type BoardRun } from './board-driver.ts';
+import { between, treeOf } from './census-session.ts';
+import { CENSUS_ROWS, recordCount, rowTitle } from './census-rows.ts';
+import type { CensusFixture } from './census-report.ts';
+import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.ts';
+import { startFleetd, type FleetdRun } from './fleetd-driver.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
+import { censusGate, findStrace } from './strace-run.ts';
+import type { ExecRecord, StraceCensus } from './strace-execs.ts';
 
 // The board over a wall-clock window (S1, S2, S3, S7, and P3 for the board). The
 // board's pulse takes no injected clock (`startPulse(clockSystem(), …)`), so

@@ -1,5 +1,5 @@
-import type { PrIndex } from '../entities/pr-index.js';
-import type { PrListing } from '../ports/host.js';
+import type { PrIndex } from '../entities/pr-index.ts';
+import type { PrListing } from '../ports/host.ts';
 
 /** The shortest time between two open sweeps, in ms: one hour. */
 export const OPEN_SWEEP_MS = 3_600_000;

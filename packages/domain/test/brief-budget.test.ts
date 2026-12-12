@@ -7,7 +7,7 @@ import {
   outstandingAsks,
   outstandingEnds,
   outstandingWaits,
-} from '../src/rules/brief-budget.js';
+} from '../src/rules/brief-budget.ts';
 
 describe('outstandingAsks', () => {
   it('drops an ask whose brief landed', () => {

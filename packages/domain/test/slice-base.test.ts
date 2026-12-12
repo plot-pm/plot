@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import { chooseSprintPlans, planBaseOf, sliceBaseRef, sprintPlanReads } from '../src/rules/slice-base.js';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import { chooseSprintPlans, planBaseOf, sliceBaseRef, sprintPlanReads } from '../src/rules/slice-base.ts';
 
 const record = (file: string, sprint: string, error?: string): PlanRecord =>
   ({ file, sprint, ...(error === undefined ? {} : { error }) }) as unknown as PlanRecord;

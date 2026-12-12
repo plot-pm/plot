@@ -1,8 +1,8 @@
-import { findingKey, type Finding } from '../entities/finding.js';
-import type { DefaultBranchReading } from '../entities/default-branch.js';
-import type { PrIndex, PrIndexRow } from '../entities/pr-index.js';
-import { settledRed } from './default-branch.js';
-import { CHECKS_SHA_MISSING } from './checks-reading.js';
+import { findingKey, type Finding } from '../entities/finding.ts';
+import type { DefaultBranchReading } from '../entities/default-branch.ts';
+import type { PrIndex, PrIndexRow } from '../entities/pr-index.ts';
+import { settledRed } from './default-branch.ts';
+import { CHECKS_SHA_MISSING } from './checks-reading.ts';
 
 /** How long after the host merged a PR its `pr merged` finding holds. */
 export const MERGED_WINDOW_MS = 24 * 60 * 60 * 1000;

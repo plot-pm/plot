@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { censusGate, findStrace } from './strace-run.js';
-import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.js';
-import { startFleetd } from './fleetd-driver.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
-import { BITBUCKET_ROUTE } from './stub-host.js';
+import { censusGate, findStrace } from './strace-run.ts';
+import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.ts';
+import { startFleetd } from './fleetd-driver.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
+import { BITBUCKET_ROUTE } from './stub-host.ts';
 
 // A Bitbucket repository with `CI: jenkins` reads every listing in-process,
 // the rich open read included, because fleetd holds a Jenkins client and

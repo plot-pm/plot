@@ -1,7 +1,7 @@
 import { processesShell, shellContext } from '@plot-pm/domain/adapters';
 import { isAnswered, pulseBranchReading } from '@plot-pm/domain';
-import { readConfigAsync, type BuildBoardOptions } from './board.js';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
+import { readConfigAsync, type BuildBoardOptions } from './board.ts';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
 import { transcriptFacts, type TranscriptFacts } from '@plot-pm/fleet/shared/transcript';
 
 /**

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { claimedWithoutWorkerRows, fleetRowFacts, notWorkingEntries, workingAgentRows } from '../../src/app/lib/agent-rows/working-agents.js';
+import { claimedWithoutWorkerRows, fleetRowFacts, notWorkingEntries, workingAgentRows } from '../../src/app/lib/agent-rows/working-agents.ts';
 import {
   AgentEntrySchema,
   AgentRowSchema,
   AgentStateSchema,
   type AgentEntry,
   type AgentRow,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 
 /**
  * WORKING RENDERS THE WORKERS THAT ARE WORKING —

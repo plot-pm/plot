@@ -9,7 +9,7 @@ import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '@plot-pm/domain/
 import { fleetStateIn } from '@plot-pm/domain/adapters/fleet-state/fleet-state-file';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { fleetdHeartbeatIn } from '@plot-pm/domain/adapters/fleetd-heartbeat/fleetd-heartbeat-file';
-import { bridgedPulse } from '../../src/server/entry/dispatch-command.js';
+import { bridgedPulse } from '../../src/server/entry/dispatch-command.ts';
 
 // The dispatch, continue, restart and restart-stopped commands each read the
 // bridge through `fleetStateVouched`; this proves the vouch through dispatch's

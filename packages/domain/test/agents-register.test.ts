@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { agentsFs } from '../src/adapters/agents/agents-fs.js';
-import { agentsFixture } from '../src/adapters/agents/agents-fixture.js';
+import { agentsFs } from '../src/adapters/agents/agents-fs.ts';
+import { agentsFixture } from '../src/adapters/agents/agents-fixture.ts';
 
 const made: string[] = [];
 const scratch = (): string => {

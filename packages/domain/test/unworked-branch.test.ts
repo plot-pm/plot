@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { noteShown, unworkedPlacement } from '../src/rules/unworked-branch.js';
+import { noteShown, unworkedPlacement } from '../src/rules/unworked-branch.ts';
 
 const WORKING = { group: 'working', startability: 'no-known-worker' } as const;
 

@@ -3,12 +3,12 @@ import { constants } from 'node:fs';
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { budgetOpOf } from '../../entities/budget.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import type { Slots } from '../../ports/slots.js';
-import { bitbucketBudgetAccount } from '../../rules/bitbucket-budget-account.js';
-import { listingBuildMap, plainBuildMap, shapeOfJob, type CiBuildMap } from '../../rules/ci-build-map.js';
-import { ciRunsOf, type CiRun } from '../../rules/ci-sha-runs.js';
+import { budgetOpOf } from '../../entities/budget.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import type { Slots } from '../../ports/slots.ts';
+import { bitbucketBudgetAccount } from '../../rules/bitbucket-budget-account.ts';
+import { listingBuildMap, plainBuildMap, shapeOfJob, type CiBuildMap } from '../../rules/ci-build-map.ts';
+import { ciRunsOf, type CiRun } from '../../rules/ci-sha-runs.ts';
 import {
   jenInstanceUrl,
   jenJobPath,
@@ -17,9 +17,9 @@ import {
   jenSecretFile,
   jenStatusClass,
   jenUrlHost,
-} from '../../rules/jen-url.js';
-import { connectorHttps, throttledOf, type ConnectorCall, type ConnectorReply, type Sent } from '../host/connector-https.js';
-import type { HostRefusal } from '../../ports/host.js';
+} from '../../rules/jen-url.ts';
+import { connectorHttps, throttledOf, type ConnectorCall, type ConnectorReply, type Sent } from '../host/connector-https.ts';
+import type { HostRefusal } from '../../ports/host.ts';
 
 /** The connector word every ledger entry this client writes carries. */
 export const JENKINS_CONNECTOR = 'jenkins';

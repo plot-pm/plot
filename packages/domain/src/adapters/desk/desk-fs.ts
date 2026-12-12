@@ -13,13 +13,13 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { Desk, EndingRecord } from '../../ports/desk.js';
-import type { Trees } from '../../ports/trees.js';
-import type { Finding } from '../../entities/finding.js';
-import { findingsInText, MAX_LOG_BYTES, MONITOR_LOGS } from '../../rules/monitor-log.js';
-import { FREE_WAIT_FILENAME } from '../../rules/desk-loop-alive.js';
-import { AGENT_FINDINGS_FILE, DESK_LOG_FILE } from '../../rules/desk-quiet.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { Desk, EndingRecord } from '../../ports/desk.ts';
+import type { Trees } from '../../ports/trees.ts';
+import type { Finding } from '../../entities/finding.ts';
+import { findingsInText, MAX_LOG_BYTES, MONITOR_LOGS } from '../../rules/monitor-log.ts';
+import { FREE_WAIT_FILENAME } from '../../rules/desk-loop-alive.ts';
+import { AGENT_FINDINGS_FILE, DESK_LOG_FILE } from '../../rules/desk-quiet.ts';
 
 /** `.plot-worker.ending.json`, matching `entities/ending.ts`'s own constant. */
 const ENDING_FILE = '.plot-worker.ending.json';

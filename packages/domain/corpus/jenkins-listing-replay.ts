@@ -4,10 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { jenkinsBuildReader, type CiBuildReader } from '../src/adapters/host/ci-overlay.js';
-import { jenkinsApi, jenkinsReads } from '../src/adapters/build/jenkins-api.js';
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
+import { jenkinsBuildReader, type CiBuildReader } from '../src/adapters/host/ci-overlay.ts';
+import { jenkinsApi, jenkinsReads } from '../src/adapters/build/jenkins-api.ts';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
 
 /** What a Jenkins listing fixture records besides the host's exchanges. */
 export interface JenkinsRecording {

@@ -10,9 +10,9 @@ import { cardControls } from '@plot-pm/domain/rules/card-controls';
 import { sliceReadingsOf } from '@plot-pm/domain/rules/slice-readings';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import { spikeCardState } from '@plot-pm/domain/rules/spike-confirm';
-import { approvedSpikeKey, planEstate } from '../../src/server/board.js';
-import { spikeBranchOfRecord } from '../../src/server/entry/gate.js';
-import { planGateAnswer } from '../../src/server/entry/plangate.js';
+import { approvedSpikeKey, planEstate } from '../../src/server/board.ts';
+import { spikeBranchOfRecord } from '../../src/server/entry/gate.ts';
+import { planGateAnswer } from '../../src/server/entry/plangate.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

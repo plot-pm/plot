@@ -5,8 +5,8 @@
  *
  * @concept plan-shape
  */
-import type { ShapeLetter, SliceShape } from './plan-shape.js';
-import type { ShapeReading } from './shape-reading.js';
+import type { ShapeLetter, SliceShape } from './plan-shape.ts';
+import type { ShapeReading } from './shape-reading.ts';
 
 /** The slice letter refusals, in the order {@link shapeSliceRefusal} asks them. */
 export type ShapeSliceRefusal =

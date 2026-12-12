@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { removeTree } from '../rm-tree.mjs';
-import { boardArtifact, descendantsOf, startBoard } from './board-driver.js';
-import { startSession } from './census-session.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
+import { boardArtifact, descendantsOf, startBoard } from './board-driver.ts';
+import { startSession } from './census-session.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
 
 // The board scenarios' driver, run without `strace`: the census starts the
 // shipped board in a sandbox, reads it once, holds and drops a page's event

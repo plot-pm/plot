@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { reapRecordFile } from '../src/adapters/reap-record/reap-record-file.js';
-import type { ReapRecordSnapshot } from '../src/ports/reap-record.js';
+import { reapRecordFile } from '../src/adapters/reap-record/reap-record-file.ts';
+import type { ReapRecordSnapshot } from '../src/ports/reap-record.ts';
 
 const made: string[] = [];
 afterEach(() => {

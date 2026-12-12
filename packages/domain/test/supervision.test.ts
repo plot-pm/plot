@@ -6,8 +6,8 @@ import {
   missingDeclarationFailure,
   MAX_ATTEMPTS,
   type SupervisionReadings,
-} from '../src/rules/supervision.js';
-import { prGate, type DeskReadings } from '../src/rules/gates.js';
+} from '../src/rules/supervision.ts';
+import { prGate, type DeskReadings } from '../src/rules/gates.ts';
 
 /**
  * The marker is assembled rather than written literally, the same reason

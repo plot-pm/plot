@@ -23,10 +23,10 @@ import {
   type ReleaseTagsReading,
   type ReleaseUnbookedAnswer,
   type WorkItemReading,
-} from '../src/index.js';
-import { countedSlicesByPlan } from '../src/rules/counted-slices.js';
-import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
-import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
+} from '../src/index.ts';
+import { countedSlicesByPlan } from '../src/rules/counted-slices.ts';
+import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.ts';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.ts';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');

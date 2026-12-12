@@ -458,7 +458,7 @@ export const stripFixtures = (source: string): string =>
  * one ever did it would be a fixture about the gate, which is the same
  * exclusion.
  */
-export const READS_THE_SUITE = /\bfrom\s+['"`][^'"`]*needs-real-board\.js['"`]/;
+export const READS_THE_SUITE = /\bfrom\s+['"`][^'"`]*needs-real-board\.[jt]s['"`]/;
 
 /**
  * A fixture's own text, emptied — but the import specifiers left alone.

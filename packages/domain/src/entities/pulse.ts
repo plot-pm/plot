@@ -13,7 +13,7 @@
  * only the interface — the type, never an adapter, so the dependency still
  * points inward.
  */
-import type { Cancel, Clock } from '../ports/clock.js';
+import type { Cancel, Clock } from '../ports/clock.ts';
 
 /**
  * Something that counts beats, and what to run when its turn comes.

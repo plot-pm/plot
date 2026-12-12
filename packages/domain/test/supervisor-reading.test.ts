@@ -8,7 +8,7 @@ import {
   formatTickAge,
   FLEET_TICK_STALE_SECONDS,
   type SupervisorReadings,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The supervisor reading — asserted with NO BROWSER, NO BOARD SERVER, NO SHELL.

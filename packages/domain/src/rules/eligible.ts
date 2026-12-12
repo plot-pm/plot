@@ -1,4 +1,4 @@
-import type { BranchState, SliceVerdict } from '../entities/fleet.js';
+import type { BranchState, SliceVerdict } from '../entities/fleet.ts';
 
 /**
  * What was measured of ONE slice, from the two sources that can answer.

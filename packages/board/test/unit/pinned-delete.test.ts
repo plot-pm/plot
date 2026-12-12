@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answered, failed } from '@plot-pm/domain';
 import type { RemoteHeadAnswer } from '@plot-pm/domain/ports/refs';
-import { run, type PinnedDeletePorts } from '../../src/server/entry/pinned-delete.js';
+import { run, type PinnedDeletePorts } from '../../src/server/entry/pinned-delete.ts';
 
 const TIP = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);

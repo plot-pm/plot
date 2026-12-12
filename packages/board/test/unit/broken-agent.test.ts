@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { classify, rowsFromPulse, whereToLook } from '../../src/server/fleet.js';
-import { inMachineSection } from '../../src/app/lib/agent-rows/host-notes.js';
-import { WorkerStateSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.js';
-import type { PrRecord } from '../../src/server/fleet.js';
+import { classify, rowsFromPulse, whereToLook } from '../../src/server/fleet.ts';
+import { inMachineSection } from '../../src/app/lib/agent-rows/host-notes.ts';
+import { WorkerStateSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
 
 // A BROKEN AGENT NEEDS YOU. NO OTHER AGENT DOES.
 //

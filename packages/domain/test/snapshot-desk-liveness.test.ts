@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { snapshotDeskStates, snapshotUnreadDesks } from '../src/rules/snapshot-desk-liveness.js';
+import { snapshotDeskStates, snapshotUnreadDesks } from '../src/rules/snapshot-desk-liveness.ts';
 
 describe('snapshotUnreadDesks', () => {
   it('names only the desks the snapshot holds no answer for, in order', () => {

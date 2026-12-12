@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, scenario, type Catalogue, type Scenario } from '../catalogue/index.js';
-import { type FleetSprint } from '../../src/contract/schema.js';
+import { openCatalogue, scenario, type Catalogue, type Scenario } from '../catalogue/index.ts';
+import { type FleetSprint } from '../../src/contract/schema.ts';
 
 // The board at phone width, one `it` per surface, all against the scenario
 // `the-board-at-phone-width`. The plan `the-board-fits-a-phone-screen` names the

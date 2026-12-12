@@ -1,10 +1,10 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { StateSyncRecord } from '../../ports/state-sync-record.js';
-import type { ForwardRefusal, SyncPrRefresh } from '../../rules/state-sync.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { StateSyncRecord } from '../../ports/state-sync-record.ts';
+import type { ForwardRefusal, SyncPrRefresh } from '../../rules/state-sync.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /** The environment variable naming the common git directory, for tests. */
 export const STATE_SYNC_HOME_ENV = 'PLOT_STATE_SYNC_HOME';

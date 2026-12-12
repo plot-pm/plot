@@ -1,5 +1,5 @@
-import type { BudgetRecord } from '../ports/budget.js';
-import { connectorSpend, type ConnectorSpend } from '../rules/budget-record.js';
+import type { BudgetRecord } from '../ports/budget.ts';
+import { connectorSpend, type ConnectorSpend } from '../rules/budget-record.ts';
 
 /** What `plot-host.sh spend-rate` answers, read through the `Budget` port. */
 export interface SpendRateAnswer extends ConnectorSpend {

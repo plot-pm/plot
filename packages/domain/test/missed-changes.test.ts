@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Readings } from '../src/entities/snapshot.js';
+import type { Readings } from '../src/entities/snapshot.ts';
 import {
   missedChangeLine,
   missedChanges,
   SAFETY_NET_MS,
   safetyNetDue,
-} from '../src/rules/missed-changes.js';
+} from '../src/rules/missed-changes.ts';
 
 const read = <T>(value: T, readAt = 1) => ({ state: 'read' as const, readAt, value });
 

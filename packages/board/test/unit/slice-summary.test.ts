@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { summariseFromPulse, worktreesFromPulse } from '../../src/server/board.js';
-import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.js';
+import { summariseFromPulse, worktreesFromPulse } from '../../src/server/board.ts';
+import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.ts';
 
 // The defect these tests exist for: a card's `claimed` count was read from
 // `b.claimed`, a plan-file annotation nobody writes — claims are pushed as git

@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { DeskMonitors } from '../../ports/desk-monitors.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { DeskMonitors } from '../../ports/desk-monitors.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** The AgentMonitor script an earlier launch started. */
 const AGENT_MONITOR = 'plot-agent-monitor.sh';

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { FindingNameSchema, MEASURED_BY, type FindingName } from '../../src/entities/finding.js';
-import type { Admission } from '../../src/entities/subscription.js';
+import { FindingNameSchema, MEASURED_BY, type FindingName } from '../../src/entities/finding.ts';
+import type { Admission } from '../../src/entities/subscription.ts';
 
 /**
  * `admit` as it stood at `2818a4b95^`, the commit before the snapshot purpose

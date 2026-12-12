@@ -20,8 +20,8 @@ import { TOKEN_FD, TOKEN_FD_ENV } from '@plot-pm/domain/rules/worker-liveness';
 import { watchedDesk } from '@plot-pm/domain/rules/desk-manifest';
 import { agentExitCode, monitorTime, workerEnding, workerEndingLine } from '@plot-pm/domain/rules/worker-ending';
 
-import { wrapperFinalPass, wrapperFinalPassDeps } from '../../shared/agent-findings.js';
-import { writeManifestStamp, type Stamp } from '../../shared/manifest-stamp.js';
+import { wrapperFinalPass, wrapperFinalPassDeps } from '../../shared/agent-findings.ts';
+import { writeManifestStamp, type Stamp } from '../../shared/manifest-stamp.ts';
 
 /** What the wrapper reads from `start_worker`'s environment. */
 export interface WrapperInput {

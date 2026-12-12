@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scenario, type Scenario, type ScenarioName } from './states.js';
-import type { Board } from '../../src/contract/schema.js';
-import { columnsWithAvailability } from '../../src/server/plan-facts.js';
+import { scenario, type Scenario, type ScenarioName } from './states.ts';
+import type { Board } from '../../src/contract/schema.ts';
+import { columnsWithAvailability } from '../../src/server/plan-facts.ts';
 
 /**
  * THE MOCK BOARD — it serves a named state, and it is NOT the board.

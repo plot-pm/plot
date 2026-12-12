@@ -9,8 +9,8 @@ import {
   manifestDirectory,
   watchedDesk,
   type ManifestReading,
-} from '../src/rules/desk-manifest.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+} from '../src/rules/desk-manifest.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE THIRD RULE-VERSUS-SHELL COMPARISON: does `deskManifest` /

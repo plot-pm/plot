@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { Performer } from '../../ports/performer.js';
-import { manifestDir } from '../agents/agents-fs.js';
-import { runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { Performer } from '../../ports/performer.ts';
+import { manifestDir } from '../agents/agents-fs.ts';
+import { runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** The script that owns desk creation, the manifest and the monitors. */
 const DISPATCH = 'plot-dispatch.sh';

@@ -10,8 +10,8 @@ import {
   type BranchPrReading,
   type ClaimReleaseReadings,
   type ClaimReleasePrReading,
-} from '../src/workflows/index.js';
-import { answered, failed, unaskable } from '../src/port-result.js';
+} from '../src/workflows/index.ts';
+import { answered, failed, unaskable } from '../src/port-result.ts';
 
 /**
  * The three verbs that run BEFORE the phase gate, asserted as values.

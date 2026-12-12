@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CONTEXT_USAGE_FIELDS, contextTokensFromUsage } from '../src/rules/spend.js';
+import { CONTEXT_USAGE_FIELDS, contextTokensFromUsage } from '../src/rules/spend.ts';
 import {
   DETACHED_BRANCH,
   SPEND_USAGE_FIELDS,
@@ -8,7 +8,7 @@ import {
   sliceTokens,
   tokensForBranch,
   type TranscriptLine,
-} from '../src/rules/slice-tokens.js';
+} from '../src/rules/slice-tokens.ts';
 
 /** One assistant turn, as a transcript writes it. */
 const turn = (

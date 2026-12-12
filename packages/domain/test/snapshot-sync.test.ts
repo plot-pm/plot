@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { admit, onJoin, route } from '../src/rules/channel.js';
-import { SNAPSHOT_PROTOCOL, serves, isServed } from '../src/entities/subscription.js';
-import { decode, encode, type DeltaMessage, type SnapshotMessage } from '../src/entities/channel-message.js';
-import { applySnapshotMessage, type HeldSnapshot } from '../src/rules/snapshot-sync.js';
-import { emptySnapshot } from '../src/entities/snapshot.js';
-import { fullSnapshot } from './fixtures/snapshot.js';
-import type { Finding } from '../src/entities/finding.js';
+import { admit, onJoin, route } from '../src/rules/channel.ts';
+import { SNAPSHOT_PROTOCOL, serves, isServed } from '../src/entities/subscription.ts';
+import { decode, encode, type DeltaMessage, type SnapshotMessage } from '../src/entities/channel-message.ts';
+import { applySnapshotMessage, type HeldSnapshot } from '../src/rules/snapshot-sync.ts';
+import { emptySnapshot } from '../src/entities/snapshot.ts';
+import { fullSnapshot } from './fixtures/snapshot.ts';
+import type { Finding } from '../src/entities/finding.ts';
 
 const EPOCH = '2026-11-08T10:00:00.000Z#4242';
 

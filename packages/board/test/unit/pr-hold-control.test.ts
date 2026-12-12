@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { prHoldRowLine, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
-import { PrHoldControl } from '../../src/app/components/PrHoldControl.js';
+import { PrHoldControl } from '../../src/app/components/PrHoldControl.tsx';
 
 const held: PrPersonHold = {
   holds: true, word: 'person-hold', pr: 3940, since: '2026-12-05T21:53:00.000Z', by: 'jwloka', reason: 'waits for the vendor',

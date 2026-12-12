@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readingFrom, run } from '../../src/server/entry/old-label.js';
+import { readingFrom, run } from '../../src/server/entry/old-label.ts';
 
 const LABEL_ARGS = ['com.plot-pm.fleetd', 'launchd', 'launchctl print gui/501/com.plot-pm.fleetd', '/work/plot'];
 

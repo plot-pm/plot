@@ -1,7 +1,7 @@
 // THROUGH THE NARROW PATHS, not the package root, for the reason
 // `agent-settings.ts` gives: the root import bundles every entity and rule.
 import type { ReleaseChainStep } from '@plot-pm/domain/rules/release-chain';
-import { carriedRelease, walkReleaseChain, type ResolveInput, type ResolvePorts } from './release-chain-walk.js';
+import { carriedRelease, walkReleaseChain, type ResolveInput, type ResolvePorts } from './release-chain-walk.ts';
 import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from '@plot-pm/domain/rules/release-tag';
 import { branchClaims, DEFAULT_BRANCH_PREFIXES, parseBranchPrefixes } from '@plot-pm/domain/rules/cross-repo-reference';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';

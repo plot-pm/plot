@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { originResume, type OriginResumeReadings } from '../src/rules/origin-resume.js';
+import { originResume, type OriginResumeReadings } from '../src/rules/origin-resume.ts';
 
 const branch = 'feature/triggers-replace-the-tick-scan';
 const claim = { subject: `plot: claim ${branch}`, tree: 't0', parentTree: 't0' };

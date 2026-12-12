@@ -6,7 +6,7 @@ import path from 'node:path';
 import { hostShell, prIndexFile, scriptsShell } from '@plot-pm/domain/adapters';
 import { foldPrIndex } from '@plot-pm/domain';
 
-import { freshPrState, refreshPrs, type PrState } from '../../src/shared/pr-refresh.js';
+import { freshPrState, refreshPrs, type PrState } from '../../src/shared/pr-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // THE SUBJECT: `fleet.ts` used to hold ONE module-level PR store, built with no

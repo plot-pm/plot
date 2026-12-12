@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { githubApi } from '../src/adapters/host/github-api.js';
-import { githubIssueList } from '../src/adapters/host/github-issue-list.js';
-import { githubPrListing } from '../src/adapters/host/github-pr-listing.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { decodeEntry } from '../src/entities/budget.js';
-import { startGithubReplay, type GithubReplay, type ReplayOverride } from './fixtures/github-replay.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { githubApi } from '../src/adapters/host/github-api.ts';
+import { githubIssueList } from '../src/adapters/host/github-issue-list.ts';
+import { githubPrListing } from '../src/adapters/host/github-pr-listing.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import { decodeEntry } from '../src/entities/budget.ts';
+import { startGithubReplay, type GithubReplay, type ReplayOverride } from './fixtures/github-replay.ts';
 
 const open: { replay: GithubReplay; home: string }[] = [];
 

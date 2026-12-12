@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PlanActions } from '../../src/app/lib/agent-rows/menus.js';
-import { CardSchema } from '../../src/contract/schema.js';
-import { controlsFor } from '../fixtures/card-controls.js';
-import { SOME_FACTS } from '../fixtures/card-facts.js';
+import { PlanActions } from '../../src/app/lib/agent-rows/menus.tsx';
+import { CardSchema } from '../../src/contract/schema.ts';
+import { controlsFor } from '../fixtures/card-controls.ts';
+import { SOME_FACTS } from '../fixtures/card-facts.ts';
 
 // The plan row's menu offers Needs design where `controls.needsDesign` holds,
 // which `cardControls` answers on a `draft` plan only — `needsDesign` shares

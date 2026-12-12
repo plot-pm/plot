@@ -24,7 +24,7 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
-import type { Printer } from './ladder.js';
+import type { Printer } from './ladder.ts';
 
 /**
  * The `node` entry point of a person's spec-run control.

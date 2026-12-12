@@ -7,7 +7,7 @@ import type { Pr } from '@plot-pm/domain/entities/pr';
 import type { CommitStatusWrite } from '@plot-pm/domain/ports/host';
 import type { AgentRun, AgentRunRequest } from '@plot-pm/domain/ports/agent-run';
 import type { Trees } from '@plot-pm/domain';
-import { EXIT, previousFindings, reviewPr, reviewStatusOnly, type ReviewChange, type ReviewDeps } from '../../src/server/entry/review.js';
+import { EXIT, previousFindings, reviewPr, reviewStatusOnly, type ReviewChange, type ReviewDeps } from '../../src/server/entry/review.ts';
 import { REVIEW_INLINE_DIFF_LIMIT } from '@plot-pm/domain/rules/review-verdict';
 import { BITBUCKET_OPERATOR_MARKER, bitbucketReview } from '@plot-pm/domain/rules/bitbucket-pr-reading';
 

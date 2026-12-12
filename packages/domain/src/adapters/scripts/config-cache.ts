@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { PortResult } from '../../port-result.js';
-import type { Scripts } from '../../ports/scripts.js';
+import type { PortResult } from '../../port-result.ts';
+import type { Scripts } from '../../ports/scripts.ts';
 
 /** The files whose shape decides whether a held config-sh answer still applies. */
 const STAMPED_FILES = ['CLAUDE.md', 'AGENTS.md'] as const;

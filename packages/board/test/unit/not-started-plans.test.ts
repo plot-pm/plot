@@ -2,10 +2,10 @@ import {
   describe,
   it,
   expect } from 'vitest';
-import { groupByPlan, headSliceNames, planWaitingDays, showsSliceFold, slicesElsewhere, sortByWaiting, type PlanGroup, ungroupedRows, sliceGroupsFor, sliceSummaryFor } from '../../src/app/lib/agent-rows/sections.js';
-import { groupBySlice } from '../../src/app/lib/agent-rows/slices.js';
-import { isUnbegun } from '../../src/app/lib/agent-rows/row-identity.js';
-import { ELIGIBLE_NOTE, type AgentRow, type Slice } from '../../src/contract/schema.js';
+import { groupByPlan, headSliceNames, planWaitingDays, showsSliceFold, slicesElsewhere, sortByWaiting, type PlanGroup, ungroupedRows, sliceGroupsFor, sliceSummaryFor } from '../../src/app/lib/agent-rows/sections.ts';
+import { groupBySlice } from '../../src/app/lib/agent-rows/slices.ts';
+import { isUnbegun } from '../../src/app/lib/agent-rows/row-identity.ts';
+import { ELIGIBLE_NOTE, type AgentRow, type Slice } from '../../src/contract/schema.ts';
 
 /**
  * NOT STARTED counts PLANS — the decisions, as pure functions.

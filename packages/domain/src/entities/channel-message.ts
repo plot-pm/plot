@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { RepoSnapshotSchema } from './snapshot.js';
-import { FindingNameSchema, FindingSchema, MonitorNameSchema } from './finding.js';
+import { RepoSnapshotSchema } from './snapshot.ts';
+import { FindingNameSchema, FindingSchema, MonitorNameSchema } from './finding.ts';
 
 /**
  * What the channel sends a subscriber, one JSON object per line.

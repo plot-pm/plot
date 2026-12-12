@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.js';
-import { roleChip, roleRuns, type RoleReadings } from '../src/rules/agent-roles.js';
-import type { AgentRole } from '../src/rules/delivery-placement.js';
-import { REVIEW_START_GRACE_MS } from '../src/rules/review-run.js';
+import type { FixerAttemptsRecord } from '../src/entities/fixer-attempts.ts';
+import { roleChip, roleRuns, type RoleReadings } from '../src/rules/agent-roles.ts';
+import type { AgentRole } from '../src/rules/delivery-placement.ts';
+import { REVIEW_START_GRACE_MS } from '../src/rules/review-run.ts';
 
 const BOUND = 3_600_000;
 

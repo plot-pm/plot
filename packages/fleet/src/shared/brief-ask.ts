@@ -17,9 +17,9 @@
 import fs from 'node:fs';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
 
-import { readConfig } from './config-reader.js';
-import type { ActOptions } from './action-log.js';
-import { startBoardRun } from './board-run.js';
+import { readConfig } from './config-reader.ts';
+import type { ActOptions } from './action-log.ts';
+import { startBoardRun } from './board-run.ts';
 import {
   briefLogPath,
   heldImplementLock,
@@ -28,8 +28,8 @@ import {
   releaseImplementLock,
   takeImplementLock,
   type ImplementLockDeps,
-} from './implement-run.js';
-import { usableCommand } from './usable-command.js';
+} from './implement-run.ts';
+import { usableCommand } from './usable-command.ts';
 import { briefPath } from '@plot-pm/fleet/shared/brief-path';
 
 /** The `## Plot Config` key naming the command that writes a brief. */

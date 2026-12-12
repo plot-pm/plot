@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looseDelete, type LooseDeleteReadings } from '../src/rules/loose-delete.js';
+import { looseDelete, type LooseDeleteReadings } from '../src/rules/loose-delete.ts';
 
 const TIP = 'a'.repeat(40);
 const work = { subject: 'fix the thing', tree: 't2', parentTree: 't1' };

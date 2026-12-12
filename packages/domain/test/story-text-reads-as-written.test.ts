@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isArchivedStoryPath, isLiveStoryPath } from '../src/index.js';
-import { storyRecordOf, unquoteProse, unquoteScalar } from '../src/rules/story-record.js';
+import { isArchivedStoryPath, isLiveStoryPath } from '../src/index.ts';
+import { storyRecordOf, unquoteProse, unquoteScalar } from '../src/rules/story-record.ts';
 
 const objectiveOf = (objective: string): string =>
   storyRecordOf(['---', 'title: T', '---', '', '## Objective', '', objective, ''].join('\n'), 's', 'docs/stories/s/STORY-s.md', [], 'jira').objective;

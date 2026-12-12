@@ -4,9 +4,9 @@
  *
  * @concept supersede-successor
  */
-import type { Precondition, Refusal, RefusalReason } from '../transitions/plan.js';
+import type { Precondition, Refusal, RefusalReason } from '../transitions/plan.ts';
 
-import { hostAndPathOfRemote } from './remote-url.js';
+import { hostAndPathOfRemote } from './remote-url.ts';
 
 /** The successor readings, named as their refusals are. */
 export type SuccessorRefusal = 'same-plan' | 'successor-not-found' | 'successor-unparsed';

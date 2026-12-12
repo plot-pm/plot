@@ -2,8 +2,8 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { itemsFrom } from '../../src/server/entry/sprint-transition.js';
-import { parseSprintFile } from '../../src/server/board.js';
+import { itemsFrom } from '../../src/server/entry/sprint-transition.ts';
+import { parseSprintFile } from '../../src/server/board.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. This file created sandboxes and removed none, so each run left them

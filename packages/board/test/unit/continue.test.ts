@@ -25,7 +25,7 @@ import {
   landedCommits,
   readBrief,
 } from '@plot-pm/fleet/shared/continuation';
-import { continueAvailability } from '../../src/server/continue.js';
+import { continueAvailability } from '../../src/server/continue.ts';
 import { rmTree } from '../helpers.mjs';
 
 /** A composed prompt with every part present, for the assertions below. */

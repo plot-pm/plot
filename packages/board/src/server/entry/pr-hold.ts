@@ -1,8 +1,8 @@
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
-import type { BuildBoardOptions } from '../board.js';
-import { realEstate } from '../estate.js';
-import { prHoldPersonIn, stateHomeFor } from '../state-home.js';
+import type { BuildBoardOptions } from '../board.ts';
+import { realEstate } from '../estate.ts';
+import { prHoldPersonIn, stateHomeFor } from '../state-home.ts';
 
 export { prHoldAt, prHoldLiftAt, type PrHoldResult } from '@plot-pm/domain/workflows/pr-hold';
 

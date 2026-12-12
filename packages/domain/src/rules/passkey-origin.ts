@@ -1,4 +1,4 @@
-import { LOCAL_RP_ID } from '../entities/passkey.js';
+import { LOCAL_RP_ID } from '../entities/passkey.ts';
 
 /** An origin that may carry a passkey, and the relying party id its credential binds to. */
 export interface PasskeySite {

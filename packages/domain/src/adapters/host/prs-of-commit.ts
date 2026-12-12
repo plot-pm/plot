@@ -1,8 +1,8 @@
-import type { Pr, PrState } from '../../entities/pr.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { Host, HostRefusal } from '../../ports/host.js';
-import type { BitbucketApi } from './bitbucket-api.js';
-import type { GithubApi } from './github-api.js';
+import type { Pr, PrState } from '../../entities/pr.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { Host, HostRefusal } from '../../ports/host.ts';
+import type { BitbucketApi } from './bitbucket-api.ts';
+import type { GithubApi } from './github-api.ts';
 
 /** The rows one GitHub REST page holds at most. */
 const PAGE_ROWS = 100;

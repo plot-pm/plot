@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.js';
-import { branchUrlBase as baseOf } from '../src/rules/branch-url.js';
+import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.ts';
+import { branchUrlBase as baseOf } from '../src/rules/branch-url.ts';
 
 const branchUrlBase = (origin: string): string => baseOf(origin, HOST_BRANCH_URL_SCHEMES);
 

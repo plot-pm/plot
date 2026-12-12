@@ -5,7 +5,7 @@ import {
   deskWorker,
   type DeskWorkerReading,
   type ManifestWorkerReading,
-} from '../src/rules/desk-worker.js';
+} from '../src/rules/desk-worker.ts';
 
 const OLD = '/estate/.worktrees/free-9cbeda11';
 const NEW = '/estate/.worktrees/plot-wt-bug-next';

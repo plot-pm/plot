@@ -1,9 +1,9 @@
 import {
   type AgentRow,
-} from '../../../contract/schema.js';
-import { MARKS_CELL } from '../../components/TupleRow.js';
-import { isActive, isLive } from './stuck.js';
-import { rowKey } from './row-identity.js';
+} from '../../../contract/schema.ts';
+import { MARKS_CELL } from '../../components/TupleRow.tsx';
+import { isActive, isLive } from './stuck.ts';
+import { rowKey } from './row-identity.ts';
 
 /**
  * How long a SEEN lock keeps the activity marker after the pulse that reported

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { slicesFromPulse } from '../../src/server/board.js';
-import type { FleetReading, PlanMeta } from '../../src/contract/schema.js';
+import { slicesFromPulse } from '../../src/server/board.ts';
+import type { FleetReading, PlanMeta } from '../../src/contract/schema.ts';
 
 type Slice = FleetReading['plans'][number]['slices'][number];
 type Branch = Slice['branches'][number];
@@ -77,7 +77,7 @@ describe('a plan card counts its slices done from the pulse', () => {
     ({ file: '/repo/docs/plans/2026-11-06-p.md', phase, slices: [{ branches: ['a'] }, { branches: ['b'] }] }) as unknown as PlanMeta;
 
   it('a plan the pulse reads has done.value, never progress unknown', async () => {
-    const { planFactsOf } = await import('../../src/server/plan-facts.js');
+    const { planFactsOf } = await import('../../src/server/plan-facts.ts');
     const slices = slicesFromPulse(metaOf('approved'), pulse([
       { name: 'One', verdict: 'complete', branches: [branch('feature/a', 'merged')] },
       { name: 'Two', verdict: 'eligible', branches: [branch('feature/b', 'open')] },

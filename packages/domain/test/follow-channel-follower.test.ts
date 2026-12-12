@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { bindableChannelAddress } from '../src/adapters/channel/channel-address.js';
-import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.js';
-import type { Finding } from '../src/entities/finding.js';
+import { bindableChannelAddress } from '../src/adapters/channel/channel-address.ts';
+import { startChannel, type RunningChannel } from '../src/adapters/channel/channel-socket.ts';
+import type { Finding } from '../src/entities/finding.ts';
 
 /**
  * The mod's follower against a real channel socket. `follow.mjs` is a declared

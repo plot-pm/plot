@@ -2,9 +2,9 @@ import {
   encodeEntry,
   withinLineCap,
   type BudgetEntry,
-} from '../../entities/budget.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import { answered, failed, type PortResult } from '../../port-result.js';
+} from '../../entities/budget.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 
 /** What a fixture record starts out holding. */
 export interface BudgetFixture {

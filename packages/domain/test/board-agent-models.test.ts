@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardAgentModel, type BoardAgentModelReading } from '../src/rules/board-agent-models.js';
+import { boardAgentModel, type BoardAgentModelReading } from '../src/rules/board-agent-models.ts';
 
 const reading = (over: Partial<BoardAgentModelReading> = {}): BoardAgentModelReading => ({
   agentModels: '',

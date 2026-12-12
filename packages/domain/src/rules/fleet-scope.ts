@@ -1,6 +1,6 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { isEmptyClaim, type CommitReading } from './empty-claim.js';
-import { REPAIR_BRANCH_SHA_LENGTH } from './repair-pr.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import { isEmptyClaim, type CommitReading } from './empty-claim.ts';
+import { REPAIR_BRANCH_SHA_LENGTH } from './repair-pr.ts';
 
 /** How long a head that no agent owns must stand before the fleet's fixer and review act on it, in milliseconds. */
 export const PERSON_QUIET_MS = 3_600_000;

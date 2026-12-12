@@ -4,10 +4,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { encodeEntry, type BudgetEntry } from '../src/entities/budget.js';
-import { isAnswered } from '../src/port-result.js';
-import { GENERATION_MS } from '../src/rules/budget-rotation.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { encodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { GENERATION_MS } from '../src/rules/budget-rotation.ts';
 
 const AT = 1_788_000_000_000;
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { allSlicesMerged } from '../../src/server/board.js';
+import { allSlicesMerged } from '../../src/server/board.ts';
 import { DEFAULT_PHASE_MAP, phaseOfPlan } from '@plot-pm/domain';
-import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.js';
+import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.ts';
 
 // A plan whose every non-deferred branch has merged reaches the phase after
 // Development on its own — detection the scan already does, now read by the

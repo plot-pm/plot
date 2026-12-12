@@ -1,5 +1,5 @@
-import type { AgentState } from '../entities/agent.js';
-import { sameCommit } from './same-commit.js';
+import type { AgentState } from '../entities/agent.ts';
+import { sameCommit } from './same-commit.ts';
 
 /** What `markReadyDecision` reads to decide whether to mark a PR ready. */
 export interface MarkReadyReadings {

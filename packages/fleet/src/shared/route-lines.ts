@@ -5,8 +5,8 @@ import { encodeRouteOutcome, routeOutcome, type Route, type RouteSeverity } from
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { prIndexFile } from '@plot-pm/domain/adapters';
-import { reviewVerdictPath } from './auto-fixer.js';
-import { hostOf, planNameOf, runLogOf, type ActOptions } from './action-log.js';
+import { reviewVerdictPath } from './auto-fixer.ts';
+import { hostOf, planNameOf, runLogOf, type ActOptions } from './action-log.ts';
 
 /** How long after its merge a MERGED row still gets its route lines: 24 hours. */
 export const ROUTE_LINES_MERGED_MS = 24 * 60 * 60 * 1000;

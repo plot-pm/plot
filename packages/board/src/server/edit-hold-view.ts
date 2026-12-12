@@ -3,8 +3,8 @@ import type { FleetReading } from '@plot-pm/domain';
 import { editHoldOnBranch, type EditHold } from '@plot-pm/domain/rules/edit-hold';
 import { editHoldReader, type EditHoldReader } from '@plot-pm/fleet/shared/edit-hold-read';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { realEstate, type EstateOptions } from './estate.js';
-import { stateHomeFor } from './state-home.js';
+import { realEstate, type EstateOptions } from './estate.ts';
+import { stateHomeFor } from './state-home.ts';
 
 /** A hold the board payload carries: a person's hold, an amendment record, or a hold file that does not read. */
 export type EditHoldHeld = Extract<EditHold, { holds: true }>;

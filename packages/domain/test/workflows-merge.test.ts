@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/workflows/index.js';
-import { readUnsettled } from '../src/workflows/unsettled-line.js';
-import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
-import type { Pr } from '../src/entities/pr.js';
-import type { DefaultBranchReading } from '../src/entities/default-branch.js';
-import type { PrReviewReading } from '../src/ports/host.js';
-import type { RepairRecord } from '../src/entities/repair-record.js';
-import type { RepairMergeReading } from '../src/rules/repair-pr.js';
-import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/workflows/index.ts';
+import { readUnsettled } from '../src/workflows/unsettled-line.ts';
+import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.ts';
+import type { Pr } from '../src/entities/pr.ts';
+import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
+import type { PrReviewReading } from '../src/ports/host.ts';
+import type { RepairRecord } from '../src/entities/repair-record.ts';
+import type { RepairMergeReading } from '../src/rules/repair-pr.ts';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.ts';
 
 /** A PR hold store with no file for any PR: it holds nothing. */
 const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };
@@ -632,7 +632,7 @@ describe('mergeAt — the workflow wired to its ports', () => {
   });
 
   it('reads the diff only for a PR from the state branch to the default branch', async () => {
-    const target = { kind: 'state', pushRef: 'refs/heads/plot/state', trackRef: 'origin/plot/state', defaultRef: 'origin/main', isBranch: true } as unknown as import('../src/rules/write-target.js').StateWriteTarget;
+    const target = { kind: 'state', pushRef: 'refs/heads/plot/state', trackRef: 'origin/plot/state', defaultRef: 'origin/main', isBranch: true } as unknown as import('../src/rules/write-target.ts').StateWriteTarget;
     const diffs: string[] = [];
     const gate = (files: readonly string[] | 'unknown') => ({
       target, pathSet: ['docs/plans/'], defaultBranch: 'main',
@@ -650,7 +650,7 @@ describe('mergeAt — the workflow wired to its ports', () => {
   });
 
   it('refuses a PR from the state branch while the default branch is unread, and merges any other PR', async () => {
-    const target = { kind: 'state', pushRef: 'refs/heads/plot/state', trackRef: 'origin/plot/state', defaultRef: 'origin/', isBranch: true } as unknown as import('../src/rules/write-target.js').StateWriteTarget;
+    const target = { kind: 'state', pushRef: 'refs/heads/plot/state', trackRef: 'origin/plot/state', defaultRef: 'origin/', isBranch: true } as unknown as import('../src/rules/write-target.ts').StateWriteTarget;
     const unread = { unread: 'default-branch', target, defaultBranch: 'unknown' } as const;
     const sync = ports(prFixture({ head: 'plot/state' }));
     sync.p.stateSync = unread;

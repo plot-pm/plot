@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest';
 
-import { clockSystem } from '../src/adapters/clock/clock-system.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { machineSystem } from '../src/adapters/machine/machine-system.js';
-import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.js';
-import { processesShell, parseEtime } from '../src/adapters/processes/processes-shell.js';
-import { processesFiles } from '../src/adapters/processes/processes-files.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { headroomFor } from '../src/entities/machine.js';
-import { isAnswered } from '../src/port-result.js';
+import { clockSystem } from '../src/adapters/clock/clock-system.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { machineSystem } from '../src/adapters/machine/machine-system.ts';
+import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { processesShell, parseEtime } from '../src/adapters/processes/processes-shell.ts';
+import { processesFiles } from '../src/adapters/processes/processes-files.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { headroomFor } from '../src/entities/machine.ts';
+import { isAnswered } from '../src/port-result.ts';
 
 /**
  * The slice's own Done-when: the domain can be handed this repository's real
@@ -416,16 +416,16 @@ describe('the package exposes the ports and hides the adapters', () => {
     // in CI is what runs it. The entity and the port share the name `Machine`
     // because DESIGN-ports.md names a port for what it is asked ABOUT — so the
     // barrel renames one and each file keeps the name its own spec gives it.
-    const index: typeof import('../src/index.js') = await import('../src/index.js');
+    const index: typeof import('../src/index.ts') = await import('../src/index.ts');
     type Ports = [
-      import('../src/index.js').PlanStore,
-      import('../src/index.js').Refs,
-      import('../src/index.js').Host,
-      import('../src/index.js').Tracker,
-      import('../src/index.js').Processes,
-      import('../src/index.js').Trees,
-      import('../src/index.js').Clock,
-      import('../src/index.js').MachinePort,
+      import('../src/index.ts').PlanStore,
+      import('../src/index.ts').Refs,
+      import('../src/index.ts').Host,
+      import('../src/index.ts').Tracker,
+      import('../src/index.ts').Processes,
+      import('../src/index.ts').Trees,
+      import('../src/index.ts').Clock,
+      import('../src/index.ts').MachinePort,
     ];
     const declared: Ports[number] extends never ? never : true = true;
     expect(declared).toBe(true);
@@ -437,7 +437,7 @@ describe('the package exposes the ports and hides the adapters', () => {
     // An `export *` from adapters/ would put node:child_process on the import
     // graph of every module that reads an entity, making the purity boundary
     // depend on tree-shaking rather than on the module graph.
-    const index = await import('../src/index.js');
+    const index = await import('../src/index.ts');
     expect(Object.keys(index)).not.toContain('runScript');
     expect(Object.keys(index)).not.toContain('hostShell');
   });

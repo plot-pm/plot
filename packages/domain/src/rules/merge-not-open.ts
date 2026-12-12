@@ -1,4 +1,4 @@
-import { OPEN_SWEEP_MS } from './open-sweep.js';
+import { OPEN_SWEEP_MS } from './open-sweep.ts';
 
 /** A merge refusal `pr-not-open`, held for one PR. */
 export interface NotOpenHold {

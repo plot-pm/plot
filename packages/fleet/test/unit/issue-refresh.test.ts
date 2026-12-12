@@ -16,7 +16,7 @@ import {
   type IssueState,
   type IssueWorld,
   type PrBackoffReading,
-} from '../../src/shared/issue-refresh.js';
+} from '../../src/shared/issue-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 // The issue gate's pass (D28): the spike's Acceptance items 2, 5 and 6, and

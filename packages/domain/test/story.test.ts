@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   StoryStatusSchema, trackerKeyOf, storyIsDone, archivalIsConsistent, type Story,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * An umbrella of knowledge spanning several plans.

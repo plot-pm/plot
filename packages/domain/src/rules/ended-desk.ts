@@ -8,7 +8,7 @@
  * @concept desk-lifecycle
  */
 
-import type { EndingReading } from '../entities/ending.js';
+import type { EndingReading } from '../entities/ending.ts';
 
 /**
  * What was measured of one ended desk.

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
 
 const git = (cwd: string, args: readonly string[]): string =>
   execFileSync('git', [...args], { cwd, encoding: 'utf8' });

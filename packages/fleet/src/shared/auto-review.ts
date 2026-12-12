@@ -33,12 +33,12 @@ import { reviewLockPid } from '@plot-pm/domain/rules/review-run';
 import { repairRoleOf, type RepairMergeReading } from '@plot-pm/domain/rules/repair-pr';
 import { readRepair } from '@plot-pm/domain/workflows/merge';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
-import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
-import { commonGitDir } from './agent-log.js';
-import { baseUnreadLine, declaredOnce, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.js';
-import type { ConfigReadOptions } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
-import { pidAlive } from './fleet-run.js';
+import { hostOf, planNameOf, refsOf, runLogOf, stateHomeOfOpts, type ActOptions } from './action-log.ts';
+import { commonGitDir } from './agent-log.ts';
+import { baseUnreadLine, declaredOnce, readHeadOwner, type HeadOwnerPorts } from './auto-fixer.ts';
+import type { ConfigReadOptions } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
+import { pidAlive } from './fleet-run.ts';
 
 /** The `## Plot Config` key that switches automatic review on. */
 export const AUTO_REVIEW_KEY = 'Auto-review';

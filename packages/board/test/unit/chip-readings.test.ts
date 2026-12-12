@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { chipRow } from '@plot-pm/domain/rules/chip-row';
 import { deliveryScope, parsePersonDirectory, rowInSprintSelection } from '@plot-pm/domain';
-import { chipReadings, type ChipReadingsInput } from '../../src/app/lib/agent-rows/chip-readings.js';
+import { chipReadings, type ChipReadingsInput } from '../../src/app/lib/agent-rows/chip-readings.ts';
 
 /**
  * `chipReadings` gathers what the Delivery tab passes to `chipRow`. This file

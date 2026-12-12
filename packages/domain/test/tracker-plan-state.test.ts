@@ -52,20 +52,20 @@ const pairingGate = (ms: number): (() => Promise<void>) => {
     });
 };
 
-import type { ShellContext } from '../src/adapters/scripts.js';
-import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.js';
-import { trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { trackerNone } from '../src/adapters/tracker/tracker-none.js';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.ts';
+import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { trackerNone } from '../src/adapters/tracker/tracker-none.ts';
 import {
   githubPlanStateWrite,
   withIssueLock,
   planStateLabelsToRemove,
   PLAN_STATE_WRITTEN_HOME_ENV,
-} from '../src/adapters/tracker/tracker-plan-state.js';
-import { planIssueComment } from '../src/rules/plan-issue-comment.js';
-import { trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { isAnswered } from '../src/port-result.js';
-import type { PlanStateWrite } from '../src/ports/tracker.js';
+} from '../src/adapters/tracker/tracker-plan-state.ts';
+import { planIssueComment } from '../src/rules/plan-issue-comment.ts';
+import { trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { isAnswered } from '../src/port-result.ts';
+import type { PlanStateWrite } from '../src/ports/tracker.ts';
 
 const roots: string[] = [];
 afterAll(() => {

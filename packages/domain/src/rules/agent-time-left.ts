@@ -1,4 +1,4 @@
-import type { AgentRole } from './delivery-placement.js';
+import type { AgentRole } from './delivery-placement.ts';
 
 /** Below this fraction of its bound left, an agent's Time left bar turns red. */
 export const TIME_LEFT_RED_BELOW = 0.2;

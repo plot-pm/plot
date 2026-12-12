@@ -4,11 +4,11 @@ import { join, resolve } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildSandbox, type Sandbox } from '../../fleet/test/census/sandbox.js';
-import { freshScanState, scanOnce, type ScanResult, type ScanWorld } from '../../fleet/src/shared/fleet-scan.js';
-import { mapsOfRows as boardMapsOfRows } from '../../fleet/src/shared/pr-refresh.js';
-import { createSnapshotHolder, readOf } from '../../fleet/src/shared/snapshot-fill.js';
-import { workerQuestions } from '../../fleet/src/shared/worker-question.js';
+import { buildSandbox, type Sandbox } from '../../fleet/test/census/sandbox.ts';
+import { freshScanState, scanOnce, type ScanResult, type ScanWorld } from '../../fleet/src/shared/fleet-scan.ts';
+import { mapsOfRows as boardMapsOfRows } from '../../fleet/src/shared/pr-refresh.ts';
+import { createSnapshotHolder, readOf } from '../../fleet/src/shared/snapshot-fill.ts';
+import { workerQuestions } from '../../fleet/src/shared/worker-question.ts';
 import {
   agentsFs,
   hostShell,
@@ -19,14 +19,14 @@ import {
   refsGit,
   scriptsShell,
   treesGit,
-} from '../src/adapters/index.js';
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import { READING_KEYS, RepoSnapshotSchema, type ReadingKey } from '../src/entities/snapshot.js';
-import { claimOnly } from '../src/rules/empty-claim.js';
-import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.js';
-import { readReleaseVersions } from '../src/workflows/board-reads.js';
-import { fleetViewFrom, type BoardView } from '../src/workflows/board-view.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+} from '../src/adapters/index.ts';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import { READING_KEYS, RepoSnapshotSchema, type ReadingKey } from '../src/entities/snapshot.ts';
+import { claimOnly } from '../src/rules/empty-claim.ts';
+import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.ts';
+import { readReleaseVersions } from '../src/workflows/board-reads.ts';
+import { fleetViewFrom, type BoardView } from '../src/workflows/board-view.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * THE BOARD'S VIEW FROM A SNAPSHOT AGAINST THE BOARD'S OWN READS: does

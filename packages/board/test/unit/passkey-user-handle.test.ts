@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { passkeyUserHandleAt } from '../../src/app/lib/passkey-client.js';
+import { passkeyUserHandleAt } from '../../src/app/lib/passkey-client.ts';
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 

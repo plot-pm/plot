@@ -24,11 +24,11 @@ import {
   type OriginResumeReadings,
 } from '@plot-pm/domain/rules/origin-resume';
 import { answered, failed, type Caller, type PortResult } from '@plot-pm/domain';
-import { readConfig } from './config-reader.js';
-import { pidAliveEverywhere } from './desk-loop.js';
-import { resolveManifestDir } from './registry.js';
+import { readConfig } from './config-reader.ts';
+import { pidAliveEverywhere } from './desk-loop.ts';
+import { resolveManifestDir } from './registry.ts';
 import type { ContinueRefusal } from '@plot-pm/domain';
-import type { ContinuationOptions } from './continuation.js';
+import type { ContinuationOptions } from './continuation.ts';
 
 /**
  * Cutting a desk for a claimed branch whose work exists only on origin — the

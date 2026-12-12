@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { briefPath } from '@plot-pm/domain/rules/brief-path';
 import { HOLD_FILE } from '@plot-pm/domain/rules/hold-clear';
 import { syncPathVerdict } from '@plot-pm/domain/rules/state-sync';
-import { stateSyncGateFor } from '../../src/server/entry/state-sync-gate.js';
+import { stateSyncGateFor } from '../../src/server/entry/state-sync-gate.ts';
 
 const TIP = 'abc1234def';
 

@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { hostFor, planStoreFor, treesFor } from './board.js';
-import type { BuildBoardOptions } from './board.js';
+import { hostFor, planStoreFor, treesFor } from './board.ts';
+import type { BuildBoardOptions } from './board.ts';
 import { parsePersonDirectory, type PersonDirectory } from '@plot-pm/domain';
-import type { ServerInfo } from '../contract/schema.js';
+import type { ServerInfo } from '../contract/schema.ts';
 
 /**
  * What the page needs in order to name a way out when this server stops

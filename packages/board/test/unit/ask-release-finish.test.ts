@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { releaseFinishRecordFile } from '@plot-pm/domain/adapters';
 
-import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.js';
+import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /**
@@ -17,16 +17,16 @@ import { removeTree } from '../rm-tree.mjs';
 
 const calls: { ctx: FinishContext; version: string }[] = [];
 let answer: FinishOutcome = { outcome: 'booked', version: 'v2.36.0', booked: ['alpha'], notes: [] };
-vi.mock('../../src/server/entry/release-finish.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/server/entry/release-finish.js')>()),
+vi.mock('../../src/server/entry/release-finish.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/server/entry/release-finish.ts')>()),
   finishReleaseVersion: vi.fn(async (ctx: FinishContext, version: string) => {
     calls.push({ ctx, version });
     return answer;
   }),
 }));
 
-const { run } = await import('../../src/server/entry/main.js');
-const { recordedOutcome } = await import('../../src/server/entry/release-finish.js');
+const { run } = await import('../../src/server/entry/main.ts');
+const { recordedOutcome } = await import('../../src/server/entry/release-finish.ts');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

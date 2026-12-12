@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { restart, type Context } from '../../src/server/entry/design.js';
+import { restart, type Context } from '../../src/server/entry/design.ts';
 
 const SLUG = 'ship-it';
 const BRANCH = `idea/${SLUG}-spec`;

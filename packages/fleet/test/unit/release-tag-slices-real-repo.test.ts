@@ -7,8 +7,8 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
 import { releaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import { removeTree } from '../rm-tree.mjs';
-import { releaseUnbookedReadingsFor } from '../../src/shared/release-world.js';
-import { tagEstate, V110_BOOKED } from '../release-tag-estate.js';
+import { releaseUnbookedReadingsFor } from '../../src/shared/release-world.ts';
+import { tagEstate, V110_BOOKED } from '../release-tag-estate.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const roots: string[] = [];

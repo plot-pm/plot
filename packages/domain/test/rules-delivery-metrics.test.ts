@@ -9,7 +9,7 @@ import {
   recordDay,
   weekLabel,
   type PlanTransitions,
-} from '../src/rules/delivery-metrics.js';
+} from '../src/rules/delivery-metrics.ts';
 
 const plan = (over: Partial<PlanTransitions> = {}): PlanTransitions => ({ design: '', approved: '', delivered: '', released: '', ...over });
 

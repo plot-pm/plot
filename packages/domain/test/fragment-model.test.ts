@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fragmentModel } from '../src/rules/fragment-model.js';
+import { fragmentModel } from '../src/rules/fragment-model.ts';
 
 describe('fragmentModel', () => {
   it('reads --model <value>', () => {

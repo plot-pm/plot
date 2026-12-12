@@ -1,6 +1,6 @@
-import type { ShapeRoundRecord } from '../entities/shape-round-record.js';
-import type { JurorReading } from './shape-reading.js';
-import { TICKET_PLAN_START_GRACE_MS, type TicketPlanLiveness } from './ticket-plan-run.js';
+import type { ShapeRoundRecord } from '../entities/shape-round-record.ts';
+import type { JurorReading } from './shape-reading.ts';
+import { TICKET_PLAN_START_GRACE_MS, type TicketPlanLiveness } from './ticket-plan-run.ts';
 
 /** What the process table says about a shape-round record's pid. */
 export type ShapeRoundLiveness = TicketPlanLiveness;

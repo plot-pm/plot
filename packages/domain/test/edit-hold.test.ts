@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { editHoldAt } from '../src/adapters/edit-hold/edit-hold-file.js';
+import { editHoldAt } from '../src/adapters/edit-hold/edit-hold-file.ts';
 import {
   EDIT_HOLD_VERSION,
   decodeEditHoldAmend,
@@ -14,11 +14,11 @@ import {
   type EditHoldAmendRecord,
   type EditHoldPersonReading,
   type EditHoldPersonRecord,
-} from '../src/entities/edit-hold.js';
-import { editHeldOnBranch, editHeldOnRow, editHold, editHoldPid, type EditHoldAmendReadings } from '../src/rules/edit-hold.js';
-import { editHoldAt as holdAt, editHoldLiftAt, type EditHoldPorts } from '../src/workflows/edit-hold.js';
-import type { EditHoldStore } from '../src/ports/edit-hold.js';
-import { failed } from '../src/port-result.js';
+} from '../src/entities/edit-hold.ts';
+import { editHeldOnBranch, editHeldOnRow, editHold, editHoldPid, type EditHoldAmendReadings } from '../src/rules/edit-hold.ts';
+import { editHoldAt as holdAt, editHoldLiftAt, type EditHoldPorts } from '../src/workflows/edit-hold.ts';
+import type { EditHoldStore } from '../src/ports/edit-hold.ts';
+import { failed } from '../src/port-result.ts';
 
 const BRANCH = 'bug/a-claim-only-release-asks-the-pr-index';
 const HEAD = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

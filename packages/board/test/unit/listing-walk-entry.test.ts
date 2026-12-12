@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ANSWERED, run } from '../../src/server/entry/listing-walk.js';
+import { ANSWERED, run } from '../../src/server/entry/listing-walk.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 

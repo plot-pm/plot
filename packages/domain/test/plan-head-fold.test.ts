@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planHeadFold, type PlanHeadFoldReadings } from '../src/rules/plan-head-fold.js';
+import { planHeadFold, type PlanHeadFoldReadings } from '../src/rules/plan-head-fold.ts';
 
 const KEY = 'you\u0000p';
 const none = new Set<string>();

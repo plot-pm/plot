@@ -2,9 +2,9 @@ import { useContext, useState } from 'react';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { LastFinish } from '@plot-pm/domain/entities/release-finish-record';
 import { unbookedReleaseRow } from '@plot-pm/domain/rules/delivery-row-form';
-import { finishReleaseVersion } from '../lib/release-finish.js';
-import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
-import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.js';
+import { finishReleaseVersion } from '../lib/release-finish.ts';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
+import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.tsx';
 
 /**
  * The You › Unblock row of a merged release that still owes its bookings.

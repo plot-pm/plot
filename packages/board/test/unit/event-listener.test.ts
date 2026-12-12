@@ -6,7 +6,7 @@ import {
   pollWhileShown,
   type EventSourceLike,
   type PageLike,
-} from '../../src/app/lib/event-listener.js';
+} from '../../src/app/lib/event-listener.ts';
 
 const fakeSource = () => {
   const source: EventSourceLike & { closed: boolean; readyState: number } = {

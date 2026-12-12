@@ -1,6 +1,6 @@
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { supersedePlan, supersessionContext, type SupersedeArgs } from './supersession.js';
-import type { Printer } from './ladder.js';
+import { supersedePlan, supersessionContext, type SupersedeArgs } from './supersession.ts';
+import type { Printer } from './ladder.ts';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

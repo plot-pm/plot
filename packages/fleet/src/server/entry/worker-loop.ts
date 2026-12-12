@@ -93,15 +93,15 @@ import type { StateHomeAnswer } from '@plot-pm/domain/rules/state-home';
 import { failed } from '@plot-pm/domain';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { answer as promptAnswer, read as readAgentCharter } from './prompt.js';
+import { answer as promptAnswer, read as readAgentCharter } from './prompt.ts';
 import { resolveLaunch } from '@plot-pm/domain/rules/prompt';
 import { promptAbsentRepair } from '@plot-pm/domain/rules/start-command';
-import { sliceAgentOf } from '../../shared/slice-agent.js';
-import { performLoopWrites, type AppliedWrite, type LoopWritePorts, type LoopWrite } from './loop-writes.js';
-import { CONTINUATION_NAME } from '../../shared/continuation-name.js';
-import { roleSessions } from '../../shared/role-sessions.js';
-import { transcriptDir, transcriptHead } from '../../shared/transcript.js';
-import { heldPlanNames, readPlanLines } from '../../shared/plan-lines.js';
+import { sliceAgentOf } from '../../shared/slice-agent.ts';
+import { performLoopWrites, type AppliedWrite, type LoopWritePorts, type LoopWrite } from './loop-writes.ts';
+import { CONTINUATION_NAME } from '../../shared/continuation-name.ts';
+import { roleSessions } from '../../shared/role-sessions.ts';
+import { transcriptDir, transcriptHead } from '../../shared/transcript.ts';
+import { heldPlanNames, readPlanLines } from '../../shared/plan-lines.ts';
 import { resumeHandleUsable, type ResumeHandleReadings } from '@plot-pm/domain/rules/resume-handle';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
@@ -2629,7 +2629,7 @@ export const runnerDeps = async (input: RunnerInput): Promise<{ runner: 'command
   };
 };
 
-export { plansMentioning, sliceAgentOf } from '../../shared/slice-agent.js';
+export { plansMentioning, sliceAgentOf } from '../../shared/slice-agent.ts';
 
 /** A thrown value's message, or its text where it is not an `Error`. */
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));

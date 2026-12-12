@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import { tupleAgeText, tupleFromRow } from '../../src/app/lib/tuple-row.js';
-import { ageLabel } from '../../src/app/lib/agent-rows/row-identity.js';
-import type { FleetReading } from '../../src/contract/schema.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import { tupleAgeText, tupleFromRow } from '../../src/app/lib/tuple-row.ts';
+import { ageLabel } from '../../src/app/lib/agent-rows/row-identity.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
 
 // AN IDLE BRANCH SAYS HOW LONG — wave 2 of `a-branch-with-work-is-visible`.
 //

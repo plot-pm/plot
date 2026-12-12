@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanStore, PortResult } from '@plot-pm/domain';
-import { findPlanForBranch, planBaseFor } from '../../src/server/entry/plan-lookup.js';
+import { findPlanForBranch, planBaseFor } from '../../src/server/entry/plan-lookup.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page, type Request } from 'playwright';
-import { openCatalogue, board, fleet, story, type Catalogue } from '../catalogue/index.js';
-import type { StoryCard, TicketLaneGroups } from '../../src/contract/schema.js';
-import { withTicketFacts } from '../catalogue/ticket-lanes.js';
+import { openCatalogue, board, fleet, story, type Catalogue } from '../catalogue/index.ts';
+import type { StoryCard, TicketLaneGroups } from '../../src/contract/schema.ts';
+import { withTicketFacts } from '../catalogue/ticket-lanes.ts';
 
 /**
  * A STORY CARD RENDERS THE CARD GRAMMAR — what only a rendered page can settle.

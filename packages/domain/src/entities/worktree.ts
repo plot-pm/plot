@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { reapProblems } from '../rules/reapable.js';
+import { reapProblems } from '../rules/reapable.ts';
 
 /**
  * Where a worktree sits in its life.

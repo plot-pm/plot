@@ -1,4 +1,4 @@
-import type { Pr } from '../entities/pr.js';
+import type { Pr } from '../entities/pr.ts';
 
 /**
  * What the host answered for the PR of `idea/<slug>`.

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   ownership, isMineStrict, mineOwnership, parsePersonDirectory, readerIsKnown, ticketSourceOf, ticketSourceOfIndex,
   type MineMode, type OwnedRow, type Ownership, type Reader, type TicketSource,
-} from '../src/index.js';
-import { TICKET_SOURCES } from '../src/adapters/tracker/tracker-listers.js';
+} from '../src/index.ts';
+import { TICKET_SOURCES } from '../src/adapters/tracker/tracker-listers.ts';
 
 /**
  * Whose a row is, and whether a filter to the reader's work keeps it.

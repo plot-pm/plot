@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { clockFixed, clockManual } from '../src/adapters/clock/clock-system.js';
+import { clockFixed, clockManual } from '../src/adapters/clock/clock-system.ts';
 import {
   addSubscriber,
   beat,
@@ -11,7 +11,7 @@ import {
   removeSubscriber,
   startPulse,
   type Subscriber,
-} from '../src/entities/pulse.js';
+} from '../src/entities/pulse.ts';
 
 /**
  * THE CLOCK, COUNTED RATHER THAN WAITED FOR.

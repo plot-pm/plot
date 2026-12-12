@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page, type Route } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import type { AgentRow, Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import type { AgentRow, Fleet } from '../../src/contract/schema.ts';
 
 /**
  * THE TWO FLEET CONTROLS, driven in a real browser against the shipped artifact.

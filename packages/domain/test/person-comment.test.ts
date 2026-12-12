@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { personCommentHolds } from '../src/rules/person-comment.js';
+import { personCommentHolds } from '../src/rules/person-comment.ts';
 
 const comment = { head: 'sha-1', at: '2026-11-18T10:00:00Z' };
 

@@ -12,9 +12,9 @@
 // the scan never produces. Starting from a pulse means every input here is one
 // `plot-fleet-scan.sh` can actually emit.
 import { describe, it, expect } from 'vitest';
-import { readingFor, isClaimable } from '../../src/server/attention.js';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import { AttentionSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.js';
+import { readingFor, isClaimable } from '../../src/server/attention.ts';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import { AttentionSchema, type AgentRow, type FleetReading } from '../../src/contract/schema.ts';
 
 const QUIET = 30;
 

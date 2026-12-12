@@ -1,7 +1,7 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { ClaimRelease, ClaimReleaseRun } from '../../ports/claim-release.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { runProcessSync } from '../run-script.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { ClaimRelease, ClaimReleaseRun } from '../../ports/claim-release.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { runProcessSync } from '../run-script.ts';
 
 const DISPATCH = 'plot-dispatch.sh';
 

@@ -1,4 +1,4 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
 
 /** How many PR passes re-ask the mergeability of an open row after a merge into its base. */
 export const MERGEABILITY_REASK_PASSES = 3;

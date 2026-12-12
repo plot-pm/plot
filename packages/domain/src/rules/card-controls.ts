@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import type { PlanStatus } from './phase.js';
-import { licensedSpike, spikeOf, type SpikeSlice } from './spike.js';
-import { awaitsSpike, spikeCardState, type SpikeCardState } from './spike-confirm.js';
+import type { PlanStatus } from './phase.ts';
+import { licensedSpike, spikeOf, type SpikeSlice } from './spike.ts';
+import { awaitsSpike, spikeCardState, type SpikeCardState } from './spike-confirm.ts';
 
 /** The controls a plan card offers. Each boolean answers whether the card renders that control. */
 export const CardControlsSchema = z.object({

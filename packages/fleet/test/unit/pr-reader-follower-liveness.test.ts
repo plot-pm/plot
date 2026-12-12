@@ -6,7 +6,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 
 import { readerLockFile } from '@plot-pm/domain/adapters';
 
-import { run, stillFollowed } from '../../src/server/entry/pr-reader.js';
+import { run, stillFollowed } from '../../src/server/entry/pr-reader.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /** Starts a process that lives until it is killed. */

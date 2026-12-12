@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 
-import { budgetOpOf } from '../../entities/budget.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import type { HostRefusal, LimitObservation } from '../../ports/host.js';
-import type { Slots } from '../../ports/slots.js';
-import { bbCeiling, bbLimitReading, type BbCeiling, type BbLimitFields } from '../../rules/bb-ledger.js';
-import { bitbucketBudgetAccount } from '../../rules/bitbucket-budget-account.js';
-import { DEFAULT_PREDICTED_HOST_LIMIT } from '../../rules/declared-host-limit.js';
-import { envFileCandidates, pickEnvFile, readEnvVar, type EnvFileRead } from '../../rules/env-file.js';
-import { remoteSlug } from '../../rules/remote-slug.js';
+import { budgetOpOf } from '../../entities/budget.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import type { HostRefusal, LimitObservation } from '../../ports/host.ts';
+import type { Slots } from '../../ports/slots.ts';
+import { bbCeiling, bbLimitReading, type BbCeiling, type BbLimitFields } from '../../rules/bb-ledger.ts';
+import { bitbucketBudgetAccount } from '../../rules/bitbucket-budget-account.ts';
+import { DEFAULT_PREDICTED_HOST_LIMIT } from '../../rules/declared-host-limit.ts';
+import { envFileCandidates, pickEnvFile, readEnvVar, type EnvFileRead } from '../../rules/env-file.ts';
+import { remoteSlug } from '../../rules/remote-slug.ts';
 import {
   connectorHttps,
   headerNumber,
@@ -16,8 +16,8 @@ import {
   type ConnectorCall,
   type ConnectorReply,
   type Sent,
-} from './connector-https.js';
-import { bbLedgerFile, bbLedgerKey, type BbLedger } from './bb-ledger-file.js';
+} from './connector-https.ts';
+import { bbLedgerFile, bbLedgerKey, type BbLedger } from './bb-ledger-file.ts';
 
 /** The environment variable that overrides the API base URL. */
 export const BITBUCKET_API_BASE_ENV = 'BITBUCKET_API_BASE';

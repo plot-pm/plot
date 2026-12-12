@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { earliestDeadline, nextDeadline, type DeadlineBounds, type DeadlineReadings, type DeadlineRule } from '../src/rules/next-deadline.js';
+import { earliestDeadline, nextDeadline, type DeadlineBounds, type DeadlineReadings, type DeadlineRule } from '../src/rules/next-deadline.ts';
 
 const MIN = 60_000;
 const bounds: DeadlineBounds = {

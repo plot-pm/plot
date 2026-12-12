@@ -10,9 +10,9 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
 import {
   PR_PENDING_REASK_LIMIT, PR_PENDING_REASK_SLOW_MS, freshPrState, refreshPrs, type PrWorld,
-} from '../../src/shared/pr-refresh.js';
+} from '../../src/shared/pr-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
-import { withSaidListing } from './listing-over-said.js';
+import { withSaidListing } from './listing-over-said.ts';
 
 const SHA = 'a1'.repeat(20);
 const SHA2 = 'b2'.repeat(20);

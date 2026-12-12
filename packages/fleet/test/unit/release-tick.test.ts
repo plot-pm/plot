@@ -10,7 +10,7 @@ import type { Notifier } from '@plot-pm/domain/ports/notifier';
 import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import { removeTree } from '../rm-tree.mjs';
 import type { Finding, MonitorName, ReleaseUnbookedReadings } from '@plot-pm/domain';
-import { releaseLine, releaseTick, type ReleaseChannel, type ReleaseTickPorts } from '../../src/shared/release-tick.js';
+import { releaseLine, releaseTick, type ReleaseChannel, type ReleaseTickPorts } from '../../src/shared/release-tick.ts';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);

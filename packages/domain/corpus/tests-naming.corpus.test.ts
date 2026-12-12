@@ -4,11 +4,11 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import { searchTerms, testsNaming, type TestFile } from '../src/rules/local-checks.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { searchTerms, testsNaming, type TestFile } from '../src/rules/local-checks.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * The script-to-test map on this repository's estate: `testsNaming`, which CI

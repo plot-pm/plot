@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { refutedBadge, refutedBadgeKind, refutedClaims, verificationOf } from '../src/rules/verification-record.js';
+import { refutedBadge, refutedBadgeKind, refutedClaims, verificationOf } from '../src/rules/verification-record.ts';
 
 const THIS_PLAN = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

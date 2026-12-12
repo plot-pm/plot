@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readingsFrom } from '../../src/server/entry/stack-readings.js';
+import { readingsFrom } from '../../src/server/entry/stack-readings.ts';
 import { proposeCi, proposeDefaultBranch } from '@plot-pm/domain/rules/stack';
 
 /**

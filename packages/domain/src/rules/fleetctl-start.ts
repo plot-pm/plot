@@ -11,7 +11,7 @@
  * @concept fleetctl-start
  */
 
-import { freeLoop, whyNotFreeLoop, type FreeLoopReading } from './free.js';
+import { freeLoop, whyNotFreeLoop, type FreeLoopReading } from './free.ts';
 
 /** The readings the harness and init-system probes take, shared by `--start` and `--restart`. */
 export interface StartProbeReading {

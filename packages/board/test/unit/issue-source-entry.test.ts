@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT, run } from '../../src/server/entry/issue-source.js';
+import { EXIT, run } from '../../src/server/entry/issue-source.ts';
 
 /**
  * THE TESTS REPLAY 2026-10-01 (#1131).

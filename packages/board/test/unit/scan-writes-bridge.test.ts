@@ -7,7 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { rmTree } from '../helpers.mjs';
 import { fleetStateIn, BRIDGE_MAX_AGE_MS } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
-import { FleetReadingSchema } from '../../src/contract/schema.js';
+import { FleetReadingSchema } from '../../src/contract/schema.ts';
 
 /**
  * The PULSE writes `last-pulse.json`, and the board reads what the scan it

@@ -14,9 +14,9 @@ import {
   reviewInFlightPath,
   startReview,
   type StartReviewOptions,
-} from '../src/adapters/review-start/review-start-node.js';
-import type { Detached } from '../src/ports/detached.js';
-import { REVIEW_START_GRACE_MS } from '../src/rules/review-run.js';
+} from '../src/adapters/review-start/review-start-node.ts';
+import type { Detached } from '../src/ports/detached.ts';
+import { REVIEW_START_GRACE_MS } from '../src/rules/review-run.ts';
 
 const BOUND = 3_600_000;
 

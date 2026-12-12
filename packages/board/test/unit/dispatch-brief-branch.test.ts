@@ -25,7 +25,7 @@ const startReadingFromPulses = vi.fn(
   }),
 );
 
-vi.mock('../../src/server/fleet.js', () => ({
+vi.mock('../../src/server/fleet.ts', () => ({
   pulseFor: () => pulse,
   pulseCompleteFor: () => complete.value,
   lastCompletePulseFor: () => last,
@@ -60,7 +60,7 @@ const until = async (read: () => string | null): Promise<string> => {
 
 describe('handleDispatch without an injected resolver', () => {
   it('hands the run the branch startReadingFromPulses names for the board\'s pulses and the slug', async () => {
-    const { handleDispatch } = await import('../../src/server/dispatch.js');
+    const { handleDispatch } = await import('../../src/server/dispatch.ts');
     const { IMPLEMENT_COMMAND_KEY } = await import('@plot-pm/fleet/shared/implement-run');
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-dispatch-brief-'));
     made.push(parent);
@@ -89,7 +89,7 @@ describe('handleDispatch without an injected resolver', () => {
 
 describe('handleDispatch with a branch in the body', () => {
   it('hands the resolver the named branch and the run the branch it answers', async () => {
-    const { handleDispatch } = await import('../../src/server/dispatch.js');
+    const { handleDispatch } = await import('../../src/server/dispatch.ts');
     const { IMPLEMENT_COMMAND_KEY } = await import('@plot-pm/fleet/shared/implement-run');
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-dispatch-brief-'));
     made.push(parent);
@@ -118,7 +118,7 @@ describe('handleDispatch with a branch in the body', () => {
 
 describe('handleDispatch over a partial pulse', () => {
   it('refuses pulse-partial with 409 and starts no run where neither pulse lists the plan', async () => {
-    const { handleDispatch } = await import('../../src/server/dispatch.js');
+    const { handleDispatch } = await import('../../src/server/dispatch.ts');
     const { IMPLEMENT_COMMAND_KEY } = await import('@plot-pm/fleet/shared/implement-run');
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-dispatch-brief-'));
     made.push(parent);

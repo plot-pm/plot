@@ -17,7 +17,7 @@ import {
   type TransitionPlan,
 } from '@plot-pm/domain/transitions/plan';
 import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from '@plot-pm/domain/rules/release-tag';
-import { carriedRelease } from './release-chain-walk.js';
+import { carriedRelease } from './release-chain-walk.ts';
 import { branchClaims, DEFAULT_BRANCH_PREFIXES, parseBranchPrefixes } from '@plot-pm/domain/rules/cross-repo-reference';
 import { normalizeVersion } from '@plot-pm/domain/entities/version';
 import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord } from '@plot-pm/domain/rules/plan-record-edit';
@@ -27,8 +27,8 @@ import { indexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
 import { trackerReportOf } from '@plot-pm/domain/rules/issue-status';
 import { NO_STATE_BRANCH } from '@plot-pm/domain/rules/write-target';
-import { deliverabilityOf, type DeliverabilityPorts } from '../controllers/deliverability.js';
-import { tellTrackerAbout } from './release-tracker.js';
+import { deliverabilityOf, type DeliverabilityPorts } from '../controllers/deliverability.ts';
+import { tellTrackerAbout } from './release-tracker.ts';
 import {
   clearStaleBooking,
   commitAndPush, cutBooking,
@@ -41,7 +41,7 @@ import {
   spendActionReceipt,
   unlinkSyncSafe,
   type Printer,
-} from './ladder.js';
+} from './ladder.ts';
 import { realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

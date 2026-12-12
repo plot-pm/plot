@@ -9,7 +9,7 @@ import {
   requestFrom,
   run,
   runRoles,
-} from '../../src/server/entry/adopt.js';
+} from '../../src/server/entry/adopt.ts';
 import { isAdoptionRefusal } from '@plot-pm/domain/rules/adoption';
 
 /**

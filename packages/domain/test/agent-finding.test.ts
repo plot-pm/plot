@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Finding } from '../src/entities/finding.js';
+import type { Finding } from '../src/entities/finding.ts';
 import {
   agentFinding,
   agentFindingLine,
@@ -11,7 +11,7 @@ import {
   needsPrAnswer,
   passPrAnswer,
   type AgentFindingReadings,
-} from '../src/rules/agent-finding.js';
+} from '../src/rules/agent-finding.ts';
 
 const WT = '/desks/watched';
 

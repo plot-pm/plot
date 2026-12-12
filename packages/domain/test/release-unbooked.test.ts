@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import type { Finding } from '../src/entities/finding.js';
-import type { ReleaseChangeset } from '../src/rules/release-prepare.js';
+import type { Finding } from '../src/entities/finding.ts';
+import type { ReleaseChangeset } from '../src/rules/release-prepare.ts';
 import {
   releaseOwes,
   releaseScope,
@@ -11,7 +11,7 @@ import {
   sprintStatusField,
   type ReleaseScopePlan,
   type ReleaseScopeSprint,
-} from '../src/rules/release-scope.js';
+} from '../src/rules/release-scope.ts';
 import {
   RELEASE_UNBOOKED_BRANCH,
   releaseUnbooked,
@@ -21,8 +21,8 @@ import {
   releaseUnbookedShown,
   type ReleaseUnbooked,
   type ReleaseUnbookedReadings,
-} from '../src/rules/release-unbooked.js';
-import { releaseFinish, type ScopePlan } from '../src/workflows/release-finish.js';
+} from '../src/rules/release-unbooked.ts';
+import { releaseFinish, type ScopePlan } from '../src/workflows/release-finish.ts';
 
 // The repository as `v2.36.0` (d9d5e9229) left it: both sprints naming
 // `Release: 2.36.0`, the 74 changesets the release merge removed, and the

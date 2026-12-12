@@ -19,7 +19,7 @@ import {
   type PlanRecord,
   type HeldSlice,
   type HandOverReading,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The registry's queue and its assignment lock.

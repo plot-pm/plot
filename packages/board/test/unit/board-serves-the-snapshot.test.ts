@@ -14,7 +14,7 @@ import { emptySnapshot } from '@plot-pm/domain/entities/snapshot';
 import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';
 import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
 import { walkValueOf, type WalkHeader } from '@plot-pm/domain/workflows/board-view';
-import { PlanMetaSchema } from '../../src/contract/schema.js';
+import { PlanMetaSchema } from '../../src/contract/schema.ts';
 import type { BranchStageReadings } from '@plot-pm/domain/workflows/plan-walk-branches';
 import type { Estate } from '@plot-pm/domain/workflows/plan-walk-estate';
 
@@ -47,8 +47,8 @@ const wrap = <F extends (...args: never[]) => unknown>(name: string, original: F
 const NAMES = ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'] as const;
 const originals = Object.fromEntries(NAMES.map((name) => [name, cp[name]])) as Record<(typeof NAMES)[number], unknown>;
 
-type Fleet = typeof import('../../src/server/fleet.js');
-type Hub = typeof import('../../src/server/channel-events.js');
+type Fleet = typeof import('../../src/server/fleet.ts');
+type Hub = typeof import('../../src/server/channel-events.ts');
 type Adapters = typeof import('@plot-pm/domain/adapters');
 let fleet: Fleet;
 let hubModule: Hub;
@@ -57,8 +57,8 @@ let adapters: Adapters;
 beforeAll(async () => {
   for (const name of NAMES) (cp as unknown as Record<string, unknown>)[name] = wrap(name, originals[name] as never);
   syncBuiltinESMExports();
-  fleet = await import('../../src/server/fleet.js');
-  hubModule = await import('../../src/server/channel-events.js');
+  fleet = await import('../../src/server/fleet.ts');
+  hubModule = await import('../../src/server/channel-events.ts');
   adapters = await import('@plot-pm/domain/adapters');
 });
 

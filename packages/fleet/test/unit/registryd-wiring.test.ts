@@ -22,14 +22,14 @@ import {
   writersFor,
   type ChannelSlot,
   type RunSeams,
-} from '../../src/server/entry/registryd-main.js';
-import type { TickReport } from '../../src/server/entry/registryd.js';
-import { startFleetClock } from '../../src/shared/fleet-clock.js';
+} from '../../src/server/entry/registryd-main.ts';
+import type { TickReport } from '../../src/server/entry/registryd.ts';
+import { startFleetClock } from '../../src/shared/fleet-clock.ts';
 
 import type { RunningChannel } from '../../src/shared/channel-socket.js';
 import { hostShell } from '@plot-pm/domain/adapters';
 import { removeTree } from '../rm-tree.mjs';
-import { SOCKET_TEMP_ROOT } from '../socket-root.js';
+import { SOCKET_TEMP_ROOT } from '../socket-root.ts';
 
 const emptySlot = (): ChannelSlot => ({ channel: null, indexMonitor: null, deskRelay: null });
 const fakeChannel = (): RunningChannel => ({ stop: async () => undefined }) as unknown as RunningChannel;

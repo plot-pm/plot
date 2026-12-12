@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, row, scenario, type Catalogue } from '../catalogue/index.js';
-import type { Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, row, scenario, type Catalogue } from '../catalogue/index.ts';
+import type { Fleet } from '../../src/contract/schema.ts';
 
 /**
  * EVERY DELIVERY ARTIFACT IS SEEN AS A TUPLE — the four surfaces this slice moved

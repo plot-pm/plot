@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { answered, failed } from '../src/port-result.js';
-import { PlanSchema } from '../src/entities/fleet.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import type { BranchReadings, PrReading, WaitsReading } from '../src/rules/branch-state.js';
+import { answered, failed } from '../src/port-result.ts';
+import { PlanSchema } from '../src/entities/fleet.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import type { BranchReadings, PrReading, WaitsReading } from '../src/rules/branch-state.ts';
 import {
   assemblePlanWalk,
   fleetReading,
@@ -11,10 +11,10 @@ import {
   sliceNamesOf,
   sliceNamesText,
   whyNothingText,
-} from '../src/workflows/plan-walk-assembly.js';
-import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import type { DeskReading, DeskStageReadings } from '../src/workflows/plan-walk-desks.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
+} from '../src/workflows/plan-walk-assembly.ts';
+import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import type { DeskReading, DeskStageReadings } from '../src/workflows/plan-walk-desks.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
 
 type Line = { branch: string; waitsOn?: string[]; deferred?: boolean; spike?: boolean };
 

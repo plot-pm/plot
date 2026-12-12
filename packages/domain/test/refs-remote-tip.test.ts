@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { refsRemoteGit } from '../src/adapters/refs/refs-remote-git.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { refsRemoteGit } from '../src/adapters/refs/refs-remote-git.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

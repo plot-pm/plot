@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvalArm, type ArmShape } from '../src/rules/approval-arm.js';
-import type { ShapeReading } from '../src/rules/shape-reading.js';
+import { approvalArm, type ArmShape } from '../src/rules/approval-arm.ts';
+import type { ShapeReading } from '../src/rules/shape-reading.ts';
 
 const OFF: ArmShape = { gates: 'off' };
 

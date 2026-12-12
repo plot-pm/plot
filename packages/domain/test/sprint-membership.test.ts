@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   unstruckSprintMembers, sprintOfPlan, sprintsListing, memberLineIndex, itemsFrom, sprintFrom, sprintFindings, answered, type SprintFile,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * `unstruckSprintMembers`, `sprintOfPlan`, `sprintsListing` and

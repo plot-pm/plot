@@ -6,7 +6,7 @@ import {
   hostFixture,
   buildFixture,
   buildNone,
-} from '../src/adapters/index.js';
+} from '../src/adapters/index.ts';
 import {
   actualLimit,
   isAnswered,
@@ -19,7 +19,7 @@ import {
   type PrCreateRequest,
   type PrLookup,
   type ShaRun,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The fixture adapters, asserted as adapters.

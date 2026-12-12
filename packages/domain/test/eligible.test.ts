@@ -5,7 +5,7 @@ import {
   isClaimable,
   waitVerdict,
   type SliceReadings,
-} from '../src/rules/eligible.js';
+} from '../src/rules/eligible.ts';
 
 /**
  * A slice with work left, under a plan somebody approved.

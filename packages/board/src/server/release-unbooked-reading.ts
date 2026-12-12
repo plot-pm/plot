@@ -15,10 +15,10 @@ import { lastFinishOf, prRecordKey, validVersion, type LastFinish } from '@plot-
 import { MERGE_SUBJECT_FORMS } from '@plot-pm/domain/adapters/host/merge-subjects';
 import { releasePrOfSubject } from '@plot-pm/domain/rules/release-pr-of-subject';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
-import type { BuildBoardOptions } from './board.js';
-import { readConfigAsync } from './board.js';
-import { realEstate } from './estate.js';
-import { releaseFinishRecordIn, stateHomeFor } from './state-home.js';
+import type { BuildBoardOptions } from './board.ts';
+import { readConfigAsync } from './board.ts';
+import { realEstate } from './estate.ts';
+import { releaseFinishRecordIn, stateHomeFor } from './state-home.ts';
 
 /** The `releaseUnbooked` answer the Delivery tab shows, its source, and the owed release's last recorded finish. */
 export interface ReleaseUnbookedWithFinish extends ReleaseUnbookedShown {

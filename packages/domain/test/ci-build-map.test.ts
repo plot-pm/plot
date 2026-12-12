@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checksOfColour, decodeEscapes, listingBuildMap, plainBuildMap, shapeOfJob } from '../src/rules/ci-build-map.js';
+import { checksOfColour, decodeEscapes, listingBuildMap, plainBuildMap, shapeOfJob } from '../src/rules/ci-build-map.ts';
 
 describe('checksOfColour', () => {
   it.each([

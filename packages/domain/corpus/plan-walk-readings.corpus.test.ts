@@ -4,17 +4,17 @@ import { basename, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import type { Host } from '../src/ports/host.js';
-import type { BranchReadings, PrReading, WaitsReading } from '../src/rules/branch-state.js';
-import { readBranchReadings, type BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import { readEstate } from '../src/workflows/plan-walk-estate.js';
-import { compareField, describeDisagreement, type Disagreement } from './compare.js';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import type { Host } from '../src/ports/host.ts';
+import type { BranchReadings, PrReading, WaitsReading } from '../src/rules/branch-state.ts';
+import { readBranchReadings, type BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import { readEstate } from '../src/workflows/plan-walk-estate.ts';
+import { compareField, describeDisagreement, type Disagreement } from './compare.ts';
 import {
   readCommitsBeyond,
   readEstatePlanMeta,
@@ -24,8 +24,8 @@ import {
   readSliceNames,
   type Estate,
   type PrRow,
-} from './production.js';
-import { git, planPath, planText, sandboxWith, type Sandbox } from './sandbox.js';
+} from './production.ts';
+import { git, planPath, planText, sandboxWith, type Sandbox } from './sandbox.ts';
 
 /**
  * THE PLAN WALK'S BRANCH STAGE AGAINST THE SHELL SCAN: does `readBranchReadings`

@@ -1,14 +1,14 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeDefaultBranch,
   encodeDefaultBranch,
   type DefaultBranchReading,
-} from '../../entities/default-branch.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { DefaultBranchStore } from '../../ports/default-branch.js';
+} from '../../entities/default-branch.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { DefaultBranchStore } from '../../ports/default-branch.ts';
 
 /** Where the reading lives under a state home. */
 export const defaultBranchPath = (home: StateHome): string =>

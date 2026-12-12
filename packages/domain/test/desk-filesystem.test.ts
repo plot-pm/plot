@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { filesystemTypeOf } from '../src/adapters/desk/desk-filesystem.js';
+import { filesystemTypeOf } from '../src/adapters/desk/desk-filesystem.ts';
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), 'plot-desk-fs-')));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

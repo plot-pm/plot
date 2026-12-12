@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import { EDIT_HOLD_VERSION } from '@plot-pm/domain/entities/edit-hold';
 import type { EditHoldReading } from '@plot-pm/domain/rules/edit-hold';
-import { BoardSchema } from '../../src/contract/schema.js';
-import { editHoldsOf } from '../../src/server/edit-hold-view.js';
+import { BoardSchema } from '../../src/contract/schema.ts';
+import { editHoldsOf } from '../../src/server/edit-hold-view.ts';
 
 const pulse = FleetReadingSchema.parse({
   main: 'main',

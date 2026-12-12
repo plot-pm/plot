@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
-import type { TicketLaneRow } from '../../contract/schema.js';
-import { fetchDoc } from '../lib/bounded-fetch.js';
-import { ticketAction, ticketLinkFor, ticketSections, type TicketControls } from './TicketItemCard.js';
-import { boardUrl } from '../lib/board-path.js';
+import type { TicketLaneRow } from '../../contract/schema.ts';
+import { fetchDoc } from '../lib/bounded-fetch.ts';
+import { ticketAction, ticketLinkFor, ticketSections, type TicketControls } from './TicketItemCard.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 export interface TicketModalProps extends TicketControls {
   ticket: TicketLaneRow;

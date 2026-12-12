@@ -16,10 +16,10 @@ import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
-import { AgentRowSchema } from '../../src/contract/schema.js';
-import { run } from '../../src/server/entry/main.js';
-import { handleRouteDecide, routeDecideStatus } from '../../src/server/route-decide-route.js';
-import { withRouteDecide } from '../../src/server/route-decide-facts.js';
+import { AgentRowSchema } from '../../src/contract/schema.ts';
+import { run } from '../../src/server/entry/main.ts';
+import { handleRouteDecide, routeDecideStatus } from '../../src/server/route-decide-route.ts';
+import { withRouteDecide } from '../../src/server/route-decide-facts.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const HEAD = 'a'.repeat(40);

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AmendReadingsContext } from './AmendControls.js';
+import { AmendReadingsContext } from './AmendControls.tsx';
 import {
   type AgentRow,
   type Fleet,
@@ -8,7 +8,7 @@ import {
   UNNAMED_SLICE,
   isOneSlicePlan,
   FLEET_CONTROLS_DEFAULT,
-} from '../../contract/schema.js';
+} from '../../contract/schema.ts';
 
 const MACHINE_DOT_CLASS: Record<MachineDot, string> = {
   green: 'delivery-hue-green',
@@ -56,20 +56,20 @@ const MachineSection = ({ machine }: { machine: MachineHealth }) => (
 function fleetControlsOf(fleet: Fleet): { autoDispatch: boolean; parallelAgents: number; working?: number; autoAdmit?: boolean } {
   return fleet.fleetControls ?? FLEET_CONTROLS_DEFAULT;
 }
-import { DeliveryHeader } from './DeliveryHeader.js';
-import { deliveryHeaderOf } from '../lib/agent-rows/delivery-header.js';
-import { AutoDispatchSwitch, AutoSwitch, ParallelAgentsStepper, WorkingCounts, FleetAlert } from './FleetControls.js';
-import { FleetAgentHeader, FleetAgentRow } from './FleetAgentRow.js';
-import { MasterAgentLine, RowCell, scrollToAnchor, StatusPills, type LinkHandlers } from './DeliveryRows.js';
-import { detailLines } from '../lib/agent-rows/delivery-link-targets.js';
-import { headerOf, itemRowFactsOf, rowFormsOf, switchesOf } from '../lib/agent-rows/delivery-row-facts.js';
-import { StatusPanel, type BoardStatus } from './StatusPanel.js';
-import { ReleasePersonCards } from './ReleasePersonCards.js';
-import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, TierLabelContext, WorkGridContext, YouLeadContext, type YouLead } from './TupleRow.js';
-import { LINE_TRACKS, LineLinks, LineSlice, LineState, PlanOwner, PhaseChip, PlanName, PlanStrip, PlanTableHead, PLAN_TRACKS, ReleaseHeaderCounts, ReleaseLine } from './ReleasePlanParts.js';
-import { CleanUpMenu } from './CleanUpMenu.js';
-import { UnbookedRelease } from './UnbookedRelease.js';
-import { MainRunBlocked } from './MainRunBlocked.js';
+import { DeliveryHeader } from './DeliveryHeader.tsx';
+import { deliveryHeaderOf } from '../lib/agent-rows/delivery-header.ts';
+import { AutoDispatchSwitch, AutoSwitch, ParallelAgentsStepper, WorkingCounts, FleetAlert } from './FleetControls.tsx';
+import { FleetAgentHeader, FleetAgentRow } from './FleetAgentRow.tsx';
+import { MasterAgentLine, RowCell, scrollToAnchor, StatusPills, type LinkHandlers } from './DeliveryRows.tsx';
+import { detailLines } from '../lib/agent-rows/delivery-link-targets.ts';
+import { headerOf, itemRowFactsOf, rowFormsOf, switchesOf } from '../lib/agent-rows/delivery-row-facts.ts';
+import { StatusPanel, type BoardStatus } from './StatusPanel.tsx';
+import { ReleasePersonCards } from './ReleasePersonCards.tsx';
+import { LinkTupleView, MARKS_CELL, TUPLE_TRACKS, TierLabelContext, WorkGridContext, YouLeadContext, type YouLead } from './TupleRow.tsx';
+import { LINE_TRACKS, LineLinks, LineSlice, LineState, PlanOwner, PhaseChip, PlanName, PlanStrip, PlanTableHead, PLAN_TRACKS, ReleaseHeaderCounts, ReleaseLine } from './ReleasePlanParts.tsx';
+import { CleanUpMenu } from './CleanUpMenu.tsx';
+import { UnbookedRelease } from './UnbookedRelease.tsx';
+import { MainRunBlocked } from './MainRunBlocked.tsx';
 import { defaultBranchStatus } from '@plot-pm/domain/rules/default-branch';
 import { releaseHoldStatus } from '@plot-pm/domain/rules/release-hold-person';
 import { checkoutHealthStatus } from '@plot-pm/domain/rules/checkout-health';
@@ -79,8 +79,8 @@ import {
   spawnerStatus,
   spawnerStatusEntry,
 } from '@plot-pm/domain/rules/spawn-contract';
-import { DeliveryFilters } from './DeliveryFilters.js';
-import { readList, sprintMembershipLookup, writeList } from '../lib/filters.js';
+import { DeliveryFilters } from './DeliveryFilters.tsx';
+import { readList, sprintMembershipLookup, writeList } from '../lib/filters.ts';
 import {
   rowInSprintSelection,
   rowIsSprintExempt,
@@ -88,7 +88,7 @@ import {
   showsSprintSlug,
   slugPassesSprintFilter,
 } from '@plot-pm/domain/rules/sprint-selection';
-import { chipReadings } from '../lib/agent-rows/chip-readings.js';
+import { chipReadings } from '../lib/agent-rows/chip-readings.ts';
 // THE BOARD'S ONE AGE DIALECT, borrowed rather than reimplemented. A second
 // formatter would drift from this one the first time either changed — the same
 // reason `ageLabel` was split out of `age` so an issue row and a branch row
@@ -109,12 +109,12 @@ import { chipReadings } from '../lib/agent-rows/chip-readings.js';
 // slots are answered once, in `tuple-row.ts`, for every kind. So a new kind
 // costs a projection and no rendering at all, which is what the deleted three
 // could never do.
-import { artifactTuple, splitBranch, tupleWhatOf } from '../lib/tuple-row.js';
+import { artifactTuple, splitBranch, tupleWhatOf } from '../lib/tuple-row.ts';
 // RE-EXPORTED, not redefined. `splitBranch` moved to the module that owns the
 // slot rules when the collapse deleted `BranchName`; the unit suite imports it
 // from here, and a second definition is exactly the drift this slice removed.
 export { splitBranch };
-import { isFoldable, isFolded, readCollapsed, writeCollapsed } from '../lib/agent-rows/collapse.js';
+import { isFoldable, isFolded, readCollapsed, writeCollapsed } from '../lib/agent-rows/collapse.ts';
 import {
   readMineOnly,
   readMineStrict,
@@ -124,15 +124,15 @@ import {
   ticketsForReader,
   writeMineOnly,
   writeMineStrict,
-} from '../lib/agent-rows/mine-filter.js';
+} from '../lib/agent-rows/mine-filter.ts';
 import { readingAgeLabel } from '@plot-pm/domain/rules/stale-reading';
 import { deliveryScope, mineMode, placeDelivery, planHeadAdds, planHeadLines, REASON_DO, rowSprintMembership, youFooter, youRowCells, type Cell, type VerbTone, ticketsSection, planIndexOf, workItemCells, YOU_GROUP_MARKERS, fleetSwitchRow, type DeliverySection, type YouGroup, type YouMarker } from '@plot-pm/domain';
-import { ActivityEcho, ChangeMarks, type WatchedState, activeRowKeys, changedRows, groupPace, headingPace } from '../lib/agent-rows/activity.js';
-import { ActivitySpinner } from '../lib/agent-rows/marks.js';
-import { FleetAgentMenu, fleetAgentMenuFacts, PlanActions, SliceLineActions } from '../lib/agent-rows/menus.js';
-import { planWaitingDays, sliceKeyOf } from '../lib/agent-rows/sections.js';
-import { countedPlanFactsOf, deliveryMapping, deliveryMineOf, rateLimitOf, releaseCardsOf, releaseGroupOf, sprintReleases } from '../lib/agent-rows/delivery-readings.js';
-import { ReleaseGroup } from './ReleaseGroup.js';
+import { ActivityEcho, ChangeMarks, type WatchedState, activeRowKeys, changedRows, groupPace, headingPace } from '../lib/agent-rows/activity.ts';
+import { ActivitySpinner } from '../lib/agent-rows/marks.tsx';
+import { FleetAgentMenu, fleetAgentMenuFacts, PlanActions, SliceLineActions } from '../lib/agent-rows/menus.tsx';
+import { planWaitingDays, sliceKeyOf } from '../lib/agent-rows/sections.ts';
+import { countedPlanFactsOf, deliveryMapping, deliveryMineOf, rateLimitOf, releaseCardsOf, releaseGroupOf, sprintReleases } from '../lib/agent-rows/delivery-readings.ts';
+import { ReleaseGroup } from './ReleaseGroup.tsx';
 import {
   anchorOwner,
   groupAnchor,
@@ -157,43 +157,43 @@ import {
   type SliceBlockView,
   type UnplacedView,
   type WiderView,
-} from '../lib/agent-rows/delivery-view.js';
-import { shrinkNote } from '../lib/agent-rows/actions.js';
-import { footerFact, unplacedDetails } from '../lib/agent-rows/footer-fact.js';
-import { hostAnswer, issueNote, prStatusEntry, scanHostNote, trackerReadingOf } from '../lib/agent-rows/host-notes.js';
-import { machineHealth, type MachineDot, type MachineHealth } from '../lib/agent-rows/machine-health.js';
-import { rowKey } from '../lib/agent-rows/row-identity.js';
+} from '../lib/agent-rows/delivery-view.ts';
+import { shrinkNote } from '../lib/agent-rows/actions.ts';
+import { footerFact, unplacedDetails } from '../lib/agent-rows/footer-fact.ts';
+import { hostAnswer, issueNote, prStatusEntry, scanHostNote, trackerReadingOf } from '../lib/agent-rows/host-notes.ts';
+import { machineHealth, type MachineDot, type MachineHealth } from '../lib/agent-rows/machine-health.ts';
+import { rowKey } from '../lib/agent-rows/row-identity.ts';
 // THE ROW ESTATE, in three modules beside this one. `AgentList` is the shell:
 // it reads the fleet, decides the sections, and mounts the rows — the rows,
 // their marks and their menus are declared next door.
-import { splitTicketRows, waitingView } from '../lib/agent-rows/waiting-view.js';
-import { TicketsSectionView } from './TicketsSection.js';
-import { ScopeTicketGroups } from './ScopeTicketGroups.js';
-import { TicketHrefContext } from './PlanTicketKeys.js';
+import { splitTicketRows, waitingView } from '../lib/agent-rows/waiting-view.ts';
+import { TicketsSectionView } from './TicketsSection.tsx';
+import { ScopeTicketGroups } from './ScopeTicketGroups.tsx';
+import { TicketHrefContext } from './PlanTicketKeys.tsx';
 import { scopeTickets } from '@plot-pm/domain/rules/scope-tickets';
-import type { PlanTicketRow } from '../../contract/schema.js';
-import { headerControl, SectionEmptyFrame, SectionHead } from './SectionHead.js';
-import { SectionSummary } from './SectionSummary.js';
-import { sectionSummariesOf } from '../lib/agent-rows/section-summary.js';
-import { deliveryEmpties, EMPTY_MARK, offersScopeOff } from '../lib/agent-rows/section-empty.js';
-import { youHeaderOf } from '../lib/agent-rows/you-header.js';
-import type { SliceGroup } from '../lib/agent-rows/slices.js';
-import { HeaderRow, IssueRowView, PlanRow, Row, SliceRow, sliceNoteOf, type AgentListProps } from '../lib/agent-rows/rows.js';
-import { workingAgentRows, draftPlanRows, fleetRowFacts, notWorkingEntries } from '../lib/agent-rows/working-agents.js';
-import { DraftPlanRowView } from '../lib/agent-rows/draft-plan-row.js';
-import { planFileFromFleet, verificationRows } from '../lib/agent-rows/plan-level-row.js';
-import { specRows } from '../lib/agent-rows/spec-row.js';
-import { prHoldFactsOf } from '../lib/agent-rows/pr-hold-facts.js';
+import type { PlanTicketRow } from '../../contract/schema.ts';
+import { headerControl, SectionEmptyFrame, SectionHead } from './SectionHead.tsx';
+import { SectionSummary } from './SectionSummary.tsx';
+import { sectionSummariesOf } from '../lib/agent-rows/section-summary.ts';
+import { deliveryEmpties, EMPTY_MARK, offersScopeOff } from '../lib/agent-rows/section-empty.ts';
+import { youHeaderOf } from '../lib/agent-rows/you-header.ts';
+import type { SliceGroup } from '../lib/agent-rows/slices.ts';
+import { HeaderRow, IssueRowView, PlanRow, Row, SliceRow, sliceNoteOf, type AgentListProps } from '../lib/agent-rows/rows.tsx';
+import { workingAgentRows, draftPlanRows, fleetRowFacts, notWorkingEntries } from '../lib/agent-rows/working-agents.ts';
+import { DraftPlanRowView } from '../lib/agent-rows/draft-plan-row.tsx';
+import { planFileFromFleet, verificationRows } from '../lib/agent-rows/plan-level-row.tsx';
+import { specRows } from '../lib/agent-rows/spec-row.ts';
+import { prHoldFactsOf } from '../lib/agent-rows/pr-hold-facts.ts';
 import { prHoldViewOf } from '@plot-pm/domain/rules/pr-hold-person';
-import { PrHoldControl } from './PrHoldControl.js';
-import { RouteDecideControl } from './RouteDecideControl.js';
-import { TicketPlanRetryControl } from './TicketPlanRetryControl.js';
+import { PrHoldControl } from './PrHoldControl.tsx';
+import { RouteDecideControl } from './RouteDecideControl.tsx';
+import { TicketPlanRetryControl } from './TicketPlanRetryControl.tsx';
 // RE-EXPORTED, not redefined — the same allowance `splitBranch` above is given.
 // These moved out of this file when the row estate was split into three
 // modules; the unit suite and `App.tsx` import them from here, and a second
 // definition is exactly the drift the split removed.
-export { noActionReason, offersOpen, openLabel, openTarget, runLinkLabel, showsWorkerLog, storyRefusal } from '../lib/agent-rows/menus.js';
-export { inferredPlanName, isReleaseBranch, isUnpushed, rowSubject, startableNote } from '../lib/agent-rows/rows.js';
+export { noActionReason, offersOpen, openLabel, openTarget, runLinkLabel, showsWorkerLog, storyRefusal } from '../lib/agent-rows/menus.tsx';
+export { inferredPlanName, isReleaseBranch, isUnpushed, rowSubject, startableNote } from '../lib/agent-rows/rows.tsx';
 export type { AgentListProps };
 
 /** The colour class of a You row's verb, by its tone. */

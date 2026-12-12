@@ -8,8 +8,8 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
-import { mockFleet, mockRequested, MOCK_ENV } from '../../src/server/mock-fleet.js';
-import { FleetSchema, RowKindSchema } from '../../src/contract/schema.js';
+import { mockFleet, mockRequested, MOCK_ENV } from '../../src/server/mock-fleet.ts';
+import { FleetSchema, RowKindSchema } from '../../src/contract/schema.ts';
 
 describe('the mock is only ever asked for', () => {
   it('is off by default', () => {

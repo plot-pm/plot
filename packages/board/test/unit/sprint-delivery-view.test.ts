@@ -1,9 +1,9 @@
 // The Release delivery section follows the Delivery scope: title, plans and groups.
 import { describe, it, expect } from 'vitest';
 import { deliveryScope, parsePersonDirectory } from '@plot-pm/domain';
-import type { AgentRow, Slice } from '../../src/contract/schema.js';
-import { deliveryMapping } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.js';
+import type { AgentRow, Slice } from '../../src/contract/schema.ts';
+import { deliveryMapping } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { placeMapping } from '../../src/app/lib/agent-rows/delivery-view.ts';
 
 const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me; them = Them') };
 type Tier = 'must' | 'should' | 'could' | 'deferred';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hostFixture, type HostReads } from '@plot-pm/domain/adapters';
 
-import { run } from '../../src/server/entry/registryd-main.js';
+import { run } from '../../src/server/entry/registryd-main.ts';
 
 /** A directory with no estate to read, so `--once` reports and returns. */
 const sandbox = (): string => {

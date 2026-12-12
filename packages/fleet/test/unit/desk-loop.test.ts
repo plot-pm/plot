@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { answerLine, run } from '../../src/server/entry/desk-loop.js';
-import { readDeskLoop } from '../../src/shared/desk-loop.js';
+import { answerLine, run } from '../../src/server/entry/desk-loop.ts';
+import { readDeskLoop } from '../../src/shared/desk-loop.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 // A pid above every platform's pid limit: `kill -0` answers ESRCH for it.

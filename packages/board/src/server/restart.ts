@@ -1,12 +1,12 @@
 import http from 'node:http';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
-import type { FleetReading } from '../contract/schema.js';
-import { localCapability } from './controllers/caller.js';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
+import type { FleetReading } from '../contract/schema.ts';
+import { localCapability } from './controllers/caller.ts';
 import type { DeskMonitors } from '@plot-pm/domain';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
-import { optionalProof, type PasskeyDeps } from './passkey.js';
+import { optionalProof, type PasskeyDeps } from './passkey.ts';
 import { restartBranch, type RestartReaders } from '@plot-pm/fleet/shared/restart-command';
 import { BODY_LIMIT } from '@plot-pm/fleet/shared/continuation';
 import type { ContinueRefusal } from '@plot-pm/domain';

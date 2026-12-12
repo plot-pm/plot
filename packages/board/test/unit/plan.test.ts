@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { boardLinksOf, linkTargetOf, storyHref } from '../../src/app/lib/plan';
-import type { Board, Card, StoryCard } from '../../src/contract/schema.js';
-import { checksUrlOf } from '../../src/server/board.js';
+import type { Board, Card, StoryCard } from '../../src/contract/schema.ts';
+import { checksUrlOf } from '../../src/server/board.ts';
 
 describe('storyHref', () => {
   it('routes to /story/<slug>, keyed on the slug the server allowlists', () => {

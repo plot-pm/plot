@@ -26,7 +26,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 import { execFileSync } from 'node:child_process';
 import { installObjectsReader, processObjects } from '@plot-pm/domain/adapters';
 
-import { releaseVersions } from '../../src/server/fleet.js';
+import { releaseVersions } from '../../src/server/fleet.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const git = (cwd: string, ...args: string[]): void => {

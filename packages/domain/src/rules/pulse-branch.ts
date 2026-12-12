@@ -1,5 +1,5 @@
-import type { FleetReading } from '../entities/fleet.js';
-import { dispatchReadingFor, planSlug, type DispatchReadingFor } from './auto-dispatch.js';
+import type { FleetReading } from '../entities/fleet.ts';
+import { dispatchReadingFor, planSlug, type DispatchReadingFor } from './auto-dispatch.ts';
 
 /** What {@link pulseBranchReading} answers. */
 export type PulseBranchReading =

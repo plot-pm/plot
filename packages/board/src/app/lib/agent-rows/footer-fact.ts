@@ -1,4 +1,4 @@
-import type { UnplacedView } from './delivery-view.js';
+import type { UnplacedView } from './delivery-view.ts';
 
 /** A reading's freshness against its own refresh interval. */
 export type FreshnessState = 'fresh' | 'aging' | 'stale' | 'unknown';

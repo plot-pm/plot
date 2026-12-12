@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deliveryScope, MY_SPRINT_DISABLED, parsePersonDirectory, type Reader } from '../src/index.js';
+import { deliveryScope, MY_SPRINT_DISABLED, parsePersonDirectory, type Reader } from '../src/index.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 const jan: Reader = { hostUser: 'jwloka', directory };

@@ -1,4 +1,4 @@
-import type { IssueAnswer } from '../entities/issue.js';
+import type { IssueAnswer } from '../entities/issue.ts';
 
 /**
  * The binding question Create plan and Create story each ask — whether THIS

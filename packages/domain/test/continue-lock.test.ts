@@ -7,7 +7,7 @@ import {
   encodeContinueHolder,
   type ContinueHolder,
   type ContinueHolderReadings,
-} from '../src/rules/continue-lock.js';
+} from '../src/rules/continue-lock.ts';
 
 const NOW = 1_760_000_000_000;
 const BOUND = 60_000;

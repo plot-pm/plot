@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { probeAppKeysAtBoardStart } from '../../src/server/app-key-probe.js';
+import { probeAppKeysAtBoardStart } from '../../src/server/app-key-probe.ts';
 
 describe('probeAppKeysAtBoardStart', () => {
   it('logs one line per unreadable key, once, with the board prefix', () => {

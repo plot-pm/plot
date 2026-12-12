@@ -3,7 +3,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-import { answerLookups, type PrIndexQuery } from './pr-index-lookup-answer.js';
+import { answerLookups, type PrIndexQuery } from './pr-index-lookup-answer.ts';
 
 /**
  * The `node` entry point `plot-impl-status.sh` runs, once per plan.

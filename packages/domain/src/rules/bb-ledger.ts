@@ -1,5 +1,5 @@
-import type { LimitReading } from '../entities/limit.js';
-import { DEFAULT_PREDICTED_HOST_LIMIT } from './declared-host-limit.js';
+import type { LimitReading } from '../entities/limit.ts';
+import { DEFAULT_PREDICTED_HOST_LIMIT } from './declared-host-limit.ts';
 
 /**
  * `bb`'s request ledger, read and decided over values.

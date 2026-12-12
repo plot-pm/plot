@@ -17,7 +17,7 @@ vi.mock('@plot-pm/domain', async (importOriginal) => {
   return { ...real, cadenceRateOf };
 });
 
-import { freshCacheEntry, maybeRefreshPrs, refreshIssues, type CacheEntry } from '../../src/server/fleet.js';
+import { freshCacheEntry, maybeRefreshPrs, refreshIssues, type CacheEntry } from '../../src/server/fleet.ts';
 
 // The board's own issue gate with no fleet (D28, review findings M2 and M3 of
 // PR #1657): the PR pass subtracts the gate's spend and holds on its backoff,

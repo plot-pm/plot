@@ -4,7 +4,7 @@ import {
   encodeSupervisionReport,
   SUPERVISION_REPORT_VERSION,
   type SupervisionReport,
-} from '../src/entities/supervision-report.js';
+} from '../src/entities/supervision-report.ts';
 
 /**
  * The report's own format — asserted on the DECODER, not through a file.

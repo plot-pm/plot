@@ -1,6 +1,6 @@
-import { READING_KEYS, type ReadingKey, type Readings } from '../entities/snapshot.js';
-import { sameValue } from './snapshot-record.js';
-import type { StaleReading } from './snapshot-stale.js';
+import { READING_KEYS, type ReadingKey, type Readings } from '../entities/snapshot.ts';
+import { sameValue } from './snapshot-record.ts';
+import type { StaleReading } from './snapshot-stale.ts';
 
 /** How long fleetd waits between two safety-net reads, in milliseconds: 10 minutes. */
 export const SAFETY_NET_MS = 600_000;

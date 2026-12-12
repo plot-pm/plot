@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { readFleetSettings, writeFleetSettings } from '../../shared/fleet-settings-store.js';
+import { readFleetSettings, writeFleetSettings } from '../../shared/fleet-settings-store.ts';
 
 /**
  * The parallel-agents cap raise `plot-dispatch.sh` runs after a dispatch that

@@ -6,7 +6,7 @@ import {
   prHoldRowLine,
   prHoldViewOf,
   type PrPersonHold,
-} from '../src/rules/pr-hold-person.js';
+} from '../src/rules/pr-hold-person.ts';
 
 const held: PrPersonHold = {
   holds: true, word: 'person-hold', pr: 3940, since: '2026-12-05T21:53:00.000Z', by: 'jwloka', reason: 'waits for the vendor',

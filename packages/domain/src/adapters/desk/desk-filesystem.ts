@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync, statfsSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { linuxFilesystemName, mountTypeOf } from '../../rules/desk-root.js';
+import { linuxFilesystemName, mountTypeOf } from '../../rules/desk-root.ts';
 
 /** The path itself where it exists, else its nearest existing parent, resolved. */
 const nearestExisting = (path: string): string => {

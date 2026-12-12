@@ -28,7 +28,7 @@ import { mainRunBlocked, mainRunBlockedLine } from '@plot-pm/domain/rules/main-r
 import type { RepairRecordStore } from '@plot-pm/domain/ports/repair-record';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 
-import { failedOf, readOf, type RecordReading } from './snapshot-fill.js';
+import { failedOf, readOf, type RecordReading } from './snapshot-fill.ts';
 
 /** How long a pending, red or unknown head waits before its runs are asked again, inside `Checks wait`. */
 export const REASK_MS = 5 * 60 * 1000;

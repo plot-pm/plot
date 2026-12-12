@@ -1,10 +1,10 @@
 import { useContext, useState } from 'react';
 import { routeDecideAction, type RouteDecideControl as Control } from '@plot-pm/domain/rules/route-decide-action';
-import type { AgentRow } from '../../contract/schema.js';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import { boardUrl } from '../lib/board-path.js';
-import { blockedControl, WriteBlock } from '../lib/offline-copy.js';
-import { AmendReadingsContext } from './AmendControls.js';
+import type { AgentRow } from '../../contract/schema.ts';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
+import { AmendReadingsContext } from './AmendControls.tsx';
 
 /** The props of {@link RouteDecideControl}. */
 export interface RouteDecideControlProps {

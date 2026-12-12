@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { ciSuiteRefusal, controllerHttpAction, controllerInvocation, programWords, unreadableWord, withoutComments, withoutQuotes, wordBasename } from '../src/rules/ci-suite.js';
-import { unpinnedMerges } from '../src/rules/controller-gate.js';
+import { ciSuiteRefusal, controllerHttpAction, controllerInvocation, programWords, unreadableWord, withoutComments, withoutQuotes, wordBasename } from '../src/rules/ci-suite.ts';
+import { unpinnedMerges } from '../src/rules/controller-gate.ts';
 
 const SUITES = [
   'pnpm run test:e2e',

@@ -1,10 +1,10 @@
-import type { Mergeability } from '../../entities/pr.js';
-import type { Worktree } from '../../entities/worktree.js';
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { ContinueLockReading } from '../../rules/continue-lock.js';
-import type { Trees } from '../../ports/trees.js';
-import type { TreePresence } from '../../rules/reapable.js';
-import type { CommitReading } from '../../rules/sample.js';
+import type { Mergeability } from '../../entities/pr.ts';
+import type { Worktree } from '../../entities/worktree.ts';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { ContinueLockReading } from '../../rules/continue-lock.ts';
+import type { Trees } from '../../ports/trees.ts';
+import type { TreePresence } from '../../rules/reapable.ts';
+import type { CommitReading } from '../../rules/sample.ts';
 
 /** The desks a fixture `Trees` answers from. */
 export interface TreesFixture {

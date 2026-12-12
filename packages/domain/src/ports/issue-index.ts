@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { IssueIndex } from '../entities/issue-index.js';
+import type { PortResult } from '../port-result.ts';
+import type { IssueIndex } from '../entities/issue-index.ts';
 
 /**
  * Keeps what the tracker last said about a repository's open issues, across

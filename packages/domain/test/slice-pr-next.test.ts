@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import type { Sprint } from '../src/entities/sprint.js';
-import { defaultBranchRed } from '../src/rules/default-branch.js';
-import type { DefaultBranchReading } from '../src/entities/default-branch.js';
-import type { RepairMergeReading } from '../src/rules/repair-pr.js';
-import type { FixerAttemptsRecord, FixerRerun } from '../src/entities/fixer-attempts.js';
-import { fixerReadingOf } from '../src/rules/fixer-attempts.js';
-import { routeDecisionReading } from '../src/rules/route-decision.js';
-import { fleetOwner } from '../src/rules/fleet-scope.js';
-import type { EditHoldPid } from '../src/rules/edit-hold.js';
-import { ciRedArm, ciRerunArm, conflictArm, fixerPrNext, highArm, mergeArm, nextMerge, repairAdmits, restatusArm, reviewArm, reviewPendingStale, reviewPrNext, slicePrNext, type ReviewPrNextReadings, type SlicePrNextReadings } from '../src/rules/slice-pr-next.js';
+import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import type { Sprint } from '../src/entities/sprint.ts';
+import { defaultBranchRed } from '../src/rules/default-branch.ts';
+import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
+import type { RepairMergeReading } from '../src/rules/repair-pr.ts';
+import type { FixerAttemptsRecord, FixerRerun } from '../src/entities/fixer-attempts.ts';
+import { fixerReadingOf } from '../src/rules/fixer-attempts.ts';
+import { routeDecisionReading } from '../src/rules/route-decision.ts';
+import { fleetOwner } from '../src/rules/fleet-scope.ts';
+import type { EditHoldPid } from '../src/rules/edit-hold.ts';
+import { ciRedArm, ciRerunArm, conflictArm, fixerPrNext, highArm, mergeArm, nextMerge, repairAdmits, restatusArm, reviewArm, reviewPendingStale, reviewPrNext, slicePrNext, type ReviewPrNextReadings, type SlicePrNextReadings } from '../src/rules/slice-pr-next.ts';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);

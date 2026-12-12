@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { Card, StoryCard } from '../../contract/schema.js';
+import type { Card, StoryCard } from '../../contract/schema.ts';
 import { planIndexOf, planReference, planRoute, planRouteOfDocLink, storyDateText } from '@plot-pm/domain';
-import { storyHref } from '../lib/plan.js';
-import { presentCard } from '../lib/card-presentation.js';
-import { PlanReference } from './PlanReference.js';
-import { DocModal } from './DocModal.js';
-import { boardUrl } from '../lib/board-path.js';
+import { storyHref } from '../lib/plan.ts';
+import { presentCard } from '../lib/card-presentation.ts';
+import { PlanReference } from './PlanReference.tsx';
+import { DocModal } from './DocModal.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * Whether a link target may become an `href`: an `http:` or `https:` URL, or a

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { SHOW_EVERY_TICKET_LABEL, splitTicketRows, waitingView } from '../../src/app/lib/agent-rows/waiting-view.js';
-import type { FleetWaiting, IssueRow } from '../../src/contract/schema.js';
+import { SHOW_EVERY_TICKET_LABEL, splitTicketRows, waitingView } from '../../src/app/lib/agent-rows/waiting-view.ts';
+import type { FleetWaiting, IssueRow } from '../../src/contract/schema.ts';
 
 const ticket = (number: string, assignees: string[] = []): IssueRow => ({
   kind: 'ticket',

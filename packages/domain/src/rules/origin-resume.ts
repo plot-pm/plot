@@ -10,7 +10,7 @@
  * @concept origin-resume
  */
 
-import { CLAIM_SUBJECT_PREFIX, isEmptyClaim, realCommits, type CommitReading } from './empty-claim.js';
+import { CLAIM_SUBJECT_PREFIX, isEmptyClaim, realCommits, type CommitReading } from './empty-claim.ts';
 
 /** The plan that names the branch, as read from its base. */
 export type OriginPlanReading =

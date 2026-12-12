@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { launchedUnregisteredCount, type LaunchedEntry } from '../src/rules/queue.js';
+import { launchedUnregisteredCount, type LaunchedEntry } from '../src/rules/queue.ts';
 
 const entry = (over: Partial<LaunchedEntry> = {}): LaunchedEntry => ({
   state: 'none',

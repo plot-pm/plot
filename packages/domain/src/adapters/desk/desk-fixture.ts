@@ -1,6 +1,6 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { Finding } from '../../entities/finding.js';
-import type { BuildFinding, Desk, DeskFinding, EndingRecord } from '../../ports/desk.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { Finding } from '../../entities/finding.ts';
+import type { BuildFinding, Desk, DeskFinding, EndingRecord } from '../../ports/desk.ts';
 
 /** Every call this estate received, for a test to assert against. */
 export interface DeskFixtureCalls {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeEntry, type BudgetEntry } from '../src/entities/budget.js';
-import { connectorSpend } from '../src/rules/budget-record.js';
+import { encodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
+import { connectorSpend } from '../src/rules/budget-record.ts';
 
 const NOW = 1_788_269_670_000;
 const MINUTE = 60 * 1000;

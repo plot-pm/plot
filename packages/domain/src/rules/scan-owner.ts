@@ -1,5 +1,5 @@
-import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.js';
-import { fleetdLiveness, lateLoops } from './fleetd-live.js';
+import type { FleetdHeartbeat } from '../entities/fleetd-heartbeat.ts';
+import { fleetdLiveness, lateLoops } from './fleetd-live.ts';
 
 /**
  * How old a bridged pulse may be while the fleet still counts as the scan's owner.

@@ -1,4 +1,4 @@
-import type { IssueIndex, IssueIndexRow } from '../entities/issue-index.js';
+import type { IssueIndex, IssueIndexRow } from '../entities/issue-index.ts';
 
 /** What a failed live issue read holds in memory, and what the index file holds. */
 export interface OfflineIssueReading {

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.js';
+import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bounded-run-listeners-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

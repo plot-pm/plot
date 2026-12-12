@@ -1,6 +1,6 @@
-import type { PrListingCompleteness, PrListingRow } from '../ports/host.js';
-import { sinceWatermark } from './known-pr.js';
-import { refusalKind } from './refusal.js';
+import type { PrListingCompleteness, PrListingRow } from '../ports/host.ts';
+import { sinceWatermark } from './known-pr.ts';
+import { refusalKind } from './refusal.ts';
 
 /** One GitHub PR row as the host's plain or rich `pr-list` JSON carries it. */
 export interface ScanListingRow {
@@ -33,8 +33,8 @@ export type ScanListingWindow = { kind: 'full' } | { kind: 'delta'; since: strin
  * Decides whether a scan listing read may narrow against the carried
  * listing, or must ask the host for everything.
  *
- * **A SIBLING OF {@link import('./pr-index.js').prWindowFor} AND
- * {@link import('./known-pr.js').mergedSetWindowFor}, NOT A CALL TO EITHER.**
+ * **A SIBLING OF {@link import('./pr-index.ts').prWindowFor} AND
+ * {@link import('./known-pr.ts').mergedSetWindowFor}, NOT A CALL TO EITHER.**
  * All three answer *full or delta*, and all three refuse to a missing or
  * incomplete carried answer. This one takes no index row and no persisted
  * watermark: the watermark is the carried listing's own rows' newest

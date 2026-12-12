@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isRecordedProcess, type LockedProcess, type ProcessSighting } from '../src/rules/implement-lock.js';
+import { isRecordedProcess, type LockedProcess, type ProcessSighting } from '../src/rules/implement-lock.ts';
 
 const SKEW_MS = 3000;
 

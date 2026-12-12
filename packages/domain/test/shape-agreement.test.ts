@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { shapeAgreement, type JurorReading, type ShapeReading } from '../src/rules/shape-reading.js';
-import type { ShapeRead } from '../src/rules/plan-shape.js';
+import { shapeAgreement, type JurorReading, type ShapeReading } from '../src/rules/shape-reading.ts';
+import type { ShapeRead } from '../src/rules/plan-shape.ts';
 
 const letter = (l: 'V' | 'A' | 'H' | 'I' | 'O'): JurorReading => ({ juror: 'letter', letter: l, round: 1, file: 'shape-r1-shape-and-slices.md' });
 const absent: JurorReading = { juror: 'absent' };

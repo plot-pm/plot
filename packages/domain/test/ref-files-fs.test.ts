@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { nodeRefFs, refFilesFs, type RefFs } from '../src/adapters/refs/ref-files-fs.js';
+import { nodeRefFs, refFilesFs, type RefFs } from '../src/adapters/refs/ref-files-fs.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);

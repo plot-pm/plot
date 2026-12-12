@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planItReason, ticketsSection, type TicketsSectionInput } from '../src/rules/tickets-section.js';
+import { planItReason, ticketsSection, type TicketsSectionInput } from '../src/rules/tickets-section.ts';
 
 const rows = (n: number, from = 1): number[] => Array.from({ length: n }, (_, i) => from + i);
 const input = (over: Partial<TicketsSectionInput<number>> = {}): TicketsSectionInput<number> => ({

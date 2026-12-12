@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deskFingerprint, readWatchLayout } from '../src/adapters/watch/watch-layout-fs.js';
+import { deskFingerprint, readWatchLayout } from '../src/adapters/watch/watch-layout-fs.ts';
 
 let root: string | undefined;
 afterEach(() => {

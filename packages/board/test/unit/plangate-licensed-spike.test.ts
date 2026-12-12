@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planGateAnswer, type PlanGateAsk } from '../../src/server/entry/plangate.js';
+import { planGateAnswer, type PlanGateAsk } from '../../src/server/entry/plangate.ts';
 
 /**
  * The dispatch plan gate over plan-meta JSON: a `Spike approved:` record

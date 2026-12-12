@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
 import { KNOWN_STATES, defaultPrIndex, deskBranchReader, deskPidAlive, gitWorktrees, parseManifest, resolveManifestDir, rowState, type AgentEntry, type LivenessResolver, type PidLiveness, type PrIndexReader, type WorktreeLister } from '@plot-pm/fleet/shared/registry';
 import { deskBranchMerged, mergedDeskState } from '@plot-pm/domain/rules/merged-desk';
-import { LIVE_STATES } from '../contract/schema.js';
-import { localCapability } from './controllers/caller.js';
+import { LIVE_STATES } from '../contract/schema.ts';
+import { localCapability } from './controllers/caller.ts';
 
 /**
  * `POST /api/registry/drop` — remove a registry entry that is no longer running.

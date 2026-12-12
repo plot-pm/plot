@@ -2,11 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { startSession } from './census-session.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
-import { censusGate, findStrace } from './strace-run.js';
-import type { StraceCensus } from './strace-execs.js';
-import { releaseFifo, stubWorkerCommand } from './stub-worker.js';
+import { startSession } from './census-session.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
+import { censusGate, findStrace } from './strace-run.ts';
+import type { StraceCensus } from './strace-execs.ts';
+import { releaseFifo, stubWorkerCommand } from './stub-worker.ts';
 
 // What a desk starts on its own: the stub worker, which starts nothing, so
 // every other count holds only Plot's processes. P1, the AgentMonitor over one

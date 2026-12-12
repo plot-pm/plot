@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PrIndexRow } from '@plot-pm/domain';
 import type { Host, PrReviewReading } from '@plot-pm/domain/ports/host';
 
-import { judgeReviews, storeRow, type PrRecord } from '../../src/shared/pr-refresh.js';
+import { judgeReviews, storeRow, type PrRecord } from '../../src/shared/pr-refresh.ts';
 
 const HEAD = 'a'.repeat(40);
 const APP = 'plot-review[bot]';

@@ -5,9 +5,9 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import type { HostAnswer, Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { emptyWalk, withWalkRefs } from './walk-fake.js';
-import { saidListingWorld } from './listing-over-said.js';
-import { freshScanState, REFRESH_MS, scanOnce, type ScanOptions, type ScanWorld } from '../../src/shared/fleet-scan.js';
+import { emptyWalk, withWalkRefs } from './walk-fake.ts';
+import { saidListingWorld } from './listing-over-said.ts';
+import { freshScanState, REFRESH_MS, scanOnce, type ScanOptions, type ScanWorld } from '../../src/shared/fleet-scan.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: the in-process walk reads PR states from

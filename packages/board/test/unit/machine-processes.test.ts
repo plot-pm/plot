@@ -4,12 +4,12 @@ import {
   expect } from 'vitest';
 import { classify,
   machineProcesses,
-  rowsFromPulse } from '../../src/server/fleet.js';
-import { inMachineSection, machineNote } from '../../src/app/lib/agent-rows/host-notes.js';
+  rowsFromPulse } from '../../src/server/fleet.ts';
+import { inMachineSection, machineNote } from '../../src/app/lib/agent-rows/host-notes.ts';
 import {
   AgentRowSchema, WorkerStateSchema, type AgentRow, type FleetReading,
-} from '../../src/contract/schema.js';
-import type { PrRecord } from '../../src/server/fleet.js';
+} from '../../src/contract/schema.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
 
 // AN AGENT IS THE MACHINE. IT IS NEVER THE THING YOU WAIT ON.
 //

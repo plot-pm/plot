@@ -1,4 +1,4 @@
-import type { FleetGroup } from './delivery-placement.js';
+import type { FleetGroup } from './delivery-placement.ts';
 
 /** What the fleet is doing, read from its agents' groups. */
 export type FleetCardState = 'idle' | 'working' | 'blocked';

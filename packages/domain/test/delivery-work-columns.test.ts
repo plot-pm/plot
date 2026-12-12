@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { placeDelivery, type ItemPlacement, type WorkItemReading } from '../src/rules/delivery-placement.js';
-import { FIXER_ATTEMPTS_BUDGET } from '../src/rules/fixer-attempts.js';
-import { itemRowCells, workByCell, type ItemRowFacts } from '../src/rules/delivery-row-form.js';
+import { placeDelivery, type ItemPlacement, type WorkItemReading } from '../src/rules/delivery-placement.ts';
+import { FIXER_ATTEMPTS_BUDGET } from '../src/rules/fixer-attempts.ts';
+import { itemRowCells, workByCell, type ItemRowFacts } from '../src/rules/delivery-row-form.ts';
 import {
   WORK_GROUP_VALUE,
   WORK_ITEM_COLUMNS,
@@ -10,8 +10,8 @@ import {
   workGroupCountText,
   workItemCells,
   workItemPills,
-} from '../src/rules/delivery-work-columns.js';
-import type { StatusPill } from '../src/rules/status-pill.js';
+} from '../src/rules/delivery-work-columns.ts';
+import type { StatusPill } from '../src/rules/status-pill.ts';
 
 const slice = (group: 'at-a-gate' | 'being-built' | 'queued', agents: string[] = [], agentsRead = true): ItemPlacement =>
   ({ id: `slice:${group}`, kind: 'slice', section: 'work-items', group, reason: null, agents, ...(agentsRead ? { agentsRead: true as const } : {}) });

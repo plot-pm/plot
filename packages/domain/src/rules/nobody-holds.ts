@@ -1,5 +1,5 @@
-import type { RunLogLine, RunLogStep } from '../ports/run-log.js';
-import { nobodyCauseOf } from './whose-turn.js';
+import type { RunLogLine, RunLogStep } from '../ports/run-log.ts';
+import { nobodyCauseOf } from './whose-turn.ts';
 
 /** The row facts {@link nobodyHolds} reads. */
 export interface NobodyRowReading {

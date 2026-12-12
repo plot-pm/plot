@@ -5,8 +5,8 @@ import {
   spendVerdict,
   type BudgetEntry,
   type BudgetKey,
-} from '../entities/budget.js';
-import type { LimitBasis } from '../entities/limit.js';
+} from '../entities/budget.ts';
+import type { LimitBasis } from '../entities/limit.ts';
 
 /**
  * How long a window lasts where the connector states no reset.

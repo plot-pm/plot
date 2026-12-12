@@ -4,7 +4,7 @@ import type { BoardStatus } from '@plot-pm/domain/rules/default-branch';
 import {
   type AgentRow,
   type Fleet,
-} from '../../../contract/schema.js';
+} from '../../../contract/schema.ts';
 
 /**
  * What the board reads of the tracker: the fleet's issue answer, with `no-tracker` where the fleet records that the

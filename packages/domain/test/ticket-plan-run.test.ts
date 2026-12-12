@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TicketPlanRecord } from '../src/entities/ticket-plan-record.js';
-import { decodeTicketPlanRecord } from '../src/entities/ticket-plan-record.js';
-import { ticketPlanRun } from '../src/rules/ticket-plan-run.js';
+import type { TicketPlanRecord } from '../src/entities/ticket-plan-record.ts';
+import { decodeTicketPlanRecord } from '../src/entities/ticket-plan-record.ts';
+import { ticketPlanRun } from '../src/rules/ticket-plan-run.ts';
 
 const now = Date.parse('2026-12-09T12:00:00Z');
 const minutesAgo = (m: number): string => new Date(now - m * 60_000).toISOString();

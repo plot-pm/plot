@@ -7,12 +7,12 @@
  *
  * @concept state-sync
  */
-import type { Host } from '../ports/host.js';
-import type { ReaderLock } from '../ports/reader-lock.js';
-import type { Refs } from '../ports/refs.js';
-import type { StateSyncRecord } from '../ports/state-sync-record.js';
-import { heartbeatIsFresh } from '../rules/reader-election.js';
-import { statusStateOf } from '../rules/state-transition.js';
+import type { Host } from '../ports/host.ts';
+import type { ReaderLock } from '../ports/reader-lock.ts';
+import type { Refs } from '../ports/refs.ts';
+import type { StateSyncRecord } from '../ports/state-sync-record.ts';
+import { heartbeatIsFresh } from '../rules/reader-election.ts';
+import { statusStateOf } from '../rules/state-transition.ts';
 import {
   SYNC_PR_MARKER,
   aheadSinceTreeEqual,
@@ -26,8 +26,8 @@ import {
   type ForwardSyncDecision,
   type SyncCaller,
   type SyncPrDecision,
-} from '../rules/state-sync.js';
-import type { StateWriteTarget } from '../rules/write-target.js';
+} from '../rules/state-sync.ts';
+import type { StateWriteTarget } from '../rules/write-target.ts';
 
 /** Where the state ref and the plans live. */
 export interface StateSyncSource {

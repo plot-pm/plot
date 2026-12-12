@@ -14,8 +14,8 @@ import {
   withinLineCap,
   type BudgetEntry,
   type BudgetKey,
-} from '../src/entities/budget.js';
-import { actualLimit, predictedLimit, unknownLimit } from '../src/entities/limit.js';
+} from '../src/entities/budget.ts';
+import { actualLimit, predictedLimit, unknownLimit } from '../src/entities/limit.ts';
 import {
   FALLBACK_WINDOW_MS,
   groupByBudget,
@@ -24,7 +24,7 @@ import {
   survivors,
   windowSpend,
   windowStart,
-} from '../src/rules/budget-record.js';
+} from '../src/rules/budget-record.ts';
 
 /**
  * The record's KEY, FORMAT, WINDOW and PRUNING — and nothing that appends to it.

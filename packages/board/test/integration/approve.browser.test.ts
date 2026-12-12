@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { launchBrowser } from '../catalogue/index.js';
+import { launchBrowser } from '../catalogue/index.ts';
 import { startServer, rmTree, boxedDir } from '../helpers.mjs';
 
 // @needs-real-board: the second click's POST leaves the browser and runs the configured `Approve command`, and the card asserts that script's own sentence

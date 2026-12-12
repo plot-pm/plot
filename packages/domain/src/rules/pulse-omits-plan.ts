@@ -4,7 +4,7 @@
  *
  * @concept pulse-omits-plan
  */
-import { planIsFinished } from './plan-names-branch.js';
+import { planIsFinished } from './plan-names-branch.ts';
 
 /**
  * Whether a plan of `type` is live once its work merges, so that no release

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunLogLine } from '../src/ports/run-log.js';
-import { nobodyHolds } from '../src/rules/nobody-holds.js';
+import type { RunLogLine } from '../src/ports/run-log.ts';
+import { nobodyHolds } from '../src/rules/nobody-holds.ts';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);

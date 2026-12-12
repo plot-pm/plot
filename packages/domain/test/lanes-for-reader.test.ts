@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { lanesForReader } from '../src/rules/lanes-for-reader.js';
-import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.js';
-import { ownership, ownedTicket, type Reader, type TicketSource } from '../src/rules/ownership.js';
-import { parsePersonDirectory } from '../src/entities/person.js';
+import { lanesForReader } from '../src/rules/lanes-for-reader.ts';
+import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.ts';
+import { ownership, ownedTicket, type Reader, type TicketSource } from '../src/rules/ownership.ts';
+import { parsePersonDirectory } from '../src/entities/person.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 const reader: Reader = { hostUser: 'jwloka', directory };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { WorkerStateSchema, type WorkerState } from '../src/entities/fleet.js';
-import { STATE_SOURCE } from '../src/transitions/agent.js';
+import { WorkerStateSchema, type WorkerState } from '../src/entities/fleet.ts';
+import { STATE_SOURCE } from '../src/transitions/agent.ts';
 import {
   isDecision,
   isRefusal,
@@ -9,7 +9,7 @@ import {
   workerStateSource,
   WORKER_LIFECYCLE,
   type WorkerStateReading,
-} from '../src/transitions/worker.js';
+} from '../src/transitions/worker.ts';
 
 const BRANCH = 'feature/six-lifecycles-declare-their-rules';
 

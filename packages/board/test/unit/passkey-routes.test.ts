@@ -9,19 +9,19 @@ import type http from 'node:http';
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FleetReading } from '@plot-pm/domain';
-import { actionReceiptPath } from '../../src/server/action-receipt.js';
-import { challengeStore } from '../../src/server/passkey-challenges.js';
-import { mergePortsFor } from '../../src/server/entry/merge-ports.js';
-import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.js';
-import { handleRestart } from '../../src/server/restart.js';
+import { actionReceiptPath } from '../../src/server/action-receipt.ts';
+import { challengeStore } from '../../src/server/passkey-challenges.ts';
+import { mergePortsFor } from '../../src/server/entry/merge-ports.ts';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.ts';
+import { handleRestart } from '../../src/server/restart.ts';
 import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
 import { releaseHoldPersonAt } from '@plot-pm/domain/adapters/release-hold-person/release-hold-person-file';
 import { answered } from '@plot-pm/domain';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
-vi.mock('../../src/server/entry/merge-ports.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/entry/merge-ports.js')>();
+vi.mock('../../src/server/entry/merge-ports.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/entry/merge-ports.ts')>();
   return { ...real, mergePortsFor: vi.fn(real.mergePortsFor) };
 });
 

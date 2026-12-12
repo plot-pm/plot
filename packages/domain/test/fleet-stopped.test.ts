@@ -5,7 +5,7 @@ import {
   encodeFleetStopped,
   FLEET_STOPPED_VERSION,
   type FleetStopped,
-} from '../src/entities/fleet-stopped.js';
+} from '../src/entities/fleet-stopped.ts';
 
 const record = (overrides: Partial<FleetStopped> = {}): FleetStopped => ({
   v: FLEET_STOPPED_VERSION,

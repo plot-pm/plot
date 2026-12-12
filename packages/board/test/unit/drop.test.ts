@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
-import { handleDrop, type DropOptions, type DropResult } from '../../src/server/drop.js';
+import { handleDrop, type DropOptions, type DropResult } from '../../src/server/drop.ts';
 import { AGENT_MANIFEST_DIR, type LivenessResolver, type WorktreeLister } from '@plot-pm/fleet/shared/registry';
 import type { PrIndex } from '@plot-pm/domain/entities/pr-index';
 import { rmTree } from '../helpers.mjs';

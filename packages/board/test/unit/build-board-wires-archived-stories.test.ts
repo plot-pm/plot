@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { answered } from '@plot-pm/domain';
 
-import { buildBoard } from '../../src/server/board.js';
-import { stopFleetRefresh } from '../../src/server/fleet.js';
+import { buildBoard } from '../../src/server/board.ts';
+import { stopFleetRefresh } from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

@@ -1,4 +1,4 @@
-import type { PlanHighTicket, PlanStateWrite } from '../ports/tracker.js';
+import type { PlanHighTicket, PlanStateWrite } from '../ports/tracker.ts';
 
 /**
  * The marker Plot's one comment on an issue carries, so every later phase finds

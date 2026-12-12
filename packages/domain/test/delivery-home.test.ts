@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chainPlanPath, deliveryHome } from '../src/rules/delivery-home.js';
+import { chainPlanPath, deliveryHome } from '../src/rules/delivery-home.ts';
 
 const refs = { reader: 'clone' };
 const source = {

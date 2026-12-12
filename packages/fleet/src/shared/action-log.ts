@@ -1,7 +1,7 @@
 import { scriptsShell, planStoreShell, hostShell, refsGit, runLogFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
 import type { Caller, Host, PlanStore, Refs, RunLog, RunLogLine, Scripts, StateHome, StateHomeAnswer } from '@plot-pm/domain';
-import { agentLogPath } from './agent-log.js';
-import type { ConfigReadOptions } from './config-reader.js';
+import { agentLogPath } from './agent-log.ts';
+import type { ConfigReadOptions } from './config-reader.ts';
 import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
 

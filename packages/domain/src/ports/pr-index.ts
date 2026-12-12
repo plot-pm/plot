@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { PrIndex } from '../entities/pr-index.js';
+import type { PortResult } from '../port-result.ts';
+import type { PrIndex } from '../entities/pr-index.ts';
 
 /**
  * Keeps what the git host last said about a repository's pull requests, across

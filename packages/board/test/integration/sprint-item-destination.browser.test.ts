@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Page } from 'playwright';
-import { openCatalogue, board, card, column, fleet, sprint, story, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, board, card, column, fleet, sprint, story, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * A SPRINT MEMBER WITH NO CARD RENDERS AS TEXT, NEVER A DEAD BUTTON.

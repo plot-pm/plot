@@ -2,7 +2,7 @@ import { fixerAttemptsFile, ticketRecordFile } from '@plot-pm/domain/adapters';
 import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
 import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';
 import { routeDecideRowFacts } from '@plot-pm/domain/rules/route-decide-action';
-import type { AgentRow } from '../contract/schema.js';
+import type { AgentRow } from '../contract/schema.ts';
 
 /** The two record stores {@link withRouteDecide} reads. */
 export interface RouteDecideStores {

@@ -7,7 +7,7 @@ import {
   FixerAttemptSchema,
   FIXER_ATTEMPTS_VERSION,
   type FixerAttemptsRecord,
-} from '../src/entities/fixer-attempts.js';
+} from '../src/entities/fixer-attempts.ts';
 import {
   FIXER_ATTEMPTS_BUDGET,
   fixerAttemptsExhausted,
@@ -20,7 +20,7 @@ import {
   rerunOnHead,
   runnerRerunNext,
   RUNNER_RERUNS_PER_HEAD,
-} from '../src/rules/fixer-attempts.js';
+} from '../src/rules/fixer-attempts.ts';
 
 const record = (over: Partial<FixerAttemptsRecord> = {}): FixerAttemptsRecord => ({
   v: FIXER_ATTEMPTS_VERSION,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewBypasses, type MergedReview } from '../src/rules/review-bypass.js';
+import { reviewBypasses, type MergedReview } from '../src/rules/review-bypass.ts';
 
 const SINCE = '2026-10-15T00:00:00Z';
 const pr = (number: number, over: Partial<MergedReview> = {}): MergedReview => ({

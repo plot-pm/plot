@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { readBrief } from '../src/workflows/brief-ref.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { readBrief } from '../src/workflows/brief-ref.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * A RULE-VERSUS-SHELL COMPARISON: does `readBrief`, the read fleetd's queue

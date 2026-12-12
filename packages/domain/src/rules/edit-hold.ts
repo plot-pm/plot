@@ -1,6 +1,6 @@
-import type { EditHoldAmendReading, EditHoldAmendRecord, EditHoldPersonReading } from '../entities/edit-hold.js';
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { lstartMs, pidIsCurrent } from './pid-current.js';
+import type { EditHoldAmendReading, EditHoldAmendRecord, EditHoldPersonReading } from '../entities/edit-hold.ts';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import { lstartMs, pidIsCurrent } from './pid-current.ts';
 
 /**
  * What the amendment run's recorded pid reads as: `alive` with its recorded

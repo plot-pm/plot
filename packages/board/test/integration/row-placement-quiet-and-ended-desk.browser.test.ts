@@ -9,9 +9,9 @@ import { readEnding } from '@plot-pm/domain/entities/ending';
 import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.js';
-import { withEndedDesks } from '../../src/server/ended-desks.js';
-import { type AgentEntry, type Fleet } from '../../src/contract/schema.js';
+import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
+import { withEndedDesks } from '../../src/server/ended-desks.ts';
+import { type AgentEntry, type Fleet } from '../../src/contract/schema.ts';
 
 /**
  * TWO PLACEMENTS, SEEN. The deciding is in the domain (`quietPlacement`,

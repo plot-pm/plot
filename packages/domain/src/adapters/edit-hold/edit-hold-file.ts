@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeEditHoldAmend,
   decodeEditHoldPerson,
@@ -10,9 +10,9 @@ import {
   type EditHoldAmendRecord,
   type EditHoldFileReading,
   type EditHoldPersonRecord,
-} from '../../entities/edit-hold.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { EditHoldStore } from '../../ports/edit-hold.js';
+} from '../../entities/edit-hold.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { EditHoldStore } from '../../ports/edit-hold.ts';
 
 /** The directory the edit-hold files live in under a state home. */
 export const editHoldDir = (home: StateHome): string => join(home, '.plot', 'state', 'edit-hold');

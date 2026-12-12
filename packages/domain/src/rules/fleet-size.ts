@@ -1,4 +1,4 @@
-import type { Headroom } from '../entities/machine.js';
+import type { Headroom } from '../entities/machine.ts';
 
 /**
  * How many agents a start defaults to.

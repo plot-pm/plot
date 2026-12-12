@@ -2,11 +2,11 @@ import { useContext } from 'react';
 import type { ScopeTicketGroup, ScopeTicketRowView, ScopeTickets } from '@plot-pm/domain/rules/scope-tickets';
 import { planRoute } from '@plot-pm/domain/rules/plan-reference';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import type { DispatchInfo, IssueAnswer, PlanTicketRow } from '../../contract/schema.js';
-import { artifactTuple } from '../lib/tuple-row.js';
-import { ScopeTicketActions } from '../lib/agent-rows/menus.js';
-import { LinkTupleView } from './TupleRow.js';
-import { TicketHrefContext } from './PlanTicketKeys.js';
+import type { DispatchInfo, IssueAnswer, PlanTicketRow } from '../../contract/schema.ts';
+import { artifactTuple } from '../lib/tuple-row.ts';
+import { ScopeTicketActions } from '../lib/agent-rows/menus.tsx';
+import { LinkTupleView } from './TupleRow.tsx';
+import { TicketHrefContext } from './PlanTicketKeys.tsx';
 
 /** The four tracks of a scope row from 640 px — Kind, Ticket, State, and the `⋯` last; below that the cells stack. */
 const ROW_COLUMNS = 'grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(4.5rem,auto)_var(--delivery-menu-track)] max-sm:grid-cols-1';

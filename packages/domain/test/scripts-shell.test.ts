@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { scriptsShell } from '../src/adapters/scripts/scripts-shell.js';
-import { runProcessSync, runScriptSync, asText } from '../src/adapters/run-script.js';
+import { scriptsShell } from '../src/adapters/scripts/scripts-shell.ts';
+import { runProcessSync, runScriptSync, asText } from '../src/adapters/run-script.ts';
 
 /**
  * THE ADAPTER THAT INVOKES PLOT'S OWN SCRIPTS, and the exit codes it maps.

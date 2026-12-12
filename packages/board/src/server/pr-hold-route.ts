@@ -3,11 +3,11 @@ import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { appendPersonLine } from './entry/person-line.js';
-import { holdWho } from './entry/release-hold.js';
-import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { appendPersonLine } from './entry/person-line.ts';
+import { holdWho } from './entry/release-hold.ts';
+import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.ts';
 
 /** What the two PR hold routes need of the server. */
 export interface PrHoldOptions extends BuildBoardOptions {

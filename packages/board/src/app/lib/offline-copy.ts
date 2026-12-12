@@ -1,6 +1,6 @@
 import { createContext } from 'react';
-import { OFFLINE_COPY_HEADER } from '../../server/service-worker.js';
-import { BLOCKED_REASON } from '../components/UnreachableOverlay.js';
+import { OFFLINE_COPY_HEADER } from '../../server/service-worker.ts';
+import { BLOCKED_REASON } from '../components/UnreachableOverlay.tsx';
 
 /**
  * Where an answer came from: the board itself, or the service worker's copy.

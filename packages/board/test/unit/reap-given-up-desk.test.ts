@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { answered, failed } from '@plot-pm/domain';
 import type { Processes, Trees, Worktree } from '@plot-pm/domain';
-import { runWorktreeKind, type Context } from '../../src/server/entry/reap.js';
+import { runWorktreeKind, type Context } from '../../src/server/entry/reap.ts';
 
 /**
  * A desk on a branch a plan gave up. The reaper removes the checkout once the

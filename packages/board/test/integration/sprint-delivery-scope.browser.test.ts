@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.js';
-import { type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
+import { type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.ts';
 
 /**
  * THE MY SPRINT CHIP RENAMES AND NARROWS THE DELIVERY SECTION.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { briefAskReading, type BriefAskReadings } from '../src/rules/brief-ask-reading.js';
-import { branchKey } from '../src/rules/branch-key.js';
+import { briefAskReading, type BriefAskReadings } from '../src/rules/brief-ask-reading.ts';
+import { branchKey } from '../src/rules/branch-key.ts';
 
 const NONE = { askedAt: null, failed: null, writing: false, spent: null };
 const base: BriefAskReadings = { briefPresent: false, asks: [], run: null, spent: null };

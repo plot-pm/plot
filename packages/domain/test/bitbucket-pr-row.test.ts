@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bitbucketPlainRow } from '../src/rules/bitbucket-pr-row.js';
+import { bitbucketPlainRow } from '../src/rules/bitbucket-pr-row.ts';
 
 describe('the plain Bitbucket row', () => {
   it('writes null for the keys a bare pull request lacks and the empty word for the rest', () => {

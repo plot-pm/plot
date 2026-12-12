@@ -1,5 +1,5 @@
-import type { HostIssueLister, IssueLister } from '../../rules/issue-source.js';
-import type { TicketSourceReading } from '../../rules/ownership.js';
+import type { HostIssueLister, IssueLister } from '../../rules/issue-source.ts';
+import type { TicketSourceReading } from '../../rules/ownership.ts';
 
 /**
  * The schemes a connector lists open issues from — the reading `issueSource`

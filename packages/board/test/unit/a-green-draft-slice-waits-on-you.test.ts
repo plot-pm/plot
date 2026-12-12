@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { classify } from '../../src/server/fleet.js';
-import type { PrRecord } from '../../src/server/fleet.js';
-import { noteWithoutPr } from '../../src/app/lib/agent-rows/host-notes.js';
-import type { BranchState, WorkerState } from '../../src/contract/schema.js';
+import { classify } from '../../src/server/fleet.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
+import { noteWithoutPr } from '../../src/app/lib/agent-rows/host-notes.ts';
+import type { BranchState, WorkerState } from '../../src/contract/schema.ts';
 
 // A GREEN DRAFT SLICE PR WITH NO LIVE AGENT WAITS ON A PERSON TO MARK IT READY.
 //

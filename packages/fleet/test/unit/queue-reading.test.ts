@@ -8,16 +8,16 @@ import {
   readQueue,
   type MergedListing,
   type QueueWorld,
-} from '../../src/shared/queue-reading.js';
+} from '../../src/shared/queue-reading.ts';
 import { isAnswered, type PlanRecord } from '@plot-pm/domain';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { LandedAnswer } from '@plot-pm/domain/rules/landed';
 import { matchQueue, whyNotReady } from '@plot-pm/domain/rules/queue';
 import { VIEWS_PER_PASS } from '@plot-pm/domain/rules/known-pr';
 import { ORPHANED_CLAIM_AGE_MS } from '@plot-pm/domain/rules/claim';
-import type { AgentEntry } from '../../src/shared/registry.js';
+import type { AgentEntry } from '../../src/shared/registry.ts';
 import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';
-import { mergeMemoOver, queueWorldForRepo } from '../../src/server/entry/registryd-main.js';
+import { mergeMemoOver, queueWorldForRepo } from '../../src/server/entry/registryd-main.ts';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { shellContext } from '@plot-pm/domain/adapters/scripts';
 

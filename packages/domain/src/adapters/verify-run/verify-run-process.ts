@@ -1,6 +1,6 @@
-import { answered, type PortResult } from '../../port-result.js';
-import type { VerifyRun, VerifyRunResult } from '../../ports/verify-run.js';
-import { runProcess } from '../run-script.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { VerifyRun, VerifyRunResult } from '../../ports/verify-run.ts';
+import { runProcess } from '../run-script.ts';
 
 /** The values a {@link verifyRunProcess} runs under. */
 export interface VerifyRunSettings {

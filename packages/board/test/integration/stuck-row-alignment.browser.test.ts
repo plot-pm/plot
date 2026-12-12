@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
 import { expandAgentFolds } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import type { AgentRow, Fleet, Stuck } from '../../src/contract/schema.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import type { AgentRow, Fleet, Stuck } from '../../src/contract/schema.ts';
 
 /**
  * WHERE THE STUCK LINE STARTS, and WHEN THE CUE MOVES — the two halves only a

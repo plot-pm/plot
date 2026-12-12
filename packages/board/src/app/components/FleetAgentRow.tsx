@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { AGENT_COLUMN_LABELS, type AgentRole, type AgentRowCells, type RoleRun, type StatusPill } from '@plot-pm/domain';
-import type { FleetRowFacts } from '../lib/agent-rows/working-agents.js';
-import { ActivitySlot } from '../lib/agent-rows/marks.js';
-import { RoleChip } from './RoleChip.js';
-import { RowCell, StatusPills, type LinkHandlers } from './DeliveryRows.js';
+import type { FleetRowFacts } from '../lib/agent-rows/working-agents.ts';
+import { ActivitySlot } from '../lib/agent-rows/marks.tsx';
+import { RoleChip } from './RoleChip.tsx';
+import { RowCell, StatusPills, type LinkHandlers } from './DeliveryRows.tsx';
 
 /**
  * A Fleet agent row's tracks: Agent · Role · Acting on · Doing now · Tokens · Time left · details · menu.

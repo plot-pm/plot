@@ -1,15 +1,15 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodeRouteDecision,
   encodeRouteDecision,
   type RouteDecisionFileReading,
   type RouteDecisionRecord,
-} from '../../entities/route-decision.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { ReviewVerdictFiles, RouteDecisionStore } from '../../ports/route-decision.js';
+} from '../../entities/route-decision.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { ReviewVerdictFiles, RouteDecisionStore } from '../../ports/route-decision.ts';
 
 /** The directory the route decision files live in under a state home. */
 export const routeDecisionDir = (home: StateHome): string => join(home, '.plot', 'state', 'route-decision');

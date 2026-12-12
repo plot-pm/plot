@@ -1,10 +1,10 @@
 // «Mine» filters the Release delivery plan rows, in the release scope and in the My sprint scope (#3908).
 import { describe, it, expect } from 'vitest';
 import { chipRow, deliveryScope, parsePersonDirectory, type MineMode } from '@plot-pm/domain';
-import type { AgentRow, Slice } from '../../src/contract/schema.js';
-import { deliveryMapping } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { placeMapping, sectionHiddenCounts, type DeliveryView } from '../../src/app/lib/agent-rows/delivery-view.js';
-import { deliveryEmpties } from '../../src/app/lib/agent-rows/section-empty.js';
+import type { AgentRow, Slice } from '../../src/contract/schema.ts';
+import { deliveryMapping } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { placeMapping, sectionHiddenCounts, type DeliveryView } from '../../src/app/lib/agent-rows/delivery-view.ts';
+import { deliveryEmpties } from '../../src/app/lib/agent-rows/section-empty.ts';
 
 const reader = { hostUser: 'me', directory: parsePersonDirectory('me = Me; them = Them') };
 const sprint = (slug: string, owner: string, members: string[]) => ({

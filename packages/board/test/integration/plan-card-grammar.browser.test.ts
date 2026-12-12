@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page, type Route } from 'playwright';
-import { openCatalogue, board, card, column, sprint, type Catalogue } from '../catalogue/index.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { stateFor } from '../fixtures/card-controls.js';
-import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
+import { openCatalogue, board, card, column, sprint, type Catalogue } from '../catalogue/index.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { stateFor } from '../fixtures/card-controls.ts';
+import { GLYPH_PATH } from '../../src/app/lib/glyphs.ts';
 
 /**
  * A PLAN CARD RENDERS THE CARD GRAMMAR — what only a rendered page can settle.

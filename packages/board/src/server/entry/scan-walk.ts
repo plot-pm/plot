@@ -14,7 +14,7 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { shellContext } from '@plot-pm/domain/adapters/scripts';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { logToPlan, pulseLine, recordBridge, type PulseCounts } from './pulse-log.js';
+import { logToPlan, pulseLine, recordBridge, type PulseCounts } from './pulse-log.ts';
 import { foldPulseListing, readCarriedPrStates, renderListingReport, renderScanListing, type CarriedPrStates, type PulseListingCall, type PulseListingVerdict } from '@plot-pm/domain/rules/scan-listing';
 import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import { usableScanListing } from '@plot-pm/domain/entities/scan-listing-index';

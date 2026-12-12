@@ -1,4 +1,4 @@
-import { isBlockedMarker } from './claim-only-slice.js';
+import { isBlockedMarker } from './claim-only-slice.ts';
 
 /** The severity counts a reviewer's verdict file states. */
 export interface ReviewCounts {

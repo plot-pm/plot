@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 
 // `Trees.changedUnder` and `Refs.lastCommitTouching` against a real
 // repository, and their fixtures.

@@ -2036,6 +2036,21 @@ jobs:
             ./scripts/check-js-allowlist.sh pr
           fi
 
+      # A RELATIVE IMPORT NAMES THE FILE IT LOADS. `scripts/check-ts-specifiers.sh`
+      # refuses a relative `.js` specifier on an added line of a `.ts` or `.tsx`
+      # file where the specifier resolves to a TypeScript file, because Node
+      # resolves a specifier only as written. It reads the same base as the
+      # JavaScript check above; `test/reconcile/ts-specifiers-gate.test.ts` holds it.
+      - name: TypeScript imports name the TypeScript file
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            ./scripts/check-ts-specifiers.sh push "${{ needs.select.outputs.push_base || github.event.before }}"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            ./scripts/check-ts-specifiers.sh pr "origin/$GITHUB_BASE_REF"
+          else
+            ./scripts/check-ts-specifiers.sh pr
+          fi
+
       - name: The shell that decides does not grow
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then

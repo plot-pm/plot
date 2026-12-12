@@ -100,7 +100,7 @@ describe('ITEM 7: the board writes no lifecycle transition', () => {
     expect(build).toContain(`entryPoints: [path.join(here, 'src/${DELIVER_COMMAND}')]`);
     expect(build).toContain("skills/plot/scripts/board/plot-deliver.mjs'");
     const imported = files.filter((f) =>
-      new RegExp(`from ['"][^'"]*entry/deliver(\\.js)?['"]`).test(fs.readFileSync(f, 'utf8')));
+      new RegExp(`from ['"][^'"]*entry/deliver(\\.[jt]s)?['"]`).test(fs.readFileSync(f, 'utf8')));
     expect(imported.map((f) => path.relative(srcDir, f))).toEqual([]);
   });
 

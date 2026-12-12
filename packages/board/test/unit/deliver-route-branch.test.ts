@@ -11,7 +11,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { deliverPromptPath, handleDeliver } from '../../src/server/deliver.js';
+import { deliverPromptPath, handleDeliver } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

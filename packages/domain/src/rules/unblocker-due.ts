@@ -1,4 +1,4 @@
-import type { DeskDeadAnswer } from './desk-dead.js';
+import type { DeskDeadAnswer } from './desk-dead.ts';
 
 /** Who wrote a desk's `PLOT-BLOCKED` marker; absent on a marker an agent wrote itself. */
 export type MarkerAuthor = 'fleetd' | 'loop';

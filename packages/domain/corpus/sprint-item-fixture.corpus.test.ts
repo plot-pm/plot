@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { listSprintSlugs, readSprintRelease, type Estate } from './production.js';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { listSprintSlugs, readSprintRelease, type Estate } from './production.ts';
 
 /**
  * THE FOUR SHAPES, READ BY ALL THREE READERS, OVER A FIXTURE RATHER THAN THE

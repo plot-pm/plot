@@ -12,8 +12,8 @@ import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-s
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { Scripts } from '@plot-pm/domain';
-import { commitAndPush, Refused, type LadderContext } from '../../src/server/entry/ladder.js';
-import { bookDelivery, bookRelease, type DeliveryBooking, type ReleaseBooking } from '../../src/server/entry/deliver.js';
+import { commitAndPush, Refused, type LadderContext } from '../../src/server/entry/ladder.ts';
+import { bookDelivery, bookRelease, type DeliveryBooking, type ReleaseBooking } from '../../src/server/entry/deliver.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const PLAN = 'docs/plans/2026-10-01-p.md';

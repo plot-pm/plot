@@ -1,7 +1,7 @@
 // The same-origin check and the origins `PLOT_BOARD_ORIGINS` adds to it, as values.
 import type http from 'node:http';
 import { describe, it, expect } from 'vitest';
-import { ORIGINS_ENV, declaredOrigins, isSameOrigin } from '../../src/server/dispatch.js';
+import { ORIGINS_ENV, declaredOrigins, isSameOrigin } from '../../src/server/dispatch.ts';
 
 const PORT = 7777;
 const TAILNET = 'https://zio.example.ts.net';

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { resolveManifestDir } from './registry.js';
+import { resolveManifestDir } from './registry.ts';
 import {
   deskManifest,
   type DeskManifest,

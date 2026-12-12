@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
-import { planStatus } from '../../src/server/board.js';
+import { planStatus } from '../../src/server/board.ts';
 import { PlanStatusSchema as DomainPlanStatusSchema } from '@plot-pm/domain';
-import { PlanMetaSchema, PlanStatusSchema, type FleetReading } from '../../src/contract/schema.js';
+import { PlanMetaSchema, PlanStatusSchema, type FleetReading } from '../../src/contract/schema.ts';
 
 // `status` is the plan's MEASURED state — derived every scan from its waves,
 // stored nowhere — beside `phase`, the DECISION a human writes into the file.

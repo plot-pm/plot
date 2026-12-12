@@ -12,7 +12,7 @@ import {
   refsSignal,
   unchanged,
   worktreesSignal,
-} from '../../src/server/signals.js';
+} from '../../src/server/signals.ts';
 import { rmTree } from '../helpers.mjs';
 
 const dirs: string[] = [];

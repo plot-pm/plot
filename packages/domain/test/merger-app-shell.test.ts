@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { mergerAppShell } from '../src/adapters/merger-app/merger-app-shell.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+import { mergerAppShell } from '../src/adapters/merger-app/merger-app-shell.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 const roots: string[] = [];
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkedReview, reviewPasses } from '../src/rules/checked-review.js';
+import { checkedReview, reviewPasses } from '../src/rules/checked-review.ts';
 import {
   BITBUCKET_OPERATOR_MARKER,
   BITBUCKET_OPERATOR_WRITER,
@@ -8,7 +8,7 @@ import {
   bitbucketConversation,
   bitbucketPrState,
   bitbucketReview,
-} from '../src/rules/bitbucket-pr-reading.js';
+} from '../src/rules/bitbucket-pr-reading.ts';
 
 const pr = (over: Record<string, unknown> = {}) => ({
   id: 7,

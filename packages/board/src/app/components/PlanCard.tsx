@@ -1,15 +1,15 @@
-import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.js';
+import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.ts';
 import { checksVerdict, planRoute, planStatusWord } from '@plot-pm/domain';
-import { linkTargetOf, type BoardLinks } from '../lib/plan.js';
-import { presentCard, UNREADABLE_CARD, type CardBoard, type CardSections, type PresentedAction } from '../lib/card-presentation.js';
-import { Card, type LinkFor } from './Card.js';
-import { DISPATCHED_WORD, StartWorkButton } from './StartWorkButton.js';
-import { useDispatchNotice } from '../lib/dispatch-notice.js';
-import { ApproveButton } from './ApproveButton.js';
-import { InterrogateButton } from './InterrogateButton.js';
-import { DeliverButton } from './DeliverButton.js';
-import { SupersedeButton } from './SupersedeButton.js';
-import { boardUrl } from '../lib/board-path.js';
+import { linkTargetOf, type BoardLinks } from '../lib/plan.ts';
+import { presentCard, UNREADABLE_CARD, type CardBoard, type CardSections, type PresentedAction } from '../lib/card-presentation.ts';
+import { Card, type LinkFor } from './Card.tsx';
+import { DISPATCHED_WORD, StartWorkButton } from './StartWorkButton.tsx';
+import { useDispatchNotice } from '../lib/dispatch-notice.ts';
+import { ApproveButton } from './ApproveButton.tsx';
+import { InterrogateButton } from './InterrogateButton.tsx';
+import { DeliverButton } from './DeliverButton.tsx';
+import { SupersedeButton } from './SupersedeButton.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 type Card = PlanCardData;
 

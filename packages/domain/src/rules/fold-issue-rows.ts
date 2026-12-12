@@ -1,4 +1,4 @@
-import type { IssueIndexRow } from '../entities/issue-index.js';
+import type { IssueIndexRow } from '../entities/issue-index.ts';
 
 /**
  * Whether `incoming` should replace `held` for the same key.

@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { buildFixture } from '../src/adapters/build/build-fixture.js';
-import { buildJenkins, jenkinsConclusion } from '../src/adapters/build/build-jenkins.js';
-import { foldRuns } from '../src/rules/default-branch.js';
-import { buildNone } from '../src/adapters/build/build-none.js';
-import { hostScripts } from './fixtures/host-that.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import { buildFixture } from '../src/adapters/build/build-fixture.ts';
+import { buildJenkins, jenkinsConclusion } from '../src/adapters/build/build-jenkins.ts';
+import { foldRuns } from '../src/rules/default-branch.ts';
+import { buildNone } from '../src/adapters/build/build-none.ts';
+import { hostScripts } from './fixtures/host-that.ts';
 
 const { hostThat, removeAll } = hostScripts('plot-runs-for-sha-');
 afterAll(removeAll);

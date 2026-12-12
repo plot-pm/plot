@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { shellContext } from '../src/adapters/scripts.js';
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
 
 /**
  * `mainRoot` and `excludePath` against a REAL repository and a linked

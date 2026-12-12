@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { censusGate, findStrace, traceExecs } from './strace-run.js';
+import { censusGate, findStrace, traceExecs } from './strace-run.ts';
 
 const gate = censusGate({ stracePath: findStrace(process.env['PATH'] ?? ''), platform: process.platform });
 

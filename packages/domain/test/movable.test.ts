@@ -4,7 +4,7 @@ import {
   isMovableTree,
   moveProblems,
   type MoveReadings,
-} from '../src/rules/movable.js';
+} from '../src/rules/movable.ts';
 
 /**
  * A movable tree: nothing running, nothing waiting, nothing on the floor, and

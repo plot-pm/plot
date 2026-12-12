@@ -1,4 +1,4 @@
-import { boardUrl } from './board-path.js';
+import { boardUrl } from './board-path.ts';
 
 /** The one query parameter the Discovery tab's *Show archived* toggle keeps. */
 export const ARCHIVED_PARAM = 'archived';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishLoad, IDLE_LOAD_GATE, requestLoad, type BoardLoadGate } from '../src/rules/board-load-gate.js';
+import { finishLoad, IDLE_LOAD_GATE, requestLoad, type BoardLoadGate } from '../src/rules/board-load-gate.ts';
 
 const BUSY: BoardLoadGate = { inFlight: true, again: false };
 

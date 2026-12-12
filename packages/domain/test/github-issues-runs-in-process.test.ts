@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { exportedIssue, githubIssueList } from '../src/adapters/host/github-issue-list.js';
-import { githubRuns } from '../src/adapters/host/github-runs.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import { trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { refusalKind } from '../src/rules/refusal.js';
-import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeOverride, type ExchangeReplay } from './fixtures/github-exchange-replay.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import { exportedIssue, githubIssueList } from '../src/adapters/host/github-issue-list.ts';
+import { githubRuns } from '../src/adapters/host/github-runs.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import { trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { refusalKind } from '../src/rules/refusal.ts';
+import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeOverride, type ExchangeReplay } from './fixtures/github-exchange-replay.ts';
 
 const roots: string[] = [];
 const open: { replay: ExchangeReplay; cleanup: () => void }[] = [];

@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-import type { Landed } from './deliverable.js';
+import type { Landed } from './deliverable.ts';
 
 // THE PHASES BELONG TO THE WORKFLOW, RE-EXPORTED HERE. This file holds the
 // mappings onto them; `entities/workflow.ts` holds the phases, their order and
 // their leadership.
-export { BOARD_PHASES, PHASE_LEADERSHIP, DevelopmentWorkflow, phaseOrder } from '../entities/workflow.js';
-export type { Phase, PhaseLeadership } from '../entities/workflow.js';
+export { BOARD_PHASES, PHASE_LEADERSHIP, DevelopmentWorkflow, phaseOrder } from '../entities/workflow.ts';
+export type { Phase, PhaseLeadership } from '../entities/workflow.ts';
 
 /**
  * A plan's status, as a reader acts on it rather than as the file spells it.

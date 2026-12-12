@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { budgetAccount } from '../src/adapters/budget/budget-account.js';
+import { budgetAccount } from '../src/adapters/budget/budget-account.ts';
 
 let root = '';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { notifierFixture } from '../src/adapters/notifier/notifier-fixture.js';
+import { notifierFixture } from '../src/adapters/notifier/notifier-fixture.ts';
 
 describe('notifierFixture', () => {
   it('answers ok and records the message by default', async () => {

@@ -17,7 +17,7 @@ import {
   stripStateCounts,
   stripText,
   type PlanSliceFact,
-} from '../src/rules/release-plan-rows.js';
+} from '../src/rules/release-plan-rows.ts';
 
 const slice = (name: string, state: PlanSliceFact['state'], more: Partial<PlanSliceFact> = {}): PlanSliceFact => ({
   name, state, linked: false, startable: false, waitsFor: '', begun: false, ...more,

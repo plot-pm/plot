@@ -8,10 +8,10 @@ import { readEnding } from '@plot-pm/domain/entities/ending';
 import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import { restartOffered } from '@plot-pm/domain/rules/restart-offer';
-import { endedDeskView, withEndedDesks } from '../../src/server/ended-desks.js';
-import { anyFreeWaitEnded, classify, whereToLook } from '../../src/server/fleet.js';
-import { brokenAgentRows, fleetRowFacts } from '../../src/app/lib/agent-rows/working-agents.js';
-import { AgentEntrySchema, AgentRowSchema, type AgentRow } from '../../src/contract/schema.js';
+import { endedDeskView, withEndedDesks } from '../../src/server/ended-desks.ts';
+import { anyFreeWaitEnded, classify, whereToLook } from '../../src/server/fleet.ts';
+import { brokenAgentRows, fleetRowFacts } from '../../src/app/lib/agent-rows/working-agents.ts';
+import { AgentEntrySchema, AgentRowSchema, type AgentRow } from '../../src/contract/schema.ts';
 
 /**
  * A desk whose free wait ran out with its slice merged, a clean tree and

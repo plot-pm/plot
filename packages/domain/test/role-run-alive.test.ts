@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ROLE_NAMES } from '../src/rules/role-command.js';
-import { roleRunAlive, type PidCheck } from '../src/rules/role-run-alive.js';
+import { ROLE_NAMES } from '../src/rules/role-command.ts';
+import { roleRunAlive, type PidCheck } from '../src/rules/role-run-alive.ts';
 
 const read = (role: (typeof ROLE_NAMES)[number], pid: string, check: PidCheck) =>
   roleRunAlive({ role, pid, check: () => check });

@@ -6,10 +6,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { composeJenkins, credentialSafe, issuerOf, jenkinsApi, type JenkinsApiOptions } from '../src/adapters/build/jenkins-api.js';
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.js';
+import { composeJenkins, credentialSafe, issuerOf, jenkinsApi, type JenkinsApiOptions } from '../src/adapters/build/jenkins-api.ts';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
 
 const servers: net.Server[] = [];
 let root = '';
@@ -167,7 +167,7 @@ describe('credential sources and headers', () => {
     const api = await stub(okJenkins);
     const dir = store('s', { access_token: 'STORED', expires_at: SECOND + 100 });
     const key = `127.0.0.1:${new URL(api.url).port}`;
-    const { jenSecretFile } = await import('../src/rules/jen-url.js');
+    const { jenSecretFile } = await import('../src/rules/jen-url.ts');
     writeFileSync(jenSecretFile(dir, `jenkins-user:${key}`), 'su\n');
     writeFileSync(jenSecretFile(dir, `jenkins-token:${key}`), 'st\n');
     const { api: c } = client({ JEN_URL: `${api.url}/jenkins`, JEN_REALM_URL: `${api.url}/realm`, JEN_CONFIG_DIR: dir });

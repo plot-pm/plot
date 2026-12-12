@@ -12,7 +12,7 @@ import {
   testsNaming,
   type SelectionReadings,
   type TestFile,
-} from '../src/rules/local-checks.js';
+} from '../src/rules/local-checks.ts';
 
 /** The repository's own `Local checks` shape, cut to one check of each kind. */
 const CHECKS = parseLocalChecks(
@@ -28,7 +28,7 @@ const HOST_TEST: TestFile = {
 };
 const QUEUE_TEST: TestFile = {
   path: 'packages/domain/test/queue.test.ts',
-  text: "import { queue } from '../src/rules/queue.js';\nconst script = 'plot-merge-queue.sh';\n",
+  text: "import { queue } from '../src/rules/queue.ts';\nconst script = 'plot-merge-queue.sh';\n",
 };
 const UNRELATED: TestFile = { path: 'test/reconcile/reap.test.mjs', text: "'plot-reap.sh'\n" };
 
@@ -307,7 +307,7 @@ describe('ciSelection over the corpus tier', () => {
   };
   const SHARED: TestFile = {
     path: 'packages/domain/corpus/compare.ts',
-    text: "import { ok } from '../src/port-result.js';\n",
+    text: "import { ok } from '../src/port-result.ts';\n",
   };
   const tier = (changed: string[]) =>
     ciSelection(selection({ changed, corpusFiles: [SCAN_CORPUS, RULE_CORPUS, SHARED] }));

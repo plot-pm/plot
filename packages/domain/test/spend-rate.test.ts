@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeEntry, type BudgetEntry, type BudgetKey } from '../src/entities/budget.js';
-import { spendRate } from '../src/rules/budget-record.js';
+import { encodeEntry, type BudgetEntry, type BudgetKey } from '../src/entities/budget.ts';
+import { spendRate } from '../src/rules/budget-record.ts';
 
 /**
  * The ONE ANSWER a reader of the record gets.

@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { trackerNone } from '../src/adapters/tracker/tracker-none.js';
-import { trackerGitHost } from '../src/adapters/tracker/tracker-resolve.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import type { PortResult } from '../src/port-result.js';
-import type { ClosedIssues } from '../src/ports/tracker.js';
+import { trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { trackerNone } from '../src/adapters/tracker/tracker-none.ts';
+import { trackerGitHost } from '../src/adapters/tracker/tracker-resolve.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import type { PortResult } from '../src/port-result.ts';
+import type { ClosedIssues } from '../src/ports/tracker.ts';
 
 // The closed read: a page loop over `plot-host.sh issue-list --state closed`.
 

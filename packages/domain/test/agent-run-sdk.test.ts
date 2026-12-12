@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentRunRequest } from '../src/ports/agent-run.js';
-import { processesShell } from '../src/adapters/processes/processes-shell.js';
+import type { AgentRunRequest } from '../src/ports/agent-run.ts';
+import { processesShell } from '../src/adapters/processes/processes-shell.ts';
 
 /**
  * THE SDK IS MOCKED AT RESOLUTION. `query()` starts a real `claude` process;
@@ -36,9 +36,9 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
 import {
   backgroundGateEnv,
   BACKGROUND_DISALLOWED_TOOLS as RULE_DISALLOWED_TOOLS,
-} from '../src/rules/agent-run-env.js';
+} from '../src/rules/agent-run-env.ts';
 
-const sdk = await import('../src/adapters/agent-run/agent-run-sdk.js');
+const sdk = await import('../src/adapters/agent-run/agent-run-sdk.ts');
 const { agentRunSdk, BACKGROUND_DISALLOWED_TOOLS, DEFAULT_READ_ONLY_DENY, HAND_BACK_PROTOCOL } = sdk;
 
 let dir: string;

@@ -1,4 +1,4 @@
-import type { BlockingRun } from '../entities/build.js';
+import type { BlockingRun } from '../entities/build.ts';
 
 /** One workflow run as `gh run list --json headSha,conclusion,status,startedAt,url,databaseId,workflowName` exports it. */
 export interface GhRun {

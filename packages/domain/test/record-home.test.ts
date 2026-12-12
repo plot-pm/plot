@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { recordHome, recordReference } from '../src/rules/record-home.js';
+import { recordHome, recordReference } from '../src/rules/record-home.ts';
 
 const source = { kind: 'source', root: '/plans', repo: 'acme/plans', mainBranch: 'main', planDir: 'docs/plans/' } as const;
 

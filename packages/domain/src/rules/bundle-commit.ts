@@ -1,4 +1,4 @@
-import type { StagedEntry, TreeEntry } from '../ports/refs.js';
+import type { StagedEntry, TreeEntry } from '../ports/refs.ts';
 
 /**
  * Never refused, whatever the generated set says.

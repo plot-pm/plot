@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { agentPills, fleetSwitchRow, type FleetAgentState } from '../src/rules/fleet-section.js';
-import type { StatusPill } from '../src/rules/status-pill.js';
+import { agentPills, fleetSwitchRow, type FleetAgentState } from '../src/rules/fleet-section.ts';
+import type { StatusPill } from '../src/rules/status-pill.ts';
 
 describe('agentPills', () => {
   // A Record over the state union: a new state fails `tsc` here until it has its expected pill.

@@ -1,12 +1,12 @@
-import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrListingRow } from '../../ports/host.js';
-import type { Refs } from '../../ports/refs.js';
-import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPrRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.js';
-import { bitbucketMergeable, type MergeableReading } from '../../rules/bitbucket-mergeable.js';
-import { bindReviewRows, bindStatusRows, reviewRowsToRead, rowsToRead, type BuildStatus } from './bitbucket-build-statuses.js';
-import { listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListedPage } from '../../rules/listing-page.js';
-import type { BitbucketApi } from './bitbucket-api.js';
-import { overlayCiRows, type CiBuildReader } from './ci-overlay.js';
-import { BITBUCKET_REQUEST_PAGELEN, envelopeNextFor } from './listing-paging.js';
+import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrListingRow } from '../../ports/host.ts';
+import type { Refs } from '../../ports/refs.ts';
+import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPrRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.ts';
+import { bitbucketMergeable, type MergeableReading } from '../../rules/bitbucket-mergeable.ts';
+import { bindReviewRows, bindStatusRows, reviewRowsToRead, rowsToRead, type BuildStatus } from './bitbucket-build-statuses.ts';
+import { listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListedPage } from '../../rules/listing-page.ts';
+import type { BitbucketApi } from './bitbucket-api.ts';
+import { overlayCiRows, type CiBuildReader } from './ci-overlay.ts';
+import { BITBUCKET_REQUEST_PAGELEN, envelopeNextFor } from './listing-paging.ts';
 
 /** The pages a branch query reads before it refuses (`BB_BRANCH_QUERY_PAGE_CAP`). */
 export const BITBUCKET_BRANCH_QUERY_PAGE_CAP = 20;

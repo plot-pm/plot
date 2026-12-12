@@ -8,7 +8,7 @@ import {
   READER_LOCK_SKEW_MS,
   READER_STALE_MS,
   type ReaderClaim,
-} from '../src/rules/reader-election.js';
+} from '../src/rules/reader-election.ts';
 
 const claim = (overrides: Partial<ReaderClaim> = {}): ReaderClaim => ({
   generation: 1,

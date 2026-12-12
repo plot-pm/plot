@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { answerRecordFile, decodeAnswerRow } from '../src/adapters/answer-record/answer-record-file.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import type { AnswerRecord } from '../src/ports/answer-record.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { answerRecordFile, decodeAnswerRow } from '../src/adapters/answer-record/answer-record-file.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import type { AnswerRecord } from '../src/ports/answer-record.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

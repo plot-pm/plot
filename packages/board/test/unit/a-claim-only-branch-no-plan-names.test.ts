@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
-import type { PrRecord } from '../../src/server/fleet.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
+import type { PrRecord } from '../../src/server/fleet.ts';
 
 // A branch no plan names reaches the board through the refs, and that loop
 // stated `wip` for every branch it built. A claim-only branch such as

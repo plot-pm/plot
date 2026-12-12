@@ -5,7 +5,7 @@ import {
   ISSUE_REFRESH_MS,
   issueIntervalMs,
   issueSpendPerHour,
-} from '../src/rules/cadence.js';
+} from '../src/rules/cadence.ts';
 
 // The spike's Acceptance item 1, and every branch of the PR pass's subtraction
 // (`docs/plans/2026-10-12-tickets-and-stories-have-lanes.md`, Acceptance, The spike).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ruleEventWindow, ruleWelcome, type EventWindow } from '../src/rules/event-window.js';
+import { ruleEventWindow, ruleWelcome, type EventWindow } from '../src/rules/event-window.ts';
 
 const feed = (times: number[], windowMs: number): boolean[] => {
   let window: EventWindow = {};

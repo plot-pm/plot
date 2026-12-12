@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { WaveBoundSchema, isSliced, plansSpanned, type Wave, type SliceRef } from '../src/index.js';
+import { WaveBoundSchema, isSliced, plansSpanned, type Wave, type SliceRef } from '../src/index.ts';
 
 /**
  * What the fleet lands together — the entity with no source of truth.

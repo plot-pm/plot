@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { SliceSpend } from '../entities/slice-spend.js';
-import type { TranscriptLine } from '../rules/slice-tokens.js';
+import type { PortResult } from '../port-result.ts';
+import type { SliceSpend } from '../entities/slice-spend.ts';
+import type { TranscriptLine } from '../rules/slice-tokens.ts';
 
 /**
  * Reads a desk's transcripts and keeps the per-slice spend record.

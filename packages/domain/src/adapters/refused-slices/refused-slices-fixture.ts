@@ -1,5 +1,5 @@
-import { answered, type PortResult } from '../../port-result.js';
-import type { SliceRefusal, RefusedSliceRecord } from '../../ports/refused-slices.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { SliceRefusal, RefusedSliceRecord } from '../../ports/refused-slices.ts';
 
 /** An in-memory {@link RefusedSliceRecord}, with the branches it holds exposed for assertions. */
 export interface RefusedSlicesFixture extends RefusedSliceRecord {

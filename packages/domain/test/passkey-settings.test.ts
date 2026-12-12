@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { passkeySettings } from '../src/rules/passkey-settings.js';
-import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
+import { passkeySettings } from '../src/rules/passkey-settings.ts';
+import { passkeyOriginReason } from '../src/rules/release-hold-person.ts';
 
 const LOCAL = 'http://localhost:4173';
 

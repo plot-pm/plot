@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { bbAccountKey, bbLedgerFile, bbLedgerKey } from '../src/adapters/host/bb-ledger-file.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { bbAccountKey, bbLedgerFile, bbLedgerKey } from '../src/adapters/host/bb-ledger-file.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

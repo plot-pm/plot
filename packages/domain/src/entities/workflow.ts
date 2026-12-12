@@ -1,4 +1,4 @@
-import { DEFAULT_PHASE_MAP, PHASE_LEADERSHIP, phaseWorkflows } from '../rules/workflow-phases.js';
+import { DEFAULT_PHASE_MAP, PHASE_LEADERSHIP, phaseWorkflows } from '../rules/workflow-phases.ts';
 
 /**
  * The development workflow: the phases work passes through, in order, who leads
@@ -41,8 +41,8 @@ export const BOARD_PHASES = [
 /** One phase of the development workflow. */
 export type Phase = (typeof BOARD_PHASES)[number];
 
-export { PHASE_LEADERSHIP } from '../rules/workflow-phases.js';
-export type { PhaseLeadership } from '../rules/workflow-phases.js';
+export { PHASE_LEADERSHIP } from '../rules/workflow-phases.ts';
+export type { PhaseLeadership } from '../rules/workflow-phases.ts';
 
 /**
  * A phase's position in the workflow, counting from zero.

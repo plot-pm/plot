@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { discoveryGroups, lanesForReader, lanesForTopic, topicCountFor } from '@plot-pm/domain';
 import type { DiscoveryShow, MineMode, Reader } from '@plot-pm/domain';
-import type { Card as PlanCardData, StoryCard, StoryLaneGroup, Topic, TicketLaneGroups, DispatchInfo, IssueAnswer } from '../../contract/schema.js';
-import type { BoardLinks } from '../lib/plan.js';
-import { StoryItemCard } from './StoryItemCard.js';
-import { TicketItemCard } from './TicketItemCard.js';
-import { ColumnPager } from './ColumnPager.js';
-import { pageColumn, showNext } from '../lib/column-page.js';
-import { TicketModal } from './TicketModal.js';
+import type { Card as PlanCardData, StoryCard, StoryLaneGroup, Topic, TicketLaneGroups, DispatchInfo, IssueAnswer } from '../../contract/schema.ts';
+import type { BoardLinks } from '../lib/plan.ts';
+import { StoryItemCard } from './StoryItemCard.tsx';
+import { TicketItemCard } from './TicketItemCard.tsx';
+import { ColumnPager } from './ColumnPager.tsx';
+import { pageColumn, showNext } from '../lib/column-page.ts';
+import { TicketModal } from './TicketModal.tsx';
 
 /** Lane metadata for display, in D7's order. */
 const STORY_LANE_META: Record<StoryLaneGroup['lane'], { label: string; icon: string }> = {

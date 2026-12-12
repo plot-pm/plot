@@ -32,7 +32,7 @@ import type { PlanRecord, PlanRecordSlice, PortResult } from '@plot-pm/domain';
 import type { SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
 import type { CommitSubject, RemoteHeadAnswer } from '@plot-pm/domain/ports/refs';
 
-import type { AgentEntry } from './registry.js';
+import type { AgentEntry } from './registry.ts';
 
 /**
  * What the queue is read through, so a test can hand it an estate.

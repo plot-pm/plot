@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type { AgentCapabilities } from '../../ports/agent-capabilities.js';
+import type { AgentCapabilities } from '../../ports/agent-capabilities.ts';
 
 /**
  * The real {@link AgentCapabilities}: `node plot-prompt.mjs --capabilities`.

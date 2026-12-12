@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { answered } from '../src/port-result.js';
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import { planQueue } from '../src/rules/queue.js';
-import { blockingBranches } from '../src/rules/known-pr.js';
-import { sliceReadingsOf } from '../src/rules/slice-readings.js';
-import type { SliceReadings } from '../src/rules/eligible.js';
-import { assemblePlanWalk } from '../src/workflows/plan-walk-assembly.js';
-import type { BranchReadings } from '../src/rules/branch-state.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
-import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import type { DeskStageReadings } from '../src/workflows/plan-walk-desks.js';
+import { answered } from '../src/port-result.ts';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import { planQueue } from '../src/rules/queue.ts';
+import { blockingBranches } from '../src/rules/known-pr.ts';
+import { sliceReadingsOf } from '../src/rules/slice-readings.ts';
+import type { SliceReadings } from '../src/rules/eligible.ts';
+import { assemblePlanWalk } from '../src/workflows/plan-walk-assembly.ts';
+import type { BranchReadings } from '../src/rules/branch-state.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
+import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import type { DeskStageReadings } from '../src/workflows/plan-walk-desks.ts';
 
 /**
  * Both the registry's queue and the fleet scan build `SliceReadings` from a

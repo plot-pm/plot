@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installReport } from '../../src/server/entry/verify.js';
+import { installReport } from '../../src/server/entry/verify.ts';
 
 /**
  * `plot-verify`'s `installed` report names the install that applies, and says

@@ -3,8 +3,8 @@
  *
  * @concept plan-shape
  */
-import type { ShapeLetter, ShapeRead } from './plan-shape.js';
-import type { ShapeReading } from './shape-reading.js';
+import type { ShapeLetter, ShapeRead } from './plan-shape.ts';
+import type { ShapeReading } from './shape-reading.ts';
 
 /** A letter, or `none` where the reading holds no letter in that place. */
 export type DriftLetter = ShapeLetter | 'none';

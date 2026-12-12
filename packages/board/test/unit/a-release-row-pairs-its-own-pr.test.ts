@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
-import type { PrWithTip } from '../../src/server/fleet.js';
+import { rowsFromPulse } from '../../src/server/fleet.ts';
+import type { FleetReading } from '../../src/contract/schema.ts';
+import type { PrWithTip } from '../../src/server/fleet.ts';
 
 const RELEASE = 'changeset-release/main';
 const TIP = '0123456789abcdef0123456789abcdef01234567';

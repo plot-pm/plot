@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { planShape, type ShapeRead, type SliceShape } from '../src/rules/plan-shape.js';
-import type { JurorReading, ShapeReading } from '../src/rules/shape-reading.js';
-import { planLetter, shapeSliceRefusal } from '../src/rules/shape-slice-refusal.js';
+import { planShape, type ShapeRead, type SliceShape } from '../src/rules/plan-shape.ts';
+import type { JurorReading, ShapeReading } from '../src/rules/shape-reading.ts';
+import { planLetter, shapeSliceRefusal } from '../src/rules/shape-slice-refusal.ts';
 
 /** Branch lines named `feature/s1`, `feature/s2`…, each with the given annotation; `undefined` for none. */
 const slices = (...notes: (string | undefined)[]): readonly SliceShape[] =>

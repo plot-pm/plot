@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { MERGE_SUBJECT_FORMS } from '../src/adapters/host/merge-subjects.js';
-import { releasePrOfSubject } from '../src/rules/release-pr-of-subject.js';
+import { MERGE_SUBJECT_FORMS } from '../src/adapters/host/merge-subjects.ts';
+import { releasePrOfSubject } from '../src/rules/release-pr-of-subject.ts';
 
 const forms = Object.values(MERGE_SUBJECT_FORMS).flat();
 

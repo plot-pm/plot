@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArmShape } from '../src/rules/approval-arm.js';
-import type { ShapeReading } from '../src/rules/shape-reading.js';
-import { jurorAbsentWords, personCause, personCauseDetail, shapeLetters } from '../src/rules/person-cause.js';
+import type { ArmShape } from '../src/rules/approval-arm.ts';
+import type { ShapeReading } from '../src/rules/shape-reading.ts';
+import { jurorAbsentWords, personCause, personCauseDetail, shapeLetters } from '../src/rules/person-cause.ts';
 
 /** A reading under `disagree` with the given two letters, read at one commit. */
 const letters = (author: string, juror: string): ArmShape => ({

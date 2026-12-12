@@ -7,9 +7,9 @@ import {
   MIN_CONCURRENCY,
   SECONDARY_RETRY_MS,
   UNSTATED_RESET_MS,
-} from '../src/rules/reaction.js';
-import { refusalKind } from '../src/rules/refusal.js';
-import { refreshIntervalMs } from '../src/rules/cadence.js';
+} from '../src/rules/reaction.ts';
+import { refusalKind } from '../src/rules/refusal.ts';
+import { refreshIntervalMs } from '../src/rules/cadence.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: a refusal is REACTED to, and the two

@@ -1,10 +1,10 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeMainRunBlocking, encodeMainRunBlocking, type MainRunBlocking } from '../../entities/main-run-blocking.js';
-import type { StateHome } from '../../entities/state-home.js';
-import type { MainRunBlockingStore } from '../../ports/default-branch.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeMainRunBlocking, encodeMainRunBlocking, type MainRunBlocking } from '../../entities/main-run-blocking.ts';
+import type { StateHome } from '../../entities/state-home.ts';
+import type { MainRunBlockingStore } from '../../ports/default-branch.ts';
 
 /** Where the file lives under a state home, beside `default-branch.json`. */
 export const mainRunBlockingPath = (home: StateHome): string => join(home, '.plot', 'state', 'main-run-blocking.json');

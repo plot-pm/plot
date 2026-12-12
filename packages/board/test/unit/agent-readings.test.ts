@@ -2,10 +2,10 @@
 // board pays for each: one stat per build, one parse or config read per change.
 import { describe, it, expect } from 'vitest';
 import { lastRunTokens } from '@plot-pm/domain';
-import { spendCache, workerBoundCache, workerBoundOf } from '../../src/server/agent-readings.js';
-import { statCache } from '../../src/server/stat-cache.js';
-import { deliveryMapping, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.js';
-import { agentRowFactsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.js';
+import { spendCache, workerBoundCache, workerBoundOf } from '../../src/server/agent-readings.ts';
+import { statCache } from '../../src/server/stat-cache.ts';
+import { deliveryMapping, type RegistryAgent } from '../../src/app/lib/agent-rows/delivery-readings.ts';
+import { agentRowFactsOf } from '../../src/app/lib/agent-rows/delivery-row-facts.ts';
 import { agentRowCells } from '@plot-pm/domain';
 
 const model = (over: Record<string, number>) => ({ inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0, costUsd: 0, ...over });

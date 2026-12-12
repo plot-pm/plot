@@ -1,13 +1,13 @@
-import type { PrIndexRow } from '../entities/pr-index.js';
-import type { RunLogLine } from '../ports/run-log.js';
-import { planSlug } from './auto-dispatch.js';
-import { RELEASE_BRANCH } from './release-branch.js';
-import { ciCounted } from './release-checks-counted.js';
-import { releaseHeadVerdict, type ReleaseHeadReading } from './release-head.js';
-import { trustedReview } from './pr-index.js';
-import { reviewStartAllowed, type ReviewStart } from './review-run.js';
-import type { ReviewRunReading } from './slice-pr-next.js';
-import type { SprintScope } from './sprint-scope.js';
+import type { PrIndexRow } from '../entities/pr-index.ts';
+import type { RunLogLine } from '../ports/run-log.ts';
+import { planSlug } from './auto-dispatch.ts';
+import { RELEASE_BRANCH } from './release-branch.ts';
+import { ciCounted } from './release-checks-counted.ts';
+import { releaseHeadVerdict, type ReleaseHeadReading } from './release-head.ts';
+import { trustedReview } from './pr-index.ts';
+import { reviewStartAllowed, type ReviewStart } from './review-run.ts';
+import type { ReviewRunReading } from './slice-pr-next.ts';
+import type { SprintScope } from './sprint-scope.ts';
 
 /** Where a release is, in the order it passes through. */
 export type ReleaseStage =

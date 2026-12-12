@@ -1,9 +1,9 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import type {
   AgentRun,
   AgentRunRequest,
   AgentRunResult,
-} from '../../ports/agent-run.js';
+} from '../../ports/agent-run.ts';
 
 /**
  * One scripted answer `agentRunFixture` gives for one call to `run`.

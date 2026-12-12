@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * One desk's transcript reading, the input {@link idleNow} (`rules/sample.ts`)

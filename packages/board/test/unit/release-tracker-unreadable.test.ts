@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlanStore, PortResult, Scripts } from '@plot-pm/domain';
-import { tellTrackerAbout } from '../../src/server/entry/release-tracker.js';
+import { tellTrackerAbout } from '../../src/server/entry/release-tracker.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 const failed = <T>(): PortResult<T> => ({ ok: false, why: 'failed' });

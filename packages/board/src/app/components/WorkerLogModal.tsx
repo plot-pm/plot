@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AgentPanel } from '../../server/agent-panel.js';
-import type { LogMissReason, WorkerLog } from '../../server/worker-log.js';
-import { AgentPanelFacts } from './AgentPanelFacts.js';
-import { AmendControls } from './AmendControls.js';
-import { ContinueWithAnAnswer } from './ContinueWithAnAnswer.js';
-import { RestartTheWorker } from './RestartTheWorker.js';
+import type { AgentPanel } from '../../server/agent-panel.ts';
+import type { LogMissReason, WorkerLog } from '../../server/worker-log.ts';
+import { AgentPanelFacts } from './AgentPanelFacts.tsx';
+import { AmendControls } from './AmendControls.tsx';
+import { ContinueWithAnAnswer } from './ContinueWithAnAnswer.tsx';
+import { RestartTheWorker } from './RestartTheWorker.tsx';
 import { logMissWord, restartOffered } from '@plot-pm/domain';
-import { boardUrl } from '../lib/board-path.js';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * How often an open panel re-fetches, in ms.

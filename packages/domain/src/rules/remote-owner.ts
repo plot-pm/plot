@@ -1,4 +1,4 @@
-import { hostAndPathOfRemote } from './remote-url.js';
+import { hostAndPathOfRemote } from './remote-url.ts';
 
 /**
  * The account a remote URL names, or `null` where it names none.

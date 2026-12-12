@@ -4,11 +4,11 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { budgetFile } from '../../src/adapters/budget/budget-file.js';
-import { bbLedgerFile } from '../../src/adapters/host/bb-ledger-file.js';
-import { bitbucketApi, type BitbucketApi } from '../../src/adapters/host/bitbucket-api.js';
-import { slotsFile } from '../../src/adapters/slots/slots-file.js';
-import type { PrListingQuery } from '../../src/ports/host.js';
+import { budgetFile } from '../../src/adapters/budget/budget-file.ts';
+import { bbLedgerFile } from '../../src/adapters/host/bb-ledger-file.ts';
+import { bitbucketApi, type BitbucketApi } from '../../src/adapters/host/bitbucket-api.ts';
+import { slotsFile } from '../../src/adapters/slots/slots-file.ts';
+import type { PrListingQuery } from '../../src/ports/host.ts';
 
 /** The base URL the recorded `next` links name. */
 export const RECORDED_BASE = 'https://api.bitbucket.org/2.0';

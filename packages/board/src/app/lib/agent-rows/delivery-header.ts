@@ -1,11 +1,11 @@
 import { agentPace, deliveryHeader, placeDelivery, type DeliveryHeader, type PlanIndex } from '@plot-pm/domain';
-import { FLEET_CONTROLS_DEFAULT, type Fleet, type FleetSprint, type Slice } from '../../../contract/schema.js';
-import { deliveryMapping, type DeliveryMapInput } from './delivery-readings.js';
-import { agentRowFactsOf, itemRowFactsOf, switchesOf } from './delivery-row-facts.js';
-import { deliveryView, type DeliveryViewScope } from './delivery-view.js';
-import { hostAnswer, issueNote, trackerReadingOf } from './host-notes.js';
-import { releaseTodoEntriesOf } from './todo-list.js';
-import { youHeaderOf, type YouHeaderReadings } from './you-header.js';
+import { FLEET_CONTROLS_DEFAULT, type Fleet, type FleetSprint, type Slice } from '../../../contract/schema.ts';
+import { deliveryMapping, type DeliveryMapInput } from './delivery-readings.ts';
+import { agentRowFactsOf, itemRowFactsOf, switchesOf } from './delivery-row-facts.ts';
+import { deliveryView, type DeliveryViewScope } from './delivery-view.ts';
+import { hostAnswer, issueNote, trackerReadingOf } from './host-notes.ts';
+import { releaseTodoEntriesOf } from './todo-list.ts';
+import { youHeaderOf, type YouHeaderReadings } from './you-header.ts';
 
 /** What the header reads beside the mapping input: the fleet payload, the You header's readings and the view's scope. */
 export interface DeliveryHeaderReadings extends Omit<YouHeaderReadings, 'view' | 'placement' | 'ticketAnswer'> {

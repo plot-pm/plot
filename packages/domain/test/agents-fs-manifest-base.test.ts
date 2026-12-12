@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { manifestBaseOf } from '../src/adapters/agents/agents-fs.js';
+import { manifestBaseOf } from '../src/adapters/agents/agents-fs.ts';
 
 const made: string[] = [];
 const temp = (prefix: string): string => {

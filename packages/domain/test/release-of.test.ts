@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { IssueIndexRow } from '../src/entities/issue-index.js';
-import { releaseOf } from '../src/rules/release-of.js';
+import type { IssueIndexRow } from '../src/entities/issue-index.ts';
+import { releaseOf } from '../src/rules/release-of.ts';
 
 const row = (releases?: string[]): IssueIndexRow => ({
   number: '1',

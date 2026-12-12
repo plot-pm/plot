@@ -1,5 +1,5 @@
-import type { FleetdHeartbeat, FleetdLoop } from '../entities/fleetd-heartbeat.js';
-import { missedBeatsTolerance } from './channel.js';
+import type { FleetdHeartbeat, FleetdLoop } from '../entities/fleetd-heartbeat.ts';
+import { missedBeatsTolerance } from './channel.ts';
 
 /** How often fleetd writes its heartbeat, in milliseconds: the fleet's 5 s beat. */
 export const FLEETD_HEARTBEAT_MS = 5_000;

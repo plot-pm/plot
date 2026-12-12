@@ -4,10 +4,10 @@
  *
  * @concept plan-shape
  */
-import { planShape, type ShapeLetter, type ShapeRead, type SliceShape } from './plan-shape.js';
-import { readJuror } from './panel.js';
-import { planDomain, type PlanDomain } from './plan-domain.js';
-import { newestShapeRound, SHAPE_COMMITMENT, type PanelFile } from './shape-tally.js';
+import { planShape, type ShapeLetter, type ShapeRead, type SliceShape } from './plan-shape.ts';
+import { readJuror } from './panel.ts';
+import { planDomain, type PlanDomain } from './plan-domain.ts';
+import { newestShapeRound, SHAPE_COMMITMENT, type PanelFile } from './shape-tally.ts';
 
 /** The juror letter of a plan's newest shape round. */
 export type JurorReading =

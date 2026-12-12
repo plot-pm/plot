@@ -9,8 +9,8 @@ import {
   offlineCopyOf,
   offlineLine,
   writeBlockOf,
-} from '../../src/app/lib/offline-copy.js';
-import { BLOCKED_REASON } from '../../src/app/components/UnreachableOverlay.js';
+} from '../../src/app/lib/offline-copy.ts';
+import { BLOCKED_REASON } from '../../src/app/components/UnreachableOverlay.tsx';
 import {
   OFFLINE_COPY_HEADER,
   cacheNameOf,
@@ -20,7 +20,7 @@ import {
   serviceWorkerSource,
   workerMain,
   type WorkerScope,
-} from '../../src/server/service-worker.js';
+} from '../../src/server/service-worker.ts';
 
 const ROOT = 'http://localhost:7777/';
 const UNDER = 'https://zio.example/boards/garden/';

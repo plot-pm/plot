@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
-import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.js';
-import { OFFLINE_REASON, WriteBlock, blockedControl } from '../../src/app/lib/offline-copy.js';
-import { AmendControls, type AmendReadings } from '../../src/app/components/AmendControls.js';
-import { AutoDispatchSwitch, AutoSwitch, ParallelAgentsStepper } from '../../src/app/components/FleetControls.js';
-import { LooseDeleteButton } from '../../src/app/components/LooseDeleteButton.js';
-import { PrHoldControl } from '../../src/app/components/PrHoldControl.js';
-import { ReleaseClaimButton } from '../../src/app/components/ReleaseClaimButton.js';
+import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.ts';
+import { OFFLINE_REASON, WriteBlock, blockedControl } from '../../src/app/lib/offline-copy.ts';
+import { AmendControls, type AmendReadings } from '../../src/app/components/AmendControls.tsx';
+import { AutoDispatchSwitch, AutoSwitch, ParallelAgentsStepper } from '../../src/app/components/FleetControls.tsx';
+import { LooseDeleteButton } from '../../src/app/components/LooseDeleteButton.tsx';
+import { PrHoldControl } from '../../src/app/components/PrHoldControl.tsx';
+import { ReleaseClaimButton } from '../../src/app/components/ReleaseClaimButton.tsx';
 
 const BRANCH = 'feature/a-slice';
 

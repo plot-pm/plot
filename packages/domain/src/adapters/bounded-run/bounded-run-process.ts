@@ -2,9 +2,9 @@ import { openSync, closeSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import { constants } from 'node:os';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { BoundedRun, BoundedRunOptions, BoundedRunResult } from '../../ports/bounded-run.js';
-import type { Processes } from '../../ports/processes.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { BoundedRun, BoundedRunOptions, BoundedRunResult } from '../../ports/bounded-run.ts';
+import type { Processes } from '../../ports/processes.ts';
 
 /**
  * Signals a pid and every descendant the process table reports, descendants

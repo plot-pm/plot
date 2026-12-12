@@ -1,4 +1,4 @@
-import type { TokenCounts } from './slice-tokens.js';
+import type { TokenCounts } from './slice-tokens.ts';
 
 /**
  * What {@link sliceTokenCap} answers about one slice.

@@ -54,13 +54,13 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...counted, default: counted };
 });
 
-import { boardAnswer } from '../../src/server/controllers/board-answer.js';
-import { realEstate } from '../../src/server/estate.js';
-import { boardInputsToServe, ensureCache, pauseFleetRefresh, planMetasAtDefault, stopFleetRefresh } from '../../src/server/fleet.js';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
+import { realEstate } from '../../src/server/estate.ts';
+import { boardInputsToServe, ensureCache, pauseFleetRefresh, planMetasAtDefault, stopFleetRefresh } from '../../src/server/fleet.ts';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { buildSandbox, type Sandbox } from '../../../fleet/test/census/sandbox.js';
-import { servedSnapshotOf } from './served-snapshot.js';
+import { buildSandbox, type Sandbox } from '../../../fleet/test/census/sandbox.ts';
+import { servedSnapshotOf } from './served-snapshot.ts';
 
 // BOTH PATHS RENDER THE SAME BOARD, plan `board-api-starts-nothing`, slice
 // Serve. `/api/board` is rendered once by the board's own reads and once from

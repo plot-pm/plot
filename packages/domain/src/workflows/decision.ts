@@ -6,7 +6,7 @@
  * reachable from a plain call with no repository, no host and no process.
  */
 
-import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.js';
+import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.ts';
 
 /**
  * Who is asking a workflow to act.
@@ -812,7 +812,7 @@ export interface Refusal<Reason extends string = string> {
  * runs the other way, and a workflow's NAME is vocabulary rather than decision
  * machinery.
  */
-import type { WorkflowName } from '../entities/workflow.js';
+import type { WorkflowName } from '../entities/workflow.ts';
 export type { WorkflowName };
 
 /** What a workflow answers: the writes it decided on, or the rule that stopped it. */

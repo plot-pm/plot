@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeEntry, headroom, spendVerdict, type BudgetEntry } from '../src/entities/budget.js';
-import { estimatedRemaining } from '../src/rules/budget-estimate.js';
-import { spendRate } from '../src/rules/budget-record.js';
+import { encodeEntry, headroom, spendVerdict, type BudgetEntry } from '../src/entities/budget.ts';
+import { estimatedRemaining } from '../src/rules/budget-estimate.ts';
+import { spendRate } from '../src/rules/budget-record.ts';
 
 const NOW = 1_788_269_670_000;
 const MINUTE = 60 * 1000;

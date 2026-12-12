@@ -5,7 +5,7 @@ import {
   type SliceSpendRun,
   type SliceSpendSeal,
   type TokenCountsRecord,
-} from '../entities/slice-spend.js';
+} from '../entities/slice-spend.ts';
 
 /**
  * What one read of the record found for one branch.

@@ -1,4 +1,4 @@
-import { passkeyOriginReason } from './release-hold-person.js';
+import { passkeyOriginReason } from './release-hold-person.ts';
 
 /** The server's `GET /api/passkey` answer. */
 export interface PasskeyRegistration {

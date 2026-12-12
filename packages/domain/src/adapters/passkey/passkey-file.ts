@@ -2,16 +2,16 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodePasskeyStore,
   encodePasskeyStore,
   PASSKEY_VERSION,
   type PasskeyCredential,
   type PasskeyStore,
-} from '../../entities/passkey.js';
-import type { Passkey, PasskeyAssertion, PasskeyExpected, PasskeyOutcome } from '../../ports/passkey.js';
-import { passkeyVerdict } from '../../rules/passkey-verdict.js';
+} from '../../entities/passkey.ts';
+import type { Passkey, PasskeyAssertion, PasskeyExpected, PasskeyOutcome } from '../../ports/passkey.ts';
+import { passkeyVerdict } from '../../rules/passkey-verdict.ts';
 
 /** Where the credential lives under a repository root. */
 export const passkeyPath = (repoRoot: string): string =>

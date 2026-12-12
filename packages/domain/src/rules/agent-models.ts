@@ -7,7 +7,7 @@
  * `Agent models`, then the model the `Worker command` names, then the CLI's
  * own default (an empty model).
  */
-import { fragmentModel } from './fragment-model.js';
+import { fragmentModel } from './fragment-model.ts';
 
 /** `Agent max turns` where the key is absent. */
 export const DEFAULT_AGENT_MAX_TURNS = 150;

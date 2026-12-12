@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunLogLine } from '../src/ports/run-log.js';
-import type { ArmShape } from '../src/rules/approval-arm.js';
-import { shapeReadingAt } from '../src/rules/shape-reading.js';
+import type { RunLogLine } from '../src/ports/run-log.ts';
+import type { ArmShape } from '../src/rules/approval-arm.ts';
+import { shapeReadingAt } from '../src/rules/shape-reading.ts';
 import {
   findingRouteSeverity,
   SHAPE_ROUTE_REASONS,
@@ -11,7 +11,7 @@ import {
   shapeRouteKey,
   shapeRoutesOf,
   type ShapeRouteReadings,
-} from '../src/rules/shape-route.js';
+} from '../src/rules/shape-route.ts';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);

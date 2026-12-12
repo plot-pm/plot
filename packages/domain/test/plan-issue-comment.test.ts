@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { filled, planIssueComment, priorPlanLinesOf, PLAN_STATE_MARKER } from '../src/rules/plan-issue-comment.js';
-import type { PlanStateWrite } from '../src/ports/tracker.js';
+import { filled, planIssueComment, priorPlanLinesOf, PLAN_STATE_MARKER } from '../src/rules/plan-issue-comment.ts';
+import type { PlanStateWrite } from '../src/ports/tracker.ts';
 
 const write = (extra: Partial<PlanStateWrite> = {}): PlanStateWrite => ({
   issue: '#1979',

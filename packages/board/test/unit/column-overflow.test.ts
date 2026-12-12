@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { COLUMN_LIMIT, truncateColumn } from '../../src/app/components/Board.js';
-import { phaseDateOf, leadingDate } from '../../src/server/board.js';
-import { PlanMetaSchema, type Card, type Phase } from '../../src/contract/schema.js';
+import { COLUMN_LIMIT, truncateColumn } from '../../src/app/components/Board.tsx';
+import { phaseDateOf, leadingDate } from '../../src/server/board.ts';
+import { PlanMetaSchema, type Card, type Phase } from '../../src/contract/schema.ts';
 
 const card = (slug: string, phaseDate = '', phase: Phase = 'Released'): Card => ({
   slug, title: slug, type: 'feature', phase, path: `docs/plans/${slug}.md`,

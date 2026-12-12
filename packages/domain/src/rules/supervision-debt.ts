@@ -1,4 +1,4 @@
-import type { SupervisionCause } from './supervision.js';
+import type { SupervisionCause } from './supervision.ts';
 
 /**
  * Whether a supervision cause is a person's to answer.

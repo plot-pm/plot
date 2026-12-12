@@ -1,4 +1,4 @@
-import type { FleetReading } from '../entities/fleet.js';
+import type { FleetReading } from '../entities/fleet.ts';
 
 /**
  * The join key this rule needs from a plan — its file path, and nothing else.

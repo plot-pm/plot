@@ -8,10 +8,10 @@ import { answered, failed } from '@plot-pm/domain';
 import type { TicketPlanRecord } from '@plot-pm/domain/entities/ticket-plan-record';
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { TicketPlanRetryPorts } from '@plot-pm/domain/workflows/ticket-plan-retry';
-import { AgentRowSchema } from '../../src/contract/schema.js';
-import { run } from '../../src/server/entry/main.js';
-import { handleTicketPlanRetry, ticketPlanRetryStatus } from '../../src/server/ticket-plan-retry-route.js';
-import { withTicketPlanRetry, type TicketPlanRetryReaders } from '../../src/server/ticket-plan-retry-facts.js';
+import { AgentRowSchema } from '../../src/contract/schema.ts';
+import { run } from '../../src/server/entry/main.ts';
+import { handleTicketPlanRetry, ticketPlanRetryStatus } from '../../src/server/ticket-plan-retry-route.ts';
+import { withTicketPlanRetry, type TicketPlanRetryReaders } from '../../src/server/ticket-plan-retry-facts.ts';
 
 const HEAD = 'a'.repeat(40);
 const NOW = Date.parse('2026-12-09T12:00:00Z');

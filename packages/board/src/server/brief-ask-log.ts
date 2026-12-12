@@ -19,12 +19,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { readRunState } from './board-run.js';
+import { readRunState } from './board-run.ts';
 import {
   implementBranchStatePath, implementLogPath, implementRunState, readImplementBranch,
   type ImplementRunState,
-} from './implement.js';
-import { askForBriefLogPath } from './brief-ask.js';
+} from './implement.ts';
+import { askForBriefLogPath } from './brief-ask.ts';
 import { readBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
 import { readBriefPresence } from '@plot-pm/fleet/shared/auto-dispatch';
 import { briefAskReading, type BriefAskReading } from '@plot-pm/domain/rules/brief-ask-reading';

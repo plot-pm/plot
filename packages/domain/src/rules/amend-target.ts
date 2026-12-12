@@ -1,5 +1,5 @@
-import type { Caller } from '../workflows/decision.js';
-import type { DeskLoop } from './desk-loop-alive.js';
+import type { Caller } from '../workflows/decision.ts';
+import type { DeskLoop } from './desk-loop-alive.ts';
 
 /** A slice's pull request, as the amend controller reads it from the host. */
 export type AmendPr =

@@ -1,12 +1,12 @@
 import { link, mkdir, readdir, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { decodeReaderState, encodeReaderState, type ReaderState } from '../../entities/reader-state.js';
-import { readerIsStale, type ReaderClaim } from '../../rules/reader-election.js';
-import type { ReaderLock } from '../../ports/reader-lock.js';
-import { connectorFile } from '../pr-index/pr-index-file.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { decodeReaderState, encodeReaderState, type ReaderState } from '../../entities/reader-state.ts';
+import { readerIsStale, type ReaderClaim } from '../../rules/reader-election.ts';
+import type { ReaderLock } from '../../ports/reader-lock.ts';
+import { connectorFile } from '../pr-index/pr-index-file.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 
 /**
  * The environment variable that names the lock's directory, for tests.

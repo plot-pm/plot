@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CENSUS_ROWS, recordCount, rowTitle, topCommands, type CensusRow } from './census-rows.js';
-import type { ExecRecord } from './strace-execs.js';
+import { CENSUS_ROWS, recordCount, rowTitle, topCommands, type CensusRow } from './census-rows.ts';
+import type { ExecRecord } from './strace-execs.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const PLAN = fileURLToPath(new URL('../../../../docs/plans/2026-11-08-process-census-gate.md', import.meta.url));

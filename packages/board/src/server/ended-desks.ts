@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { endedDeskPlacement, endingStopNote, readEnding } from '@plot-pm/domain';
-import { isBrokenState, type AgentEntry, type AgentRow } from '../contract/schema.js';
+import { isBrokenState, type AgentEntry, type AgentRow } from '../contract/schema.ts';
 
 const readDeskFile = (worktree: string, name: string): string | null => {
   try {

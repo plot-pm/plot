@@ -1,6 +1,6 @@
-import type { AgentState } from '../entities/agent.js';
-import type { PrIndex } from '../entities/pr-index.js';
-import { mergedRowByHead } from './merged-row.js';
+import type { AgentState } from '../entities/agent.ts';
+import type { PrIndex } from '../entities/pr-index.ts';
+import { mergedRowByHead } from './merged-row.ts';
 
 /**
  * What a reader measured of one desk whose readings produced a state.

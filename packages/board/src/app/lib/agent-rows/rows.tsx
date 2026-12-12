@@ -21,30 +21,30 @@ import {
   type StoryCard,
   UNNAMED_SLICE,
   RELEASE_BRANCH,
-} from '../../../contract/schema.js';
-import { tupleFromIssue, tupleFromPlan, tupleFromRow, tupleFromSlice, planPrAggregate, statusTone, tupleAgeText, type TupleAge } from '../tuple-row.js';
-import { TICKET_TRACKS, TUPLE_TRACKS, TupleLinkView, TupleRowView, WORK_GRID_TRACKS } from '../../components/TupleRow.js';
-import { activityPace, activitySignal, signalAge, type ActivitySignal } from './activity.js';
-import { soleRowStatus, exceptionSummary } from './stuck.js';
-import { type PlanGroup, elsewhereNote, planWaitingDays, sliceSummaryFor } from './sections.js';
-import type { Jump } from './delivery-view.js';
-import { roundsBadgeClass, roundsBadgeText, roundsRecorded } from '../../components/PlanCard.js';
-import { cn } from '../utils.js';
-import { machineNote, noteWithoutPr } from './host-notes.js';
-import { type BriefNote, briefGapNote, briefNote, needsBrief, waitingTone } from './row-identity.js';
+} from '../../../contract/schema.ts';
+import { tupleFromIssue, tupleFromPlan, tupleFromRow, tupleFromSlice, planPrAggregate, statusTone, tupleAgeText, type TupleAge } from '../tuple-row.ts';
+import { TICKET_TRACKS, TUPLE_TRACKS, TupleLinkView, TupleRowView, WORK_GRID_TRACKS } from '../../components/TupleRow.tsx';
+import { activityPace, activitySignal, signalAge, type ActivitySignal } from './activity.ts';
+import { soleRowStatus, exceptionSummary } from './stuck.ts';
+import { type PlanGroup, elsewhereNote, planWaitingDays, sliceSummaryFor } from './sections.ts';
+import type { Jump } from './delivery-view.ts';
+import { roundsBadgeClass, roundsBadgeText, roundsRecorded } from '../../components/PlanCard.tsx';
+import { cn } from '../utils.ts';
+import { machineNote, noteWithoutPr } from './host-notes.ts';
+import { type BriefNote, briefGapNote, briefNote, needsBrief, waitingTone } from './row-identity.ts';
 
 /** An index with no entries — a plan reference still links from its own file. */
 const EMPTY_PLAN_INDEX: PlanIndex = planIndexOf({});
 import { noteShown, WORK_ITEM_COLUMNS, WORK_ITEM_COLUMN_LABELS, YOU_COLUMNS, YOU_COLUMN_LABELS } from '@plot-pm/domain';
-import { type SliceGroup, groupedNote, sliceDissent } from './slices.js';
-import { sliceRowReading, unrecordedPrWords } from './slice-reading.js';
-import { BlockedByMark, ChangeMark, ReadingAgeLine, StuckCell, UnpushedMark, useReducedMotion } from './marks.js';
-import { BranchMenu, IssueRowActions, PlanActions, SliceActions, type SliceMenuOwn } from './menus.js';
-import { WorkerLogModal } from '../../components/WorkerLogModal.js';
-import { PlanTicketKeys } from '../../components/PlanTicketKeys.js';
-import { DispatchLogModal } from '../../components/DispatchLogModal.js';
-import { ChangedFilesModal } from '../../components/ChangedFilesModal.js';
-import { boardUrl } from '../board-path.js';
+import { type SliceGroup, groupedNote, sliceDissent } from './slices.ts';
+import { sliceRowReading, unrecordedPrWords } from './slice-reading.ts';
+import { BlockedByMark, ChangeMark, ReadingAgeLine, StuckCell, UnpushedMark, useReducedMotion } from './marks.tsx';
+import { BranchMenu, IssueRowActions, PlanActions, SliceActions, type SliceMenuOwn } from './menus.tsx';
+import { WorkerLogModal } from '../../components/WorkerLogModal.tsx';
+import { PlanTicketKeys } from '../../components/PlanTicketKeys.tsx';
+import { DispatchLogModal } from '../../components/DispatchLogModal.tsx';
+import { ChangedFilesModal } from '../../components/ChangedFilesModal.tsx';
+import { boardUrl } from '../board-path.ts';
 
 /**
  * Whether a row holds commits its remote has never seen.

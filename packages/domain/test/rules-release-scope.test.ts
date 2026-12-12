@@ -11,8 +11,8 @@ import {
   type ReleaseScopePlan,
   type ReleaseTagPlanReading,
   type ReleaseTagSlices,
-} from '../src/rules/release-scope.js';
-import type { ReleaseTagPrRow } from '../src/rules/release-tag.js';
+} from '../src/rules/release-scope.ts';
+import type { ReleaseTagPrRow } from '../src/rules/release-tag.ts';
 
 describe('scopeSlugs', () => {
   it('reads unstruck items under Must, Should and Could once each, and nothing under other headings', () => {

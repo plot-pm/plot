@@ -17,7 +17,7 @@ import {
   type Column,
   type DraftPlan,
   type Fleet,
-} from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 import {
   agentsForReader,
   boardForReader,
@@ -26,9 +26,9 @@ import {
   ownedFromRow,
   readerFrom,
   rowsForReader,
-} from '../../src/app/lib/agent-rows/mine-filter.js';
-import { AgentList } from '../../src/app/components/AgentList.js';
-import { SOME_FACTS } from '../fixtures/card-facts.js';
+} from '../../src/app/lib/agent-rows/mine-filter.ts';
+import { AgentList } from '../../src/app/components/AgentList.tsx';
+import { SOME_FACTS } from '../fixtures/card-facts.ts';
 
 /**
  * `a-row-is-owned-by-more-than-its-pr` — the ownership rule reaches agents and

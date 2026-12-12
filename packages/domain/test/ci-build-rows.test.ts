@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { overlayCiRows, type CiBuildReader } from '../src/adapters/host/ci-overlay.js';
-import type { PrListingRow } from '../src/ports/host.js';
-import { ciBuildFields, type CiBuildReading } from '../src/rules/ci-build-rows.js';
+import { overlayCiRows, type CiBuildReader } from '../src/adapters/host/ci-overlay.ts';
+import type { PrListingRow } from '../src/ports/host.ts';
+import { ciBuildFields, type CiBuildReading } from '../src/rules/ci-build-rows.ts';
 
 const green = { color: 'blue', checks: 'green' as const, job: 'j/b' };
 const reading = (over: Partial<CiBuildReading> = {}): CiBuildReading => ({ status: 'ok', map: { b: green }, bound: null, named: [], ...over });

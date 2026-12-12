@@ -1,15 +1,15 @@
-import type { Pr } from '../entities/pr.js';
-import type { PrReviewReading } from '../ports/host.js';
-import { minHexLenFor } from '../adapters/host/min-hex-len.js';
-import { reportsCiChecks } from '../adapters/host/reports-ci-checks.js';
-import { readsReleaseHead } from '../adapters/host/release-head-backend.js';
-import { RELEASE_BRANCH } from '../rules/release-branch.js';
-import { ciCounted } from '../rules/release-checks-counted.js';
-import { releaseHeadVerdict, type ReleaseHeadReading } from '../rules/release-head.js';
-import { checkedReview, reviewPasses } from '../rules/checked-review.js';
-import { sameCommit } from '../rules/same-commit.js';
-import { type MergePorts, type MergeRefusal, mergeAt } from './merge.js';
-import { type Caller, type Outcome, decide, refuse } from './decision.js';
+import type { Pr } from '../entities/pr.ts';
+import type { PrReviewReading } from '../ports/host.ts';
+import { minHexLenFor } from '../adapters/host/min-hex-len.ts';
+import { reportsCiChecks } from '../adapters/host/reports-ci-checks.ts';
+import { readsReleaseHead } from '../adapters/host/release-head-backend.ts';
+import { RELEASE_BRANCH } from '../rules/release-branch.ts';
+import { ciCounted } from '../rules/release-checks-counted.ts';
+import { releaseHeadVerdict, type ReleaseHeadReading } from '../rules/release-head.ts';
+import { checkedReview, reviewPasses } from '../rules/checked-review.ts';
+import { sameCommit } from '../rules/same-commit.ts';
+import { type MergePorts, type MergeRefusal, mergeAt } from './merge.ts';
+import { type Caller, type Outcome, decide, refuse } from './decision.ts';
 
 /** The sha prefix to show in a refusal's detail text. */
 const short = (sha: string | undefined): string =>

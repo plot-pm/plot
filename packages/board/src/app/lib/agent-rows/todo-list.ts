@@ -1,9 +1,9 @@
 import { releaseTodoEntries, todoList, type DeliveryPlacement, type TrackerReading, type TodoItem, type ReleaseCardView, type ReleaseTodoEntry, type TodoList } from '@plot-pm/domain';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
-import type { AgentRow } from '../../../contract/schema.js';
-import { releaseReadingOf } from '../release-approve.js';
-import type { DeliveryView } from './delivery-view.js';
+import type { AgentRow } from '../../../contract/schema.ts';
+import { releaseReadingOf } from '../release-approve.ts';
+import type { DeliveryView } from './delivery-view.ts';
 
 /**
  * The release approvals the cards owe, over each bound row's PR reading and the passkey answer.

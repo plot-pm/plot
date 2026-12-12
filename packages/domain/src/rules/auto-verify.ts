@@ -1,5 +1,5 @@
-import type { RetryVerdict } from './auto-deliver.js';
-import { BOUND_CODE } from './board-run-end.js';
+import type { RetryVerdict } from './auto-deliver.ts';
+import { BOUND_CODE } from './board-run-end.ts';
 import {
   failuresSinceSuccess,
   recordRunFailure,
@@ -9,9 +9,9 @@ import {
   RUN_HALT_AFTER,
   type RunFailure,
   type RunStore,
-} from './fleet-run.js';
-import type { HeldSlice } from './queue.js';
-import type { Headroom } from '../entities/machine.js';
+} from './fleet-run.ts';
+import type { HeldSlice } from './queue.ts';
+import type { Headroom } from '../entities/machine.ts';
 
 export { failuresSinceSuccess };
 

@@ -9,7 +9,7 @@ import {
   type AgentsPassDesk,
   type RestartReading,
   type StartProbeReading,
-} from '../src/rules/fleetctl-start.js';
+} from '../src/rules/fleetctl-start.ts';
 
 const probe = (over: Partial<StartProbeReading> = {}): StartProbeReading => ({
   harnessName: 'claude',

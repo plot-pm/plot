@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { answered } from '@plot-pm/domain';
 import type { Processes, Trees, Worktree } from '@plot-pm/domain';
-import { runDirtyKind, type Context } from '../../src/server/entry/reap.js';
+import { runDirtyKind, type Context } from '../../src/server/entry/reap.ts';
 
 /**
  * `runDirtyKind` MUST READ `dirtyPathsWithStatus`, NOT `dirtyPaths`.

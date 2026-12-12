@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placedReadings, readAnswers, readingsFrom, requestFrom } from '../../src/server/entry/slice-pr.js';
+import { placedReadings, readAnswers, readingsFrom, requestFrom } from '../../src/server/entry/slice-pr.ts';
 
 /**
  * THE ENTRY IS AN ADAPTER AND THESE TEST THE ADAPTATION.

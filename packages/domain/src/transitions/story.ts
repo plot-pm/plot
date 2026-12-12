@@ -1,4 +1,4 @@
-import { type Story, type StoryStatus, storyIsDone } from '../entities/story.js';
+import { type Story, type StoryStatus, storyIsDone } from '../entities/story.ts';
 
 /*
  * THE VERBS CARRY THE ENTITY NAME — `setStoryStatus`, not `setStatus`.

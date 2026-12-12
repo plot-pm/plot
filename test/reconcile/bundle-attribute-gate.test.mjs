@@ -204,7 +204,7 @@ test('build.mjs and the board contract name the same bundle set', () => {
     path.join(root, 'packages', 'board', 'src', 'contract', 'schema.ts'), 'utf8');
   assert.doesNotMatch(schema, /BOARD_ARTIFACT_PATHS: readonly string\[\] = \[/,
     'the contract must derive the bundle set, never list it — that list drifted three times in one evening');
-  assert.match(schema, /from '\.\/bundles\.generated\.js'/,
+  assert.match(schema, /from '\.\/bundles\.generated\.ts'/,
     'the contract must obtain the bundle set from the generated module');
 
   //    The generated module is what the contract re-exports, and it is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planStatus, type PlanReadings } from '../src/rules/phase.js';
+import { planStatus, type PlanReadings } from '../src/rules/phase.ts';
 
 /**
  * The phase rules, moved from the board's view layer.

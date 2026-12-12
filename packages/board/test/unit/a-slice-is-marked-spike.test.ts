@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { PlanMetaSchema } from '../../src/contract/schema.js';
-import { run, slicesFrom } from '../../src/server/entry/verdicts.js';
+import { PlanMetaSchema } from '../../src/contract/schema.ts';
+import { run, slicesFrom } from '../../src/server/entry/verdicts.ts';
 import { PlanSchema } from '@plot-pm/domain';
 
 describe('PlanMetaSchema — spike readings', () => {

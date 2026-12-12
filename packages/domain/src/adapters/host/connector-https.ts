@@ -1,15 +1,15 @@
 import http from 'node:http';
 import https from 'node:https';
 
-import { budgetFile } from '../budget/budget-file.js';
-import { slotsFile } from '../slots/slots-file.js';
-import type { BudgetEntry } from '../../entities/budget.js';
-import { decodeEntry } from '../../entities/budget.js';
-import type { LimitReading } from '../../entities/limit.js';
-import type { BudgetRecord } from '../../ports/budget.js';
-import type { HostRefusal, LimitObservation } from '../../ports/host.js';
-import type { Slots } from '../../ports/slots.js';
-import { boundFromLimit, SLOT_POLL_MS, SLOT_WAIT_MAX_MS } from '../../rules/concurrency.js';
+import { budgetFile } from '../budget/budget-file.ts';
+import { slotsFile } from '../slots/slots-file.ts';
+import type { BudgetEntry } from '../../entities/budget.ts';
+import { decodeEntry } from '../../entities/budget.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import type { BudgetRecord } from '../../ports/budget.ts';
+import type { HostRefusal, LimitObservation } from '../../ports/host.ts';
+import type { Slots } from '../../ports/slots.ts';
+import { boundFromLimit, SLOT_POLL_MS, SLOT_WAIT_MAX_MS } from '../../rules/concurrency.ts';
 
 /** How long one request may take before it answers `failed`, in milliseconds. */
 export const REQUEST_BOUND_MS = 30_000;

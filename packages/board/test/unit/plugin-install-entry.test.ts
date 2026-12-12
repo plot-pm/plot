@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { answered, unaskable } from '@plot-pm/domain';
 import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
-import { EXIT, run } from '../../src/server/entry/plugin-install.js';
+import { EXIT, run } from '../../src/server/entry/plugin-install.ts';
 
 /**
  * THE ENTRY IS AN ADAPTER AND THESE TEST THE WIRE: four tab-separated fields,

@@ -1,6 +1,6 @@
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
 import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
 import { deleteLooseBranch, type LooseDeletePorts } from '@plot-pm/fleet/shared/loose-delete-command';
 import { BODY_LIMIT } from '@plot-pm/fleet/shared/continuation';

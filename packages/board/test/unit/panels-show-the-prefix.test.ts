@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { planIndexOf } from '@plot-pm/domain';
-import { card, sprint, story } from '../catalogue/index.js';
-import { PlanCard } from '../../src/app/components/PlanCard.js';
-import { PlanModal } from '../../src/app/components/PlanModal.js';
-import { StoryModal } from '../../src/app/components/StoryModal.js';
-import { SprintModal } from '../../src/app/components/SprintModal.js';
+import { card, sprint, story } from '../catalogue/index.ts';
+import { PlanCard } from '../../src/app/components/PlanCard.tsx';
+import { PlanModal } from '../../src/app/components/PlanModal.tsx';
+import { StoryModal } from '../../src/app/components/StoryModal.tsx';
+import { SprintModal } from '../../src/app/components/SprintModal.tsx';
 
 const withIssue = card({
   slug: 'one-ticket', title: 'One ticket', type: 'feature', phase: 'Development',

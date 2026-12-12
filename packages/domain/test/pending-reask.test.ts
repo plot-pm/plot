@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   PR_PENDING_REASK_LIMIT, PR_PENDING_REASK_SLOW_MS, pendingReaskNumbers,
-} from '../src/rules/pending-reask.js';
+} from '../src/rules/pending-reask.ts';
 
 const T = 1_700_000_000_000;
 const spent = new Map([[1, PR_PENDING_REASK_LIMIT], [2, PR_PENDING_REASK_LIMIT]]);

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { removeTree } from '../rm-tree.mjs';
 import { whoseTurn } from '@plot-pm/domain/rules/whose-turn';
-import { ticketTick, type TicketTickReadings, type TicketTickWorld } from '../../src/shared/auto-ticket.js';
+import { ticketTick, type TicketTickReadings, type TicketTickWorld } from '../../src/shared/auto-ticket.ts';
 
 const HEAD = 'a'.repeat(40);
 const HEAD2 = 'b'.repeat(40);

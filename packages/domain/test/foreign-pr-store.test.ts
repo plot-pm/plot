@@ -4,12 +4,12 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { foreignPrIndexFile } from '../src/adapters/foreign-pr-index/foreign-pr-index-file.js';
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { FOREIGN_PR_INDEX_VERSION, decodeForeignPrIndex, encodeForeignPrIndex, type ForeignPrIndex } from '../src/entities/foreign-pr-index.js';
-import { isAnswered } from '../src/port-result.js';
-import type { PlanRecordBranch } from '../src/ports/plan-store.js';
-import { foldForeignPrs, foreignMergedBranches, foreignPrKey, foreignStoreMerged, namedForeignReferences } from '../src/rules/foreign-pr-store.js';
+import { foreignPrIndexFile } from '../src/adapters/foreign-pr-index/foreign-pr-index-file.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { FOREIGN_PR_INDEX_VERSION, decodeForeignPrIndex, encodeForeignPrIndex, type ForeignPrIndex } from '../src/entities/foreign-pr-index.ts';
+import { isAnswered } from '../src/port-result.ts';
+import type { PlanRecordBranch } from '../src/ports/plan-store.ts';
+import { foldForeignPrs, foreignMergedBranches, foreignPrKey, foreignStoreMerged, namedForeignReferences } from '../src/rules/foreign-pr-store.ts';
 
 const store = (rows: ForeignPrIndex['rows']): ForeignPrIndex => ({ v: FOREIGN_PR_INDEX_VERSION, at: '2026-11-28T10:00:00Z', rows });
 const branch = (name: string, line: string, waitsOn: string[] = []): PlanRecordBranch =>

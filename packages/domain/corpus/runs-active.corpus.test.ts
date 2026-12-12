@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import type { BlockingRun } from '../src/entities/build.js';
-import type { PortResult } from '../src/port-result.js';
-import { activeRunsOf, type GhRun } from '../src/rules/runs-for-sha.js';
-import { readExchangeFixtures, type ExchangeFixture } from '../test/fixtures/github-exchange-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { buildActions } from '../src/adapters/build/build-actions.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import type { BlockingRun } from '../src/entities/build.ts';
+import type { PortResult } from '../src/port-result.ts';
+import { activeRunsOf, type GhRun } from '../src/rules/runs-for-sha.ts';
+import { readExchangeFixtures, type ExchangeFixture } from '../test/fixtures/github-exchange-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do `activeRunsOf` and `plot-host.sh runs-active` pick the same runs from one

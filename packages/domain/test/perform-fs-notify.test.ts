@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { performDecision } from '../src/adapters/performer/perform-fs.js';
-import type { Write } from '../src/workflows/decision.js';
+import { performDecision } from '../src/adapters/performer/perform-fs.ts';
+import type { Write } from '../src/workflows/decision.ts';
 
 describe('perform-fs and the notify write', () => {
   it('skips a notify write and writes no file', () => {

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   sprintMemberRefusals, sprintFieldNotices, sprintMemberRefusalText, planSprintField,
   type SprintFile,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const SPRINT_FILE = '2026-W44-delivery-loop.md';
 const sprint = (state: string, body: string) => `# Sprint: Delivery loop

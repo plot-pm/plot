@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readFacts } from '../../src/server/entry/verify.js';
+import { readFacts } from '../../src/server/entry/verify.ts';
 
 const OLD_RUN = {
   slug: 'p',

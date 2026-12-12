@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { claimedCount, dispatchBody, startRefusal, verdictFromPulse } from '../../src/app/components/StartWorkButton.js';
-import type { Card, DispatchInfo } from '../../src/contract/schema.js';
+import { claimedCount, dispatchBody, startRefusal, verdictFromPulse } from '../../src/app/components/StartWorkButton.tsx';
+import type { Card, DispatchInfo } from '../../src/contract/schema.ts';
 
 /**
  * WHICH FACT THE START BUTTON WATCHES, AND WHEN IT REFUSES.

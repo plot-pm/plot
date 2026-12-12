@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect, afterAll } from 'vitest';
 
-import { buildBoard } from '../../src/server/board.js';
-import { CardSchema, type Card } from '../../src/contract/schema.js';
-import { presentCard, presentDetails } from '../../src/app/lib/card-presentation.js';
-import { planFactsOf, type CardFields } from '../../src/server/plan-facts.js';
+import { buildBoard } from '../../src/server/board.ts';
+import { CardSchema, type Card } from '../../src/contract/schema.ts';
+import { presentCard, presentDetails } from '../../src/app/lib/card-presentation.ts';
+import { planFactsOf, type CardFields } from '../../src/server/plan-facts.ts';
 import type { SliceSpendRecord } from '@plot-pm/domain';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 

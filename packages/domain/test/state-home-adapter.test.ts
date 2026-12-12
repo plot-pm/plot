@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { stateHomeAtSync } from '../src/adapters/main-checkout.js';
-import { processAnswers } from '../src/adapters/git-dirs/git-dirs.js';
-import { runProcess } from '../src/adapters/run-script.js';
-import { stateHomeAt } from '../src/adapters/state-home/state-home-git.js';
+import { stateHomeAtSync } from '../src/adapters/main-checkout.ts';
+import { processAnswers } from '../src/adapters/git-dirs/git-dirs.ts';
+import { runProcess } from '../src/adapters/run-script.ts';
+import { stateHomeAt } from '../src/adapters/state-home/state-home-git.ts';
 
 const git = (cwd: string, ...args: string[]): void => {
   execFileSync('git', args, { cwd, stdio: 'ignore' });

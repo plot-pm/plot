@@ -7,7 +7,7 @@ import {
   drivesAPage,
   judge,
   stripComments,
-} from '../gate/needs-real-board.js';
+} from '../gate/needs-real-board.ts';
 
 /**
  * ONLY A CLASSIFIED EXCEPTION STARTS A BOARD — the gate, not the claim.

@@ -13,8 +13,8 @@ import {
   strandingResetRefusal,
   strandsTree,
   treeStrandingResetDirs,
-} from '../src/rules/main-checkout-write.js';
-import { SPAWN_CONTRACT } from '../src/rules/spawn-contract.js';
+} from '../src/rules/main-checkout-write.ts';
+import { SPAWN_CONTRACT } from '../src/rules/spawn-contract.ts';
 
 describe('mutatesGitState', () => {
   it.each([

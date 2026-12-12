@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import { issueEnrolment, readRegistration, registerPasskey } from '../lib/passkey-client.js';
+import { issueEnrolment, readRegistration, registerPasskey } from '../lib/passkey-client.ts';
 
 /**
  * The board's settings: passkey registration, its state and its one action.

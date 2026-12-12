@@ -21,7 +21,7 @@ import {
 } from '@plot-pm/domain/adapters/agent-run/agent-run-sdk';
 import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
 
-import { useSdkConnector, type BuildBoardOptions } from './board.js';
+import { useSdkConnector, type BuildBoardOptions } from './board.ts';
 
 /**
  * Reads and parses a settings file.

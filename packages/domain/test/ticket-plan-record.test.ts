@@ -6,12 +6,12 @@ import {
   decodeTicketPlanRecord,
   encodeTicketPlanRecord,
   type TicketPlanRecord,
-} from '../src/entities/ticket-plan-record.js';
+} from '../src/entities/ticket-plan-record.ts';
 import {
   ticketPlanRecordFile,
   ticketPlanRecordPath,
   ticketPlanRecordStem,
-} from '../src/adapters/ticket-plan-record/ticket-plan-record-file.js';
+} from '../src/adapters/ticket-plan-record/ticket-plan-record-file.ts';
 
 const made: string[] = [];
 afterEach(() => {

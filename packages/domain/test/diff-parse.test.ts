@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseDiff } from '../src/adapters/refs/diff-parse.js';
+import { parseDiff } from '../src/adapters/refs/diff-parse.ts';
 
 const DIFF = [
   'diff --git a/.changeset/a.md b/.changeset/a.md',

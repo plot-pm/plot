@@ -1,7 +1,7 @@
-import type { LimitBasis } from '../entities/limit.js';
-import { FALLBACK_WINDOW_MS } from './budget-record.js';
-import type { SpendRate } from './budget-record.js';
-import { msUntilReset } from './reaction.js';
+import type { LimitBasis } from '../entities/limit.ts';
+import { FALLBACK_WINDOW_MS } from './budget-record.ts';
+import type { SpendRate } from './budget-record.ts';
+import { msUntilReset } from './reaction.ts';
 
 /** Milliseconds in the hour every rate here is stated over. */
 const HOUR_MS = 60 * 60 * 1000;

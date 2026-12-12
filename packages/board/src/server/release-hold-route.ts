@@ -2,17 +2,17 @@ import http from 'node:http';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
-import type { BuildBoardOptions } from './board.js';
-import { appendPersonLine } from './entry/person-line.js';
-import { CHALLENGE_TTL_MS } from './passkey-challenges.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { appendPersonLine } from './entry/person-line.ts';
+import { CHALLENGE_TTL_MS } from './passkey-challenges.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
 import {
   holdWho,
   releaseHoldAt,
   releaseHoldLiftAt,
   releaseHoldPortsFor,
   type ReleaseHoldResult,
-} from './entry/release-hold.js';
+} from './entry/release-hold.ts';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 
 /** What the two hold routes need of the server. */

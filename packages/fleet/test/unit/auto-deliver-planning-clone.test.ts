@@ -15,11 +15,11 @@ import { retryDelayMs } from '@plot-pm/domain';
 import type { Host, Refs } from '@plot-pm/domain';
 import type { Scripts, StartOptions } from '@plot-pm/domain/ports/scripts';
 import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
-import { runAutoDeliverPass } from '../../src/shared/auto-deliver.js';
-import { actionReceiptPath } from '../../src/shared/action-receipt.js';
-import { deliverLogPath } from '../../src/shared/action-log.js';
-import { inFlightPath } from '../../src/shared/in-flight-store.js';
-import { planningCloneFor, pulsePlanStore } from '../../src/server/entry/registryd-main.js';
+import { runAutoDeliverPass } from '../../src/shared/auto-deliver.ts';
+import { actionReceiptPath } from '../../src/shared/action-receipt.ts';
+import { deliverLogPath } from '../../src/shared/action-log.ts';
+import { inFlightPath } from '../../src/shared/in-flight-store.ts';
+import { planningCloneFor, pulsePlanStore } from '../../src/server/entry/registryd-main.ts';
 
 const made: string[] = [];
 afterEach(() => {

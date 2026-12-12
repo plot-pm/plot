@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
-import { agentLogPath } from './agent-log.js';
-import { readConfig, scriptsFor, type BuildBoardOptions } from './board.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { PlanMetaSchema } from '../contract/schema.js';
+import { agentLogPath } from './agent-log.ts';
+import { readConfig, scriptsFor, type BuildBoardOptions } from './board.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { PlanMetaSchema } from '../contract/schema.ts';
 import {
   IDEA_COMMAND_KEY,
   IDEA_PROMPT_ENV,
@@ -14,7 +14,7 @@ import {
   lastLines,
   usableCommand,
   type IdeaState,
-} from './idea.js';
+} from './idea.ts';
 
 /**
  * Reslicing a plan whose slice holds several branches — the board's FIFTH

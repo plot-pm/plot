@@ -4,11 +4,11 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { baseBranchFile, baseBranchNames, baseBranchPath, removeBaseBranch, baseRepairPath, removeBaseRepair, validBase, defaultBranchFile, defaultBranchPath } from '../src/adapters/default-branch/default-branch-file.js';
-import { baseRepairFile } from '../src/adapters/repair-record/repair-record-file.js';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.js';
-import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entities/default-branch.js';
-import type { StateHome } from '../src/entities/state-home.js';
+import { baseBranchFile, baseBranchNames, baseBranchPath, removeBaseBranch, baseRepairPath, removeBaseRepair, validBase, defaultBranchFile, defaultBranchPath } from '../src/adapters/default-branch/default-branch-file.ts';
+import { baseRepairFile } from '../src/adapters/repair-record/repair-record-file.ts';
+import { REPAIR_RECORD_VERSION, type RepairRecord } from '../src/entities/repair-record.ts';
+import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '../src/entities/default-branch.ts';
+import type { StateHome } from '../src/entities/state-home.ts';
 
 const reading: DefaultBranchReading = {
   v: DEFAULT_BRANCH_VERSION,

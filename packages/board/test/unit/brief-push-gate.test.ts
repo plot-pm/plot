@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { EXIT, briefPushGateOf, runGates } from '../../src/server/entry/gate.js';
+import { EXIT, briefPushGateOf, runGates } from '../../src/server/entry/gate.ts';
 
 const KEYS = ['PLOT_BRIEF_ONLY', 'PLOT_BRIEF_BRANCH'] as const;
 let prior: Partial<Record<(typeof KEYS)[number], string>> = {};

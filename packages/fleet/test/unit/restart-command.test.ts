@@ -8,9 +8,9 @@ import { fleetStateFile } from '@plot-pm/domain/adapters/fleet-state/fleet-state
 import { ENDING_FILENAME, readEnding } from '@plot-pm/domain/entities/ending';
 import { killedWorkerEnding } from '@plot-pm/domain/rules/ending-action';
 import type { FleetReading } from '@plot-pm/domain';
-import { run } from '../../src/server/entry/restart-command.js';
-import { adapterReaders, restartAnswer, RESTART_ANSWER, restartBranch, type RestartReaders } from '../../src/shared/restart-command.js';
-import { continueOnDesk } from '../../src/shared/continuation.js';
+import { run } from '../../src/server/entry/restart-command.ts';
+import { adapterReaders, restartAnswer, RESTART_ANSWER, restartBranch, type RestartReaders } from '../../src/shared/restart-command.ts';
+import { continueOnDesk } from '../../src/shared/continuation.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';

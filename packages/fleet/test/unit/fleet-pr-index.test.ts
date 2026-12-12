@@ -8,12 +8,12 @@ import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
-import { fleetPrs, type PrLock } from '../../src/shared/fleet-clock.js';
-import { createSnapshotHolder } from '../../src/shared/snapshot-fill.js';
-import { freshPrState, memoryOverlay, type PrWorld } from '../../src/shared/pr-refresh.js';
-import { recordedPrWorld } from '../../src/shared/recorded-pr-refresh.js';
+import { fleetPrs, type PrLock } from '../../src/shared/fleet-clock.ts';
+import { createSnapshotHolder } from '../../src/shared/snapshot-fill.ts';
+import { freshPrState, memoryOverlay, type PrWorld } from '../../src/shared/pr-refresh.ts';
+import { recordedPrWorld } from '../../src/shared/recorded-pr-refresh.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
-import { withSaidListing } from './listing-over-said.js';
+import { withSaidListing } from './listing-over-said.ts';
 
 const freshLock = (lock: ReaderLock = readerLockFixture()): PrLock => ({ lock });
 

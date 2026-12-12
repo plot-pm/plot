@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PlanRecord } from '../src/ports/plan-store.js';
-import { planningCloneSentence, planningCloneVerdict, type PlanningCloneFacts } from '../src/rules/planning-clone.js';
-import { namedForeignReferences } from '../src/rules/foreign-pr-store.js';
-import { planQueue } from '../src/rules/queue.js';
-import { sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.js';
+import type { PlanRecord } from '../src/ports/plan-store.ts';
+import { planningCloneSentence, planningCloneVerdict, type PlanningCloneFacts } from '../src/rules/planning-clone.ts';
+import { namedForeignReferences } from '../src/rules/foreign-pr-store.ts';
+import { planQueue } from '../src/rules/queue.ts';
+import { sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.ts';
 
 const CODE = 'acme/code';
 const PLANS = 'acme/plans';

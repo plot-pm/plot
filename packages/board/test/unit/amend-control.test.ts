@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { EditHold } from '@plot-pm/domain/rules/edit-hold';
-import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.js';
-import { AmendControls, amendFactsOf, amendPrOf, type AmendReadings } from '../../src/app/components/AmendControls.js';
+import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.ts';
+import { AmendControls, amendFactsOf, amendPrOf, type AmendReadings } from '../../src/app/components/AmendControls.tsx';
 
 // FIXTURES FROM THE SCHEMAS, not from `../catalogue/`: importing the catalogue
 // marks a file as a browser test, and this one drives no page.

@@ -1,8 +1,8 @@
-import type { InboxAnswer, IssueIndexRow } from '../entities/issue-index.js';
-import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.js';
-import { accountNamesReader, ownership, type OwnedRow, type Reader, type TicketSource } from './ownership.js';
-import { ownerOf, typeOf } from './ticket-lanes.js';
-import { allFinished, ticketPhase, type TicketPlan } from './ticket-phase.js';
+import type { InboxAnswer, IssueIndexRow } from '../entities/issue-index.ts';
+import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.ts';
+import { accountNamesReader, ownership, type OwnedRow, type Reader, type TicketSource } from './ownership.ts';
+import { ownerOf, typeOf } from './ticket-lanes.ts';
+import { allFinished, ticketPhase, type TicketPlan } from './ticket-phase.ts';
 
 /** One open ticket, shaped for the client — the fields `IssueRow` carries. */
 export interface WaitingTicket {

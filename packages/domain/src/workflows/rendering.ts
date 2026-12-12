@@ -1,7 +1,7 @@
-import { fencedLines } from '../rules/fences.js';
-import { HOLD_FILE } from '../rules/hold-clear.js';
-import { memberLineIndex } from '../rules/sprint-membership.js';
-import type { Decision, Write } from './decision.js';
+import { fencedLines } from '../rules/fences.ts';
+import { HOLD_FILE } from '../rules/hold-clear.ts';
+import { memberLineIndex } from '../rules/sprint-membership.ts';
+import type { Decision, Write } from './decision.ts';
 
 /**
  * The encoding half of a decision: how one `Write` reaches a plan file, and

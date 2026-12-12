@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SHA_LOOKUPS_PER_PASS, bindChecks, rowsToBind } from '../src/rules/jenkins-pr-checks.js';
+import { SHA_LOOKUPS_PER_PASS, bindChecks, rowsToBind } from '../src/rules/jenkins-pr-checks.ts';
 
 const run = (conclusion: string | null, startedAt = '2026-10-17T10:00:00Z', status = 'completed') => ({
   status,

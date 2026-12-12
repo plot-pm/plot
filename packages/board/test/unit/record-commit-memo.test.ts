@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { refsFixture } from '@plot-pm/domain/adapters/refs/refs-fixture';
 import type { PortResult, Refs } from '@plot-pm/domain';
-import { recordCommitMemo } from '../../src/server/record-commit-memo.js';
+import { recordCommitMemo } from '../../src/server/record-commit-memo.ts';
 
 const PLANS = ['docs/plans/a.md', 'docs/plans/b.md'];
 

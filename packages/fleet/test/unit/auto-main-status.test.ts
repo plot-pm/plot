@@ -26,7 +26,7 @@ import {
   type MainStatusPassReading,
   type MainStatusRepairAsk,
   type MainStatusWorld,
-} from '../../src/shared/auto-main-status.js';
+} from '../../src/shared/auto-main-status.ts';
 
 const RED = '17a7fc4385d0e2b1c9a8f7e6d5c4b3a291807f6e';
 const GREEN = 'a'.repeat(40);

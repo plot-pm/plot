@@ -16,7 +16,7 @@ import {
   productRoot,
   readCensusReport,
   recordCensus,
-} from './census-report.js';
+} from './census-report.ts';
 
 const sandboxes: string[] = [];
 

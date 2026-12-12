@@ -13,10 +13,10 @@ import {
   unpinnedMergeRefusal,
   withoutMessageSinks,
   withoutQuotedHeredocs,
-} from '../src/rules/controller-gate.js';
-import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.js';
-import { prPersonHold } from '../src/rules/pr-hold-person.js';
-import type { PrHoldReading } from '../src/entities/pr-hold-person.js';
+} from '../src/rules/controller-gate.ts';
+import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.ts';
+import { prPersonHold } from '../src/rules/pr-hold-person.ts';
+import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';
 
 describe('withoutQuotedHeredocs', () => {
   it('blanks the body of a single-quoted heredoc and keeps the opener, the terminator and every line', () => {

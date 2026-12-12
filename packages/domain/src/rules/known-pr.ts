@@ -1,9 +1,9 @@
-import type { Pr } from '../entities/pr.js';
-import type { PrIndex, PrIndexRow } from '../entities/pr-index.js';
-import { sliceVerdicts } from './eligible.js';
-import type { LandedAnswer } from './landed.js';
-import { sliceReadingsOf } from './slice-readings.js';
-import type { PlanRecord } from '../ports/plan-store.js';
+import type { Pr } from '../entities/pr.ts';
+import type { PrIndex, PrIndexRow } from '../entities/pr-index.ts';
+import { sliceVerdicts } from './eligible.ts';
+import type { LandedAnswer } from './landed.ts';
+import { sliceReadingsOf } from './slice-readings.ts';
+import type { PlanRecord } from '../ports/plan-store.ts';
 
 /**
  * How many single-PR lookups by number one pass may make.
@@ -240,7 +240,7 @@ export type MergedSetWindow =
  * Decides whether a merged-set read may answer from the PR index alone, narrow
  * against it, or must ask the host for everything.
  *
- * A sibling of {@link import('./pr-index.js').prWindowFor}, not a call to it.
+ * A sibling of {@link import('./pr-index.ts').prWindowFor}, not a call to it.
  * Both refuse on a missing store, a missing or empty watermark, and
  * `complete: false`. A store with `complete: false` and `truncated: true` is
  * accepted where it holds at least `minMerged` MERGED rows. This rule then asks two age questions, in this order. A

@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /** What one finished child of a verification run reported. */
 export interface VerifyRunResult {

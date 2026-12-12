@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
 
 const calls = () => ({ resets: [], commits: [], pushes: [], commitsAs: [], fetches: [], stages: [] });
 

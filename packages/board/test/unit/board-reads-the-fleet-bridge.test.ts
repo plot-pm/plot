@@ -41,9 +41,9 @@ vi.mock('@plot-pm/domain', async (importOriginal) => {
   };
 });
 
-import { freshCacheEntry, maybeRefreshPrs, prOverdueSecondsFor, pulseFor, refresh, stopFleetRefresh } from '../../src/server/fleet.js';
+import { freshCacheEntry, maybeRefreshPrs, prOverdueSecondsFor, pulseFor, refresh, stopFleetRefresh } from '../../src/server/fleet.ts';
 import { prIndexFile } from '@plot-pm/domain/adapters';
-import { writeFleetdHeartbeat } from './live-fleetd.js';
+import { writeFleetdHeartbeat } from './live-fleetd.ts';
 
 // While a fleet runs it owns the scan: the board reads the pulse the fleet
 // bridged, spawns no scan, writes no bridge, and acts on no pulse. Every spawn is a REAL script that appends to a log.

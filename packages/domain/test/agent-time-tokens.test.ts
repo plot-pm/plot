@@ -1,9 +1,9 @@
 // The Tokens and Time left cells of a Fleet agent row, and the two rules under them.
 import { describe, it, expect } from 'vitest';
-import type { AgentPlacement } from '../src/rules/delivery-placement.js';
-import { agentRowCells, fleetPace } from '../src/rules/delivery-row-form.js';
-import { boundSecondsOf, timeLeft, timeLeftValue, TIME_LEFT_RED_BELOW } from '../src/rules/agent-time-left.js';
-import { lastRunIndex, lastRunTokens, runLineRoleOf, tokenCountValue } from '../src/rules/agent-run-tokens.js';
+import type { AgentPlacement } from '../src/rules/delivery-placement.ts';
+import { agentRowCells, fleetPace } from '../src/rules/delivery-row-form.ts';
+import { boundSecondsOf, timeLeft, timeLeftValue, TIME_LEFT_RED_BELOW } from '../src/rules/agent-time-left.ts';
+import { lastRunIndex, lastRunTokens, runLineRoleOf, tokenCountValue } from '../src/rules/agent-run-tokens.ts';
 
 const agent = (over: Partial<AgentPlacement> = {}): AgentPlacement =>
   ({ id: 'a', role: 'loop', section: 'fleet', group: 'working', actsOn: 'x', linked: true, blockedOn: null, ...over });

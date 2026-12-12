@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseStraceExecs } from './strace-execs.js';
+import { parseStraceExecs } from './strace-execs.ts';
 
 // Recorded `strace -f -qq -s 4096 -e trace=execve,execveat,clone,clone3,fork,vfork -o <file>`
 // output. With `-o` and `-f`, each line starts with the pid and two spaces.

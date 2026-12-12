@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { read } from '@plot-pm/fleet/server/entry/prompt';
 import { resolvePrompt } from '@plot-pm/domain/rules/prompt';
-import { EXIT, run } from '../../src/server/entry/start-command.js';
+import { EXIT, run } from '../../src/server/entry/start-command.ts';
 
 const LOOP = 'plot-worker-loop.sh';
 const COMMAND = 'PLOT_UNATTENDED=1 plot-worker-loop.sh';

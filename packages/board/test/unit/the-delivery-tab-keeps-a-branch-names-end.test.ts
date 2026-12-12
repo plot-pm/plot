@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { agentRowCells, elideMiddle, ACTING_ON_CHARS, WORK_BRANCH_CHARS, type AgentPlacement } from '@plot-pm/domain';
-import { FleetAgentRow, FLEET_AGENT_TRACKS } from '../../src/app/components/FleetAgentRow.js';
-import { TupleRowView, WorkGridContext, WORK_GRID_TRACKS } from '../../src/app/components/TupleRow.js';
-import type { LinkHandlers } from '../../src/app/components/DeliveryRows.js';
-import type { TupleRow } from '../../src/app/lib/tuple-row.js';
+import { FleetAgentRow, FLEET_AGENT_TRACKS } from '../../src/app/components/FleetAgentRow.tsx';
+import { TupleRowView, WorkGridContext, WORK_GRID_TRACKS } from '../../src/app/components/TupleRow.tsx';
+import type { LinkHandlers } from '../../src/app/components/DeliveryRows.tsx';
+import type { TupleRow } from '../../src/app/lib/tuple-row.ts';
 
 /**
  * Issue #3839: the Delivery tab cut the END of a branch name, the part that tells two agents apart. The Fleet row's

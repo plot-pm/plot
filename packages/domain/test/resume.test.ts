@@ -3,8 +3,8 @@ import {
   resumeAvailability,
   correctionPrompt,
   type ResumeReadings,
-} from '../src/rules/resume.js';
-import { gateFailures, type DeskReadings } from '../src/rules/gates.js';
+} from '../src/rules/resume.ts';
+import { gateFailures, type DeskReadings } from '../src/rules/gates.ts';
 
 const readings = (over: Partial<ResumeReadings> = {}): ResumeReadings => ({
   resumeId: '9f1c2b3a-4d5e-6f70-8192-a3b4c5d6e7f8',

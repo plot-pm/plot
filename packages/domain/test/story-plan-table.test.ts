@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storyPlanTableSlugs } from '../src/rules/story-plan-table.js';
+import { storyPlanTableSlugs } from '../src/rules/story-plan-table.ts';
 
 const bare = `# Story
 

@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
 
-import { useSdkConnector } from '../../src/server/board.js';
-import { boardSdkConnector } from '../../src/server/sdk-runner.js';
+import { useSdkConnector } from '../../src/server/board.ts';
+import { boardSdkConnector } from '../../src/server/sdk-runner.ts';
 
 const FAKE_CLAUDE_DIR = path.resolve(__dirname, '../fixtures/fake-claude');
 

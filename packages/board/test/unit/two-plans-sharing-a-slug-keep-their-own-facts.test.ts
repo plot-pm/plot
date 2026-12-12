@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { refsFixture } from '@plot-pm/domain/adapters';
 
-import { buildBoard } from '../../src/server/board.js';
+import { buildBoard } from '../../src/server/board.ts';
 import { rmTree } from '../helpers.mjs';
 
 /**

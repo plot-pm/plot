@@ -1,4 +1,4 @@
-import { ROLE_NAMES } from './role-command.js';
+import { ROLE_NAMES } from './role-command.ts';
 
 /**
  * Whether a session handle may be resumed for a branch.

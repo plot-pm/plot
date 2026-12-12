@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ShellContext } from '../../src/adapters/scripts.js';
+import type { ShellContext } from '../../src/adapters/scripts.ts';
 
 /**
  * Makes shell contexts whose `plot-host.sh` is a given body.

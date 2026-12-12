@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CarriedListing, ScanListingRow } from '../rules/scan-listing.js';
+import type { CarriedListing, ScanListingRow } from '../rules/scan-listing.ts';
 
 /**
  * The version word a scan listing file carries. A file with another version

@@ -1,4 +1,4 @@
-import type { StoryStanding } from '../transitions/story.js';
+import type { StoryStanding } from '../transitions/story.ts';
 
 /**
  * The standing a story's lane is read from.

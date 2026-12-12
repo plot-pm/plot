@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type http from 'node:http';
 import { Readable } from 'node:stream';
-import { handleRestart } from '../../src/server/restart.js';
+import { handleRestart } from '../../src/server/restart.ts';
 import type { FleetReading } from '@plot-pm/domain';
 
 const opts = { host: '127.0.0.1', port: 4399, repoRoot: '/nonexistent', scriptsDir: '/nonexistent' } as never;

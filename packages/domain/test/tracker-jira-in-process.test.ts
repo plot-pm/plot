@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { JIRA_NO_CREDENTIALS, type JiraApi, type JiraRequest } from '../src/adapters/tracker/jira-api.js';
-import { trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { jiraIssueRow } from '../src/rules/jira-issue-row.js';
-import { jiraProjects, jiraQuery, jiraRelativeMinutes } from '../src/rules/jira-jql.js';
+import { JIRA_NO_CREDENTIALS, type JiraApi, type JiraRequest } from '../src/adapters/tracker/jira-api.ts';
+import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { jiraIssueRow } from '../src/rules/jira-issue-row.ts';
+import { jiraProjects, jiraQuery, jiraRelativeMinutes } from '../src/rules/jira-jql.ts';
 
 /** Every script path is absent: a read that started a process would fail, so an answer proves none started. */
 const context = { repoRoot: '/nonexistent', scriptDir: '/nonexistent' };

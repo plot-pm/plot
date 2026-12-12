@@ -11,7 +11,7 @@ import {
   unitReload,
   type FoundArtifact,
   type PluginInstall,
-} from '../src/rules/plugin-install.js';
+} from '../src/rules/plugin-install.ts';
 
 const REPO = '/work/repo';
 const USER = '/plugins/cache/plot-marketplace/plot/2.45.0';

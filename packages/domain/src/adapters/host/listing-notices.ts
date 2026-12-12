@@ -1,5 +1,5 @@
-import type { PrListingCompleteness } from '../../ports/host.js';
-import { listingWords } from '../../rules/listing-page.js';
+import type { PrListingCompleteness } from '../../ports/host.ts';
+import { listingWords } from '../../rules/listing-page.ts';
 
 /** `plot-host.sh`'s per-state claim that a page or a window is whole. */
 const STATE_CLAIM = /pr-list state=(\S+) (?:page|window) complete\b/g;

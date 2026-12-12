@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   encodeListingKey, foldPulseListing, foldScanListing, pulseListingVerdict, parseScanListingRows, scanListingRowsOf, readCarriedPrStates, renderListingReport, renderScanListing, scanListingWindowFor,
   type CarriedListing, type ScanListingAnswer, type ScanListingRow,
-} from '../src/rules/scan-listing.js';
+} from '../src/rules/scan-listing.ts';
 
 const FULL_READ_MS = 24 * 60 * 60 * 1000;
 

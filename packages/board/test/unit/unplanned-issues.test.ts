@@ -9,10 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inferredPlanName,
-} from '../../src/app/components/AgentList.js';
-import { ageLabel } from '../../src/app/lib/agent-rows/row-identity.js';
-import { FleetSchema, IssueRowSchema, issueKey } from '../../src/contract/schema.js';
-import { refreshIssues, freshCacheEntry } from '../../src/server/fleet.js';
+} from '../../src/app/components/AgentList.tsx';
+import { ageLabel } from '../../src/app/lib/agent-rows/row-identity.ts';
+import { FleetSchema, IssueRowSchema, issueKey } from '../../src/contract/schema.ts';
+import { refreshIssues, freshCacheEntry } from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.mjs';
 
 const REAL_SCRIPTS = fileURLToPath(new URL('../../../../skills/plot/scripts', import.meta.url));

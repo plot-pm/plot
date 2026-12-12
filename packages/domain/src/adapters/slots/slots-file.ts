@@ -2,9 +2,9 @@ import { link, mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promi
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import { slotIsStale, type SlotClaim } from '../../rules/concurrency.js';
-import type { HeldSlot, Slots } from '../../ports/slots.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import { slotIsStale, type SlotClaim } from '../../rules/concurrency.ts';
+import type { HeldSlot, Slots } from '../../ports/slots.ts';
 
 /**
  * The environment variable that names the claims' directory.

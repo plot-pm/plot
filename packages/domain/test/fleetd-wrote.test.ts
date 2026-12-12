@@ -4,10 +4,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ticketPlanRecordFile } from '../src/adapters/ticket-plan-record/ticket-plan-record-file.js';
-import type { TicketPlanRecord } from '../src/entities/ticket-plan-record.js';
-import { answered, failed } from '../src/port-result.js';
-import { fleetdWroteKeys, fleetdWroteOf, fleetdWroteOver } from '../src/rules/fleetd-wrote.js';
+import { ticketPlanRecordFile } from '../src/adapters/ticket-plan-record/ticket-plan-record-file.ts';
+import type { TicketPlanRecord } from '../src/entities/ticket-plan-record.ts';
+import { answered, failed } from '../src/port-result.ts';
+import { fleetdWroteKeys, fleetdWroteOf, fleetdWroteOver } from '../src/rules/fleetd-wrote.ts';
 
 const record = (ticket: string): TicketPlanRecord => ({ v: 1, ticket, pr: 7, head: 'a'.repeat(40), at: '2026-12-09T10:00:00Z' });
 

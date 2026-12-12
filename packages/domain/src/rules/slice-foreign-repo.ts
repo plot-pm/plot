@@ -1,5 +1,5 @@
-import { LIST_CLAIM, REFERENCE, unquoted, type CrossRepoReference } from './cross-repo-reference.js';
-import { hostAndPathOfRemote } from './remote-url.js';
+import { LIST_CLAIM, REFERENCE, unquoted, type CrossRepoReference } from './cross-repo-reference.ts';
+import { hostAndPathOfRemote } from './remote-url.ts';
 
 /** `<owner>/<repo>:` at the start of a claim line's description, after its separator. */
 const PREFIX = /^\s*(?:[—–-]|:)?\s*([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+):/;

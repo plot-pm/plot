@@ -4,9 +4,9 @@ import {
   type PlanDrift,
   type ReconcileReadings,
   type SprintDrift,
-} from '../src/workflows/index.js';
-import { decided, refused } from '../src/workflows/decision.js';
-import type { Worktree } from '../src/entities/worktree.js';
+} from '../src/workflows/index.ts';
+import { decided, refused } from '../src/workflows/decision.ts';
+import type { Worktree } from '../src/entities/worktree.ts';
 
 /**
  * A plan with nothing wrong with it.

@@ -1,7 +1,7 @@
-import { declaresSpelling, resolvePerson, samePerson, type PersonDirectory } from '../entities/person.js';
-import { accountNamesReader, comparableLogin, type Reader, type TicketSource } from './ownership.js';
-import { doneTickets, ticketLane, type TicketLane } from './ticket-lane.js';
-import type { TicketPlan } from './ticket-phase.js';
+import { declaresSpelling, resolvePerson, samePerson, type PersonDirectory } from '../entities/person.ts';
+import { accountNamesReader, comparableLogin, type Reader, type TicketSource } from './ownership.ts';
+import { doneTickets, ticketLane, type TicketLane } from './ticket-lane.ts';
+import type { TicketPlan } from './ticket-phase.ts';
 
 /** One ticket as the Discovery tab's lane groups carry it. */
 export interface TicketLaneRow {

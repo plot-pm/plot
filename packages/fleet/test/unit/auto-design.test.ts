@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { FleetReading } from '@plot-pm/domain';
 import { removeTree as rmTree } from '../rm-tree.mjs';
-import { designPromptPath } from '../../src/shared/agent-log.js';
+import { designPromptPath } from '../../src/shared/agent-log.ts';
 import {
   designBranch,
   designPrompt,
@@ -24,8 +24,8 @@ import {
   type DesignCandidatePorts,
   type DesignPassWorld,
   type DesignStateFile,
-} from '../../src/shared/auto-design.js';
-import { boardRunsSettled } from '../../src/shared/board-run.js';
+} from '../../src/shared/auto-design.ts';
+import { boardRunsSettled } from '../../src/shared/board-run.ts';
 
 const made: string[] = [];
 afterEach(async () => {

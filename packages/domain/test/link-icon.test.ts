@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkIconKind, type LinkTarget } from '../src/index.js';
+import { linkIconKind, type LinkTarget } from '../src/index.ts';
 
 describe('linkIconKind', () => {
   it('names each kind of place a link leads to', () => {

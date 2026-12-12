@@ -18,12 +18,12 @@ import { issuesOf } from '@plot-pm/domain/rules/state-transition';
 import { prIndexFile, refsGit, shapeRoundRecordFile, ticketPlanRecordFile, treesGit } from '@plot-pm/domain/adapters';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 
-import { hostOf, type ActOptions } from './action-log.js';
-import { agentLogDir, agentLogPath } from './agent-log.js';
-import { startBoardRun, type BoardRunSpec } from './board-run.js';
-import { readConfig } from './config-reader.js';
-import { readSwitch } from './fleet-settings-store.js';
-import { usableCommand } from './usable-command.js';
+import { hostOf, type ActOptions } from './action-log.ts';
+import { agentLogDir, agentLogPath } from './agent-log.ts';
+import { startBoardRun, type BoardRunSpec } from './board-run.ts';
+import { readConfig } from './config-reader.ts';
+import { readSwitch } from './fleet-settings-store.ts';
+import { usableCommand } from './usable-command.ts';
 
 /** The `## Plot Config` key naming the command a shape round runs. */
 export const INTERROGATE_COMMAND_KEY = 'Interrogate command';

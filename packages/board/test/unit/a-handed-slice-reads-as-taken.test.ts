@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { withHandOver } from '../../src/server/fleet.js';
-import { AgentRowSchema, AgentEntrySchema } from '../../src/contract/schema.js';
-import type { AgentRow, AgentEntry } from '../../src/contract/schema.js';
+import { withHandOver } from '../../src/server/fleet.ts';
+import { AgentRowSchema, AgentEntrySchema } from '../../src/contract/schema.ts';
+import type { AgentRow, AgentEntry } from '../../src/contract/schema.ts';
 
 // A SLICE THE REGISTRY HAS HANDED TO A LIVE AGENT READS AS TAKEN.
 //

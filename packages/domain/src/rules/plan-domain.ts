@@ -4,7 +4,7 @@
  *
  * @concept plan-shape
  */
-import { maskCode, planLineRegions } from './plan-shape.js';
+import { maskCode, planLineRegions } from './plan-shape.ts';
 
 /** What {@link planDomain} reads from a plan. */
 export interface PlanDomain {

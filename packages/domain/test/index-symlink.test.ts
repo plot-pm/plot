@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { indexSymlinkPlacement } from '../src/rules/index-symlink.js';
+import { indexSymlinkPlacement } from '../src/rules/index-symlink.ts';
 
 describe('indexSymlinkPlacement', () => {
   it('computes the active and delivered link paths and the relative target', () => {

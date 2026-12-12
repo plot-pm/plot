@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { passSettled, passWindows, scanBusy, scanEndedSince } from './census-settle.js';
+import { passSettled, passWindows, scanBusy, scanEndedSince } from './census-settle.ts';
 
 const QUIET = 300;
 const BOUND = 120_000;

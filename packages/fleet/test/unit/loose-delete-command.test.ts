@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { PortResult } from '@plot-pm/domain';
 import { hostShell } from '@plot-pm/domain/adapters';
-import { deleteLooseBranch, type LooseDeletePorts } from '../../src/shared/loose-delete-command.js';
+import { deleteLooseBranch, type LooseDeletePorts } from '../../src/shared/loose-delete-command.ts';
 
 const TIP = 'a'.repeat(40);
 const ok = <T>(value: T): PortResult<T> => ({ ok: true, value });

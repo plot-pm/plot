@@ -9,12 +9,12 @@ import type { DefaultBranchReading, Pr } from '@plot-pm/domain';
 import { answered } from '@plot-pm/domain';
 import { mergeAt as realMergeAt } from '@plot-pm/domain/workflows/merge';
 
-import type { BuildBoardOptions } from '../../src/server/board.js';
-import type { MergePorts } from '../../src/server/entry/merge.js';
-import { mergePortsFor } from '../../src/server/entry/merge-ports.js';
-import { BOOKKEEPING_TAIL, CODE_TAIL, SIX_BOOKKEEPING_TAIL, SIX_CODE_TAIL, type WindowInstant } from '../fixtures/main-window-2026-11-24.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
+import type { MergePorts } from '../../src/server/entry/merge.ts';
+import { mergePortsFor } from '../../src/server/entry/merge-ports.ts';
+import { BOOKKEEPING_TAIL, CODE_TAIL, SIX_BOOKKEEPING_TAIL, SIX_CODE_TAIL, type WindowInstant } from '../fixtures/main-window-2026-11-24.ts';
 import { removeTree } from '../rm-tree.mjs';
-import { gitStateHome } from '../state-home-root.js';
+import { gitStateHome } from '../state-home-root.ts';
 
 /**
  * `plot-ask.mjs merge` AND THE RELEASE APPROVAL CARRY THE PLOT PATH SET.
@@ -26,14 +26,14 @@ import { gitStateHome } from '../state-home-root.js';
  */
 
 const captured: MergePorts[] = [];
-vi.mock('../../src/server/entry/merge.js', () => ({
+vi.mock('../../src/server/entry/merge.ts', () => ({
   mergeAt: vi.fn(async (ports: MergePorts) => {
     captured.push(ports);
     return { merged: false, reason: 'host-refused', detail: 'stubbed' };
   }),
 }));
 
-const { run } = await import('../../src/server/entry/main.js');
+const { run } = await import('../../src/server/entry/main.ts');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

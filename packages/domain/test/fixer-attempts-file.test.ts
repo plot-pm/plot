@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { fixerAttemptsFile, fixerAttemptsPath } from '../src/adapters/fixer-attempts/fixer-attempts-file.js';
-import { FIXER_ATTEMPTS_VERSION, type FixerAttempt } from '../src/entities/fixer-attempts.js';
+import { fixerAttemptsFile, fixerAttemptsPath } from '../src/adapters/fixer-attempts/fixer-attempts-file.ts';
+import { FIXER_ATTEMPTS_VERSION, type FixerAttempt } from '../src/entities/fixer-attempts.ts';
 
 const attempt: FixerAttempt = {
   headSha: 'a'.repeat(40),

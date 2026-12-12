@@ -3,17 +3,17 @@ import {
   identityWasDeclared,
   isFree,
   type Agent,
-} from '../entities/agent.js';
-import type { Branch, FleetReading } from '../entities/fleet.js';
+} from '../entities/agent.ts';
+import type { Branch, FleetReading } from '../entities/fleet.ts';
 import {
   deferralMessage,
   dispatchDefers,
   hasRoomToDispatch,
   type Machine as MachineEntity,
-} from '../entities/machine.js';
-import { ceilingFor } from './fleet-size.js';
-import { sliceHold, startabilityVerdict } from './verdict.js';
-import { branchForeignReason } from './slice-foreign-repo.js';
+} from '../entities/machine.ts';
+import { ceilingFor } from './fleet-size.ts';
+import { sliceHold, startabilityVerdict } from './verdict.ts';
+import { branchForeignReason } from './slice-foreign-repo.ts';
 
 /**
  * The planners behind auto-dispatch: which plans to fan out on a pulse, and how

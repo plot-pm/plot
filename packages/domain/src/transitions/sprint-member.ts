@@ -1,8 +1,8 @@
-import { sprintsListing, type SprintFile } from '../rules/sprint-membership.js';
-import { annotateSprintItem } from '../rules/sprint-annotation.js';
-import { tickSprintItem } from '../rules/sprint-tick.js';
-import { branchClaims } from '../rules/cross-repo-reference.js';
-import { planIssueValue } from '../rules/escalation.js';
+import { sprintsListing, type SprintFile } from '../rules/sprint-membership.ts';
+import { annotateSprintItem } from '../rules/sprint-annotation.ts';
+import { tickSprintItem } from '../rules/sprint-tick.ts';
+import { branchClaims } from '../rules/cross-repo-reference.ts';
+import { planIssueValue } from '../rules/escalation.ts';
 
 /**
  * `add`, `defer` and `remove` write a sprint's member line, the plan's

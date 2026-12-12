@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { refsGit, shellContext } from '@plot-pm/domain/adapters';
 import { isAnswered } from '@plot-pm/domain';
 
-import type { BuildBoardOptions } from '../board.js';
+import type { BuildBoardOptions } from '../board.ts';
 
 /**
  * A measurement of the estate the scan would read, cheap enough to take before

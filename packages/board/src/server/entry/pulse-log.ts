@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
-import { answer, held } from './delta-core.js';
+import { answer, held } from './delta-core.ts';
 
 /**
  * The two writes `plot-fleet-scan.sh --log-pulse` makes after a scan: one pulse

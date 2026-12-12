@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { rateLimitEntry } from '../src/rules/rate-limit-entry.js';
-import type { AgentRunLimitReading } from '../src/ports/agent-run.js';
+import { rateLimitEntry } from '../src/rules/rate-limit-entry.ts';
+import type { AgentRunLimitReading } from '../src/ports/agent-run.ts';
 
 const reading = (over: Partial<AgentRunLimitReading> = {}): AgentRunLimitReading => ({
   status: 'allowed',

@@ -2,8 +2,8 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { DeskManifest } from '@plot-pm/domain/rules/desk-manifest';
-import { deskManifestFor } from '../../shared/manifest-stamp.js';
-import { readDeskLoop, type DeskLoopReading } from '../../shared/desk-loop.js';
+import { deskManifestFor } from '../../shared/manifest-stamp.ts';
+import { readDeskLoop, type DeskLoopReading } from '../../shared/desk-loop.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
 /**

@@ -6,11 +6,11 @@ import {
   TransitionSchema,
   type Transition,
   type TransitionResult,
-} from '../contract/index.js';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { APPROVE_SCRIPT } from './approve.js';
-import { scriptsFor } from './board.js';
+} from '../contract/index.ts';
+import { readConfig, type BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { APPROVE_SCRIPT } from './approve.ts';
+import { scriptsFor } from './board.ts';
 
 /**
  * `POST /api/transition` — apply one phase transition, and say what resulted.

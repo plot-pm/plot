@@ -5,23 +5,23 @@ import { indexMergedPr } from '@plot-pm/domain/rules/known-pr';
 import { editHeldOnBranch } from '@plot-pm/domain/rules/edit-hold';
 import type { ProcessReading } from '@plot-pm/domain/ports/processes';
 import { isOpenDraft, restartWorker, type BranchPrReading } from '@plot-pm/domain/workflows/dispatch-verbs';
-import { deskManifestFor } from './manifest-stamp.js';
-import { readDeskLoop } from './desk-loop.js';
-import { refusal } from './continue-command.js';
+import { deskManifestFor } from './manifest-stamp.ts';
+import { readDeskLoop } from './desk-loop.ts';
+import { refusal } from './continue-command.ts';
 import {
   continueOnDesk,
   type ContinuationOptions,
   type DeskContinuation,
   type RestartVerdict,
-} from './continuation.js';
+} from './continuation.ts';
 import type { DeskMonitors } from '@plot-pm/domain';
-import { deskFromOrigin, type OriginDesk, type OriginDeskInput } from './origin-desk.js';
-import { prIndexRowsOf } from './walk-index.js';
-import { stateHomeOfOpts } from './action-log.js';
-import { editHoldReader } from './edit-hold-read.js';
+import { deskFromOrigin, type OriginDesk, type OriginDeskInput } from './origin-desk.ts';
+import { prIndexRowsOf } from './walk-index.ts';
+import { stateHomeOfOpts } from './action-log.ts';
+import { editHoldReader } from './edit-hold-read.ts';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendDeskActLine } from './person-line.js';
+import { appendDeskActLine } from './person-line.ts';
 
 /** The prompt the restarted worker reads in place of a person's answer. */
 export const RESTART_ANSWER =

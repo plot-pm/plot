@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fleetCard } from '../src/rules/fleet-card.js';
+import { fleetCard } from '../src/rules/fleet-card.ts';
 
 const of = (...groups: Array<'free' | 'working' | 'blocked'>) => groups.map((group) => ({ group }));
 

@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Ref } from '@plot-pm/domain/entities/card-facts';
-import { TooltipPlacement, useReasonTooltip } from './ui/reason-tooltip.js';
-import { ActionMessageTarget } from './ui/action-message.js';
-import { GLYPH_PATH, type GlyphKind } from '../lib/glyphs.js';
-import { cn } from '../lib/utils.js';
+import { TooltipPlacement, useReasonTooltip } from './ui/reason-tooltip.tsx';
+import { ActionMessageTarget } from './ui/action-message.tsx';
+import { GLYPH_PATH, type GlyphKind } from '../lib/glyphs.ts';
+import { cn } from '../lib/utils.ts';
 import type {
   CardSections, Dot, Hue, IconKind, KindIcon, Part, Piece, PresentedAction, PresentedAssignees, PrView, Tone,
-} from '../lib/card-presentation.js';
-import { boardUrl } from '../lib/board-path.js';
+} from '../lib/card-presentation.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /** Where a piece naming another item links, or `null` to leave it as text. */
 export interface RefLink {

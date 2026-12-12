@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { WorktreeStateSchema, type WorktreeState } from '../src/entities/worktree.js';
-import type { TreeReadings } from '../src/rules/reapable.js';
-import { reapProblems } from '../src/rules/reapable.js';
+import { WorktreeStateSchema, type WorktreeState } from '../src/entities/worktree.ts';
+import type { TreeReadings } from '../src/rules/reapable.ts';
+import { reapProblems } from '../src/rules/reapable.ts';
 import {
   isDecision,
   isRefusal,
@@ -10,7 +10,7 @@ import {
   REMOVAL_IS_RECREATABLE,
   worktreeStateObservable,
   type RemovalTarget,
-} from '../src/transitions/worktree.js';
+} from '../src/transitions/worktree.ts';
 
 /** The desk every case uses — one path, so a refusal's subject is never in doubt. */
 const DESK = '.worktrees/plot-wt-feature-a-worktree-lifecycle-refuses';

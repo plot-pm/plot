@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildsName, duplicateBuilds } from '../src/rules/duplicate-builds.js';
+import { buildsName, duplicateBuilds } from '../src/rules/duplicate-builds.ts';
 
 describe('duplicateBuilds', () => {
   it('compares the text before the first comma', () => {

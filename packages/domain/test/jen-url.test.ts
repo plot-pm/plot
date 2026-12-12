@@ -11,7 +11,7 @@ import {
   jenUrlFor,
   jenUrlHost,
   jenUrlencode,
-} from '../src/rules/jen-url.js';
+} from '../src/rules/jen-url.ts';
 
 describe('jenUrlFor', () => {
   it('passes a URL through and strips one trailing slash', () => {

@@ -1,13 +1,13 @@
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
 import { STORY_STATUS_SLUG } from '@plot-pm/domain/rules/story-status-edit';
 import {
   setStoryStatusAt,
   storyStatusContext,
   type Context,
   type StoryStatusRefusalReason,
-} from './entry/story-status-move.js';
+} from './entry/story-status-move.ts';
 
 /** What the route needs of the server. */
 export interface StoryStatusOptions extends BuildBoardOptions {

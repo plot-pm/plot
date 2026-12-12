@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { agentDesk } from '../src/adapters/agents/agents-fixture.js';
-import { deskFixture, deskFixtureCalls, type DeskFixtureCalls } from '../src/adapters/desk/desk-fixture.js';
-import type { WorkerState } from '../src/entities/fleet.js';
-import type { Finding } from '../src/entities/finding.js';
-import { answered, failed, unaskable, type PortResult } from '../src/port-result.js';
-import type { Agents } from '../src/ports/agents.js';
-import type { Host } from '../src/ports/host.js';
-import type { Refs } from '../src/ports/refs.js';
-import type { Trees } from '../src/ports/trees.js';
-import { finalAgentFinding, readChangesetsUse, writeAgentFindings } from '../src/workflows/agent-findings.js';
-import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import type { DeskReading, DeskStageReadings } from '../src/workflows/plan-walk-desks.js';
+import { agentDesk } from '../src/adapters/agents/agents-fixture.ts';
+import { deskFixture, deskFixtureCalls, type DeskFixtureCalls } from '../src/adapters/desk/desk-fixture.ts';
+import type { WorkerState } from '../src/entities/fleet.ts';
+import type { Finding } from '../src/entities/finding.ts';
+import { answered, failed, unaskable, type PortResult } from '../src/port-result.ts';
+import type { Agents } from '../src/ports/agents.ts';
+import type { Host } from '../src/ports/host.ts';
+import type { Refs } from '../src/ports/refs.ts';
+import type { Trees } from '../src/ports/trees.ts';
+import { finalAgentFinding, readChangesetsUse, writeAgentFindings } from '../src/workflows/agent-findings.ts';
+import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import type { DeskReading, DeskStageReadings } from '../src/workflows/plan-walk-desks.ts';
 
 const AT = '2026-11-10T01:00:00Z';
 

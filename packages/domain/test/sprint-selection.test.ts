@@ -7,7 +7,7 @@ import {
   sanitizeSelection,
   showsSprintSlug,
   slugPassesSprintFilter,
-} from '../src/rules/sprint-selection.js';
+} from '../src/rules/sprint-selection.ts';
 
 describe('sanitizeSelection', () => {
   const options = [

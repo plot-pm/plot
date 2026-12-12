@@ -4,9 +4,9 @@
  * `verifiedValue` and `verificationBody` render them.
  */
 
-import { fencedLines } from './fences.js';
-import { sameCommit } from './same-commit.js';
-import type { RefutedBadgeKind } from '../entities/card-facts.js';
+import { fencedLines } from './fences.ts';
+import { sameCommit } from './same-commit.ts';
+import type { RefutedBadgeKind } from '../entities/card-facts.ts';
 
 /** What a Delivered plan's verification record answers. */
 export type Verification = 'unverified' | 'supported' | 'refuted' | 'stale';

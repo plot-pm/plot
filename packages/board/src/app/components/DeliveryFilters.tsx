@@ -1,6 +1,6 @@
 import { chipRow, type Chip, type ChipRowReadings } from '@plot-pm/domain/rules/chip-row';
-import type { FleetSprint, SprintCounts } from '../../contract/schema.js';
-import { MineStrictToggle } from './MineStrictToggle.js';
+import type { FleetSprint, SprintCounts } from '../../contract/schema.ts';
+import { MineStrictToggle } from './MineStrictToggle.tsx';
 
 /**
  * The Delivery tab's filter row: one chip row (`My sprint`, `Mine`,

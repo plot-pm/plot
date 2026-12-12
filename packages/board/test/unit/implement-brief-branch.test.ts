@@ -24,7 +24,7 @@ const startReadingFromPulses = vi.fn(
   }),
 );
 
-vi.mock('../../src/server/fleet.js', () => ({
+vi.mock('../../src/server/fleet.ts', () => ({
   pulseFor: () => pulse,
   pulseCompleteFor: () => true,
   lastCompletePulseFor: () => last,
@@ -48,9 +48,9 @@ afterEach(() => {
 const post = async (
   repoRoot: string,
   body: unknown,
-  deps: import('../../src/server/implement.js').ImplementDeps,
+  deps: import('../../src/server/implement.ts').ImplementDeps,
 ): Promise<{ status: number; body: string }> => {
-  const { handleImplement } = await import('../../src/server/implement.js');
+  const { handleImplement } = await import('../../src/server/implement.ts');
   const req = Readable.from([JSON.stringify(body)]) as unknown as http.IncomingMessage;
   req.headers = {};
   req.method = 'POST';
@@ -84,7 +84,7 @@ describe('a branchless request briefs the first branch with no brief', () => {
   } as unknown as FleetReading;
 
   it('briefs B, whose brief is absent, and starts no run for A, whose brief is on origin', async () => {
-    const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.js');
+    const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
     const { dispatchReadingFor } = await vi.importActual<typeof import('@plot-pm/domain/rules/auto-dispatch')>('@plot-pm/domain/rules/auto-dispatch');
     const repoRoot = fresh();
     const out = await post(repoRoot, { slug: SLUG }, {
@@ -97,7 +97,7 @@ describe('a branchless request briefs the first branch with no brief', () => {
   });
 
   it('refuses nothing-startable where every startable branch has its brief, and names an unread one apart', async () => {
-    const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.js');
+    const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
     const { dispatchReadingFor } = await vi.importActual<typeof import('@plot-pm/domain/rules/auto-dispatch')>('@plot-pm/domain/rules/auto-dispatch');
     const repoRoot = fresh();
     const out = await post(repoRoot, { slug: SLUG }, {
@@ -116,7 +116,7 @@ describe('a branchless request briefs the first branch with no brief', () => {
 
 describe('handleImplement without an injected resolver', () => {
   it('briefs the branch the fleet\'s startReadingFromPulses names for the board\'s pulses and the slug', async () => {
-    const { handleImplement, IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.js');
+    const { handleImplement, IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-implement-brief-'));
     made.push(parent);
     const repoRoot = path.join(parent, 'repo');

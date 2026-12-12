@@ -2,9 +2,9 @@ import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import type { MergerAppReading } from '../../rules/merge-identity.js';
-import type { ShellContext } from '../scripts.js';
-import { mergerAppShell } from './merger-app-shell.js';
+import type { MergerAppReading } from '../../rules/merge-identity.ts';
+import type { ShellContext } from '../scripts.ts';
+import { mergerAppShell } from './merger-app-shell.ts';
 
 /** The `Merger app` reading, held for a process and read again on demand. */
 export interface MergerAppReader {

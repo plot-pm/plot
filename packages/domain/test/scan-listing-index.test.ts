@@ -9,7 +9,7 @@ import {
   scanListingIndexOf,
   usableScanListing,
   type ScanListingIndex,
-} from '../src/entities/scan-listing-index.js';
+} from '../src/entities/scan-listing-index.ts';
 
 const NOW = 1_800_000_000_000;
 

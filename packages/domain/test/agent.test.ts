@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   AgentStateSchema, AgentIdentitySchema, AgentActivitySchema, LIVE_STATES,
   isLive, isFree, identityWasDeclared, owesAnAnswer, leftWorkBehind, type Agent,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * A process working a branch on behalf of a person.

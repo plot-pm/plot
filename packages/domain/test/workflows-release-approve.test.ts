@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { releaseApprove, releaseApproveAt, type ReleaseApproveReadings } from '../src/workflows/release-approve.js';
-import type { MergePorts } from '../src/workflows/merge.js';
-import type { Pr } from '../src/entities/pr.js';
-import type { PrReviewReading } from '../src/ports/host.js';
-import type { FileChange } from '../src/ports/refs.js';
-import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.js';
+import { releaseApprove, releaseApproveAt, type ReleaseApproveReadings } from '../src/workflows/release-approve.ts';
+import type { MergePorts } from '../src/workflows/merge.ts';
+import type { Pr } from '../src/entities/pr.ts';
+import type { PrReviewReading } from '../src/ports/host.ts';
+import type { FileChange } from '../src/ports/refs.ts';
+import type { PrHoldPersonStore } from '../src/ports/pr-hold-person.ts';
 
 /** A PR hold store with no file for any PR: it holds nothing. */
 const NO_PR_HOLD: PrHoldPersonStore = { read: async () => ({ ok: true, value: { kind: 'absent' } }), write: async () => ({ ok: true, value: undefined }) };

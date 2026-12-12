@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GIT_MINIMUM, gitVersionOf, gitVersionRefusal } from '../src/rules/git-version.js';
+import { GIT_MINIMUM, gitVersionOf, gitVersionRefusal } from '../src/rules/git-version.ts';
 
 describe('gitVersionOf', () => {
   it('reads X.Y.Z and ignores what git appends', () => {

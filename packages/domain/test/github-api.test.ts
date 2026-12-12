@@ -6,18 +6,18 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
+import { budgetFile } from '../src/adapters/budget/budget-file.ts';
 import {
   apiUrlsFor,
   githubApi,
   githubOrigin,
   REQUEST_BOUND_MS,
   type GithubApiOptions,
-} from '../src/adapters/host/github-api.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.js';
-import type { LimitObservation } from '../src/ports/host.js';
-import { refusalKind, refusalKindOf } from '../src/rules/refusal.js';
+} from '../src/adapters/host/github-api.ts';
+import { slotsFile } from '../src/adapters/slots/slots-file.ts';
+import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
+import type { LimitObservation } from '../src/ports/host.ts';
+import { refusalKind, refusalKindOf } from '../src/rules/refusal.ts';
 
 /** One request the stub server saw. */
 interface Seen {

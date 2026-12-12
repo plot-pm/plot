@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { agentAlive, isoStampMs, lstartMs, pidIsCurrent, type ProcessRow } from '../src/rules/pid-current.js';
+import { agentAlive, isoStampMs, lstartMs, pidIsCurrent, type ProcessRow } from '../src/rules/pid-current.ts';
 
 const at = (text: string): number => new Date(text).getTime();
 

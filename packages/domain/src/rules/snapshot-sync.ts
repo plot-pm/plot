@@ -1,6 +1,6 @@
-import type { DeltaMessage, PurposeRefusal, SnapshotMessage } from '../entities/channel-message.js';
-import { SNAPSHOT_PROTOCOL } from '../entities/subscription.js';
-import type { RepoSnapshot } from '../entities/snapshot.js';
+import type { DeltaMessage, PurposeRefusal, SnapshotMessage } from '../entities/channel-message.ts';
+import { SNAPSHOT_PROTOCOL } from '../entities/subscription.ts';
+import type { RepoSnapshot } from '../entities/snapshot.ts';
 
 /** The snapshot a reader holds, and the sender process it came from. */
 export interface HeldSnapshot {

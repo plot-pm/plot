@@ -1,10 +1,10 @@
-import type { Issue } from '../entities/issue.js';
-import type { DeliveryMine } from './delivery-placement.js';
-import { isMineStrict, mineOwnership, ownedTicket, ownership, type Reader, type TicketSource } from './ownership.js';
-import type { TrackerReading } from './issue-source.js';
-import { findOpenReviewIssue } from './review-issue.js';
-import { ticketPhase, type TicketPlan } from './ticket-phase.js';
-import type { PlanItReason } from './tickets-section.js';
+import type { Issue } from '../entities/issue.ts';
+import type { DeliveryMine } from './delivery-placement.ts';
+import { isMineStrict, mineOwnership, ownedTicket, ownership, type Reader, type TicketSource } from './ownership.ts';
+import type { TrackerReading } from './issue-source.ts';
+import { findOpenReviewIssue } from './review-issue.ts';
+import { ticketPhase, type TicketPlan } from './ticket-phase.ts';
+import type { PlanItReason } from './tickets-section.ts';
 
 /** The sentence each scope group shows under its rows where the tracker read is incomplete. */
 export const SCOPE_INCOMPLETE = 'The tracker read is incomplete; this list may miss tickets.';

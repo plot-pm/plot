@@ -8,14 +8,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { hostFixture, planStoreFixture, treesFixture } from '@plot-pm/domain/adapters';
-import type { BuildBoardOptions } from '../../src/server/board.js';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 const ROOT = '/estate';
 
 const serverInfoWith = async (fixture: { account?: string; email?: string; people?: string }) => {
   vi.resetModules();
-  const mod = await import('../../src/server/server-info.js');
+  const mod = await import('../../src/server/server-info.ts');
   const opts = {
     repoRoot: ROOT,
     scriptsDir: ROOT,
@@ -71,7 +71,7 @@ describe('the server carries the declared People directory', () => {
 describe('the PR beat reads the identity held, and never asks again', () => {
   it('asks once where none is held, then answers the held reading while no identity file changed', async () => {
     vi.resetModules();
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     const host = hostFixture({ account: 'jwloka' });
     const account = vi.spyOn(host, 'account');
     const opts = {
@@ -106,7 +106,7 @@ describe('the identity is read on a stamp change only', () => {
 
   it('starts no process on 10 reads with no stamp change, and asks Host.account() once after hosts.yml moves', async () => {
     vi.resetModules();
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-identity-gh-'));
     made.push(gh);
     const hosts = path.join(gh, 'hosts.yml');
@@ -137,7 +137,7 @@ describe('the identity is read on a stamp change only', () => {
   });
 
   it('names gh\'s hosts.yml, the repository config and the user\'s git config', async () => {
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     expect(mod.identityFiles('/r', { GH_CONFIG_DIR: '/gh' }, '/h')).toEqual([
       '/gh/hosts.yml',
       '/r/.git/config',

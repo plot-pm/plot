@@ -1,8 +1,8 @@
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { AgentDesk, Agents } from '../ports/agents.js';
-import type { ProcessReading, Processes } from '../ports/processes.js';
-import type { Trees } from '../ports/trees.js';
-import type { BranchStageReadings } from './plan-walk-branches.js';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { AgentDesk, Agents } from '../ports/agents.ts';
+import type { ProcessReading, Processes } from '../ports/processes.ts';
+import type { Trees } from '../ports/trees.ts';
+import type { BranchStageReadings } from './plan-walk-branches.ts';
 
 /** One branch with a worktree on this machine, and every reading about who works it. */
 export interface DeskReading {

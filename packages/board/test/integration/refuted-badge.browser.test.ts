@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { refutedBadge, type Verification } from '@plot-pm/domain/rules/verification-record';
-import { openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue } from '../catalogue/index.js';
+import { openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * A DELIVERED PLAN WHOSE VERIFICATION REFUTED A CLAIM SAYS SO ON ITS CARD.

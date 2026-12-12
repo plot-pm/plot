@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { branchClaims, crossRepoReferences, parseBranchPrefixes, unquoted, withClaimLines } from '../src/rules/cross-repo-reference.js';
+import { branchClaims, crossRepoReferences, parseBranchPrefixes, unquoted, withClaimLines } from '../src/rules/cross-repo-reference.ts';
 
 const plan = (...body: string[]): string =>
   ['# A plan', '', '## Status', '', '- **State:** Approved', '', ...body].join('\n');

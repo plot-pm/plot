@@ -1,6 +1,6 @@
 import { createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { decodeAttestationPublicKey, registrationKey } from '../../src/app/lib/passkey.js';
+import { decodeAttestationPublicKey, registrationKey } from '../../src/app/lib/passkey.ts';
 
 const head = (major: number, n: number): number[] => {
   if (n < 24) return [(major << 5) | n];

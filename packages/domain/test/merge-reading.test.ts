@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MERGE_REASK_MS, mergeReadingReusable } from '../src/rules/merge-reading.js';
+import { MERGE_REASK_MS, mergeReadingReusable } from '../src/rules/merge-reading.ts';
 
 describe('mergeReadingReusable', () => {
   const at = Date.parse('2026-12-10T12:00:00.000Z');

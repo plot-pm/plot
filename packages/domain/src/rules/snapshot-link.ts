@@ -1,4 +1,4 @@
-import type { SnapshotSync } from './snapshot-sync.js';
+import type { SnapshotSync } from './snapshot-sync.ts';
 
 /**
  * Where a reader of the snapshot stands with the sender, as `/api/fleet` reports it.

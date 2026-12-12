@@ -1,7 +1,7 @@
 import { supervisionReportFile } from '@plot-pm/domain/adapters';
 import type { SupervisionCause } from '@plot-pm/domain/rules/supervision';
 import type { SupervisionReportStore } from '@plot-pm/domain/ports/supervision-report';
-import type { BuildBoardOptions } from './board.js';
+import type { BuildBoardOptions } from './board.ts';
 
 /**
  * WHAT THE SUPERVISOR DECIDED, READ ON THE REFRESH'S CLOCK.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { annotateSprintItem } from '../src/rules/sprint-annotation.js';
-import { withSprintAnnotation } from '../src/workflows/rendering.js';
+import { annotateSprintItem } from '../src/rules/sprint-annotation.ts';
+import { withSprintAnnotation } from '../src/workflows/rendering.ts';
 
 /** A Must Have tier line is what {@link memberLineIndex} requires to recognize a member line. */
 const MUST = (line: string): string => `### Must Have\n\n${line}\n`;

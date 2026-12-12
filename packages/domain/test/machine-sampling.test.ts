@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 
-import { machineSystem, DEFAULT_SAMPLE_BUDGET_MS } from '../src/adapters/machine/machine-system.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { headroomFor, measureMachine } from '../src/entities/machine.js';
-import { isAnswered } from '../src/port-result.js';
-import type { ScriptRun } from '../src/adapters/run-script.js';
+import { machineSystem, DEFAULT_SAMPLE_BUDGET_MS } from '../src/adapters/machine/machine-system.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { headroomFor, measureMachine } from '../src/entities/machine.ts';
+import { isAnswered } from '../src/port-result.ts';
+import type { ScriptRun } from '../src/adapters/run-script.ts';
 
 /**
  * THE SAMPLING BOUND — the slice's real work.

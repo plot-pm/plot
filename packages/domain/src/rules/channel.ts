@@ -5,7 +5,7 @@ import {
   findingKey,
   type Finding,
   type FindingName,
-} from '../entities/finding.js';
+} from '../entities/finding.ts';
 import {
   PurposeSchema,
   SNAPSHOT_PROTOCOL,
@@ -13,7 +13,7 @@ import {
   serves,
   type Admission,
   type Subscription,
-} from '../entities/subscription.js';
+} from '../entities/subscription.ts';
 
 /**
  * Every condition a subscriber may wait for.

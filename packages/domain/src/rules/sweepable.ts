@@ -1,4 +1,4 @@
-import type { MergedAnswer, HostRefusal } from '../ports/host.js';
+import type { MergedAnswer, HostRefusal } from '../ports/host.ts';
 
 /**
  * What kind of leftover a finding is about.

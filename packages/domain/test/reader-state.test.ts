@@ -5,7 +5,7 @@ import {
   encodeReaderState,
   READER_STATE_VERSION,
   type ReaderState,
-} from '../src/entities/reader-state.js';
+} from '../src/entities/reader-state.ts';
 
 const state = (overrides: Partial<ReaderState> = {}): ReaderState => ({
   v: READER_STATE_VERSION,

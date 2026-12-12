@@ -3,13 +3,13 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { startSession, treeOf } from './census-session.js';
-import { CENSUS_ROWS, recordCount, rowTitle } from './census-rows.js';
-import type { CensusFixture } from './census-report.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
-import { censusGate, findStrace } from './strace-run.js';
-import type { ExecRecord } from './strace-execs.js';
-import { releaseFifo } from './stub-worker.js';
+import { startSession, treeOf } from './census-session.ts';
+import { CENSUS_ROWS, recordCount, rowTitle } from './census-rows.ts';
+import type { CensusFixture } from './census-report.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
+import { censusGate, findStrace } from './strace-run.ts';
+import type { ExecRecord } from './strace-execs.ts';
+import { releaseFifo } from './stub-worker.ts';
 
 // D1: what one agent launch starts. `start_worker` is called the way
 // `test/reconcile/dispatch.test.mjs` calls it, on one desk, with a stub agent

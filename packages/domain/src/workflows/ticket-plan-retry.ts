@@ -1,13 +1,13 @@
-import type { TicketPlanRecord } from '../entities/ticket-plan-record.js';
-import type { TicketPlanRecordStore } from '../ports/ticket-plan-record.js';
-import type { TicketPlanLiveness } from '../rules/ticket-plan-run.js';
+import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
+import type { TicketPlanRecordStore } from '../ports/ticket-plan-record.ts';
+import type { TicketPlanLiveness } from '../rules/ticket-plan-run.ts';
 import {
   TICKET_PLAN_RETRY_UNATTENDED,
   ticketPlanRetryFor,
   type TicketPlanRetryPersonAnswer,
   type TicketPlanRetryRefusal,
-} from '../rules/ticket-plan-retry.js';
-import type { Caller } from './decision.js';
+} from '../rules/ticket-plan-retry.ts';
+import type { Caller } from './decision.ts';
 
 /** What a ticket-plan retry answers, as one JSON line. */
 export type TicketPlanRetryResult =

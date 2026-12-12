@@ -13,7 +13,7 @@ import {
   CONTINUE_HINT,
   CONTINUE_LABEL,
   refusalWord,
-} from '../../src/app/components/ContinueWithAnAnswer.js';
+} from '../../src/app/components/ContinueWithAnAnswer.tsx';
 import type { ContinueRefusal } from '@plot-pm/domain';
 
 describe('the control is named as a continuation', () => {

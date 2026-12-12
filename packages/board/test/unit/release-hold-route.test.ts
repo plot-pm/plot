@@ -14,7 +14,7 @@ import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
-import { handleReleaseHold, handleReleaseHoldLift, releaseHoldStatus } from '../../src/server/release-hold-route.js';
+import { handleReleaseHold, handleReleaseHoldLift, releaseHoldStatus } from '../../src/server/release-hold-route.ts';
 
 const HEAD = 'e150fd7c1'.padEnd(40, '0');
 const AT = Date.parse('2026-11-26T20:31:00Z');

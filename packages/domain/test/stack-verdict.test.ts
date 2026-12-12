@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { UnsettledReading } from '../src/rules/settled-past.js';
-import { STACK_DEPTH, stackLineVerdict, stackVerdict } from '../src/rules/stack-verdict.js';
+import type { UnsettledReading } from '../src/rules/settled-past.ts';
+import { STACK_DEPTH, stackLineVerdict, stackVerdict } from '../src/rules/stack-verdict.ts';
 
 const SET = ['docs/plans/', '.plot/briefs/', 'skills/plot/scripts/board/board-server.mjs'];
 const BUNDLE = ['skills/plot/scripts/board/board-server.mjs'];

@@ -1,6 +1,6 @@
-import type { DeltaMessage } from '../entities/channel-message.js';
-import { SNAPSHOT_PROTOCOL } from '../entities/subscription.js';
-import type { ReadingKey, Readings, RepoSnapshot } from '../entities/snapshot.js';
+import type { DeltaMessage } from '../entities/channel-message.ts';
+import { SNAPSHOT_PROTOCOL } from '../entities/subscription.ts';
+import type { ReadingKey, Readings, RepoSnapshot } from '../entities/snapshot.ts';
 
 /**
  * Builds the `delta` message for one change of a snapshot.

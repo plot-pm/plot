@@ -3,9 +3,9 @@ import {
   retryVerdict,
   type DeliveryFailure,
   type RetryVerdict,
-} from './auto-deliver.js';
-import type { HeldSlice } from './queue.js';
-import type { Headroom } from '../entities/machine.js';
+} from './auto-deliver.ts';
+import type { HeldSlice } from './queue.ts';
+import type { Headroom } from '../entities/machine.ts';
 
 /**
  * The consecutive failed runs of one plan under one commit.

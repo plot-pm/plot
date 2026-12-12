@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { refFilesFs, type RefFiles } from '../src/adapters/refs/ref-files-fs.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import type { PortResult } from '../src/port-result.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { refFilesFs, type RefFiles } from '../src/adapters/refs/ref-files-fs.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import type { PortResult } from '../src/port-result.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * THE FILE READER AGAINST GIT: does `refFilesFs` answer what `refsGit` and

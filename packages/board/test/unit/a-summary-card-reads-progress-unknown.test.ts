@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import type { Card } from '../../src/contract/schema.js';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import type { Card } from '../../src/contract/schema.ts';
 
 describe('a card built from its summary never reads unmeasured progress as zero', () => {
   const summarised = (sliceSummary: Card['sliceSummary']) => planFactsOf({

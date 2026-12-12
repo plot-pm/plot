@@ -1,4 +1,4 @@
-import type { RunLogLine } from '../ports/run-log.js';
+import type { RunLogLine } from '../ports/run-log.ts';
 
 /** An ISO-8601 UTC time as `Date.prototype.toISOString` writes it. */
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;

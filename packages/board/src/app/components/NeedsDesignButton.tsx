@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { Card, DispatchInfo } from '../../contract/schema.js';
-import { boardUrl } from '../lib/board-path.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { Card, DispatchInfo } from '../../contract/schema.ts';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Needs design* — a person moves a Draft plan to Design.

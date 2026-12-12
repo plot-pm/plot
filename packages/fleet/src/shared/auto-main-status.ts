@@ -10,8 +10,8 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { buildShell, defaultBranchFile, hostShell, prIndexFile, repairRecordFile } from '@plot-pm/domain/adapters';
 import { apiForReads } from '@plot-pm/domain/adapters/host/process-host-reads';
-import { refsOf, stateHomeOfOpts, type ActOptions } from './action-log.js';
-import { readConfig } from './config-reader.js';
+import { refsOf, stateHomeOfOpts, type ActOptions } from './action-log.ts';
+import { readConfig } from './config-reader.ts';
 
 /** The last `plot/main` status this daemon wrote for one PR. */
 export interface MainStatusWritten {

@@ -1,7 +1,7 @@
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { EditHoldPorts } from '@plot-pm/domain/workflows/edit-hold';
-import type { BuildBoardOptions } from '../board.js';
-import { editHoldIn, stateHomeFor } from '../state-home.js';
+import type { BuildBoardOptions } from '../board.ts';
+import { editHoldIn, stateHomeFor } from '../state-home.ts';
 
 export { editHoldAt, editHoldLiftAt, type EditHoldResult } from '@plot-pm/domain/workflows/edit-hold';
 

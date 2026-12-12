@@ -1,7 +1,7 @@
 // Whether a plan link's click opens the modal, waits for the board, or
 // navigates — decided over values, no browser involved.
 import { describe, it, expect } from 'vitest';
-import { planLinkClick } from '../src/rules/plan-link-click.js';
+import { planLinkClick } from '../src/rules/plan-link-click.ts';
 
 describe('planLinkClick', () => {
   it('opens when the board is loaded and holds a matching card', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { briefPath } from '../src/rules/brief-path.js';
+import { briefPath } from '../src/rules/brief-path.ts';
 
 describe('briefPath', () => {
   it.each([

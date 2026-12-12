@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { FOREIGN_PR_INDEX_VERSION, type ForeignPrIndex } from '../src/entities/foreign-pr-index.js';
-import { foreignStoreReadTimes, readingAgeLabel, staleReadingAt } from '../src/rules/stale-reading.js';
+import { FOREIGN_PR_INDEX_VERSION, type ForeignPrIndex } from '../src/entities/foreign-pr-index.ts';
+import { foreignStoreReadTimes, readingAgeLabel, staleReadingAt } from '../src/rules/stale-reading.ts';
 
 describe('staleReadingAt', () => {
   it('answers the read time only where the host was asked and refused', () => {

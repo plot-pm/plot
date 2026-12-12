@@ -12,8 +12,8 @@
  * `{ "mayExist": "<reason>" }`. A bare string is read as `{ "issue": <string> }`.
  */
 
-import type { RefutedClaim } from './verification-record.js';
-import type { ClaimVerdict, IssueNote } from './verification.js';
+import type { RefutedClaim } from './verification-record.ts';
+import type { ClaimVerdict, IssueNote } from './verification.ts';
 
 /**
  * The prefix of an issue-open refusal where the tracker may have opened the issue.

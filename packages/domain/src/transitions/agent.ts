@@ -1,6 +1,6 @@
-import type { AgentState } from '../entities/agent.js';
-import { AgentStateSchema } from '../entities/agent.js';
-import type { EndingActor } from '../entities/ending.js';
+import type { AgentState } from '../entities/agent.ts';
+import { AgentStateSchema } from '../entities/agent.ts';
+import type { EndingActor } from '../entities/ending.ts';
 
 /*
  * AN AGENT'S STATE IS OBSERVED, NOT STATED — so a transition here is a VERDICT

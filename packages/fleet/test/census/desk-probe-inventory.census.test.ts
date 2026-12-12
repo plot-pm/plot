@@ -3,10 +3,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.js';
-import { spawnLogOf, startFleetd } from './fleetd-driver.js';
-import { isPs, isWorkerStateSource, probeLogLines, readProbeCalls, writeProbeShims, type ProbeCall } from './probe-shims.js';
-import { buildSandbox, type Sandbox } from './sandbox.js';
+import { buildFleetdEntry, type FleetdEntry } from './fleetd-entry-build.ts';
+import { spawnLogOf, startFleetd } from './fleetd-driver.ts';
+import { isPs, isWorkerStateSource, probeLogLines, readProbeCalls, writeProbeShims, type ProbeCall } from './probe-shims.ts';
+import { buildSandbox, type Sandbox } from './sandbox.ts';
 
 // The desk-probe inventory: every `ps` and every sourcing of
 // `plot-worker-state.sh` that fleetd starts per idle pass on the GitHub

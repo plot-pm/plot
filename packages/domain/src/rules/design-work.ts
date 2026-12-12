@@ -1,13 +1,13 @@
-import type { ClaimAnswer } from './claim.js';
+import type { ClaimAnswer } from './claim.ts';
 import {
   runHalted,
   runRetryVerdict,
   slotRefusal,
   type RunStore,
   type SlotRefusalInput,
-} from './fleet-run.js';
-import { SPEC_PLACEHOLDER, specOf } from '../workflows/needs-design.js';
-import type { MergedAnswer, PrLookup } from '../ports/host.js';
+} from './fleet-run.ts';
+import { SPEC_PLACEHOLDER, specOf } from '../workflows/needs-design.ts';
+import type { MergedAnswer, PrLookup } from '../ports/host.ts';
 
 /**
  * Whether a plan's `## Spec` section carries no design work yet: absent, empty,

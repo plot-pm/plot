@@ -43,10 +43,10 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...counted, default: counted };
 });
 
-import { boardAnswer } from '../../src/server/controllers/board-answer.js';
-import { mockEstate, realEstate } from '../../src/server/estate.js';
-import { pauseFleetRefresh, pulseFor, stopFleetRefresh } from '../../src/server/fleet.js';
-import { serverInfo } from '../../src/server/server-info.js';
+import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
+import { mockEstate, realEstate } from '../../src/server/estate.ts';
+import { pauseFleetRefresh, pulseFor, stopFleetRefresh } from '../../src/server/fleet.ts';
+import { serverInfo } from '../../src/server/server-info.ts';
 import { removeTree } from '../rm-tree.mjs';
 
 /**

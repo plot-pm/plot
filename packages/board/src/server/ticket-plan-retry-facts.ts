@@ -5,8 +5,8 @@ import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';
 import { ticketPlanRetryAnswerWord, ticketPlanRetryKey } from '@plot-pm/domain/rules/ticket-plan-retry-action';
 import type { TicketPlanLiveness } from '@plot-pm/domain/rules/ticket-plan-run';
 import { ticketPlanLiveness, ticketPlanSearch } from '@plot-pm/fleet/shared/auto-ticket-plan';
-import type { BuildBoardOptions } from './board.js';
-import type { AgentRow } from '../contract/schema.js';
+import type { BuildBoardOptions } from './board.ts';
+import type { AgentRow } from '../contract/schema.ts';
 
 /** The readers {@link withTicketPlanRetry} asks. */
 export interface TicketPlanRetryReaders {

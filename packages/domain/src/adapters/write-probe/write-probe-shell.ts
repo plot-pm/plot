@@ -3,19 +3,19 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { answered, unaskable, type PortResult } from '../../port-result.js';
-import type { ProbePrompt, WriteProbe } from '../../ports/write-probe.js';
-import { promptEnvOf, workerCommandPromptEnv } from '../../rules/prompt-env.js';
+import { answered, unaskable, type PortResult } from '../../port-result.ts';
+import type { ProbePrompt, WriteProbe } from '../../ports/write-probe.ts';
+import { promptEnvOf, workerCommandPromptEnv } from '../../rules/prompt-env.ts';
 import {
   flagMissingFromPrint,
   probeRunReading,
   promptPrintsInvocation,
   stalePrintReason,
   type WriteProbeReading,
-} from '../../rules/write-probe.js';
-import { runProcess, type RunOptions, type ScriptRun } from '../run-script.js';
-import type { ShellContext } from '../scripts.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
+} from '../../rules/write-probe.ts';
+import { runProcess, type RunOptions, type ScriptRun } from '../run-script.ts';
+import type { ShellContext } from '../scripts.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
 
 /** How long one of the probe's own runs may take before it counts as `unanswerable`. */
 const DEFAULT_PROBE_TIMEOUT_MS = 120_000;

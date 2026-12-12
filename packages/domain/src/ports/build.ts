@@ -1,6 +1,6 @@
-import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../entities/build.js';
-import type { LimitReading } from '../entities/limit.js';
-import type { PortResult } from '../port-result.js';
+import type { BlockingRun, BuildRun, ShaRun, WorkflowShaRun } from '../entities/build.ts';
+import type { LimitReading } from '../entities/limit.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Which CI system answers — the system a repository declared, in its own word.

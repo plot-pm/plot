@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { deliveryHeader, scopeTickets, type DeliveryHeaderInput } from '@plot-pm/domain';
-import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.js';
-import { ScopeTicketGroups } from '../../src/app/components/ScopeTicketGroups.js';
-import type { PlanTicketRow } from '../../src/contract/schema.js';
-import { TicketsSectionView, type TicketsSectionViewProps } from '../../src/app/components/TicketsSection.js';
+import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.tsx';
+import { ScopeTicketGroups } from '../../src/app/components/ScopeTicketGroups.tsx';
+import type { PlanTicketRow } from '../../src/contract/schema.ts';
+import { TicketsSectionView, type TicketsSectionViewProps } from '../../src/app/components/TicketsSection.tsx';
 
 // A repository that declares `Tracker: plot` on a git host with no issue list has no tracker to read. The Delivery
 // tab says "no tracker" there, in a neutral mark, and keeps its unread words for a read that failed.

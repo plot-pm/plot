@@ -20,7 +20,7 @@ import {
   transcriptFile,
   transcriptHead,
   TRANSCRIPT_HEAD_BYTES,
-} from '../../src/shared/transcript.js';
+} from '../../src/shared/transcript.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 /** An assistant line shaped exactly as the runtime writes one. */

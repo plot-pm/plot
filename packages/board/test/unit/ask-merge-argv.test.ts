@@ -1,6 +1,6 @@
 // `plot-ask.mjs merge <pr> <sha>`: the argument check in front of `mergeAt`.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { run } from '../../src/server/entry/main.js';
+import { run } from '../../src/server/entry/main.ts';
 
 const HEX40 = 'a'.repeat(40);
 

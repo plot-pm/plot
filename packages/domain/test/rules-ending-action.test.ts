@@ -16,8 +16,8 @@ import {
   type DeadDeskReadings,
   type EndingActionReadings,
   type KilledWorkerReadings,
-} from '../src/rules/ending-action.js';
-import { EndingReasonSchema, type EndingReading, type EndingReason } from '../src/entities/ending.js';
+} from '../src/rules/ending-action.ts';
+import { EndingReasonSchema, type EndingReading, type EndingReason } from '../src/entities/ending.ts';
 
 const readings = (over: Partial<EndingActionReadings> = {}): EndingActionReadings => ({
   ending: 'nothing-done',

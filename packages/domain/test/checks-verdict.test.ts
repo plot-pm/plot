@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checksVerdict, evidenceSha, type ChecksReadings } from '../src/rules/checks-verdict.js';
+import { checksVerdict, evidenceSha, type ChecksReadings } from '../src/rules/checks-verdict.ts';
 
 const HEAD = 'c11e74e2b7a1f0d9e8c7b6a5f4e3d2c1b0a9f8e7';
 const OLD = '5a1d7ee2aaaabbbbccccddddeeeeffff00001111';

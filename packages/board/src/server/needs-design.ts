@@ -3,9 +3,9 @@ import http from 'node:http';
 import path from 'node:path';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import type { Detached } from '@plot-pm/domain';
-import { agentLogPath } from './agent-log.js';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
+import { agentLogPath } from './agent-log.ts';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
 
 /** The bundle the route starts, relative to the scripts directory. */
 export const NEEDS_DESIGN_BUNDLE = 'board/plot-needs-design.mjs';

@@ -1,5 +1,5 @@
-import type { AgentState } from '../entities/agent.js';
-import { pill, type StatusPill } from './status-pill.js';
+import type { AgentState } from '../entities/agent.ts';
+import { pill, type StatusPill } from './status-pill.ts';
 
 /**
  * The states a Fleet agent row reads: the domain's eight, and the registry's `unknown`, which means nobody could

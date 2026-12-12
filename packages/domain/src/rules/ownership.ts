@@ -1,5 +1,5 @@
-import { declaresSpelling, resolvePerson, samePerson, trackerAccountsOf, type PersonDirectory } from '../entities/person.js';
-import type { HostIssueLister, IssueLister, IssueSource } from './issue-source.js';
+import { declaresSpelling, resolvePerson, samePerson, trackerAccountsOf, type PersonDirectory } from '../entities/person.ts';
+import type { HostIssueLister, IssueLister, IssueSource } from './issue-source.ts';
 
 /**
  * Whose a row is, as far as the board can tell.

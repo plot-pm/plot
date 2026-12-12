@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { MINE_STRICT_MINE_OFF } from '@plot-pm/domain';
-import { openCatalogue, board as buildBoard, card, column, expandAgentFolds, story, type Catalogue } from '../catalogue/index.js';
-import { type AgentRow, type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, card, column, expandAgentFolds, story, type Catalogue } from '../catalogue/index.ts';
+import { type AgentRow, type Fleet, type FleetSprint, type Slice } from '../../src/contract/schema.ts';
 
 /**
  * THE BOARD FILTERS TO MY WORK — the checkbox, measured in a browser.

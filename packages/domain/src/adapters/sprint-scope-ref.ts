@@ -1,10 +1,10 @@
 import { posix } from 'node:path';
 
-import { planSlug } from '../rules/auto-dispatch.js';
-import { sprintScope, type SprintScope } from '../rules/sprint-scope.js';
-import { isAnswered } from '../port-result.js';
-import type { Refs, TreeBlob } from '../ports/refs.js';
-import type { Scripts } from '../ports/scripts.js';
+import { planSlug } from '../rules/auto-dispatch.ts';
+import { sprintScope, type SprintScope } from '../rules/sprint-scope.ts';
+import { isAnswered } from '../port-result.ts';
+import type { Refs, TreeBlob } from '../ports/refs.ts';
+import type { Scripts } from '../ports/scripts.ts';
 
 /** Where a sprint's `active/` directory sits, absent a configured one. */
 const DEFAULT_SPRINT_DIR = 'docs/sprints';

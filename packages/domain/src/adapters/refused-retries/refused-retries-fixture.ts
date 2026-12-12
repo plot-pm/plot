@@ -1,5 +1,5 @@
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { RefusedRetryMarks } from '../../ports/refused-retries.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { RefusedRetryMarks } from '../../ports/refused-retries.ts';
 
 /** An in-memory {@link RefusedRetryMarks}, with the marked branches exposed for assertions. */
 export interface RefusedRetriesFixture extends RefusedRetryMarks {

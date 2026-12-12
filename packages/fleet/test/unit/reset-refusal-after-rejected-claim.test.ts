@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { refsGit, refsRemoteGit, treesGit } from '@plot-pm/domain/adapters';
-import { readResetRefusals } from '../../src/server/entry/worker-loop.js';
+import { readResetRefusals } from '../../src/server/entry/worker-loop.ts';
 import { removeTree as rmTree } from '../rm-tree.mjs';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

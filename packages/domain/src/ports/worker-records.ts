@@ -1,4 +1,4 @@
-import type { AgentEndReading } from '../rules/worker-ending.js';
+import type { AgentEndReading } from '../rules/worker-ending.ts';
 
 /** The record files one desk's worker wrapper writes, absolute. */
 export interface LaunchRecordFiles {

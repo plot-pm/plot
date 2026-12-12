@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { classify, prState, prStates, withBranchTips, type PrRecord } from '../../src/server/fleet.js';
-import { stuckState } from '../../src/server/stuck.js';
+import { classify, prState, prStates, withBranchTips, type PrRecord } from '../../src/server/fleet.ts';
+import { stuckState } from '../../src/server/stuck.ts';
 
 const OLD = 'dc98f4a02';
 const NEW = '75da18f94';

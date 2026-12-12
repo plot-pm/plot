@@ -1,10 +1,10 @@
 import { planRecord } from '@plot-pm/domain/adapters';
 import { DEFAULT_PHASE_MAP, cardControls, phaseColumns, phaseOfPlan } from '@plot-pm/domain';
-import { planFactsOf, type CardFields } from './plan-facts.js';
+import { planFactsOf, type CardFields } from './plan-facts.ts';
 import type { FleetReading, PlanRecord, PlanStatus } from '@plot-pm/domain';
 
-import { FleetSchema, RowKindSchema } from '../contract/schema.js';
-import type { Fleet, AgentRow, Card, Column } from '../contract/schema.js';
+import { FleetSchema, RowKindSchema } from '../contract/schema.ts';
+import type { Fleet, AgentRow, Card, Column } from '../contract/schema.ts';
 
 /**
  * The environment variable that turns the mock on. An env var rather than a

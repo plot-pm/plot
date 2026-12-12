@@ -21,7 +21,7 @@ import {
   type BbKeySubject,
   type BbLimitFields,
   type BbPause,
-} from '../../rules/bb-ledger.js';
+} from '../../rules/bb-ledger.ts';
 
 /** What the ledger answers before one request. */
 export type BbLedgerAnswer =

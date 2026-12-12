@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { readResumeAvailability } from '../../src/server/resume.js';
+import { readResumeAvailability } from '../../src/server/resume.ts';
 import { parseManifest } from '@plot-pm/fleet/shared/registry';
 import { projectSlug } from '@plot-pm/fleet/shared/transcript';
 import { rmTree } from '../helpers.mjs';

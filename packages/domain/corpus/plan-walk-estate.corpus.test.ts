@@ -2,14 +2,14 @@ import { basename } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import { namedSlices } from '../src/rules/branch-state.js';
-import { readEstate, type Estate as WalkEstate } from '../src/workflows/plan-walk-estate.js';
-import { compareField, describeDisagreement, type Disagreement } from './compare.js';
-import { readEstatePlanMeta, readIndexLinks, readMainBranch, readSliceNames, type Estate } from './production.js';
+import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { namedSlices } from '../src/rules/branch-state.ts';
+import { readEstate, type Estate as WalkEstate } from '../src/workflows/plan-walk-estate.ts';
+import { compareField, describeDisagreement, type Disagreement } from './compare.ts';
+import { readEstatePlanMeta, readIndexLinks, readMainBranch, readSliceNames, type Estate } from './production.ts';
 
 /**
  * THE PLAN WALK'S ESTATE STAGE AGAINST THE SHELL SCAN: does `readEstate` find

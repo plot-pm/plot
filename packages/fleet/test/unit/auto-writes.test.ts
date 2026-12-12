@@ -6,7 +6,7 @@ const fixerSlots = vi.hoisted(() => [] as { headroom: () => Promise<string>; mac
 const dispatchMachines = vi.hoisted(() => [] as unknown[]);
 const machineReads = vi.hoisted(() => ({ count: 0 }));
 const mergerReaders = vi.hoisted(() => [] as unknown[]);
-vi.mock('../../src/shared/auto-dispatch.js', () => ({
+vi.mock('../../src/shared/auto-dispatch.ts', () => ({
   maybeAutoDispatch: (_o: unknown, _p: unknown, _c: unknown, _a: unknown, own: Set<string>, machine: unknown) => {
     calls.push('dispatch');
     dispatchMachines.push(machine);
@@ -16,43 +16,43 @@ vi.mock('../../src/shared/auto-dispatch.js', () => ({
   openPrHeadsOf: async () => new Set<string>(),
   refusedBranchesOf: async () => new Set<string>(),
 }));
-vi.mock('../../src/shared/auto-deliver.js', () => ({
+vi.mock('../../src/shared/auto-deliver.ts', () => ({
   runAutoDeliverPass: () => { calls.push('deliver'); },
 }));
-vi.mock('../../src/shared/auto-fixer.js', () => ({
+vi.mock('../../src/shared/auto-fixer.ts', () => ({
   runAutoFixerPass: (_o: unknown, _l: unknown, _n: unknown, _w: unknown, _r: unknown, slot: (typeof fixerSlots)[number]) => {
     calls.push('fixer');
     fixerSlots.push(slot);
   },
 }));
-vi.mock('../../src/shared/auto-review.js', () => ({
+vi.mock('../../src/shared/auto-review.ts', () => ({
   runAutoReviewPass: () => { calls.push('review'); },
 }));
-vi.mock('../../src/shared/auto-ticket.js', () => ({
+vi.mock('../../src/shared/auto-ticket.ts', () => ({
   runAutoTicketPass: () => { calls.push('ticket'); },
 }));
-vi.mock('../../src/shared/auto-merge.js', () => ({
+vi.mock('../../src/shared/auto-merge.ts', () => ({
   runAutoMergePass: (_o: unknown, _r: unknown, _n: unknown, _a: unknown, _l: unknown, mergerApp: unknown) => {
     calls.push('merge');
     mergerReaders.push(mergerApp);
   },
 }));
-vi.mock('../../src/shared/machine-reading.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/shared/machine-reading.js')>()),
+vi.mock('../../src/shared/machine-reading.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/shared/machine-reading.ts')>()),
   readMachine: async () => {
     machineReads.count += 1;
     return { headroom: 'starved' };
   },
 }));
-vi.mock('../../src/shared/fleet-settings-store.js', () => ({
+vi.mock('../../src/shared/fleet-settings-store.ts', () => ({
   readFleetSettings: async () => ({ autoDispatch: true, parallelAgents: 2, machineOverride: false }),
 }));
-vi.mock('../../src/shared/registry.js', () => ({
+vi.mock('../../src/shared/registry.ts', () => ({
   deskCleanliness: async () => [],
   readAgentRegistryWithInfo: async () => ({ entries: [], info: {} }),
 }));
 
-import { fleetAutoWrites } from '../../src/shared/auto-writes.js';
+import { fleetAutoWrites } from '../../src/shared/auto-writes.ts';
 
 const PULSE = { main: 'main', head: 'abc', plans: [], summary: {} } as unknown as FleetReading;
 
@@ -130,7 +130,7 @@ describe('fleetAutoWrites', () => {
     const pass = fleetAutoWrites({ repoRoot: '/nowhere', scriptsDir: '/nowhere' }, (l) => warned.push(l));
     // A pulse that makes the dispatch mock fail is unnecessary: a rejecting
     // settings read is the same shape. Re-mock for this one call.
-    const mod = await import('../../src/shared/fleet-settings-store.js');
+    const mod = await import('../../src/shared/fleet-settings-store.ts');
     vi.spyOn(mod, 'readFleetSettings').mockRejectedValueOnce(new Error('settings gone'));
     await pass(PULSE);
     expect(calls).toEqual([]);

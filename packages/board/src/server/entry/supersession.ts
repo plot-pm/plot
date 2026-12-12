@@ -32,7 +32,7 @@ import {
   unlinkSyncSafe,
   type PushLock,
   type Printer,
-} from './ladder.js';
+} from './ladder.ts';
 import path from 'node:path';
 
 /** What a supersession is asked to do. */

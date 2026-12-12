@@ -1,10 +1,10 @@
 import { realpath } from 'node:fs/promises';
 
-import { readsCoreWorktree } from '../../rules/main-checkout.js';
-import type { StateHomeAnswer } from '../../rules/state-home.js';
-import { stateHomeOf } from '../../rules/state-home.js';
-import { processAnswers, type FixedAnswers, type ProcessRunner } from '../git-dirs/git-dirs.js';
-import { runProcess } from '../run-script.js';
+import { readsCoreWorktree } from '../../rules/main-checkout.ts';
+import type { StateHomeAnswer } from '../../rules/state-home.ts';
+import { stateHomeOf } from '../../rules/state-home.ts';
+import { processAnswers, type FixedAnswers, type ProcessRunner } from '../git-dirs/git-dirs.ts';
+import { runProcess } from '../run-script.ts';
 
 const UNREAD: StateHomeAnswer = { unread: true };
 

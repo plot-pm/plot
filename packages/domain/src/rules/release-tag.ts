@@ -20,7 +20,7 @@
  * @concept release-tag
  */
 
-import type { BranchClaim, SliceReference } from './cross-repo-reference.js';
+import type { BranchClaim, SliceReference } from './cross-repo-reference.ts';
 
 /**
  * One row {@link releasePr} reads: a plan claim line's PR reference — as
