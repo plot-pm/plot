@@ -143,17 +143,17 @@ export const verificationOf = (
 /**
  * The text of a Delivered card's refuted badge, or `''` for no badge.
  *
- * Only a `refuted` state with at least one counted claim draws a badge, as
- * `<n> refuted`. `unverified`, `supported` and `stale` draw none, and a
- * `refuted` state whose claim lines could not be counted draws none rather than
- * a guessed number.
+ * A `refuted` state draws `<n> refuted` where at least one claim was counted,
+ * and `refuted` where none was, so a record whose claim lines could not be
+ * counted still shows a badge and no guessed number. `unverified`, `supported`
+ * and `stale` draw none.
  *
  * @param state - what {@link verificationOf} answered.
  * @param refuted - how many claims {@link refutedClaims} read.
  * @returns the badge text, or `''`.
  */
 export const refutedBadge = (state: Verification, refuted: number): string =>
-  state === 'refuted' && refuted > 0 ? `${refuted} refuted` : '';
+  state !== 'refuted' ? '' : refuted > 0 ? `${refuted} refuted` : 'refuted';
 
 /**
  * Reads the claim lines of a plan's `## Verification` section: what

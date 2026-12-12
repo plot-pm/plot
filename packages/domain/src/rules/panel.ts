@@ -234,16 +234,43 @@ export const readJuror = (
   if (text.trim() === '') return { read: 'empty', lens, why: 'wrote an empty file' };
 
   const readings = commitments.map((c) => readLabel(lens, text, c));
-  const refused = readings.filter((r) => r.read !== 'committed');
+  const refused = readings.filter(isRefusal);
   if (refused.length === 0) return readings[0]!;
   if (readings.length === 1) return refused[0]!;
 
   return {
     read: 'uncommitted',
     lens,
-    why: refused.map((r) => (r as { why: string }).why).join('; '),
+    why: refused.map((r) => r.why).join('; '),
   };
 };
+
+/** A reading that is not a verdict: `uncommitted` or `empty`. */
+type Refusal = Exclude<JurorReading, { read: 'committed' }>;
+
+/**
+ * Tells a refusal from a committed reading.
+ *
+ * @param reading - one reading.
+ * @returns `true` where the reading carries a `why`.
+ */
+const isRefusal = (reading: JurorReading): reading is Refusal => reading.read !== 'committed';
+
+/**
+ * Names the commitments a juror's file does not satisfy.
+ *
+ * @param text - the file's contents, or `null` when nothing was written.
+ * @param commitments - the labels and positions the caller requires.
+ * @returns the unsatisfied commitments, in the order given; every commitment
+ *   where the file is missing or empty, and none where the file commits.
+ */
+export const failedLabels = (
+  text: string | null,
+  commitments: readonly Commitment[],
+): readonly Commitment[] =>
+  text === null || text.trim() === ''
+    ? commitments
+    : commitments.filter((c) => readLabel('', text, c).read !== 'committed');
 
 /**
  * What a panel amounts to once every juror has been read.

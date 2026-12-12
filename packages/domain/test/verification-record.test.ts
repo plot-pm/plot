@@ -168,8 +168,8 @@ describe('refutedBadge', () => {
     expect(refutedBadge('refuted', 2)).toBe('2 refuted');
   });
 
-  it('draws nothing for a refuted state with no counted claim', () => {
-    expect(refutedBadge('refuted', 0)).toBe('');
+  it('draws the word alone for a refuted state with no counted claim', () => {
+    expect(refutedBadge('refuted', 0)).toBe('refuted');
   });
 
   it('draws nothing for unverified, supported and stale', () => {

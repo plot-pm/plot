@@ -10,7 +10,7 @@ import { recordCommitOf } from '../src/adapters/refs/refs-git.js';
 import { claimsOf, renderClaims } from '../src/rules/claims.js';
 import { fencedLines } from '../src/rules/fences.js';
 import { jurorPath, moderationPath } from '../src/rules/panel.js';
-import { foldVerification, isRefutedIssueTitle, refutedIssue, verificationBody, verifiedValue } from '../src/rules/verification.js';
+import { foldVerification, isRefutedIssueTitle, refutedIssue, verificationBody, verifiedValue, type IssueNote } from '../src/rules/verification.js';
 import { refutedClaims } from '../src/rules/verification-record.js';
 import { withRecord, withSection } from '../src/workflows/rendering.js';
 
@@ -288,6 +288,16 @@ describe('verificationBody with issue notes', () => {
       '- Claim-1 refuted — one — a refuted — #1712\n- Claim-2 refuted — two — a refuted — no issue: no Tracker declared; read-only - here\n',
     );
     expect(verificationBody(fold.verdicts, new Map([['one', { issue: '7' }]]))).toContain('- Claim-2 refuted — two — a refuted\n');
+  });
+
+  it('ends a supported line with a noted issue in was #<n>, and renders a refuted line as before', () => {
+    const mixed = foldVerification(['one', 'two'], [{ lens: 'a', text: 'Claim-1: supported\nClaim-2: refuted\n' }]);
+    if (mixed.fold !== 'record') throw new Error('expected a record');
+    const notes = new Map<string, IssueNote>([['one', { issue: '12' }], ['two', { issue: '13' }]]);
+    expect(verificationBody(mixed.verdicts, notes)).toBe(
+      '- Claim-1 supported — one — 1 of 1 (a) — was #12\n- Claim-2 refuted — two — a refuted — #13\n',
+    );
+    expect(verificationBody(mixed.verdicts, new Map([['one', { noIssue: 'none' }]]))).toContain('- Claim-1 supported — one — 1 of 1 (a)\n');
   });
 
   it('names the plan, the claim and the lenses in the issue it opens', () => {

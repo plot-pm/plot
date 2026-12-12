@@ -396,7 +396,8 @@ const handsOver = (ctx: Context, slug: string): boolean => {
 };
 
 /**
- * Runs the command in the tools tree's copy and prints what it printed.
+ * Runs the command in the tools tree's copy through `ctx.run.handOver` and
+ * prints what it printed.
  *
  * The working directory is `pin/` where it exists, and `tools/` before it does.
  * The hand-over is named on stderr, so stdout carries the copy's output alone.
@@ -406,7 +407,7 @@ const handsOver = (ctx: Context, slug: string): boolean => {
  * @param argv - the arguments this process received.
  * @param write - where the copy's stdout goes.
  * @param warn - where the copy's stderr goes.
- * @returns the copy's exit code.
+ * @returns the copy's exit code, or 1 where `VerifyRun` could not start it.
  */
 const handOver = async (
   ctx: Context,
@@ -432,7 +433,8 @@ const handOver = async (
 /**
  * Names the run's tools source and keeps the tools tree only for `vendored`.
  *
- * Adds a tree at a freshly fetched `origin/<main>` and asks
+ * Fetches `origin/<main>` through `Refs.fetchRemoteHead`, resolves it through
+ * `Refs.resolve`, adds a tree at that commit and asks
  * {@link toolsSourceOf} whether it holds both bundles at `scriptsRel`. For
  * `vendored` the tree stays as the tools. For `installed` the tree is removed,
  * and the running Plot's scripts directory must hold both bundles.

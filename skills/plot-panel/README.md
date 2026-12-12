@@ -99,4 +99,7 @@ printf 'Position: amend\n' | node skills/plot/scripts/board/plot-panel.mjs check
   Position proceed,amend,reject contracts   # → committed, exit 0
 printf 'Looks fine to me.\n' | node skills/plot/scripts/board/plot-panel.mjs check \
   Position proceed,amend,reject contracts   # → uncommitted, exit 3
+printf 'Position: amend\n' | node skills/plot/scripts/board/plot-panel.mjs check \
+  Position proceed,amend,reject contracts Claim-1 supported,refuted
+  # → uncommitted, exit 3; stderr names only 'Claim-1: <supported|refuted>'
 ```
