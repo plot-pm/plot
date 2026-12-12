@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -108,4 +108,49 @@ test('an install with no fleetd bundle keeps the running copy and names the word
   registry(s.plugins, [{ scope: 'user', installPath: installed, version: '2.46.0' }]);
   const out = dryStart(s);
   assert.ok(out.includes(`fleetd: ${path.join(s.old.top, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs')} (registry install-missing-artifact)`), out);
+});
+
+/**
+ * A sandbox whose label is loaded on a Darwin `launchctl` stub, serving the
+ * sandbox repository and running the 2.39.0 bundle, while the registry names
+ * a 2.46.0 install. A desk under `.worktrees/` holds a live pid when `agent`
+ * is set.
+ */
+const loadedStale = (name, agent) => {
+  const s = sandbox(name);
+  const installed = pluginCopy(s.plugins, '2.46.0');
+  registry(s.plugins, [{ scope: 'user', installPath: installed.top, version: '2.46.0' }]);
+  fs.appendFileSync(path.join(s.root, 'CLAUDE.md'), '- **Worktree root:** .worktrees\n');
+  const desk = path.join(s.root, '.worktrees', 'desk-a');
+  fs.mkdirSync(desk, { recursive: true });
+  if (agent) fs.writeFileSync(path.join(desk, '.plot-worker.pid'), `${process.pid}\n`);
+  const label = `com.plot-pm.unit-path-test-${process.pid}`;
+  const loaded = path.join(s.old.top, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs');
+  const block = ['gui/501/x = {', '\tpid = 4242', `\tworking directory = ${s.root}`, '\targuments = {', '\t\t/usr/bin/node', `\t\t${loaded}`, '\t}', '}']
+    .map((l) => `printf '%s\\n' '${l}'`).join('; ');
+  fs.writeFileSync(path.join(s.bin, 'launchctl'), `#!/bin/sh\ncase "$1 $2" in "print gui/"*"/${label}") ${block}; exit 0 ;; esac\nexit 113\n`);
+  fs.writeFileSync(path.join(s.bin, 'uname'), '#!/bin/sh\n[ "$1" = "-s" ] && echo Darwin || exec /usr/bin/uname "$@"\n');
+  fs.chmodSync(path.join(s.bin, 'uname'), 0o755);
+  const r = spawnSync('bash', [s.old.ctl, '--start', '--dry-run'], {
+    encoding: 'utf8',
+    cwd: s.root,
+    timeout: 60000,
+    env: { ...process.env, PLOT_UNATTENDED: undefined, PLOT_FLEET_LABEL: label, HOME: s.home, PLOT_PLUGIN_ROOT: s.plugins, PATH: `${s.bin}:${process.env.PATH}` },
+  });
+  return { ...r, label, loaded };
+};
+
+test('a loaded unit running another bundle than the install\'s is named for a reload', () => {
+  const r = loadedStale('reload', false);
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.ok(r.stderr.includes(`reloading '${r.label}': it runs ${r.loaded}`), r.stderr);
+  assert.doesNotMatch(r.stderr, /is already loaded/, r.stderr);
+});
+
+test('the reload refuses while an agent runs, and the start stops there', () => {
+  const r = loadedStale('reload-refused', true);
+  assert.equal(r.status, 1, `${r.stdout}${r.stderr}`);
+  assert.ok(r.stderr.includes(`reloading '${r.label}' would stop these running agents:\n  desk-a (pid ${process.pid})\n`), r.stderr);
+  assert.doesNotMatch(r.stdout, /would fill and load/, r.stdout);
+  assert.doesNotMatch(r.stderr, /is already loaded/, r.stderr);
 });

@@ -1135,9 +1135,10 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # bundle, which may be older than the loaded one or a desk's; and it refuses
   # while an agent runs, because the unload is `launchctl bootout` or
   # `systemctl --user disable --now`, which stop every agent the supervisor
-  # started (see `--restart` below). It prints 1 for a reload and 0 otherwise.
+  # started (see `--restart` below). It prints 1 for a reload and 0 otherwise,
+  # and exits 4 on the refusal; a missing or failed bundle reloads nothing.
   if [ "$mode" = start ] && ! old_label_refuses stop "$(plot_repo_root)" 2>/dev/null; then
-    reloading=$(running_agents | node "$script_dir/board/plot-plugin-install.mjs" --reload "$(supervisor_bundle_path)" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" "$LABEL") || exit 1
+    reloading=$(running_agents | node "$script_dir/board/plot-plugin-install.mjs" --reload "$(supervisor_bundle_path)" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" "$LABEL") || [ "$?" -ne 4 ] || exit 1
   fi
   [ "${reloading:-0}" = 1 ] || ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
   [ "$LABEL" = com.plot-pm.fleetd ] || { ! LABEL=com.plot-pm.fleetd UNIT_NAME=plot-fleetd old_label_refuses start-default || exit 1; }

@@ -68,7 +68,7 @@ export const EXIT = {
   /** The caller named no repository root. */
   usage: 2,
   /** `--reload`: an agent runs, and the reload would stop it. */
-  refused: 1,
+  refused: 4,
   /** `--refuse-marketplace`: the script runs from a marketplace checkout while an install applies. */
   marketplace: 3,
 } as const;
