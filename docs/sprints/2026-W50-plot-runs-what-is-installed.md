@@ -18,6 +18,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [ ] [every-plot-entry-runs-the-installed-plugin] Every Plot entry runs the installed plugin <!-- pr: #4193, branch: bug/a-gate-refuses-marketplace-paths -->
 
 ### Should Have
+- [ ] [the-board-installs-as-an-app] The board installs as an app <!-- pr: #3939, branch: docs/the-board-skill-names-the-install -->
 
 ### Could Have
 
@@ -28,4 +29,5 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 ## Notes
 
 ### Scope Changes
+- 2026-12-12: Added [the-board-installs-as-an-app] to Should — Max's plan (eins78), approved by jwloka 2026-12-12
 

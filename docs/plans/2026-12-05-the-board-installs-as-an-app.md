@@ -8,7 +8,7 @@
 - **Type:** feature
 - **Assignee:** eins78
 - **Approved:** 2026-12-12, jwloka, plan-PR #3939 merged
-- **Sprint:** <!-- optional, filled when plan is added to a sprint -->
+- **Sprint:** plot-runs-what-is-installed
 - **Review:** pr
 - **Impl:** own branches
 
