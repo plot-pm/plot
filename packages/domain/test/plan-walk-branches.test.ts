@@ -1300,3 +1300,102 @@ describe('readBranchReadings — a stored answer the host could not refresh carr
     });
   }
 });
+
+describe('readBranchReadings — a refless slice asks the PR its line names', () => {
+  const pr7 = (over: Record<string, unknown> = {}) =>
+    ({ number: 7, repo: '', head: 'feature/gone', base: 'main', state: 'MERGED', mergedAt: '2026-12-01T10:00:00Z', mergeCommit: 'sq1', draft: false, mergeable: 'unknown', review: 'none', checks: 'none', failingChecks: [], url: '', author: '', ...over }) as never;
+  const NAMED = line('feature/gone', { line: '- `feature/gone` — ship it → #7' });
+  const complete = (rows = '') => readCarriedPrStates(`feature_here\tOPEN\t-\t-\n${rows}.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n`)!;
+  const counting = (answer: () => ReturnType<Host['prState']>) => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github' });
+    const host: Host = { ...inner, prState: async (ref) => (asked.push(String(ref)), answer()) };
+    return { host, asked };
+  };
+  const merged = () => counting(async () => answered(pr7()));
+  const stage = async (host: Host, input: Partial<BranchStageInput>, branch: PlanRecordBranch = NAMED, refs: Refs = world({ merges: [] })) => {
+    const answer = await readBranchReadings(refs, host, estateOf(branch), { ...INPUT, askAbsent: true, prs: { kind: 'listed', listing: complete() }, ...input });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return answer.value.branches[0]!.readings;
+  };
+
+  it('reads a merged named PR where a complete listing omits the branch, and asks the host once', async () => {
+    const { host, asked } = merged();
+    const readings = await stage(host, {});
+    expect(readings.pr).toBe('MERGED');
+    expect(branchState(readings)).toBe('merged');
+    expect(asked).toEqual(['7']);
+  });
+
+  it('asks a number two slices name once, and settles only the slice whose branch is its head', async () => {
+    const { host, asked } = merged();
+    const answer = await readBranchReadings(
+      world({ merges: [] }),
+      host,
+      estateOf(NAMED, line('feature/again', { line: '- `feature/again` — again → #7' })),
+      { ...INPUT, askAbsent: true, prs: { kind: 'listed', listing: complete() } },
+    );
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(asked).toEqual(['7']);
+    expect(answer.value.branches.map((b) => b.readings.pr)).toEqual(['MERGED', 'none']);
+  });
+
+  it('reads merged over a stale OPEN listing row', async () => {
+    const { host, asked } = merged();
+    const readings = await stage(host, { prs: { kind: 'listed', listing: complete('feature_gone\tOPEN\t-\t-\n') } });
+    expect(readings.pr).toBe('MERGED');
+    expect(asked).toEqual(['7']);
+  });
+
+  it('leaves the reading as before on an OPEN, CLOSED or absent PR and on a refusal', async () => {
+    const answers: Array<() => ReturnType<Host['prState']>> = [
+      async () => answered(pr7({ state: 'OPEN', mergedAt: null })),
+      async () => answered(pr7({ state: 'CLOSED', mergedAt: null })),
+      async () => answered(null),
+      async () => failed(),
+    ];
+    for (const answer of answers) {
+      const { host, asked } = counting(answer);
+      const readings = await stage(host, {});
+      expect(asked).toEqual(['7']);
+      expect(readings.pr).toBe('none');
+      expect(branchState(readings)).toBe('open');
+    }
+  });
+
+  it('asks each number a line names in order and stops at the first merged one', async () => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github' });
+    const states: Record<string, ReturnType<Host['prState']>> = {
+      '12': Promise.resolve(answered(pr7({ number: 12, state: 'CLOSED', mergedAt: null }))),
+      '13': Promise.resolve(answered(pr7({ number: 13 }))),
+    };
+    const host: Host = { ...inner, prState: async (ref) => (asked.push(String(ref)), states[String(ref)] ?? answered(null)) };
+    const readings = await stage(host, {}, line('feature/gone', { line: '- `feature/gone` — ship it → #12 → #13 → #14' }));
+    expect(readings.pr).toBe('MERGED');
+    expect(asked).toEqual(['12', '13']);
+  });
+
+  it('ignores a merged answer whose head names another branch', async () => {
+    const { host } = counting(async () => answered(pr7({ head: 'feature/other' })));
+    const readings = await stage(host, {});
+    expect(readings.pr).toBe('none');
+  });
+
+  it('asks nothing for a branch with a ref, a line with no number, a branch the index settles, or an offline stage', async () => {
+    const withRef = merged();
+    const held = await stage(withRef.host, {}, NAMED, world({ merges: [], tips: { 'feature/gone': 't9' } }));
+    expect(withRef.asked).toEqual([]);
+    expect(held.pr).toBe('none');
+    const bare = merged();
+    await stage(bare.host, {}, line('feature/gone', { line: '- `feature/gone` — ship it' }));
+    expect(bare.asked).toEqual([]);
+    const stored = merged();
+    const settledRead = await stage(stored.host, { indexSettled: settled('feature/gone') });
+    expect(stored.asked).toEqual([]);
+    expect(settledRead.pr).toBe('MERGED');
+    const offline = merged();
+    await stage(offline.host, { offline: true });
+    expect(offline.asked).toEqual([]);
+  });
+});

@@ -298,7 +298,10 @@ const ownState = (readings: BranchReadings): BranchState => {
     // Positive evidence only. Where none exists — a squash merge, a
     // hand-rewritten subject, a branch genuinely never started — `open` stands.
     if (readings.mergeSubjectFound) return 'merged';
-    // The local walk is out of evidence, so the host is asked. It may only ever
+    // The local walk is out of evidence, so the host is asked: by branch, and
+    // for a squash merge with no merge commit by the PR the slice line names
+    // (`→ #N`), which the walk asks even where the listing is complete. A
+    // squashed slice whose line names no PR reads `open` here. It may only ever
     // move this branch from `open` to `merged`: a miss, a CLOSED pull request,
     // or a host that could not answer all fall through.
     if (readings.pr === 'MERGED') return 'merged';
