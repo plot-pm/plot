@@ -548,6 +548,19 @@ agents_pass() {
   done
 }
 
+# One line per desk whose agent process is alive, `  <desk> (pid <pid>)`, the
+# same pid reading `agents_pass` takes. Prints nothing when no agent runs.
+running_agents() {
+  local wt pid
+  resolve_wt_root
+  for wt in "$wt_root"/"$wt_prefix"*; do
+    [ -d "$wt" ] || continue
+    pid=$(_plot_pid_readings "$wt" | cut -f1)
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && printf '  %s (pid %s)\n' "$(basename "$wt")" "$pid"
+  done
+  return 0
+}
+
 # Unloads the job under `$LABEL`, then polls until the init system no longer
 # holds the label, bounded by `--wait`. Returns 0 once the label is gone and 1
 # while it is still loaded at the bound. Sets `unload_rc` to the unload
@@ -862,6 +875,10 @@ if [ "$mode" = "status" ]; then
     # written for up to 60 s — so a reader gets the number and this derives
     # nothing from it.
     [ -z "$tick_age" ] || echo "  last tick: ${tick_age}s ago (a busy tick writes at most every 60 s)"
+    # A LOADED UNIT IS STALE WITH NO PROCESS BEHIND IT TOO: after `/plugin
+    # update` removes the old cache directory, the job it names exits at once.
+    bundle=$(supervisor_bundle_path)
+    [ -z "$bundle" ] || node "$script_dir/board/plot-plugin-install.mjs" --stale-unit "$bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null
     printf '  Most often a crash loop: KeepAlive restarts it and it exits again, so the label stays held.\n  Read why before restarting: %s (startup and crash output: fleetd.err, or the journal under systemd)\n  then repair it: /plot-fleet --stop, then /plot-fleet --start\n' "$repo_root/.plot/logs/fleetd.log"
   else
     # THREE STATES WHERE THERE WERE TWO, AND THE REPAIR IS PRINTED. The two
@@ -1113,15 +1130,25 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   # `--restart` asks with the `stop` verb: `start` refuses a unit that is loaded
   # whatever it serves, and a restart's unit is loaded by definition. `stop`
   # proceeds for `this` and refuses `another` and `unknown`.
-  # A LOADED UNIT OF THIS CHECKOUT THAT NAMES ANOTHER BUNDLE IS RELOADED, the
-  # way the old label is migrated above: unloaded here, then filled and loaded
-  # below. `--status` names such a unit as STALE.
+  # A LOADED UNIT OF THIS CHECKOUT THAT NAMES ANOTHER BUNDLE THAN THE INSTALL'S
+  # IS RELOADED, the way the old label is migrated above: decided here, unloaded
+  # after the write probe, then filled and loaded below. `--status` names such a
+  # unit as STALE. Only an `installed` answer reloads: every other word fills
+  # this copy's own bundle, which may be older than the loaded one or a desk's.
+  # THE RELOAD REFUSES WHILE AN AGENT RUNS. The unload is `launchctl bootout` or
+  # `systemctl --user disable --now`, which stop every agent the supervisor
+  # started (see `--restart` below), so the refusal names each agent and the
+  # sequence that stops them on purpose.
   loaded_fleetd=$(supervisor_bundle_path)
-  if [ "$mode" = start ] && [ -n "$loaded_fleetd" ] && [ "$loaded_fleetd" != "$fleetd" ] && ! old_label_refuses stop "$(plot_repo_root)" 2>/dev/null; then
+  if [ "$mode" = start ] && [ "${plugin_word:-}" = installed ] && [ -n "$loaded_fleetd" ] && [ "$loaded_fleetd" != "$fleetd" ] && ! old_label_refuses stop "$(plot_repo_root)" 2>/dev/null; then
     echo "reloading '$LABEL': it runs $loaded_fleetd"; reloading=1
-    [ "$dry_run" = 1 ] || unload_supervisor || { printf "plot-fleetctl: '%s' did NOT unload within %ss (the unload exited %s)\n" "$LABEL" "$wait_bound" "$unload_rc" >&2; exit 1; }
+    live_agents=$(running_agents) || exit 1
+    if [ -n "$live_agents" ]; then
+      printf "plot-fleetctl: reloading '%s' would stop these running agents:\n%s\n  Stop the fleet first: /plot-fleet --stop, then /plot-fleet --start\n" "$LABEL" "$live_agents" >&2
+      exit 1
+    fi
   fi
-  [ "${reloading:-0}$dry_run" = 11 ] || ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
+  [ "${reloading:-0}" = 1 ] || ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
   [ "$LABEL" = com.plot-pm.fleetd ] || { ! LABEL=com.plot-pm.fleetd UNIT_NAME=plot-fleetd old_label_refuses start-default || exit 1; }
 
   # REFUSAL 5 — the worker command cannot write. One `-p` run of the project's
@@ -1157,6 +1184,10 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   fi
 
   PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-write-probe.mjs" "$("$script_dir/plot-config.sh" get "Worker command" "" 2>/dev/null)" || exit 1
+
+  # THE STALE UNIT IS UNLOADED AFTER EVERY REFUSAL, so a refused start leaves
+  # the loaded supervisor running.
+  [ "${reloading:-0}" = 0 ] || unload_supervisor || { printf "plot-fleetctl: '%s' did NOT unload within %ss (the unload exited %s)\n" "$LABEL" "$wait_bound" "$unload_rc" >&2; exit 1; }
 
   # THE RELOAD SIGNALS THE SUPERVISOR ALONE. `reloadCommand` names `kickstart
   # -k` or `systemctl --user restart`, which leave every agent running, where

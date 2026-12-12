@@ -259,7 +259,7 @@ describe('staleUnitLine', () => {
 
   it('names the loaded bundle and the install bundle where they differ', () => {
     expect(staleUnitLine(OLD, installed, () => true)).toBe(
-      `  STALE UNIT: it runs ${OLD}, not the applicable install ${BUNDLE} (plot 2.45.0, user scope)\n    Reload it: /plot-fleet --start`,
+      `  STALE UNIT: it runs ${OLD}, not the applicable install ${BUNDLE} (plot 2.45.0, user scope)\n    Reload it: /plot-fleet --start (it refuses while agents run; then /plot-fleet --stop, then /plot-fleet --start)`,
     );
     expect(staleUnitLine(OLD, { ...installed, version: '' }, () => true)).toContain('(plot unknown, user scope)');
   });

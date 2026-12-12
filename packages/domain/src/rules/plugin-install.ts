@@ -316,6 +316,6 @@ export const staleUnitLine = (loaded: string, install: PluginInstall, exists: (p
   if (loaded === '' || wanted.registry !== 'installed' || wanted.fleetd === loaded) return '';
   return (
     `  STALE UNIT: it runs ${loaded}, not the applicable install ${wanted.fleetd} ` +
-    `(plot ${install.version || 'unknown'}, ${install.scope} scope)\n    Reload it: /plot-fleet --start`
+    `(plot ${install.version || 'unknown'}, ${install.scope} scope)\n    Reload it: /plot-fleet --start (it refuses while agents run; then /plot-fleet --stop, then /plot-fleet --start)`
   );
 };
