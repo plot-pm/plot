@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Rounds:** 3
 - **Approved:** 2026-12-12, jwloka, plan-PR #3935 merged
+- **Started:** 2026-12-12, Jan Wloka, `infra/typed-js-config`
 
 ## Changelog
 
