@@ -1144,7 +1144,7 @@ export const storeRow = (
       ? predecessor.headSince
       : new Date(now).toISOString();
   }
-  // The GitHub rollup arm only; absent everywhere else, never defaulted.
+  // The GitHub rollup arm and Bitbucket's rich rows; absent where the host did not read them, never defaulted.
   if (pr.plotReview !== undefined) row.plotReview = pr.plotReview;
   if (typeof pr.plotReviewSha === 'string' && pr.plotReviewSha !== '') row.plotReviewSha = pr.plotReviewSha;
   if (typeof pr.plotReviewAt === 'string' && pr.plotReviewAt !== '') row.plotReviewAt = pr.plotReviewAt;
