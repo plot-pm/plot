@@ -26,7 +26,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [x] [a-poll-hook-refusal-counts-as-no-denial] A poll-hook refusal counts as no denial (#2547) <!-- pr: #4165, branch: bug/a-poll-hook-refusal-counts-as-no-denial -->
 - [ ] [the-board-says-when-its-index-or-stream-fails] The board says when its index or stream fails (#1832) <!-- pr: #4161, branch: bug/the-board-says-when-its-index-or-stream-fails -->
 - [ ] [the-brief-indicator-ends-when-the-brief-lands] The brief indicator ends when the brief lands (#1832) <!-- pr: #4166, branch: bug/the-brief-indicator-ends-when-the-brief-lands -->
-- [ ] [a-tracer-plans-phase-and-deliverable-live-in-the-domain] A tracer plan's phase and deliverable live in the domain (#1831) <!-- pr: #4164, branch: bug/a-tracer-plans-phase-and-deliverable-live-in-the-domain -->
+- [x] [a-tracer-plans-phase-and-deliverable-live-in-the-domain] A tracer plan's phase and deliverable live in the domain (#1831) <!-- pr: #4164, branch: bug/a-tracer-plans-phase-and-deliverable-live-in-the-domain -->
 - [ ] [discovery-ticket-lanes-agree-with-their-readings] Discovery ticket lanes agree with their readings (#1829) <!-- pr: #4162, branch: bug/discovery-ticket-lanes-agree-with-their-readings -->
 - [x] [the-tracker-read-cannot-lose-the-list] The tracker read cannot lose the list (#1829) <!-- pr: #4167, branch: bug/the-tracker-read-cannot-lose-the-list -->
 - [ ] [the-topic-set-is-a-domain-rule] The topic set is a domain rule (#1829) <!-- pr: #4169, branch: feature/the-topic-set-is-a-domain-rule -->
