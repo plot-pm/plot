@@ -1363,6 +1363,19 @@ describe('readBranchReadings — a refless slice asks the PR its line names', ()
     }
   });
 
+  it('asks each number a line names in order and stops at the first merged one', async () => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github' });
+    const states: Record<string, ReturnType<Host['prState']>> = {
+      '12': Promise.resolve(answered(pr7({ number: 12, state: 'CLOSED', mergedAt: null }))),
+      '13': Promise.resolve(answered(pr7({ number: 13 }))),
+    };
+    const host: Host = { ...inner, prState: async (ref) => (asked.push(String(ref)), states[String(ref)] ?? answered(null)) };
+    const readings = await stage(host, {}, line('feature/gone', { line: '- `feature/gone` — ship it → #12 → #13 → #14' }));
+    expect(readings.pr).toBe('MERGED');
+    expect(asked).toEqual(['12', '13']);
+  });
+
   it('ignores a merged answer whose head names another branch', async () => {
     const { host } = counting(async () => answered(pr7({ head: 'feature/other' })));
     const readings = await stage(host, {});

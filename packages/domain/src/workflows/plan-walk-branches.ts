@@ -305,9 +305,10 @@ const readingOfPr = (pr: Pr | null): PrReading => {
  *
  * THE PER-NAME HOST QUESTIONS are bounded by names the listing cannot answer:
  * a branch with no remote ref, a prerequisite, and the PR a refless native
- * slice's line names (`→ #N` or `PR: #N`, read by `slicePrNumber`). The named
- * PR is asked by number, once per walk, even where the listing is complete,
- * and only a `MERGED` answer whose head is the slice's branch moves `pr`. A
+ * slice's line names (`→ #N` or `PR: #N`, read by `slicePrNumber`). Each named
+ * PR is asked by number, in line order and once per walk, even where the
+ * listing is complete. The first `MERGED` answer whose head is the slice's
+ * branch moves `pr` and ends the asks for that slice. A
  * squashed slice whose line names no PR still reads `open` from a complete
  * listing; `→ commit <sha>` on its line proves it.
  *
@@ -635,12 +636,17 @@ export const readBranchReadings = async (
         // branch with a ref answers from the list alone; a merge subject or a
         // landed commit already proves a refless one, so neither is asked. A
         // foreign branch is never asked of this repository's host. A refless
-        // native branch the walk does not read as merged asks the PR its line
+        // native branch the walk does not read as merged asks each PR its line
         // names, even where the listing is complete.
         const refless = !ownStored && refTip === null && !proven && !commitsLanded && foreignRepo === null;
         let pr: PrReading = ownStored ? 'MERGED' : refless ? await askedPrFor(line.branch) : prFor(line.branch);
-        const named = refless && pr !== 'MERGED' && mayAsk && line.line !== undefined ? slicePrNumber(line.line) : null;
-        if (named !== null && (await namedPrMerged(line.branch, named))) pr = 'MERGED';
+        const named = refless && pr !== 'MERGED' && mayAsk && line.line !== undefined ? slicePrNumber(line.line) : [];
+        for (const number of named) {
+          if (await namedPrMerged(line.branch, number)) {
+            pr = 'MERGED';
+            break;
+          }
+        }
         branches.push({
           plan: record.file,
           branch: line.branch,
