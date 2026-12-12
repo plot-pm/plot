@@ -48,8 +48,13 @@ describe('plot-plugin-install entry', () => {
     });
   });
 
-  it('answers no-install for a project entry of another repository', () => {
+  it('answers other-install for a project entry of another repository', () => {
     const port = portOf([{ scope: 'project', installPath: INSTALL, version: '2.45.0', projectPath: '/work/other' }]);
+    expect(answerOf([REPO], port).out).toBe('other-install\t-\t-\t-\n');
+  });
+
+  it('answers no-install for a registry with no Plot record', () => {
+    const port: PluginRegistry = { read: () => answered({ version: 2, plugins: {} }) };
     expect(answerOf([REPO], port).out).toBe('no-install\t-\t-\t-\n');
   });
 

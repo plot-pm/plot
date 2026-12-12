@@ -620,114 +620,50 @@ brief_prompt() { # $1 = branch, $2 = slug
 # would refuse it and demand an update nobody needs. One missing directory is
 # what breaks a brief session, so that is what is read.
 #
-# IT FAILS TOWARD ALLOWING. An unreadable or absent `installed_plugins.json`
-# means CANNOT VERIFY, not broken: a project running Plot from a checkout with
-# no plugin install at all is a supported shape, and refusing it would break
-# dispatch for everyone who never installed the plugin. It says the check could
-# not be made, and proceeds.
+# IT FAILS TOWARD ALLOWING. An unreadable or absent `installed_plugins.json`,
+# or one with no Plot record at all, means CANNOT VERIFY, not broken: a project
+# running Plot from a checkout with no plugin install at all is a supported
+# shape, and refusing it would break dispatch for everyone who never installed
+# the plugin. It says the check could not be made, and proceeds.
 #
 # `PLOT_PLUGIN_ROOT` is the override, the same one `plot-board-probe.sh` uses so
-# tests need not depend on `$HOME`.
-plugin_registry() { printf '%s/installed_plugins.json' "${PLOT_PLUGIN_ROOT:-${HOME:-}/.claude/plugins}"; }
+# tests need not depend on `$HOME`. The path is printed in messages only; the
+# bundle resolves its own default.
+plugin_registry() { printf '%s/installed_plugins.json' "${PLOT_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins}"; }
 
-# Every `installPath` recorded for a plugin whose key starts `plot@`, one per
-# line. The marketplace half of the key is not fixed — `plot@plot-marketplace`
-# here, but a repository may serve Plot from a marketplace under any name — so
-# the prefix is what is matched rather than the whole key.
-#
-# `awk` rather than `node` or `jq`: this script shells to neither anywhere else,
-# and a check that fails toward allowing must not acquire a dependency whose
-# absence it would then have to read as "cannot verify" on every machine that
-# lacks it.
-#
-# IT DOES NOT DEPEND ON THE FILE'S LINE BREAKS. The registry Claude Code writes
-# is pretty-printed, one field per line, and a line-oriented read of it works —
-# but only because of how it happens to be formatted, and this check's wrong
-# answer is silent. Measured 2026-09-07 against a compact registry written by
-# hand: the whole object on two lines, and the reader found no install at all,
-# reported "could not verify" and allowed. Safe, and still wrong about a file
-# that was perfectly readable.
-#
-# So the text is flattened to one token per line FIRST — every `"…"` string and
-# every `[` `]` `{` `}` on its own line — and the scan then walks tokens rather
-# than lines. Formatting stops being an input.
-#
-# The bracket depth is what scopes a key: a plugin's entry runs from the `[`
-# after its key to the `]` that closes it, so an `installPath` is attributed to
-# the key whose array still encloses it. Tracking the key alone would let the
-# LAST `plot@…` key claim every install after it in the file.
-plugin_install_paths() { # → one installPath per line, for keys matching plot@*
-  awk '
-    {
-      line = $0
-      while (length(line) > 0) {
-        c = substr(line, 1, 1)
-        if (c == "\"") {
-          # A JSON string, taken whole: scan to the closing quote, honouring
-          # backslash escapes so a quote inside a value does not end it early.
-          v = ""; i = 2
-          while (i <= length(line)) {
-            ch = substr(line, i, 1)
-            if (ch == "\\") { v = v substr(line, i + 1, 1); i += 2; continue }
-            if (ch == "\"") break
-            v = v ch; i++
-          }
-          print "S" v
-          line = substr(line, i + 1)
-        } else if (c == "[" || c == "]" || c == "{" || c == "}") {
-          print "P" c
-          line = substr(line, 2)
-        } else {
-          line = substr(line, 2)
-        }
-      }
-    }
-  ' "$1" 2>/dev/null | awk '
-    # `pending` is the string most recently seen, which is a KEY when the next
-    # token opens a container. `depth` is where this plugin"s array closes.
-    /^P\[/ {
-      depth++
-      if (pending ~ /^plot@/ && inplot == 0) { inplot = 1; plotdepth = depth }
-      pending = ""; next
-    }
-    /^P\]/ {
-      if (inplot && depth == plotdepth) inplot = 0
-      depth--; pending = ""; next
-    }
-    /^P/ { pending = ""; next }
-    /^S/ {
-      v = substr($0, 2)
-      if (want) { if (inplot && v != "") print v; want = 0; pending = ""; next }
-      if (v == "installPath") { want = 1; next }
-      pending = v
-    }
-  '
+# The Plot install that APPLIES to this repository, as
+# `board/plot-plugin-install.mjs` answers it: Claude Code's own scope order, a
+# `project` or `local` entry only where its `projectPath` is the main checkout.
+# Sets `plugin_word plugin_scope plugin_version plugin_path`, each `-` where
+# empty. A missing bundle and a failed run read `unread`: the exit code decides,
+# never whether stdout is empty.
+plugin_install_read() {
+  local answer bundle="$script_dir/board/plot-plugin-install.mjs"
+  answer=$(node "$bundle" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" 2>/dev/null) || answer=$'unread\t-\t-\t-'
+  IFS=$'\t' read -r plugin_word plugin_scope plugin_version plugin_path <<< "$answer"
+  case "$plugin_path" in "~/"*) plugin_path="${HOME:-}/${plugin_path#\~/}" ;; esac
 }
 
 # Can a spawned agent reach `plot-implement`?
 #
-#   0 — yes: some recorded install carries `skills/plot-implement/`
-#   1 — no: the registry was read, Plot is installed, and none of its installs
-#           carry the skill. This is the refusal.
-#   2 — cannot verify: no registry, unreadable, or no `plot@*` entry at all.
-#           Allowed, and said.
+#   0 — yes: the applicable install carries `skills/plot-implement/`
+#   1 — no: the applicable install lacks the skill, or every Plot record
+#           belongs to another repository (`other-install`). Another
+#           repository's install never rescues this one. This is the refusal.
+#   2 — cannot verify: no registry, unreadable, no bundle, or no `plot@*`
+#           record at all (`unread`, `no-install`). Allowed, and said.
 #
 # The three-way answer is the whole point. Collapsing "cannot verify" into
 # either of the others is how this check would break a repository running Plot
 # from a checkout, or wave through the exact install that produced two empty
 # logs.
 implement_skill_reach() { # → 0 reachable, 1 unreachable, 2 unverifiable
-  local reg paths p
-  reg=$(plugin_registry)
-  [ -n "$reg" ] && [ -r "$reg" ] || return 2
-  paths=$(plugin_install_paths "$reg")
-  [ -n "$paths" ] || return 2
-  while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    case "$p" in "~/"*) p="${HOME:-}/${p#\~/}" ;; esac
-    [ -d "$p/skills/plot-implement" ] && return 0
-  done <<< "$paths"
-  return 1
+  plugin_install_read
+  case "$plugin_word" in
+    installed) [ -d "$plugin_path/skills/plot-implement" ] && return 0; return 1 ;;
+    other-install) return 1 ;;
+    *) return 2 ;;
+  esac
 }
 
 # What the refusal SAYS, and it is the shape `plot-fleetctl.sh:306` uses for a
@@ -735,17 +671,16 @@ implement_skill_reach() { # → 0 reachable, 1 unreachable, 2 unverifiable
 #
 # IT NAMES A REPAIR AN OPERATOR CAN PERFORM. Plot cannot install its own plugin;
 # updating an install is an action on a machine. So the message reports what was
-# read — which installs, and that none carries the skill — and names the command
-# that fixes it. Nothing here installs or updates anything.
-implement_unreachable_report() { # prints the reading and the repair, indented
-  local reg p
-  reg=$(plugin_registry)
+# read — the install that applies, and that it lacks the skill — and names the
+# command that fixes it. Nothing here installs or updates anything.
+implement_unreachable_report() { # prints the reading and the repair, indented; after implement_skill_reach
   echo "      no-implement-skill — the agent this would spawn cannot reach \`/plot-implement\`"
-  echo "      read: $reg"
-  while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    echo "        install: $p (no skills/plot-implement/)"
-  done <<< "$(plugin_install_paths "$reg")"
+  echo "      read: $(plugin_registry)"
+  if [ "$plugin_word" = installed ]; then
+    echo "        install: $plugin_path ($plugin_scope scope, version $plugin_version; no skills/plot-implement/)"
+  else
+    echo "        no Plot install applies to $(plot_repo_root): every plot@ record is another repository's"
+  fi
   echo "      A prompt naming a skill the agent does not have resolves to nothing,"
   echo "      whatever its wording — measured twice as a 33-byte log reading"
   echo "      \`Unknown command: /plot-implement\`. Refusing before spawning is what"
@@ -755,15 +690,14 @@ implement_unreachable_report() { # prints the reading and the repair, indented
   echo "      Or write the brief yourself: /plot-implement $1"
 }
 
-# THE THIRD ANSWER, and it allows. A registry that cannot be read says nothing
-# about whether the skill is there — a project running Plot from a checkout with
-# no plugin install at all is a supported shape, and refusing it would break
-# dispatch for everyone who never installed the plugin. So the run says the
-# check could not be made and proceeds, which is what keeps a silent skip from
-# reading as a verified pass.
-implement_unverifiable_note() {
+# THE THIRD ANSWER, and it allows. A registry that cannot be read, or one with
+# no Plot record, says nothing about whether the skill is there — a project
+# running Plot from a checkout with no plugin install at all is a supported
+# shape. So the run says the check could not be made and proceeds, which is
+# what keeps a silent skip from reading as a verified pass.
+implement_unverifiable_note() { # after implement_skill_reach
   echo "      could not verify that the agent can reach the implement skill —"
-  echo "      no readable plugin registry at $(plugin_registry); proceeding"
+  echo "      the plugin registry at $(plugin_registry) read $plugin_word; proceeding"
 }
 
 request_brief() { # $1 = branch, $2 = slug → 0 if a command was started

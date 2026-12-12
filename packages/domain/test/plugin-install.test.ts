@@ -157,8 +157,15 @@ describe('pluginInstall', () => {
     expect(pluginInstall(null, REPO)).toEqual({ registry: 'unread', scope: '', installPath: '', version: '' });
   });
 
-  it('answers no-install where only another repository has a project install', () => {
+  it('answers other-install where only another repository has a project install', () => {
     const reading = registry([{ scope: 'project', installPath: PROJECT, projectPath: '/work/other' }]);
-    expect(pluginInstall(reading, REPO).registry).toBe('no-install');
+    expect(pluginInstall(reading, REPO)).toEqual({ registry: 'other-install', scope: '', installPath: '', version: '' });
+  });
+
+  it('answers no-install where the registry holds no Plot record', () => {
+    expect(pluginInstall({ version: 2, plugins: {} }, REPO).registry).toBe('no-install');
+    expect(pluginInstall({ version: 2, plugins: { 'essentials@m': [{ scope: 'user', installPath: USER }] } }, REPO).registry).toBe(
+      'no-install',
+    );
   });
 });
