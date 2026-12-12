@@ -74,7 +74,8 @@ test('probe: emits the documented top-level fields', () => {
   const p = probe(r);
   for (const key of [
     'node', 'node_floor', 'git', 'bash', 'git_root', 'cwd_is_root',
-    'artifact', 'artifact_source', 'has_plot_config', 'plan_dir',
+    'artifact', 'artifact_source', 'artifact_registry', 'artifact_install',
+    'has_plot_config', 'plan_dir',
     'plan_files', 'git_host', 'gh', 'bb', 'jen', 'ci_signals',
   ]) {
     assert.ok(key in p, `missing field: ${key}`);
@@ -351,6 +352,118 @@ test('probe: a host without a plugin directory falls through to checkout', () =>
     env: { PLOT_PLUGIN_ROOT: path.join(tmp, 'does-not-exist'), PLOT_NPM_BIN: '/nonexistent' },
   });
   assert.equal(p.artifact_source, 'checkout');
+});
+
+// --- `installed_plugins.json`: the installed plugin, not the marketplace ---
+//
+// The defect, measured 2026-12-10 with plot@plot-marketplace 2.45.0 installed
+// at user scope: the probe answered `marketplaces/plot-marketplace/`, the git
+// checkout of the MARKETPLACE, which tracks its default branch. The plugin a
+// session loads is `cache/plot-marketplace/plot/<version>/`, the `installPath`
+// the registry records. Every case below keeps a marketplaces copy present, so
+// a probe that still searched it first would fail rather than pass by absence.
+
+/** Add an install under `cache/` carrying an artifact (or not), returning its installPath. */
+function cachedInstall(plugins, version, { withArtifact = true } = {}) {
+  const installPath = path.join(plugins, 'cache', 'plot-marketplace', 'plot', version);
+  const board = path.join(installPath, 'skills', 'plot', 'scripts', 'board');
+  fs.mkdirSync(board, { recursive: true });
+  if (withArtifact) fs.writeFileSync(path.join(board, 'board-server.mjs'), `// installed ${version}\n`);
+  return installPath;
+}
+
+/** Write `installed_plugins.json` with these plot@plot-marketplace entries. */
+function writeRegistry(plugins, entries) {
+  fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({
+    version: 2,
+    plugins: {
+      'other@elsewhere': [{ scope: 'user', installPath: '/nonexistent/other', version: '9.9.9' }],
+      'plot@plot-marketplace': entries,
+    },
+  }, null, 2));
+}
+
+test('probe: the user install the registry names wins over the marketplace checkout', () => {
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const installPath = cachedInstall(plugins, '2.45.0');
+  writeRegistry(plugins, [{ scope: 'user', installPath, version: '2.45.0' }]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(p.artifact_source, 'plugin');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// installed 2.45.0');
+  assert.equal(p.artifact_registry, 'installed');
+  assert.equal(p.artifact_install, installPath);
+});
+
+test('probe: a project install for this repository wins over the user install', () => {
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const user = cachedInstall(plugins, '2.45.0');
+  const project = cachedInstall(plugins, '2.38.0');
+  const elsewhere = cachedInstall(plugins, '2.30.0');
+  writeRegistry(plugins, [
+    { scope: 'user', installPath: user, version: '2.45.0' },
+    // ANOTHER repository's project install, listed first: it must not apply here.
+    { scope: 'project', installPath: elsewhere, version: '2.30.0', projectPath: path.join(tmp, 'another-repo') },
+    { scope: 'project', installPath: project, version: '2.38.0', projectPath: fs.realpathSync(r) },
+  ]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// installed 2.38.0');
+  assert.equal(p.artifact_registry, 'installed');
+  assert.equal(p.artifact_install, project);
+});
+
+test('probe: with no registry the marketplace checkout is still searched first', () => {
+  // Cursor, an npm install, a copied plugin: no `installed_plugins.json`, and
+  // the search answers exactly as it did before the registry was read.
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin({ cacheVersions: ['2.45.0'] });
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(p.artifact_source, 'plugin');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  assert.equal(p.artifact_registry, 'unread');
+  assert.equal(p.artifact_install, '');
+});
+
+test('probe: an install lacking the artifact falls back and says so', () => {
+  // The fallback picks ANOTHER copy than the installed version, so the report
+  // must name both the reading and the install it could not use.
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const installPath = cachedInstall(plugins, '2.45.0', { withArtifact: false });
+  writeRegistry(plugins, [{ scope: 'user', installPath, version: '2.45.0' }]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(p.artifact_source, 'plugin');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  assert.equal(p.artifact_registry, 'install-missing-artifact');
+  assert.equal(p.artifact_install, installPath);
+});
+
+test('probe: a registry naming no install for this repository falls back and says so', () => {
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const elsewhere = cachedInstall(plugins, '2.30.0');
+  writeRegistry(plugins, [
+    { scope: 'project', installPath: elsewhere, version: '2.30.0', projectPath: path.join(tmp, 'another-repo') },
+  ]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// live artifact');
+  assert.equal(p.artifact_registry, 'no-install');
+  assert.equal(p.artifact_install, '');
+});
+
+test('probe: a declared Board artifact does not ask the registry', () => {
+  const r = repoWith({
+    'skills/plot/scripts/board/board-server.mjs': '// checkout artifact\n',
+  }, {
+    config: '- **Plan directory:** docs/plans/\n'
+      + '- **Board artifact:** skills/plot/scripts/board/board-server.mjs\n',
+  });
+  const plugins = fakePlugin();
+  writeRegistry(plugins, [{ scope: 'user', installPath: cachedInstall(plugins, '2.45.0'), version: '2.45.0' }]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
+  assert.equal(p.artifact_source, 'checkout');
+  assert.equal(p.artifact_registry, 'not-asked');
 });
 
 const CLIS = ['gh', 'bb', 'jen'];
