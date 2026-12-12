@@ -25,6 +25,7 @@ import { handleClaim } from './claim.js';
 import { handleFleetSettings } from './fleet-settings.js';
 import { handleTransition } from './transition.js';
 import { refuseIfGated } from './write-gate.js';
+import { appAssetAt } from './app-manifest.js';
 import { agentPanel } from './agent-panel.js';
 import { workerLog } from './worker-log.js';
 import { exitWhenIdle, exitWithParent } from './lifetime.js';
@@ -1012,6 +1013,14 @@ async function handleRequest(
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(clientHtml);
+    return;
+  }
+
+  // The web app manifest and its icons, served from memory beside the page.
+  const appAsset = appAssetAt(url.pathname, opts.repoRoot);
+  if (appAsset) {
+    res.writeHead(200, { 'Content-Type': appAsset.type });
+    res.end(appAsset.body);
     return;
   }
 

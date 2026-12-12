@@ -1025,7 +1025,8 @@ const EXPECTED_FILES = 112;
 // 798 → 799 on 2026-12-11: the one `it(` in the new `main-run-blocked.browser.test.ts` (110 → 111 files): at 375 px the run main waits behind sits under You › Unblock with its age `1h`, its Open run link to the run's address, no page scroll and no content past its card. Added, not moved.
 // 799 → 801 on 2026-12-11: the two `it(` added to `release-delivery-visual.browser.test.ts`: with the release split over two sprints a plan row shows `<sprint slug> · <Tier>` beside its plan name at 1280 px, and at 375 px no plan row's content passes its right edge, the plan name stays visible and the tier label hides. Added, not moved.
 // 801 → 803 on 2026-12-11: the two `it(` in the new `a-proven-tracer-card-says-so.browser.test.ts` (111 → 112 files): a proven tracer card in Design shows `proven` and offers Deliver, and a slice named Setup that holds a `<!-- spike -->` branch shows the spike badge while its sibling shows none. Added, not moved.
-const EXPECTED_TESTS = 803;
+// 803 → 804 on 2026-12-12: the one `it(` added to `the-board-serves-under-a-path.browser.test.ts`: behind the stripping proxy, the page's manifest link resolves under the path, the manifest, the touch icon and every manifest icon load through it, and `start_url` and `scope` resolve to it. Added, not moved.
+const EXPECTED_TESTS = 804;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
