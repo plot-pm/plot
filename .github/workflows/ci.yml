@@ -2021,6 +2021,21 @@ jobs:
             ./scripts/check-shell-lines.sh pr
           fi
 
+      # NEW CODE IS TYPESCRIPT. `scripts/check-js-allowlist.sh` refuses a
+      # `.js`, `.mjs` or `.cjs` file that the change adds outside the generated
+      # bundles and the changesets plugin, and a suppression comment in a file
+      # `scripts/tsconfig.node-ts.json` includes. It reads the same base as the
+      # shell count above; `test/reconcile/js-allowlist-gate.test.ts` holds it.
+      - name: No new JavaScript
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            ./scripts/check-js-allowlist.sh push "${{ needs.select.outputs.push_base || github.event.before }}"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            ./scripts/check-js-allowlist.sh pr "origin/$GITHUB_BASE_REF"
+          else
+            ./scripts/check-js-allowlist.sh pr
+          fi
+
       - name: The shell that decides does not grow
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
@@ -2597,7 +2612,10 @@ jobs:
         run: pnpm --filter @plot-pm/domain typecheck
 
       - name: Board typecheck
-        run: pnpm run typecheck
+        run: pnpm --filter @plot-pm/board typecheck
+
+      - name: Node TypeScript typecheck
+        run: pnpm run typecheck:node-ts
 
       - name: Fleet typecheck
         run: pnpm --filter @plot-pm/fleet typecheck
@@ -2747,13 +2765,14 @@ jobs:
         run: pnpm run build:board
 
       # THE GATE TESTS RUN ON EVERY CHANGE. They are an `always` entry of
-      # `Local checks` (`** = node --test test/reconcile/*gate*.test.mjs`),
+      # `Local checks` (`** = node --test test/reconcile/*gate*.test.mjs
+      # 'test/reconcile/*gate*.test.ts'`),
       # and the helper contract jobs now run only the contract tests a change
       # names, so this step keeps them on every pull request. They read the
       # generated bundles, so they run after the build above.
       - name: Gate tests
         timeout-minutes: 10
-        run: ./scripts/owned-run.sh node --test --test-reporter=tap --test-timeout=300000 test/reconcile/*gate*.test.mjs
+        run: ./scripts/owned-run.sh node --test --test-reporter=tap --test-timeout=300000 test/reconcile/*gate*.test.mjs 'test/reconcile/*gate*.test.ts'
 
       # BOUNDED like the helper contract suite in its own two jobs: each half's
       # step carries a `timeout-minutes` because the suite once wedged until
@@ -3044,7 +3063,7 @@ jobs:
       - name: Fleet bundle tests
         if: ${{ needs.select.outputs.fleet != 'false' }}
         timeout-minutes: 10
-        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec node --test test/*.test.mjs
+        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec node --test test/*.test.mjs 'test/*.test.ts'
 
       # A GATE, like the domain's coverage gate above and for the same reason:
       # `loop-writes.ts` and `worker-loop.ts` are reachable from a plain call
