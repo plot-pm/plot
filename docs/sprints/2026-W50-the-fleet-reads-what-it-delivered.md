@@ -32,6 +32,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [x] [the-topic-set-is-a-domain-rule] The topic set is a domain rule (#1829) <!-- pr: #4169, branch: feature/the-topic-set-is-a-domain-rule -->
 - [x] [story-text-reads-as-written] Story text reads as written (#1829) <!-- pr: #4168, branch: bug/story-text-reads-as-written -->
 - [x] [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] The phase parser and the double-claim sweep have corpus pairs (#1854) <!-- pr: #4163, branch: bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs -->
+- [ ] [the-sprint-member-gate-reads-plans-and-not-their-links] The sprint-member gate reads plans and not their links (#4187) <!-- pr: #4188, branch: bug/the-sprint-member-gate-reads-plans-and-not-their-links -->
 
 ### Could Have
 - [x] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->
@@ -53,4 +54,5 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - 2026-12-11: Added [the-topic-set-is-a-domain-rule] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 - 2026-12-11: Added [story-text-reads-as-written] to Should — older review findings, triaged 2026-12-11; approved by jwloka, no panel
 - 2026-12-11: Added [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] to Should — older review findings, corrected after its review; approved by jwloka 2026-12-11
+- 2026-12-12: Added [the-sprint-member-gate-reads-plans-and-not-their-links] to Should — the gate refused every merge of new sprint plans (#4187); approved by jwloka 2026-12-12
 
