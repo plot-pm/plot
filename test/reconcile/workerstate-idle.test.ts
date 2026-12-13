@@ -76,7 +76,6 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const stateLib = path.join(scripts, 'plot-worker-state.sh');
-const manifestLib = path.join(scripts, 'plot-agent-manifest.sh');
 
 // ═══════════════════════════════════════════════════════════════════════════
 // plot_worker_idle_now — THE BOUNDARY, over the function directly

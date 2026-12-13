@@ -36,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const deliver = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
@@ -84,7 +85,8 @@ const deliverPlan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) =
     try {
       out = execFileSync('bash', [deliver, 'phased'],
         { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    } catch (e) {
+    } catch (caught) {
+      const e = execFailure(caught);
       out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
       code = e.status ?? 1;
     }
@@ -121,7 +123,8 @@ const deliverPlan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) =
     try {
       second = execFileSync('bash', [deliver, 'phased'],
         { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    } catch (e) {
+    } catch (caught) {
+      const e = execFailure(caught);
       second = `${e.stdout ?? ''}${e.stderr ?? ''}`;
       secondCode = e.status ?? 1;
     }

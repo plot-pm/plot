@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { WithImplicitCoercion } from 'node:buffer';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const deliver = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
@@ -85,7 +86,8 @@ const run = (dir: string, args: string[]) => {
       cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
     });
     return { out, code: 0 };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     return { out: `${e.stdout ?? ''}${e.stderr ?? ''}`, code: e.status ?? 1 };
   }
 };

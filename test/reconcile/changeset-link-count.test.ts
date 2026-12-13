@@ -65,7 +65,7 @@ const changeset = (plan: string|null) =>
  * @param files - changeset basename to contents.
  * @returns the fixture root.
  */
-function treeWith(files: { [s: string]: unknown; }|ArrayLike<unknown>) {
+function treeWith(files: Record<string, string>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-changeset-count-'));
   writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'fixture-root' }));
   mkdirSync(path.join(dir, '.changeset'));

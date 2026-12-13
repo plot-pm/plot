@@ -42,7 +42,7 @@ const write = (work: string, file: string, text: string|NodeJS.ArrayBufferView<A
 };
 
 /** A repo holding one tracked helper, `a.sh`, and a README with its row. */
-const fixture = ({ build = BUILD_TEXT, rows = ['a.sh'] } = {}) => {
+const fixture = ({ build = BUILD_TEXT, rows = ['a.sh'] }: { build?: string | null; rows?: string[] } = {}) => {
   const work = mkdtempSync(path.join(tmpdir(), 'plot-helper-table-'));
   git(work, 'init', '-q', '-b', 'main');
   git(work, 'config', 'user.name', 'Fixture');
@@ -65,7 +65,7 @@ const run = (work: string) => {
   return { status: r.status, out: r.stdout + r.stderr };
 };
 
-const withFixture = (fn: { (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (arg0: string): void; }, options: { build?: string|undefined; rows?: string[]|undefined; }|undefined) => () => {
+const withFixture = (fn: { (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (arg0: string): void; }, options?: { build?: string | null; rows?: string[] }) => () => {
   const work = fixture(options);
   try {
     fn(work);

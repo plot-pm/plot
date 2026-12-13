@@ -32,15 +32,15 @@
 // export would change what `node --test` collects there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-const ENDING = '.plot-worker.ending.json';
 const LIMITED = '.plot-worker.limited';
 
 // SERIAL, for `second-slice.test.ts`'s reason: every test spawns a real loop
@@ -214,7 +214,8 @@ function runLoop(dir: string, wt: string, manifest: string, env = {}, timeout = 
       },
     });
     return { status: 0, stdout, stderr: '' };
-  } catch (err) {
+  } catch (caught) {
+    const err = execFailure(caught);
     return { status: err.status, stdout: err.stdout ?? '', stderr: err.stderr ?? '' };
   }
 }

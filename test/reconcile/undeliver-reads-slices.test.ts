@@ -42,7 +42,7 @@ const HEADING_FORM = (branches: any[]) => ['## Slices', '', ...branches.map((b: 
  * @param opts.failMeta replace `plot-plan-meta.sh` beside the script with one that exits 1.
  * @returns the repo path, the stub's argv log, and a runner for the script that takes the `--why` value.
  */
-const sandbox = ({ slices, pushed = [], prs = {}, index = {}, failMeta = false }) => {
+const sandbox = ({ slices, pushed = [], prs = {}, index = {}, failMeta = false }: { slices: string; pushed?: string[]; prs?: Record<string, { state: string; mergedAt?: string }[]>; index?: { active?: string; delivered?: string }; failMeta?: boolean }) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-undeliver-'));
   made.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -112,9 +112,9 @@ process.stdout.write(JSON.stringify(keep));
 
 const MERGED = { state: 'CLOSED', mergedAt: '2026-01-02T00:00:00Z' };
 const UNMERGED = { state: 'CLOSED' };
-const stateOf = (repo: string) => fs.readFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md'), 'utf8').match(/\*\*State:\*\* (\w+)/)[1];
+const stateOf = (repo: string) => fs.readFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md'), 'utf8').match(/\*\*State:\*\* (\w+)/)![1];
 
-for (const [name, form] of [['list form', LIST_FORM], ['heading form', HEADING_FORM]]) {
+for (const [name, form] of [['list form', LIST_FORM], ['heading form', HEADING_FORM]] satisfies [string, (branches: string[]) => string][]) {
   test(`${name}: a merged and deleted branch decides Approved`, () => {
     const s = sandbox({ slices: form(['feature/a']), prs: { 'feature/a': [MERGED] } });
     const r = s.run();
@@ -221,7 +221,7 @@ test('a failed branch read exits 1 and writes nothing', () => {
   assert.equal(s.calls(), '');
 });
 
-for (const [name, why, shown] of [['a line break', 'a\nb', /\$'\\n'/], ['a tab', 'a\tb', /\$'\\t'/]]) {
+for (const [name, why, shown] of [['a line break', 'a\nb', /\$'\\n'/], ['a tab', 'a\tb', /\$'\\t'/]] satisfies [string, string, RegExp][]) {
   test(`a --why holding ${name} exits 1 and writes nothing`, () => {
     const s = sandbox({ slices: LIST_FORM(['feature/a']), prs: { 'feature/a': [MERGED] } });
     const before = snapshot(s.repo);

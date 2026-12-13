@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { record, signalOwn } from './own-process.ts';
+import { execFailure } from './exec-failure.ts';
 
 // Ends a watcher and its children, then waits for the exit. `runOnce` blocks
 // the event loop, so `exit` can only be observed by awaiting here. The watcher
@@ -42,7 +43,7 @@ import { record, signalOwn } from './own-process.ts';
 const stopWatcher = async (watcher: ChildProcess) => {
   if (watcher.exitCode === null && watcher.signalCode === null) {
     const exited = new Promise((resolve) => watcher.once('exit', resolve));
-    try { process.kill(-watcher.pid, 'SIGKILL'); } catch { watcher.kill('SIGKILL'); }
+    try { process.kill(-watcher.pid!, 'SIGKILL'); } catch { watcher.kill('SIGKILL'); }
     await exited;
   }
 };
@@ -190,7 +191,8 @@ function runOnce(wt: string, manifest: string, extraEnv = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     return '';
-  } catch (err) {
+  } catch (caught) {
+    const err = execFailure(caught);
     // THE LOOP MAY END ON ITS OWN BOUND (124), OR ON WHATEVER FOLLOWS A
     // REJECTED PUSH (the manifest still names the same branch, so the loop
     // asks for it again and re-enters a wait this fixture's short budget also

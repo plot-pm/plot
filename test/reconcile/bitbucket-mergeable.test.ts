@@ -23,6 +23,10 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+/** The list of temporary directories this file made, hanging off `trackTemp`. */
+declare namespace trackTemp {
+  let paths: string[] | undefined;
+}
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) rmSync(dir, { recursive: true, force: true });
 });
@@ -70,7 +74,7 @@ const budgetEnvFor = (stubDir: string) => ({
   PLOT_BUDGET_ACCOUNT: BUDGET_ACCOUNT,
 });
 
-function runInRepo(args: string[], { repo, stubDir, env = {} }: { repo: string; stubDir: any; env?: { PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }; }) {
+function runInRepo(args: string[], { repo, stubDir, env = {} }: { repo: string; stubDir: string; env?: Record<string, string> }) {
   const res = spawnSync('bash', [adapter, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -129,7 +133,7 @@ function makeSandboxRepo() {
   return { workDir, bareDir, cleanSha, conflictSha };
 }
 
-function prRow({ id, state = 'OPEN', branch, baseBranch = 'main', headSha }) {
+function prRow({ id, state = 'OPEN', branch, baseBranch = 'main', headSha }: { id: number; state?: string; branch: string; baseBranch?: string; headSha: string }) {
   return JSON.stringify({
     id,
     state,

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -22,7 +23,7 @@ after(() => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const lint = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-story-lint.sh');
 
-function estate(stories: { [s: string]: unknown; }|ArrayLike<unknown>, plans = {}) {
+function estate(stories: Record<string, string>, plans: Record<string, string> = {}) {
   const dir = scratch('plot-lint-');
   const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
@@ -50,7 +51,8 @@ const plan = (slug: string, state: string, { plain = false } = {}) => {
 function run(dir: string) {
   try {
     return { code: 0, out: execFileSync('bash', [lint], { cwd: dir, encoding: 'utf8' }) };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     return { code: e.status, out: e.stdout?.toString() ?? '' };
   }
 }

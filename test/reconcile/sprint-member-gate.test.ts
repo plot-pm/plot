@@ -17,6 +17,10 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+/** The list of temporary directories this file made, hanging off `trackTemp`. */
+declare namespace trackTemp {
+  let paths: string[] | undefined;
+}
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) rmSync(dir, { recursive: true, force: true });
 });

@@ -12,13 +12,14 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const verify = path.join(
   here, '..', '..', 'skills', 'plot', 'scripts', 'plot-board-verify.sh',
 );
 
-let tmp: fs.PathLike;
+let tmp: string;
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-boardverify-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -46,12 +47,13 @@ server.listen(Number(process.env.PORT ?? 0), 'localhost', () => {
   return f;
 }
 
-function run(artifact: string, cwd: any) {
+function run(artifact: string, cwd: string) {
   try {
     return { status: 0, out: execFileSync('bash', [verify, artifact], {
       encoding: 'utf8', cwd, timeout: 30000,
     }) };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     return { status: e.status ?? 1, out: (e.stdout ?? '') + (e.stderr ?? '') };
   }
 }

@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
@@ -51,7 +52,8 @@ const branchesFrom = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) 
     try {
       out = execFileSync('bash', [script, '--dry-run', 'headings'],
         { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    } catch (e) {
+    } catch (caught) {
+      const e = execFailure(caught);
       out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
     }
     // The refusal names the branches and then advises what to do about them.
