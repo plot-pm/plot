@@ -160,8 +160,11 @@ describe('board: a Draft plan under review appears in Design', () => {
   });
 
   const cards = () => board.columns.flatMap((c: { cards: any; }) => c.cards);
-  const inPhase = (phase: string) =>
-    board.columns.find((c: { phase: any; }) => c.phase === phase).cards.map((c: { slug: any; }) => c.slug).sort();
+  const inPhase = (phase: string) => {
+    const column = board.columns.find((c: { phase: any; }) => c.phase === phase);
+    assert.ok(column);
+    return column.cards.map((c: { slug: any; }) => c.slug).sort();
+  };
 
   it('renders the Draft plan that exists only on an idea branch', () => {
     // The headline, and the reason both halves of this change are one change:
@@ -231,6 +234,7 @@ describe('board: a Draft plan under review appears in Design', () => {
 
     const next = await fetchBoard(server.port);
     const discovery = next.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(discovery);
     assert.ok(
       discovery.cards.some((c: { slug: string; }) => c.slug === 'arrived-late'),
       'a plan on a new branch must not be hidden by the tip cache',
@@ -243,6 +247,7 @@ describe('board: a Draft plan under review appears in Design', () => {
     // "Failed to load plan: HTTP 404" — one consumer seeing half the sources.
     const board = await fetchBoard(server.port);
     const discovery = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(discovery);
     assert.ok(discovery.cards.length > 0, 'fixture must produce a Draft card');
 
     for (const card of discovery.cards) {
@@ -481,6 +486,7 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
     // Dropping the wrong copy, or dropping both, would empty the column that
     // the whole surrounding suite exists to keep full.
     const discovery = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(discovery);
     assert.deepEqual(discovery.cards.map((c: { slug: any; }) => c.slug), ['board-shows-discovery']);
   });
 });

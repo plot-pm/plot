@@ -45,7 +45,20 @@ ${extra}`;
  * thing under test is which of two genuine git sources the board consults, and
  * a stubbed one would prove nothing about the read that failed in production.
  */
-function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTree = null } = {}) {
+type SprintFile = { name: string; content: string };
+type SplitRepo = { tmp: string; bare: string; author: string; board: string };
+
+function makeSplitRepo({
+  onRef = {},
+  inTree = {},
+  sprintOnRef = null,
+  sprintInTree = null,
+}: {
+  onRef?: Record<string, string>;
+  inTree?: Record<string, string>;
+  sprintOnRef?: SprintFile | null;
+  sprintInTree?: SprintFile | null;
+} = {}): SplitRepo {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-plan-source-'));
   const bare = path.join(tmp, 'origin.git');
   const author = path.join(tmp, 'author');
@@ -53,7 +66,7 @@ function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTr
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
   execFileSync('git', ['clone', '-q', bare, author], { stdio: ['ignore', 'pipe', 'ignore'] });
   const ga = RUN(author);
-  const write = (root: string, rel: string, body: unknown) => {
+  const write = (root: string, rel: string, body: string) => {
     fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body, 'utf8');
   };
@@ -73,7 +86,7 @@ function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTr
 }
 
 /** Advance `origin/main` after the board's checkout already exists. */
-function pushToRef(fx: { tmp?: string; bare?: string; author: any; board: any; }, rel: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
+function pushToRef(fx: SplitRepo, rel: string, body: string) {
   const ga = RUN(fx.author);
   fs.mkdirSync(path.join(fx.author, path.dirname(rel)), { recursive: true });
   fs.writeFileSync(path.join(fx.author, rel), body, 'utf8');
@@ -92,7 +105,7 @@ const cardFor = (board: Board, slug: string) => cardsOf(board).find((c: { slug: 
 
 describe('the board reads the ref, not the checkout', () => {
   describe('a plan approved on the ref and never pulled', () => {
-    let fx: { board: any; tmp: any; bare?: string; author?: string; };
+    let fx: SplitRepo;
     let server: RunningServer;
     before(async () => {
       // Item 1, in the measured shape: the ref says Approved, the checkout has
@@ -136,7 +149,7 @@ describe('the board reads the ref, not the checkout', () => {
   });
 
   describe('the one-directional merge', () => {
-    let fx: { board: any; tmp: any; bare?: string; author?: string; };
+    let fx: SplitRepo;
     let server: RunningServer;
     before(async () => {
       fx = makeSplitRepo({

@@ -234,7 +234,7 @@ async function waitForBridge(repo: string, port: any, { rows = 1 } = {}) {
 }
 
 describe('bridge: the last good pulse outlives the process', () => {
-  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, nofleet: { dir: any; cleanup: any; }, first: unknown, second: unknown, beforeRestart: { ready: unknown; rows: any[]; summary: { branches: any; }; ageSeconds: number; }, firstRequest: { ready: unknown; rows: string|any[]; }, afterRestart: { error: any; ready: unknown; rows: any[]; summary: { branches: unknown; }; ageSeconds: number; };
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, nofleet: { dir: any; cleanup: any; }, first: RunningServer | null, second: RunningServer, beforeRestart: { ready: unknown; rows: any[]; summary: { branches: any; }; ageSeconds: number; }, firstRequest: { ready: unknown; rows: string|any[]; }, afterRestart: { error: any; ready: unknown; rows: any[]; summary: { branches: unknown; }; ageSeconds: number; };
 
   before(async () => {
     fixture = makeRepo();

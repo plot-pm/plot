@@ -58,7 +58,7 @@ function realBinary(name: string) {
  * cannot tell the difference, which is what makes the count a measurement of
  * the shipped code rather than of a test double.
  */
-function makeShims(dir: fs.PathLike, log: string) {
+function makeShims(dir: string, log: string) {
   fs.mkdirSync(dir, { recursive: true });
   for (const name of ['git', 'bash']) {
     const real = realBinary(name);

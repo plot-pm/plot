@@ -12,7 +12,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import {
   ARTIFACT,
   REPO_ROOT,
@@ -38,6 +38,8 @@ const APPROVED = `# Ship the widget
  * matching `helpers.ts`, and matching the defect, where the survivors were
  * ordinary children that got orphaned rather than children cut loose on purpose.
  */
+type Launched = { launcher: ChildProcess; serverPid: number; port: number };
+
 function startLauncher(cwd: string, env = {}) {
   const script = `
     import { spawn } from 'node:child_process';
@@ -60,7 +62,7 @@ function startLauncher(cwd: string, env = {}) {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   record(proc.pid);
-  return new Promise((resolve, reject) => {
+  return new Promise<Launched>((resolve, reject) => {
     let out = '';
     const timer = setTimeout(() => {
       proc.kill('SIGKILL');
@@ -83,6 +85,7 @@ function startLauncher(cwd: string, env = {}) {
 
 /** Is this pid still a live process? */
 function alive(pid: number|undefined) {
+  if (pid === undefined) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -131,7 +134,7 @@ describe('reap refuses a pid this file never recorded as itself', () => {
 });
 
 describe('a test server exits when its launcher is killed', () => {
-  let tmp: string, started: unknown;
+  let tmp: string, started: Launched;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -161,7 +164,7 @@ describe('a test server exits when its launcher is killed', () => {
 });
 
 describe('the gate is PLOT_EXIT_WITH_PARENT and nothing else', () => {
-  let tmp: string, started: unknown;
+  let tmp: string, started: Launched;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -197,7 +200,7 @@ describe('the gate is PLOT_EXIT_WITH_PARENT and nothing else', () => {
 });
 
 describe("an operator's board is not killed by a parent that changes", () => {
-  let tmp: string, supervisor: { pid: any; kill: (arg0: string) => void; }, serverPid: any;
+  let tmp: string, supervisor: ChildProcess, serverPid: any;
 
   before(() => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -269,11 +272,11 @@ describe('no orphan survives a killed test run', () => {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     record(proc.pid);
-    let ports;
+    let ports: number[];
     let runnerRepo = '';
     try {
       try {
-        ports = await new Promise((resolve, reject) => {
+        ports = await new Promise<number[]>((resolve, reject) => {
           let out = '';
           let err = '';
           const timer = setTimeout(

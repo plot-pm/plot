@@ -60,7 +60,11 @@ describe('board: a declared map with three phases', () => {
   });
 
   it('places each plan state in the phase that lists it', () => {
-    const slugsIn = (phase: string) => board.columns.find((c: { phase: any; }) => c.phase === phase).cards.map((c: { slug: any; }) => c.slug).sort();
+    const slugsIn = (phase: string) => {
+      const column = board.columns.find((c: { phase: any; }) => c.phase === phase);
+      assert.ok(column);
+      return column.cards.map((c: { slug: any; }) => c.slug).sort();
+    };
     assert.deepEqual(slugsIn('Idea'), ['a-draft', 'in-design']);
     assert.deepEqual(slugsIn('Build'), ['an-approved']);
     assert.deepEqual(slugsIn('Done'), ['a-delivered', 'a-released']);
@@ -104,6 +108,7 @@ describe('board: a refused map falls back to the defaults and says why', () => {
   });
 
   it('carries the refusal for the banner', () => {
+    assert.ok(board.phaseMapRefusal);
     assert.match(board.phaseMapRefusal, /^Workflow phases: /);
   });
 });

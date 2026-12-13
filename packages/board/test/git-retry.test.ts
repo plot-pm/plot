@@ -135,7 +135,7 @@ describe('the teardown helper outlasts a process still writing into the tree', (
     fs.rmSync = (...args) => {
       calls++;
       if (calls <= times) {
-        const err = new Error(`${code}: injected, '${args[0]}'`);
+        const err: NodeJS.ErrnoException = new Error(`${code}: injected, '${args[0]}'`);
         err.code = code;
         throw err;
       }
@@ -206,7 +206,7 @@ describe('the stub fixture tears down through the retry', () => {
     fs.rmSync = (...args) => {
       calls++;
       if (calls <= times) {
-        const err = new Error(`${code}: injected, '${args[0]}'`);
+        const err: NodeJS.ErrnoException = new Error(`${code}: injected, '${args[0]}'`);
         err.code = code;
         throw err;
       }

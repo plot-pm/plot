@@ -45,7 +45,7 @@ async function settle(ms = 400) {
  * what replaces the old synchronous ordering — raising `settle`'s sleep instead
  * would trade a race for a slower race.
  */
-async function until(read: { (): boolean; (): boolean; (): Promise<any>; (): Promise<boolean>; (): any; }, what: string, timeoutMs = 10_000) {
+async function until<T>(read: () => T | Promise<T>, what: string, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = await read();

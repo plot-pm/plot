@@ -137,7 +137,9 @@ describe('board: contract fields + frontmatter visibility', () => {
     const board = await fetchBoard(server.port);
     // An approved plan with no Started record is Development now, not Design —
     // work waiting for an agent, beside the Start button that offers it.
-    const approved = board.columns.find((c: { phase: string; }) => c.phase === 'Development').cards;
+    const development = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(development);
+    const approved = development.cards;
     const fm = approved.find((c: { slug: string; }) => c.slug === 'frontmatter-plan');
     assert.ok(fm, 'frontmatter plan must render (it was invisible before)');
     assert.equal(fm.title, 'Frontmatter plan renders now', 'frontmatter title wins over H1');
@@ -151,7 +153,9 @@ describe('board: contract fields + frontmatter visibility', () => {
     // Design column's only member now that approved-unstarted work went to
     // Development, and a column is a partition.
     const board = await fetchBoard(server.port);
-    const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design').cards;
+    const designColumn = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(designColumn);
+    const design = designColumn.cards;
     const spike = design.find((c: { slug: string; }) => c.slug === 'sync-spike');
     assert.ok(spike, 'a Design-phase plan belongs in the Design column');
     assert.equal(spike.title, 'Spike the sync protocol');
@@ -164,7 +168,9 @@ describe('board: contract fields + frontmatter visibility', () => {
 
   it('extracts title / type / sprint / story / assignee from a canonical plan', async () => {
     const board = await fetchBoard(server.port);
-    const approved = board.columns.find((c: { phase: string; }) => c.phase === 'Development').cards;
+    const development = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(development);
+    const approved = development.cards;
     const card = approved.find((c: { slug: string; }) => c.slug === 'board-sync');
     assert.ok(card);
     assert.equal(card.title, 'Sync board columns');
@@ -252,6 +258,7 @@ describe('board: contract fields + frontmatter visibility', () => {
       hasSessionLog: false,
     });
     // The card facts: a live story with one plan, assigned to nobody.
+    assert.ok(facts);
     assert.equal(facts.identity.kind, 'story');
     assert.deepEqual(facts.progress.state, { value: { kind: 'story', status: 'active' } });
     assert.deepEqual(facts.progress.work, { unit: 'plans', done: { value: 0 }, total: 1 });
@@ -278,7 +285,9 @@ describe('board: missing optional dirs', () => {
     assert.equal(board.columns.length, 4);
     assert.deepEqual(board.sprints, []);
     assert.deepEqual(board.stories, []);
-    assert.equal(board.columns.find((c: { phase: string; }) => c.phase === 'Design').cards[0].slug, 'webhook-support');
+    const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(design);
+    assert.equal(design.cards[0].slug, 'webhook-support');
   });
 });
 
@@ -361,6 +370,7 @@ describe('board: Approved is Development, Ready or In progress, via the started 
     // still carries `started: false` so the Ready badge and button know it.
     const board = await fetchBoard(server.port);
     const dev = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(dev);
     const ready = dev.cards.find((c: { slug: string; }) => c.slug === 'ready-plan');
     assert.ok(ready, 'a Ready plan is Development now, not Design');
     assert.equal(ready.started, false);
@@ -368,12 +378,14 @@ describe('board: Approved is Development, Ready or In progress, via the started 
     // ...and it must NOT appear in Design: Design is design in progress, and a
     // plan waiting for an agent is not being designed.
     const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(design);
     assert.ok(!design.cards.some((c: { slug: string; }) => c.slug === 'ready-plan'));
   });
 
   it('an Approved plan WITH a Started record is in Development', async () => {
     const board = await fetchBoard(server.port);
     const dev = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(dev);
     const started = dev.cards.find((c: { slug: string; }) => c.slug === 'started-plan');
     assert.ok(started, 'work in flight is agent-led and belongs in Development');
     assert.equal(started.started, true);
@@ -385,6 +397,7 @@ describe('board: Approved is Development, Ready or In progress, via the started 
     // carry no flag that implies otherwise.
     const board = await fetchBoard(server.port);
     const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(design);
     const card = design.cards.find((c: { slug: string; }) => c.slug === 'draft-plan');
     assert.ok(card, 'a Draft plan belongs in Design');
     assert.equal(card.started, undefined);

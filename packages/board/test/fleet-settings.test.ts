@@ -25,7 +25,7 @@ async function fleetControls(port: any) {
 }
 
 /** POST a partial change with the headers a same-origin browser sends. */
-function postControls(port: any, patch: { [x: string]: string|boolean; autoDispatch?: boolean; parallelAgents?: string|number; autoReview?: boolean; }) {
+function postControls(port: any, patch: Record<string, string | number | boolean>) {
   return request(port, {
     method: 'POST',
     path: '/api/fleet-controls',
@@ -204,7 +204,7 @@ describe('POST /api/fleet-controls: the cap refuses to go below 1', () => {
 });
 
 describe('POST /api/fleet-controls: shared, not per-viewer', () => {
-  let tmp: string, first: unknown, second: unknown;
+  let tmp: string, first: RunningServer, second: RunningServer | undefined;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });

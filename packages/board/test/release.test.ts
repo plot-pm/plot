@@ -35,9 +35,9 @@ async function settle(ms = 400) {
  * FAILS naming `label` and the last value read when `timeout` passes — never a
  * silent `null` the assertions after it would misread.
  */
-const until = async (read: { (): string|null; (): true|null; (): true|null; (): true|null; (): true|null; (): any; }, label: string, timeout = 20_000) => {
+const until = async <T>(read: () => T | null | undefined | Promise<T | null | undefined>, label: string, timeout = 20_000) => {
   const deadline = Date.now() + timeout;
-  let last;
+  let last: T | null | undefined;
   for (;;) {
     last = await read();
     if (last !== undefined && last !== null) return last;
@@ -349,12 +349,12 @@ const alive = (pid: number) => {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    return err.code === 'EPERM';
+    return err instanceof Error && 'code' in err && err.code === 'EPERM';
   }
 };
 
 describe('POST /api/release: a release outlives a board stop, and holds its slug until it ends', () => {
-  let tmp: string, first: unknown, second: unknown, stub: { dir: any; release: any; cleanup: any; block: any; };
+  let tmp: string, first: RunningServer, second: RunningServer, stub: { dir: any; release: any; cleanup: any; block: any; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -392,8 +392,10 @@ describe('POST /api/release: a release outlives a board stop, and holds its slug
     assert.notEqual(scriptPid, first.pid);
 
     // Stop the board ALONE, the way a restart does; the script leads its own group.
-    process.kill(first.pid, 'SIGTERM');
-    await until(() => (alive(first.pid) ? null : true), `the board ${first.pid} did not exit`);
+    const boardPid = first.pid;
+    assert.ok(boardPid, 'the first board reported no pid');
+    process.kill(boardPid, 'SIGTERM');
+    await until(() => (alive(boardPid) ? null : true), `the board ${boardPid} did not exit`);
     assert.ok(alive(scriptPid), 'the release script must outlive the board');
     assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /the board exited/);
 
