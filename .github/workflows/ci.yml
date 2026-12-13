@@ -141,6 +141,9 @@ jobs:
   #                       `packages/fleet` check (the census rows live in
   #                       `packages/fleet/test/census/`), or a changed path
   #                       under `skills/plot/scripts/`
+  #   node-floor          a changed path under `skills/plot/scripts/`,
+  #                       `packages/board/build.ts`, `packages/fleet/build.ts`
+  #                       or this workflow
   #   checks              every change, except a plan-only one
   # The board and the fleet import the domain, so a domain change selects both.
   #
@@ -181,6 +184,8 @@ jobs:
       e2e: ${{ steps.map.outputs.e2e }}
       macos: ${{ steps.map.outputs.macos }}
       census: ${{ steps.map.outputs.census }}
+      # A shipped script, a bundle build file or this workflow changed.
+      node22: ${{ steps.map.outputs.node22 }}
       # `false` only for a pull request whose answer reads `planOnly: true`.
       checks: ${{ steps.map.outputs.checks }}
       # EMPTY UNLESS THE DECISION STEP SUCCEEDED, so a failed read, fetch or
@@ -293,7 +298,7 @@ jobs:
           set -uo pipefail
           every() {
             echo "Every job runs: $1"
-            for key in corpus contracts board delivery domain fleet e2e macos census checks; do echo "$key=true"; done >> "$GITHUB_OUTPUT"
+            for key in corpus contracts board delivery domain fleet e2e macos census node22 checks; do echo "$key=true"; done >> "$GITHUB_OUTPUT"
             printf 'corpus_tests=\ncontracts_tests=\n' >> "$GITHUB_OUTPUT"
             echo "Every job runs: $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -851,6 +856,111 @@ jobs:
             test/reconcile/script-name-gate.test.ts \
             test/reconcile/state-gate.test.ts \
             test/reconcile/temp-paths-gate.test.ts
+
+  # ── The adopter floor: the shipped scripts and bundles on Node 22.18. ──────
+  #
+  # Node 22.18 is the lowest Node that runs a `.ts` file without a flag, and
+  # the floor `plot-node-floor.sh` checks. Every other job runs `.nvmrc`'s
+  # Node 26, so only this job proves the floor. It installs and builds on
+  # Node 26, then switches to 22.18.0 and runs two steps:
+  #
+  #   - the contract tests of the shipped `.ts` scripts under
+  #     `skills/plot/scripts/`, listed below. `host.test.ts` also names
+  #     them, and it stays in `helper-contracts-*` only: it took 182 s
+  #     locally on 2026-12-13, and it tests the host CLI rather than the
+  #     Node floor.
+  #   - `test/reconcile/node-floor-smoke.ts`, which starts every bundle under
+  #     `skills/plot/scripts/board/` with no input. It excludes
+  #     `plot-worker-start.mjs`, `plot-fleetctl-start.mjs`, `plot-fleetd.mjs`
+  #     and the `plot-fleetctl.sh` path, because each refuses every major but
+  #     `.nvmrc`'s (`rules/node-pin.ts`). `node-floor.test.ts` holds the list.
+  #
+  # Selected by a change under `skills/plot/scripts/`, a bundle build file or
+  # this workflow (`node22` in `scripts/ci-job-map.jq`). Required through
+  # `validate`.
+  node-floor:
+    runs-on: ubuntu-latest
+    needs: [select, gates]
+    if: ${{ !cancelled() && needs.gates.result == 'success' && needs.select.outputs.node22 != 'false' }}
+    # 10 minutes, NOT MEASURED ON A RUNNER YET. Measured locally 2026-12-13
+    # on Node 22.18.0: about 90 s of tests and 6 s of smoke; the install and
+    # the board build add what `select` takes, 24 to 30 s.
+    timeout-minutes: 10
+    steps:
+      - name: Guard the dispatched run
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/changeset-release/main" ]; then
+            echo "::error::a dispatched run is only valid on refs/heads/changeset-release/main, got $GITHUB_REF"
+            exit 1
+          fi
+          if [ -z "${EXPECTED_SHA:-}" ]; then
+            echo "::error::expected_sha is empty, so this run is unpinned"
+            exit 1
+          fi
+          if [ "$GITHUB_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::head moved: expected $EXPECTED_SHA, testing $GITHUB_SHA"
+            exit 1
+          fi
+          echo "Dispatched run pinned to $GITHUB_SHA on $GITHUB_REF"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the board bundles
+        run: pnpm run build:board
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.18.0
+
+      - name: Confirm node is 22.18.0
+        run: |
+          set -euo pipefail
+          node --version
+          if [ "$(node --version)" != "v22.18.0" ]; then
+            echo "::error::node on PATH is $(node --version), not v22.18.0"
+            exit 1
+          fi
+
+      - name: The shipped .ts scripts' tests on Node 22.18
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          files="
+            test/reconcile/node-floor.test.ts
+            test/reconcile/adoption-guide.test.ts
+            test/reconcile/app-key-path.test.ts
+            test/reconcile/github-app-absent.test.ts
+            test/reconcile/host-commit-status.test.ts
+            test/reconcile/host-commit-status-corpus.test.ts
+            test/reconcile/host-https-gate.test.ts
+            test/reconcile/marketplace-refusal.test.ts
+            test/reconcile/merger-token-check.test.ts
+            test/reconcile/pushmain.test.ts
+            test/reconcile/review-writer.test.ts
+            test/reconcile/verify-pinned-run.test.ts
+          "
+          echo "Running on $(node --version):"
+          printf '  %s\n' $files | tee -a "$GITHUB_STEP_SUMMARY"
+          node --test --test-reporter=spec --test-timeout=120000 $files
+
+      - name: Smoke every bundle on Node 22.18
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node test/reconcile/node-floor-smoke.ts | tee -a "$GITHUB_STEP_SUMMARY"
 
   # ── The process census: does this change start more processes? ───────────
   #
@@ -1718,7 +1828,7 @@ jobs:
   #
   # Plan: `docs/plans/2026-11-09-quality-gates-fail-fast.md`. Every tier-2 job
   # (`checks`, `corpus`, `helper-contracts-1`, `helper-contracts-2`,
-  # `board-integration`, `macos-shell-contract`) and the process census
+  # `board-integration`, `macos-shell-contract`, `node-floor`) and the process census
   # `needs:` this job and runs only when it ended `success`, so a red static
   # gate ends the run here and skips every job still waiting. A job already
   # running in the same tier runs to its end; nothing cancels the run,
@@ -3102,7 +3212,7 @@ jobs:
   # THE BRANCH RULESET REQUIRES `validate` AND `plot/review` (measured
   # 2026-10-20, ruleset 24412719). A split job is not a required check by
   # itself, so this job reports `checks`, `helper-contracts-1`,
-  # `helper-contracts-2` and `board-integration` under the one required name. `corpus` and
+  # `helper-contracts-2`, `board-integration` and `node-floor` under the one required name. `corpus` and
   # `macos-shell-contract` report on their own and are not required, as before.
   #
   # `needs:` ALONE DOES NOT FAIL THIS JOB. When a needed job fails, GitHub
@@ -3117,7 +3227,7 @@ jobs:
   # the run before any job's `if:` is evaluated.
   validate:
     runs-on: ubuntu-latest
-    needs: [select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration]
+    needs: [select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor]
     if: ${{ !cancelled() }}
     # 5 minutes. Measured 2026-11-09 on runs 42543760580 and 42542438425: 4 s
     # and 3 s. The job checks nothing out; the cap bounds a hung runner.
@@ -3162,6 +3272,8 @@ jobs:
           BOARD_INTEGRATION: ${{ needs.board-integration.result }}
           BOARD_INTEGRATION_SELECTED: ${{ needs.select.outputs.board }}
           BOARD_INTEGRATION_REUSED: ${{ needs.select.outputs.reuse_board }}
+          NODE_FLOOR: ${{ needs.node-floor.result }}
+          NODE_FLOOR_SELECTED: ${{ needs.select.outputs.node22 }}
         run: |
           set -euo pipefail
           failed=0
@@ -3189,6 +3301,7 @@ jobs:
           require helper-contracts-1 "$HELPER_CONTRACTS_1" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require helper-contracts-2 "$HELPER_CONTRACTS_2" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require board-integration "$BOARD_INTEGRATION" "$BOARD_INTEGRATION_SELECTED" "${BOARD_INTEGRATION_REUSED:-}"
+          require node-floor "${NODE_FLOOR:-}" "${NODE_FLOOR_SELECTED:-}"
           if [ "$failed" -ne 0 ]; then
             exit 1
           fi

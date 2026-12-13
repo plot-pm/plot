@@ -89,7 +89,7 @@ const mapRun = ({ event = 'pull_request', asked = 'success', changed = '', selec
 /** Runs the map step and answers its outputs. */
 const map = (inputs: { event?: any; asked?: any; pushBase?: any; changed?: any; selection?: any; pushEvery?: any; }) => mapRun(inputs).out;
 
-const JOBS = ['corpus', 'contracts', 'board', 'delivery', 'domain', 'fleet', 'e2e', 'macos', 'census'];
+const JOBS = ['corpus', 'contracts', 'board', 'delivery', 'domain', 'fleet', 'e2e', 'macos', 'census', 'node22'];
 /** The path-selected jobs and `checks`, which only a plan-only answer skips. */
 const ALL_JOBS = [...JOBS, 'checks'];
 
@@ -406,6 +406,37 @@ test('a selected gate test selects macOS without a changed .sh', () => {
   assert.equal(out.census, 'false');
 });
 
+test('a shipped script, a build file or the workflow selects the Node 22.18 job, and nothing else does', () => {
+  for (const file of [
+    'skills/plot/scripts/plot-host.sh',
+    'skills/plot/scripts/plot-new-script.ts',
+    'packages/board/build.ts',
+    'packages/fleet/build.ts',
+    '.github/workflows/ci.yml',
+    'test/reconcile/node-floor-smoke.ts',
+  ]) {
+    const out = map({ changed: `${file}\n`, selection: answer({ checks: [always] }) });
+    assert.equal(out.node22, 'true', file);
+  }
+  for (const [suite, file] of [
+    ['packages/board', 'packages/board/src/server/fleet.ts'],
+    ['packages/domain', 'packages/domain/src/rules/queue.ts'],
+    ['packages/fleet', 'packages/fleet/src/x.ts'],
+  ]) {
+    const out = map({
+      changed: `${file}\n`,
+      selection: answer({ checks: [{ suite, command: 'vitest related …', tests: [], always: false }, always] }),
+    });
+    assert.equal(out.node22, 'false', file);
+  }
+});
+
+test('validate fails a node-floor job that failed or skipped while selected', () => {
+  assert.equal(aggregate({ ...green, NODE_FLOOR: 'failure' }), 1, 'failed');
+  assert.equal(aggregate({ ...green, NODE_FLOOR: 'skipped' }), 1, 'skipped while selected');
+  assert.equal(aggregate({ ...green, NODE_FLOOR: 'skipped', NODE_FLOOR_SELECTED: 'false' }), 0, 'not selected');
+});
+
 test('a census or fleet change selects the process census, and a board change does too', () => {
   for (const [suite, file] of [
     ['packages/fleet', 'packages/fleet/test/census/census-report.ts'],
@@ -498,9 +529,9 @@ test('gates needs select and runs unless cancelled', () => {
 
 // ── validate: the one required check ────────────────────────────────────────
 
-test('validate needs select, gates, checks, both helper contract halves and board-integration, and runs unless cancelled', () => {
+test('validate needs select, gates, checks, both helper contract halves, board-integration and node-floor, and runs unless cancelled', () => {
   const head = jobBlock('validate').split('\n    steps:')[0];
-  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration\]$/m);
+  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor\]$/m);
   assert.doesNotMatch(head, /helper-contracts[,\]]/, 'no needs: entry may name the unsplit helper-contracts job');
   assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
 });
@@ -521,6 +552,8 @@ const green = {
   HELPER_CONTRACTS_SELECTED: 'true',
   BOARD_INTEGRATION: 'success',
   BOARD_INTEGRATION_SELECTED: 'true',
+  NODE_FLOOR: 'success',
+  NODE_FLOOR_SELECTED: 'true',
 };
 
 test('validate passes when every job ended success', () => {

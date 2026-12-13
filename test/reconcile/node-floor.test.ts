@@ -170,3 +170,37 @@ test('a load failure fails, an exit runs, and a bundle alive at the bound loaded
     ],
   );
 });
+
+/** The lines of the `node-floor` job in ci.yml, with the comment block above it. */
+const nodeFloorJob = () => {
+  const ci = fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const from = ci.indexOf('  # ── The adopter floor');
+  const start = ci.indexOf('\n  node-floor:\n');
+  assert.ok(from !== -1 && start > from, 'ci.yml holds the node-floor job and its comment');
+  const next = ci.slice(start + 1).search(/\n {2}[#a-z]/);
+  return ci.slice(from, start + 1 + next);
+};
+
+// `host.test.ts` names the shipped scripts too and runs in `helper-contracts-*`
+// only; the job's comment says why.
+test('the Node 22.18 job runs every test that names a shipped .ts script', () => {
+  const job = nodeFloorJob();
+  const ran = [...job.matchAll(/^ {12}(test\/reconcile\/\S+\.test\.ts)$/gm)].map((m) => m[1]);
+  const shipped = fs.readdirSync(scripts).filter((f) => f.endsWith('.ts'));
+  const naming = fs
+    .readdirSync(path.join(root, 'test', 'reconcile'))
+    .filter((f) => /\.test\.(ts|mjs)$/.test(f) && f !== 'host.test.ts')
+    .filter((f) => {
+      const text = fs.readFileSync(path.join(root, 'test', 'reconcile', f), 'utf8');
+      return shipped.some((s) => text.includes(s));
+    })
+    .map((f) => `test/reconcile/${f}`);
+  assert.deepEqual([...ran].sort(), naming.sort());
+  assert.match(job, /node test\/reconcile\/node-floor-smoke\.ts/);
+});
+
+test('the Node 22.18 job names each excluded bundle', () => {
+  const job = nodeFloorJob();
+  for (const name of EXCLUDED) assert.ok(job.includes(`\`${name}\``), `the node-floor job does not name ${name}`);
+  assert.match(job, /node-version: 22\.18\.0/);
+});
