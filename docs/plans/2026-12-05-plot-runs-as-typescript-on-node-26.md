@@ -21,6 +21,7 @@
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-b`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-a`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-c`
+- **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-d`
 
 ## Changelog
 
