@@ -42,7 +42,7 @@ const NOT_A_DESK = new Set(['.git', 'node_modules']);
 const DESK_DEPTH = 4;
 
 /** Every `.plot-worker.wrapper.pid` under `dir`, to `depth` levels. */
-const wrapperFiles = (dir: fs.PathLike, depth: number) => {
+const wrapperFiles = (dir: string, depth: number): string[] => {
   if (depth < 0) return [];
   let entries;
   try {
@@ -91,9 +91,9 @@ const WRAPPER = { command: 'PLOT_WRAPPER_PID_FILE' };
  *
  * @param target the fixture tree about to be removed.
  */
-const endDesks = (target: any) => {
+const endDesks = (target: string) => {
   const desks = wrapperFiles(target, DESK_DEPTH)
-    .map((file: any) => ({ file, pid: readPid(file)?.pid ?? 0 }))
+    .map((file) => ({ file, pid: readPid(file)?.pid ?? 0 }))
     .filter(({ pid }) => pid > 1 && pid !== process.pid);
   // SIGTERM FIRST: `plot-tmp.sh` traps remove their temp entries on it and
   // cannot on SIGKILL; the wrapper ignores it and ends once its agent has.
@@ -122,7 +122,7 @@ const present = (target: fs.PathLike) => {
     fs.lstatSync(target);
     return true;
   } catch (err) {
-    if (err?.code === 'ENOENT') return false;
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw err;
   }
 };
@@ -152,14 +152,14 @@ const leftUnder = (target: fs.PathLike) => {
  *
  * A tree still present after the last attempt fails the caller by name.
  */
-export const removeTree = (target: fs.PathLike, { retries = 10, delayMs = 25 } = {}) => {
+export const removeTree = (target: string, { retries = 10, delayMs = 25 } = {}) => {
   endDesks(target);
   for (let attempt = 0; ; attempt++) {
     let failure = null;
     try {
       fs.rmSync(target, { recursive: true, force: true });
     } catch (err) {
-      if (!STILL_BEING_WRITTEN.has(err?.code)) throw err;
+      if (!STILL_BEING_WRITTEN.has((err as NodeJS.ErrnoException).code ?? '')) throw err;
       failure = err;
     }
     if (failure === null && !present(target)) return;

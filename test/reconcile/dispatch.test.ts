@@ -2442,7 +2442,7 @@ test('dispatch: consults no candidate-side prediction', () => {
 
   const declared = repoWithInFlight('nopredict-declared');
   declared.committedWork('bug/other-plan', { 'App.tsx': 'x\n' });
-  // Describe the candidate's files as loudly as any rejected design would have:
+  // Describe the candidate's files as loudly as each rejected design would have:
   // a Touches: field, a scope-guard glob, and the colliding path spelled out.
   const plan = path.join(declared.repo, 'plans', '2026-01-01-f.md');
   fs.writeFileSync(plan, fs.readFileSync(plan, 'utf8').replace(
