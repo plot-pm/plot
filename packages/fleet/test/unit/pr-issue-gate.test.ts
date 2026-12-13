@@ -14,7 +14,7 @@ import {
   type PrState,
 } from '../../src/shared/pr-refresh.ts';
 import { PR_REFRESH_MS } from '../../src/shared/fleet-scan.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { withSaidListing } from './listing-over-said.ts';
 
 // The PR pass reads the issue gate (D28): the spike's Acceptance items 3 and 4,

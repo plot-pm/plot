@@ -24,7 +24,7 @@ export interface EstateSource {
    * `built` is the board the caller ALREADY read, passed so the real source can
    * take its columns instead of reading the estate a second time — one
    * `cat-file --batch` and one parser spawn per request, which
-   * `plan-read-shape.test.mjs` enforces. A mock ignores both arguments and
+   * `plan-read-shape.test.ts` enforces. A mock ignores both arguments and
    * answers from fixtures.
    */
   columns(opts: BuildBoardOptions, built: FleetStateAnswer): Column[];
@@ -209,7 +209,7 @@ export const boardState = async ({
   // `buildBoard(opts)`. Two full board builds per request, each doing its own
   // `cat-file --batch` and its own `plot-plan-meta.sh` spawn.
   //
-  // `plan-read-shape.test.mjs` measures exactly that and caught it: two batch
+  // `plan-read-shape.test.ts` measures exactly that and caught it: two batch
   // reads where its contract allows one. Its own comment prices the regression
   // at ~8 s on this repo's estate, and the guard exists so a board build does
   // not cost more processes because a repo has more plans.

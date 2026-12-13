@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { run } from '../../src/server/entry/main.ts';
 
 const temps: string[] = [];
@@ -249,7 +249,7 @@ describe('plot-ask spawner --from-board', () => {
   // `main.ts` reads fd 0 SYNCHRONOUSLY via `readFileSync(0, ...)`. Vitest's own
   // stdin is not a pipe a synchronous read can serve, so this mode is
   // exercised through a real child process with a real piped stdin — the same
-  // shape `test/reconcile/plan-hints.test.mjs` uses for `plangate`, which reads
+  // shape `test/reconcile/plan-hints.test.ts` uses for `plangate`, which reads
   // stdin the same way. It runs against the SHIPPED bundle rather than this
   // source file directly, so it needs a local rebuild first; CI's own
   // `test:board` step rebuilds before running anything under `test/`.

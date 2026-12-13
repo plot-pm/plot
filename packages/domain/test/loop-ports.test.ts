@@ -228,7 +228,7 @@ describe('treesGit: resetOnto clears bookkeeping and repairs the generated bundl
     fs.mkdirSync(path.join(origin, 'packages/board'), { recursive: true });
     fs.mkdirSync(path.join(origin, 'skills/plot'), { recursive: true });
     fs.writeFileSync(
-      path.join(origin, 'packages/board/build.mjs'),
+      path.join(origin, 'packages/board/build.ts'),
       [
         "const shippedServer = path.join(here, '../../skills/plot/server.mjs');",
         "const shippedAsk = path.join(here, '../../skills/plot/ask.mjs');",

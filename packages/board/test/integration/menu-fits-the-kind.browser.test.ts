@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 import { type AgentRow, type Fleet, type Board, type Stuck } from '../../src/contract/schema.ts';
 
 /**

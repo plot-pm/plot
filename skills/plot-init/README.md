@@ -262,7 +262,7 @@ handed a wall of settings they never chose.
 
 ## Tests
 
-`test/reconcile/init.test.mjs` builds throwaway repos of each shape — GitHub
+`test/reconcile/init.test.ts` builds throwaway repos of each shape — GitHub
 and Bitbucket remotes, scripts with and without gates, commits with and
 without ticket keys, three commit notations, pre-existing planning systems,
 both hub docs, an already-configured repo, and a bare repo with nothing in it.
@@ -272,9 +272,9 @@ Two properties matter most and are asserted directly: the probe is
 first thing a stranger runs), and it **survives an empty repo** without
 crashing.
 
-`test/reconcile/init-worktree-root.test.mjs` covers the two cases this
+`test/reconcile/init-worktree-root.test.ts` covers the two cases this
 proposal adds, both of them about a skill rather than a script — so what is
-asserted is the **instruction**, in the same way `test/reconcile/hooks.test.mjs`
+asserted is the **instruction**, in the same way `test/reconcile/hooks.test.ts`
 asserts what a hook file declares. It checks that the skill proposes the key
 with its ignore line as one decision, that it reads the existing convention
 before proposing, that it forbids printing the line to paste, and that it

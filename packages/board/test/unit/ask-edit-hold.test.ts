@@ -11,7 +11,7 @@ import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { EditHoldAmendRecord, EditHoldPersonRecord } from '@plot-pm/domain/entities/edit-hold';
 
 import { run } from '../../src/server/entry/main.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /** `plot-ask.mjs edit-hold <branch>` and `edit-hold-lift <branch>` over a real state home. */

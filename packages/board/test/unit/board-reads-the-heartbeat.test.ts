@@ -7,7 +7,7 @@ import { fleetdHeartbeatIn, fleetStateIn } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '@plot-pm/domain';
 import type { BridgedPulse } from '@plot-pm/domain/ports/fleet-state';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { buildFleet, ensureCache, freshCacheEntry, refresh, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 // A board with a live heartbeat from a supervised fleetd does not run

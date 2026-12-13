@@ -110,7 +110,7 @@ export interface Trees {
    * person would see running `git status` themselves — `?? half-done.txt`,
    * not `half-done.txt` — so this keeps what that reading drops. The
    * exclusions differ too: Plot's own `.plot/state` pulse fixture and two
-   * named cleanup files, read from the worktree's own `build.mjs` for
+   * named cleanup files, read from the worktree's own `build.ts` for
    * generated bundles, rather than {@link dirtyPaths}'s worker-record and
    * editor-leftover patterns.
    *
@@ -530,7 +530,7 @@ export interface Trees {
    * **STEPS, IN THE SHELL'S OWN ORDER:** the previous slice's declaration and
    * correction file are removed (Plot's own bookkeeping, not the work the
    * guard protects); every generated bundle path the desk's own
-   * `packages/board/build.mjs` declares — the set `bundle_paths`
+   * `packages/board/build.ts` declares — the set `bundle_paths`
    * (`plot-desk-dirt.sh`) reads — is restored from `HEAD` where `HEAD` holds
    * it, or removed where it does not; the base is checked out DETACHED; the
    * branch is created or re-attached.

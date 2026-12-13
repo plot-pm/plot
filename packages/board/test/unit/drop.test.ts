@@ -28,7 +28,7 @@ import { Readable } from 'node:stream';
 import { handleDrop, type DropOptions, type DropResult } from '../../src/server/drop.ts';
 import { AGENT_MANIFEST_DIR, type LivenessResolver, type WorktreeLister } from '@plot-pm/fleet/shared/registry';
 import type { PrIndex } from '@plot-pm/domain/entities/pr-index';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /** The real helper scripts, so a test can resolve the directory through the shell. */
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

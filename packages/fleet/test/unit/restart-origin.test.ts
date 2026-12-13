@@ -7,7 +7,7 @@ import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import type { FleetReading } from '@plot-pm/domain';
 import { restartBranch, type RestartReaders } from '../../src/shared/restart-command.ts';
 import { deskFromOrigin } from '../../src/shared/origin-desk.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // A restart of a claimed branch whose work exists only on origin: a real bare
 // origin, a main checkout cloned from it, and no desk on this machine.

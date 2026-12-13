@@ -17,7 +17,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * recorded `gh run list` answer?
  *
  * The `github-runs-for-sha` fixtures hold the `gh run list` stdout that
- * `corpus/record-github-issues-runs.mjs` recorded. `runs-active` sends the
+ * `corpus/record-github-issues-runs.ts` recorded. `runs-active` sends the
  * same argv as `runs-for-sha`, so a stub `gh` on `PATH` replays that stdout to
  * the script, and `activeRunsOf` reads the same stdout parsed. The pick (runs
  * of another commit whose `status` is not `completed`) is a declared duplicate

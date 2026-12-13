@@ -20,11 +20,11 @@ import { compareField, describingAs, type Disagreement, type Sides } from './com
  * on a disagreement the branch stops.
  *
  * THREE CORPORA. A constructed porcelain corpus, each text filtered with no
- * worktree and with a worktree whose `build.mjs` declares two bundles. Every
+ * worktree and with a worktree whose `build.ts` declares two bundles. Every
  * worktree of this estate, where one `git status` per desk is written to a file
  * and both sides filter that same text, so a desk that changes during the run
  * cannot make the sides differ. And constructed git desks, where the adapter's
- * whole reading — its own `git status` and the desk's own `build.mjs` — is
+ * whole reading — its own `git status` and the desk's own `build.ts` — is
  * compared with `plot_worker_dirty`.
  */
 
@@ -37,7 +37,7 @@ const report = describingAs(SIDES);
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'plot-desk-dirt-filter-')));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-/** A `build.mjs` declaring two bundles on single lines and one across lines. */
+/** A `build.ts` declaring two bundles on single lines and one across lines. */
 const BUILD = [
   "const shippedArtifact = path.join(here, '../../skills/plot/scripts/board/board-server.mjs');",
   "const shippedAsk = path.join(here, '../../skills/plot/scripts/board/plot-ask.mjs');",
@@ -123,7 +123,7 @@ const shellFiltered = (all: readonly Case[]): string[][] => {
 
 const buildDesk = join(base, 'build-desk');
 mkdirSync(join(buildDesk, 'packages', 'board'), { recursive: true });
-writeFileSync(join(buildDesk, 'packages', 'board', 'build.mjs'), BUILD);
+writeFileSync(join(buildDesk, 'packages', 'board', 'build.ts'), BUILD);
 
 const constructed: Case[] = PORCELAIN.flatMap(([name, text], i) => {
   const file = join(base, `porcelain-${i}.txt`);
@@ -153,7 +153,7 @@ const estate: Case[] = estateWorktrees.map((worktree, i) => {
     status = '';
   }
   writeFileSync(file, status);
-  const build = join(worktree, 'packages', 'board', 'build.mjs');
+  const build = join(worktree, 'packages', 'board', 'build.ts');
   const bundlePaths = existsSync(build) ? bundlePathsOf(readFileSync(build, 'utf8')) : [];
   return { name: worktree.replace(/^.*\//, ''), file, worktree, bundlePaths };
 });
@@ -215,7 +215,7 @@ const git = (cwd: string, args: readonly string[]): void => {
   execFileSync('git', [...args], { cwd, stdio: 'ignore' });
 };
 
-/** A git desk whose own `build.mjs` declares `ownBundle`, with each file in `dirty` written after the first commit. */
+/** A git desk whose own `build.ts` declares `ownBundle`, with each file in `dirty` written after the first commit. */
 const gitDesk = (name: string, build: string | null, dirty: Record<string, string>): string => {
   const desk = join(base, name);
   mkdirSync(desk);
@@ -229,7 +229,7 @@ const gitDesk = (name: string, build: string | null, dirty: Record<string, strin
   }
   if (build !== null) {
     mkdirSync(join(desk, 'packages', 'board'), { recursive: true });
-    writeFileSync(join(desk, 'packages', 'board', 'build.mjs'), build);
+    writeFileSync(join(desk, 'packages', 'board', 'build.ts'), build);
   }
   git(desk, ['add', '-A']);
   git(desk, ['commit', '--quiet', '-m', 'first']);
@@ -278,7 +278,7 @@ describe('treesGit.dirtyPaths agrees with plot-worker-state.sh plot_worker_dirty
       .map((one) => (one === '' ? [] : one.replace(/\n$/, '').split('\n')));
   };
 
-  it('answers what the shell answers on every constructed desk, each with its own build.mjs', async () => {
+  it('answers what the shell answers on every constructed desk, each with its own build.ts', async () => {
     const shell = shellDirty();
     const found: Disagreement[] = [];
     for (const [i, desk] of desks.entries()) {

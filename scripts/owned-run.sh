@@ -13,7 +13,7 @@
 # WHAT THIS FIXES
 # ═══════════════════════════════════════════════════════════════════════════
 #
-# Measured 2026-09-30: one clean run of `test/reconcile/host.test.mjs`, 266 of
+# Measured 2026-09-30: one clean run of `test/reconcile/host.test.ts`, 266 of
 # 266 green, left **365 entries** in an empty `TMPDIR`. The same run with the
 # real `HOME` wrote **430 lines** into the operator's `~/.plot/state/budget.tsv`,
 # and that live ledger carries 32,220 `bitbucket/plot-pm` fixture lines. A test
@@ -34,7 +34,7 @@
 # THE LEAK GATE COMPARES AGAINST AN EMPTY PRIVATE ROOT
 # ═══════════════════════════════════════════════════════════════════════════
 #
-# `check-registry-not-leaked.mjs:19-31` refuses a before/after snapshot of the
+# `check-registry-not-leaked.ts:19-31` refuses a before/after snapshot of the
 # shared registry, because the supervisor writes manifests during a run and a
 # gate that flags those honest writes gets turned off. **That objection does not
 # apply to a per-run root**: no supervisor, board or other agent writes here, so
@@ -64,7 +64,7 @@
 # THE REGISTRY CHECK RUNS WITH THE ORIGINAL ENVIRONMENT
 # ═══════════════════════════════════════════════════════════════════════════
 #
-# `check-registry-not-leaked.mjs:116` builds its temp set from
+# `check-registry-not-leaked.ts:116` builds its temp set from
 # `[os.tmpdir(), TMPDIR, '/tmp', '/var/tmp']`. Run INSIDE the root, `os.tmpdir()`
 # answers the root and `/var/folders/.../T` leaves the set — so a fixture
 # manifest recorded there would read as clean and the gate would silently stop
@@ -114,7 +114,7 @@ root=$(mktemp -d "${TMPDIR:-/tmp}/plot-run.XXXXXX") || {
 
 # `TMPDIR` is the root itself, so the leak listing IS the root's listing and a
 # stray entry has nowhere to hide. The other three are named subdirectories:
-# they are inspected by name after a failure, and `check-state-inventory.mjs`
+# they are inspected by name after a failure, and `check-state-inventory.ts`
 # reads them.
 mkdir -p "$root/home" "$root/budget" "$root/pr-index" "$root/issue-index" || exit 2
 
@@ -310,14 +310,14 @@ esac
 # before cleanup, and fails the run on a state file `scripts/state-inventory.json`
 # does not declare. It is skipped on a 124: a run killed at its bound stopped
 # mid-write, and its files say where it was killed, not what it writes.
-if [ -f scripts/check-state-inventory.mjs ] && [ "$status" != 124 ]; then
-  node scripts/check-state-inventory.mjs "$root" || status=1
+if [ -f scripts/check-state-inventory.ts ] && [ "$status" != 124 ]; then
+  node scripts/check-state-inventory.ts "$root" || status=1
 fi
-if [ -f scripts/check-registry-not-leaked.mjs ]; then
+if [ -f scripts/check-registry-not-leaked.ts ]; then
   if [ -n "$ORIG_TMPDIR_SET" ]; then
-    TMPDIR="$ORIG_TMPDIR" HOME="$ORIG_HOME" node scripts/check-registry-not-leaked.mjs || status=1
+    TMPDIR="$ORIG_TMPDIR" HOME="$ORIG_HOME" node scripts/check-registry-not-leaked.ts || status=1
   else
-    HOME="$ORIG_HOME" env -u TMPDIR node scripts/check-registry-not-leaked.mjs || status=1
+    HOME="$ORIG_HOME" env -u TMPDIR node scripts/check-registry-not-leaked.ts || status=1
   fi
 fi
 

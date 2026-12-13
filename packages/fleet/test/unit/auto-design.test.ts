@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { FleetReading } from '@plot-pm/domain';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { designPromptPath } from '../../src/shared/agent-log.ts';
 import {
   designBranch,

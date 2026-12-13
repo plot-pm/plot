@@ -131,7 +131,7 @@
 #                                 FAILED, INPROGRESS, STOPPED), its
 #                                 `description`, and its `updated_on` as the
 #                                 time — `commit-status` writes that status
-#                                 through `plot-bitbucket-commit-status.mjs`.
+#                                 through `plot-bitbucket-commit-status.ts`.
 #                                 EXIT 3 is the question failing.
 #   pr-create --title T [--body B | --body-file F] [--base BR] [--head BR] [--draft]
 #                                 create a PR, print its URL. GitHub
@@ -1635,7 +1635,7 @@ pr_list_states() { # $1=backend $2=limit $3=states $4=jq-program; rest=the host 
     # answer was whole, which is the adapter contradicting itself on one stream.
     #
     # THE DETECTOR ITSELF IS UNTOUCHED and still fires exactly as it did on
-    # every listing call — `host.test.mjs:3060` passes unedited. What changed is
+    # every listing call — `host.test.ts:3060` passes unedited. What changed is
     # that a path exists whose premise it was never written about.
     #
     # A WINDOWED LISTING MAKES NO PAGE CLAIM EITHER. `bb_window_listing` reads
@@ -2362,7 +2362,7 @@ is_rate_refusal() {
 #
 # A transport failure is loud by nature — a socket error, an HTTP status, an
 # auth message. Silence is what a lookup miss has always looked like through a
-# CLI that does not explain itself, and `test/reconcile/host.test.mjs` has
+# CLI that does not explain itself, and `test/reconcile/host.test.ts` has
 # pinned that expectation since before this change. Reading empty stderr as an
 # outage would give every caller of a quiet or wrapped CLI a permanent
 # "cannot ask" for branches that simply have no PR.
@@ -4237,13 +4237,13 @@ case "$op" in
     elif [ "$be" = "github" ]; then
       # A declared `Merger app` merges, so a signed-in identity with
       # `bypass_mode: always` on the ruleset does not (#1730).
-      # `plot-merger-token.mjs` refuses by name (exit 4) where the key is
+      # `plot-merger-token.ts` refuses by name (exit 4) where the key is
       # malformed, unreadable, or names the same App id as `Writer app`, and
       # answers 5 with its one-line notice where no key is declared: the merge
       # then runs as the signed-in `gh` identity. The token goes straight into
       # GH_TOKEN — never into argv, a file, or a log line.
       merger_repo="$(gh_origin_slug)" || die3 "pr-merge: the origin remote names no owner/repo; nothing was merged"
-      merger_token=$(node "$here/plot-merger-token.mjs" "$merger_repo") || { mc=$?; [ "$mc" = 5 ] || exit "$mc"; }
+      merger_token=$(node "$here/plot-merger-token.ts" "$merger_repo") || { mc=$?; [ "$mc" = 5 ] || exit "$mc"; }
       # `PUT pulls/{n}/merge` with `sha` is the head pin, and GitHub answers 409
       # for a head that moved. A 405 (not mergeable) is a different answer and
       # keeps the host's own words. The branch delete is cleanup after the merge:
@@ -5738,8 +5738,8 @@ case "$op" in
     # GITHUB AND BITBUCKET — the only two words `backend` above ever returns,
     # which already refused anything else before this case ran. Each backend's
     # logic lives in its own Node helper, never inline here —
-    # `plot-commit-status.mjs` holds the GitHub App JWT/installation-token
-    # exchange; `plot-bitbucket-commit-status.mjs` holds the Bitbucket state
+    # `plot-commit-status.ts` holds the GitHub App JWT/installation-token
+    # exchange; `plot-bitbucket-commit-status.ts` holds the Bitbucket state
     # mapping and Basic-auth build-status write, given a workspace/repo slug
     # parsed from `origin` by the `plot-bitbucket-slug.mjs` bundle (never from
     # `bb`, which would mean asking whichever identity is signed in on this
@@ -5747,9 +5747,9 @@ case "$op" in
     # (`ssh://git@altssh.bitbucket.org:443/ws/repo`) as a port, and the colon
     # of an scp-style remote (`git@bitbucket.org:12345/repo`) as the start of
     # the path, so a numeric workspace survives. An empty slug is `unsupported`.
-    [ "$be" = "github" ] || { node "$here/plot-bitbucket-commit-status.mjs" "$(node "$here/board/plot-bitbucket-slug.mjs" "$(git config --get remote.origin.url 2>/dev/null)")" "$@" || exit $?; exit 0; }
-    node "$here/plot-commit-status.mjs" --check "$@" || exit $?
-    node "$here/plot-commit-status.mjs" --repo "$(gh_origin_slug || echo GH_REPO_VIEW_FAILED)" "$@" || exit $?
+    [ "$be" = "github" ] || { node "$here/plot-bitbucket-commit-status.ts" "$(node "$here/board/plot-bitbucket-slug.mjs" "$(git config --get remote.origin.url 2>/dev/null)")" "$@" || exit $?; exit 0; }
+    node "$here/plot-commit-status.ts" --check "$@" || exit $?
+    node "$here/plot-commit-status.ts" --repo "$(gh_origin_slug || echo GH_REPO_VIEW_FAILED)" "$@" || exit $?
     ;;
 
   pr-comment)

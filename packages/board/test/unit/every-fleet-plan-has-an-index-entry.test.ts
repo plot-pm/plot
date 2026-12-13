@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
+import { liveFleetdHeartbeat, rmTree } from '../helpers.ts';
 import { buildFleet, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 /** The real helpers: `buildFleet` parses plan files through `plot-plan-meta.sh`. */

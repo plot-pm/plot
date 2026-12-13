@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import type { FleetReading } from '@plot-pm/domain';
 import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 // The dispatch route's DEFAULT brief-branch resolver: the fleet's
 // `startReadingFromPulses` over the board's pulses, with `deps.briefBranch` unset.

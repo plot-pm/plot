@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
+import { liveFleetdHeartbeat, rmTree } from '../helpers.ts';
 import { buildBoard } from '../../src/server/board.ts';
 import { deliverability } from '../../src/server/deliver.ts';
 import {

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { passesFilter } from '../../src/app/lib/filters.ts';
 import { buildLanes } from '../../src/app/components/Swimlanes.tsx';
 import { board, card, story } from '../catalogue/build.ts';
-import { SCRIPTS_DIR, rmTree } from '../helpers.mjs';
+import { SCRIPTS_DIR, rmTree } from '../helpers.ts';
 
 /**
  * Issue #2411: `plot-plan-meta.sh` reduces a `Story:` Markdown link to its

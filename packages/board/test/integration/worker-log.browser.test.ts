@@ -1,6 +1,6 @@
 // The worker-log panel, in a real browser against the shipped artifact.
 //
-// The data layer is covered elsewhere: `test/worker-log.test.mjs` drives the
+// The data layer is covered elsewhere: `test/worker-log.test.ts` drives the
 // endpoint, `test/unit/worker-log.test.ts` the resolver and the tail. What only
 // a browser can show is that the row OFFERS the log and the panel RENDERS the
 // four outcomes as four different things — which is the half of "absence is not
@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,7 +73,7 @@ describe('the worker log panel: offered by a WORKING row, four outcomes, four an
    * `/api/worker-log` is stubbed rather than served for the reason the fleet is:
    * the panel's job is to render an answer, and pinning the answer is what lets
    * each outcome be asserted separately. That the SERVER produces these answers
-   * from a real worktree is `test/worker-log.test.mjs`'s assertion, not this
+   * from a real worktree is `test/worker-log.test.ts`'s assertion, not this
    * one — two layers, each tested where it lives.
    */
   async function open(logBody: unknown, status = 200, rows = [row()]): Promise<Page> {

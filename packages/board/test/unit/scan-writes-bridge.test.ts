@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { fleetStateIn, BRIDGE_MAX_AGE_MS } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { FleetReadingSchema } from '../../src/contract/schema.ts';
@@ -47,7 +47,7 @@ const PLAN = `# The pulse records itself
  * A repo with a real remote and a real claim, so the pulse it produces carries
  * a branch worth reading back.
  *
- * Same shape `bridge.test.mjs` builds, and for the same reason: a claim is an
+ * Same shape `bridge.test.ts` builds, and for the same reason: a claim is an
  * empty `plot: claim …` commit pushed as a ref, not an annotation anybody
  * writes into the plan file.
  */

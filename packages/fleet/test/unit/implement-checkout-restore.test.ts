@@ -7,7 +7,7 @@ import { decodeImplementHolder, encodeImplementHolder, type ImplementHolder } fr
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { boardRunsSettled } from '../../src/shared/board-run.ts';
 import { IMPLEMENT_COMMAND_KEY, implementLockPath, liveCheckoutRuns, startImplement } from '../../src/shared/implement-run.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // Reproduction + regression test for the 2026-10-20 incident
 // (docs/plans/2026-10-24-implement-leaves-the-main-checkout-on.md): an
@@ -54,7 +54,7 @@ const configured =
 
 const opts = () => ({ repoRoot: repo, scriptsDir: path.resolve(__dirname, '../../../../skills/plot/scripts') });
 
-/** The two-half assertion `main-checkout-writers.test.mjs` uses, plus the branch check this slice adds. */
+/** The two-half assertion `main-checkout-writers.test.ts` uses, plus the branch check this slice adds. */
 const assertRestored = (label: string): void => {
   const porcelain = git(repo, 'status', '--porcelain');
   expect(porcelain, `${label}: checkout is not clean:\n${porcelain}`).toBe('');

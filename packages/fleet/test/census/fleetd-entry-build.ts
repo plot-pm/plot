@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import esbuild from 'esbuild';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { productRoot } from './census-report.ts';
 
 /** The product modules the entry imports, by the specifier it imports them under. */

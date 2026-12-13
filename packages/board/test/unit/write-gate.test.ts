@@ -1,6 +1,6 @@
 // The loopback predicate, as a value.
 //
-// `test/write-gate.test.mjs` asserts the GATE — that a bound server refuses and
+// `test/write-gate.test.ts` asserts the GATE — that a bound server refuses and
 // spawns nothing. This asserts the DECISION the gate consults, where the exact
 // membership of "loopback" is testable without binding a port.
 import { describe, it, expect } from 'vitest';

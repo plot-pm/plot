@@ -20,7 +20,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * Do the in-process Jenkins reads and `plot-host.sh` answer alike from one
  * recorded Jenkins?
  *
- * `corpus/record-jenkins-reads.mjs` ran `jenkins_build_map` and
+ * `corpus/record-jenkins-reads.ts` ran `jenkins_build_map` and
  * `plot-host.sh runs` / `runs-for-sha` with the real `jen`, pointed at a stub
  * Jenkins, and recorded each answer the stub gave and each `jen` call (argv,
  * stdout, stderr, exit code). This test serves the same answers to

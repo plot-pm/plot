@@ -9,7 +9,7 @@ import { buildBoard, planEstate } from '../../src/server/board.ts';
 import { rowsFromPulse } from '../../src/server/fleet.ts';
 import type { FleetReading } from '../../src/contract/schema.ts';
 import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 // THE CASE #2389 REPORTS: a Draft plan that exists only on its `idea/` branch,
 // naming another person as assignee. `planEstate` runs over a real repository

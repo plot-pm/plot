@@ -19,7 +19,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
 /**
  * Do the Jenkins URL rules answer what `jen` 0.4.0 answers?
  *
- * Reads the recordings `record-jenkins-reads.mjs` took from the real `jen`
+ * Reads the recordings `record-jenkins-reads.ts` took from the real `jen`
  * and needs no `jen` installed. The recorder runs once per `jen` version.
  * One declared difference: a bare slug has no URL in the rule, where `jen`
  * expands it through a host pattern that names one organisation's hosts.

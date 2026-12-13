@@ -35,7 +35,7 @@ describe('stateSyncTick', () => {
     await stateSyncTick(scripts, () => undefined)();
     expect(scripts.calls).toEqual([['--forward'], ['--pr', '--caller', 'fleetd']]);
   });
-  it('asks for the bundle where build.mjs ships it, under board/', async () => {
+  it('asks for the bundle where build.ts ships it, under board/', async () => {
     const scripts = scriptsOf([ok('idle'), ok('none')]);
     await stateSyncTick(scripts, () => undefined)();
     expect(scripts.names).toEqual(['board/plot-state-sync.mjs', 'board/plot-state-sync.mjs']);

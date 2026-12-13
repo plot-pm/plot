@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import { controlsFor } from '../catalogue/build.ts';
-import {expandAgentFolds } from '../helpers.mjs';
+import {expandAgentFolds } from '../helpers.ts';
 import { ELIGIBLE_NOTE, DRAFT_PLAN_NOTE, type AgentRow, type Board, type Card, type Fleet } from '../../src/contract/schema.ts';
 import { withFacts } from '../fixtures/card-facts.ts';
 

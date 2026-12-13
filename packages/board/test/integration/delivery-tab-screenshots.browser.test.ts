@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
 import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 
 /**
  * THE DELIVERY TAB, SECTION BY SECTION, IN BOTH THEMES.

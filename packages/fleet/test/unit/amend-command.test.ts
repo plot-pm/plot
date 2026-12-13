@@ -11,7 +11,7 @@ import type { AmendPr } from '@plot-pm/domain';
 import type { FleetReading } from '@plot-pm/domain';
 import { run } from '../../src/server/entry/amend-command.ts';
 import { adapterAmendReaders, amendSlice, type AmendReaders } from '../../src/shared/amend-command.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';

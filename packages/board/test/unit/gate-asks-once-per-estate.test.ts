@@ -37,7 +37,7 @@ import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-fin
 import { boardState } from '../../src/server/controllers/fleet-state.ts';
 import type { Board, Column } from '../../src/contract/schema.ts';
 import type { EstateSource } from '../../src/server/controllers/fleet-state.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { stopFleetRefresh } from '../../src/server/fleet.ts';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');

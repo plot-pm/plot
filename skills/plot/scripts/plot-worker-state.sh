@@ -374,7 +374,7 @@ plot_pid_is_current() { # $1=pid $2=startedAt (ISO-8601) $3=pidStartedAt (ps -o 
   # A process that started AT or AFTER is the real worker. The slack is 3 s:
   # the wrapper writes the pid and then the manifest's awk stamps it, so the
   # second can tick over in between, and procps on Linux reports a start 0.8 to
-  # 1.2 s early (`SKEW_MS` in `test/reconcile/own-process.mjs`). The stamp is
+  # 1.2 s early (`SKEW_MS` in `test/reconcile/own-process.ts`). The stamp is
   # UTC, so the macOS parse takes `-u`; without it the stamp read as local time.
   [ "$proc_epoch" -ge "$((manifest_epoch - slack))" ]
 }
@@ -404,7 +404,7 @@ PLOT_EDITOR_LEFTOVER='\.(tmp[0-9]*|swp|orig|rej|bak)$'
 # nothing being written.
 #
 # Excluded HERE rather than by dropping untracked files wholesale, which is
-# what the first cut did: `test/reconcile/fleet.test.mjs` refuses that in as
+# what the first cut did: `test/reconcile/fleet.test.ts` refuses that in as
 # many words — *an untracked source file IS work and must reset the clock* — and
 # it is right. A new `new-module.ts` is the most interesting thing a worktree
 # can hold; what it is not is a directory nobody will ever commit.
@@ -453,7 +453,7 @@ plot_worker_blocked() { plot_worker_blocked_file "$1" >/dev/null; } # $1=worktre
 # HERE, BESIDE THE GLOB, and not in the caller. A refusal that says only "this
 # branch is blocked" sends its reader hunting, so `--restart` names the file;
 # but re-globbing `PLOT-BLOCKED*` there would put the marker's spelling in two
-# places, which is the drift the structural test in `workerstate.test.mjs`
+# places, which is the drift the structural test in `workerstate.test.ts`
 # pins against. The classification and the name of the thing classified stay
 # together: one glob, asked two ways.
 #
@@ -529,7 +529,7 @@ plot_desk_exclude() { # $1=worktree $2=the exact line to exclude
 # already paid it. `plot-fleet-scan.sh` runs `git -C <wt> status --porcelain`
 # once per worktree when it builds its worktree table; asking `plot_worker_dirty`
 # for the file list then ran a SECOND status on the same worktree. Caught by
-# `fleet.test.mjs` — "a locked worktree must be asked ONCE" counts the calls,
+# `fleet.test.ts` — "a locked worktree must be asked ONCE" counts the calls,
 # because a scan the board polls every 5 s cannot afford to ask git the same
 # question twice, and a timing assertion could not tell the difference.
 #
@@ -546,7 +546,7 @@ plot_worker_dirty_filter() { # $1=`git status --porcelain` output $2=worktree (o
   # rebuilds and pushes every generated bundle (`bug/main-builds-its-bundles`,
   # #1249), so a desk that rebuilt one locally to test holds nothing an agent
   # put there. Only when `$wt` is given: the exclusion is read from THAT
-  # worktree's own `build.mjs`, and a caller holding only text with no
+  # worktree's own `build.ts`, and a caller holding only text with no
   # worktree to read gets the three exclusions below alone, exactly as before
   # this bundle existed.
   if [ -n "$wt" ] && command -v exclude_bundle_paths >/dev/null 2>&1; then

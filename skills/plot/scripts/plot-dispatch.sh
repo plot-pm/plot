@@ -3544,7 +3544,7 @@ fi
 #
 # A `while read` LOOP, BECAUSE macOS SHIPS BASH 3.2. The bash 4 builtin that
 # reads a stream into an array does not exist there, and
-# `test/reconcile/mergequeue.test.mjs` gates on it — by grepping these scripts,
+# `test/reconcile/mergequeue.test.ts` gates on it — by grepping these scripts,
 # so naming the builtin in a comment fails the gate too.
 #
 # The single scan this block exists for is unaffected: the subshell still runs

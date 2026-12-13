@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import type { AppKeyReading } from '../../rules/app-key-start-lines.ts';
 import { scriptPath, type ShellContext } from '../scripts.ts';
 
-const APP_KEY_SCRIPT = 'plot-merger-token.mjs';
+const APP_KEY_SCRIPT = 'plot-merger-token.ts';
 
 /**
- * Reads whether one declared App key is usable, through `plot-merger-token.mjs
+ * Reads whether one declared App key is usable, through `plot-merger-token.ts
  * --check-app <config key>`. Mints no token and makes no network call.
  *
  * Exit 0 reads `usable`; exit 4 reads `invalid` with the reason the script

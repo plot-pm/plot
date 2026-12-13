@@ -134,7 +134,7 @@ const commitRootsFor = async (command: string, cwd: string, scriptDir: string, g
  * `wants` is a pure string test — no adapter loads for a command with no
  * `git commit` in it. `ask` asks once per distinct repository root among the
  * committing calls `command` makes ({@link commitRootsFor}); within a root it
- * reads that root's `packages/board/build.mjs` (a repository with none builds
+ * reads that root's `packages/board/build.ts` (a repository with none builds
  * no bundle, so it allows), the staged paths and, only when one of them is in
  * the declared set, the merge base the commit will have against
  * `origin/main` (over every `MERGE_HEAD` during a merge) and the (mode, sha)
@@ -156,7 +156,7 @@ const bundleCommitGate: Gate = {
     for (const root of roots) {
       const refs = refsGit({ repoRoot: root, scriptDir });
 
-      const buildFile = join(root, 'packages/board/build.mjs');
+      const buildFile = join(root, 'packages/board/build.ts');
       if (!existsSync(buildFile)) continue;
       const generated = shippedPathsOf(readFileSync(buildFile, 'utf8'));
       if (generated.length === 0) continue;

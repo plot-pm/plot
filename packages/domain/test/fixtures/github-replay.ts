@@ -21,7 +21,7 @@ export interface RecordedCall {
   readonly stdout: string;
 }
 
-/** One fixture `corpus/record-github-pr-listing.mjs` wrote. */
+/** One fixture `corpus/record-github-pr-listing.ts` wrote. */
 export interface ListingFixture {
   readonly name: string;
   readonly gh: string;
