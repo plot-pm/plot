@@ -1,7 +1,7 @@
 // Contract test: the shell launchers check Node 22.18 in one place, and the
 // Node 22.18 CI job's bundle smoke names what it does not run.
 //
-// `plot-node-floor.sh` is the check. These tests source it under an injected
+// `plot-tmp.sh` holds the check. These tests source it under an injected
 // version (`PLOT_NODE_VERSION`), as `nodeMajor`'s tests inject a string, so a
 // Node 26 run proves the refusal without a Node 20 install.
 //
@@ -19,7 +19,7 @@ import { BOARD_ARTIFACT_PATHS, BOARD_BUNDLE_ENTRIES } from '../../packages/board
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
 const scripts = path.join(root, 'skills', 'plot', 'scripts');
-const floor = path.join(scripts, 'plot-node-floor.sh');
+const floor = path.join(scripts, 'plot-tmp.sh');
 
 const temps: string[] = [];
 const tmp = () => {
@@ -44,9 +44,9 @@ const fakeNode = (version: string | null) => {
   return { bin, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []) };
 };
 
-/** Sources the floor file and runs `body` under bash with the given environment. */
+/** Sources the floor file and runs `body` under bash with the given environment and a private TMPDIR. */
 const run = (body: string, env: Record<string, string>) =>
-  spawnSync('bash', ['-c', `. '${floor}'\n${body}`], { encoding: 'utf8', env: { PATH: process.env.PATH!, ...env } });
+  spawnSync('bash', ['-c', `. '${floor}'\n${body}`], { encoding: 'utf8', env: { PATH: process.env.PATH!, TMPDIR: tmp(), ...env } });
 
 for (const version of ['v20.19.5', 'v22.17.0', 'v22.9.0', 'v21.7.3']) {
   test(`a node at ${version} refuses and names 22.18`, () => {

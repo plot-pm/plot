@@ -164,5 +164,5 @@ export PLOT_QS_TOP="$top"
 export PLOT_QS_INTERVAL="$interval"
 export PLOT_QS_LIVE="$live_rows"
 
-. "$script_dir/plot-node-floor.sh"
+. "$script_dir/plot-tmp.sh"
 plot_ts "$script_dir/plot-quiet-stretch.ts"

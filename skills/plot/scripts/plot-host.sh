@@ -640,7 +640,6 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Every temp path this script creates, and its only EXIT/INT/TERM traps.
 . "$here/plot-tmp.sh"
-. "$here/plot-node-floor.sh"
 
 # The host CLI's stderr for one call, read back after the call. One file per
 # process, created here in the parent because the calls redirect into it from

@@ -114,7 +114,7 @@ git rev-parse --git-dir >/dev/null 2>&1 || { echo "plot-push-main: not a git rep
 # Declared, `take` returns at once and this script releases nothing on exit —
 # the holder named by the env var is the one that released it, same as any
 # other caller whose pid does not match the owner file.
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/plot-tmp.sh"; . "$here/plot-node-floor.sh"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/plot-tmp.sh"
 plot_ts "$here/plot-push-lock.ts" take "${PLOT_PUSH_LOCK_HOLDER:-$$}" "push $branch" || exit $?
 plot_on_exit "[ -n \"\${PLOT_PUSH_LOCK_HOLDER:-}\" ] || node '$here/plot-push-lock.ts' release '$$'"
 

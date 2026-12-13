@@ -860,7 +860,7 @@ jobs:
   # ── The adopter floor: the shipped scripts and bundles on Node 22.18. ──────
   #
   # Node 22.18 is the lowest Node that runs a `.ts` file without a flag, and
-  # the floor `plot-node-floor.sh` checks. Every other job runs `.nvmrc`'s
+  # the floor `plot-tmp.sh` checks. Every other job runs `.nvmrc`'s
   # Node 26, so only this job proves the floor. It installs and builds on
   # Node 26, then switches to 22.18.0 and runs two steps:
   #
