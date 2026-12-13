@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { collectArchivedStories, collectStories } from '../../src/server/board.ts';
 import type { Refs } from '@plot-pm/domain/ports/refs';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const trackedTempPaths: string[] = [];
 afterAll(() => {

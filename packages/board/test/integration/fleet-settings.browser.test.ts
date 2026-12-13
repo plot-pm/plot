@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page, type Route } from 'playwright';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import type { AgentRow, Fleet } from '../../src/contract/schema.ts';
 

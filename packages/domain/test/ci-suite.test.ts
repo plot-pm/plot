@@ -7,7 +7,7 @@ const SUITES = [
   'pnpm run test:contracts',
   'pnpm run test:board',
   'pnpm --filter @plot-pm/domain exec vitest run --coverage',
-  'node --test test/reconcile/*.test.mjs',
+  'node --test test/reconcile/*.test.ts',
 ];
 
 describe('ciSuiteRefusal', () => {
@@ -36,7 +36,7 @@ describe('ciSuiteRefusal', () => {
 
   it('passes a suite not on the list, and refuses nothing for an empty list', () => {
     expect(ciSuiteRefusal('pnpm test', SUITES)).toBeNull();
-    expect(ciSuiteRefusal('node --test test/reconcile/reap.test.mjs', SUITES)).toBeNull();
+    expect(ciSuiteRefusal('node --test test/reconcile/reap.test.ts', SUITES)).toBeNull();
     expect(ciSuiteRefusal('pnpm run test:contracts', [])).toBeNull();
     expect(ciSuiteRefusal('pnpm run test:contracts', ['  '])).toBeNull();
   });

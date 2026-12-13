@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { boardArtifact, descendantsOf, startBoard } from './board-driver.ts';
 import { startSession } from './census-session.ts';
 import { buildSandbox, type Sandbox } from './sandbox.ts';
@@ -101,7 +101,7 @@ describe('the census board host', () => {
       writeFileSync(board, DETACHING_BOARD);
       const session = startSession({
         command: process.execPath,
-        args: [fileURLToPath(new URL('./board-host.mjs', import.meta.url)), board],
+        args: [fileURLToPath(new URL('./board-host.ts', import.meta.url)), board],
         cwd: dir,
         env: { ...process.env, CENSUS_TEST_PID_FILE: pidFile },
         trace: false,

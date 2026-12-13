@@ -10,7 +10,7 @@ import { actionReceiptPath } from '../../src/shared/action-receipt.ts';
 import { bodyBranch, nothingStartableDetail, startDispatch } from '../../src/shared/dispatch-command.ts';
 import { markBoardRun, writeState } from '../../src/shared/board-run.ts';
 import { IMPLEMENT_COMMAND_KEY, implementLogPath, implementStatePath } from '../../src/shared/implement-run.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // The dispatch controller with no board: a stub `Implement command` and an
 // injected `Scripts` port stand in for the agent and for `plot-dispatch.sh`.

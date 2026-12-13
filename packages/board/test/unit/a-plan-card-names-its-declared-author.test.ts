@@ -11,7 +11,7 @@ import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 
 import { buildBoard, buildBoardFrom } from '../../src/server/board.ts';
 import type { Card } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * A PLAN CARD NAMES ITS DECLARED AUTHOR. A Draft plan with no `Assignee:` and

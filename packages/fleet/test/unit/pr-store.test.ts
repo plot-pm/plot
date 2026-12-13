@@ -8,7 +8,7 @@ import { decodePrIndex, PR_INDEX_VERSION, type PrIndex } from '@plot-pm/domain';
 import {
   PR_PENDING_REASK_LIMIT, freshPrState, refreshPrs, type PrRecord, type PrState,
 } from '../../src/shared/pr-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // THE SUBJECT: the fleet's `refreshPrs` reads a durable store before its host
 // call and writes it after, so the ANSWER survives the process. The fleet is

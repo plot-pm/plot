@@ -12,7 +12,7 @@ import type { ExecRecord } from './strace-execs.ts';
 import { releaseFifo } from './stub-worker.ts';
 
 // D1: what one agent launch starts. `start_worker` is called the way
-// `test/reconcile/dispatch.test.mjs` calls it, on one desk, with a stub agent
+// `test/reconcile/dispatch.test.ts` calls it, on one desk, with a stub agent
 // that blocks on a FIFO. The count is every image the traced launch starts
 // except the agent's own tree: the dispatcher's part, the wrapper's start, and
 // the wrapper's ending once the agent exits.

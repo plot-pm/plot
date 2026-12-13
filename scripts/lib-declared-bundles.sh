@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# THE ONE PARSER FOR "WHAT DOES build.mjs DECLARE?" — sourced, not run.
+# THE ONE PARSER FOR "WHAT DOES build.ts DECLARE?" — sourced, not run.
 #
 # `check-decision-count.sh` and `check-helper-table.sh` both need the set of
-# `board/<name>.mjs` bundles `packages/board/build.mjs` declares, because a PR
+# `board/<name>.mjs` bundles `packages/board/build.ts` declares, because a PR
 # carries no built bundle (`check-no-bundle-diff.sh`) — only the declaration is
-# evidence a PR can hold. A second awk parser drifts when `build.mjs` changes
+# evidence a PR can hold. A second awk parser drifts when `build.ts` changes
 # shape, so this is the only place that reads it.
 #
 # A declaration is a `const shipped<Name>` path to
@@ -16,14 +16,14 @@
 #
 # Prints "board/<name>.mjs<TAB><entry path relative to packages/board/>" per
 # declared bundle, one per line, to stdout. <fail-fn> is called with the
-# reason when build.mjs is absent at HEAD in <root>, or declares nothing this
+# reason when build.ts is absent at HEAD in <root>, or declares nothing this
 # parser can read — the caller's own `fail`, so the message carries the
 # caller's prefix and exit behaviour.
 #
 # shellcheck shell=bash
 
 read_declared_bundles() { # <root> <fail-fn>
-  local root=$1 fail_fn=$2 build=packages/board/build.mjs text out
+  local root=$1 fail_fn=$2 build=packages/board/build.ts text out
   text=$(git -C "$root" show "HEAD:$build" 2>/dev/null) || {
     "$fail_fn" "$build is absent at HEAD, so no declared bundle can be read as evidence."
     return 1
@@ -82,7 +82,7 @@ read_declared_bundles() { # <root> <fail-fn>
 # Prints "board/<name>.mjs" per `const shipped<Name>` declaration at the start
 # of a line whose path is skills/plot/scripts/board/<name>.mjs, one per line,
 # sorted. A declaration may wrap its `path.join(` arguments over several
-# lines. The third argument names the build.mjs to read: `HEAD` (the default)
+# lines. The third argument names the build.ts to read: `HEAD` (the default)
 # reads it at HEAD in <root>, and `worktree` reads the file on disk.
 # <fail-fn> is called as above; a caller that prints its own message passes
 # `:` and tests the return code.
@@ -96,11 +96,11 @@ read_declared_bundles() { # <root> <fail-fn>
 # marked `-merge`.
 #
 # `read_declared_bundles` prints only a bundle whose esbuild call sits in
-# build.mjs, because `check-decision-count.sh` needs its entry path. Measured
+# build.ts, because `check-decision-count.sh` needs its entry path. Measured
 # at 20c7e04cc, 13 of the 80 bundles have no such call that it reads: 12 that
-# `@plot-pm/fleet` compiles and build.mjs only copies, and the wrapped one.
+# `@plot-pm/fleet` compiles and build.ts only copies, and the wrapped one.
 read_shipped_bundles() { # <root> <fail-fn> [HEAD|worktree]
-  local root=$1 fail_fn=$2 source=${3:-HEAD} build=packages/board/build.mjs text out
+  local root=$1 fail_fn=$2 source=${3:-HEAD} build=packages/board/build.ts text out
   if [ "$source" = worktree ]; then
     text=$(cat "$root/$build" 2>/dev/null) || {
       "$fail_fn" "$build is missing, so no declared bundle can be read as evidence."

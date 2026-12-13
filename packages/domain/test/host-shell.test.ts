@@ -413,7 +413,7 @@ describe('reviewWriter', () => {
   /** A host whose `backend` answers `backend` and a writer script that runs `writer`. */
   const withWriter = (backend: string, writer: string): ShellContext => {
     const context = hostThat(`[ "$1" = backend ] && { echo ${backend}; exit 0; }; exit 1`);
-    writeFileSync(join(context.scriptDir, 'plot-review-writer.mjs'), writer);
+    writeFileSync(join(context.scriptDir, 'plot-review-writer.ts'), writer);
     return context;
   };
 

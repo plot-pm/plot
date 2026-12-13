@@ -13,7 +13,7 @@ import { inferredPlanName,
 import { ageLabel } from '../../src/app/lib/agent-rows/row-identity.ts';
 import { FleetSchema, IssueRowSchema, issueKey } from '../../src/contract/schema.ts';
 import { refreshIssues, freshCacheEntry } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const REAL_SCRIPTS = fileURLToPath(new URL('../../../../skills/plot/scripts', import.meta.url));
 

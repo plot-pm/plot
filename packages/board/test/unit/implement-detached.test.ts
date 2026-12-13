@@ -14,7 +14,7 @@ import {
   startImplement,
 } from '@plot-pm/fleet/shared/implement-run';
 import { endHeldRuns, parseRunMarker, readRunState } from '../../src/server/board-run.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const made: string[] = [];

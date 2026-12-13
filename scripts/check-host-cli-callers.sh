@@ -75,7 +75,7 @@ set -uo pipefail
 # The tree to check. Defaults to this script's repo, which is what CI runs.
 # An explicit root exists so the gate can be pointed at a fixture and its own
 # refusal proven — a gate nothing tests is a gate that passes because nobody
-# looked. See test/reconcile/host-cli-gate.test.mjs.
+# looked. See test/reconcile/host-cli-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # Where production shell lives. `skills/plot/scripts/board/` is bundler output.

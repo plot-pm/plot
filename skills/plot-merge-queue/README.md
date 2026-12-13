@@ -73,7 +73,7 @@ the world invalidates a precomputed answer.
 
 ## Tests
 
-`test/reconcile/mergequeue.test.mjs` — a throwaway repo with three branches: two
+`test/reconcile/mergequeue.test.ts` — a throwaway repo with three branches: two
 independent (different files) and one that rewrites the same line as another.
 Asserts the independent ones report clean, the collision is predicted **against
 the branch ahead of it rather than against main**, the footer counts, and that

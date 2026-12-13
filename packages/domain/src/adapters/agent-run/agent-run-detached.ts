@@ -1,5 +1,5 @@
 /**
- * Starts an agent's configured shell command through `plot-detached-run.mjs`,
+ * Starts an agent's configured shell command through `plot-detached-run.ts`,
  * which re-parents the run to `init` and records its end in the run's state
  * files. The command runs as `agent-run-command` runs it:
  * `bash -c '<fragment> "$@"' _ <prompt>`, with the prompt as its own argument.
@@ -14,14 +14,14 @@ import { spawnContractEnv } from '../../rules/spawn-contract.ts';
 
 /** What this adapter needs. */
 export interface AgentRunDetachedDeps {
-  /** The directory that holds `plot-detached-run.mjs`. */
+  /** The directory that holds `plot-detached-run.ts`. */
   readonly scriptDir: string;
   /** The harness whose limit lines classify the run's exit, such as `claude`. */
   readonly harness: string;
 }
 
 /**
- * Builds a {@link DetachedRun} over `plot-detached-run.mjs`.
+ * Builds a {@link DetachedRun} over `plot-detached-run.ts`.
  *
  * @param deps - where the launcher lives.
  * @returns a `DetachedRun` backed by the launcher.
@@ -30,7 +30,7 @@ export const agentRunDetached = (deps: AgentRunDetachedDeps): DetachedRun => ({
   start: (request: DetachedRunRequest): Promise<PortResult<number>> =>
     new Promise((resolve) => {
       const args = [
-        path.join(deps.scriptDir, 'plot-detached-run.mjs'),
+        path.join(deps.scriptDir, 'plot-detached-run.ts'),
         request.role,
         deps.harness,
         request.logFile,

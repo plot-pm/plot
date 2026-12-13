@@ -13,7 +13,7 @@ import type { BuildBoardOptions } from '../../src/server/board.ts';
 import type { MergePorts } from '../../src/server/entry/merge.ts';
 import { mergePortsFor } from '../../src/server/entry/merge-ports.ts';
 import { BOOKKEEPING_TAIL, CODE_TAIL, SIX_BOOKKEEPING_TAIL, SIX_CODE_TAIL, type WindowInstant } from '../fixtures/main-window-2026-11-24.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**
@@ -37,7 +37,7 @@ const { run } = await import('../../src/server/entry/main.ts');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');
-const REAL_BUILD = path.resolve(HERE, '../../build.mjs');
+const REAL_BUILD = path.resolve(HERE, '../../build.ts');
 const HEAD = 'b'.repeat(40);
 
 const made: string[] = [];
@@ -59,13 +59,13 @@ afterEach(() => {
   for (const dir of made.splice(0)) removeTree(dir);
 });
 
-/** A repository holding this checkout's `packages/board/build.mjs`, so the path set names the bundles. */
+/** A repository holding this checkout's `packages/board/build.ts`, so the path set names the bundles. */
 const repo = (): BuildBoardOptions => {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-merge-paths-'));
   made.push(repoRoot);
   gitStateHome(repoRoot);
   fs.mkdirSync(path.join(repoRoot, 'packages/board'), { recursive: true });
-  fs.copyFileSync(REAL_BUILD, path.join(repoRoot, 'packages/board/build.mjs'));
+  fs.copyFileSync(REAL_BUILD, path.join(repoRoot, 'packages/board/build.ts'));
   return { repoRoot, scriptsDir: REAL_SCRIPTS };
 };
 

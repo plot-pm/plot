@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
-const GATE = join(import.meta.dirname, 'census-gate.mjs');
+const GATE = join(import.meta.dirname, 'census-gate.ts');
 
 const sandboxes: string[] = [];
 
@@ -50,7 +50,7 @@ const ROW = (tolerance: string): string =>
 const gate = (cwd: string, run: string, ...args: string[]) =>
   spawnSync(process.execPath, [GATE, ...args, '--build', 'true', '--run', run], { cwd, encoding: 'utf8' });
 
-describe('census-gate.mjs', () => {
+describe('census-gate.ts', () => {
   it('refuses a strict count that grew from a merge-base 0 and names the command', () => {
     const dir = repo(0, 1);
 

@@ -15,7 +15,7 @@ import type { OpenListingMemo } from '@plot-pm/domain/rules/open-listing-memo';
 import { freshPrState, refreshPrs, type PrState } from '../../src/shared/pr-refresh.ts';
 import { freshScanState, scanOnce, type ScanState, type ScanWorld } from '../../src/shared/fleet-scan.ts';
 import { emptyWalk, withWalkRefs } from './walk-fake.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 

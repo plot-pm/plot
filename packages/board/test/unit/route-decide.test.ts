@@ -20,7 +20,7 @@ import { AgentRowSchema } from '../../src/contract/schema.ts';
 import { run } from '../../src/server/entry/main.ts';
 import { handleRouteDecide, routeDecideStatus } from '../../src/server/route-decide-route.ts';
 import { withRouteDecide } from '../../src/server/route-decide-facts.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const HEAD = 'a'.repeat(40);
 const AT = Date.parse('2026-12-09T08:00:00Z');

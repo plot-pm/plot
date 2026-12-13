@@ -20,9 +20,9 @@ A changeset whose claim is *"the rule returns X"* is **not** in this list — a 
 
 **The contract suite has one test that fails REPEATABLY under load, and it is named.** `dispatch: a refused dispatch calls the configured Brief command` failed on two consecutive local runs of `072b693fb` — the same assertion both times, which by `2d8f741d0`'s rule is a defect rather than noise. It passes alone, and CI passes it.
 
-**The defect is in the test's timing assumption, not in `plot-dispatch.sh`.** The assertion waits for a detached command to touch a sentinel behind a fixed `Date.now() + 10_000` wall-clock deadline (`dispatch.test.mjs:477`). A loaded machine misses that window. Deadlines in that one file range from 5 s to 30 s, so 10 s is an inherited default rather than a measured floor.
+**The defect is in the test's timing assumption, not in `plot-dispatch.sh`.** The assertion waits for a detached command to touch a sentinel behind a fixed `Date.now() + 10_000` wall-clock deadline (`dispatch.test.ts:477`). A loaded machine misses that window. Deadlines in that one file range from 5 s to 30 s, so 10 s is an inherited default rather than a measured floor.
 
-- [ ] **Do not treat this one as load and move on.** Re-run it alone: `node --test --test-name-pattern="a refused dispatch calls the configured Brief command" test/reconcile/dispatch.test.mjs`. Green alone plus green in CI means the code is fine and the deadline is too tight — worth a slice, not a hold.
+- [ ] **Do not treat this one as load and move on.** Re-run it alone: `node --test --test-name-pattern="a refused dispatch calls the configured Brief command" test/reconcile/dispatch.test.ts`. Green alone plus green in CI means the code is fine and the deadline is too tight — worth a slice, not a hold.
 - [ ] Any OTHER contract failure follows the usual rule: one is load, two at the same assertion is a defect.
 
 **The board suite is load-flaky on a working machine, and that is measured rather than suspected.** Measured 2026-09-10 on this estate: the full `test/unit` run reported **16 failures across 6 files**, the same six passed **76/76 run serially**, and CI reported **1 failure of 3008** on identical code. `2d8f741d0` states the rule this repo settled on — *one failure is the load, two at the same assertion is a defect*. Do not cut on a local red board suite without the second measurement.
@@ -173,13 +173,13 @@ skills/plot/scripts/plot-board-verify.sh skills/plot/scripts/board/board-server.
 |---|---|
 | what e2e never walks | **Delivered → Released** |
 
-`test/e2e/lifecycle.test.mjs` names `Delivered` five times and `Released` zero. No automated test cuts a tag, writes a `Released:` record, or runs `plot-release-gate.sh` — and a release is the one action nobody can undo.
+`test/e2e/lifecycle.test.ts` names `Delivered` five times and `Released` zero. No automated test cuts a tag, writes a `Released:` record, or runs `plot-release-gate.sh` — and a release is the one action nobody can undo.
 
 - [ ] **So the release path is tested by this list and nothing else.** Walk §0 and §4 by hand, every time.
 
 **Three more surfaces with no automated reach**, each already the cause of a real defect this cycle:
 
-- [ ] **Skill prose against the code it describes.** Six references to `ci_system` survived because every test in `init-stack.test.mjs` asserted prose. Two new tests now execute the probe; the rest of the estate still does not.
+- [ ] **Skill prose against the code it describes.** Six references to `ci_system` survived because every test in `init-stack.test.ts` asserted prose. Two new tests now execute the probe; the rest of the estate still does not.
 - [ ] **The launchd path.** CI runs `ubuntu-latest`, so `systemd-analyze verify` gates the systemd unit and **nothing gates launchd** — the path every macOS operator uses. Measured 2026-09-10: `--status` reports `supervisor: running` for a job stuck in `spawn scheduled` that ticks nothing, because it asks whether launchd *knows the label*.
 - [ ] **A stale checkout answering a question about main.** Three readings this cycle were wrong because a helper read the working tree while the fact lived on `origin/main`. Run release-time checks from a **detached checkout of `origin/main`**, not from a feature branch.
 

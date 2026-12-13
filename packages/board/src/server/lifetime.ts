@@ -6,7 +6,7 @@
  *
  * Measured on 2026-08-17 at 02:00, four `board-server.mjs` processes were
  * running. Two of them listened on random high ports (`PORT=0`, which only
- * `packages/board/test/helpers.mjs` sets) and had **PID 1 as their parent** —
+ * `packages/board/test/helpers.ts` sets) and had **PID 1 as their parent** —
  * the test runs that spawned them were long gone, eighteen seconds apart, and
  * both were still answering `/api/fleet` with 200 and still polling. They are
  * orphans, and they are why the Delivery tab reported `0 branches across 0 plans`
@@ -41,7 +41,7 @@
  *   the suite ends **in order**, which is precisely the case `after()` already
  *   covers — the two orphans measured at 01:54 came from a run that did *not*
  *   end in order, and a teardown would have missed both.
- * - **`detached: true` on the spawn.** `helpers.mjs` spawns *without* it, so
+ * - **`detached: true` on the spawn.** `helpers.ts` spawns *without* it, so
  *   these are ordinary children that were orphaned rather than cut loose.
  *   Adding it would make the problem deliberate.
  *
@@ -54,7 +54,7 @@
  * a terminal that the operator then closes is deliberately allowed to keep
  * running, too.
  *
- * So the signal is a variable the harness sets on purpose. `helpers.mjs`
+ * So the signal is a variable the harness sets on purpose. `helpers.ts`
  * already passes `PLOT_REPO_ROOT` and `PORT=0` to every server it starts, and
  * the operator's board has neither, so either could serve as a tell. Neither
  * should: `PLOT_REPO_ROOT` answers *where the repo is*, `PORT=0` answers *pick
@@ -64,7 +64,7 @@
  * exactly what it does.
  *
  * One variable covers the agent case with no second mechanism: agents run
- * `pnpm test`, which goes through this same `helpers.mjs`, so their servers
+ * `pnpm test`, which goes through this same `helpers.ts`, so their servers
  * inherit the variable exactly as a human's do. The case that produces the most
  * orphans needs no special handling, because it is the same case.
  */

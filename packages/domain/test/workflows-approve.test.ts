@@ -542,7 +542,7 @@ describe('approve — the person arm of a Design plan', () => {
   });
 
   // The pin to the PR head is the bundle's (`entry/approve.ts`), proven in
-  // test/reconcile/approve.test.mjs; the domain write names the PR alone.
+  // test/reconcile/approve.test.ts; the domain write names the PR alone.
   it('merges an open plan PR and records the channel in-session', () => {
     const out = approve(design(), on());
     expect(decided(out)).toBe(true);

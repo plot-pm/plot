@@ -4,7 +4,7 @@ import { type Locator, type Page } from 'playwright';
 import { openCatalogue, board as buildBoard, type Catalogue } from '../catalogue/index.ts';
 import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
 import type { AgentPanel } from '../../src/server/agent-panel.ts';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 
 const BRANCH = 'bug/the-board-amends-a-slice-in-review-with-a-long-branch-name';
 const REASON = 'a person edits the review answer by hand before the agent goes on with the slice';

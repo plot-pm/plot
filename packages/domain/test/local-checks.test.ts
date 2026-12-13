@@ -27,7 +27,7 @@ import {
 } from '../src/rules/local-checks.ts';
 
 const CHECKS = parseLocalChecks(
-  'test/reconcile/*.test.mjs = node --test {tests}; ' +
+  'test/reconcile/*.test.ts = node --test {tests}; ' +
     'packages/domain/** = pnpm --filter @plot-pm/domain exec vitest related --run {changed}; ' +
     'packages/domain/src/** = pnpm --filter @plot-pm/domain exec tsc --noEmit',
 );
@@ -44,7 +44,7 @@ const readings = (over: Partial<LocalChecksReadings>): LocalChecksReadings => ({
 describe('parseLocalChecks', () => {
   it('reads `;`-separated `glob = command` pairs in order', () => {
     expect(CHECKS.map((check) => check.glob)).toEqual([
-      'test/reconcile/*.test.mjs',
+      'test/reconcile/*.test.ts',
       'packages/domain/**',
       'packages/domain/src/**',
     ]);
@@ -69,8 +69,8 @@ describe('parseList', () => {
 
 describe('globToRegExp', () => {
   it('keeps `*` inside one segment and lets `**` cross segments', () => {
-    expect(globToRegExp('test/reconcile/*.test.mjs').test('test/reconcile/host.test.mjs')).toBe(true);
-    expect(globToRegExp('test/reconcile/*.test.mjs').test('test/reconcile/sub/host.test.mjs')).toBe(false);
+    expect(globToRegExp('test/reconcile/*.test.ts').test('test/reconcile/host.test.ts')).toBe(true);
+    expect(globToRegExp('test/reconcile/*.test.ts').test('test/reconcile/sub/host.test.ts')).toBe(false);
     expect(globToRegExp('packages/domain/**').test('packages/domain/src/rules/x.ts')).toBe(true);
     expect(globToRegExp('**/*.test.ts').test('a.test.ts')).toBe(true);
     expect(globToRegExp('**/*.test.ts').test('packages/a/b.test.ts')).toBe(true);
@@ -104,11 +104,11 @@ describe('localChecks', () => {
       readings({
         changed: ['skills/plot/scripts/plot-reap.sh'],
         references: new Map([
-          ['skills/plot/scripts/plot-reap.sh', ['test/reconcile/reap.test.mjs', 'test/reconcile/sweep.test.mjs', 'docs/x.md']],
+          ['skills/plot/scripts/plot-reap.sh', ['test/reconcile/reap.test.ts', 'test/reconcile/sweep.test.ts', 'docs/x.md']],
         ]),
       }),
     );
-    expect(answer.commands).toEqual(['node --test test/reconcile/reap.test.mjs test/reconcile/sweep.test.mjs']);
+    expect(answer.commands).toEqual(['node --test test/reconcile/reap.test.ts test/reconcile/sweep.test.ts']);
     expect(answer.untested).toEqual([]);
   });
 
@@ -121,9 +121,9 @@ describe('localChecks', () => {
   });
 
   it('a changed test file selects itself', () => {
-    const answer = localChecks(readings({ changed: ['test/reconcile/reap.test.mjs'] }));
-    expect(answer.commands).toEqual(['node --test test/reconcile/reap.test.mjs']);
-    expect(answer.tests).toEqual(['test/reconcile/reap.test.mjs']);
+    const answer = localChecks(readings({ changed: ['test/reconcile/reap.test.ts'] }));
+    expect(answer.commands).toEqual(['node --test test/reconcile/reap.test.ts']);
+    expect(answer.tests).toEqual(['test/reconcile/reap.test.ts']);
   });
 
   it('a generated path selects nothing and is not reported', () => {
@@ -131,14 +131,14 @@ describe('localChecks', () => {
       readings({
         changed: ['skills/plot/scripts/board/board-server.mjs'],
         generated: ['skills/plot/scripts/board/board-server.mjs'],
-        references: new Map([['skills/plot/scripts/board/board-server.mjs', ['test/reconcile/a.test.mjs']]]),
+        references: new Map([['skills/plot/scripts/board/board-server.mjs', ['test/reconcile/a.test.ts']]]),
       }),
     );
     expect(answer).toEqual({ commands: [], tests: [], overLimit: [], estateTests: [], untested: [] });
   });
 
   it('a path named by more test files than the limit is reported, and selects none of them', () => {
-    const many = Array.from({ length: 21 }, (_, i) => `test/reconcile/t${i}.test.mjs`);
+    const many = Array.from({ length: 21 }, (_, i) => `test/reconcile/t${i}.test.ts`);
     const answer = localChecks(
       readings({
         changed: ['skills/plot/scripts/plot-dispatch.sh'],
@@ -151,7 +151,7 @@ describe('localChecks', () => {
   });
 
   it('exactly the limit still selects', () => {
-    const twenty = Array.from({ length: 20 }, (_, i) => `test/reconcile/t${i}.test.mjs`);
+    const twenty = Array.from({ length: 20 }, (_, i) => `test/reconcile/t${i}.test.ts`);
     const answer = localChecks(
       readings({ changed: ['skills/plot/scripts/x.sh'], references: new Map([['skills/plot/scripts/x.sh', twenty]]) }),
     );
@@ -176,24 +176,24 @@ describe('localChecks', () => {
       readings({
         changed: ['skills/plot/scripts/a.sh', 'skills/plot/scripts/b.sh'],
         references: new Map([
-          ['skills/plot/scripts/a.sh', ['test/reconcile/both.test.mjs']],
-          ['skills/plot/scripts/b.sh', ['test/reconcile/both.test.mjs']],
+          ['skills/plot/scripts/a.sh', ['test/reconcile/both.test.ts']],
+          ['skills/plot/scripts/b.sh', ['test/reconcile/both.test.ts']],
         ]),
       }),
     );
-    expect(answer.commands).toEqual(['node --test test/reconcile/both.test.mjs']);
+    expect(answer.commands).toEqual(['node --test test/reconcile/both.test.ts']);
   });
 
   it('fills the placeholders with absolute paths when the root is given', () => {
     const answer = localChecks(
-      readings({ root: '/repo/', changed: ['packages/domain/src/a.ts', 'test/reconcile/t.test.mjs'] }),
+      readings({ root: '/repo/', changed: ['packages/domain/src/a.ts', 'test/reconcile/t.test.ts'] }),
     );
     expect(answer.commands).toEqual([
-      'node --test /repo/test/reconcile/t.test.mjs',
+      'node --test /repo/test/reconcile/t.test.ts',
       'pnpm --filter @plot-pm/domain exec vitest related --run /repo/packages/domain/src/a.ts',
       'pnpm --filter @plot-pm/domain exec tsc --noEmit',
     ]);
-    expect(answer.tests).toEqual(['test/reconcile/t.test.mjs']);
+    expect(answer.tests).toEqual(['test/reconcile/t.test.ts']);
   });
 
   it('a check with no placeholder runs once for many matching paths', () => {
@@ -219,10 +219,10 @@ describe('shellWord', () => {
 
 describe('declaration order', () => {
   it('prints commands in the order the key declares them, whatever order the paths arrive in', () => {
-    const checks = parseLocalChecks('src/** = echo first; test/*.test.mjs = node --test {tests}; ** = echo last');
-    const references = new Map([['src/a.ts', ['test/a.test.mjs']]]);
-    const forward = localChecks(readings({ checks, changed: ['src/a.ts', 'test/a.test.mjs'], references }));
-    const reverse = localChecks(readings({ checks, changed: ['test/a.test.mjs', 'src/a.ts'], references }));
+    const checks = parseLocalChecks('src/** = echo first; test/*.test.ts = node --test {tests}; ** = echo last');
+    const references = new Map([['src/a.ts', ['test/a.test.ts']]]);
+    const forward = localChecks(readings({ checks, changed: ['src/a.ts', 'test/a.test.ts'], references }));
+    const reverse = localChecks(readings({ checks, changed: ['test/a.test.ts', 'src/a.ts'], references }));
     expect(forward.commands).toEqual(reverse.commands);
     expect(forward.commands[0]).toBe('echo first');
     expect(forward.commands.at(-1)).toBe('echo last');
@@ -232,10 +232,10 @@ describe('declaration order', () => {
 describe('estate readers', () => {
   const CORPUS = corpusGlobs('docs/plans/', 'docs/sprints/');
   const PLAN = 'docs/plans/x.md';
-  const PLANS_READER: TestFile = { path: 'test/reconcile/parser.test.mjs', text: '// plot-reads: docs/plans\nreaddirSync(plansDir);\n' };
-  const SPRINTS_READER: TestFile = { path: 'test/reconcile/sprint.test.mjs', text: '// plot-reads: docs/sprints\n' };
-  const UNMARKED: TestFile = { path: 'test/reconcile/walk.test.mjs', text: "readdirSync(path.join(repoRoot, 'docs', 'plans'));\n" };
-  const BASENAME: TestFile = { path: 'test/reconcile/fixture.test.mjs', text: "const plan = 'x.md';\n" };
+  const PLANS_READER: TestFile = { path: 'test/reconcile/parser.test.ts', text: '// plot-reads: docs/plans\nreaddirSync(plansDir);\n' };
+  const SPRINTS_READER: TestFile = { path: 'test/reconcile/sprint.test.ts', text: '// plot-reads: docs/sprints\n' };
+  const UNMARKED: TestFile = { path: 'test/reconcile/walk.test.ts', text: "readdirSync(path.join(repoRoot, 'docs', 'plans'));\n" };
+  const BASENAME: TestFile = { path: 'test/reconcile/fixture.test.ts', text: "const plan = 'x.md';\n" };
   const TESTS = [PLANS_READER, SPRINTS_READER, UNMARKED, BASENAME];
 
   const local = (changed: readonly string[], tests: readonly TestFile[]) =>
@@ -282,13 +282,13 @@ describe('estate readers', () => {
 
   it('runs the estate readers locally through the check whose glob holds them', () => {
     const answer = local([PLAN], TESTS);
-    expect(answer.commands).toEqual(['node --test test/reconcile/parser.test.mjs']);
+    expect(answer.commands).toEqual(['node --test test/reconcile/parser.test.ts']);
     expect(answer.untested).toEqual([]);
   });
 
   it('selects 25 marked tests, and reports none of them in overLimit', () => {
     const marked = Array.from({ length: 25 }, (_, i): TestFile => ({
-      path: `test/reconcile/estate-${String(i).padStart(2, '0')}.test.mjs`,
+      path: `test/reconcile/estate-${String(i).padStart(2, '0')}.test.ts`,
       text: '// plot-reads: docs/plans\n',
     }));
     const answer = local([PLAN], marked);
@@ -315,12 +315,12 @@ describe('bundle inputs', () => {
   const ENTRY = 'packages/board/src/server/entry/needs-design.ts';
   const [PAIR] = entryInputs([{ entry: ENTRY, shipped: 'skills/plot/scripts/board/plot-needs-design.mjs' }]) as [BundleInputs];
   const BUNDLE_TEST: TestFile = {
-    path: 'test/reconcile/needs-design-entry.test.mjs',
+    path: 'test/reconcile/needs-design-entry.test.ts',
     text: "const bundle = path.join(repoRoot, 'skills/plot/scripts/board/plot-needs-design.mjs');\n",
   };
-  const OTHER: TestFile = { path: 'test/reconcile/other.test.mjs', text: "spawnSync('plot-ask.mjs');\n" };
+  const OTHER: TestFile = { path: 'test/reconcile/other.test.ts', text: "spawnSync('plot-ask.mjs');\n" };
   const TESTS = [BUNDLE_TEST, OTHER];
-  const BOARD_CHECKS = parseLocalChecks('test/reconcile/*.test.mjs = node --test {tests}; packages/board/** = vitest related --run {changed}');
+  const BOARD_CHECKS = parseLocalChecks('test/reconcile/*.test.ts = node --test {tests}; packages/board/** = vitest related --run {changed}');
 
   const local = (changed: readonly string[], bundles?: readonly BundleInputs[]) =>
     localChecks({ ...readings({ changed, checks: BOARD_CHECKS }), references: testsNaming(changed, TESTS), tests: TESTS, bundles });
@@ -380,7 +380,7 @@ describe('bundle inputs', () => {
     inputs: ['packages/board/src/server/entry/approve.ts', WORKFLOW],
   };
   const ASK: BundleInputs = { shipped: 'skills/plot/scripts/board/plot-ask.mjs', inputs: ['packages/board/src/server/entry/main.ts', WORKFLOW] };
-  const APPROVE_TEST: TestFile = { path: 'test/reconcile/approve-batch.test.mjs', text: "const bundle = 'plot-approve.mjs';\n" };
+  const APPROVE_TEST: TestFile = { path: 'test/reconcile/approve-batch.test.ts', text: "const bundle = 'plot-approve.mjs';\n" };
 
   it('a source the approve bundle imports adds plot-approve.mjs to the search terms', () => {
     expect(searchTerms(WORKFLOW, [APPROVE])).toEqual(['approve.ts', 'approve.js', 'plot-approve.mjs']);
@@ -498,10 +498,10 @@ describe('launcher selection', () => {
   const APPROVE: BundleInputs = { shipped: 'skills/plot/scripts/board/plot-approve.mjs', inputs: [ENTRY, WORKFLOW] };
   const GATE: BundleInputs = { shipped: 'skills/plot/scripts/board/plot-gate.mjs', inputs: ['packages/domain/src/rules/gate.ts'] };
   const BATCH: TestFile = {
-    path: 'test/reconcile/approve-batch.test.mjs',
-    text: readFileSync(path.join(REPO, 'test/reconcile/approve-batch.test.mjs'), 'utf8'),
+    path: 'test/reconcile/approve-batch.test.ts',
+    text: readFileSync(path.join(REPO, 'test/reconcile/approve-batch.test.ts'), 'utf8'),
   };
-  const BOARD_CHECKS = parseLocalChecks('test/reconcile/*.test.mjs = node --test {tests}; packages/domain/** = vitest related --run {changed}');
+  const BOARD_CHECKS = parseLocalChecks('test/reconcile/*.test.ts = node --test {tests}; packages/domain/** = vitest related --run {changed}');
   const sync = { planDir: 'docs/plans/', activeIndex: 'docs/plans/active/', deliveredIndex: 'docs/plans/delivered/', sprintDir: 'docs/sprints/', releaseDir: 'docs/releases/' };
   const launchers = launcherBundles(shippedScripts());
 
@@ -594,10 +594,10 @@ describe('ciSelection.planOnly', () => {
 });
 
 describe('ciSelection.planOnlyReaders', () => {
-  const PARSER = 'test/reconcile/parser.test.mjs';
+  const PARSER = 'test/reconcile/parser.test.ts';
   const tests: TestFile[] = [
     { path: PARSER, text: '// plot-reads: docs/plans\n' },
-    { path: 'test/reconcile/other.test.mjs', text: '// reads nothing\n' },
+    { path: 'test/reconcile/other.test.ts', text: '// reads nothing\n' },
   ];
   const corpusFiles: TestFile[] = [
     ...ESTATE_CORPUS_READERS.map((file) => ({ path: file, text: '' })),

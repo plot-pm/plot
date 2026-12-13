@@ -76,7 +76,7 @@
 #                             (`bug/main-builds-its-bundles`, #1249), so a desk
 #                             that locally rebuilt one to test holds nothing an
 #                             agent put there. Excused PATH BY PATH, read from
-#                             `packages/board/build.mjs`'s own declarations —
+#                             `packages/board/build.ts`'s own declarations —
 #                             never the directory, which also holds the
 #                             hand-written `README.md` and `plot-monitor.mjs`.
 #
@@ -84,7 +84,7 @@
 # caller reads that marker separately.
 
 # bundle_paths <worktree> — the generated board bundle paths, one per line,
-# derived from that worktree's own `packages/board/build.mjs`: each
+# derived from that worktree's own `packages/board/build.ts`: each
 # `shipped<Name> = path.join(…, '../../<path>')` declaration yields `<path>`.
 # The file is read as ONE line, so a declaration whose `path.join(` arguments
 # wrap over several lines counts too, with or without a trailing comma.
@@ -102,7 +102,7 @@
 bundle_paths() { # $1=worktree
   local wt="$1" build
   [ -n "$wt" ] && [ -d "$wt" ] || return 0
-  build="$wt/packages/board/build.mjs"
+  build="$wt/packages/board/build.ts"
   [ -f "$build" ] || return 0
   tr '\n' ' ' <"$build" 2>/dev/null | grep -aoE "shipped[A-Za-z]* = path\.join\([^)]*'[^']*'[[:space:],]*\)" \
     | sed -E "s|.*'\.\./\.\./([^']*)'.*|\1|" \
@@ -111,7 +111,7 @@ bundle_paths() { # $1=worktree
 
 # exclude_bundle_paths <worktree> — drops any porcelain line WHOSE PATH (column
 # 4 on) is a generated bundle. Reads the set fresh per call: a desk's
-# `build.mjs` may differ from `main`'s (an agent mid-edit on the build itself),
+# `build.ts` may differ from `main`'s (an agent mid-edit on the build itself),
 # and the paths that desk would rebuild are what its OWN tree declares.
 #
 # `bundles.generated.ts` and `.gitattributes` are NEVER in this set — they are

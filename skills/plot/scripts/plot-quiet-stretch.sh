@@ -172,4 +172,4 @@ export PLOT_QS_TOP="$top"
 export PLOT_QS_INTERVAL="$interval"
 export PLOT_QS_LIVE="$live_rows"
 
-node "$script_dir/plot-quiet-stretch.mjs"
+node "$script_dir/plot-quiet-stretch.ts"

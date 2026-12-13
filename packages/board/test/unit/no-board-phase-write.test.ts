@@ -96,7 +96,7 @@ describe('ITEM 7: the board writes no lifecycle transition', () => {
   });
 
   it('exempts only the delivery command, which builds to its own bundle and no other', () => {
-    const build = fs.readFileSync(path.resolve(srcDir, '../build.mjs'), 'utf8');
+    const build = fs.readFileSync(path.resolve(srcDir, '../build.ts'), 'utf8');
     expect(build).toContain(`entryPoints: [path.join(here, 'src/${DELIVER_COMMAND}')]`);
     expect(build).toContain("skills/plot/scripts/board/plot-deliver.mjs'");
     const imported = files.filter((f) =>

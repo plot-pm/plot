@@ -67,7 +67,7 @@ interface Link {
  * line, so two arrivals never interleave their read-modify-write of the gate.
  */
 const follow = async ($: EngineInterface, cwd: string, listed: string[]): Promise<number | null> => {
-  const child = $.process.spawn({ argv: ['node', `${$.plugin.root}/bin/follow.mjs`, cwd] });
+  const child = $.process.spawn({ argv: ['node', `${$.plugin.root}/bin/follow.ts`, cwd] });
   const lines = child[Symbol.asyncIterator]();
   let buffer = '';
   let code: number | null = null;

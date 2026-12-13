@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';

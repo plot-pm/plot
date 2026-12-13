@@ -31,7 +31,7 @@ vi.mock('../../src/server/board.ts', async (importOriginal) => {
 });
 
 import { handleApprove } from '../../src/server/approve.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const SLUG = 'a-design-with-a-spike';

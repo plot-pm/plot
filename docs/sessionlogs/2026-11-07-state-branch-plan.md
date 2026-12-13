@@ -47,7 +47,7 @@
 ## Pending
 
 - [ ] The team names the read rule, cuts the slices and decides the no-fleet case (Open Questions 7, 11 and 12), then a named person approves the Design plan: `/plot-approve state-branch --who <handle>`.
-- [ ] `test/reconcile/no-bundle-diff-gate.test.mjs` assumes `git init` creates `master`. On a machine whose `init.defaultBranch` is another name, its six tests fail with `no merge base between feature and master`. The fixture should name its base branch. Not changed in this session.
+- [ ] `test/reconcile/no-bundle-diff-gate.test.ts` assumes `git init` creates `master`. On a machine whose `init.defaultBranch` is another name, its six tests fail with `no merge base between feature and master`. The fixture should name its base branch. Not changed in this session.
 
 ## Notes
 

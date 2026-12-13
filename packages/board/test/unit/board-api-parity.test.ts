@@ -58,7 +58,7 @@ import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
 import { realEstate } from '../../src/server/estate.ts';
 import { boardInputsToServe, ensureCache, pauseFleetRefresh, planMetasAtDefault, stopFleetRefresh } from '../../src/server/fleet.ts';
 import type { BuildBoardOptions } from '../../src/server/board.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { buildSandbox, type Sandbox } from '../../../fleet/test/census/sandbox.ts';
 import { servedSnapshotOf } from './served-snapshot.ts';
 

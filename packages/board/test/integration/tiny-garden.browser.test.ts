@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 import { openCatalogue, scenario, board as buildBoard, type Catalogue, launchBrowser } from '../catalogue/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -195,7 +195,7 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
   //
   // Rendering only. No click: a click would run the real plot-dispatch.sh
   // against the fixture, and this suite must create no worktree and push
-  // nothing. The route contract is pinned in test/dispatch.test.mjs with a stub.
+  // nothing. The route contract is pinned in test/dispatch.test.ts with a stub.
 
   it('Start work is a real <button>, never an anchor', async () => {
     const page = await openBoard();
@@ -253,7 +253,7 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
   // the claim is about what the MODAL renders for a card that carries the field
   // (and for one that does not). The server's half is pinned against the real
   // `worktreesFromPulse` in test/unit/wave-summary.test.ts, and the scan's half
-  // against real worktrees in test/reconcile/fleet.test.mjs.
+  // against real worktrees in test/reconcile/fleet.test.ts.
 
   /**
    * Open the board with the tomato card carrying `worktrees` — or, with none

@@ -13,16 +13,16 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A scratch `ShellContext` whose `plot-merger-token.mjs` is a stub exiting `code` with `stderr`. */
+/** A scratch `ShellContext` whose `plot-merger-token.ts` is a stub exiting `code` with `stderr`. */
 const contextFor = (code: number, stderr = ''): ShellContext => {
   const repoRoot = mktemp();
   const scriptDir = mkdtemp('scripts-');
   roots.push(scriptDir);
   writeFileSync(
-    join(scriptDir, 'plot-merger-token.mjs'),
+    join(scriptDir, 'plot-merger-token.ts'),
     `#!/usr/bin/env node\n${stderr ? `process.stderr.write(${JSON.stringify(stderr)});\n` : ''}process.exit(${code});\n`,
   );
-  chmodSync(join(scriptDir, 'plot-merger-token.mjs'), 0o755);
+  chmodSync(join(scriptDir, 'plot-merger-token.ts'), 0o755);
   return { repoRoot, scriptDir };
 };
 

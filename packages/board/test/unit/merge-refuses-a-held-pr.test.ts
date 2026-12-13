@@ -12,7 +12,7 @@ import { defaultBranchFile, prHoldPersonFile } from '@plot-pm/domain/adapters';
 import { mergeAt as realMergeAt } from '@plot-pm/domain/workflows/merge';
 
 import type { MergePorts } from '../../src/server/entry/merge.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**

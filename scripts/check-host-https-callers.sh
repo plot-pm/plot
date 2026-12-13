@@ -17,7 +17,7 @@
 #   fetch(                a global fetch call: no `.` or word character before it
 #
 # Where it looks: `packages/*/src`, outside `packages/domain/src/adapters/host/`,
-# and the shipped `skills/plot/scripts/*.mjs` (not the generated `board/`).
+# and the shipped `skills/plot/scripts/*.ts` (not the generated `board/`).
 # A comment line is not a request, and is skipped.
 #
 # Exempt by name, each with the reason:
@@ -26,11 +26,11 @@
 #   the board's own server by a relative path, never a git host.
 # `packages/domain/src/ports/trees.ts` — declares `Trees.fetch(path, branch)`,
 #   a git fetch, not an HTTP call.
-# `skills/plot/scripts/plot-github-app.mjs` — exchanges an App JWT for the
+# `skills/plot/scripts/plot-github-app.ts` — exchanges an App JWT for the
 #   installation token that signs `plot/review` statuses, merges and pushes
 #   (`Review app`, `Merger app`, `Writer app`). Its callers reach GitHub only
 #   through it.
-# `skills/plot/scripts/plot-bitbucket-commit-status.mjs` — writes Bitbucket's
+# `skills/plot/scripts/plot-bitbucket-commit-status.ts` — writes Bitbucket's
 #   `plot/review` commit status with the review identity's credentials.
 #
 # Usage: check-host-https-callers.sh [root]   (default: this repository)
@@ -46,15 +46,15 @@ ALLOWED_PREFIXES='packages/domain/src/adapters/host/
 packages/board/src/app/'
 
 ALLOWED_FILES='packages/domain/src/ports/trees.ts
-skills/plot/scripts/plot-github-app.mjs
-skills/plot/scripts/plot-bitbucket-commit-status.mjs'
+skills/plot/scripts/plot-github-app.ts
+skills/plot/scripts/plot-bitbucket-commit-status.ts'
 
 roots=''
 for dir in packages/*/src; do
   [ -d "$dir" ] && roots="$roots $dir"
 done
 scripts=''
-for file in skills/plot/scripts/*.mjs; do
+for file in skills/plot/scripts/*.ts; do
   [ -f "$file" ] && scripts="$scripts $file"
 done
 

@@ -26,7 +26,7 @@ import {
   readBrief,
 } from '@plot-pm/fleet/shared/continuation';
 import { continueAvailability } from '../../src/server/continue.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /** A composed prompt with every part present, for the assertions below. */
 function prompt(over: Partial<Parameters<typeof composeContinuation>[0]> = {}) {

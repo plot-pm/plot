@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { failed } from '@plot-pm/domain';
 import type { GateContractReader } from '@plot-pm/domain/ports/gate-contract';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { spawnContractReadingFor, startBundleFor, type BuildBoardOptions } from '../../src/server/board.ts';
 
 const temps: string[] = [];

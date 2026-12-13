@@ -11,7 +11,7 @@ import type { CrossRepoReference } from '@plot-pm/domain/rules/cross-repo-refere
 
 import { FOREIGN_PR_STORE_REFRESH_MS, foreignPrWorld, refreshForeignPrStore } from '../../src/shared/foreign-pr-refresh.ts';
 import { freshPrState, refreshPrs, type PrWorld } from '../../src/shared/pr-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { withSaidListing } from './listing-over-said.ts';
 
 const T0 = Date.parse('2026-11-28T10:00:00Z');

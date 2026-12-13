@@ -13,7 +13,7 @@ import { shellContext } from '@plot-pm/domain/adapters/scripts';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 
 import { buildBoard, buildBoardFrom } from '../../src/server/board.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * THE BOARD LISTS A PLANNING CLONE'S PLANS. Under a `Plan source` verdict of

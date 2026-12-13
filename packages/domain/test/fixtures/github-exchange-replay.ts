@@ -27,7 +27,7 @@ export interface ExchangeCall {
   readonly code: number;
 }
 
-/** One fixture `corpus/record-github-issues-runs.mjs` wrote. */
+/** One fixture `corpus/record-github-issues-runs.ts` wrote. */
 export interface ExchangeFixture {
   readonly name: string;
   readonly gh: string;

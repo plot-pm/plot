@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { CardSchema, FleetSchema, FleetWaitingSchema } from '../../src/contract/schema.ts';
 import { freshCacheEntry, planTicketRowsOf, refreshIssues } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * The payload carries the rows the Tickets section's scope groups read.

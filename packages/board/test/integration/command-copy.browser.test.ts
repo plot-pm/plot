@@ -20,7 +20,7 @@
 // `/api/agent-panel` is stubbed rather than served: the panel's job is to render
 // the command it is handed, and pinning the payload is what lets each size be
 // asserted against a known input. That the SERVER assembles this panel from a
-// worktree is `test/agent-panel.test.mjs`'s assertion, not this one.
+// worktree is `test/agent-panel.test.ts`'s assertion, not this one.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
 import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
@@ -29,7 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
