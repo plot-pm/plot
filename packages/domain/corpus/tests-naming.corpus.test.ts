@@ -28,7 +28,7 @@ import { compareField, describingAs, type Disagreement, type Sides } from './com
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 
 /** The test files the map reads: the contract tests and every package test file. */
-const TEST_GLOBS = ['test/reconcile/*.test.mjs', 'packages/*/test/**/*.test.ts', 'packages/*/corpus/*.test.ts'];
+const TEST_GLOBS = ['test/reconcile/*.test.ts', 'packages/*/test/**/*.test.ts', 'packages/*/corpus/*.test.ts'];
 
 const SIDES: Sides = { left: 'rule', right: 'git-grep' };
 const report = describingAs(SIDES);
@@ -43,7 +43,7 @@ describe('testsNaming agrees with git grep over the estate', () => {
     path: file,
     text: readFileSync(path.join(ROOT, file), 'utf8'),
   }));
-  const subjects = tracked([':(glob)skills/**/*.sh', ':(glob)skills/**/*.mjs', ':(glob)scripts/*.sh']);
+  const subjects = tracked([':(glob)skills/**/*.sh', ':(glob)skills/**/*.mjs', ':(glob)skills/**/*.ts', ':(glob)scripts/*.sh']);
 
   it('reads a non-empty estate', () => {
     expect(tests.length).toBeGreaterThan(100);
