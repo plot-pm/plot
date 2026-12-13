@@ -26,7 +26,7 @@
 // has its own tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,11 +41,21 @@ const sleep = (ms: number|undefined) => new Promise((r) => setTimeout(r, ms));
 
 /** Is this pid still there? `kill -0` without the signal. */
 const alive = (pid: number|undefined) => {
+  if (pid === undefined) return false;
   try { process.kill(pid, 0); return true; } catch { return false; }
 };
 
+/** The pid of a spawned child; a child with no pid never started. */
+const pidOf = (c: ChildProcess) => {
+  if (c.pid === undefined) throw new Error('the child process has no pid');
+  return c.pid;
+};
+
+/** The manifest fields the test reads. */
+interface Manifest { branch: string; worktree: string; session: string; }
+
 /** Poll until `check()` is truthy or the deadline passes; returns the value. */
-async function until(check: { (): string|null; (): boolean; (): any; }, ms: number, what: string) {
+async function until<T>(check: () => T, ms: number, what: string) {
   const deadline = Date.now() + ms;
   for (;;) {
     const got = await check();
@@ -112,7 +122,7 @@ function sandbox() {
 }
 
 /** Claim a branch the way the dispatcher does, and hand the worker a desk. */
-function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
+function claim(sb: { root: string; origin?: string; work: string; }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -139,7 +149,7 @@ git -C "$PLOT_WORKTREE" push -q origin "$PLOT_BRANCH"
 
 test('a free agent waits instead of exiting, and can still be stopped', async () => {
   const sb = sandbox();
-  let child: ChildProcess;
+  let child: ChildProcess | undefined;
   try {
     const { wt } = claim(sb, 'feature/seam');
 
@@ -210,7 +220,7 @@ test('a free agent waits instead of exiting, and can still be stopped', async ()
     // reads names no branch. Read from disk while the loop runs, because the
     // exit trap removes the file and a reading taken afterwards would be about
     // an absence.
-    const held = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    const held: Manifest = JSON.parse(fs.readFileSync(manifest, 'utf8'));
     assert.equal(held.branch, '', 'a waiting agent holds no slice');
     assert.equal(held.worktree, wt, 'it is still sitting at its desk');
     assert.equal(held.session, 'sess-waitwork', 'its identity survives the wait');
@@ -225,8 +235,8 @@ test('a free agent waits instead of exiting, and can still be stopped', async ()
     // IT CAN STILL BE STOPPED. This is the SIGTERM `plot-dispatch.sh --stop`
     // sends. A wait nothing can interrupt would be a stall wearing the word
     // "waiting", so the interruption is part of the property, not a teardown.
-    process.kill(child.pid, 'SIGTERM');
-    await until(() => !alive(child.pid), 15000, 'the stopped agent to exit');
+    process.kill(pidOf(child), 'SIGTERM');
+    await until(() => !alive(child?.pid), 15000, 'the stopped agent to exit');
 
     // THE MANIFEST WENT WITH IT. The exit trap removes the registration on
     // every path, so a stopped agent stops appearing in the registry — the same

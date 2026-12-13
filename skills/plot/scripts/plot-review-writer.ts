@@ -34,7 +34,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { appJwt, appKeyPath, call, validAppId } from './plot-github-app.ts';
 
-const refuse = (message: string) => {
+const refuse: (message: string) => never = (message) => {
   process.stderr.write(`plot-review-writer: ${message}\n`);
   process.exit(4);
 };
@@ -54,7 +54,7 @@ const defaultRef = () => {
 };
 
 /** The value of `key` inside a `## Plot Config` section, or null. */
-const configValueOf = (text: string, key: any) => {
+const configValueOf = (text: string, key: string) => {
   let inSection = false;
   const pattern = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${key}:(?:\\*\\*)?\\s*(.*)$`, 'i');
   for (const line of text.split('\n')) {
@@ -110,6 +110,6 @@ try {
 } catch {
   refuse(`App ${appId}'s key failed to sign a JWT`);
 }
-const app = await call(jwt, 'GET', 'app');
+const app = await call<{ slug: string }>(jwt, 'GET', 'app');
 if (app.status !== 200 || !app.body.slug) refuse(`GET /app did not name App ${appId} (HTTP ${app.status})`);
 process.stdout.write(`${app.body.slug}[bot]\n`);

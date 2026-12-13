@@ -30,7 +30,7 @@ const scriptsDir = join(repoRoot, 'skills/plot/scripts');
 const runs = Number(process.argv[2] ?? 3);
 
 /** One shell call, returning stdout or '' when it failed. */
-const sh = async (cmd: string, args: any[]|readonly string[]|null|undefined, cwd = repoRoot) => {
+const sh = async (cmd: string, args: readonly string[], cwd = repoRoot) => {
   try {
     const { stdout } = await run(cmd, args, { cwd, timeout: 60_000 });
     return stdout;
@@ -67,7 +67,7 @@ const registry = async () => {
   } catch {
     return [];
   }
-  const entries = [];
+  const entries: AgentEntry[] = [];
   for (const name of names.filter((n) => n.endsWith('.json'))) {
     try {
       entries.push(JSON.parse(await readFile(join(dir, name), 'utf8')));
@@ -79,16 +79,19 @@ const registry = async () => {
 };
 
 /** Every reading one tick takes about one agent, timed by kind. */
-const timings = { host: 0, git: 0, disk: 0, machine: 0 };
+const timings: Record<string, number> = { host: 0, git: 0, disk: 0, machine: 0 };
 
-const timed = async (kind: string, fn: { (): Promise<string>; (): Promise<string>; (): Promise<string>; (): Promise<null>; (): Promise<number>; (): any; }) => {
+const timed = async <T,>(kind: string, fn: () => Promise<T>) => {
   const start = performance.now();
   const value = await fn();
   timings[kind] += performance.now() - start;
   return value;
 };
 
-const readAgent = async (entry: { branch?: ""|undefined; worktree?: ""|undefined; }) => {
+/** The two manifest fields one tick reads about an agent. */
+type AgentEntry = { branch?: string; worktree?: string };
+
+const readAgent = async (entry: AgentEntry) => {
   const { branch = '', worktree = '' } = entry;
   await timed('host', () =>
     sh('bash', [join(scriptsDir, 'plot-host.sh'), 'pr-list', 'all', '--head', branch]),

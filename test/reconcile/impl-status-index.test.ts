@@ -46,6 +46,39 @@ const tmp = (tag: string) => {
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
+/** One PR row as the PR index store holds it. */
+interface PrIndexRow {
+  number: number;
+  head: string;
+  state: string;
+  draft: boolean;
+  checks: string;
+  review: string;
+  url: string;
+}
+
+/** One PR entry of `plot-impl-status.sh`'s document, with the fields this file reads. */
+interface ImplPr {
+  branch: string;
+  number: number;
+  state: string;
+}
+
+/** The fields of `plot-impl-status.sh`'s document this file reads. */
+interface ImplStatus {
+  prs?: ImplPr[];
+  error?: string;
+}
+
+/** One pull request as Bitbucket's `pullrequests` route answers it. */
+interface BbPr {
+  id: number;
+  state: string;
+  source: { branch: { name: string } };
+  destination?: { branch: { name: string } };
+  links?: { html: { href: string } };
+}
+
 /**
  * A `gh` that answers the helper's calls AND records every invocation.
  *
@@ -55,7 +88,11 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { enco
  * `reachable: false` makes every call exit non-zero, which is how an
  * unreachable host is reproduced without a network.
  */
-function stubGh({ mergedHeads = [], states = {}, reachable = true } = {}) {
+function stubGh({ mergedHeads = [], states = {}, reachable = true }: {
+  mergedHeads?: string[];
+  states?: Record<string, string>;
+  reachable?: boolean;
+} = {}) {
   const dir = tmp('ghstub');
   const log = path.join(dir, 'calls.log');
   const rows = JSON.stringify(mergedHeads.map((h, i) => ({
@@ -107,10 +144,10 @@ printf '%s' '{}'
  * `bitbucket-cut-merged-list.test.ts`'s fixture — every `bb api` call site in
  * `plot-host.sh` pipes its output through `jq -c '.values // []'`.
  */
-function stubBb({ olderMerges = {} } = {}) {
+function stubBb({ olderMerges = {} }: { olderMerges?: Record<string, number> } = {}) {
   const dir = tmp('bbstub');
   const log = path.join(dir, 'calls.log');
-  const envelope = (rows: { id: number; state: string; source: { branch: { name: string; }; }; }[]|{ id: any; state: string; source: { branch: { name: any; }; }; destination: { branch: { name: string; }; }; links: { html: { href: string; }; }; }[]) => JSON.stringify({ values: rows });
+  const envelope = (rows: BbPr[]) => JSON.stringify({ values: rows });
   const blindPage = envelope(
     Array.from({ length: 50 }, (_, i) => ({
       id: 1 + i,
@@ -130,7 +167,7 @@ function stubBb({ olderMerges = {} } = {}) {
   // sub-command) and throws `TypeError` on an absent `links`, which
   // `plot-host.sh` does not catch — the row this stub serves must carry a
   // real Bitbucket PR's full shape, not only the fields a listing needs.
-  const prRow = (branch: string, number: unknown) => ({
+  const prRow = (branch: string, number: number): BbPr => ({
     id: number,
     state: 'MERGED',
     source: { branch: { name: branch } },
@@ -201,7 +238,7 @@ esac
  * entity uses does not find it. The `{ v: 1 }` cases below are deliberate and
  * stay: 1 is never the current version.
  */
-function storeWith(rows: { number: any; head: any; state: string; draft: boolean; checks: string; review: string; url: string; }[], { complete = true, v = 10, raw = null } = {}) {
+function storeWith(rows: PrIndexRow[], { complete = true, v = 10, raw = null }: { complete?: boolean; v?: number; raw?: string | null } = {}) {
   const dir = tmp('prindex');
   const body = raw !== null ? raw : JSON.stringify({
     v,
@@ -216,7 +253,7 @@ function storeWith(rows: { number: any; head: any; state: string; draft: boolean
 }
 
 /** A merged row, with only the fields the store actually holds. */
-const mergedRow = (number: number, head: string) => ({
+const mergedRow = (number: number, head: string): PrIndexRow => ({
   number, head, state: 'MERGED', draft: false,
   checks: 'green', review: 'approved', url: `https://example.test/pr/${number}`,
 });
@@ -246,7 +283,12 @@ function repoWithPlan(sectionBody: string) {
   return repo;
 }
 
-function statusOf(repo: string, { stub, storeHome, cwd = repo, host = 'github' } = {}) {
+function statusOf(repo: string, { stub, storeHome, cwd = repo, host = 'github' }: {
+  stub: { dir: string };
+  storeHome?: string;
+  cwd?: string;
+  host?: string;
+}): ImplStatus {
   const env = {
     ...process.env,
     PATH: `${stub.dir}:${process.env.PATH}`,
@@ -258,7 +300,7 @@ function statusOf(repo: string, { stub, storeHome, cwd = repo, host = 'github' }
   return JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], { encoding: 'utf8', cwd, env }));
 }
 
-const byBranch = (j: { prs: any; }) => Object.fromEntries((j.prs || []).map((p: { branch: any; }) => [p.branch, p]));
+const byBranch = (j: ImplStatus): Record<string, ImplPr> => Object.fromEntries((j.prs || []).map((p) => [p.branch, p]));
 
 // THE CASE THE SLICE EXISTS FOR, and the only test here that could catch a
 // reader that reads nothing. Two annotated branches, both MERGED in the store:
@@ -417,12 +459,13 @@ test('a branch with no row falls back to the host', () => {
 // 2, because the running board was built from an older artifact. That is the
 // ordinary state of a checkout mid-upgrade, and it must cost one host call and
 // nothing else.
-for (const [name, opts] of [
+const unreadableStores: [string, { storeHome?: undefined; raw?: string; v?: number }][] = [
   ['a missing store', { storeHome: undefined }],
   ['an unparseable store', { raw: 'not json at all' }],
   ['an empty store', { raw: '' }],
   ['a wrong-version store', { v: 1 }],
-]) {
+];
+for (const [name, opts] of unreadableStores) {
   test(`${name} gives exactly today's output`, () => {
     const repo = repoWithPlan([
       '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
@@ -467,9 +510,9 @@ test('a linked worktree reads the main checkout\'s store', () => {
   // adapter's own `--git-common-dir` resolution finds this file from the desk.
   // It is DELETED rather than merely not added, because `owned-run.sh` exports
   // one for the whole contract run and the spread would carry it in.
-  const env = { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: 'github' };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: 'github' };
   delete env.PLOT_PR_INDEX_HOME;
-  const j = JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], {
+  const j: ImplStatus = JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], {
     encoding: 'utf8',
     cwd: desk,
     env,
@@ -532,7 +575,7 @@ test('the shipped bundle exists, and the helper works without it', () => {
   );
   fs.chmodSync(path.join(shim, 'node'), 0o755);
 
-  const j = JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], {
+  const j: ImplStatus = JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], {
     encoding: 'utf8',
     cwd: repo,
     env: {

@@ -49,8 +49,11 @@ const sandbox = ({ ghTail = 'exit 0', bbTail = 'exit 0' } = {}) => {
   return { root, bin, calls, ghConfigDir };
 };
 
-const prComment = (box: { root: any; bin: any; calls?: string; ghConfigDir: any; }, backend: string, args: string[]) =>
-  new Promise((resolve) => {
+/** What `sandbox` returns. */
+type Sandbox = ReturnType<typeof sandbox>;
+
+const prComment = (box: Sandbox, backend: string, args: string[]) =>
+  new Promise<{ code: number | null; err: string }>((resolve) => {
     const child = spawn('bash', [adapter, 'pr-comment', ...args], {
       cwd: box.root,
       env: { ...process.env, PATH: `${box.bin}:${process.env.PATH}`, PLOT_HOST: backend, GH_CONFIG_DIR: box.ghConfigDir, PLOT_BUDGET_ACCOUNT: GROUPING_ACCOUNT },
@@ -62,7 +65,7 @@ const prComment = (box: { root: any; bin: any; calls?: string; ghConfigDir: any;
     child.on('close', (code) => resolve({ code, err }));
   });
 
-const callLog = (box: { root?: string; bin?: string; calls: any; ghConfigDir?: string; }) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
+const callLog = (box: Sandbox) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
 
 test('pr-comment: GitHub posts the body through the REST comments route and exits 0', async () => {
   const box = sandbox();
@@ -91,7 +94,7 @@ test('pr-comment: Bitbucket exits 4, names the backend, and calls neither CLI', 
  * `login` (or fails with a 403 when `login` is null), and whose every other
  * call exits 0.
  */
-const listing = (comments: { id: number; body: string; user: { login: string; }; }[]|{ id: number; body: string; }[], login = PLOT_LOGIN) => ({
+const listing = (comments: { id: number; body: string; user?: { login: string } }[], login: string | null = PLOT_LOGIN) => ({
   ghTail: [
     login === null
       ? `[ "$1 $2" = "api user" ] && { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }`

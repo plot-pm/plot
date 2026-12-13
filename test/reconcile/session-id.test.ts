@@ -68,14 +68,14 @@ const shells = () => {
  * it. `set -uo pipefail` matches what `plot-worker-loop.sh:58` runs, so a
  * version that aborts on an empty array aborts here too.
  */
-const argv = (sh: string, session: string|null, flag = undefined) => {
+const argv = (sh: string, session: string|null, flag?: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-sessid-'));
   const seen = path.join(dir, 'argv');
   try {
     fs.writeFileSync(path.join(dir, 'claude'),
       `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(seen)}\n`);
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x',

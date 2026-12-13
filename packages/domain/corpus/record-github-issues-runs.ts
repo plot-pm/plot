@@ -74,7 +74,7 @@ const issue = (n: number, state: string) => ({
   milestone: MILESTONES[n % MILESTONES.length],
   labels: { nodes: LABELS[n % LABELS.length], totalCount: LABELS[n % LABELS.length].length },
 });
-const issues = (from: number, count: number, state: string) => Array.from({ length: count }, (_, i) => issue(from - i, typeof state === 'function' ? state(from - i) : state));
+const issues = (from: number, count: number, state: string | ((n: number) => string)) => Array.from({ length: count }, (_, i) => issue(from - i, typeof state === 'function' ? state(from - i) : state));
 const mixed = (n: number) => (n % 3 === 0 ? 'CLOSED' : 'OPEN');
 
 const WORKFLOWS = [
@@ -113,8 +113,26 @@ const run = (id: number, head: number, workflow: number, status: string, conclus
   run_started_at: id % 4 === 0 ? null : stamp(id + 0.5),
 });
 
+/** One issue as {@link issue} builds it: GitHub's GraphQL answer for every field `plot-host.sh` asks. */
+type GithubIssue = ReturnType<typeof issue>;
+
+/** One workflow run as {@link run} builds it: an entry of the REST `actions/runs` answer's `workflow_runs`. */
+type GithubWorkflowRun = ReturnType<typeof run>;
+
+/** One issue case: the read the port is asked, the `issue-list` argv, the stub's issues, and whether issues are disabled. */
+type IssueCase = {
+  read: { kind: string; limit: number; since?: string };
+  args: string[];
+  nodes: GithubIssue[];
+  disabled?: boolean;
+  runs?: undefined;
+};
+
+/** One runs case: the branch and head sha asked, and every run on the branch, newest first. */
+type RunCase = { branch: string; sha: string; runs: GithubWorkflowRun[]; nodes?: undefined; disabled?: undefined };
+
 /** The issue cases; `args` is the `issue-list` argv after the op. */
-const ISSUE_CASES = {
+const ISSUE_CASES: Record<string, IssueCase> = {
   'open-none': { read: { kind: 'open', limit: 1000 }, args: ['--paged', '--limit', '1000'], nodes: issues(60, 6, 'CLOSED') },
   'open-two-pages': { read: { kind: 'open', limit: 1000 }, args: ['--paged', '--limit', '1000'], nodes: issues(400, 160, mixed) },
   'open-at-limit': { read: { kind: 'open', limit: 5 }, args: ['--paged', '--limit', '5'], nodes: issues(300, 12, 'OPEN') },
@@ -149,7 +167,7 @@ const ISSUE_CASES = {
 
 const HEAD = 7;
 /** The runs cases; `runs` is every run on `main`, newest first. */
-const RUN_CASES = {
+const RUN_CASES: Record<string, RunCase> = {
   'one-match': { branch: 'main', sha: sha(HEAD), runs: [run(120, 8, 0, 'completed', 'success'), run(119, HEAD, 0, 'completed', 'failure'), run(118, 6, 0, 'completed', 'success')] },
   'several-workflows': {
     branch: 'main',
@@ -178,26 +196,35 @@ const RUN_CASES = {
 const SEARCH_TYPES = { data: { SearchType: { enumValues: ['DISCUSSION', 'ISSUE', 'ISSUE_ADVANCED', 'REPOSITORY', 'USER'].map((name) => ({ name })) } } };
 
 /** Keeps the fields the request's fragment names. */
-const projectIssue = (node: { [x: string]: any; }, query: string|string[]) => {
+const projectIssue = (node: Record<string, unknown>, query: string) => {
   const fragment = query.slice(0, query.indexOf('query '));
   const fields = ['number', 'title', 'url', 'createdAt', 'updatedAt', 'state', 'closedAt', 'assignees', 'issueType', 'milestone', 'labels'];
   return Object.fromEntries(fields.filter((f) => new RegExp(`[,{]${f}[,}{(]`).test(fragment)).map((f) => [f, node[f]]));
 };
 
 /** One page of `matching` from the cursor the request names. */
-const pageOf = (matching: any[], limit: number, cursor: any, query: any) => {
+const pageOf = (matching: GithubIssue[], limit: number | undefined, cursor: string | null | undefined, query: string) => {
   const offset = cursor ? Number(String(cursor).replace('cursor:', '')) : 0;
-  const slice = matching.slice(offset, offset + limit).map((node: any) => projectIssue(node, query));
+  // An absent `limit` reads as NaN, which pages nothing, as `offset + undefined` did.
+  const size = limit ?? Number.NaN;
+  const slice = matching.slice(offset, offset + size).map((node) => projectIssue(node, query));
   return {
     nodes: slice,
-    pageInfo: { hasNextPage: offset + limit < matching.length, endCursor: slice.length === 0 ? null : `cursor:${offset + slice.length}` },
+    pageInfo: { hasNextPage: offset + size < matching.length, endCursor: slice.length === 0 ? null : `cursor:${offset + slice.length}` },
   };
 };
 
+/** The variables `gh` sends with an issue query: a search's `query` and `after`, or a listing's `states` and `endCursor`. */
+type GraphqlVariables = { query?: string; limit?: number; after?: string | null; endCursor?: string | null; states?: string[] };
+
+/** One GraphQL request body `gh` sends to the stub; the introspection query sends no variables. */
+type GraphqlRequest = { query: string; variables?: GraphqlVariables };
+
 /** Answers one GraphQL request the way GitHub pages a repository's issues. */
-const answerGraphql = (one: { disabled: boolean; nodes: any[]; }, body: { query: any; variables?: {}|undefined; }) => {
+const answerGraphql = (one: IssueCase | RunCase, body: GraphqlRequest) => {
   const { query, variables = {} } = body;
   if (/SearchType_enumValues/.test(query)) return SEARCH_TYPES;
+  if (one.nodes === undefined) throw new Error('a runs case was asked an issue query');
   const repository = { hasIssuesEnabled: one.disabled !== true };
   if (/search\(/.test(query)) {
     const q = String(variables.query);
@@ -205,7 +232,7 @@ const answerGraphql = (one: { disabled: boolean; nodes: any[]; }, body: { query:
     const updated = /updated:>=(\S+)/.exec(q)?.[1];
     const state = /state:(open|closed)/.exec(q)?.[1]?.toUpperCase();
     const matching = one.nodes.filter(
-      (n: { state: string; closedAt: number|null; updatedAt: number; }) =>
+      (n) =>
         (state === undefined || n.state === state) &&
         (closed === undefined || (n.closedAt !== null && n.closedAt >= closed)) &&
         (updated === undefined || n.updatedAt >= updated),
@@ -213,19 +240,20 @@ const answerGraphql = (one: { disabled: boolean; nodes: any[]; }, body: { query:
     return { data: { repository, search: { issueCount: matching.length, ...pageOf(matching, variables.limit, variables.after, query) } } };
   }
   const states = variables.states ?? ['OPEN'];
-  const matching = one.nodes.filter((n: { state: any; }) => states.includes(n.state));
+  const matching = one.nodes.filter((n) => states.includes(n.state));
   return { data: { repository: { ...repository, issues: { totalCount: matching.length, ...pageOf(matching, variables.limit, variables.endCursor, query) } } } };
 };
 
 /** Answers one REST request the way GitHub pages a repository's Actions runs and workflows. */
-const answerRest = (one: { runs: any[]; }, url: URL) => {
+const answerRest = (one: IssueCase | RunCase, url: URL) => {
   const params = url.searchParams;
   const perPage = Number(params.get('per_page') ?? 30);
   const page = Number(params.get('page') ?? 1);
-  const slice = (all: string|any[]) => all.slice((page - 1) * perPage, page * perPage);
+  const slice = <T>(all: T[]) => all.slice((page - 1) * perPage, page * perPage);
   if (url.pathname.endsWith('/actions/runs')) {
     const branch = params.get('branch');
-    const matching = one.runs.filter((r: { head_branch: any; }) => branch === null || r.head_branch === branch);
+    if (one.runs === undefined) throw new Error('an issue case was asked for Actions runs');
+    const matching = one.runs.filter((r) => branch === null || r.head_branch === branch);
     return { total_count: matching.length, workflow_runs: slice(matching) };
   }
   if (url.pathname.endsWith('/actions/workflows')) return { total_count: WORKFLOWS.length, workflows: slice(WORKFLOWS) };
@@ -234,20 +262,26 @@ const answerRest = (one: { runs: any[]; }, url: URL) => {
   return null;
 };
 
+/** One request `gh` sent to the stub: its method, its path, and for GraphQL the body. */
+type StubRequest = { method: string | undefined; path: string; body?: GraphqlRequest };
+
+/** One answer the stub gave: a GraphQL or REST body, or GitHub's 404 body. */
+type StubResponse = ReturnType<typeof answerGraphql> | NonNullable<ReturnType<typeof answerRest>> | { message: string };
+
 /** Records one case. */
-const record = async (kind: string|{ read: { kind: string; limit: number; }; args: string[]; nodes: { number: any; title: string; url: string; createdAt: string; updatedAt: string; state: any; closedAt: string|null; assignees: { nodes: ({ id: string; login: string; name: string; databaseId: number; }|{ id: string; login: string; name: null; databaseId: number; })[]; totalCount: number; }; issueType: { id: string; name: string; description: string; color: string; }|null; milestone: { number: number; title: string; description: string; dueOn: null; }|null; labels: { nodes: { id: string; name: string; description: string; color: string; }[]; totalCount: number; }; }[]; }|{ branch: string; sha: string; runs: { id: any; name: string; node_id: string; head_branch: string; head_sha: string; path: string; display_title: string; run_number: any; event: string; status: any; conclusion: any; workflow_id: number; url: string; html_url: string; created_at: string; updated_at: string; run_attempt: number; run_started_at: string|null; }[]; }, name: string|{ read: { kind: string; limit: number; }; args: string[]; nodes: { number: any; title: string; url: string; createdAt: string; updatedAt: string; state: any; closedAt: string|null; assignees: { nodes: ({ id: string; login: string; name: string; databaseId: number; }|{ id: string; login: string; name: null; databaseId: number; })[]; totalCount: number; }; issueType: { id: string; name: string; description: string; color: string; }|null; milestone: { number: number; title: string; description: string; dueOn: null; }|null; labels: { nodes: { id: string; name: string; description: string; color: string; }[]; totalCount: number; }; }[]; }|{ branch: string; sha: string; runs: { id: any; name: string; node_id: string; head_branch: string; head_sha: string; path: string; display_title: string; run_number: any; event: string; status: any; conclusion: any; workflow_id: number; url: string; html_url: string; created_at: string; updated_at: string; run_attempt: number; run_started_at: string|null; }[]; }, one: string|{ read: { kind: string; limit: number; }; args: string[]; nodes: { number: any; title: string; url: string; createdAt: string; updatedAt: string; state: any; closedAt: string|null; assignees: { nodes: ({ id: string; login: string; name: string; databaseId: number; }|{ id: string; login: string; name: null; databaseId: number; })[]; totalCount: number; }; issueType: { id: string; name: string; description: string; color: string; }|null; milestone: { number: number; title: string; description: string; dueOn: null; }|null; labels: { nodes: { id: string; name: string; description: string; color: string; }[]; totalCount: number; }; }[]; }|{ branch: string; sha: string; runs: { id: any; name: string; node_id: string; head_branch: string; head_sha: string; path: string; display_title: string; run_number: any; event: string; status: any; conclusion: any; workflow_id: number; url: string; html_url: string; created_at: string; updated_at: string; run_attempt: number; run_started_at: string|null; }[]; }, ghVersion: string) => {
+const record = async (...[kind, name, one, ghVersion]: [kind: 'issues', name: string, one: IssueCase, ghVersion: string] | [kind: 'runs', name: string, one: RunCase, ghVersion: string]) => {
   const dir = mkdtempSync(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'ghr-'));
   try {
     const sock = join(dir, 's');
-    const exchanges: { request: { method: string|undefined; path: string; body: any; }|{ method: string|undefined; path: string; body?: undefined; }; status: number; response: { id: number; node_id: string; name: string; path: string; state: string; }|{ data: { SearchType: { enumValues: { name: string; }[]; }; }; }|{ data: { repository: { hasIssuesEnabled: boolean; }; search: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; issueCount: any; }; }; }|{ data: { repository: { issues: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; totalCount: any; }; hasIssuesEnabled: boolean; }; search?: undefined; }; }|{ total_count: any; workflow_runs: any; workflows?: undefined; }|{ total_count: number; workflows: any; workflow_runs?: undefined; }|{ message: string; }; }[] = [];
+    const exchanges: { request: StubRequest; status: number; response: StubResponse }[] = [];
     const server = http.createServer((req, res) => {
       let text = '';
       req.on('data', (chunk) => (text += chunk));
       req.on('end', () => {
-        const url = new URL(req.url, 'http://stub');
+        const url = new URL(String(req.url), 'http://stub');
         const graphql = url.pathname === '/graphql' || url.pathname === '/api/graphql';
-        const request = graphql ? { method: req.method, path: '/graphql', body: JSON.parse(text) } : { method: req.method, path: `${url.pathname.replace(/^\/api\/v3/, '')}${url.search}` };
-        const response = graphql ? answerGraphql(one, request.body) : answerRest(one, url);
+        const request: StubRequest = graphql ? { method: req.method, path: '/graphql', body: JSON.parse(text) } : { method: req.method, path: `${url.pathname.replace(/^\/api\/v3/, '')}${url.search}` };
+        const response = graphql && request.body !== undefined ? answerGraphql(one, request.body) : answerRest(one, url);
         const status = response === null ? 404 : 200;
         const body = response ?? { message: 'Not Found' };
         exchanges.push({ request, status, response: body });
@@ -256,7 +290,7 @@ const record = async (kind: string|{ read: { kind: string; limit: number; }; arg
         res.end(JSON.stringify(body));
       });
     });
-    await new Promise((resolve) => server.listen(sock, resolve));
+    await new Promise<void>((resolve) => server.listen(sock, resolve));
     const config = join(dir, 'config');
     const bin = join(dir, 'bin');
     const calls = join(dir, 'calls');
@@ -278,7 +312,7 @@ const record = async (kind: string|{ read: { kind: string; limit: number; }; arg
     execFileSync('git', ['init', '-q'], { cwd: repo });
     execFileSync('git', ['remote', 'add', 'origin', `git@github.com:${OWNER}/${REPO}.git`], { cwd: repo });
     const args = kind === 'issues' ? ['issue-list', ...one.args] : ['runs-for-sha', one.branch, one.sha];
-    const said = await new Promise((resolve) => {
+    const said = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
       const child = spawn('bash', [HOST, ...args], {
         cwd: repo,
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PLOT_HOST: 'github', PLOT_CI: 'github-actions', PLOT_TRACKER: 'github-issues', PLOT_BUDGET_OFF: '1', GH_TOKEN: 'fixture' },
@@ -313,10 +347,13 @@ const main = async () => {
   for (const dir of Object.values(OUT)) if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   const ghVersion = execFileSync('gh', ['--version'], { encoding: 'utf8' }).split('\n')[0];
   const names = process.argv.slice(2);
-  const all = [...Object.entries(ISSUE_CASES).map(([n, c]) => ['issues', n, c]), ...Object.entries(RUN_CASES).map(([n, c]) => ['runs', n, c])];
-  for (const [kind, name, one] of all) {
+  for (const [name, one] of Object.entries(ISSUE_CASES)) {
     if (names.length > 0 && !names.includes(name)) continue;
-    await record(kind, name, one, ghVersion);
+    await record('issues', name, one, ghVersion);
+  }
+  for (const [name, one] of Object.entries(RUN_CASES)) {
+    if (names.length > 0 && !names.includes(name)) continue;
+    await record('runs', name, one, ghVersion);
   }
 };
 

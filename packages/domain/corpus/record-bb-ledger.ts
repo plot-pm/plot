@@ -103,7 +103,7 @@ checkConstants(CONSTANTS, LIFTED);
 const PRELUDE = `${CONSTANTS}\n${LIFTED}\n`;
 
 /** Runs `body` in bash with the lifted functions, the given environment and `BB_NOW`. */
-const shell = (body: string, env = {}, now = NOW) => {
+const shell = (body: string, env: Record<string, string> = {}, now = NOW) => {
   const run = spawnSync('bash', ['-c', `${PRELUDE}\n${body}`], {
     env: { PATH: process.env.PATH, LC_ALL: 'C', BB_API_URL: LOOPBACK, BB_NOW: String(now), ...env },
     encoding: 'utf8',
@@ -116,7 +116,7 @@ const q = (value: string) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
 const SECONDS = [NOW, 1_787_961_600, 1_787_961_599, 1_788_047_999, 0, 1_735_689_600];
 const WAITS = [0, 1, 428, 429, 430, 3600];
-const STATE_ENVS = [
+const STATE_ENVS: Record<string, string>[] = [
   { BB_STATE_DIR: '/s/bb', XDG_STATE_HOME: '/x', HOME: '/h' },
   { BB_STATE_DIR: '', XDG_STATE_HOME: '/x', HOME: '/h' },
   { BB_STATE_DIR: '', XDG_STATE_HOME: '', HOME: '/h' },
@@ -128,7 +128,7 @@ const TOKENS = ['ATCTT3xFfGN0Fixture=Token', 'atctt3xffgn0fixture=token', 'me.na
 const EMAILS = ['me.name@example.com', 'Me.Name@Example.COM', 'ÜMLAUT@example.com', 'Ärger.Öl@Straße.de', ''];
 const LIMITS = [null, '', '0', '00', '010', '800', '999999999', '1234567890', '0001234567890', 'abc', '-1', '8 0', '1e3'];
 
-const line = (second: any) => `${second}\n`;
+const line = (second: number) => `${second}\n`;
 const lines = (...seconds: number[]) => seconds.map(line).join('');
 const COUNTS = [
   { limit: 800, prev: '', cur: '' },
@@ -190,7 +190,7 @@ const WRITES = [
 const KEY = 'aaaaaaaaaaaa';
 
 /** Runs `body` with a scratch state directory that holds `files`, and answers the run plus the directory's files after it. */
-const inState = (files: { [s: string]: unknown; }|ArrayLike<unknown>, body: string, env = {}, now = NOW) => {
+const inState = (files: Record<string, string>, body: string, env: Record<string, string> = {}, now = NOW) => {
   const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-'));
   try {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
@@ -261,13 +261,20 @@ const recordFunctions = () => ({
   }),
 });
 
+/** The port a listening server bound; throws where it is not bound to a TCP port. */
+const portOf = (server: http.Server) => {
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('the stub Bitbucket is not listening on a TCP port');
+  return address.port;
+};
+
 /** A stub Bitbucket on 127.0.0.1 answering by path. */
-const stubBitbucket = async (schemes = []) => {
+const stubBitbucket = async (schemes: string[] = []) => {
   const server = http.createServer((req, res) => {
     req.resume();
     schemes.push(String(req.headers.authorization ?? '').split(' ')[0]);
     const path = (req.url ?? '').split('?')[0];
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    const origin = `http://127.0.0.1:${portOf(server)}`;
     if (path === '/user') {
       res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': '30' });
       res.end('{"type":"error","error":{"message":"Rate limit for this resource has been exceeded"}}');
@@ -287,7 +294,7 @@ const stubBitbucket = async (schemes = []) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end('{"username":"fixture"}');
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return server;
 };
 
@@ -295,16 +302,16 @@ const EMAIL = 'me.name@example.com';
 
 const recordOutputs = async () => {
   const server = await stubBitbucket();
-  const port = server.address().port;
+  const port = portOf(server);
   const key = shell(`bb_account_key ${q(EMAIL)}`).stdout.replace(/\n$/, '');
-  const run = async (name: string, files: { [s: string]: unknown; }|ArrayLike<unknown>, argv: string[], env = {}) => {
+  const run = async (name: string, files: Record<string, string | null>, argv: string[], env: Record<string, string> = {}) => {
     const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-out-'));
     try {
       for (const [file, text] of Object.entries(files)) {
         if (text === null) mkdirSync(join(dir, file));
         else writeFileSync(join(dir, file), text);
       }
-      const ran = await new Promise((resolve) => {
+      const ran = await new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
         const child = spawn('bash', [BB, ...argv], {
           env: {
             PATH: process.env.PATH,
@@ -357,17 +364,17 @@ const ACCESS_TOKEN = 'ATCTT3xFfGN0Fixture=Token';
 
 /** One `bb api` call with an access token and an email pair set: the scheme sent, and the state files left. */
 const recordAccessToken = async () => {
-  const schemes: never[]|undefined = [];
+  const schemes: string[] = [];
   const server = await stubBitbucket(schemes);
   const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-token-'));
   try {
-    const ran = await new Promise((resolve) => {
+    const ran = await new Promise<{ status: number | null; stderr: string }>((resolve) => {
       const child = spawn('bash', [BB, 'api', '/repositories/ws/repo'], {
         env: {
           PATH: process.env.PATH,
           HOME: dir,
           LC_ALL: 'C',
-          BB_API_URL: `http://127.0.0.1:${server.address().port}`,
+          BB_API_URL: `http://127.0.0.1:${portOf(server)}`,
           BB_NOW: String(NOW),
           BB_STATE_DIR: dir,
           BB_EMAIL: EMAIL,

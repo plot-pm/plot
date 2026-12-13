@@ -43,7 +43,7 @@ const parseRows = (raw: string|undefined) =>
 
 const liveRows = parseRows(process.env.PLOT_QS_LIVE);
 const mergedRows = parseRows(process.env.PLOT_QS_MERGED);
-const mergedSet = new Set(mergedRows.map((r: any[]) => r[0]));
+const mergedSet = new Set(mergedRows.map((r: string[]) => r[0]));
 
 /**
  * Which tool call, if any, a transcript line belongs to.
@@ -70,7 +70,13 @@ const mergedSet = new Set(mergedRows.map((r: any[]) => r[0]));
  * matching `PostToolUse` one is the command's own duration, and both ends carry
  * the id.
  */
-const toolOfGap = (before: { t?: number; type?: any; toolUseID: any; }, after: { t?: number; type?: any; toolUseID: any; }, tools: { [x: string]: any; }) => {
+/** One timestamped transcript line: its time in ms, its `type`, and the tool call its hook record names. */
+type Moment = { t: number; type: string; toolUseID: string | null };
+
+/** A tool call an assistant turn declared: the tool's name and its command, cut to 120 characters. */
+type ToolCall = { name: string; command: string };
+
+const toolOfGap = (before: Moment, after: Moment, tools: Record<string, ToolCall>) => {
   const id = before.toolUseID || after.toolUseID;
   return id && tools[id] ? tools[id] : null;
 };
@@ -94,11 +100,11 @@ const readGaps = (file: fs.PathOrFileDescriptor) => {
   } catch {
     return null;
   }
-  const times = [];
+  const times: Moment[] = [];
   // Tool calls are collected in the same pass, keyed by id, so a gap can name
   // the command it spans. An assistant turn declares the call; the hook records
   // around it carry the id back.
-  const tools = {};
+  const tools: Record<string, ToolCall> = {};
   for (const line of text.split('\n')) {
     if (!line) continue;
     let obj;
@@ -149,12 +155,13 @@ const readGaps = (file: fs.PathOrFileDescriptor) => {
       waitingOnCommand: tool?.name === 'Bash',
     });
   }
+  const last = times[times.length - 1];
   return {
     gaps,
     events: times.length,
-    spanSeconds: (times.at(-1).t - times[0].t) / 1000,
+    spanSeconds: (last.t - times[0].t) / 1000,
     firstAt: new Date(times[0].t).toISOString(),
-    lastAt: new Date(times.at(-1).t).toISOString(),
+    lastAt: new Date(last.t).toISOString(),
   };
 };
 
@@ -233,7 +240,7 @@ allGaps.sort((a, b) => b.seconds - a.seconds);
  * seconds, and an interpolated value is not a stretch any agent actually had.
  * Every figure this reports is an observation.
  */
-const percentile = (gaps: string|any[], p: number) => {
+const percentile = (gaps: readonly { seconds: number }[], p: number) => {
   if (gaps.length === 0) return null;
   const asc = [...gaps].sort((a, b) => a.seconds - b.seconds);
   const rank = Math.min(asc.length - 1, Math.max(0, Math.ceil((p / 100) * asc.length) - 1));
@@ -241,19 +248,13 @@ const percentile = (gaps: string|any[], p: number) => {
 };
 
 /** The shape reported for each population, so the two are read side by side. */
-const describe = (gaps: {
-branch: string; session: string; seconds: number; from: any; to: any; at: string; tool: any; command: any;
-// The split the report turns on: a gap spanning the agent's own
-// foreground command is bounded by that command's timeout, not by how
-// long a model takes to answer.
-waitingOnCommand: boolean;
-}[]) => ({
+const describe = (gaps: readonly { seconds: number }[]) => ({
   count: gaps.length,
-  longestSeconds: gaps.length ? Number(Math.max(...gaps.map((g: { seconds: any; }) => g.seconds)).toFixed(1)) : null,
+  longestSeconds: gaps.length ? Number(Math.max(...gaps.map((g) => g.seconds)).toFixed(1)) : null,
   p50: percentile(gaps, 50),
   p90: percentile(gaps, 90),
   p99: percentile(gaps, 99),
-  overWindow: gaps.filter((g: { seconds: number; }) => g.seconds >= interval).length,
+  overWindow: gaps.filter((g) => g.seconds >= interval).length,
 });
 
 const thinking = allGaps.filter((g) => !g.waitingOnCommand);
@@ -306,7 +307,7 @@ out.push(`p50 / p90 / p99       ${summary.p50 ?? 'n/a'}s / ${summary.p90 ?? 'n/a
 out.push(`Over the window       ${summary.overWindow} stretches, in ${summary.sessionsOverWindow} of ${summary.sessions} sessions`);
 out.push('');
 out.push('By what the agent was waiting on:');
-const row = (label: string, d: { count: any; longestSeconds: any; p50?: number|null; p90?: number|null; p99: any; overWindow: any; }) =>
+const row = (label: string, d: ReturnType<typeof describe>) =>
   `  ${label.padEnd(22)} n=${String(d.count).padEnd(6)} max=${String(d.longestSeconds ?? 'n/a').padStart(7)}s  p99=${String(d.p99 ?? 'n/a').padStart(6)}s  >=${interval}s: ${d.overWindow}`;
 out.push(row('the model (thinking)', summary.thinking));
 out.push(row('its own command', summary.onCommand));

@@ -21,7 +21,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp: fs.PathLike, repo, localHead: unknown, readRef: unknown, report: string, payload: { read_ref: unknown; local_head: unknown; head: unknown; };
+let tmp: string, repo: string, localHead: string, readRef: string, report: string, payload: { read_ref: string; local_head: string; head: string; };
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });

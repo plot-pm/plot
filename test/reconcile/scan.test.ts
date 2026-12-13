@@ -8,11 +8,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { restPullsAsPrList } from './rest-pulls-shim.ts';
+import { execFailure } from './exec-failure.ts';
+import type { ExecFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -39,13 +41,20 @@ function write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLi
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
 }
+// The report's last line, which carries the summary footer.
+const lastLine = (text: string): string => {
+  const line = text.trim().split('\n').at(-1);
+  if (line === undefined) throw new Error('the report has no last line');
+  return line;
+};
+
 // Split the report by its `== N. … ==` headings → { '1': body, '2': body, … }.
 // Section-scoped assertions are what make the severity split testable: "omega
 // appears in the report" was true before and after this change; "omega appears
 // in 7 and NOT in 5" is the actual contract.
 function splitSections(text: string) {
-  const out = {};
-  let cur = null;
+  const out: Record<string, string> = {};
+  let cur: string | null = null;
   for (const line of text.split('\n')) {
     const m = /^== (\d+)\. /.exec(line);
     if (m) { cur = m[1]; out[cur] = ''; continue; }
@@ -293,7 +302,7 @@ test('scan: summary footer carries machine-countable finding counts', () => {
   // checkout itself produces nothing. A non-zero here would mean the sweep had
   // started reporting on a person's own checkout, which is the failure mode
   // `desk-finding.test.ts` guards from the other side.
-  const last = report.trim().split('\n').at(-1);
+  const last = lastLine(report);
   assert.equal(last,
     'summary: drift=2 merged_not_delivered=1 stale=2 claims=0 attention=1 concurrent=2 unreleased_delivered=1 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=3 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 review_bypass=0 desks=0 no_changeset=0 open_issues=0 issue_unread=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 temp_sweepable=0 legacy_tmp_caches=0 broken_locks=0 pr_source=degraded main=main');
 });
@@ -350,7 +359,7 @@ test('scan: a docs plan naming a sprint is still exempt from section 6', () => {
   const out = execFileSync('bash', [scan, '--no-fetch'], {
     encoding: 'utf8', cwd: repo,
   });
-  const footer = out.trim().split('\n').at(-1);
+  const footer = lastLine(out);
   assert.match(footer, /unreleased_delivered=0/,
     `a docs plan naming a sprint must stay exempt from section 6: ${footer}`);
   assert.equal(lineMatching(out, /a-docs-plan.*still Delivered/).length, 0,
@@ -369,7 +378,7 @@ test('scan: --offline skips git-host PR enumeration and reports pr_source=off', 
   // report the deliberate-skip state `off` and the "skipped (--no-pr)" banner.
   const offline = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: repo });
   assert.match(offline, /PR state: skipped \(--no-pr\)/);
-  const last = offline.trim().split('\n').at(-1);
+  const last = lastLine(offline);
   assert.match(last, /\bpr_source=off\b/);
 });
 
@@ -387,11 +396,11 @@ test('scan: refuses to run (exit 1) when jq is missing — never a silent false-
       } catch { continue; }
       if (resolved) fs.symlinkSync(resolved, path.join(cleanBin, tool));
     }
-    let err;
+    let err: ExecFailure | null = null;
     try {
       execFileSync('bash', [scan, '--no-fetch'],
         { encoding: 'utf8', cwd: repo, stdio: 'pipe', env: { ...process.env, PATH: cleanBin } });
-    } catch (e) { err = e; }
+    } catch (e) { err = execFailure(e); }
     assert.ok(err, 'scan should exit non-zero when jq is absent');
     assert.match(String(err.stderr), /jq is required/);
   } finally {
@@ -441,8 +450,8 @@ let sprTmp: fs.PathLike, sprRepo: string, sprBin: fs.PathLike;
 // requests them in the same call; the scan reads neither.
 function makeGhStub(dir: string, mergedLines: string, { openLines = '' } = {}) {
   const argvLog = path.join(dir, 'gh.argv');
-  const asJson = (lines: string, state: any) => JSON.stringify(
-    lines.split('\n').filter(Boolean).map((l: { split: (arg0: string) => [any,...any[]]; }) => {
+  const asJson = (lines: string, state: string) => JSON.stringify(
+    lines.split('\n').filter(Boolean).map((l: string) => {
       const [number, ...head] = l.split(' ');
       return { number: Number(number), title: head.join(' '), state, headRefName: head.join(' ') };
     }));
@@ -459,7 +468,7 @@ exit 0
   return argvLog;
 }
 
-function runSinglePrScan(mergedLines: string, extraArgs = []) {
+function runSinglePrScan(mergedLines: string, extraArgs: string[] = []) {
   sprBin = scratch('plot-scan-gh-');
   const argvLog = makeGhStub(sprBin, mergedLines);
   const out = execFileSync('bash', [scan, '--no-fetch', ...extraArgs], {
@@ -472,7 +481,7 @@ function runSinglePrScan(mergedLines: string, extraArgs = []) {
 
 // One report line at a time. Whole-output regexes have fooled this suite three
 // times by matching across separate findings or into the summary footer.
-const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l: any) => re.test(l));
+const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l: string) => re.test(l));
 
 before(() => {
   sprTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-spr-'));
@@ -653,7 +662,7 @@ test('scan: --offline makes no host call and says the check was skipped', () => 
 
 test('scan: section-2 counts in the summary footer stay exact', () => {
   const { out } = runSinglePrScan('40 idea/solo');
-  const last = out.trim().split('\n').at(-1);
+  const last = lastLine(out);
   // solo (merged-PR head) + fanout (merged branch) = 2; live is in flight.
   assert.match(last, /\bmerged_not_delivered=2\b/);
 });
@@ -677,7 +686,7 @@ test('scan: the US separator never leaks into a report line', () => {
 test('scan: section 6 exists and the footer counts it', () => {
   const report = execFileSync('bash', [scan, '--no-pr'], { encoding: 'utf8', cwd: repo });
   assert.match(report, /^== 6\. Delivered but already released/m);
-  const footer = report.trim().split('\n').at(-1);
+  const footer = lastLine(report);
   assert.match(footer, /unreleased_delivered=\d+/,
     'the sweep stays machine-countable — every section contributes a counter');
 });
@@ -704,7 +713,7 @@ test('scan: a delivered plan with no PR annotation is unresolvable, not silent',
 
 let cipTmp: fs.PathLike, cipRepo: string, cipBin: fs.PathLike;
 
-function runContainedScan(openLines: string, extraArgs = []) {
+function runContainedScan(openLines: string, extraArgs: string[] = []) {
   cipBin = scratch('plot-scan-cip-');
   makeGhStub(cipBin, '', { openLines });
   return execFileSync('bash', [scan, '--no-fetch', ...extraArgs], {
@@ -831,7 +840,7 @@ test('scan: the fixture really is a stack — the premise, not the fixture, is p
 
 test('scan: a branch contained in an open PR is reported as contained, not orphaned', () => {
   const body = section3(runContainedScan(OPEN_PRS));
-  const hits = body.filter((l: string|string[]) => l.includes('feature/stack-base'));
+  const hits = body.filter((l: string) => l.includes('feature/stack-base'));
   assert.equal(hits.length, 1, `expected one stack-base line, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /contained in open PR #200 → not orphaned$/);
   assert.doesNotMatch(hits[0], /orphan \(needs judgment\)/);
@@ -839,7 +848,7 @@ test('scan: a branch contained in an open PR is reported as contained, not orpha
 
 test('scan: a contained branch does not count toward stale=', () => {
   const out = runContainedScan(OPEN_PRS);
-  const footer = out.trim().split('\n').at(-1);
+  const footer = lastLine(out);
   // bug/really-orphan alone. Before the fix feature/stack-base counted too.
   assert.match(footer, /\bstale=1\b/);
   assert.match(footer, /\bclaims=1\b/);
@@ -849,7 +858,7 @@ test('scan: a genuine orphan is still called an orphan', () => {
   // The fix must not turn the section off: a branch that is an ancestor of no
   // open PR head keeps its verdict.
   const body = section3(runContainedScan(OPEN_PRS));
-  const hits = body.filter((l: string|string[]) => l.includes('bug/really-orphan') && !l.includes('inspect:'));
+  const hits = body.filter((l: string) => l.includes('bug/really-orphan') && !l.includes('inspect:'));
   assert.equal(hits.length, 1, `expected one really-orphan line, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /ahead of main, no open PR → orphan \(needs judgment\)$/);
 });
@@ -860,7 +869,7 @@ test('scan: the claim check wins over containment for a claim with work on it', 
   // a claim, the more specific fact. Running the containment test first makes
   // this line read "contained in open PR #201" and drops claims= to 0, silently.
   const body = section3(runContainedScan(OPEN_PRS));
-  const hits = body.filter((l: string|string[]) => l.includes('bug/empty-claim') && !l.includes('inspect:'));
+  const hits = body.filter((l: string) => l.includes('bug/empty-claim') && !l.includes('inspect:'));
   assert.equal(hits.length, 1, `expected one empty-claim line, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /still claimed, no commits/);
   assert.doesNotMatch(hits[0], /contained in open PR/);
@@ -870,8 +879,8 @@ test('scan: the head of an open PR is not listed at all — neither stale nor co
   // feature/stack-top and bug/worked-claim are PR heads: live work, skipped
   // before either verdict. Containment must not resurrect them as findings.
   const body = section3(runContainedScan(OPEN_PRS));
-  assert.equal(body.filter((l: string|string[]) => l.includes('feature/stack-top')).length, 0);
-  assert.equal(body.filter((l: string|string[]) => l.includes('bug/worked-claim')).length, 0);
+  assert.equal(body.filter((l: string) => l.includes('feature/stack-top')).length, 0);
+  assert.equal(body.filter((l: string) => l.includes('bug/worked-claim')).length, 0);
 });
 
 test('scan: with no open PRs, containment invents nothing and the stack is orphaned', () => {
@@ -880,8 +889,8 @@ test('scan: with no open PRs, containment invents nothing and the stack is orpha
   // an orphan again — the pre-fix answer, now only for the pre-fix input.
   const out = runContainedScan('');
   const body = section3(out);
-  assert.equal(body.filter((l: string|string[]) => l.includes('contained in open PR')).length, 0);
-  const base = body.filter((l: string|string[]) => l.includes('feature/stack-base') && !l.includes('inspect:'));
+  assert.equal(body.filter((l: string) => l.includes('contained in open PR')).length, 0);
+  const base = body.filter((l: string) => l.includes('feature/stack-base') && !l.includes('inspect:'));
   assert.equal(base.length, 1);
   assert.match(base[0], /→ orphan \(needs judgment\)$/);
 });
@@ -914,7 +923,7 @@ test('scan: containment is skipped, not guessed, when PR state is unavailable', 
   // it did not check.
   const out = runContainedScan(OPEN_PRS, ['--offline']);
   const body = section3(out);
-  assert.equal(body.filter((l: string|string[]) => l.includes('contained in open PR')).length, 0);
+  assert.equal(body.filter((l: string) => l.includes('contained in open PR')).length, 0);
   assert.match(out, /PR state: skipped \(--no-pr\)/);
 });
 
@@ -930,7 +939,7 @@ test('scan: containment is skipped, not guessed, when PR state is unavailable', 
 // implementation breaks — `attention=` is unchanged by an unsliced wave.
 // ---------------------------------------------------------------------------
 
-let uwTmp: fs.PathLike, uwRepo: string, uwReport: string, uwSections: { [x: string]: { split: (arg0: string) => { (): any; new(): any; filter: { (arg0: (l: any) => any): { (): any; new(): any; length: any; }; new(): any; }; }; }; };
+let uwTmp: fs.PathLike, uwRepo: string, uwReport: string, uwSections: Record<string, string>;
 
 before(() => {
   uwTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-uw-'));
@@ -1108,7 +1117,7 @@ after(() => fs.rmSync(uwTmp, { recursive: true, force: true }));
 
 test('scan: section 7 reports a 5-branch wave once, with its file, heading and count', () => {
   const hits = uwSections['7'].split('\n')
-    .filter((l: string|string[]) => l.includes('2026-02-01-tangled.md') && l.includes('carries'));
+    .filter((l: string) => l.includes('2026-02-01-tangled.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected exactly one tangled finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave 'Implementation' carries 5 branch lines \(a wave holds one\)/);
   // The one-branch Tracer wave in the same plan must not appear.
@@ -1138,7 +1147,7 @@ test('scan: section 7 still counts a complete (delivered) multi-branch wave', ()
   // A complete wave is history and still counts here — hiding it would lie about
   // the estate. /plot-reslice declines it; that is on the repair, not the report.
   const hits = uwSections['7'].split('\n')
-    .filter((l: string|string[]) => l.includes('2026-02-05-shipped.md') && l.includes('carries'));
+    .filter((l: string) => l.includes('2026-02-05-shipped.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected one shipped finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave 'Landed' carries 2 branch lines/);
 });
@@ -1153,7 +1162,7 @@ test('scan: a heading of three where only two chain is still reported', () => {
   // Catches a rule that only tests pairs: half-three waits on nothing, so the
   // heading as a whole does not chain and must still be flagged.
   const hits = uwSections['7'].split('\n')
-    .filter((l: string|string[]) => l.includes('2026-02-07-half-chained.md') && l.includes('carries'));
+    .filter((l: string) => l.includes('2026-02-07-half-chained.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected one half-chained finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave 'Partial' carries 3 branch lines/);
 });
@@ -1164,9 +1173,9 @@ test('scan: section 7 footer counter matches the number of findings', () => {
   // The counter is wired to the same variable the body increments — a footer
   // wired to a different variable is a bug no single-finding assertion above
   // can see.
-  const bodyFindings = uwSections['7'].split('\n').filter((l: string|string[]) => l.includes('carries')).length;
+  const bodyFindings = uwSections['7'].split('\n').filter((l: string) => l.includes('carries')).length;
   assert.equal(bodyFindings, 3, `expected 3 body findings, got ${bodyFindings}`);
-  const footer = uwReport.trim().split('\n').at(-1);
+  const footer = lastLine(uwReport);
   assert.match(footer, /\buncut_slices=3\b/);
 });
 
@@ -1175,7 +1184,7 @@ test('scan: an unsliced wave leaves attention= unchanged — the section does NO
   // above passes without. An unsliced wave is a shape to fix, not a branch that
   // cannot move — /plot-deliver's gate and the /plot hygiene line read
   // attention= from this footer, and a cosmetic finding must not inflate it.
-  const footer = uwReport.trim().split('\n').at(-1);
+  const footer = lastLine(uwReport);
   assert.match(footer, /\battention=0\b/);
 });
 
@@ -1288,7 +1297,7 @@ after(() => fs.rmSync(pwTmp, { recursive: true, force: true }));
 
 test('scan: section 8 reports a prose wave name once, with its file and the name', () => {
   const hits = pwSections['8'].split('\n')
-    .filter((l: string|string[]) => l.includes('2026-03-01-prose.md') && l.includes('wave name'));
+    .filter((l: string) => l.includes('2026-03-01-prose.md') && l.includes('wave name'));
   assert.equal(hits.length, 1, `expected exactly one prose finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave name 'Moved — recorded here so the plan states what it started' reads as prose/);
   // The label-named waves in the same plan must not appear.
@@ -1312,9 +1321,9 @@ test('scan: section 8 footer counter matches the number of findings', () => {
   // prose.md has exactly one over-long wave name. The counter is wired to the
   // same variable the body increments — a footer wired to a different variable
   // is a bug no single-finding assertion above can see.
-  const bodyFindings = pwSections['8'].split('\n').filter((l: string|string[]) => l.includes('reads as prose')).length;
+  const bodyFindings = pwSections['8'].split('\n').filter((l: string) => l.includes('reads as prose')).length;
   assert.equal(bodyFindings, 1, `expected 1 body finding, got ${bodyFindings}`);
-  const footer = pwReport.trim().split('\n').at(-1);
+  const footer = lastLine(pwReport);
   assert.match(footer, /\bprose_slice_names=1\b/);
 });
 
@@ -1324,7 +1333,7 @@ test('scan: a prose wave name leaves attention= unchanged — the section does N
   // line read attention= from this footer, and a cosmetic finding must not
   // inflate it. This is the whole reason it is a section of its own, past the
   // gate marker, with its own counter.
-  const footer = pwReport.trim().split('\n').at(-1);
+  const footer = lastLine(pwReport);
   assert.match(footer, /\battention=0\b/);
 });
 
@@ -1410,7 +1419,8 @@ exit 0
 function createPrStateFixture(originUrl: string) {
   psTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-'));
   const origin = path.join(psTmp, 'origin.git');
-  psRepo = path.join(psTmp, 'repo');
+  const repoDir = path.join(psTmp, 'repo');
+  psRepo = repoDir;
   git(psTmp, 'init', '--bare', '-q', '-b', 'main', origin);
   git(psTmp, 'clone', '-q', origin, psRepo);
   git(psRepo, 'config', 'user.email', 'test@example.invalid');
@@ -1420,7 +1430,7 @@ function createPrStateFixture(originUrl: string) {
   git(psRepo, 'remote', 'add', 'store', origin);
 
   const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
-    const p = path.join(psRepo, rel);
+    const p = path.join(repoDir, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
   };
@@ -1470,6 +1480,12 @@ function createPrStateFixture(originUrl: string) {
   git(psRepo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
 }
 
+// The fixture repo createPrStateFixture made for the running test.
+const psRepoDir = (): string => {
+  if (psRepo === null) throw new Error('createPrStateFixture has not run');
+  return psRepo;
+};
+
 function cleanupPrStateFixture() {
   if (psTmp) fs.rmSync(psTmp, { recursive: true, force: true });
   if (psBin) fs.rmSync(psBin, { recursive: true, force: true });
@@ -1484,12 +1500,12 @@ test('scan: a rate-limited gh call reports pr_source=failed with the error', () 
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeFailingGhStub(psBin, 'HTTP 429: rate limit exceeded', 1);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     assert.match(out, /PR state: FAILED/);
     assert.match(out, /HTTP 429/);
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=failed\b/);
   } finally {
     cleanupPrStateFixture();
@@ -1512,12 +1528,12 @@ test('scan: an absent gh reports pr_source=absent', () => {
       if (resolved) fs.symlinkSync(resolved, path.join(psBin, tool));
     }
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: psBin },
     });
     assert.match(out, /PR state: ABSENT/);
     assert.match(out, /gh not found on PATH/);
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=absent\b/);
   } finally {
     cleanupPrStateFixture();
@@ -1530,11 +1546,11 @@ test('scan: gh returning zero open PRs reports pr_source=gh, not degraded', () =
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeEmptyGhStub(psBin);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     assert.match(out, /PR state: gh pr list/);
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=gh\b/);
     // Must NOT report degraded.
     assert.doesNotMatch(out, /PR state: DEGRADED/);
@@ -1549,7 +1565,7 @@ test('scan: section 3 suppressed when gh fails — no rows, stale=0', () => {
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeFailingGhStub(psBin, 'HTTP 429: rate limit exceeded', 1);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     const sections = splitSections(out);
@@ -1558,7 +1574,7 @@ test('scan: section 3 suppressed when gh fails — no rows, stale=0', () => {
     // The branch should NOT appear — no rows when suppressed.
     assert.doesNotMatch(sections['3'], /bug\/test-branch.*orphan/);
     // stale= should be 0.
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bstale=0\b/);
   } finally {
     cleanupPrStateFixture();
@@ -1573,12 +1589,12 @@ test('scan: a rate-limited bb call reports pr_source=failed with the error', () 
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeFailingBbStub(psBin, 'error: HTTP 429 — Rate limit for this resource has been exceeded', 1);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     assert.match(out, /PR state: FAILED/);
     assert.match(out, /HTTP 429/);
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=failed\b/);
   } finally {
     cleanupPrStateFixture();
@@ -1600,12 +1616,12 @@ test('scan: an absent bb reports pr_source=absent', () => {
       if (resolved) fs.symlinkSync(resolved, path.join(psBin, tool));
     }
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: psBin },
     });
     assert.match(out, /PR state: ABSENT/);
     assert.match(out, /bb not found on PATH/);
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=absent\b/);
   } finally {
     cleanupPrStateFixture();
@@ -1618,11 +1634,11 @@ test('scan: bb returning zero open PRs reports pr_source=bb, not degraded', () =
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeEmptyBbStub(psBin);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     assert.match(out, /PR state: bb pr list/);
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=bb\b/);
     // Must NOT report degraded.
     assert.doesNotMatch(out, /PR state: DEGRADED/);
@@ -1637,7 +1653,7 @@ test('scan: section 3 suppressed when bb fails — no rows, stale=0', () => {
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeFailingBbStub(psBin, 'error: HTTP 429 — Rate limit for this resource has been exceeded', 1);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     const sections = splitSections(out);
@@ -1646,7 +1662,7 @@ test('scan: section 3 suppressed when bb fails — no rows, stale=0', () => {
     // The branch should NOT appear — no rows when suppressed.
     assert.doesNotMatch(sections['3'], /bug\/test-branch.*orphan/);
     // stale= should be 0.
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bstale=0\b/);
   } finally {
     cleanupPrStateFixture();
@@ -1660,7 +1676,7 @@ test('scan: the error text reaches the reader — the CLI\'s own words', () => {
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     makeFailingGhStub(psBin, 'gh: API rate limit exceeded for user ID 12345', 1);
     const out = execFileSync('bash', [scan, '--no-fetch'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     // The error text should appear in the header.
@@ -1680,14 +1696,14 @@ test('scan: --no-pr still prints rows (today\'s behaviour preserved)', () => {
     psBin = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-bin-'));
     // No gh stub needed — --no-pr skips the call entirely.
     const out = execFileSync('bash', [scan, '--no-fetch', '--no-pr'], {
-      encoding: 'utf8', cwd: psRepo,
+      encoding: 'utf8', cwd: psRepoDir(),
       env: { ...process.env, PATH: `${psBin}:${process.env.PATH}` },
     });
     const sections = splitSections(out);
     // Section 3 should print the branch — not suppressed.
     assert.match(sections['3'], /bug\/test-branch.*orphan/);
     // pr_source should be off, not failed/absent.
-    const footer = out.trim().split('\n').at(-1);
+    const footer = lastLine(out);
     assert.match(footer, /\bpr_source=off\b/);
     // stale= should be 1, not 0 — the section was evaluated.
     assert.match(footer, /\bstale=1\b/);
@@ -1804,14 +1820,14 @@ after(() => fs.rmSync(stTmp, { recursive: true, force: true }));
 
 test('scan: section 13 reports an unchecked item whose plan is delivered', () => {
   const hits = stSections['13'].split('\n')
-    .filter((l: string|string[]) => l.includes('delivered-plan') && l.includes('unchecked'));
+    .filter((l: string) => l.includes('delivered-plan') && l.includes('unchecked'));
   assert.equal(hits.length, 1, `expected exactly one delivered-plan stale finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /unchecked but plan is delivered/);
 });
 
 test('scan: section 13 reports an unchecked item whose plan is released', () => {
   const hits = stSections['13'].split('\n')
-    .filter((l: string|string[]) => l.includes('released-plan') && l.includes('unchecked'));
+    .filter((l: string) => l.includes('released-plan') && l.includes('unchecked'));
   assert.equal(hits.length, 1, `expected exactly one released-plan stale finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /unchecked but plan is released/);
 });
@@ -1823,7 +1839,7 @@ test('scan: section 13 is silent for an unchecked item whose plan is NOT deliver
 test('scan: section 13 is silent for a checked item (even if plan is delivered)', () => {
   // The delivered-plan appears once (unchecked) but not twice (the checked line).
   const hits = stSections['13'].split('\n')
-    .filter((l: string|string[]) => l.includes('delivered-plan') && l.includes('unchecked'));
+    .filter((l: string) => l.includes('delivered-plan') && l.includes('unchecked'));
   assert.equal(hits.length, 1, 'only the unchecked mention should appear');
 });
 
@@ -1843,16 +1859,16 @@ test('scan: section 13 skips a bare prose line silently', () => {
 
 test('scan: section 13 footer counter matches the number of findings', () => {
   // delivered-plan (delivered) + released-plan (released) = 2 findings.
-  const bodyFindings = stSections['13'].split('\n').filter((l: string|string[]) => l.includes('unchecked but plan is')).length;
+  const bodyFindings = stSections['13'].split('\n').filter((l: string) => l.includes('unchecked but plan is')).length;
   assert.equal(bodyFindings, 2, `expected 2 body findings, got ${bodyFindings}`);
-  const footer = stReport.trim().split('\n').at(-1);
+  const footer = lastLine(stReport);
   assert.match(footer, /\bstale_tally=2\b/);
 });
 
 test('scan: section 13 hint names only the tick', () => {
   // The loop reads nothing after the slug, so no annotation clears the finding:
   // the hint names only the action the scan honours (#3586).
-  const hints = stSections['13'].split('\n').filter((l: string|string[]) => l.includes('fix:'));
+  const hints = stSections['13'].split('\n').filter((l: string) => l.includes('fix:'));
   assert.equal(hints.length, 2, `expected 2 hints, got ${hints.length}`);
   for (const h of hints) {
     assert.match(h, /fix: tick the item/);
@@ -1865,7 +1881,7 @@ test('scan: a stale tally leaves attention= unchanged — the section does NOT g
   // broken — rewriting history automatically is worse than reporting it.
   // /plot-deliver's gate and the /plot hygiene line read attention= from the
   // footer, and an advisory finding must not inflate it.
-  const footer = stReport.trim().split('\n').at(-1);
+  const footer = lastLine(stReport);
   assert.match(footer, /\battention=0\b/);
 });
 
@@ -1873,7 +1889,7 @@ test('scan: section 13 covers CLOSED sprints, not just active ones', () => {
   // The fixture sprint is Phase: Closed. The fact that findings appear at all
   // proves closed sprints are walked. This test pins the premise: if the sprint
   // were somehow active-only, stale_tally=0 would be the silent failure.
-  const footer = stReport.trim().split('\n').at(-1);
+  const footer = lastLine(stReport);
   assert.match(footer, /\bstale_tally=2\b/, 'closed sprint must produce findings');
 });
 
@@ -1896,7 +1912,7 @@ test('scan: section 13 covers CLOSED sprints, not just active ones', () => {
 // implementation breaks — `attention=` is unchanged by a double claim.
 // ---------------------------------------------------------------------------
 
-let dcTmp: fs.PathLike, dcRepo: string, dcReport: string, dcSections: { [x: string]: { split: (arg0: string) => { (): any; new(): any; filter: { (arg0: (l: any) => any): { (): any; new(): any; length: any; }; new(): any; }; }; }; };
+let dcTmp: fs.PathLike, dcRepo: string, dcReport: string, dcSections: Record<string, string>;
 
 before(() => {
   dcTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-dc-'));
@@ -2159,7 +2175,7 @@ before(() => {
 after(() => fs.rmSync(dcTmp, { recursive: true, force: true }));
 
 test('scan: section 14 reports a doubly-claimed branch once, naming both plans and their waves', () => {
-  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('feature/contested') && l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string) => l.includes('feature/contested') && l.includes('claimed by'));
   assert.equal(hits.length, 1, `expected exactly one collision finding, got:\n${hits.join('\n')}`);
   // Both plans AND the wave each lists it under — the plan line asks for both.
   assert.match(hits[0], /first-claimant \(Shared\)/);
@@ -2180,7 +2196,7 @@ test('scan: section 14 does not read a CITATION as a second claim', () => {
   // branch line's description — the two shapes the pre-#490 matcher read as
   // claims. It must not appear as a claimant, and the count must stay 2.
   assert.doesNotMatch(dcSections['14'], /citing \(/);
-  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string) => l.includes('claimed by'));
   assert.match(hits[0], /claimed by 2 plans/, 'a citation must not raise the claimant count');
 });
 
@@ -2208,7 +2224,7 @@ test('scan: section 14 still reports a released plan plus an approved plan', () 
   // done-already.md (Released) and still-live.md (Approved) share a branch.
   // The live plan can still move it, so "all claimants terminal" must not
   // trigger on this pair. Catches `any` in place of `all`.
-  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('feature/mixed-terminal') && l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string) => l.includes('feature/mixed-terminal') && l.includes('claimed by'));
   assert.equal(hits.length, 1, `expected exactly one collision finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /claimed by 2 plans/);
 });
@@ -2218,7 +2234,7 @@ test('scan: section 14 still reports a bare deferred and a waits-on deferred as 
   // waits-on-defer.md's reason does not start with "moved to" — both still
   // hold the branch. Catches a filter keyed on the `deferred` flag rather than
   // the `moved to` prefix.
-  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('feature/still-held') && l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string) => l.includes('feature/still-held') && l.includes('claimed by'));
   assert.equal(hits.length, 1, `expected exactly one collision finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /claimed by 2 plans/);
 });
@@ -2236,9 +2252,9 @@ test('scan: section 14 footer counter matches the number of findings', () => {
   // delivered+superseded pair stay silent. The counter must be wired to the
   // same variable the body increments — a footer wired to a different
   // variable is a bug no single-finding assertion above can see.
-  const bodyFindings = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('claimed by')).length;
+  const bodyFindings = dcSections['14'].split('\n').filter((l: string) => l.includes('claimed by')).length;
   assert.equal(bodyFindings, 3, `expected 3 body findings, got ${bodyFindings}`);
-  const footer = dcReport.trim().split('\n').at(-1);
+  const footer = lastLine(dcReport);
   assert.match(footer, /\bdouble_claims=3\b/);
 });
 
@@ -2248,7 +2264,7 @@ test('scan: a double claim leaves attention= unchanged — the section does NOT 
   // and turns a report into a gate. /plot-deliver's delivery-landed gate and
   // the /plot hygiene line read attention= from this footer, and a double claim
   // is a shape for a person to resolve, not a branch that cannot move.
-  const footer = dcReport.trim().split('\n').at(-1);
+  const footer = lastLine(dcReport);
   assert.match(footer, /\battention=0\b/);
 });
 
@@ -2430,9 +2446,9 @@ test('scan: section 15 footer counter matches the number of findings', () => {
   // round-1 Design plan. The counter must be wired to the same variable the
   // body increments — a footer wired to a different variable is a bug no
   // single-finding assertion above can see.
-  const bodyFindings = srSections['15'].split('\n').filter((l: string|string[]) => l.includes('records round ')).length;
+  const bodyFindings = srSections['15'].split('\n').filter((l: string) => l.includes('records round ')).length;
   assert.equal(bodyFindings, 3, `expected 3 body findings, got ${bodyFindings}`);
-  const footer = srReport.trim().split('\n').at(-1);
+  const footer = lastLine(srReport);
   assert.match(footer, /\brounds_drift=3\b/);
 });
 
@@ -2442,7 +2458,7 @@ test('scan: a stale round leaves attention= unchanged — the section does NOT g
   // delivery-landed gate and the /plot hygiene line read attention= from this
   // footer, and a stale round is a hint about a badge, not a delivery that
   // cannot land.
-  const footer = srReport.trim().split('\n').at(-1);
+  const footer = lastLine(srReport);
   assert.match(footer, /\battention=0\b/);
   // And it appears in 13, not in 5 — the section-scoped contrast, not a
   // report-wide substring match.
@@ -2769,7 +2785,7 @@ test('gate: the old positional marker would have been fooled by that same edit',
 // 9. attention= is unchanged — this section does NOT gate
 // ---------------------------------------------------------------------------
 
-let spTmp: fs.PathLike, spRepo: string, spReport: string, spSections: { [x: string]: any; };
+let spTmp: fs.PathLike, spRepo: string, spReport: string, spSections: Record<string, string>;
 
 before(() => {
   spTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-sp-'));
@@ -2898,7 +2914,7 @@ test('scan: section 16 resolves the link by reading it, not by its name', () => 
 });
 
 test('scan: section 16 counts in the footer and gates nothing', () => {
-  const footer = spReport.trim().split('\n').at(-1);
+  const footer = lastLine(spReport);
   assert.match(footer, /\bsprint_index_drift=3\b/,
     `three disagreements, one counter:\n${footer}`);
   // THE POINT OF THE SECTION'S PLACEMENT. `attention=` is what /plot-deliver
@@ -2923,7 +2939,7 @@ test('scan: section 16 is distinct from the sprint-membership counters', () => {
   // `unplanned_members=` counts MEMBERS naming no plan. This fixture has no
   // plans at all, so all three stay zero while section 16 reports three — one
   // number could not have said both.
-  const footer = spReport.trim().split('\n').at(-1);
+  const footer = lastLine(spReport);
   assert.match(footer, /\bsprint_mismatch=0\b/,
     `the plan-side mismatch counter is untouched:\n${footer}`);
   assert.match(footer, /\bsprint_unset=0\b/,
@@ -3053,7 +3069,7 @@ test('scan: section 17 names the sprint, its release and the tag', () => {
   // NAMED, NEVER COUNTED. A reader who has to open the file to find out which
   // release shipped has been told nothing they could act on.
   const line = srlSections['17'].split('\n')
-    .find((l: string|string[]) => l.includes('2026-W01-shipped-planning.md'));
+    .find((l: string) => l.includes('2026-W01-shipped-planning.md'));
   assert.ok(line, `the finding must be one line:\n${srlSections['17']}`);
   assert.match(line, /Phase: Planning/, 'the phase it is still in');
   assert.match(line, /\b1\.1\.0\b/, 'the release it declared');
@@ -3082,7 +3098,7 @@ test('scan: section 17 finds a tag with no v prefix', () => {
   // Sprints declare `1.4.0` and a project may tag either `v1.4.0` or `1.4.0`.
   // Trying one spelling only would report a shipped release as unshipped.
   const line = srlSections['17'].split('\n')
-    .find((l: string|string[]) => l.includes('2026-W04-shipped-bare-tag.md'));
+    .find((l: string) => l.includes('2026-W04-shipped-bare-tag.md'));
   assert.ok(line, `a bare tag must be found:\n${srlSections['17']}`);
   assert.match(line, /shipped as 1\.4\.0/, 'and named as the estate spells it');
 });
@@ -3109,7 +3125,7 @@ test('scan: section 17 is silent when the sprint declares no release', () => {
 });
 
 test('scan: section 17 counts in the footer and gates nothing', () => {
-  const footer = srlReport.trim().split('\n').at(-1);
+  const footer = lastLine(srlReport);
   assert.match(footer, /\bsprint_shipped=4\b/,
     `four sprints shipped their release:\n${footer}`);
   // AND attention= IS UNTOUCHED. /plot-deliver's gate and the /plot hygiene
@@ -3167,7 +3183,7 @@ test('scan: section 17 is distinct from both sprint counters beside it', () => {
   // A single counter answering both would report 9, or 5, or 4, and a reader
   // would have to open the report to re-derive which sprints were which. That
   // is exactly what section 16's slice argued against.
-  const footer = srlReport.trim().split('\n').at(-1);
+  const footer = lastLine(srlReport);
   assert.match(footer, /\bsprint_mismatch=0\b/, `the plan-side counter is untouched:\n${footer}`);
   assert.match(footer, /\bsprint_unset=0\b/, `and so is the unset counter:\n${footer}`);
   assert.match(footer, /\bunplanned_members=0\b/, `and so is the member-side counter:\n${footer}`);
@@ -3199,7 +3215,7 @@ test('scan: section 17 is distinct from both sprint counters beside it', () => {
 //   9. It counts in the footer, gates nothing, and sits below the marker
 // ---------------------------------------------------------------------------
 
-let swTmp: fs.PathLike, swRepo: string, swReport: string, swSections: { [x: string]: any; };
+let swTmp: fs.PathLike, swRepo: string, swReport: string, swSections: Record<string, string>;
 
 before(() => {
   swTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-sw-'));
@@ -3393,7 +3409,7 @@ test('scan: section 18 scans only Draft and Approved plans', () => {
 });
 
 test('scan: section 18 counts in the footer and gates nothing', () => {
-  const footer = swReport.trim().split('\n').at(-1);
+  const footer = lastLine(swReport);
   assert.match(footer, /\bstated_waits=2\b/,
     `two stated waits, one counter:\n${footer}`);
   // THE POINT OF THE PLACEMENT. An unannotated wait is a legibility gap, and
@@ -3442,7 +3458,7 @@ const shimScripts = (shim: string) => {
   return dest;
 };
 
-let mrTmp: fs.PathLike, mrRepo: string, mrReport: string, mrSections: { [x: string]: any; }, mrShim: fs.PathLike;
+let mrTmp: fs.PathLike, mrRepo: string, mrReport: string, mrSections: Record<string, string>, mrShim: string;
 
 before(() => {
   mrTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-mergedref-'));
@@ -3556,7 +3572,7 @@ test('scan: section 20 names a merged ref no plan claims', () => {
 test('scan: section 20 routes a delivered plan\'s merged ref to the ref sweep', () => {
   // Already licensed for exactly this ref, and plan-scoped. The finding says so
   // rather than proposing a bare `git push --delete`.
-  const line = mrSections['20'].split('\n').filter((l: string|string[]) => l.includes('feature/sweepable') || l.includes('shipped'));
+  const line = mrSections['20'].split('\n').filter((l: string) => l.includes('feature/sweepable') || l.includes('shipped'));
   assert.match(mrSections['20'], /feature\/sweepable/,
     `a delivered plan's merged ref must be named:\n${mrSections['20']}`);
   assert.match(mrSections['20'], /2026-01-01-shipped\.md \(delivered\)/,
@@ -3586,7 +3602,7 @@ test('scan: section 20 is silent on a ref with no merged PR', () => {
 });
 
 test('scan: section 20 counts in the footer and gates nothing', () => {
-  const footer = mrReport.trim().split('\n').at(-1);
+  const footer = lastLine(mrReport);
   assert.match(footer, /\bmerged_refs=3\b/,
     `three merged refs, one counter:\n${footer}`);
   // A leftover ref is a tidiness gap, not a broken pointer. An advisory finding
@@ -3615,7 +3631,7 @@ test('scan: section 20 reports nothing when the host cannot be asked', () => {
     `an unaskable host must say so:\n${sections['20']}`);
   assert.doesNotMatch(sections['20'], /feature\/ownerless/,
     'and must name no ref at all');
-  assert.match(offline.trim().split('\n').at(-1), /\bmerged_refs=0\b/,
+  assert.match(lastLine(offline), /\bmerged_refs=0\b/,
     'the count stays 0 rather than counting an unevaluated section');
 });
 
@@ -3659,7 +3675,7 @@ before(() => {
 
   // Merge `branch` into main as a real merge commit with the host's own
   // subject, so the PR number is lifted the way it is in production.
-  const mergeToMain = (branch: string, pr: number, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+  const mergeToMain = (branch: string, pr: number, files: Record<string, string>) => {
     git(ncRepo, 'checkout', '-q', '-b', branch, 'main');
     for (const [rel, body] of Object.entries(files)) {
       const p = path.join(ncRepo, rel);
@@ -3776,7 +3792,7 @@ test('scan: section 22 holds its four exclusions', () => {
 });
 
 test('scan: section 22 counts in the footer, states its window, and gates nothing', () => {
-  const footer = ncReport.trim().split('\n').at(-1);
+  const footer = lastLine(ncReport);
   assert.match(footer, /\bno_changeset=1\b/,
     `one planted finding, one counter — a section with no footer key is invisible\n${footer}`);
   // A missing release note is a decision gap, not a broken pointer. An advisory
@@ -3816,7 +3832,7 @@ test('scan: section 22 needs no host call', () => {
 // hardcoded `^(packages/[^/]+/src/|skills/)`, so `code` was always 0 and 40
 // merges printed "(none — … carried a changeset)", which reads as "nothing
 // drifted" when the honest answer is "this repository cannot carry one".
-let nrTmp: fs.PathLike, nrRepo, nrShim: fs.PathLike;
+let nrTmp: fs.PathLike, nrShim: fs.PathLike;
 let nrSections: { [x: string]: string; }, nrReport: string;
 
 const buildNoChangesetRepo = () => {
@@ -3868,7 +3884,7 @@ const buildNoChangesetRepo = () => {
 
 before(() => {
   const built = buildNoChangesetRepo();
-  nrTmp = built.tmp; nrRepo = built.repo; nrShim = built.shim;
+  nrTmp = built.tmp; nrShim = built.shim;
   nrSections = built.sections;
   nrReport = built.report;
 });
@@ -3888,7 +3904,7 @@ test('scan: section 22 says "not evaluated" for a repository with no .changeset/
 });
 
 test('scan: section 22 counts zero and gates nothing when not evaluated', () => {
-  const footer = nrReport.trim().split('\n').at(-1);
+  const footer = lastLine(nrReport);
   assert.match(footer, /\bno_changeset=0\b/,
     `an unevaluated section counts 0, not a guess:\n${footer}`);
   assert.match(footer, /\battention=0\b/, `section 22 must not reach attention=:\n${footer}`);
@@ -3909,7 +3925,7 @@ const scanShippedPathsRepo = (shippedPathsValue: string) => {
     git(repo, 'config', 'user.name', 'Plot Test');
     git(repo, 'config', 'commit.gpgsign', 'false');
 
-    const w = (rel: string, content: unknown) => {
+    const w = (rel: string, content: string) => {
       const p = path.join(repo, rel);
       fs.mkdirSync(path.dirname(p), { recursive: true });
       fs.writeFileSync(p, content);
@@ -3930,7 +3946,7 @@ const scanShippedPathsRepo = (shippedPathsValue: string) => {
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'configured fixture');
 
-    const mergeToMain = (branch: string, pr: number, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+    const mergeToMain = (branch: string, pr: number, files: Record<string, string>) => {
       git(repo, 'checkout', '-q', '-b', branch, 'main');
       for (const [rel, body] of Object.entries(files)) w(rel, body);
       git(repo, 'add', '-A');
@@ -3995,7 +4011,7 @@ test('scan: section 22 says "not evaluated" for an invalid "Shipped code paths" 
 // Before this fix `nc_branch` stayed empty on Bitbucket (no matching `case`
 // arm), so the `idea/*`/`changeset-release/*` exclusion never fired and
 // `nc_pr` (matched only against `"Merge pull request #"*`) stayed empty too.
-let bbTmp: fs.PathLike, bbShim: fs.PathLike, bbSections: { [x: string]: any; };
+let bbTmp: fs.PathLike, bbShim: fs.PathLike, bbSections: Record<string, string>;
 
 before(() => {
   bbTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-bbsubject-'));
@@ -4026,7 +4042,7 @@ before(() => {
   git(repo, 'commit', '-q', '-m', 'bitbucket-subject fixture');
   git(repo, 'push', '-q', 'origin', 'main');
 
-  const mergeToMain = (branch: string, pr: number, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+  const mergeToMain = (branch: string, pr: number, files: Record<string, string>) => {
     git(repo, 'checkout', '-q', '-b', branch, 'main');
     for (const [rel, body] of Object.entries(files)) {
       const p = path.join(repo, rel);
@@ -4124,7 +4140,7 @@ exit 0
   return argvLog;
 }
 
-function runSection6Scan(extraArgs = []) {
+function runSection6Scan(extraArgs: string[] = []) {
   s6Bin = scratch('plot-scan-s6-gh-');
   const argvLog = makeSection6Stub(s6Bin, s6Sha);
   const out = execFileSync('bash', [scan, '--no-fetch', ...extraArgs], {
@@ -4170,7 +4186,7 @@ before(() => {
   // once per plan: three calls, which is the number the guard must remove.
   for (const [n, slug, type] of [[101, 'one', 'feature'],
                                  [102, 'two', 'bug'],
-                                 [103, 'three', 'feature']]) {
+                                 [103, 'three', 'feature']] as const) {
     w(`plans/2026-03-0${n - 100}-${slug}.md`, `# ${slug}
 
 ## Status
@@ -4245,7 +4261,7 @@ test('scan: section 6 asks the host once per eligible delivered plan when online
   assert.match(sections['6'], /2026-03-01-one\.md — shipped in v9\.0\.0/);
   assert.match(sections['6'], /2026-03-02-two\.md — shipped in v9\.0\.0/);
   assert.match(sections['6'], /2026-03-03-three\.md — shipped in v9\.0\.0/);
-  assert.match(out.trim().split('\n').at(-1), /\bunreleased_delivered=3\b/);
+  assert.match(lastLine(out), /\bunreleased_delivered=3\b/);
 });
 
 test('scan: --offline makes zero section-6 host calls', () => {
@@ -4286,7 +4302,7 @@ test('scan: the offline footer count is a measured zero, not an unasked one', ()
   // note is what separates it from a section that never ran — without it, the
   // same `0` means both "checked, nothing released" and "did not check".
   const { out } = runSection6Scan(['--offline']);
-  assert.match(out.trim().split('\n').at(-1), /\bunreleased_delivered=0\b/);
+  assert.match(lastLine(out), /\bunreleased_delivered=0\b/);
   const sections = splitSections(out);
   assert.doesNotMatch(sections['6'], /shipped in v9\.0\.0/,
     'nothing may be reported from a check that did not run');
@@ -4351,7 +4367,7 @@ test('scan: a merge commit this clone lacks is reported, not skipped', () => {
 
   // All three, and the count agrees. A guard firing on one plan and silently
   // passing the others would satisfy the assertion above.
-  assert.match(out.trim().split('\n').at(-1), /\bunreleased_delivered=3\b/);
+  assert.match(lastLine(out), /\bunreleased_delivered=3\b/);
 
   // AND IT IS NOT REPORTED AS RELEASED. The repository carries v9.0.0, so a
   // guard that resolved the unknown sha to HEAD would name a version for a
@@ -4406,7 +4422,7 @@ exit 0
     `an unresolvable Bitbucket sha must still report:\n${sections['6']}`);
   assert.match(sections['6'], new RegExp(absent));
   assert.match(sections['6'], /not in this clone → cannot resolve/);
-  assert.match(out.trim().split('\n').at(-1), /\bunreleased_delivered=3\b/);
+  assert.match(lastLine(out), /\bunreleased_delivered=3\b/);
 
   // THE ASSERTION THAT MATTERS: no fetch advice on Bitbucket. A fetch cannot
   // bring a commit this host never exposed a ref for.
@@ -4466,7 +4482,7 @@ test('scan: a free section-6 finding survives --offline', () => {
       `a finding that needs no host must survive the flag:\n${sections['6']}`);
     assert.equal(prViewCalls(argv).length, 0, 'and it still costs no host call');
     // It is a REPORTED finding, so it counts — unlike the three the flag skipped.
-    assert.match(out.trim().split('\n').at(-1), /\bunreleased_delivered=1\b/);
+    assert.match(lastLine(out), /\bunreleased_delivered=1\b/);
     assert.match(sections['6'], /not resolved for 3 delivered plan\(s\)/,
       'and the note still names only the plans the host would have been asked about');
   } finally {
@@ -4606,7 +4622,10 @@ exit 0
  * `[]` — a dead end. `failList` makes every `pr list` and `gh api` call fail as
  * a server error. Returns the scan's stdout and the stub's argv log.
  */
-function runChainScan(planSha: string, planBase: string, hops: { "release-train"?: { number: number; base: string; sha: any; }; develop?: { number: number; base: string; sha: string; at: string; }[]; a?: { number: number; base: string; sha: string; }; b?: { number: number; base: string; sha: string; }; }, { failList = false } = {}) {
+// One merged PR the chain stub answers for a head branch.
+interface ChainHop { number: number; base: string; sha: string; at?: string }
+
+function runChainScan(planSha: string, planBase: string, hops: Record<string, ChainHop | ChainHop[]>, { failList = false } = {}) {
   const bin = scratch('plot-scan-s6-chain-');
   const argvLog = path.join(bin, 'gh.argv');
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
@@ -4729,7 +4748,7 @@ test('scan: a cyclic chain ends in a named finding, never a loop', () => {
 test('scan: a chain deeper than the bound ends too-deep, never a loop', () => {
   // Six hops, each carrying the branch one further from `main` and never
   // reaching it. The domain's bound ends the walk after five host calls.
-  const hops = {};
+  const hops: Record<string, ChainHop> = {};
   for (let i = 0; i < 6; i++) {
     hops[`chain-${i}`] = { number: 600 + i, base: `chain-${i + 1}`, sha: `${'c'.repeat(39)}${i}` };
   }
@@ -4765,7 +4784,10 @@ test('scan: a chain deeper than the bound ends too-deep, never a loop', () => {
  * whose own assertion is "this PR is never asked" must not have a fallback
  * arm that would silently answer it anyway.
  */
-function makeNumberedStub(dir: string, answers: any) {
+// What the numbered stub answers for one `pr view <n>`.
+interface NumberedAnswer { mergeCommit: string; mergedAt: string; base?: string }
+
+function makeNumberedStub(dir: string, answers: Record<number, NumberedAnswer>) {
   const argvLog = path.join(dir, 'gh.argv');
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -4788,7 +4810,7 @@ if (argv.includes('pr view')) {
   return argvLog;
 }
 
-function runSection6With(answers: { 101: { mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }; 102: { mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }; 103: { mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }; 33?: { mergeCommit: any; mergedAt: string; }; 105?: { mergeCommit: any; mergedAt: string; }; 60?: { mergeCommit: string; mergedAt: string; }; 50?: { mergeCommit: any; mergedAt: string; }; 62?: { mergeCommit: string; mergedAt: string; }; 52?: { mergeCommit: any; mergedAt: string; }; 70?: { mergeCommit: any; mergedAt: string; }; 71?: { mergeCommit: string; mergedAt: string; }; 80?: { mergeCommit: string; mergedAt: string; }; 81?: { mergeCommit: string; mergedAt: string; }; }) {
+function runSection6With(answers: Record<number, NumberedAnswer>) {
   const bin = scratch('plot-scan-s6-numbered-');
   const argvLog = makeNumberedStub(bin, answers);
   const out = execFileSync('bash', [scan, '--no-fetch'], {
@@ -5182,14 +5204,14 @@ ${tracker ? `- **Tracker:** ${tracker}\n` : ''}`);
  * other number it is asked about is reported closed, the same "absence is not
  * membership" shape `issue-list` no longer gets to answer for this section.
  */
-const issueHost = (openNumbers: any[], { marker = '' } = {}) => `#!/usr/bin/env bash
+const issueHost = (openNumbers: number[], { marker = '' } = {}) => `#!/usr/bin/env bash
 case "$1" in
   backend) echo github ;;
   default-branch) echo main ;;
   issue-view)
     ${marker ? `printf 'called %s\\n' "$2" >> '${marker}'` : ':'}
     case "$2" in
-${openNumbers.map((n: any) => `      ${n}) echo '{"number":${n},"title":"t","url":"u","state":"open"}' ;;`).join('\n')}
+${openNumbers.map((n: number) => `      ${n}) echo '{"number":${n},"title":"t","url":"u","state":"open"}' ;;`).join('\n')}
       *) echo '{"number":'"$2"',"title":"t","url":"u","state":"closed"}' ;;
     esac
     ;;
@@ -5229,7 +5251,7 @@ test('section 23 names the configuration gap for a Released plan with no Tracker
   const f = issueFixture(issueHost([101, 102, 106]));
   try {
     const s = f.sections['23'];
-    const line = s.split('\n').find((l: string|string[]) => l.includes('2026-01-01-released-open'));
+    const line = s.split('\n').find((l: string) => l.includes('2026-01-01-released-open'));
     assert.ok(line, `the released plan must still be a finding:\n${s}`);
     assert.doesNotMatch(s.split('decide:')[1] ?? '', /^ release the plan/,
       `a Released plan must not be told to release the plan again:\n${s}`);
@@ -5319,7 +5341,7 @@ test('section 23 reports only the open issues of a plan naming several', () => {
   const f = issueFixture(issueHost([106]));
   try {
     const s = f.sections['23'];
-    const line = s.split('\n').find((l: string|string[]) => l.includes('2026-01-05-partly-open'));
+    const line = s.split('\n').find((l: string) => l.includes('2026-01-05-partly-open'));
     assert.ok(line, `the plan must be reported for its open issue:\n${s}`);
     // PER ISSUE, NOT PER PLAN. #105 is closed; naming it would send a person
     // to a ticket that needs nothing.
@@ -5522,7 +5544,7 @@ exit 0
 `;
 
 /** The lines the recording stub wrote, or `[]` when it was never run. */
-const callsTo = (marker: string|number|URL|Buffer<ArrayBufferLike>) =>
+const callsTo = (marker: string) =>
   (fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : '').split('\n').filter(Boolean);
 
 /** A scratch directory holding one marker path, removed by the caller. */
@@ -5578,14 +5600,14 @@ test('section 23 asks no host when no connector lists the declared tracker', () 
 // `number: .key` — see `plot-host.sh`'s jira issue-view arm).
 
 /** A stub answering `issue-view <key>` for the given open Jira keys. */
-const jiraIssueHost = (openKeys: any[], { marker = '' } = {}) => `#!/usr/bin/env bash
+const jiraIssueHost = (openKeys: string[], { marker = '' } = {}) => `#!/usr/bin/env bash
 case "$1" in
   backend) echo github ;;
   default-branch) echo main ;;
   issue-view)
     ${marker ? `printf '%s\\n' "$*" >> '${marker}'` : ':'}
     case "$2" in
-${openKeys.map((k: any) => `      ${k}) echo '{"number":"${k}","title":"t","url":"u","state":"open"}' ;;`).join('\n')}
+${openKeys.map((k: string) => `      ${k}) echo '{"number":"${k}","title":"t","url":"u","state":"open"}' ;;`).join('\n')}
       *) echo '{"number":"'"$2"'","title":"t","url":"u","state":"closed"}' ;;
     esac
     ;;
@@ -5602,7 +5624,16 @@ exit 0
  * default GitHub one, with `ticketPrefixes` optional for the scoping-note
  * tests.
  */
-const jiraIssueFixture = (hostBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, scanArgs = ['--no-fetch'], { ticketPrefixes = '', tracker = 'jira', env = {}, extraPlans = {}, releasedStatus = '' } = {}) => {
+// The options jiraIssueFixture reads, every one optional.
+interface JiraFixtureOptions {
+  ticketPrefixes?: string;
+  tracker?: string;
+  env?: Record<string, string>;
+  extraPlans?: Record<string, string>;
+  releasedStatus?: string;
+}
+
+const jiraIssueFixture = (hostBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, scanArgs = ['--no-fetch'], { ticketPrefixes = '', tracker = 'jira', env = {}, extraPlans = {}, releasedStatus = '' }: JiraFixtureOptions = {}) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-openissue-jira-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -5612,7 +5643,7 @@ const jiraIssueFixture = (hostBody: string|NodeJS.ArrayBufferView<ArrayBufferLik
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel: string, content: unknown) => {
+  const w = (rel: string, content: string) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -5786,12 +5817,13 @@ test('section 23 never warns about Ticket prefixes — issue-view has no inbox s
   // key directly (`/rest/api/2/issue/$num` on Jira), with no assignee or
   // resolution filter. Declaring, omitting, or overriding `Ticket prefixes`
   // cannot matter to a call that never applies it.
-  for (const opts of [
+  const optionSets: JiraFixtureOptions[] = [
     { tracker: 'jira https://example.atlassian.net' },
     { ticketPrefixes: 'PROJ' },
     { env: { PLOT_TICKET_PREFIXES: 'PROJ' } },
     { env: { PLOT_JIRA_JQL: 'project = PROJ AND resolution = EMPTY' } },
-  ]) {
+  ];
+  for (const opts of optionSets) {
     const f = jiraIssueFixture(jiraIssueHost(['PROJ-101']), ['--no-fetch'], opts);
     try {
       assert.doesNotMatch(f.sections['23'], /Ticket prefixes/,

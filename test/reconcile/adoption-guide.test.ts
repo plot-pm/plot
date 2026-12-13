@@ -50,7 +50,7 @@ test('the first heading is the title the plan names', () => {
 const LEVELS = ['plans only', 'the board', 'the fleet, a person merges', 'the full loop'];
 const levelHeadings = headings
   .map((h) => ({ ...h, m: h.text.match(/^Level (\d): (.+)$/) }))
-  .filter((h) => h.m);
+  .filter((h): h is typeof h & { m: RegExpMatchArray } => h.m !== null);
 const tierTwo = headings.find((h) => /^Tier two: the fleet \(operator\)$/.test(h.text));
 
 test('four level headings name the levels in order', () => {
@@ -66,10 +66,12 @@ test('the heading that opens tier two sits between level 2 and level 3', () => {
 const textBetween = (from: number|undefined, to: number|undefined) => prose.slice(from, to);
 
 test('tier one ends with the statement that a team can stop there', () => {
+  assert.ok(tierTwo, `${GUIDE} has no heading "Tier two: the fleet (operator)"`);
   assert.match(textBetween(levelHeadings[1].at, tierTwo.at), /Tier one ends here[^\n]*a team can stop here/);
 });
 
 test('the tier-two paragraph names the operator, the stop before the tier and the stop of the fleet', () => {
+  assert.ok(tierTwo, `${GUIDE} has no heading "Tier two: the fleet (operator)"`);
   const opening = textBetween(tierTwo.at, levelHeadings[2].at);
   assert.match(opening, /the operator runs it/);
   assert.match(opening, /A team can stop before this tier/);
@@ -120,7 +122,11 @@ test('each step has a Do line and a Check line', () => {
 });
 
 test('the steps sit under the levels the plan gives them', () => {
-  const levelOf = (n: number) => levelHeadings.filter((h) => h.at < stepStarts.find((m) => Number(m[1]) === n).index).length;
+  const levelOf = (n: number) => {
+    const start = stepStarts.find((m) => Number(m[1]) === n);
+    assert.ok(start, `${GUIDE} has no step ${n}`);
+    return levelHeadings.filter((h) => h.at < start.index).length;
+  };
   const want = { 1: 1, 4: 1, 5: 2, 6: 3, 7: 3, 8: 4, 14: 4 };
   for (const [n, level] of Object.entries(want)) assert.equal(levelOf(Number(n)), level, `step ${n} is not under level ${level}`);
 });
@@ -235,7 +241,7 @@ test('every /plot-* command names a skill, and every flag occurs in that skill',
 // that shape. The key of a `plot-config.sh get "<key>"` call is a key too.
 const KEY_SHAPE = /^([A-Z][a-z]+(?:[ -][a-z]+)+)(?::\s.*)?$/;
 const keys = new Set([
-  ...inlineSpans.map((s) => s.match(KEY_SHAPE)?.[1]).filter(Boolean),
+  ...inlineSpans.map((s) => s.match(KEY_SHAPE)?.[1]).filter((k): k is string => Boolean(k)),
   ...[...guide.matchAll(/plot-config\.sh get "([^"]+)"/g)].map((m) => m[1]),
 ]);
 
@@ -244,7 +250,7 @@ const KEY_SOURCES = ['skills/plot/scripts/plot-config.sh', 'packages/fleet/src/s
 // Keys that neither of the two files names. Each is read by the file named
 // here, and the test asserts the key still occurs in it, so a renamed key or a
 // moved reader fails rather than passes.
-const READ_ELSEWHERE = {
+const READ_ELSEWHERE: Record<string, string> = {
   'Review app': 'packages/fleet/src/shared/auto-main-status.ts',
   'Writer app': 'skills/plot/scripts/plot-host.sh',
   'Merger app': 'packages/domain/src/adapters/merger-app/merger-app-shell.ts',
@@ -279,7 +285,9 @@ test('every backticked config key occurs in the code that reads it', () => {
 // ---------------------------------------------------------------------------
 
 test('every Node major the guide names equals .nvmrc', () => {
-  const pinned = read('.nvmrc').trim().match(/^v?(\d+)/)[1];
+  const pinnedMatch = read('.nvmrc').trim().match(/^v?(\d+)/);
+  assert.ok(pinnedMatch, '.nvmrc names no Node major');
+  const pinned = pinnedMatch[1];
   const named = [...guide.matchAll(/\bNode (\d+)\b|nvm (?:install|use) (\d+)|`v(\d+)`/g)].map((m) => m[1] ?? m[2] ?? m[3]);
   assert.ok(named.length > 0, `${GUIDE} names no Node major`);
   for (const major of named) assert.equal(major, pinned, `${GUIDE} names Node ${major}; .nvmrc pins ${pinned}`);
@@ -309,7 +317,7 @@ const questionList = (file: string, label: string) => {
   const end = rest.findIndex((l) => /^\S.*:\s*$/.test(l) || /^#/.test(l));
   return rest.slice(0, end === -1 ? undefined : end);
 };
-const openIdsOf = (lines: any[]) => lines.map((l: { match: (arg0: RegExp) => any[]; }) => l.match(/^- \[ \] `\[(question-[a-z-]+)\]`/)?.[1]).filter(Boolean);
+const openIdsOf = (lines: string[]) => lines.map((l) => l.match(/^- \[ \] `\[(question-[a-z-]+)\]`/)?.[1]).filter((id): id is string => Boolean(id));
 const openIds = [
   ...openIdsOf(questionList(PLAN, 'Second operator')),
   ...openIdsOf(questionList(BITBUCKET_PLAN, 'Bitbucket run')),
@@ -378,7 +386,7 @@ test('the Bitbucket section names each credential variable once, with the compon
     const uses = [...bitbucket.matchAll(new RegExp(`\\b${name}\\b`, 'g'))];
     assert.equal(uses.length, 1, `the Bitbucket section names ${name} ${uses.length} times`);
     const line = bitbucket.split('\n').find((l) => new RegExp(`\\b${name}\\b`).test(l));
-    assert.ok(line.includes(reader), `the line naming ${name} does not name ${reader}`);
+    assert.ok(line?.includes(reader), `the line naming ${name} does not name ${reader}`);
     assert.ok(read(reader).includes(name), `${reader} no longer reads ${name}`);
   }
 });

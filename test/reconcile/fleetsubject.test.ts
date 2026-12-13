@@ -50,6 +50,7 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+trackTemp.paths = [] as string[];
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -60,13 +61,42 @@ const scan = path.join(scripts, 'plot-fleet-scan.sh');
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
+/** A plan's title, phase and slices, each slice naming its branches. */
+interface PlanSpec {
+  title: string;
+  phase?: string;
+  slices: { name: string; branches: string[] }[];
+}
+
+/** What `makeRepo` returns. */
+interface Fixture {
+  tmp: string;
+  repo: string;
+  bin: string;
+  log: string;
+  backend: string;
+}
+
+/** The fields of one branch record in the scan's `--json` document this file reads. */
+interface ScanBranch {
+  branch: string;
+  state?: string;
+  evidence?: string;
+  subjectIgnored?: string;
+}
+
+/** The fields of the scan's `--json` document this file reads. */
+interface ScanDoc {
+  plans: { file: string; waves?: { verdict?: string; branches?: ScanBranch[] }[] }[];
+}
+
 /** A plan body naming its branches in one slice per entry. */
-function planBody({ title, phase = 'Approved', slices }) {
+function planBody({ title, phase = 'Approved', slices }: PlanSpec) {
   const body = slices
     .map(({ name, branches }) => [
       `### ${name}`,
       '',
-      ...branches.map((b: any) => `- \`${b}\` — do the thing`),
+      ...branches.map((b) => `- \`${b}\` — do the thing`),
       '',
     ].join('\n'))
     .join('\n');
@@ -89,7 +119,7 @@ ${body}`;
  * Every other host question answers as a refused one, which is the #1139
  * condition: the proof must come from the subject or not at all.
  */
-function makeRepo({ backend = 'github', owner = 'acme' } = {}) {
+function makeRepo({ backend = 'github', owner = 'acme' }: { backend?: string; owner?: string | null } = {}): Fixture {
   const tmp = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-fleet-subject-')));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -151,7 +181,7 @@ exit 7
 }
 
 /** Writes a plan, commits it, and pushes — so its adding commit is on main. */
-function addPlan(repo: string, name: string, spec: { title: any; slices: any; phase?: any; }) {
+function addPlan(repo: string, name: string, spec: PlanSpec) {
   fs.writeFileSync(path.join(repo, 'docs', 'plans', name), planBody(spec));
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', `plan: ${name}`);
@@ -189,14 +219,14 @@ function mergeWithSubject(repo: string, branch: string, subject: string, { keepR
  * is what selects the forms — the `Git host` key says the same thing, and both
  * are set so the fixture does not depend on which one the adapter reads first.
  */
-const scanEnv = (bin: any, backend: any) => ({
+const scanEnv = (bin: string, backend: string) => ({
   ...process.env,
   PATH: `${bin}:${process.env.PATH}`,
   PLOT_HOST: backend,
 });
 
 /** Runs the scan against a fixture, and parses its document. */
-function scanJson({ repo, bin, backend }: { tmp: any; repo: string; bin: string; log: string; backend: string; }, ...args: undefined[]) {
+function scanJson({ repo, bin, backend }: Fixture, ...args: string[]): ScanDoc {
   return JSON.parse(execFileSync('bash', [scan, '--json', ...args], {
     encoding: 'utf8',
     cwd: repo,
@@ -204,7 +234,7 @@ function scanJson({ repo, bin, backend }: { tmp: any; repo: string; bin: string;
   }));
 }
 
-function scanText({ repo, bin, backend }: { tmp: any; repo: string; bin: string; log: string; backend: string; }, ...args: undefined[]) {
+function scanText({ repo, bin, backend }: Fixture, ...args: string[]) {
   return execFileSync('bash', [scan, ...args], {
     encoding: 'utf8',
     cwd: repo,
@@ -213,7 +243,7 @@ function scanText({ repo, bin, backend }: { tmp: any; repo: string; bin: string;
 }
 
 /** The branch's record from a scan document, or undefined. */
-function branchOf(doc: { plans: any; }, planFile: string, branch: string) {
+function branchOf(doc: ScanDoc, planFile: string, branch: string) {
   for (const plan of doc.plans) {
     if (plan.file !== planFile) continue;
     for (const wave of plan.waves ?? []) {
@@ -225,7 +255,7 @@ function branchOf(doc: { plans: any; }, planFile: string, branch: string) {
 
 test("the first host's merge subject proves a branch with no ref", () => {
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-one.md', {
     title: 'One', slices: [{ name: 'Work', branches: ['bug/flaky'] }],
   });
@@ -241,7 +271,7 @@ test("the first host's merge subject proves a branch with no ref", () => {
 test("the second host's merge subject proves it too — the #1139 defect", () => {
   // The whole reason this plan exists: identical shape, the other form.
   const fx = makeRepo({ backend: 'bitbucket', owner: null });
-  const { repo, bin, log } = fx;
+  const { repo, log } = fx;
   addPlan(repo, '2026-10-01-two.md', {
     title: 'Two',
     slices: [
@@ -279,7 +309,8 @@ test("the second host's merge subject proves it too — the #1139 defect", () =>
     'the next slice is reached and reads as outstanding, not held behind the first');
   // THE SECOND SLICE IS WHAT THE PROOF UNBLOCKED. Its own slice must not read
   // as complete — only the first one did.
-  const waves = doc.plans.find((pl: { file: string; }) => pl.file === '2026-10-01-two.md').waves;
+  const waves = doc.plans.find((pl) => pl.file === '2026-10-01-two.md')?.waves;
+  assert.ok(waves, 'the scan reads the plan and its waves');
   assert.equal(waves[0].verdict, 'complete', 'the proven slice settles');
   assert.notEqual(waves[1].verdict, 'complete', 'the outstanding slice does not');
 });
@@ -289,7 +320,7 @@ test('a backward merge proves nothing', () => {
   // x — the opposite of landing. Reading it as proof reports unfinished work as
   // finished and opens the next slice on an unlanded seam.
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-back.md', {
     title: 'Back', slices: [{ name: 'Work', branches: ['bug/backward'] }],
   });
@@ -302,7 +333,7 @@ test('a backward merge proves nothing', () => {
 
 test('a subject naming another owner proves nothing', () => {
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-fork.md', {
     title: 'Fork', slices: [{ name: 'Work', branches: ['bug/from-fork'] }],
   });
@@ -316,7 +347,7 @@ test('a subject naming another owner proves nothing', () => {
 
 test("an owner spelled in another case still proves it", () => {
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-case.md', {
     title: 'Case', slices: [{ name: 'Work', branches: ['bug/othercase'] }],
   });
@@ -330,7 +361,7 @@ test("an owner spelled in another case still proves it", () => {
 
 test('a branch sharing a prefix is not settled by its neighbour', () => {
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-prefix.md', {
     title: 'Prefix',
     slices: [{ name: 'Work', branches: ['bug/flaky', 'bug/flaky-two'] }],
@@ -347,7 +378,7 @@ test('a local-path origin accepts any owner', () => {
   // `fleet.test.ts:845-900` runs against a bare local origin, and `null` keeps
   // its answer: no owner can be read, so the owner cannot narrow anything.
   const fx = makeRepo({ backend: 'github', owner: null });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-local.md', {
     title: 'Local', slices: [{ name: 'Work', branches: ['bug/any-owner'] }],
   });
@@ -366,7 +397,7 @@ test('a reused name whose merge predates its plan proves nothing, and is counted
   // read complete, the next slice opened, and the reused slice was never
   // offered to anyone.
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   // The merge happens FIRST, so it is contained in the commit that adds the
   // plan below.
   mergeWithSubject(repo, 'bug/reused', 'Merge pull request #17 from acme/bug/reused');
@@ -386,7 +417,7 @@ test('a reused name whose merge predates its plan proves nothing, and is counted
 
 test('two plans, one reused name: only the earlier reads merged', () => {
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-09-01-earlier.md', {
     title: 'Earlier', slices: [{ name: 'Work', branches: ['bug/shared'] }],
   });
@@ -410,7 +441,7 @@ test('a plan read through a moved symlink keeps its subjects', () => {
   // the estate that reported #1139, one delivered plan keeps 4 of 4 subjects
   // through its target and 0 of 4 through its symlink.
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-09-01-moved.md', {
     title: 'Moved',
     slices: [
@@ -444,7 +475,7 @@ test('a renamed plan keeps the first add’s age', () => {
   // and the plan gets NO subjects at all. Measured on `origin/main`: 4 of 392
   // dated plans have no `A` entry for their current path.
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-09-01-old-title.md', {
     title: 'Old title', slices: [{ name: 'Work', branches: ['bug/renamed-plan'] }],
   });
@@ -469,7 +500,7 @@ test('a plan drafted on its own branch keeps a window — the stated limit', () 
   // plan written on the work branch it implements, which sends that plan's own
   // slice to the host.
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   const forkPoint = git(repo, 'rev-parse', 'HEAD').trim();
 
   // The plan is written on its own branch, cut at the fork point.
@@ -505,7 +536,7 @@ test('a branch WITH a ref is never settled by a subject naming it', () => {
   // — it describes work that landed, while the branch of that name carries new
   // work that has not.
   const fx = makeRepo({ backend: 'github', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-recreated.md', {
     title: 'Recreated', slices: [{ name: 'Work', branches: ['bug/recreated'] }],
   });
@@ -525,7 +556,7 @@ test('a branch WITH a ref is never settled by a subject naming it', () => {
 
 test('a backend with no form proves nothing, and says so', () => {
   const fx = makeRepo({ backend: 'gitlab', owner: 'acme' });
-  const { repo, bin } = fx;
+  const { repo } = fx;
   addPlan(repo, '2026-10-01-noform.md', {
     title: 'No form', slices: [{ name: 'Work', branches: ['bug/no-form'] }],
   });
@@ -578,11 +609,11 @@ exec ${JSON.stringify(realNode)} "$@"
  * directory and a stub reached through `PATH` is never asked. This is
  * `fleetlisting.test.ts`'s arrangement.
  */
-function answeringHost(fx: { tmp: any; repo?: string; bin?: string; log: any; backend: any; }, merged: any[]) {
+function answeringHost(fx: Fixture, merged: string[]) {
   const scriptsCopy = path.join(fx.tmp, 'scripts');
   fs.cpSync(scripts, scriptsCopy, { recursive: true });
   const rows = merged
-    .map((b: any, i: number) => `{"number":${100 + i},"state":"MERGED","head":"${b}","draft":false}`)
+    .map((b, i) => `{"number":${100 + i},"state":"MERGED","head":"${b}","draft":false}`)
     .join('\n');
   fs.writeFileSync(path.join(scriptsCopy, 'plot-host.sh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(fx.log)}
@@ -622,7 +653,7 @@ test('a delivery candidate drops the subject evidence once the host says merged'
   mergeWithSubject(repo, 'bug/second-landed', 'Merge pull request #32 from acme/bug/second-landed');
 
   const scanCopy = answeringHost(fx, ['bug/first-landed', 'bug/second-landed']);
-  const doc = JSON.parse(execFileSync('bash', [scanCopy, '--json'], {
+  const doc: ScanDoc = JSON.parse(execFileSync('bash', [scanCopy, '--json'], {
     encoding: 'utf8', cwd: repo, env: { ...process.env, PLOT_HOST: 'github' },
   }));
 
@@ -648,7 +679,7 @@ test('a plan that is not a candidate keeps its subject evidence under an answeri
   mergeWithSubject(repo, 'bug/half-landed', 'Merge pull request #33 from acme/bug/half-landed');
 
   const scanCopy = answeringHost(fx, ['bug/half-landed']);
-  const doc = JSON.parse(execFileSync('bash', [scanCopy, '--json'], {
+  const doc: ScanDoc = JSON.parse(execFileSync('bash', [scanCopy, '--json'], {
     encoding: 'utf8', cwd: repo, env: { ...process.env, PLOT_HOST: 'github' },
   }));
 

@@ -40,13 +40,16 @@ const BUILD = [
 // A repo with a build declaring one bundle, committed, then `origin/main`
 // pointed at that same commit (so a merge base exists), then `files` written
 // and staged on top.
-const repo = ({ files = {} } = {}) => {
+/** Runs a shell command in the sandbox repo and returns its stdout. */
+type Sh = (c: string) => Buffer;
+
+const repo = ({ files = {} }: { files?: Record<string, string> } = {}) => {
   const tmp = scratch('plot-bundle-commit-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh: Sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
-  const write = (rel: string, body: unknown) => {
+  const write = (rel: string, body: string) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -166,13 +169,13 @@ test('bundle-commit gate: a deleted bundle is not refused', () => {
 const checkScript = path.join(here, '..', '..', 'scripts', 'check-no-bundle-diff.sh');
 const BUNDLE = 'skills/plot/scripts/board/board-server.mjs';
 
-const commitBundle = (sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): void; }, dir: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, message: string) => {
+const commitBundle = (sh: Sh, dir: string, body: string, message: string) => {
   writeFileSync(path.join(dir, BUNDLE), body);
   sh(`git add -A && git commit -qm "${message}"`);
 };
 
 // `git merge-base origin/main HEAD [MERGE_HEAD]`, resolved without the gate.
-const baseOf = (sh: (arg0: string) => { (): any; new(): any; toString: { (): string; new(): any; }; }) => {
+const baseOf = (sh: Sh) => {
   const merging = (() => {
     try {
       return sh('git rev-parse -q --verify MERGE_HEAD').toString().trim();
@@ -185,7 +188,7 @@ const baseOf = (sh: (arg0: string) => { (): any; new(): any; toString: { (): str
 
 // Runs the gate on the staged state, commits it regardless, and asks CI's
 // script. Returns whether each side was clean.
-const verdicts = (dir: string, sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): void; }) => {
+const verdicts = (dir: string, sh: Sh) => {
   const base = baseOf(sh);
   const gateAllows = run(dir).status === 0;
   sh('git commit -qm candidate');
@@ -196,7 +199,7 @@ const verdicts = (dir: string, sh: { (c: any): NonSharedBuffer; (c: any): NonSha
 // main moves on by one commit holding `body` for the bundle; `origin/main`
 // follows. Built with plumbing and a private index, so the working tree and
 // the staged state under test stay as they are.
-const advanceMain = (sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): { (): any; new(): any; toString: { (): string; new(): any; }; }; }, dir: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const advanceMain = (sh: Sh, dir: string, body: string) => {
   writeFileSync(path.join(dir, '.git', 'advance-body'), body);
   const index = path.join(dir, '.git', 'advance-index');
   const env = `GIT_INDEX_FILE="${index}"`;

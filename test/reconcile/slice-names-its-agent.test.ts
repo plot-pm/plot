@@ -42,7 +42,12 @@ function git(cwd: string, ...args: string[]) {
  * VARIABLE, and a test that starts a detached agent to observe one is a test
  * that leaks processes — `dispatchwaits.test.ts`'s rule, for its reason.
  */
-function makeRepo({ agent = null, branch = 'feature/slice', charters = [], dialect = 'list' } = {}) {
+function makeRepo({ agent = null, branch = 'feature/slice', charters = [], dialect = 'list' }: {
+  agent?: string | null;
+  branch?: string;
+  charters?: string[];
+  dialect?: 'list' | 'heading';
+} = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-agentfield-'));
   ctx.push(tmp);
   const repo = path.join(tmp, 'repo');
@@ -114,7 +119,7 @@ const declaredFor = (repo: string, branch: string) => {
  * slice added and BEFORE anything is launched, so the reading is the real one
  * and no process escapes.
  */
-const agentAfterStart = (repo: string, branch: string, env = {}) => {
+const agentAfterStart = (repo: string, branch: string, env: NodeJS.ProcessEnv = {}) => {
   const script = `
     cd ${JSON.stringify(repo)}
     PLOT_DISPATCH_SOURCED=1

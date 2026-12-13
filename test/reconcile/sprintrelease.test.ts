@@ -17,17 +17,68 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-sprint-release.sh');
 
-let tmp: fs.PathLike;
+// One MoSCoW item as the script reports it.
+interface SprintItem {
+  state: string;
+  checked: boolean;
+  delivered: boolean | string;
+  slug: string;
+  text: string;
+  issues: string[];
+  ticket: string;
+}
+
+// One sprint's facts.
+interface SprintFacts {
+  sprint: string;
+  file: string;
+  phase: string;
+  release: string;
+  must: SprintItem[];
+  should: SprintItem[];
+  could: SprintItem[];
+}
+
+// The script's whole answer: every sprint, and the single one mirrored at top level.
+interface ReleaseFacts extends SprintFacts {
+  sprints: SprintFacts[];
+  note: string;
+}
+
+// A plan naming an issue, as `repo` writes it.
+interface PlanSpec {
+  slug: string;
+  issue?: string;
+  state?: string;
+  ticket?: string;
+}
+
+interface RepoSpec {
+  release?: string;
+  must?: string[];
+  should?: string[];
+  could?: string[];
+  delivered?: string[];
+  active?: string[];
+  withdrawn?: (string | [string, string])[];
+  plans?: PlanSpec[];
+  tracker?: string;
+  activeSprint?: boolean;
+  phase?: string;
+  second?: { must: string[] };
+}
+
+let tmp: string;
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function run(cwd: string, ...args: (string|undefined)[]) {
+function run(cwd: string, ...args: string[]): ReleaseFacts {
   return JSON.parse(execFileSync('bash', [script, ...args], { encoding: 'utf8', cwd }));
 }
 
 // A sprint repo: plans land in delivered/ or active/, items reference them by
 // slug. `release` omitted → no `Release:` line at all, the pre-existing shape.
-function repo({ release, must = [], should = [], could = [], delivered = [], active = [], withdrawn = [], plans = [], tracker, activeSprint = true, phase = 'Active', second } = {}) {
+function repo({ release, must = [], should = [], could = [], delivered = [], active = [], withdrawn = [], plans = [], tracker, activeSprint = true, phase = 'Active', second }: RepoSpec = {}) {
   const w = fs.mkdtempSync(path.join(tmp, 'r-'));
   git(w, 'init', '-q', '-b', 'main');
   git(w, 'config', 'user.email', 'test@example.invalid');
@@ -69,7 +120,7 @@ function repo({ release, must = [], should = [], could = [], delivered = [], act
     );
   }
 
-  const tier = (name: string, items: any[]) => `### ${name}\n\n` + (items.length ? items.join('\n') + '\n' : '<!-- none -->\n') + '\n';
+  const tier = (name: string, items: string[]) => `### ${name}\n\n` + (items.length ? items.join('\n') + '\n' : '<!-- none -->\n') + '\n';
   const body =
     '# Sprint: Test\n\n> A goal.\n\n## Status\n\n' +
     `- **Phase:** ${phase}\n- **Start:** 2026-08-18\n- **End:** 2026-08-22\n` +
@@ -203,7 +254,7 @@ test("a Must-have carries its plan's Jira key, and a rejected one still reads wi
     plans: [{ slug: 'alpha', issue: 'PROJ-1', state: 'Approved' }, { slug: 'beta', issue: 'PROJ-2', state: 'Rejected' }],
   });
   const r = run(w);
-  assert.deepEqual(r.must.map((m: { state: any; issues: any; }) => [m.state, m.issues]), [['open', ['PROJ-1']], ['withdrawn', ['PROJ-2']]]);
+  assert.deepEqual(r.must.map((m: SprintItem) => [m.state, m.issues]), [['open', ['PROJ-1']], ['withdrawn', ['PROJ-2']]]);
 });
 
 test('a plan with no State: line keeps its Jira key', () => {
@@ -352,7 +403,7 @@ test('two active sprints targeting one release are both reported, not refused', 
   });
   const r = run(w);
   assert.equal(r.sprints.length, 2, 'both active sprints are reported');
-  const slugs = r.sprints.map((x): { sprint: any; } => x.sprint).sort();
+  const slugs = r.sprints.map((x: SprintFacts) => x.sprint).sort();
   assert.deepEqual(slugs, ['demo', 'other']);
   for (const sp of r.sprints) {
     assert.equal(sp.release, '2.5.2', 'each names its own target');

@@ -74,14 +74,14 @@ const API_BASE = (process.env.BITBUCKET_API_BASE || 'https://api.bitbucket.org/2
 // hold a caller (a PR merge gate, a desk loop) indefinitely.
 const FETCH_TIMEOUT_MS = 10_000;
 
-const refuse = (code: string|number|null|undefined, message: string) => {
+const refuse: (code: number, message: string) => never = (code, message) => {
   process.stderr.write(`plot-host: commit-status — ${message}\n`);
   process.exit(code);
 };
 
 // GitHub's vocabulary in, Bitbucket's out. `error` is deliberately absent —
 // see the header comment — and refused the same way an unrecognised word is.
-const STATE_MAP = { success: 'SUCCESSFUL', failure: 'FAILED', pending: 'INPROGRESS' };
+const STATE_MAP: Record<string, string> = { success: 'SUCCESSFUL', failure: 'FAILED', pending: 'INPROGRESS' };
 
 const repoRoot = () => {
   try {
@@ -188,10 +188,10 @@ const reviewIdentity = () => {
 
 /** Every readable `.env` location, worktree first, as `{ label, text }`. */
 const envFileTexts = () => {
-  const found: { label: any; text: string; }[] = [];
+  const found: { label: string; text: string }[] = [];
   const worktreePath = path.join(repoRoot(), '.env');
-  const seen = new Set();
-  const add = (file: unknown, label: string) => {
+  const seen = new Set<string>();
+  const add = (file: string, label: string) => {
     if (seen.has(file)) return;
     seen.add(file);
     try {
@@ -309,7 +309,7 @@ try {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
 } catch (err) {
-  if (err?.name === 'TimeoutError') {
+  if (typeof err === 'object' && err !== null && 'name' in err && err.name === 'TimeoutError') {
     refuse(3, `timed out after ${FETCH_TIMEOUT_MS}ms writing ${context} on ${sha}`);
   }
   refuse(3, `could not reach ${API_BASE} to write the build status`);

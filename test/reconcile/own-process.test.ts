@@ -10,6 +10,7 @@ import path from 'node:path';
 import { groupMembers, identityOf, isOwn, ownMembers, record, signalOwn, signalRecorded, SKEW_MS } from './own-process.ts';
 
 const alive = (pid: number|undefined) => {
+  if (pid === undefined) return false;
   try { process.kill(pid, 0); return true; } catch { return false; }
 };
 
@@ -119,7 +120,7 @@ const orphanGroup = async (secs: number) => {
 
 // Ends a process this file started, only while it still has the start time
 // and command the test read.
-const endOrphan = (m: { pid: any; pgid?: number; startedAt: any; command: any; }) => {
+const endOrphan = (m: { pid: number; pgid?: number; startedAt: number; command: string; }) => {
   const id = identityOf(m.pid);
   if (id !== null && id.startedAt === m.startedAt && id.command === m.command) {
     try { process.kill(m.pid, 'SIGKILL'); } catch { /* already gone */ }
@@ -132,7 +133,7 @@ const waitDead = async (pid: number) => {
 };
 
 // Puts a `ps` on PATH that runs `body`, for the duration of `fn`.
-const withFakePs = (body: string, fn: { (): void; (): void; (): any; }) => {
+const withFakePs = <T>(body: string, fn: () => T): T => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-own-process-ps-'));
   fs.writeFileSync(path.join(dir, 'ps'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   const saved = process.env.PATH;
