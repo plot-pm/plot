@@ -39,25 +39,6 @@ const pulse = () => {
   return execFileSync('bash', [scan, '--offline', '--log-pulse'], { encoding: 'utf8', cwd: repo, env });
 };
 
-/** A bridge as the scan writes it: the pulse and no timer facts. */
-const thinBridge = () => {
-  fs.rmSync(path.join(repo, '.plot'), { recursive: true, force: true });
-  fs.writeFileSync(plan, planText);
-  pulse();
-  return JSON.parse(fs.readFileSync(bridgeFile(), 'utf8'));
-};
-
-/** The same pulse as the fleet's `writeScan` writes it: with timer facts, at `ageMs` old. */
-const fleetBridge = (ageMs: number) => {
-  const doc = thinBridge();
-  doc.at = Date.now() - ageMs;
-  doc.ages = [['feature/only', 5]];
-  doc.branchUrlBase = 'https://example.invalid/tree/';
-  const text = JSON.stringify(doc);
-  fs.writeFileSync(bridgeFile(), text);
-  return text;
-};
-
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-log-pulse-walk-'));
   const origin = path.join(tmp, 'origin.git');
@@ -85,7 +66,7 @@ after(() => {
 
 const pulseLines = () => fs.readFileSync(plan, 'utf8').split('\n').filter((l) => l.includes('<!-- pulse:'));
 const MASKED = new Set(['changed_ago_seconds', 'changed_at', 'merge_detect']);
-const normalise = (v: unknown) => (Array.isArray(v) ? v.map(normalise)
+const normalise = (v: unknown): unknown => (Array.isArray(v) ? v.map(normalise)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !MASKED.has(k)).map(([k, x]) => [k, normalise(x)])) : v);
 
 test('log-pulse walk: the bridge carries the same reading --json prints', () => {

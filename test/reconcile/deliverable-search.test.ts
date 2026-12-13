@@ -45,7 +45,7 @@ const run = (cwd: string, phrase: string, env = {}) =>
  * @param files map of repo-relative path to contents
  * @returns the repo root, for the caller to remove
  */
-function estate(files: { [s: string]: unknown; }|ArrayLike<unknown>) {
+function estate(files: Record<string, string>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-deliv-'));
   for (const [rel, body] of Object.entries(files)) {
     const full = path.join(dir, rel);

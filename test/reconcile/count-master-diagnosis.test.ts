@@ -3,7 +3,6 @@
 // threshold. Each test names the implementation it catches.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,26 +40,26 @@ const cliTurn = (command: string, resultText: string, { entrypoint = 'cli' } = {
 
 test('counts a Bash call matching plot-worker-loop.sh, with its result characters', () => {
   const text = cliTurn('bash skills/plot/scripts/plot-worker-loop.sh', 'started');
-  const result = countSession(text);
+  const result = countSession(text)!;
   assert.equal(result.calls, 1);
   assert.equal(result.chars, 'started'.length);
 });
 
 test('counts ps, pgrep and lsof only as the command word, not as a substring elsewhere', () => {
-  assert.equal(countSession(cliTurn('ps aux | grep claude', 'x')).calls, 1);
-  assert.equal(countSession(cliTurn('pgrep -f worker', 'x')).calls, 1);
-  assert.equal(countSession(cliTurn('lsof -i :3000', 'x')).calls, 1);
+  assert.equal(countSession(cliTurn('ps aux | grep claude', 'x'))!.calls, 1);
+  assert.equal(countSession(cliTurn('pgrep -f worker', 'x'))!.calls, 1);
+  assert.equal(countSession(cliTurn('lsof -i :3000', 'x'))!.calls, 1);
   // "ps" appears in the path, not as the command word — must not match.
-  assert.equal(countSession(cliTurn('cat packages/board/src/ps-helper.ts', 'x')).calls, 0);
+  assert.equal(countSession(cliTurn('cat packages/board/src/ps-helper.ts', 'x'))!.calls, 0);
 });
 
 test('counts a .plot-worker. file reference and a git worktree list call', () => {
-  assert.equal(countSession(cliTurn('cat .plot-worker.a1b2.json', 'x')).calls, 1);
-  assert.equal(countSession(cliTurn('git worktree list', 'x')).calls, 1);
+  assert.equal(countSession(cliTurn('cat .plot-worker.a1b2.json', 'x'))!.calls, 1);
+  assert.equal(countSession(cliTurn('git worktree list', 'x'))!.calls, 1);
 });
 
 test('does not count an unrelated Bash call', () => {
-  assert.equal(countSession(cliTurn('pnpm test', 'ok')).calls, 0);
+  assert.equal(countSession(cliTurn('pnpm test', 'ok'))!.calls, 0);
 });
 
 test('excludes an sdk-cli session entirely — Plot\'s own unattended runs are not master diagnosis', () => {

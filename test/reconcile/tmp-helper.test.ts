@@ -128,7 +128,10 @@ test('tmp helper: the registry path is fixed at first source', () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const signalled = (sig: string|number|undefined) => new Promise((resolve) => {
+/** How a sandboxed script ended, and the temp paths it left behind. */
+type Ending = { code: number | null; signal: NodeJS.Signals | null; left: string[] };
+
+const signalled = (sig: NodeJS.Signals) => new Promise<Ending & { after: boolean }>((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   spawnSync('mkdir', ['-p', tmp]);
@@ -174,16 +177,16 @@ test('tmp helper: INT mid-run exits 130, runs no later command, removes every pa
 // running scripts with a closed stdout and stderr, and their next write raises
 // SIGPIPE, whose default action skips the EXIT trap. `fd` is the stream the
 // reader closes: 1 for stdout, 2 for stderr.
-const piped = (lines: string[], fd: number) => new Promise((resolve) => {
+const piped = (lines: string[], fd: number) => new Promise<Ending>((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   spawnSync('mkdir', ['-p', tmp]);
   const file = writeScript(dir, lines);
-  const stdio = ['ignore', 'ignore', 'ignore'];
+  const stdio: ('ignore' | 'pipe')[] = ['ignore', 'ignore', 'ignore'];
   stdio[fd] = 'pipe';
   const child = spawn('bash', [file], { stdio, env: { ...process.env, TMPDIR: tmp } });
-  child.stdio[fd].destroy();
-  child.on('exit', (code: any, signal: any) => {
+  child.stdio[fd]!.destroy();
+  child.on('exit', (code, signal) => {
     const result = { code, signal, left: readdirSync(tmp) };
     rmSync(dir, { recursive: true, force: true });
     resolve(result);
@@ -231,7 +234,7 @@ test('tmp helper: TERM while creating paths leaves nothing, over 100 runs', asyn
 // group TERM. A `mktemp` stand-in holds the subshell in the window: the path
 // exists and its name is printed, and the group signal lands before the
 // subshell registers it.
-const heldInWindow = (shell: string) => new Promise((resolve) => {
+const heldInWindow = (shell: string) => new Promise<Ending & { stdout: string }>((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   const bin = path.join(dir, 'bin');
@@ -260,7 +263,7 @@ const heldInWindow = (shell: string) => new Promise((resolve) => {
   const poll = setInterval(() => {
     if (!existsSync(created)) return;
     clearInterval(poll);
-    process.kill(-child.pid, 'SIGTERM');
+    process.kill(-child.pid!, 'SIGTERM');
   }, 10);
   child.on('exit', (code, signal) => {
     const settle = setInterval(() => {
@@ -288,7 +291,7 @@ for (const shell of ['/bin/bash', 'bash']) {
 // reaches the registry. CI run 38169324238 left one `plot-host-prlist-err.*`
 // this way (#1582). A stand-in that creates the path, then waits before it
 // prints the name, holds `mktemp` in that window.
-const heldBeforeTheName = (shell: string, lines: string|string[]) => new Promise((resolve) => {
+const heldBeforeTheName = (shell: string, lines: string[]) => new Promise<Ending & { stdout: string }>((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   const bin = path.join(dir, 'bin');
@@ -313,7 +316,7 @@ const heldBeforeTheName = (shell: string, lines: string|string[]) => new Promise
   const poll = setInterval(() => {
     if (!existsSync(created)) return;
     clearInterval(poll);
-    process.kill(-child.pid, 'SIGTERM');
+    process.kill(-child.pid!, 'SIGTERM');
   }, 10);
   child.on('exit', (code, signal) => {
     const result = { code, signal, stdout, left: readdirSync(tmp) };
@@ -326,7 +329,7 @@ for (const shell of ['/bin/bash', 'bash']) {
   for (const [where, lines] of [
     ['in the script', ['plot_tmpfile f held', 'echo "after $f"']],
     ['inside $(…)', ['out=$(plot_tmpfile f held; echo "$f")', 'echo "after $out"']],
-  ]) {
+  ] satisfies [string, string[]][]) {
     test(`tmp helper (${shell}): a group TERM while mktemp has not printed the name leaves nothing, ${where}`, async () => {
       const got = await heldBeforeTheName(shell, lines);
       assert.ok(got.signal === 'SIGTERM' || got.code === 143, `status: ${JSON.stringify(got)}`);

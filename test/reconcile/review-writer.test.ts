@@ -5,6 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +24,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { enco
 
 let server: http.Server<typeof http.IncomingMessage,typeof http.ServerResponse>;
 let apiUrl: string;
-let keyPath: fs.PathLike;
+let keyPath: string;
 before(async () => {
   const root = tmp('review-writer-key');
   keyPath = path.join(root, 'app.pem');
@@ -33,8 +34,8 @@ before(async () => {
     if (req.url === '/app') res.end(JSON.stringify({ slug: 'plot-review' }));
     else { res.statusCode = 404; res.end('{}'); }
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  apiUrl = `http://127.0.0.1:${server.address().port}`;
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  apiUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(() => {
   server?.close();
@@ -44,7 +45,7 @@ after(() => {
 const config = (reviewApp: string|null) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${reviewApp === null ? '' : `- **Review app:** ${reviewApp}\n`}`;
 
 /** A clone whose `origin/main` holds `pushed` as CLAUDE.md; `work` is then written to the working tree only. */
-const repo = ({ pushed, work = null, push = true }) => {
+const repo = ({ pushed, work = null, push = true }: { pushed: string | null; work?: string | null; push?: boolean }) => {
   const t = tmp('review-writer-repo');
   const origin = path.join(t, 'origin.git');
   const dir = path.join(t, 'repo');
@@ -64,7 +65,10 @@ const repo = ({ pushed, work = null, push = true }) => {
   return dir;
 };
 
-const run = (cwd: string) => new Promise((resolve) => {
+/** What `run` resolves with once the script exits. */
+type WriterRun = { status: number | null; stdout: string; stderr: string };
+
+const run = (cwd: string) => new Promise<WriterRun>((resolve) => {
   const child = spawn('node', [script], { cwd, env: { ...process.env, GITHUB_API_URL: apiUrl } });
   let stdout = '';
   let stderr = '';
@@ -128,7 +132,7 @@ const runWithFolder = (cwd: string, id: string) => {
   const xdg = tmp('review-writer-xdg');
   fs.mkdirSync(path.join(xdg, 'plot'));
   fs.copyFileSync(keyPath, path.join(xdg, 'plot', `plot-review.${id}.private-key.pem`));
-  return new Promise((resolve) => {
+  return new Promise<WriterRun>((resolve) => {
     const child = spawn('node', [script], { cwd, env: { ...process.env, GITHUB_API_URL: apiUrl, XDG_CONFIG_HOME: xdg } });
     let stdout = '';
     let stderr = '';
@@ -159,9 +163,9 @@ test('a working-tree Review app with another id does not replace the pushed one'
 // a status written as the operator counts).
 
 /** A clone whose `origin/main` declares `pushed` as `Review identity`; `work` is written to the working tree only. */
-const identityRepo = ({ pushed, work = null }) => {
+const identityRepo = ({ pushed, work = null }: { pushed: string | null; work?: string | null }) => {
   const dir = repo({ pushed: null });
-  const line = (value: null) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${value === null ? '' : `- **Review identity:** ${value}\n`}`;
+  const line = (value: string | null) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${value === null ? '' : `- **Review identity:** ${value}\n`}`;
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), line(pushed));
   git(dir, 'commit', '-q', '--allow-empty', '-am', 'declare the review identity');
   git(dir, 'push', '-q', 'origin', 'main');
@@ -170,7 +174,7 @@ const identityRepo = ({ pushed, work = null }) => {
   return dir;
 };
 
-const runBitbucket = (cwd: string) => new Promise((resolve) => {
+const runBitbucket = (cwd: string) => new Promise<WriterRun>((resolve) => {
   const child = spawn('node', [script, 'bitbucket'], { cwd, env: { ...process.env, GITHUB_API_URL: apiUrl } });
   let stdout = '';
   let stderr = '';
