@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { PinStep, PinnedClone } from '../../packages/domain/corpus/pin-clone.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const helper = path.join(here, '..', '..', 'packages', 'domain', 'corpus', 'pin-clone.ts');
@@ -58,8 +59,16 @@ const symref = (cwd: string) => git(cwd, 'symbolic-ref', '--quiet', '--short', '
  * child blocks after that step and is killed with SIGKILL, so the kill lands
  * exactly between two steps rather than at a timed guess.
  */
-const runPin = (work: string, under: string, { stopAt } = {}) =>
-  new Promise((resolve) => {
+type PinRun = {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+  done: PinnedClone | undefined;
+};
+
+const runPin = (work: string, under: string, { stopAt }: { stopAt?: PinStep } = {}) =>
+  new Promise<PinRun>((resolve) => {
     const program = `
       const { pinClone } = await import(${JSON.stringify(pathToFileURL(helper).href)});
       const done = pinClone(${JSON.stringify(work)}, {
@@ -143,15 +152,15 @@ test('corpus pin: two parallel runs do not collide (#1319)', async () => {
   const [first, second] = await Promise.all([runPin(work, under), runPin(work, under)]);
   assert.equal(first.code, 0, `first run failed:\n${first.stderr}`);
   assert.equal(second.code, 0, `second run failed:\n${second.stderr}`);
-  assert.notEqual(first.done.dir, second.done.dir, 'each run made its own directory');
+  assert.notEqual(first.done!.dir, second.done!.dir, 'each run made its own directory');
 
   // Each clone holds exactly the refs one run alone writes: the same names at
   // the same SHAs, and no ref naming the other run's directory.
-  const firstRefs = refList(first.done.clone);
-  const secondRefs = refList(second.done.clone);
+  const firstRefs = refList(first.done!.clone);
+  const secondRefs = refList(second.done!.clone);
   assert.equal(firstRefs, secondRefs, 'the two clones hold identical ref lists');
   assert.match(firstRefs, new RegExp(`refs/remotes/origin/${PIN} `));
-  assert.ok(!firstRefs.includes(second.done.dir) && !secondRefs.includes(first.done.dir));
+  assert.ok(!firstRefs.includes(second.done!.dir) && !secondRefs.includes(first.done!.dir));
 
   assert.equal(symref(work), headBefore, 'the shared origin/HEAD is unchanged');
   assert.equal(refList(work), before, 'every shared ref is byte-identical');

@@ -42,6 +42,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { registryWatcher } from './registry-watcher.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -115,7 +116,7 @@ ${third ? `
 }
 
 /** Claim the first branch the way the dispatcher does, and cut the desk. */
-function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
+function claim(sb: { root: string; work: string }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -128,7 +129,7 @@ function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
 const SESSION = '5c7c41bd-ae8f-45ec-a220-2a23b5f1a16b';
 
 /** The manifest the dispatcher writes: `session` and `resumeId` hold one value. */
-function manifestFile(sb: { root?: string; origin?: string; work: any; }, wt: string, branch: string) {
+function manifestFile(sb: { work: string }, wt: string, branch: string) {
   const dir = path.join(sb.work, '.plot', 'agents');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${SESSION}.json`);
@@ -176,7 +177,8 @@ function runLoop(dir: string, wt: string, manifest: string, env = {}, timeout = 
       },
     });
     return { status: 0, stdout, stderr: '' };
-  } catch (err) {
+  } catch (caught) {
+    const err = execFailure(caught);
     return { status: err.status, stdout: err.stdout ?? '', stderr: err.stderr ?? '' };
   }
 }

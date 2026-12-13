@@ -18,9 +18,9 @@ const recordRef = path.join(scripts, 'board', 'plot-record-ref.mjs');
 delete process.env.PLOT_REPO_ROOT;
 delete process.env.PLOT_UNATTENDED;
 
-let tmp: fs.PathLike;
+let tmp: string;
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
-const plan = (phase: any) => `# Fan-out plan
+const plan = (phase: string) => `# Fan-out plan
 
 ## Status
 

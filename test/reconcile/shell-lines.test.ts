@@ -23,7 +23,7 @@ const A = 'skills/x/a.sh';
 const B = 'skills/x/b.sh';
 
 /** `n` counted lines, plus a comment and a blank line that must not count. */
-const body = (n: any) => `# comment\n\n${Array.from({ length: n }, (_, i) => `echo ${i}`).join('\n')}\n`;
+const body = (n: number) => `# comment\n\n${Array.from({ length: n }, (_, i) => `echo ${i}`).join('\n')}\n`;
 
 const write = (work: string, file: string, n: number) => {
   mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
@@ -53,12 +53,12 @@ const fixture = () => {
   return { root, work, start: git(work, 'rev-parse', 'HEAD') };
 };
 
-const run = (work: string, args: any[], env = {}) => {
+const run = (work: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
   const r = spawnSync('bash', [script, ...args], { cwd: work, encoding: 'utf8', env: { ...process.env, ...env } });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 
-const withFixture = (fn: { ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work,root }: { work: any; root: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work }: { work: any; }): void; (arg0: { root: string; work: string; start: string; }): void; }) => () => {
+const withFixture = (fn: (fx: { root: string; work: string; start: string }) => void) => () => {
   const f = fixture();
   try {
     fn(f);
@@ -244,7 +244,7 @@ test('the gate passes on this repository and says its count or its revert path',
 });
 
 /** Writes `text` as the whole content of `file`, so a case controls the exact shape of each line. */
-const writeRaw = (work: string, file: string, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const writeRaw = (work: string, file: string, text: string) => {
   mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
   writeFileSync(path.join(work, file), text);
 };
@@ -253,7 +253,7 @@ const C = 'skills/x/c.sh';
 const echoes = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `echo ${from + i}`);
 
 /** Puts `base` on main as c.sh, branches, and returns the repo ready for the branch's rewrite. */
-const withBase = (work: any, base: any[]) => {
+const withBase = (work: string, base: string[]) => {
   writeRaw(work, C, base.join('\n') + '\n');
   commit(work, 'add c.sh');
   git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
@@ -281,7 +281,7 @@ test('pr: joining statements with && and adding shell does not pay for the growt
 }));
 
 test('pr: folding then/fi onto one line and adding shell does not pay for the growth', withFixture(({ work }) => {
-  const block = (n: any) => [`if test ${n}; then`, `  echo ${n}`, 'fi'];
+  const block = (n: number) => [`if test ${n}; then`, `  echo ${n}`, 'fi'];
   withBase(work, [1, 2, 3].flatMap(block));
   writeRaw(work, C, [...[1, 2, 3].map((n) => `if test ${n}; then echo ${n}; fi`), ...echoes(7, 12)].join('\n') + '\n');
   commit(work, 'fold and grow');
@@ -328,7 +328,7 @@ test('--per-file total equals the count the gate compares', withFixture(({ work 
 }));
 
 /** `feature` cut from `sprint`, which grew a.sh by 20 lines over main; origin/sprint holds that tip. */
-const cutFromSprint = (work: any) => {
+const cutFromSprint = (work: string) => {
   git(work, 'checkout', '-q', '-b', 'sprint');
   write(work, A, 30);
   commit(work, 'sprint grows');

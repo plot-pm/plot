@@ -23,7 +23,7 @@ const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8'
  * `package.json`. Returns the directory `mkdtempSync` returned, so the caller
  * removes exactly that and nothing else.
  */
-const treeWith = (ci: string|NodeJS.ArrayBufferView<ArrayBufferLike>, pkg: { scripts: { 'test:contracts': string; }; }|undefined) => {
+const treeWith = (ci: string, pkg?: { scripts: { 'test:contracts': string } }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-step-bounds-'));
   mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
   writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), ci);
@@ -32,7 +32,12 @@ const treeWith = (ci: string|NodeJS.ArrayBufferView<ArrayBufferLike>, pkg: { scr
 };
 
 /** A workflow of one job `contracts` with one step calling `run`. */
-const oneStep = ({ limit, run: body, name = 'Helper contract tests', jobLimit = 30 }) => [
+const oneStep = ({
+  limit,
+  run: body,
+  name = 'Helper contract tests',
+  jobLimit = 30,
+}: { limit: number | undefined; run: string; name?: string; jobLimit?: number }) => [
   'name: CI',
   'on: [push]',
   'jobs:',

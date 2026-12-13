@@ -47,7 +47,7 @@ const tmpDir = (prefix: string) => {
 };
 
 /** The real `ps -o lstart=` text for a live pid, as the shell under test reads it. */
-const lstartOf = (pid: any) => execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+const lstartOf = (pid: number | undefined) => execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim();
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -60,18 +60,18 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
  * string of that shape as local time, so the shift and the formatting both
  * stay in the local zone and add no offset of their own.
  */
-const lstartShifted = (pid: any, deltaSeconds: number) => {
+const lstartShifted = (pid: number | undefined, deltaSeconds: number) => {
   const shifted = new Date(Date.parse(lstartOf(pid)) + deltaSeconds * 1000);
   return `${WEEKDAYS[shifted.getDay()]} ${MONTHS[shifted.getMonth()]} ${pad2(shifted.getDate())} `
     + `${pad2(shifted.getHours())}:${pad2(shifted.getMinutes())}:${pad2(shifted.getSeconds())} ${shifted.getFullYear()}`;
 };
 
 /** An ISO-8601 stamp in the shape `plot-dispatch.sh` writes, shifted from the pid's real start. */
-const isoShifted = (pid: any, deltaSeconds: number) =>
+const isoShifted = (pid: number | undefined, deltaSeconds: number) =>
   new Date(Date.parse(lstartOf(pid)) + deltaSeconds * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
 
 /** Runs `body` with a live `sleep` child, and awaits the child's exit afterwards. */
-const withChild = async (body: { (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (child: any): void; (arg0: ChildProcess): any; }) => {
+const withChild = async (body: (child: ChildProcess) => void) => {
   const child = spawn('sleep', ['300'], { stdio: 'ignore' });
   try {
     return await body(child);
@@ -85,7 +85,7 @@ const withChild = async (body: { (child: any): void; (child: any): void; (child:
 };
 
 /** `plot_pid_is_current $1 $2 $3`'s exit code, via the real shell function. */
-const isCurrent = (pid: number, startedAt: string, pidStartedAt: string|undefined) => {
+const isCurrent = (pid: number | undefined, startedAt: string, pidStartedAt: string|undefined) => {
   const args = [pid, startedAt ?? '', pidStartedAt ?? ''].map((a) => JSON.stringify(String(a)));
   const script = `source ${JSON.stringify(shared)}; plot_pid_is_current ${args.join(' ')}; echo $?`;
   return Number(execFileSync('bash', ['-c', script], { encoding: 'utf8', timeout: 30_000 }).trim());
@@ -95,31 +95,31 @@ const isCurrent = (pid: number, startedAt: string, pidStartedAt: string|undefine
 // plot_pid_is_current, direct.
 // ---------------------------------------------------------------------------
 
-test('plot_pid_is_current: a live pid whose recorded start is 1h earlier reads stale', () => withChild((child: { pid: any; }) => {
+test('plot_pid_is_current: a live pid whose recorded start is 1h earlier reads stale', () => withChild((child: ChildProcess) => {
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, -3600)), 1,
     'a process recorded an hour before it really started must not read as current');
 }));
 
-test('plot_pid_is_current: a live pid whose recorded start matches reads current', () => withChild((child: { pid: any; }) => {
+test('plot_pid_is_current: a live pid whose recorded start matches reads current', () => withChild((child: ChildProcess) => {
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartOf(child.pid)), 0,
     'the process that was actually recorded must read as current');
 }));
 
-test('plot_pid_is_current: a recorded start within the 3s skew reads current on either side', () => withChild((child: { pid: any; }) => {
+test('plot_pid_is_current: a recorded start within the 3s skew reads current on either side', () => withChild((child: ChildProcess) => {
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, -2)), 0,
     'a recorded start 2s early is inside the window');
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, 2)), 0,
     'a recorded start 2s late is inside the window');
 }));
 
-test('plot_pid_is_current: the 3s edge reads current, 4s reads stale, on either side', () => withChild((child: { pid: any; }) => {
+test('plot_pid_is_current: the 3s edge reads current, 4s reads stale, on either side', () => withChild((child: ChildProcess) => {
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, -3)), 0, '3s early is inside');
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, 3)), 0, '3s late is inside');
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, -4)), 1, '4s early is outside');
   assert.equal(isCurrent(child.pid, '2026-01-01T00:00:00Z', lstartShifted(child.pid, 4)), 1, '4s late is outside');
 }));
 
-test('plot_pid_is_current: with no per-pid start, a startedAt 60s before the child reads current', () => withChild((child: { pid: any; }) => {
+test('plot_pid_is_current: with no per-pid start, a startedAt 60s before the child reads current', () => withChild((child: ChildProcess) => {
   // A slow-starting worker: the dispatcher stamped `startedAt` 60 s before the
   // agent started. No `pidStartedAt` is given, so the one-sided lower bound
   // against `startedAt` decides, as it did before per-pid starts existed.
@@ -127,7 +127,7 @@ test('plot_pid_is_current: with no per-pid start, a startedAt 60s before the chi
     'a startedAt that predates a slow-starting worker must still read current');
 }));
 
-test('plot_pid_is_current: a startedAt that is not the dispatcher\'s ISO stamp reads stale, whatever `date` makes of it', () => withChild((child: { pid: any; }) => {
+test('plot_pid_is_current: a startedAt that is not the dispatcher\'s ISO stamp reads stale, whatever `date` makes of it', () => withChild((child: ChildProcess) => {
   // A `date` that reads `yesterday` and any other free text as epoch 0, as
   // GNU `date -d` does for the words it knows, and runs the real `date`
   // otherwise. Without the ISO guard every stamp below reads current.
@@ -162,7 +162,7 @@ test('plot_pid_is_current: a dead pid reads stale, with or without a recorded st
 // ---------------------------------------------------------------------------
 
 /** A bare desk: `.plot-worker.pid` and, when given, its `.startedAt` sidecar. No manifest. */
-const bareDesk = (pid: any, pidStartedAt: string|NodeJS.ArrayBufferView<ArrayBufferLike>|undefined) => {
+const bareDesk = (pid: number | undefined, pidStartedAt: string | undefined) => {
   const wt = tmpDir('plot-pidreuse-');
   fs.writeFileSync(path.join(wt, '.plot-worker.pid'), `${pid}\n`);
   if (pidStartedAt !== undefined) fs.writeFileSync(path.join(wt, '.plot-worker.pid.startedAt'), pidStartedAt);
@@ -181,24 +181,24 @@ const shellOf = (wt: string) => {
 const ruleOf = (readings: string) =>
   execFileSync(process.execPath, [agentStateBundle], { input: `${readings}\n`, encoding: 'utf8', timeout: 30_000 }).trim();
 
-test('plot_worker_state: a bare pid file recording a start 1h early reads not-running', () => withChild((child: { pid: any; }) => {
+test('plot_worker_state: a bare pid file recording a start 1h early reads not-running', () => withChild((child: ChildProcess) => {
   const wt = bareDesk(child.pid, lstartShifted(child.pid, -3600));
   assert.notEqual(shellOf(wt).state, 'running',
     'a live pid with a per-pid start an hour off its real start must not read running');
 }));
 
-test('plot_worker_state: a bare pid file with a matching per-pid start reads running', () => withChild((child: { pid: any; }) => {
+test('plot_worker_state: a bare pid file with a matching per-pid start reads running', () => withChild((child: ChildProcess) => {
   const wt = bareDesk(child.pid, lstartOf(child.pid));
   assert.equal(shellOf(wt).state, 'running', 'the process that was actually recorded must still read running');
 }));
 
-test('plot_worker_state: a bare pid file with no recorded start reads running', () => withChild((child: { pid: any; }) => {
+test('plot_worker_state: a bare pid file with no recorded start reads running', () => withChild((child: ChildProcess) => {
   // No sidecar: the shape every desk had before per-pid starts existed.
   const wt = bareDesk(child.pid, undefined);
   assert.equal(shellOf(wt).state, 'running', 'a live pid with nothing recorded must read running, as before');
 }));
 
-test('agentState and plot_worker_state answer the same word on both arms and the 3s edge', () => withChild((child: { pid: any; }) => {
+test('agentState and plot_worker_state answer the same word on both arms and the 3s edge', () => withChild((child: ChildProcess) => {
   const rows = [
     { name: 'two-sided, matching', pidStartedAt: lstartOf(child.pid), want: 'running' },
     { name: 'two-sided, 1h early', pidStartedAt: lstartShifted(child.pid, -3600), want: 'ended' },
@@ -230,7 +230,7 @@ const realPs = execFileSync('bash', ['-c', 'command -v ps'], { encoding: 'utf8' 
  * manifest's pid fields. `unreadableStart` puts a `ps` on `PATH` that fails
  * every `lstart` question and answers every other one.
  */
-const reapFixture = (manifest: { pid: string; startedAt: string; pidStartedAt?: string; wrapperPid?: string; wrapperPidStartedAt?: string; }, { unreadableStart = false, ignoreWorkerFiles = true, deskFiles = {} } = {}) => {
+const reapFixture = (manifest: { pid: string; startedAt: string; pidStartedAt?: string; wrapperPid?: string; wrapperPidStartedAt?: string; }, { unreadableStart = false, ignoreWorkerFiles = true, deskFiles = {} }: { unreadableStart?: boolean; ignoreWorkerFiles?: boolean; deskFiles?: Record<string, string> } = {}) => {
   const tmp = tmpDir('plot-pidreuse-reap-');
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -289,7 +289,7 @@ process.stdout.write(JSON.stringify(all));
   return out.split('\n').find((l) => l.includes(` ${branch} `)) ?? out;
 };
 
-test('reaper: a manifest pid whose recorded start is 1h before the child names no live worker', () => withChild((child: { pid: any; }) => {
+test('reaper: a manifest pid whose recorded start is 1h before the child names no live worker', () => withChild((child: ChildProcess) => {
   const line = reapFixture({
     pid: String(child.pid),
     startedAt: isoShifted(child.pid, -3600),
@@ -300,7 +300,7 @@ test('reaper: a manifest pid whose recorded start is 1h before the child names n
   assert.match(line, /^would/, `and the merged desk is reapable:\n${line}`);
 }));
 
-test('reaper: the same child with a manifest startedAt 1h in the future names no live worker', () => withChild((child: { pid: any; }) => {
+test('reaper: the same child with a manifest startedAt 1h in the future names no live worker', () => withChild((child: ChildProcess) => {
   // The shell already reads this pid as stale against `startedAt`; what this
   // catches is a reaper that falls back to `kill -0` alone.
   const line = reapFixture({
@@ -313,7 +313,7 @@ test('reaper: the same child with a manifest startedAt 1h in the future names no
   assert.match(line, /^would/, `and the merged desk is reapable:\n${line}`);
 }));
 
-test('reaper keeps: a recorded start within 3s of the child\'s start', () => withChild((child: { pid: any; }) => {
+test('reaper keeps: a recorded start within 3s of the child\'s start', () => withChild((child: ChildProcess) => {
   const line = reapFixture({
     pid: String(child.pid),
     startedAt: isoShifted(child.pid, 0),
@@ -322,7 +322,7 @@ test('reaper keeps: a recorded start within 3s of the child\'s start', () => wit
   assert.match(line, new RegExp(`^keep.*worker alive \\(pid ${child.pid}\\)`), line);
 }));
 
-test('reaper keeps: a slow-starting worker, startedAt 60s before the child with a matching per-pid start', () => withChild((child: { pid: any; }) => {
+test('reaper keeps: a slow-starting worker, startedAt 60s before the child with a matching per-pid start', () => withChild((child: ChildProcess) => {
   const line = reapFixture({
     pid: String(child.pid),
     startedAt: isoShifted(child.pid, -60),
@@ -331,7 +331,7 @@ test('reaper keeps: a slow-starting worker, startedAt 60s before the child with 
   assert.match(line, new RegExp(`^keep.*worker alive \\(pid ${child.pid}\\)`), line);
 }));
 
-test('reaper keeps: a live wrapperPid whose recorded start predates a relaunched startedAt', () => withChild((child: { pid: any; }) => {
+test('reaper keeps: a live wrapperPid whose recorded start predates a relaunched startedAt', () => withChild((child: ChildProcess) => {
   const line = reapFixture({
     pid: String(DEAD),
     startedAt: isoShifted(child.pid, 600),
@@ -342,12 +342,12 @@ test('reaper keeps: a live wrapperPid whose recorded start predates a relaunched
   assert.match(line, new RegExp(`^keep.*worker alive \\(pid ${child.pid}\\)`), line);
 }));
 
-test('reaper keeps: a manifest pid with no recorded start', () => withChild((child: { pid: any; }) => {
+test('reaper keeps: a manifest pid with no recorded start', () => withChild((child: ChildProcess) => {
   const line = reapFixture({ pid: String(child.pid), startedAt: isoShifted(child.pid, -60) });
   assert.match(line, new RegExp(`^keep.*worker alive \\(pid ${child.pid}\\)`), line);
 }));
 
-test('reaper keeps: a live pid whose start cannot be read', () => withChild((child: { pid: any; }) => {
+test('reaper keeps: a live pid whose start cannot be read', () => withChild((child: ChildProcess) => {
   // The recorded start is an hour off, so a readable start would free the
   // desk. A start `ps` cannot answer reads alive: a wrong not-alive runs
   // `git worktree remove --force` under a live agent.
@@ -362,7 +362,7 @@ test('reaper keeps: a live pid whose start cannot be read', () => withChild((chi
   assert.match(line, /^keep.*worker alive \(pid unknown\)/, line);
 }));
 
-test('reaper: a desk holding only the start-time sidecar reads clean, with no ignore rule for it', () => withChild((child: { pid: any; }) => {
+test('reaper: a desk holding only the start-time sidecar reads clean, with no ignore rule for it', () => withChild((child: ChildProcess) => {
   // An adopting repository's `.gitignore` names no `.plot-worker*` file, so
   // the fixture ignores none. The worker is gone; the sidecar it left is the
   // desk's only untracked file and is not work.

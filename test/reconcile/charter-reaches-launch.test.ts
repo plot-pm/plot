@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -69,7 +70,7 @@ const argv = (file: string, vars: { PLOT_MODEL?: string; PLOT_EFFORT?: string; P
         `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(launched)}\n`);
       fs.chmodSync(path.join(dir, name), 0o755);
     }
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x',
@@ -102,7 +103,7 @@ const launchArgv = (file: string, vars: { PLOT_MODEL: string; PLOT_EFFORT: strin
     fs.writeFileSync(path.join(dir, 'claude'),
       `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(seen)}\n`);
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
-    const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
     for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES', 'PLOT_PRINT_INVOCATION',
       'PLOT_SESSION_ID', 'PLOT_SESSION_FLAG', 'PLOT_BACKGROUND_DENY', 'PLOT_AGENT_SETTINGS']) delete env[v];
@@ -234,7 +235,7 @@ for (const [label, file] of [['template', template], ["this repo's file", localP
     try {
       fs.writeFileSync(path.join(dir, 'claude'), '#!/bin/sh\nexit 0\n');
       fs.chmodSync(path.join(dir, 'claude'), 0o755);
-      const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+      const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
         PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
       for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES',
         'PLOT_PRINT_INVOCATION', 'PLOT_SESSION_ID', 'PLOT_SESSION_FLAG']) delete env[v];
@@ -269,7 +270,7 @@ test('a charter-less launch is byte-identical to one with no charter support at 
       `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(seen)}\n`);
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
     const run = (vars: { PLOT_HARNESS?: string; PLOT_MODEL?: string; PLOT_EFFORT?: string; }) => {
-      const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+      const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
         PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
       for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES',
         'PLOT_PRINT_INVOCATION', 'PLOT_SESSION_ID', 'PLOT_SESSION_FLAG']) delete env[v];
@@ -344,7 +345,8 @@ const selected = (args: string, env = {}) => {
   try {
     return { out: execFileSync('bash', ['-c', script],
       { encoding: 'utf8', timeout: 60_000, env: { ...process.env, ...env } }), failed: false };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     return { out: `${e.stdout ?? ''}${e.stderr ?? ''}`, failed: true };
   }
 };

@@ -18,12 +18,13 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const openPr = path.join(SCRIPTS, 'plot-open-pr.sh');
 
-let tmp: fs.PathLike, origin: string, repo: string, stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor;
+let tmp: string, origin: string, repo: string, stubDir: string, statePath: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
@@ -46,7 +47,8 @@ function run(args: string[], { cwd = repo, expectFail = false } = {}) {
     const err = fs.readFileSync(errFile, 'utf8');
     if (expectFail) assert.fail(`expected a refusal, got:\n${out}\n${err}`);
     return { code: 0, out, err };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     try { fs.closeSync(errFd); } catch { /* already closed by the success path */ }
     const err = fs.existsSync(errFile) ? fs.readFileSync(errFile, 'utf8') : '';
     if (!expectFail) assert.fail(`unexpected failure:\n${e.stdout}\n${err}`);
@@ -55,7 +57,9 @@ function run(args: string[], { cwd = repo, expectFail = false } = {}) {
 }
 
 /** The stubbed host's view of the world — which PRs exist, and on which heads. */
-function setHostState(s: { prs: never[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]; }) {
+type HostPr = { number: number; title: string; state: string; head: string };
+
+function setHostState(s: { prs: HostPr[] }) {
   fs.writeFileSync(statePath, JSON.stringify(s));
 }
 
@@ -140,7 +144,7 @@ after(() => {
  * A fresh sandbox: a bare origin, a plan naming two branches, and a branch
  * carrying whatever the caller asked for.
  */
-function makeRepo({ files = { 'src/alpha.ts': 'export const a = 1;\n' }, branch = 'feature/alpha' } = {}) {
+function makeRepo({ files = { 'src/alpha.ts': 'export const a = 1;\n' }, branch = 'feature/alpha' }: { files?: Record<string, string>; branch?: string } = {}) {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-openpr-'));
   origin = path.join(tmp, 'origin.git');

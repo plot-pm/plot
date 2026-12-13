@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { record, signalOwn } from './own-process.ts';
-import type { AssertMessageFunction } from 'node:assert';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -38,6 +38,9 @@ function git(cwd: string, ...args: string[]) {
 }
 
 const BRANCH = 'feature/w';
+
+/** The worker record a test plants: the pid and exit files' contents, each optional. */
+type WorkerRecord = { pid?: number | string; exit?: number | string };
 
 /**
  * A repo with one approved single-branch plan, and a real desk on its branch.
@@ -105,7 +108,7 @@ function fixture(label: string) {
       return { state: b.worker, pid: b.worker_pid, exit: b.worker_exit };
     },
     /** Put a file in the worktree, or remove it when content is null. */
-    file(name: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null) {
+    file(name: string, content: string | null) {
       const f = path.join(this.wt, name);
       if (content === null) fs.rmSync(f, { force: true });
       else fs.writeFileSync(f, content);
@@ -116,7 +119,7 @@ function fixture(label: string) {
       git(this.wt, 'commit', '-qm', message);
     },
     /** Plant the worker record plot-dispatch's wrapper would have written. */
-    worker({ pid, exit } = {}) {
+    worker({ pid, exit }: WorkerRecord = {}) {
       const pidFile = path.join(this.wt, '.plot-worker.pid');
       const exitFile = path.join(this.wt, '.plot-worker.exit');
       fs.rmSync(pidFile, { force: true });
@@ -161,7 +164,7 @@ test('worker-state: both consumers agree across every state, from one fixture', 
   // rather than demanding the bytes match.
   const f = fixture('agree');
 
-  const cases = [
+  const cases: Array<[string, WorkerRecord, string, string]> = [
     // [ label, worker record, expected shared state, expected dispatch word ]
     ['no record at all',        {},                             'none',     'no'],
     ['a live process',          { pid: process.pid },           'running',  'running'],
@@ -279,7 +282,7 @@ test('worker-state: the classification exists once, not once per consumer', () =
   const domain = path.join(scripts, '..', '..', '..', 'packages', 'domain');
   const processesAdapter = fs.readFileSync(path.join(domain, 'src', 'adapters', 'processes', 'processes-files.ts'), 'utf8');
   const corpus = fs.readFileSync(path.join(domain, 'corpus', 'worker-readings.corpus.test.ts'), 'utf8');
-  const bodies = {
+  const bodies: Record<string, string> = {
     'plot-worker-state.sh': fs.readFileSync(shared, 'utf8'),
     'plot-dispatch.sh': fs.readFileSync(dispatch, 'utf8'),
     'plot-fleet-scan.sh': fs.readFileSync(scan, 'utf8'),
@@ -734,8 +737,8 @@ test('worker-state: a running worker whose child works reads apart from one whos
     // which is the grandchild's too — see the note on `detached` above. Wrapped
     // because a group that has already exited throws ESRCH, and a cleanup that
     // throws would mask the assertion that brought us here.
-    try { process.kill(-busy.pid, 'SIGKILL'); } catch { /* already gone */ }
-    try { process.kill(-idle.pid, 'SIGKILL'); } catch { /* already gone */ }
+    try { process.kill(-busy.pid!, 'SIGKILL'); } catch { /* already gone */ }
+    try { process.kill(-idle.pid!, 'SIGKILL'); } catch { /* already gone */ }
     busy.kill('SIGKILL');
     idle.kill('SIGKILL');
   }
@@ -1030,7 +1033,11 @@ test('worker-state: a desk Plot never launched a worker into is not asked about 
 // from the main checkout and the bug would not reproduce.
 
 /** Writes the manifest the dispatcher writes, naming one desk. */
-function plantManifest(dir: fs.PathLike, worktree: string, { name = 'agent.json', pid, started } = {}) {
+function plantManifest(
+  dir: string,
+  worktree: string,
+  { name = 'agent.json', pid, started }: { name?: string; pid?: number; started?: string } = {},
+) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, name);
   const fields = [`  "worktree": "${worktree}"`];
@@ -1056,11 +1063,11 @@ function plantManifest(dir: fs.PathLike, worktree: string, { name = 'agent.json'
  * fixture — the same asymmetry the lookup itself has to match across, so the
  * assertion resolves rather than requiring one form.
  */
-function sameFile(actual: fs.PathLike, expected: fs.PathLike, message: string|Error|AssertMessageFunction|undefined) {
+function sameFile(actual: string, expected: string, message: string) {
   assert.equal(fs.realpathSync(actual), fs.realpathSync(expected), message);
 }
 
-function askFromInside(desk: string, env = {}) {
+function askFromInside(desk: string, env: NodeJS.ProcessEnv = {}) {
   // `PLOT_REPO_ROOT` IS SCRUBBED, not blanked. `plot-config.sh` prefers an
   // exported one over asking git, and the launchd supervisor sets it so it
   // travels supervisor -> dispatcher -> wrapper -> loop -> any suite a worker
@@ -1068,7 +1075,7 @@ function askFromInside(desk: string, env = {}) {
   // desk, and the registry case passed for the wrong reason. The `delete`
   // follows the caller's spread, which is the idiom
   // `sandbox-scrubs-repo-root.test.ts` gates.
-  const sandboxEnv = { ...process.env, PLOT_MANIFEST_DIR: '', ...env };
+  const sandboxEnv: NodeJS.ProcessEnv = { ...process.env, PLOT_MANIFEST_DIR: '', ...env };
   delete sandboxEnv.PLOT_REPO_ROOT;
   const out = execFileSync('bash', ['-c',
     'cd "$1" || exit 9\n' +
@@ -1138,7 +1145,7 @@ test('worker-state: TWO manifests naming one desk answer `several`, not the firs
     // error differently across Node versions, and `1` is what the callers read.
     assert.throws(
       () => askFromInside(f.wt),
-      (err) => err.status === 1,
+      (err) => execFailure(err).status === 1,
       'two manifests on one desk must not resolve to either of them',
     );
   } finally {

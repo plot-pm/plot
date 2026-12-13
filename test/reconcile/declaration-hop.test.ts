@@ -58,6 +58,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 import { registryWatcher } from './registry-watcher.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -128,7 +129,7 @@ function sandbox() {
  * Claim the first branch the way the dispatcher does — an empty commit pushed
  * as a ref — and hand the worker a desk to sit at.
  */
-function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
+function claim(sb: { root: string; work: string }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -223,7 +224,7 @@ test('declaration: one hopping worker leaves one declaration per branch', () => 
         },
       });
     } catch (err) {
-      assert.equal(err.status, 124,
+      assert.equal(execFailure(err).status, 124,
         'the loop may only end on its own bound here, never on any other failure');
     } finally {
       watcher.kill();

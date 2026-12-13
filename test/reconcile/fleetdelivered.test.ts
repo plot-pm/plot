@@ -43,7 +43,18 @@ function dateHoursAgo(hoursAgo: number) {
  * empty-record case); `mtimeHoursAgo` back-dates the symlink so the pre-filter
  * can be exercised independently of the record.
  */
-function makeRepo(delivered = []) {
+type DeliveredSpec = {
+  slug: string;
+  delivered: string;
+  phase?: string;
+  type?: string;
+  mtimeHoursAgo?: number;
+};
+
+/** The part of the pulse's `--json` document these tests read. */
+type PulseDoc = { plans: { file: string; phase: string }[] };
+
+function makeRepo(delivered: DeliveredSpec[] = []) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-fleet-delivered-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -113,10 +124,10 @@ function makeRepo(delivered = []) {
   return { tmp, repo };
 }
 
-const pulse = (repo: string) => JSON.parse(
+const pulse = (repo: string): PulseDoc => JSON.parse(
   execFileSync('bash', [scan, '--offline', '--json'], { encoding: 'utf8', cwd: repo }));
 
-const files = (doc: { plans: any[]; }) => doc.plans.map((p: { file: any; }) => p.file);
+const files = (doc: PulseDoc) => doc.plans.map((p) => p.file);
 
 test('release scope: a plan delivered an hour ago appears in the pulse', (t) => {
   const { tmp, repo } = makeRepo([{ slug: 'fresh', delivered: dateHoursAgo(1) }]);
@@ -244,7 +255,7 @@ test('pulse: each plan carries its own phase, verbatim', (t) => {
   const { tmp, repo } = makeRepo([{ slug: 'fresh', delivered: dateHoursAgo(1) }]);
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const doc = pulse(repo);
-  const byFile = Object.fromEntries(doc.plans.map((p: { file: any; phase: any; }) => [p.file, p.phase]));
+  const byFile = Object.fromEntries(doc.plans.map((p) => [p.file, p.phase]));
   assert.equal(byFile['2026-01-01-live.md'], 'approved');
   assert.equal(byFile['2026-01-01-fresh.md'], 'delivered');
   // No board vocabulary here — `Design`/`Development` are the consumer's words.

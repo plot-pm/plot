@@ -14,9 +14,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-launcher-bundles.sh');
 
-const run = (root: string|undefined) => spawnSync('bash', root === undefined ? [gate] : [gate, root], { encoding: 'utf8' });
+const run = (root?: string) => spawnSync('bash', root === undefined ? [gate] : [gate, root], { encoding: 'utf8' });
 
-const treeWith = (body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'skills/plot/scripts/demo.sh') => {
+const treeWith = (body: string, rel = 'skills/plot/scripts/demo.sh') => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-launcher-gate-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });

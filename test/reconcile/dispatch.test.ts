@@ -7,12 +7,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync, type ChildProcessByStdio } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isOwn, ownMembers, readPid, record, signalOwn, signalRecorded } from './own-process.ts';
 import type { Readable } from 'node:stream';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dispatch = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-dispatch.sh');
@@ -76,7 +77,8 @@ function gitInLiveDesk(cwd: string, ...args: string[]) {
     try {
       return git(cwd, ...args);
     } catch (err) {
-      if (!/index\.lock': File exists/.test(String(err.stderr ?? err.message)) || Date.now() > deadline) throw err;
+      const failure = execFailure(err);
+      if (!/index\.lock': File exists/.test(String(failure.stderr ?? failure.message)) || Date.now() > deadline) throw err;
       execFileSync('sleep', ['0.1']);
     }
   }
@@ -129,7 +131,7 @@ function desk(repoRoot: string, branch: string, wt: string) {
   return wt;
 }
 
-function staff(repoRoot: string, branch: string, wt: fs.PathLike) {
+function staff(repoRoot: string, branch: string, wt: string) {
   git(repoRoot, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
   git(wt, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${branch}`);
   git(wt, 'push', '-qu', 'origin', branch);
@@ -303,7 +305,7 @@ test('dispatch: the script never invokes a skill', () => {
  * physical main checkout: only an install that applies to the repository
  * decides, and a project entry applies only to its own `projectPath`.
  */
-function pluginRegistry(dir: string, { reach, version = '1.2.0', projectPath } = {}) {
+function pluginRegistry(dir: string, { reach, version = '1.2.0', projectPath }: { reach?: boolean; version?: string; projectPath?: string } = {}) {
   const root = path.join(dir, 'plugins');
   const install = path.join(root, 'cache', 'some-marketplace', 'plot', version);
   fs.mkdirSync(path.join(install, 'skills', 'plot-approve'), { recursive: true });
@@ -331,7 +333,13 @@ function pluginRegistry(dir: string, { reach, version = '1.2.0', projectPath } =
 }
 
 /** A repo whose plan has a real `Worker command`, with control over the brief. */
-function repoForBrief(label: string, { brief, briefCommand, pluginReach = true } = {}) {
+/** A brief file's content, or its content and the mode it is chmod'd to after the commit. */
+type BriefSpec = string | { body: string; mode?: number };
+
+/** The options a test passes to a brief fixture's `dispatch`. */
+type DispatchOpts = { timeout?: number; env?: NodeJS.ProcessEnv };
+
+function repoForBrief(label: string, { brief, briefCommand, pluginReach = true }: { brief?: BriefSpec; briefCommand?: string; pluginReach?: boolean } = {}) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-brief-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -357,7 +365,7 @@ function repoForBrief(label: string, { brief, briefCommand, pluginReach = true }
   fs.symlinkSync('../2026-01-01-b.md', path.join(r, 'plans', 'active', 'b.md'));
   // `brief` is: undefined → no file; a string → that content; { mode } → written
   // then chmod'd (an unreadable brief). The suffix is the branch after its last /.
-  let briefFile;
+  let briefFile: string | undefined;
   if (brief !== undefined) {
     const dir = path.join(r, '.plot', 'briefs');
     fs.mkdirSync(dir, { recursive: true });
@@ -369,7 +377,7 @@ function repoForBrief(label: string, { brief, briefCommand, pluginReach = true }
   git(r, 'push', '-q', 'origin', 'main');
   // Restrict the mode AFTER commit — the gate reads the working-tree file, and a
   // 0o000 file cannot be `git add`ed. The dispatcher reads the checked-out copy.
-  if (typeof brief === 'object' && brief.mode !== undefined) fs.chmodSync(briefFile, brief.mode);
+  if (typeof brief === 'object' && brief.mode !== undefined && briefFile !== undefined) fs.chmodSync(briefFile, brief.mode);
   const wt = path.join(path.dirname(r), 'plot-wt-feature-needs');
   // A plugin registry OF THIS TEST'S OWN, never the machine's. `request_brief`
   // now refuses to spawn a brief session when the agent it would spawn cannot
@@ -387,12 +395,12 @@ function repoForBrief(label: string, { brief, briefCommand, pluginReach = true }
     // sentinel of the test's own would need a second waiter that could drift
     // from this one. `plot-config.sh` reads the working tree, so no push is
     // needed; the plan and its branches are already on the ref.
-    setBriefCommand: (cmd: any) => {
+    setBriefCommand: (cmd: string) => {
       const md = path.join(r, 'CLAUDE.md');
       fs.writeFileSync(md, fs.readFileSync(md, 'utf8') + `- **Brief command:** ${cmd}\n`);
     },
     // Run dispatch against this fixture's registry rather than the machine's.
-    dispatch: (args: any, opts = {}) => {
+    dispatch: (args: string[], opts: DispatchOpts = {}) => {
       // PLOT_REPO_ROOT IS SCRUBBED, and the sandbox is the point. Since
       // `config-takes-the-callers-root`, `plot-config.sh` prefers an exported
       // `PLOT_REPO_ROOT` over `git rev-parse`, so a run inheriting one from a
@@ -405,7 +413,7 @@ function repoForBrief(label: string, { brief, briefCommand, pluginReach = true }
       // The delete comes AFTER the `opts.env` spread deliberately: a caller
       // passing the variable would otherwise put it back, and no caller has a
       // reason to point this fixture at another checkout.
-      const env = { ...process.env, PLOT_PLUGIN_ROOT: plugins.root, ...(opts.env ?? {}) };
+      const env: NodeJS.ProcessEnv = { ...process.env, PLOT_PLUGIN_ROOT: plugins.root, ...(opts.env ?? {}) };
       delete env.PLOT_REPO_ROOT;
       return execFileSync('bash', [dispatch, ...args], {
         encoding: 'utf8', cwd: r, timeout: 30_000, ...opts, env,
@@ -542,7 +550,7 @@ test('dispatch: a dry run leaves the refused-slice record byte-identical', () =>
 test('dispatch: a dry run still counts a refused slice', () => {
   const held = refusedDryRun('dry-count-held', REFUSED_TSV).out;
   const free = refusedDryRun('dry-count-free', null).out;
-  assert.match(summaryLine(held), /dispatched=1 /, held);
+  assert.match(summaryLine(held)!, /dispatched=1 /, held);
   assert.equal(summaryLine(held), summaryLine(free));
 });
 
@@ -727,7 +735,7 @@ test('dispatch: the brief spawn sees PLOT_SPAWN_CONTRACT and the dispatch proces
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'node'), "#!/bin/sh\necho \"export PLOT_SPAWN_CONTRACT='7'\"\n", { mode: 0o755 });
   const seen = path.join(t, 'seen');
-  const fn = fs.readFileSync(dispatch, 'utf8').match(/^request_brief\(\) \{[\s\S]*?\n\}\n/m)[0];
+  const fn = fs.readFileSync(dispatch, 'utf8').match(/^request_brief\(\) \{[\s\S]*?\n\}\n/m)![0];
   const harness = path.join(t, 'harness.sh');
   fs.writeFileSync(harness, [
     `repo_root=${JSON.stringify(t)}; script_dir=${JSON.stringify(t)}`,
@@ -739,7 +747,7 @@ test('dispatch: the brief spawn sees PLOT_SPAWN_CONTRACT and the dispatch proces
     'request_brief feature/x x >/dev/null',
     'printf %s "${PLOT_SPAWN_CONTRACT-unset}"',
   ].join('\n'));
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   delete env.PLOT_SPAWN_CONTRACT;
   const parent = execFileSync('bash', [harness], { encoding: 'utf8', env, timeout: 10_000 });
   const deadline = Date.now() + 10_000;
@@ -1024,10 +1032,12 @@ test('dispatch: an absent plugin registry allows, and says it could not verify',
  * directory per `plot@` record; `reach` on a record places its
  * `skills/plot-implement/`. Returns the registry root and the install paths.
  */
-const customRegistry = (f: { tmp: any; repo?: string; sentinel?: string; worktree?: string; briefRan?: string; plugins?: { root: string; install: string; }; setBriefCommand?: (cmd: any) => void; dispatch?: (args: any,opts?: {}) => string; briefCommandRan?: () => boolean; workerStarted?: () => boolean; cleanup?: () => void; }, label: string, records: any[]) => {
+type RegistryRecord = { key?: string; scope: string; projectPath?: string; reach: boolean };
+
+const customRegistry = (f: { tmp: string }, label: string, records: RegistryRecord[]) => {
   const dir = path.join(f.tmp, label);
-  const plugins = {};
-  const installs = records.map((r: { reach: any; key: any; scope: any; projectPath: any; }, i: any) => {
+  const plugins: Record<string, { scope: string; projectPath?: string; installPath: string; version: string }[]> = {};
+  const installs = records.map((r, i) => {
     const install = path.join(dir, 'cache', 'm', 'plot', `${i}.0.0`);
     fs.mkdirSync(path.join(install, 'skills', 'plot-approve'), { recursive: true });
     if (r.reach) fs.mkdirSync(path.join(install, 'skills', 'plot-implement'), { recursive: true });
@@ -1254,7 +1264,7 @@ test('dispatch: refuses to fan out a Draft plan', () => {
       { encoding: 'utf8', cwd: r, timeout: 20_000 });
   } catch (e) {
     failed = true;
-    stderr = String(e.stderr ?? '');
+    stderr = String(execFailure(e).stderr ?? '');
   }
   assert.ok(failed, 'must exit non-zero on a Draft plan');
   assert.match(stderr, /draft/i);
@@ -1284,7 +1294,7 @@ test('dispatch: fails closed when the phase cannot be read', () => {
       { encoding: 'utf8', cwd: r, timeout: 20_000 });
   } catch (e) {
     failed = true;
-    stderr = String(e.stderr ?? '');
+    stderr = String(execFailure(e).stderr ?? '');
   }
   assert.ok(failed, 'must refuse rather than guess');
   assert.match(stderr, /phase/i);
@@ -1314,7 +1324,7 @@ test('dispatch: refuses a plan whose work is not on its own branches', () => {
     ['same branch', /same branch/i],
     ['other repo', /other repo/i],
     ['none', /nothing to implement/i],
-  ]) {
+  ] as const) {
     const { tmp, repo: r } = repoWithPlan(
       `- **Phase:** Approved\n- **Impl:** ${impl}`, `impl-${impl.replace(/\W/g, '')}`);
     let failed = false, stderr = '';
@@ -1323,7 +1333,7 @@ test('dispatch: refuses a plan whose work is not on its own branches', () => {
         { encoding: 'utf8', cwd: r, timeout: 20_000 });
     } catch (e) {
       failed = true;
-      stderr = String(e.stderr ?? '');
+      stderr = String(execFailure(e).stderr ?? '');
     }
     assert.ok(failed, `Impl: ${impl} must be refused`);
     assert.match(stderr, expect);
@@ -1348,7 +1358,7 @@ test('dispatch: refuses to run outside a git repository', () => {
     run(['--dry-run', 'fan'], notRepo);
   } catch (e) {
     failed = true;
-    assert.match(String(e.stderr ?? ''), /not a git repository/i);
+    assert.match(String(execFailure(e).stderr ?? ''), /not a git repository/i);
   }
   assert.ok(failed, 'must exit non-zero outside a repo');
   fs.rmSync(notRepo, { recursive: true, force: true });
@@ -1420,7 +1430,7 @@ const loopDesk = (label: string, { manifest = false } = {}) => {
       null, 2)}\n`);
   }
   const env = { ...process.env, PLOT_AGENT_GRACE_SECONDS: '0' };
-  const ask = (...args: any[]) => spawnSync('bash', [dispatch, ...args], { encoding: 'utf8', cwd: r, timeout: 30_000, env });
+  const ask = (...args: string[]) => spawnSync('bash', [dispatch, ...args], { encoding: 'utf8', cwd: r, timeout: 30_000, env });
   const done = () => {
     loop.kill();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -1468,7 +1478,7 @@ test('dispatch: a live loop with no free wait is counted by --start and refused 
     assert.notEqual(restart.status, 0, '--restart must refuse a desk whose loop is alive');
     assert.match(restart.stderr, new RegExp(`a loop is alive on feature/g \\(pid ${loop.pid}, from \\.plot-worker\\.pid\\)`));
     assert.doesNotMatch(restart.stdout, /restarting feature\/g/);
-    assert.doesNotThrow(() => process.kill(loop.pid, 0), 'the live loop still runs');
+    assert.doesNotThrow(() => process.kill(loop.pid!, 0), 'the live loop still runs');
   } finally {
     done();
   }
@@ -1478,7 +1488,7 @@ test('dispatch: a free-wait record does not make a desk read running unless it n
   const { wt, loop, ask, done } = loopDesk('freewait-other', { manifest: true });
   try {
     // A record naming a different pid is not this loop's free wait.
-    fs.writeFileSync(path.join(wt, '.plot-worker.freewait'), `${loop.pid + 1}\n`);
+    fs.writeFileSync(path.join(wt, '.plot-worker.freewait'), `${loop.pid! + 1}\n`);
     assert.match(ask('--status', 'g').stdout, /finished \d/, 'a record naming another pid reads finished');
   } finally {
     done();
@@ -1520,7 +1530,7 @@ test('dispatch: --stop refuses without a branch and never kills everything', () 
     execFileSync('bash', [dispatch, '--stop', 'g'], { encoding: 'utf8', cwd: r, timeout: 20_000 });
   } catch (e) {
     failed = true;
-    stderr = String(e.stderr ?? '');
+    stderr = String(execFailure(e).stderr ?? '');
   }
   assert.ok(failed, '--stop must require an explicit branch');
   assert.match(stderr, /branch/i);
@@ -1538,7 +1548,7 @@ const refusesOverLiveDesk = (label: string, args: string[], pattern: RegExp) => 
     assert.match(r.stderr, pattern);
     assert.match(r.stderr, /give one; nothing was done/);
     assert.doesNotMatch(r.stdout, /stopped feature\/g/);
-    assert.doesNotThrow(() => process.kill(loop.pid, 0), 'the loop a bare --stop signals still runs');
+    assert.doesNotThrow(() => process.kill(loop.pid!, 0), 'the loop a bare --stop signals still runs');
     assert.equal(fs.existsSync(path.join(wt, '.plot-worker.ending.json')), false, 'a stop ending was written');
   } finally {
     done();
@@ -1645,7 +1655,7 @@ test('dispatch: --max rejects a non-numeric value', () => {
       { encoding: 'utf8', cwd: r, timeout: 20_000 });
   } catch (e) {
     failed = true;
-    stderr = String(e.stderr ?? '');
+    stderr = String(execFailure(e).stderr ?? '');
   }
   assert.ok(failed, '--max must reject a non-number');
   assert.match(stderr, /--max needs a number/);
@@ -2200,7 +2210,7 @@ function repoWithInFlight(label: string) {
   const worktrees: string[] = [];
 
   /** A branch with a worktree, holding `files` in a COMMIT that is never pushed. */
-  function committedWork(branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
+  function committedWork(branch: string, files: Record<string, string>) {
     const wt = path.join(r, '.worktrees', branch.replace(/\//g, '-'));
     git(r, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
     git(wt, 'config', 'user.email', 'test@example.invalid');
@@ -2217,7 +2227,7 @@ function repoWithInFlight(label: string) {
   }
 
   /** A branch with a worktree holding `files` UNCOMMITTED — no ref carries these. */
-  function uncommittedWork(branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
+  function uncommittedWork(branch: string, files: Record<string, string>) {
     const wt = path.join(r, '.worktrees', branch.replace(/\//g, '-'));
     git(r, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
     for (const [f, body] of Object.entries(files)) {
@@ -2238,7 +2248,7 @@ function repoWithInFlight(label: string) {
    * reported as blocking itself) is about `committed_files`, which reads refs
    * and needs no worktree at all.
    */
-  function committedWorkNoWorktree(branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
+  function committedWorkNoWorktree(branch: string, files: Record<string, string>) {
     const tmpwt = path.join(t, `mk-${branch.replace(/\//g, '-')}`);
     git(r, 'worktree', 'add', '-q', '-b', branch, tmpwt, 'origin/main');
     git(tmpwt, 'config', 'user.email', 'test@example.invalid');
@@ -2572,7 +2582,7 @@ test('dispatch: the report is bounded, and says what it left out', () => {
   // branch cap. Named last it lands at position 11, gets truncated away, and
   // the file-cap assertions below silently test nothing — which is how the
   // first version of this test failed.
-  const wide = {};
+  const wide: Record<string, string> = {};
   for (let i = 0; i < 9; i++) wide[`Wide${i}.tsx`] = 'x\n';
   f.committedWork('bug/aaa-wide', wide);
   // Ten more, so the branch cap (8) is exceeded.
@@ -2862,10 +2872,10 @@ test('plot-init: writes the worker loop and names no harness', () => {
 // A repo whose plan is `sharedPhase` on origin/main. `localPhase`, when given,
 // is committed to a branch that is checked out and never pushed — the
 // local-only edit the gate must ignore. `noRemote` drops the remote entirely.
-function repoWithSharedPlan({ sharedPhase, localPhase = null, label, noRemote = false }) {
+function repoWithSharedPlan({ sharedPhase, localPhase = null, label, noRemote = false }: { sharedPhase: string; localPhase?: string | null; label: string; noRemote?: boolean }) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-shared-${label}-`)));
   const r = path.join(t, 'repo');
-  const plan = (phase: never) =>
+  const plan = (phase: string) =>
     `# G\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n- **Impl:** own branches\n\n## Branches\n\n- \`feature/g\` — one\n`;
 
   if (noRemote) {
@@ -3684,7 +3694,7 @@ test('dispatch: a branch whose manifest cannot be written spawns no worker', () 
   // directory cannot be written — rather than by stubbing the writer, because
   // what is under test is the check at the RESOLVED path, and only a real run
   // resolves it.
-  const { tmp: t, repo: r, sentinel, agents } = gateRepo();
+  const { repo: r, sentinel, agents } = gateRepo();
   // THE DESK IS LAID FIRST, because the launch is reached through `--restart`
   // now — see `staff`. The gate under test is the manifest write inside
   // `start_worker`, which is unmoved; only its caller changed.
@@ -3889,7 +3899,7 @@ test('dispatch: a nested worktree stays invisible to git status and the marker g
         { encoding: 'utf8', cwd: r });
     } catch (err) {
       // git grep exits 1 with no match — that is the PASS here.
-      markerHit = err.stdout ?? '';
+      markerHit = execFailure(err).stdout ?? '';
     }
     assert.equal(markerHit.trim(), '',
       'a marker inside a nested, ignored worktree must not answer the grep');
@@ -4047,7 +4057,7 @@ const DETACHED_TIMEOUT_MS = 120_000;
  * @param env extra environment for the run.
  * @returns `out` — what it printed; `killed` — whether it hit the timeout.
  */
-function runDetachedFully(args: string[], cwd: string, env = {}) {
+function runDetachedFully(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) {
   // PLOT_REPO_ROOT IS SCRUBBED — see the `dispatch:` helper above for why. The
   // delete follows the caller's spread for the same reason it does there.
   const childEnv = { ...process.env, ...env };
@@ -4085,7 +4095,8 @@ function removeSandbox(root: fs.PathLike) {
       fs.rmSync(root, { recursive: true, force: true });
       return;
     } catch (err) {
-      if (err.code !== 'ENOTEMPTY' && err.code !== 'EBUSY') throw err;
+      const { code } = execFailure(err);
+      if (code !== 'ENOTEMPTY' && code !== 'EBUSY') throw err;
       execFileSync('sleep', ['0.25']);
     }
   }
@@ -4113,7 +4124,7 @@ function removeSandbox(root: fs.PathLike) {
  *   `worktreeRoot` — the key's value, or `null` to write no key.
  * @returns the sandbox root and the checkout inside it.
  */
-function repoForStart(label: string, workerCommand = 'true', { asLoop = true, worktreeRoot = '.worktrees', prompt = true } = {}) {
+function repoForStart(label: string, workerCommand = 'true', { asLoop = true, worktreeRoot = '.worktrees', prompt = true }: { asLoop?: boolean; worktreeRoot?: string | null; prompt?: boolean } = {}) {
   const root = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-start-${label}-`)));
   const origin = path.join(root, 'origin.git');
   const checkout = path.join(root, 'repo');
@@ -4261,6 +4272,9 @@ test('dispatch: the exclude helper adds its line once, whatever ran before', () 
   }
 });
 
+/** The optional `catch` the detached-desk test calls on `execFileSync`'s string; a string has none, so the call yields `undefined`. */
+type MaybeCatch = { catch?: (onError: () => string) => string };
+
 test('dispatch: a free desk is DETACHED, never on the default branch', () => {
   // A tree sitting on the default branch is one of `plot-reap.sh`'s five
   // refusals, and that refusal describes a tree whose dispatched branch was
@@ -4272,13 +4286,13 @@ test('dispatch: a free desk is DETACHED, never on the default branch', () => {
     runDetached(['--start', '1'], checkout);
     const desk = path.join(checkout, '.worktrees',
       fs.readdirSync(path.join(checkout, '.worktrees'))[0]);
-    const head = execFileSync('git', ['symbolic-ref', '-q', 'HEAD'],
-      { cwd: desk, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const head = (execFileSync('git', ['symbolic-ref', '-q', 'HEAD'],
+      { cwd: desk, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) as string & MaybeCatch)
       .catch?.(() => '') ?? '';
     assert.equal(head.trim(), '', 'the desk holds no branch — HEAD is detached');
   } catch (err) {
     // `symbolic-ref -q` exits 1 on a detached HEAD, which is the answer.
-    assert.match(String(err.status ?? err), /1/,
+    assert.match(String(execFailure(err).status ?? err), /1/,
       'the desk holds no branch — HEAD is detached');
   } finally {
     removeSandbox(root);
@@ -4568,11 +4582,13 @@ function repoForLiveStart(label: string) {
  * @param checkout the sandbox checkout.
  * @returns `{ wrapper, agent }` pid numbers, either possibly undefined.
  */
+type DeskPids = { wrapper?: number; agent?: number };
+
 function deskPids(checkout: string) {
   const desks = path.join(checkout, '.worktrees');
-  const found = {};
+  const found: DeskPids = {};
   for (const desk of fs.existsSync(desks) ? fs.readdirSync(desks) : []) {
-    for (const [key, name] of [['wrapper', '.plot-worker.wrapper.pid'], ['agent', '.plot-worker.pid']]) {
+    for (const [key, name] of [['wrapper', '.plot-worker.wrapper.pid'], ['agent', '.plot-worker.pid']] as const) {
       const rec = readPid(path.join(desks, desk, name));
       if (rec === undefined) continue;
       found[key] = record(rec.pid, rec.recordedAt);
@@ -4592,7 +4608,7 @@ function deskPids(checkout: string) {
  * @param key `wrapper` or `agent`.
  * @returns the pid, or undefined if none appeared within five seconds.
  */
-function waitForPid(checkout: string, key: string) {
+function waitForPid(checkout: string, key: keyof DeskPids) {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     const pid = deskPids(checkout)[key];
@@ -4609,7 +4625,7 @@ function commandOf(pid: number) {
 }
 
 /** The parent pid of a pid, or undefined when it is gone. */
-function parentOf(pid: any) {
+function parentOf(pid: number) {
   const ps = spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' });
   const ppid = Number((ps.stdout ?? '').trim());
   return Number.isInteger(ppid) && ppid > 0 ? ppid : undefined;
@@ -4619,7 +4635,7 @@ function parentOf(pid: any) {
  * SIGKILLs each pid given that still names the process stamped for it, and
  * skips the ones already gone or reused.
  */
-function killPids(...pids: unknown[]) {
+function killPids(...pids: (number | undefined)[]) {
   for (const pid of pids) {
     if (pid === undefined) continue;
     signalOwn(pid, 'SIGKILL');
@@ -4631,7 +4647,7 @@ test('dispatch: --start returns through a pipe while its agent runs', () => {
   // through a pipe, so the elapsed time IS the hold: a launch site that keeps
   // the caller's stdout cannot reach the assertion inside five seconds.
   const { root, checkout } = repoForLiveStart('pipe');
-  let pids = {};
+  let pids: DeskPids = {};
   try {
     const { out, killed } = runDetachedFully(['--start', '1'], checkout);
 
@@ -4673,7 +4689,7 @@ test('dispatch: --restart returns through a pipe while its agent runs', () => {
   const { root, checkout } = repoForLiveStart('restartpipe');
   const branch = 'feature/restarted';
   const desk = path.join(root, 'desk');
-  let pids = {};
+  let pids: DeskPids = {};
   try {
     // A worktree holding a prefix/name branch, which is what `--restart`
     // resolves through `git worktree list`. No PR exists (`--offline` asks no
@@ -4723,7 +4739,7 @@ test('dispatch: --restart returns through a pipe while its agent runs', () => {
   const { root, checkout } = repoForLiveStart('restartpipe');
   const branch = 'feature/restarted';
   const desk = path.join(root, 'desk');
-  let pids = {};
+  let pids: DeskPids = {};
   try {
     // A worktree holding a prefix/name branch, which is what `--restart`
     // resolves through `git worktree list`. No PR exists (`--offline` asks no
@@ -4786,7 +4802,7 @@ test('dispatch: a claim whose Brief command never exits returns through a pipe',
     try {
       out = f.dispatch(['--offline', '--no-start', 'b'], { timeout: 120_000 });
     } catch (err) {
-      assert.fail(`the claim must return while the brief session lives, it was killed: ${err.message}`);
+      assert.fail(`the claim must return while the brief session lives, it was killed: ${execFailure(err).message}`);
     }
     assert.match(out, /Brief command/, `the run must name what it called:\n${out}`);
   } finally {
@@ -4822,7 +4838,7 @@ function pgidOf(pid: number) {
 }
 
 /** Whether a pid is a live process; a zombie counts as gone. */
-function isAlive(pid: undefined) {
+function isAlive(pid: number | undefined) {
   if (pid === undefined) return false;
   const ps = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
   const stat = (ps.stdout ?? '').trim();
@@ -4870,7 +4886,7 @@ function stampedManifest(checkout: string, desk: fs.PathLike) {
  * a group this test's launch created — never the test's own group, and never a
  * group another process leads.
  */
-function killAgentGroups(...pids: unknown[]) {
+function killAgentGroups(...pids: (number | undefined)[]) {
   for (const pid of pids) {
     if (pid === undefined) continue;
     if (pgidOf(pid) === pid && pid !== pgidOf(process.pid)) {
@@ -4903,8 +4919,8 @@ function spawnDetachedDispatch(args: string[], cwd: string) {
  * @param run what `spawnDetachedDispatch` returned.
  * @param pattern what to wait for.
  */
-function readUntil(run: { child: any; output: any; }, pattern: RegExp) {
-  return new Promise((resolve, reject) => {
+function readUntil(run: { child: ChildProcessByStdio<null, Readable, Readable>; output: () => string }, pattern: RegExp) {
+  return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no ${pattern} within ${DETACHED_TIMEOUT_MS} ms:\n${run.output()}`)), DETACHED_TIMEOUT_MS);
     const check = () => {
       if (pattern.test(run.output())) { clearTimeout(timer); resolve(run.output()); }
@@ -4922,7 +4938,7 @@ function readUntil(run: { child: any; output: any; }, pattern: RegExp) {
 
 /** Resolves when a child has closed its streams and exited. */
 function closed(child: ChildProcessByStdio<null,Readable,Readable>) {
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     if (child.exitCode !== null || child.signalCode !== null) resolve();
     else child.on('close', () => resolve());
   });
@@ -4930,7 +4946,7 @@ function closed(child: ChildProcessByStdio<null,Readable,Readable>) {
 
 test('dispatch: a started agent leads its own group and survives a SIGKILL to its starter\'s', async () => {
   const { root, checkout } = repoForLiveStart('owngroup');
-  let pids = {};
+  let pids: DeskPids = {};
   try {
     const run = spawnDetachedDispatch(['--start', '1'], checkout);
     const out = await readUntil(run, /summary: agents=1 /);
@@ -4955,9 +4971,10 @@ test('dispatch: a started agent leads its own group and survives a SIGKILL to it
     // dispatcher that exited and that node has not reaped yet — measured
     // 2026-10-02. Both fall back to the child, as `killGroup` does.
     try {
-      process.kill(-run.child.pid, 'SIGKILL');
+      process.kill(-run.child.pid!, 'SIGKILL');
     } catch (err) {
-      if (err.code !== 'ESRCH' && err.code !== 'EPERM') throw err;
+      const { code } = execFailure(err);
+      if (code !== 'ESRCH' && code !== 'EPERM') throw err;
       run.child.kill('SIGKILL');
     }
     await closed(run.child);
@@ -4977,8 +4994,8 @@ test('dispatch: --stop from another group ends its own agent and its monitors, a
   // both agents shared the dispatcher's group, `--stop` read a group that was
   // not its own and signalled it whole, and the sibling died with its target.
   const { root, checkout } = repoForLiveStart('siblings');
-  const wrappers: any[] = [];
-  const agents: any[] = [];
+  const wrappers: number[] = [];
+  const agents: number[] = [];
   try {
     const run = spawnDetachedDispatch(['--start', '2'], checkout);
     const out = await readUntil(run, /summary: agents=2 /);
@@ -5108,12 +5125,12 @@ test('dispatch: the wrapper\'s gone line follows a hop to the new desk', () => {
   const wt2 = path.join(path.dirname(r), 'plot-wt-feature-hopreal-2');
   const findingsA = path.join(wt, '.plot-worker.monitor.worker.jsonl');
   const findingsB = path.join(wt2, '.plot-worker.monitor.worker.jsonl');
-  let manifest: fs.PathOrFileDescriptor|undefined;
+  let manifest: string | undefined;
   let worktreeAtTerm = '(SIGTERM not yet sent)';
   // The four readings a failure prints: the wrapper log, both desks' findings
   // files, and the manifest's `worktree` as read when SIGTERM was sent.
   const readings = () => {
-    const read = (f: string|number|URL|Buffer<ArrayBufferLike>) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '(absent)');
+    const read = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '(absent)');
     return [
       `wrapper log (${path.join(wt, '.plot-worker.log')}):\n${read(path.join(wt, '.plot-worker.log'))}`,
       `launch desk findings (${findingsA}):\n${read(findingsA)}`,
@@ -5213,7 +5230,8 @@ test('dispatch: the wrapper\'s gone line falls back to the launch desk when the 
     && !(fs.existsSync(sentinel) && fs.existsSync(path.join(wt, '.plot-worker.pid')))) {
     execFileSync('sleep', ['0.1']);
   }
-  const agentPid = fs.readFileSync(sentinel, 'utf8').trim();
+  // The read throws when the agent never wrote its pid.
+  fs.readFileSync(sentinel, 'utf8');
 
   const registryDir = path.join(r, '.plot', 'agents');
   const manifests = fs.readdirSync(registryDir).filter((f) => f.endsWith('.json'))
@@ -5273,6 +5291,10 @@ test('dispatch: the wrapper\'s gone line falls back to the launch desk when the 
 function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
+}
+/** The temp paths `trackTemp` recorded, held on the function object itself. */
+declare namespace trackTemp {
+  let paths: string[] | undefined;
 }
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });

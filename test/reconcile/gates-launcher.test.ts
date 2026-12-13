@@ -20,7 +20,7 @@ after(() => {
 });
 
 /** A copy of the launcher in a directory of its own, with or without a bundle beside it. */
-const launcherCopy = (bundleBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>|undefined) => {
+const launcherCopy = (bundleBody: string | undefined) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gates-launcher-'));
   made.push(dir);
   fs.copyFileSync(launcher, path.join(dir, 'plot-gates.sh'));
@@ -62,7 +62,7 @@ test('no node on PATH allows the call and says the gates went UNVERIFIED', () =>
 
 const ONE_HOOK = '"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/plot-gates.sh';
 const own = (gate: string) => `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${gate}`;
-const bashHooks = (...commands: any[]) => ({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: commands.map((command) => ({ type: 'command', command })) }] } });
+const bashHooks = (...commands: string[]) => ({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: commands.map((command) => ({ type: 'command', command })) }] } });
 
 /**
  * A vendored repository: every shipped `.sh` copied, `hooks.json` naming
@@ -77,7 +77,12 @@ const bashHooks = (...commands: any[]) => ({ hooks: { PreToolUse: [{ matcher: 'B
  * resolves and execs this same `board/plot-gate.mjs` — a stub that shelled to
  * it would recurse into itself forever.
  */
-const vendored = ({ shipped, settings, listed, answer = 'allow' }) => {
+const vendored = ({ shipped, settings, listed, answer = 'allow' }: {
+  shipped: string[];
+  settings: string[] | null;
+  listed: string[] | null;
+  answer?: string;
+}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gates-verify-'));
   made.push(root);
   const scripts = path.join(root, 'skills/plot/scripts');
@@ -95,14 +100,14 @@ process.exit(${JSON.stringify(answer)} === 'allow' ? 0 : 2);
 `,
     );
   }
-  fs.writeFileSync(path.join(root, 'hooks/hooks.json'), JSON.stringify(bashHooks(...shipped.map((g: any) => `\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}`))));
+  fs.writeFileSync(path.join(root, 'hooks/hooks.json'), JSON.stringify(bashHooks(...shipped.map((g) => `\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}`))));
   if (settings) fs.writeFileSync(path.join(root, '.claude/settings.json'), JSON.stringify(bashHooks(...settings)));
   spawnSync('git', ['-C', root, 'init', '-q', '-b', 'main']);
-  const run = (...args: any[]) => {
+  const run = (...args: string[]) => {
     const r = spawnSync('bash', [path.join(scripts, 'plot-install-hooks.sh'), ...args], { cwd: root, encoding: 'utf8' });
     return { code: r.status, out: `${r.stdout}${r.stderr}` };
   };
-  const registered = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8')).hooks.PreToolUse[0].hooks.map((h: { command: any; }) => h.command);
+  const registered = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8')).hooks.PreToolUse[0].hooks.map((h: { command: string }) => h.command);
   return { run, registered };
 };
 

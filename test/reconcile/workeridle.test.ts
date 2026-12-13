@@ -129,7 +129,7 @@ const buildDesk = (label: string, { commitAge = OLD, silence = OLD } = {}) => {
   return {
     root, desk, dir, transcript, manifestFile, git,
     /** Age a path so the tree reading sees it as `age` seconds old. */
-    age: (rel: string, age: any) => execFileSync('touch', ['-t', touchStamp(age), path.join(desk, rel)]),
+    age: (rel: string, age: number) => execFileSync('touch', ['-t', touchStamp(age), path.join(desk, rel)]),
     env: {
       PLOT_TRANSCRIPT_HOME: home,
       PLOT_WORKTREE: desk,
@@ -140,11 +140,13 @@ const buildDesk = (label: string, { commitAge = OLD, silence = OLD } = {}) => {
   };
 };
 
+type Desk = ReturnType<typeof buildDesk>;
+
 /**
  * `plot_worker_tree_quiet_seconds` as the shipped reading answers it over this
  * desk.
  */
-const treeQuiet = (desk: { root?: string; desk?: string; dir?: string; transcript?: string; manifestFile?: string; git?: (...args: any[]) => NonSharedBuffer; age?: (rel: any,age: any) => NonSharedBuffer; env: any; }) => execFileSync('bash', ['-c', `
+const treeQuiet = (desk: Desk) => execFileSync('bash', ['-c', `
   . ${JSON.stringify(stateLib)}
   plot_worker_tree_quiet_seconds "$PLOT_WORKTREE"
 `], { encoding: 'utf8', timeout: 30_000, env: { ...process.env, ...desk.env } });
@@ -164,7 +166,7 @@ const treeQuiet = (desk: { root?: string; desk?: string; dir?: string; transcrip
  * that one call is enough, so a fixture needing more would be hiding the
  * property under test.
  */
-const verdictOver = (desk: { root?: string; desk?: string; dir?: string; transcript?: string; manifestFile?: string; git?: (...args: any[]) => NonSharedBuffer; age?: (rel: any,age: any) => NonSharedBuffer; env: any; }, { passes = 1, ports = '', pid = '4242' } = {}) => {
+const verdictOver = (desk: Desk, { passes = 1, ports = '', pid = '4242' } = {}) => {
   const out = execFileSync('bash', ['-c', `
     set -u
     . ${JSON.stringify(manifestLib)}
@@ -343,5 +345,3 @@ test('idle: a desk with no git repository at all reads unreadable, not a long si
 // replaces proved the same pair of properties (transcript age vs. tree age
 // are independent; a short-run prompt's race clamp withholds idle; the
 // control without a clamp supplies it) and are now redundant with that suite.
-
-  const now = Math.floor(Date.now() / 1000);

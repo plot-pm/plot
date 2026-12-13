@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 import { git, makeApproveSandbox, pushPlanHead } from './approve-sandbox.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,7 @@ const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 const scan = path.join(SCRIPTS, 'plot-fleet-scan.sh');
 
-let stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor;
+let stubDir: string, statePath: string;
 
 /**
  * A plan carrying TWO phase records, which is the reporter's exact shape.
@@ -161,7 +162,8 @@ const approveThenScan = (planBody: string) => {
     try {
       out = execFileSync('bash', [approve, 'two-records'],
         { cwd: repo, encoding: 'utf8', env, stdio: ['pipe', 'pipe', 'pipe'] });
-    } catch (e) {
+    } catch (caught) {
+      const e = execFailure(caught);
       out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
       code = e.status ?? 1;
     }
@@ -175,7 +177,10 @@ const approveThenScan = (planBody: string) => {
 };
 
 /** The scan's verdict for the plan's one wave, whatever shape the payload takes. */
-const waveOf = (scanJson: { plans: any; }) => {
+type ScanWave = { verdict: string };
+type ScanJson = { plans?: Array<{ waves?: ScanWave[] }> };
+
+const waveOf = (scanJson: ScanJson) => {
   const plan = (scanJson.plans ?? [])[0];
   assert.ok(plan, `the scan reported no plan:\n${JSON.stringify(scanJson, null, 2)}`);
   const wave = (plan.waves ?? [])[0];
