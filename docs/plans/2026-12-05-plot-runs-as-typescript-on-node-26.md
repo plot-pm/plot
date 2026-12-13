@@ -254,7 +254,7 @@ The Runtime slice and the typing slices touch disjoint files and are one wave, s
 - `infra/type-package-and-e2e-tests` — the board (870), fleet (54) and domain tests and the e2e files (46) typecheck with zero errors; `pnpm test:board` passes; e2e is **verified only by CI**
 - `infra/type-contract-tests-a` — `test/reconcile`, the files named in this slice's list when it is cut (the four lists are balanced by error count, 2,749 over four, **and `scan.test` (250 errors) is the sole member of one of them**); includes the helpers; zero errors, and the tests of those files pass → #4223
 - `infra/type-contract-tests-b` — `test/reconcile`, its list, same check → #4220
-- `infra/type-contract-tests-c` — `test/reconcile`, its list, same check
+- `infra/type-contract-tests-c` — `test/reconcile`, its list, same check → #4224
 - `infra/type-contract-tests-d` — `test/reconcile`, its list, same check
 
 ### Close
