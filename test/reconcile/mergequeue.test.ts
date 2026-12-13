@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const queue = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-merge-queue.sh');
@@ -105,6 +106,7 @@ test('merge-queue: predicts the collision between two branches', () => {
 
 test('merge-queue: emits a machine-countable summary footer', () => {
   const footer = report.trim().split('\n').at(-1);
+  assert.ok(footer, 'the report has a last line');
   assert.match(footer, /^summary: /);
   assert.match(footer, /ready=/);
   assert.match(footer, /conflicts=1/);
@@ -141,7 +143,7 @@ exec /usr/bin/git "$@"
     });
   } catch (e) {
     failed = true;
-    stderr = String(e.stderr ?? '');
+    stderr = String(execFailure(e).stderr ?? '');
   }
   assert.ok(failed, 'must refuse on git < 2.38');
   assert.match(stderr, /2\.38/, 'must name the required version');
@@ -199,7 +201,7 @@ test('scripts: no bash-4-only constructs (macOS ships bash 3.2)', () => {
   // bug a first user on a different machine would hit, and one no fixture
   // catches because CI runs bash 5.
   const scriptsDir = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-  const offenders: unknown = [];
+  const offenders: string[] = [];
   for (const f of fs.readdirSync(scriptsDir)) {
     if (!f.endsWith('.sh')) continue;
     const src = fs.readFileSync(path.join(scriptsDir, f), 'utf8');

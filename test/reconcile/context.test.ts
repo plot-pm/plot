@@ -19,14 +19,14 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-context.sh');
 
-let tmp: fs.PathLike;
+let tmp: string;
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 function run(cwd: string) {
   return JSON.parse(execFileSync('bash', [ctx], { encoding: 'utf8', cwd }));
 }
-function repo({ plan, branch } = {}) {
+function repo({ plan, branch }: { plan?: { slug: string; body: string }; branch?: string } = {}) {
   const r = fs.mkdtempSync(path.join(tmp, 'r-'));
   const o = path.join(r, 'origin.git');
   const w = path.join(r, 'work');

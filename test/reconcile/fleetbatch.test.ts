@@ -34,7 +34,7 @@ function git(cwd: string, ...args: string[]) {
 // the scan has real per-plan work to do. The spawn count is meant to be
 // CONSTANT in `n`; the tests below run two sizes and compare, because an
 // absolute number would encode today's estate rather than the property.
-function makeRepo(prefix: string, n: number, { planBody } = {}) {
+function makeRepo(prefix: string, n: number, { planBody }: { planBody?: (i: number, slug: string) => string } = {}) {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const bare = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');

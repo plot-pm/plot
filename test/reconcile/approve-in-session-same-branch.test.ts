@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { git, makeApproveSandbox } from './approve-sandbox.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const approve = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-approve.sh');
@@ -53,7 +54,8 @@ const run = (repo: string, args: string[]) => {
     const out = execFileSync('bash', [approve, ...args], { encoding: 'utf8', cwd: repo, env, stdio: ['pipe', 'pipe', 'pipe'] });
     return { code: 0, out, err: '' };
   } catch (e) {
-    return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
+    const f = execFailure(e);
+    return { code: f.status, out: f.stdout || '', err: f.stderr || '' };
   }
 };
 

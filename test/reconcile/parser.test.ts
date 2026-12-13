@@ -32,29 +32,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const parser = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-plan-meta.sh');
 const fixture = (name: string) => path.join(here, 'fixtures', 'plans', name);
 
-function parse(name: string|{
-// Decorated real-world value: first known token wins.
-format: string; phase: string; type: string;
-}|{ format: string; phase_raw: string; phase: string; }|{
-// The sections disagree: Approval outranks Status although Status comes
-// first, so a plan writing both keeps the answer it parsed to before.
-format: string; phase: string; assignee: string;
-}|{
-// Unfilled "<!-- ... -->" placeholders count as absent, not literal strings.
-format: string; phase: string; sprint: string; story: string;
-}|{
-// H1 is the title fallback when there is no front matter title.
-title: string; sprint: string; story: string; assignee: string;
-}|{
-// Pre-ceremony plans: all four fields absent, normalized to NONE/empty.
-review: string; impl: string; approved_raw: string; started_raw: never[];
-}, args = []) {
+function parse(name: string, args: string[] = []) {
   const out = execFileSync('bash', [parser, fixture(name), ...args], { encoding: 'utf8' });
   return JSON.parse(out);
 }
 
+/** The fields of a parsed plan one SPEC entry expects, by name. */
+type ExpectedFields = Record<string, string | string[] | number[]>;
+
 // One entry per supported plan shape. `expected` is a subset-match.
-const SPEC = [
+const SPEC: [string, ExpectedFields][] = [
   ['canonical-draft.md', {
     format: 'canonical', phase_raw: 'Draft', phase: 'draft',
     phase_alt_raw: '', phase_alt: 'NONE', type: 'feature', branches: [], prs: [],
@@ -243,7 +230,7 @@ test('plan-meta: a wave name past the threshold is reported in long_wave_names',
     ['Moved — recorded here so the plan states what it started']);
   // The report does not fail the parse: all three waves still come through,
   // names intact — nothing was shortened, nothing was dropped.
-  assert.deepEqual(actual.waves.map((w: { name: any; }) => w.name),
+  assert.deepEqual(actual.waves.map((w: { name: string }) => w.name),
     ['Shaped', 'Moved — recorded here so the plan states what it started', 'Offered first']);
 });
 
@@ -1551,7 +1538,7 @@ test('plan-meta: the anchor drops no real claim across the whole estate (differe
     .map((e) => path.join(plansDir, e.name));
   assert.ok(files.length > 0, 'the estate has plans to sweep');
 
-  const dropped: unknown = [];
+  const dropped: string[] = [];
   let anchoredLines = 0;
   for (const file of files) {
     let section = '';
@@ -1646,7 +1633,7 @@ test('plan-meta: annotations still bind after anchoring', () => {
   assert.deepEqual(meta.prs, [501], 'the arrow annotation still binds');
 
   const wave = meta.waves[0];
-  const byName = Object.fromEntries(wave.branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(wave.branches.map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['bug/put-off'].deferred, true, 'deferred still binds');
   assert.equal(byName['bug/put-off'].deferred_reason,
     'superseded by the anchor 2026-08-27', 'and carries its reason');
@@ -1964,7 +1951,7 @@ test('plan-meta: `waits:` reports the branch it names, and is absent otherwise',
 - \`feature/second\` <!-- waits: bug/the-budget-knows-which-bucket-it-spent --> — needs the budget first.
 - \`feature/first\` — nothing blocks it.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['feature/second'].waits_on,
     ['bug/the-budget-knows-which-bucket-it-spent'],
     'the annotation names one branch, and that branch is reported as a one-item list');
@@ -1993,7 +1980,7 @@ test('plan-meta: `waits:` and `deferred:` on one branch do not clobber each othe
 - \`feature/both\` <!-- waits: bug/prereq --> <!-- deferred: superseded 2026-09-01 --> — shelved, and it had a prerequisite.
 - \`feature/defer-first\` <!-- deferred: not now --> <!-- waits: bug/other --> — the other order.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['feature/both'].waits_on, ['bug/prereq'], 'waits survives a deferral beside it');
   assert.equal(byName['feature/both'].deferred, true, 'and the deferral still binds');
   assert.equal(byName['feature/both'].deferred_reason, 'superseded 2026-09-01',
@@ -2038,7 +2025,7 @@ test('plan-meta: several `waits:` markers on one line all reach waits_on, in ord
 - \`feature/two-markers\` <!-- waits: bug/first --> <!-- waits: bug/second --> — two markers, two names.
 - \`feature/one-marker-two-names\` <!-- waits: bug/a, bug/b --> — one marker, comma-separated.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['feature/two-markers'].waits_on, ['bug/first', 'bug/second'],
     'both markers are read, in document order');
   assert.deepEqual(byName['feature/one-marker-two-names'].waits_on, ['bug/a', 'bug/b'],
@@ -2080,7 +2067,7 @@ test('plan-meta: `waits:` binds in the `## Waves` heading spelling too', () => {
 
 ### Consuming (Branch: feature/consuming) <!-- waits: feature/declaring -->
 `);
-  assert.deepEqual(meta.waves.map((w: { name: any; }) => w.name), ['Declaring', 'Consuming']);
+  assert.deepEqual(meta.waves.map((w: { name: string }) => w.name), ['Declaring', 'Consuming']);
   assert.ok(!('waits_on' in meta.waves[0].branches[0]),
     'the first slice waits on nothing');
   assert.deepEqual(meta.waves[1].branches[0].waits_on, ['feature/declaring'],
@@ -2106,7 +2093,7 @@ test('plan-meta: the `## Waves` heading spelling reads several `waits:` markers 
 
 ### Consuming (Branch: feature/consuming) <!-- waits: feature/declaring-one --> <!-- waits: feature/declaring-two -->
 `);
-  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['feature/consuming'].waits_on,
     ['feature/declaring-one', 'feature/declaring-two'],
     'both markers on the heading line are read, in document order');
@@ -2154,7 +2141,7 @@ test('plan-meta: a `waits:` syntax example in prose is not a declaration', () =>
 - \`feature/documenting\` — the parser reads \`<!-- waits: <branch> -->\` beside \`deferred:\`.
 - \`feature/real\` <!-- waits: bug/actual --> — and this one means it.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.ok(!('waits_on' in byName['feature/documenting']),
     'a placeholder is not a branch name, so the plan declares no prerequisite');
   assert.deepEqual(byName['feature/real'].waits_on, ['bug/actual'],
@@ -2182,7 +2169,7 @@ test('plan-meta: a `waits:` value the parser cannot read is reported, not droppe
 
 - \`feature/mixed\` <!-- waits: bug/a --> <!-- waits: <branch> --> — one good, one not.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['feature/mixed'].waits_on, ['bug/a'],
     'the readable prerequisite still reaches waits_on');
   assert.deepEqual(meta.unread_waits, [{ branch: 'feature/mixed', value: '<branch>' }],
@@ -2199,13 +2186,13 @@ test('plan-meta: the two live plans #1153 was measured on both parse with both w
   const idle = path.join(repoRoot, 'docs', 'plans', '2026-10-01-idle-is-read-from-what-the-desk-recorded.md');
 
   const hopMeta = JSON.parse(execFileSync('bash', [parser, hop], { encoding: 'utf8' }));
-  const hopByBranch = Object.fromEntries(hopMeta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const hopByBranch = Object.fromEntries(hopMeta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(hopByBranch['bug/the-monitor-follows-the-hop'].waits_on,
     ['bug/the-join-is-one-rule', 'bug/the-loop-reports-idle'],
     'both prerequisites this slice names are read, in document order');
 
   const idleMeta = JSON.parse(execFileSync('bash', [parser, idle], { encoding: 'utf8' }));
-  const idleByBranch = Object.fromEntries(idleMeta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const idleByBranch = Object.fromEntries(idleMeta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(idleByBranch['bug/the-loop-reports-idle'].waits_on,
     ['bug/idle-is-one-reading', 'bug/the-loop-waits-out-a-usage-limit'],
     'both prerequisites this slice names are read, in document order');
@@ -2250,7 +2237,7 @@ test('plan-meta: a `waits:` marker inside a code span on a branch line is quoted
 - \`feature/quotes-it\` — parses \`<!-- waits: <branch> -->\` beside \`deferred:\`.
 - \`feature/real\` <!-- waits: bug/actual --> — quotes \`<!-- waits: bug/quoted -->\` too.
 `);
-  const branches = meta.waves.flatMap((w: { branches: any; }) => w.branches);
+  const branches = meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches);
   const quotes = branches.find((b: { branch: string; }) => b.branch === 'feature/quotes-it');
   const real = branches.find((b: { branch: string; }) => b.branch === 'feature/real');
   assert.equal('waits_on' in quotes, false, 'a quoted marker declares no wait');
@@ -2285,7 +2272,7 @@ test('plan-meta: `builds:` reports the deliverable, and is absent otherwise', ()
 - \`feature/helper\` <!-- builds: normalizeVersion, a shared helper --> — extracts the version reader.
 - \`feature/prose\` — a docs change that builds nothing nameable.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['feature/helper'].builds, 'normalizeVersion, a shared helper',
     'the annotation names one deliverable, and that deliverable is reported');
   // ABSENT, NOT EMPTY — the rule `waits_on` already follows. A `builds: ""`
@@ -2319,7 +2306,7 @@ Prose describing the slice, which is never scanned for meta.
 
 Prose only.
 `);
-  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['feature/helper'].builds, 'normalizeVersion, a shared helper',
     'the heading dialect reads the same annotation from the heading line');
   assert.ok(!('builds' in byName['docs/guide']),
@@ -2364,7 +2351,7 @@ test('plan-meta: `builds:` and the other annotations do not clobber each other',
 - \`feature/all\` <!-- builds: normalizeVersion --> <!-- waits: bug/prereq --> <!-- deferred: superseded 2026-09-01 --> — everything at once.
 - \`feature/reordered\` <!-- deferred: not now --> <!-- builds: computeStatusDrift --> <!-- waits: bug/other --> — a different order.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['feature/all'].builds, 'normalizeVersion',
     'builds survives two annotations after it');
   assert.deepEqual(byName['feature/all'].waits_on, ['bug/prereq'], 'and waits still binds');
@@ -2413,7 +2400,7 @@ test('plan-meta: a plan carrying no `builds:` parses exactly as before', () => {
 test('plan-meta: State: and Phase: are one field, and the values agree', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-dual-'));
   try {
-    const body = (field: any) => [
+    const body = (field: string) => [
       '# A plan',
       '',
       '## Status',
@@ -2475,7 +2462,7 @@ test('plan-meta: `agent:` reports the charter, and is absent otherwise', () => {
 - \`feature/review\` <!-- agent: reviewer --> — read the estate and report.
 - \`feature/build\` — ordinary implementation work.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['feature/review'].agent, 'reviewer',
     'the annotation names one charter, and that charter is reported');
   // ABSENT, NOT EMPTY — the rule `waits_on` and `builds` already keep. Every
@@ -2508,7 +2495,7 @@ Prose describing the slice, which is never scanned for meta.
 
 Prose only.
 `);
-  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['feature/review'].agent, 'reviewer',
     'the heading dialect reads the same annotation from the heading line');
   assert.ok(!('agent' in byName['docs/guide']),
@@ -2553,7 +2540,7 @@ test('plan-meta: `agent:` and the other annotations do not clobber each other', 
 - \`feature/all\` <!-- agent: reviewer --> <!-- builds: normalizeVersion --> <!-- waits: bug/prereq --> <!-- deferred: superseded 2026-09-01 --> — everything at once.
 - \`feature/reordered\` <!-- deferred: not now --> <!-- builds: computeStatusDrift --> <!-- agent: reviewer --> <!-- waits: bug/other --> — a different order.
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['feature/all'].agent, 'reviewer',
     'agent survives three annotations after it');
   assert.equal(byName['feature/all'].builds, 'normalizeVersion', 'and builds still binds');
@@ -2616,7 +2603,7 @@ test('plan-meta: the plan templates document `agent:` without declaring it', () 
     assert.match(src, /agent:/,
       `${rel} must document the annotation — a format nobody can find is not one`);
     const meta = JSON.parse(execFileSync('bash', [parser, file], { encoding: 'utf8' }));
-    for (const b of meta.waves.flatMap((w: { branches: any; }) => w.branches)) {
+    for (const b of meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches)) {
       assert.ok(!('agent' in b),
         `${rel} documents the marker and must not DECLARE one: ${b.branch} parsed agent=${b.agent}`);
     }
@@ -2777,7 +2764,7 @@ test('plan-meta: the five slices the latch lost are read, by plan and branch (di
   // fix. Measured 2026-09-28 over the whole estate: dropping the `"list"` arm
   // changed exactly 2 records and recovered exactly these 5 declared slices,
   // every one a correct unbackticked heading the parser had classified away.
-  const EXPECTED = {
+  const EXPECTED: Record<string, string[]> = {
     '2026-08-30-the-pulse-is-an-entity.md': [
       'docs/the-pulse-has-a-design',
       'feature/a-subscriber-names-its-divisor',
@@ -2822,7 +2809,7 @@ test('plan-meta: `→ commit <sha>` names the commits that complete a slice, and
 - \`docs/five\` — prose after the arrow is not a commit → commit nothex1
 - \`docs/six\` — fewer than seven hex characters is not a commit → commit abc12
 `);
-  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves[0].branches.map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['docs/one'].commits, ['abc1234']);
   assert.deepEqual(byName['docs/two'].commits, ['abc1234', 'def56789'],
     'a comma-separated list names several commits, in line order');
@@ -2851,7 +2838,7 @@ First slice.
 ### Opened (Branch: docs/two, PR: #9)
 Second slice.
 `);
-  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['docs/one'].commits, ['abc1234']);
   assert.ok(!('commits' in byName['docs/two']));
   assert.deepEqual(meta.prs, [9]);
@@ -2875,7 +2862,7 @@ test('plan-meta: a ref named on heading and overlay item is not doubled', () => 
 First slice.
 - \`docs/one\` — also landed → commit abc1234, def5678
 `);
-  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.deepEqual(byName['docs/one'].commits, ['abc1234', 'def5678'],
     'the shared ref appears once, new refs still append, first-seen order kept');
 });
@@ -2899,7 +2886,7 @@ test('plan-meta: a bare deferral on an overlay item keeps the heading\'s reason'
 First slice.
 - \`docs/one\` — still parked <!-- deferred -->
 `);
-  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: any; }) => w.branches).map((b: { branch: any; }) => [b.branch, b]));
+  const byName = Object.fromEntries(meta.waves.flatMap((w: { branches: { branch: string }[] }) => w.branches).map((b: { branch: string }) => [b.branch, b]));
   assert.equal(byName['docs/one'].deferred, true, 'the flag stays true');
   assert.equal(byName['docs/one'].deferred_reason, 'superseded 2026-08-27',
     'the bare item does not erase the heading\'s reason');
@@ -3031,7 +3018,7 @@ test('plan-meta: a line naming an excluded token before a real one still reports
 const unreadOf = (body: string, section = '## Slices') => parseSource(
   `# Plan\n\n## Status\n\n- **Phase:** Draft\n- **Type:** bug\n\n${section}\n\n${body}\n`,
 ).unread_branch_items;
-const branchesOf = (body: string, section: string|undefined) => unreadOf(body, section).map((i: { branch: any; }) => i.branch);
+const branchesOf = (body: string, section?: string) => unreadOf(body, section).map((i: { branch: string }) => i.branch);
 
 test('plan-meta: a trailing period, bold, italic and quotes strip from the token', () => {
   assert.deepEqual(branchesOf('- Umsetzung: bug/foo.'), ['bug/foo']);
@@ -3141,7 +3128,7 @@ test('plan-meta: every plan in docs/plans gives the measured count — 0', () =>
   const hits = [];
   for (const f of files) {
     const meta = parseFile(realPlan(f));
-    if (meta.unread_branch_items.length > 0) hits.push(`${f}: ${meta.unread_branch_items.map((i: { branch: any; }) => i.branch).join(', ')}`);
+    if (meta.unread_branch_items.length > 0) hits.push(`${f}: ${meta.unread_branch_items.map((i: { branch: string }) => i.branch).join(', ')}`);
   }
   assert.deepEqual(hits, []);
 });

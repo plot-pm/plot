@@ -10,7 +10,7 @@
 // are never edited or linked.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn, spawnSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -52,7 +52,10 @@ const makeRepo = () => {
  * A `gh` answering `pr list` from a table and `repo view` with `defaultBranch`
  * when one is given; every other call fails.
  */
-const stubGh = (tmp: string, prs: { [x: number]: { mergedAt: string; number: number; headRefOid: any; }[]; }, { defaultBranch = '' } = {}) => {
+/** The PRs the stub `gh` answers, keyed by head branch name. */
+type PrTable = Record<string, { mergedAt: string; number: number; headRefOid: string }[]>;
+
+const stubGh = (tmp: string, prs: PrTable, { defaultBranch = '' } = {}) => {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
@@ -77,7 +80,7 @@ process.stdout.write(JSON.stringify(all));
 const merged = (branch: string, head: string) => ({ [branch]: [{ mergedAt: '2026-10-01T10:00:00Z', number: 900, headRefOid: head }] });
 
 /** A dispatch desk on `branch` with one pushed commit; returns its path and head. */
-const desk = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, pid = '') => {
+const desk = (repo: string, branch: string, pid = '') => {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'worktree', 'add', '-q', '-b', branch, wt);
   fs.writeFileSync(path.join(wt, 'work.txt'), branch);
@@ -102,7 +105,7 @@ const scriptsWith = (tmp: string, script: string, override: string) => {
  * `--yes` with no record acts on nothing.
  */
 const runReap = (cwd: string, bin: string, scripts: string, ...args: string[]) => {
-  const opts = {
+  const opts: ExecFileSyncOptionsWithStringEncoding = {
     encoding: 'utf8',
     cwd,
     env: {
@@ -117,7 +120,7 @@ const runReap = (cwd: string, bin: string, scripts: string, ...args: string[]) =
   return execFileSync('bash', [script, ...args], opts);
 };
 
-const lineFor = (out: string, branch: string) => out.split('\n').find((l: string|string[]) => l.includes(` ${branch} `)) ?? '';
+const lineFor = (out: string, branch: string) => out.split('\n').find((l) => l.includes(` ${branch} `)) ?? '';
 
 test('a branch that is an ancestor of the checked-out branch, with no PR, is kept when origin/HEAD is unset', () => {
   const { tmp, repo } = makeRepo();

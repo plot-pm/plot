@@ -37,7 +37,7 @@ const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8'
  * @param rules - transitions rules to create, by entity name.
  * @returns the fixture root.
  */
-function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rules = []) {
+function treeWith(body: string, rules: string[] = []) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-state-decl-'));
   const src = path.join(dir, 'packages', 'domain', 'src');
   mkdirSync(path.join(src, 'entities'), { recursive: true });

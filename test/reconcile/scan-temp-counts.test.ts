@@ -42,7 +42,7 @@ const fixture = () => {
   return { box, T, budget, run };
 };
 
-const section25 = (report: string|string[]) => {
+const section25 = (report: string) => {
   const start = report.indexOf('== 25.');
   const end = report.indexOf('\n== ', start + 1);
   return report.slice(start, end === -1 ? undefined : end);

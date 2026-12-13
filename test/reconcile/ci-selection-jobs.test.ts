@@ -33,7 +33,7 @@ const jobBlock = (name: string) => {
 };
 
 /** The `run: |` script of the step in `job` whose text matches `marker`. */
-const stepScript = (job: string, marker: string|RegExp) => {
+const stepScript = (job: string, marker: RegExp) => {
   const block = jobBlock(job);
   const steps = block.slice(block.indexOf('\n    steps:')).split(/\n(?= {6}- )/);
   const step = steps.find((s) => marker.test(s));
@@ -50,12 +50,22 @@ const stepScript = (job: string, marker: string|RegExp) => {
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ci-selection-'));
 
+/** The map step's inputs: the event, the ask step's outcome, the push base answer, the changed files and the selection text. */
+interface MapInputs {
+  event?: string;
+  asked?: string;
+  changed?: string;
+  selection?: string | null;
+  pushBase?: string;
+  pushEvery?: string;
+}
+
 /**
  * Runs the map step with the given event, ask-step outcome, push base and files.
  *
  * @returns the outputs it wrote, as an object, and the step summary.
  */
-const mapRun = ({ event = 'pull_request', asked = 'success', changed = '', selection = null, pushBase = '', pushEvery = '' }) => {
+const mapRun = ({ event = 'pull_request', asked = 'success', changed = '', selection = null, pushBase = '', pushEvery = '' }: MapInputs) => {
   const dir = tmp();
   try {
     fs.writeFileSync(path.join(dir, 'changed.txt'), changed);
@@ -87,13 +97,35 @@ const mapRun = ({ event = 'pull_request', asked = 'success', changed = '', selec
 };
 
 /** Runs the map step and answers its outputs. */
-const map = (inputs: { event?: any; asked?: any; pushBase?: any; changed?: any; selection?: any; pushEvery?: any; }) => mapRun(inputs).out;
+const map = (inputs: MapInputs) => mapRun(inputs).out;
 
 const JOBS = ['corpus', 'contracts', 'board', 'delivery', 'domain', 'fleet', 'e2e', 'macos', 'census'];
 /** The path-selected jobs and `checks`, which only a plan-only answer skips. */
 const ALL_JOBS = [...JOBS, 'checks'];
 
-const answer = (over: { planDataOnly: boolean; suites: string[]; checks: { suite: string; command: string; tests: never[]; always: boolean; }[]; corpus: boolean; }|{ planDataOnly?: undefined; suites: string[]; checks: { suite: string; command: string; tests: never[]; always: boolean; }[]; corpus: boolean; }) =>
+/** One selected check in the `--ci` answer. */
+interface CheckAnswer {
+  suite: string;
+  command: string;
+  tests: string[];
+  always: boolean;
+}
+
+/** The fields of a `plot-local-checks.mjs --ci` answer a test sets; `answer` fills the rest. */
+interface SelectionAnswer {
+  suites?: string[];
+  checks?: CheckAnswer[];
+  tests?: string[];
+  corpus?: boolean;
+  corpusTests?: string[];
+  untested?: string[];
+  estateTests?: string[];
+  planDataOnly?: boolean;
+  planOnly?: boolean;
+  planOnlyReaders?: { contracts: string[]; corpus: string[] };
+}
+
+const answer = (over: SelectionAnswer) =>
   JSON.stringify({ suites: [], checks: [], tests: [], corpus: false, corpusTests: [], untested: [], ...over });
 
 const always = { suite: '.', command: './scripts/check-script-names.sh', tests: [], always: true };
@@ -213,7 +245,7 @@ test('gates measures both push-mode steps from push_base where it is set', () =>
   for (const [marker, tool] of [
     [/name: The shell does not grow$/m, 'check-shell-lines.sh'],
     [/name: The shell that decides does not grow$/m, 'check-decision-count.sh'],
-  ]) {
+  ] as const) {
     const script = stepScript('gates', marker);
     assert.ok(script.includes(`./scripts/${tool} push "\${{ needs.select.outputs.push_base || github.event.before }}"`), tool);
   }
@@ -580,7 +612,9 @@ test("validate's last step reads each job's result and carries its own if: !canc
 /** The step in `job` whose text matches `marker`, as text. */
 const stepText = (job: string, marker: RegExp) => {
   const block = jobBlock(job);
-  return block.slice(block.indexOf('\n    steps:')).split(/\n(?= {6}- )/).find((s) => marker.test(s));
+  const step = block.slice(block.indexOf('\n    steps:')).split(/\n(?= {6}- )/).find((s) => marker.test(s));
+  assert.ok(step, `${job}: no step matches ${marker}`);
+  return step;
 };
 
 const git = (cwd: string, ...args: string[]) => {
@@ -766,11 +800,26 @@ const reuseRepo = (dir: string) => {
 };
 
 /** The fake host: run 30 is this run, 23 another pull request, 22 has only an expired record, 21 the green source, 20 an older base, 19 older still. */
-const fakeHost = (dir: string, { base, h1, recordHead = h1 }: { base: string; head: string; h1: string; }) => {
+/** One workflow run row as the fake host lists it. */
+interface RunRow {
+  id: number;
+  head_sha: string;
+  conclusion: string;
+  pull_requests: { number: number }[];
+}
+
+/** A file the fake host answers from: a run list, an artifact list or a job list. */
+interface FakeApiBody {
+  workflow_runs?: RunRow[];
+  artifacts?: { id: number; name: string; expired: boolean }[];
+  jobs?: { name: string; conclusion: string }[];
+}
+
+const fakeHost = (dir: string, { base, h1, recordHead = h1 }: { base: string; head: string; h1: string; recordHead?: string }) => {
   const api = path.join(dir, 'api');
   fs.mkdirSync(api);
-  const put = (target: string, value: { workflow_runs?: { id: any; head_sha: any; conclusion: string; pull_requests: any; }[]; artifacts?: never[]|{ id: number; name: string; expired: boolean; }[]|{ id: number; name: string; expired: boolean; }[]|{ id: number; name: string; expired: boolean; }[]; jobs?: { name: string; conclusion: string; }[]; }) => fs.writeFileSync(path.join(api, target.replace(/\//g, '_')), JSON.stringify(value));
-  const runRow = (id: number, prs: any[], headSha: any) => ({ id, head_sha: headSha, conclusion: 'success', pull_requests: prs.map((number: any) => ({ number })) });
+  const put = (target: string, value: FakeApiBody) => fs.writeFileSync(path.join(api, target.replace(/\//g, '_')), JSON.stringify(value));
+  const runRow = (id: number, prs: number[], headSha: string): RunRow => ({ id, head_sha: headSha, conclusion: 'success', pull_requests: prs.map((number) => ({ number })) });
   put('repos/o/r/actions/workflows/ci.yml/runs', {
     workflow_runs: [runRow(30, [7], h1), runRow(23, [9], h1), runRow(22, [7], h1), runRow(21, [7], recordHead), runRow(20, [7], h1), runRow(19, [7], h1)],
   });
@@ -801,7 +850,7 @@ const fakeHost = (dir: string, { base, h1, recordHead = h1 }: { base: string; he
 };
 
 /** Runs a select step by its marker in `repo`, with the fake host on PATH. */
-const selectStep = (marker: RegExp, { repo, runner, api, bin, env = {} }: { base: string; head: string; h1: string; api: string; bin: string; dir: string; repo: string; runner: string; env?: { RUN_ATTEMPT: string; }; }) =>
+const selectStep = (marker: RegExp, { repo, runner, api, bin, env = {} }: { api: string; bin: string; repo: string; runner: string; env?: NodeJS.ProcessEnv }) =>
   spawnSync('bash', ['-c', stepScript('select', marker)], {
     cwd: repo,
     encoding: 'utf8',
@@ -833,7 +882,7 @@ const outputs = (runner: string) => {
 };
 
 /** A fixture with the repository, the fake host and an empty runner directory. */
-const reuseFixture = (over = {}) => {
+const reuseFixture = (over: { recordHead?: string } = {}) => {
   const dir = tmp();
   const repo = path.join(dir, 'repo');
   fs.mkdirSync(repo);
@@ -868,7 +917,7 @@ test('the read stays inside its budget: it stops at the first other base and dow
       'no call for this run, another pull request, an expired record or a run past the base move',
     );
     const readings = JSON.parse(fs.readFileSync(path.join(fx.runner, 'reuse', 'readings.json'), 'utf8'));
-    assert.deepEqual(readings.runs.map((r: { id: any; }) => r.id), [22, 21, 20]);
+    assert.deepEqual(readings.runs.map((r: { id: number }) => r.id), [22, 21, 20]);
     assert.equal(readings.runs[0].record, null, 'an expired record is no record');
     assert.equal(readings.runs[1].record.base, fx.base);
     assert.equal(readings.runs[1].jobs['board-integration'], 'success');

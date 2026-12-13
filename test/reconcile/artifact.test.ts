@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, '..', '..');
@@ -29,7 +30,7 @@ const ATTRIBUTES = path.join(REPO_ROOT, '.gitattributes');
 // the shipped .gitattributes pattern is what gets exercised.
 const ART_REL = 'skills/plot/scripts/board/board-server.mjs';
 
-let tmp: fs.PathLike;
+let tmp: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
@@ -40,7 +41,8 @@ function gitSoft(cwd: string, ...args: string[]) {
   try {
     return { code: 0, out: git(cwd, ...args) };
   } catch (e) {
-    return { code: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
+    const f = execFailure(e);
+    return { code: f.status ?? 1, out: `${f.stdout ?? ''}${f.stderr ?? ''}` };
   }
 }
 

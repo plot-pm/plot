@@ -11,7 +11,7 @@
 // --dry-run by default, like plot-reap.sh; --yes moves. A repo with no
 // `Worktree root:` has nothing to migrate and must say so rather than invent a
 // destination.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ function git(cwd: string, ...args: string[]) {
 
 // Build a fresh repo with an origin and a `Worktree root:` config, unless
 // `worktreeRoot` is null (the "nothing to migrate" case). Returns { tmp, repo }.
-function makeRepo({ worktreeRoot = '.worktrees/' } = {}) {
+function makeRepo({ worktreeRoot = '.worktrees/' }: { worktreeRoot?: string | null } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-migrate-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -60,16 +60,16 @@ function legacyWorktree(repo: string, branch: string) {
   return wt;
 }
 
-function run(repo: string, ...args: (string|undefined)[]) {
+function run(repo: string, ...args: string[]) {
   return execFileSync('bash', [dispatch, '--migrate', ...args], { encoding: 'utf8', cwd: repo });
 }
 
 // The verdict line for one worktree basename.
 function verdictLine(out: string, basename: string) {
-  return out.split('\n').find((l: string|any[]) => l.includes(basename)) ?? '';
+  return out.split('\n').find((l) => l.includes(basename)) ?? '';
 }
 
-let ctx: any[] = [];
+let ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 function track(tmp: string) { ctx.push(tmp); }
 

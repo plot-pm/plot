@@ -16,10 +16,16 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.resolve(here, '../../skills/plot/scripts');
 const meta = path.join(scripts, 'plot-plan-meta.sh');
+
+/** The field of `plot-plan-meta.sh`'s document this file reads. */
+interface PlanMeta {
+  phase: string;
+}
 
 const STUB_HOST = `#!/usr/bin/env bash
 case "$1" in
@@ -42,7 +48,12 @@ esac
  * @returns the run's output and exit code, the parsed plan on `origin/main`, and
  *   every `issue-status` call the stub saw.
  */
-const deliverPlan = ({ config = [], status = [], stubRc = 0, rejectPush = false } = {}) => {
+const deliverPlan = ({ config = [], status = [], stubRc = 0, rejectPush = false }: {
+  config?: string[];
+  status?: string[];
+  stubRc?: number;
+  rejectPush?: boolean;
+} = {}) => {
   // REALPATH'D, because `plot-ask.mjs` compares `import.meta.url` with the
   // unresolved `argv[1]` and does nothing, exit 0, where the two differ — as
   // they do under macOS's `/var` → `/private/var` link.
@@ -87,15 +98,16 @@ const deliverPlan = ({ config = [], status = [], stubRc = 0, rejectPush = false 
         env: { ...process.env, STUB_MARKER: marker, STUB_RC: String(stubRc) },
       });
     } catch (e) {
-      out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
-      code = e.status ?? 1;
+      const f = execFailure(e);
+      out = `${f.stdout ?? ''}${f.stderr ?? ''}`;
+      code = f.status ?? 1;
     }
 
     execFileSync('git', ['-C', dir, 'fetch', '-q', 'origin']);
     const landed = path.join(root, 'read-back.md');
     fs.writeFileSync(landed,
       execFileSync('git', ['-C', dir, 'show', `origin/main:${rel}`], { encoding: 'utf8' }));
-    const parsed = JSON.parse(execFileSync('bash', [meta, landed], { cwd: dir, encoding: 'utf8' }));
+    const parsed: PlanMeta = JSON.parse(execFileSync('bash', [meta, landed], { cwd: dir, encoding: 'utf8' }));
     const calls = fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim().split('\n') : [];
     const summary = out.split('\n').filter((l) => l.startsWith('summary: ')).pop() ?? '';
     return { out, code, parsed, calls, summary };
