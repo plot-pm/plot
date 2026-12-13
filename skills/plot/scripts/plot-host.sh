@@ -640,6 +640,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Every temp path this script creates, and its only EXIT/INT/TERM traps.
 . "$here/plot-tmp.sh"
+. "$here/plot-node-floor.sh"
 
 # The host CLI's stderr for one call, read back after the call. One file per
 # process, created here in the parent because the calls redirect into it from
@@ -4243,7 +4244,7 @@ case "$op" in
       # then runs as the signed-in `gh` identity. The token goes straight into
       # GH_TOKEN — never into argv, a file, or a log line.
       merger_repo="$(gh_origin_slug)" || die3 "pr-merge: the origin remote names no owner/repo; nothing was merged"
-      merger_token=$(node "$here/plot-merger-token.ts" "$merger_repo") || { mc=$?; [ "$mc" = 5 ] || exit "$mc"; }
+      merger_token=$(plot_ts "$here/plot-merger-token.ts" "$merger_repo") || { mc=$?; [ "$mc" = 5 ] || exit "$mc"; }
       # `PUT pulls/{n}/merge` with `sha` is the head pin, and GitHub answers 409
       # for a head that moved. A 405 (not mergeable) is a different answer and
       # keeps the host's own words. The branch delete is cleanup after the merge:
@@ -5747,9 +5748,9 @@ case "$op" in
     # (`ssh://git@altssh.bitbucket.org:443/ws/repo`) as a port, and the colon
     # of an scp-style remote (`git@bitbucket.org:12345/repo`) as the start of
     # the path, so a numeric workspace survives. An empty slug is `unsupported`.
-    [ "$be" = "github" ] || { node "$here/plot-bitbucket-commit-status.ts" "$(node "$here/board/plot-bitbucket-slug.mjs" "$(git config --get remote.origin.url 2>/dev/null)")" "$@" || exit $?; exit 0; }
-    node "$here/plot-commit-status.ts" --check "$@" || exit $?
-    node "$here/plot-commit-status.ts" --repo "$(gh_origin_slug || echo GH_REPO_VIEW_FAILED)" "$@" || exit $?
+    [ "$be" = "github" ] || { plot_ts "$here/plot-bitbucket-commit-status.ts" "$(node "$here/board/plot-bitbucket-slug.mjs" "$(git config --get remote.origin.url 2>/dev/null)")" "$@" || exit $?; exit 0; }
+    plot_ts "$here/plot-commit-status.ts" --check "$@" || exit $?
+    plot_ts "$here/plot-commit-status.ts" --repo "$(gh_origin_slug || echo GH_REPO_VIEW_FAILED)" "$@" || exit $?
     ;;
 
   pr-comment)

@@ -179,6 +179,8 @@ set -uo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$script_dir/plot-tmp.sh"
+# The Node floor of the shipped scripts and bundles, checked in one place.
+. "$script_dir/plot-node-floor.sh"
 
 # The shared worker classifier. Sourced by both this script and
 # plot-fleet-scan.sh so a worker has ONE state, not one per reader.
@@ -2016,14 +2018,10 @@ if [ "$mode" = "start" ]; then
       echo "  Every bundle is tracked in git, so this is a broken or partial installation." >&2
       echo "  In a development checkout, run 'pnpm build:board'." >&2
     else
-      start_node_v="$(node --version 2>/dev/null)" || start_node_v=""
       echo "  The rule's bundle is $start_bundle" >&2
-      if [ -z "$start_node_v" ]; then
-        echo "  No usable 'node' was found on PATH. The bundle needs node 20 or newer." >&2
-      else
-        echo "  The bundle is present but answered nothing under node $start_node_v." >&2
-        echo "  Run it directly to see why: printf '%s\\t%s\\t%s' '$start_count' '$start_running' '$start_cost' | node '$start_bundle'" >&2
-      fi
+      plot_node_floor "  plot-dispatch" || exit 1
+      echo "  The bundle is present but answered nothing under node $plot_node_ver." >&2
+      echo "  Run it directly to see why: printf '%s\\t%s\\t%s' '$start_count' '$start_running' '$start_cost' | node '$start_bundle'" >&2
     fi
     exit 1
   fi
