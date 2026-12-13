@@ -23,7 +23,7 @@ import path from 'node:path';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
 
-const run = (cmd: string, args: any[]|readonly string[]) => {
+const run = (cmd: string, args: readonly string[]) => {
   try {
     return { out: execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), ok: true };
   } catch {
@@ -35,7 +35,7 @@ const run = (cmd: string, args: any[]|readonly string[]) => {
 export const roleOf = (configKey: string) => configKey.replace(/\s+app$/i, '').toLowerCase();
 
 /** True where `appId` is safe to use inside a file name: non-empty, no `/`, no `..`. */
-export const validAppId = (appId: string|string[]) => Boolean(appId) && !appId.includes('/') && !appId.includes('..');
+export const validAppId = (appId: string) => Boolean(appId) && !appId.includes('/') && !appId.includes('..');
 
 /**
  * Where an App's private key is expected, as the first step that applies:
@@ -87,17 +87,29 @@ export const resolveApp = (configKey: string, here: string) => {
   return { app: { appId, keyPath }, absent: false, reason: null };
 };
 
+/** An App as a `## Plot Config` key names it: its id and where its private key is. */
+export type App = { appId: string; keyPath: string };
+
 const b64url = (text: string) => Buffer.from(text).toString('base64url');
 
 /** An App JWT: `iat` 60 s back for clock drift, `exp` under GitHub's 10-minute ceiling. */
-export const appJwt = ({ appId, keyPath }) => {
+export const appJwt = ({ appId, keyPath }: App) => {
   const now = Math.floor(Date.now() / 1000);
   const input = `${b64url('{"alg":"RS256","typ":"JWT"}')}.${b64url(JSON.stringify({ iat: now - 60, exp: now + 540, iss: appId }))}`;
   return `${input}.${createSign('RSA-SHA256').update(input).sign(fs.readFileSync(keyPath)).toString('base64url')}`;
 };
 
-/** One GitHub API call; resolves to `{ status, body }`, status 0 where the request never completed. */
-export const call = async (credential: string|undefined, method: string, route: string, body: { state: string; context: string; description: string; target_url: string; }|undefined) => {
+/**
+ * One GitHub API call; resolves to `{ status, body }`, status 0 where the request never completed.
+ * `Answer` names the fields the caller reads from the response; each may be absent, because a
+ * failed call answers `{}` or GitHub's error body.
+ */
+export const call = async <Answer extends object>(
+  credential: string,
+  method: string,
+  route: string,
+  body?: Record<string, string>,
+): Promise<{ status: number; body: Partial<Answer> }> => {
   try {
     const res = await fetch(`${api}/${route}`, {
       method,
@@ -120,18 +132,18 @@ export const call = async (credential: string|undefined, method: string, route: 
  * where either call fails — the caller decides the exit code and message
  * prefix, since each of the three identities refuses differently.
  */
-export const installationToken = async (app: { appId: string; keyPath: any; }|null, repo: string|undefined) => {
+export const installationToken = async (app: App, repo: string) => {
   let jwt;
   try {
     jwt = appJwt(app);
   } catch {
     return { token: undefined, error: `App ${app.appId}'s key failed to sign a JWT` };
   }
-  const installation = await call(jwt, 'GET', `repos/${repo}/installation`);
+  const installation = await call<{ id: number }>(jwt, 'GET', `repos/${repo}/installation`);
   if (!installation.body.id) {
     return { token: undefined, error: `App ${app.appId} has no installation on ${repo} (HTTP ${installation.status})` };
   }
-  const minted = await call(jwt, 'POST', `app/installations/${installation.body.id}/access_tokens`);
+  const minted = await call<{ token: string }>(jwt, 'POST', `app/installations/${installation.body.id}/access_tokens`);
   if (!minted.body.token) {
     return { token: undefined, error: `could not mint an installation token for App ${app.appId} (HTTP ${minted.status})` };
   }

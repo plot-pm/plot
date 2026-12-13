@@ -38,7 +38,7 @@ import { call, installationToken, resolveApp } from './plot-github-app.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-const refuse = (code: string|number|null|undefined, message: string|null) => {
+const refuse: (code: number, message: string | null) => never = (code, message) => {
   process.stderr.write(`plot-host: commit-status — ${message}\n`);
   process.exit(code);
 };

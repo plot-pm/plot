@@ -31,10 +31,9 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { URL } from 'node:url';
 
 /** Replaces a state file's content in one rename. */
-const record = (file: fs.PathLike, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const record = (file: string, text: string) => {
   const scratch = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
   try {
     fs.writeFileSync(scratch, text, 'utf8');
@@ -45,14 +44,16 @@ const record = (file: fs.PathLike, text: string|NodeJS.ArrayBufferView<ArrayBuff
 };
 
 /** The pieces of the command line: `[role, harness, log, bound, states, command]`. */
-const parse = (argv: string[]) => {
+type Parsed = [role: string, harness: string, log: string, bound: number, states: string[], command: string[]];
+
+const parse = (argv: string[]): Parsed => {
   const split = argv.indexOf('--');
   const [role, harness, log, bound, ...states] = argv.slice(0, split);
   return [role, harness, log, Number(bound), states, argv.slice(split + 1)];
 };
 
 /** The bytes the command appended to the log since `offset`, as text; `''` where the log cannot be read. */
-const appendedSince = (log: fs.PathOrFileDescriptor, offset: number|undefined) => {
+const appendedSince = (log: string, offset: number) => {
   try {
     return fs.readFileSync(log).subarray(offset).toString('utf8');
   } catch {
@@ -66,10 +67,21 @@ const appendedSince = (log: fs.PathOrFileDescriptor, offset: number|undefined) =
  *
  * @returns `[code, line]`; `line` is `''` for none.
  */
-const classified = async (role: any, harness: any, bound: any, code: number, status: any, ranSeconds: number, output: string) => {
+/** The `run` export of `board/plot-prompt-exit.mjs`, built from `packages/board/src/server/entry/prompt-exit.ts`. */
+type PromptExitRun = (argv: readonly string[], stdin: string, write: (s: string) => void, warn: (s: string) => void) => number;
+
+const classified = async (
+  role: string,
+  harness: string,
+  bound: number,
+  code: number,
+  status: number,
+  ranSeconds: number,
+  output: string,
+): Promise<[number, string]> => {
   let answer = '';
   try {
-    const { run } = await import(path.join(import.meta.dirname, 'board', 'plot-prompt-exit.mjs'));
+    const { run }: { run: PromptExitRun } = await import(path.join(import.meta.dirname, 'board', 'plot-prompt-exit.mjs'));
     const argv = [status, harness, Math.floor(Date.now() / 1000), bound, ranSeconds, 0, 0].map(String);
     run(argv, output, (text: string) => (answer += text), () => {});
   } catch {
@@ -92,7 +104,7 @@ const classified = async (role: any, harness: any, bound: any, code: number, sta
   }
 };
 
-const wait = (role: any, harness: undefined, log: string|number|Buffer<ArrayBufferLike>|URL|undefined, bound: number|undefined, states: undefined, command: string[]|undefined) => {
+const wait = (role: string, harness: string, log: string, bound: number, states: string[], command: string[]) => {
   const offset = fs.existsSync(log) ? fs.statSync(log).size : 0;
   const startedAt = Date.now();
   const out = fs.openSync(log, 'a');
@@ -103,9 +115,9 @@ const wait = (role: any, harness: undefined, log: string|number|Buffer<ArrayBuff
     bound > 0
       ? setTimeout(() => {
           timedOut = true;
-          const signal = (name: string|number|undefined) => {
+          const signal = (name: NodeJS.Signals) => {
             try {
-              process.kill(-child.pid, name);
+              process.kill(-Number(child.pid), name);
             } catch {
               /* already gone */
             }
@@ -119,7 +131,7 @@ const wait = (role: any, harness: undefined, log: string|number|Buffer<ArrayBuff
     if (ended) return;
     ended = true;
     if (timer) clearTimeout(timer);
-    let [final, line] = [code, why];
+    let [final, line]: [number, string] = [code, why];
     if (timedOut) [final, line] = [124, `the ${role} run was ended at its time bound`];
     else if (why === '') {
       const output = appendedSince(log, offset).split('\n').slice(-200).join('\n');
@@ -138,10 +150,10 @@ const wait = (role: any, harness: undefined, log: string|number|Buffer<ArrayBuff
   };
   child.on('error', (err) => void end(127, 127, `the ${role} run did not start: ${err.message}`));
   // A signalled exit reads as status 124 to the rule, as the `command` runner passes it.
-  child.on('close', (status, signal) => void end(status ?? 128 + (constants.signals[signal] ?? 0), status ?? 124, ''));
+  child.on('close', (status, signal) => void end(status ?? 128 + ((signal && constants.signals[signal]) ?? 0), status ?? 124, ''));
 };
 
-const launch = (role: string, harness: string|undefined, log: string|undefined, bound: undefined, states: undefined, command: undefined) => {
+const launch = (role: string, harness: string, log: string, bound: number, states: string[], command: string[]) => {
   const waiter = spawn(process.execPath, [process.argv[1], '--wait', role, harness, log, String(bound), ...states, '--', ...command], {
     detached: true,
     stdio: ['pipe', 'ignore', 'ignore'],

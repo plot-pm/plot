@@ -60,12 +60,15 @@ const readOwner = () => {
   }
 };
 
+/** The `code` an fs or process error carries, or undefined where the thrown value has none. */
+const codeOf = (err: unknown) => (typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined);
+
 const isAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    return err.code === 'EPERM';
+    return codeOf(err) === 'EPERM';
   }
 };
 
@@ -76,7 +79,7 @@ const isAlive = (pid: number) => {
 // and only a dotted id is read that way: a bare number is the pid itself,
 // including a 7-digit Linux pid (`kernel.pid_max` 4194304). Anything else is
 // no pid at all, and its lock breaks only by age.
-const osPid = (holder: any) => {
+const osPid = (holder: string) => {
   const match = /^([1-9][0-9]*)(?:\.[0-9]+)?$/.exec(holder ?? '');
   return match ? Number(match[1]) : null;
 };
@@ -114,7 +117,7 @@ const take = () => {
       return 0;
     } catch (err) {
       fs.rmSync(staging, { recursive: true, force: true });
-      if (err.code !== 'EEXIST' && err.code !== 'ENOTEMPTY') throw err;
+      if (codeOf(err) !== 'EEXIST' && codeOf(err) !== 'ENOTEMPTY') throw err;
     }
     const held = readOwner();
     if (held && (!alive(held.pid) || Date.now() - held.at > staleMs)) {
