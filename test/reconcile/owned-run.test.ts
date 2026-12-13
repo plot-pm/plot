@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, rmSync, readdirSync, writeFileSync, mkdirSync, copyFileSync, existsSync, realpathSync, type PathLike } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, writeFileSync, mkdirSync, copyFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -201,7 +201,7 @@ test('one entry fails the run even with PLOT_LEAK_CEILING set', (t) => {
 // 0 fails it.
 test('an entry a child removes within the default grace period passes and is named', (t) => {
   const tmp = privateTmp(t);
-  const env = { ...process.env, TMPDIR: tmp };
+  const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: tmp };
   delete env.PLOT_OWNED_RUN_GRACE_S;
   const res = spawnSync('bash', [wrapper, 'sh', '-c',
     'mkdir "$TMPDIR/plot-late-abc123"; (sleep 1; rmdir "$TMPDIR/plot-late-abc123") >/dev/null 2>&1 & exit 0'], {
@@ -288,8 +288,11 @@ test('a run killed at its bound reports the bound, not a leak', (t) => {
 // root and the run ends before the case is testing anything. The fixture command
 // announces itself by creating a marker, which is the only observation that says
 // the wrapper reached `"$@"`.
-const signalRun = (tmp: PathLike, signal: string|number|undefined) =>
-  new Promise((resolve) => {
+/** How the wrapper's process ended: an exit code, or the signal that killed it. */
+type SignalEnd = { code: number | null; sig: NodeJS.Signals | null };
+
+const signalRun = (tmp: string, signal: NodeJS.Signals) =>
+  new Promise<SignalEnd>((resolve) => {
     const child = spawn(
       'bash',
       // THE FIXTURE FORWARDS THE SIGNAL TO ITS OWN CHILD. `sh` exits on TERM
@@ -334,7 +337,7 @@ test('SIGTERM removes the root and exits 143', async (t) => {
 // removes — not a scatter of fixtures across the operator's temp directory.
 test('a SIGKILL leaves at most one plot-run directory for the sweep', async (t) => {
   const tmp = privateTmp(t);
-  await new Promise((resolve) => {
+  await new Promise<void>((resolve) => {
     const child = spawn('bash', [wrapper, 'sh', '-c', 'mkdir -p "$TMPDIR/plot-fixture-one" "$TMPDIR/plot-fixture-two"; exec sleep 30'], {
       cwd: repoRoot,
       env: { ...process.env, TMPDIR: tmp },
@@ -398,7 +401,7 @@ test('the registry check still fails on a manifest under the original os.tmpdir(
     JSON.stringify({ worktree: desk, branch: 'bug/fixture' }),
   );
 
-  const env = { ...process.env, TMPDIR: tmp };
+  const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: tmp };
   delete env.PLOT_REPO_ROOT;
   const res = spawnSync('bash', [path.join(repo, 'scripts', 'owned-run.sh'), 'sh', '-c', 'exit 0'], {
     encoding: 'utf8',

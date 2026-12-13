@@ -19,12 +19,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { git, makeApproveSandbox } from './approve-sandbox.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 
-let tmp: fs.PathLike, origin, repo: string, stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor;
+let tmp: string, repo: string, stubDir: string, statePath: string;
 
 // A real PR always names a head, and `readHeadOf` now resolves it through
 // git AND reads what the head changes against its MERGE BASE with the
@@ -68,11 +69,14 @@ function pushPlanHead(planRel: string, label: string) {
   }
 }
 
-function run(args: string[], { cwd = repo, expectFail = false, env = {} } = {}) {
+/** Where the script runs, whether a refusal is expected, and variables added to its environment. */
+type RunOpts = { cwd?: string; expectFail?: boolean; env?: NodeJS.ProcessEnv };
+
+function run(args: string[], { cwd = repo, expectFail = false, env = {} }: RunOpts = {}) {
   try {
     // A fleet worker's own loop sets PLOT_UNATTENDED; only a test that means to
     // assert the unattended refusal passes it back in.
-    const childEnv = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github', ...env };
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github', ...env };
     if (!('PLOT_UNATTENDED' in env)) delete childEnv.PLOT_UNATTENDED;
     const out = execFileSync('bash', [approve, ...args], {
       encoding: 'utf8',
@@ -83,20 +87,27 @@ function run(args: string[], { cwd = repo, expectFail = false, env = {} } = {}) 
     if (expectFail) assert.fail(`expected a refusal, got:\n${out}`);
     return { code: 0, out, err: '' };
   } catch (e) {
-    if (!expectFail) assert.fail(`unexpected failure:\n${e.stdout}\n${e.stderr}`);
-    return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
+    const f = execFailure(e);
+    if (!expectFail) assert.fail(`unexpected failure:\n${f.stdout}\n${f.stderr}`);
+    return { code: f.status, out: f.stdout || '', err: f.stderr || '' };
   }
 }
 
 /** The stubbed host's view of the world — mutable, so a merge is visible next call. */
-function setHostState(s: { number: number; state: string; draft: boolean; headSha?: any; mergeFails?: boolean; refuse?: string; }) {
+/** The PR the `gh` stub answers for, and how its merge behaves. */
+type HostState = { number: number; state: string; draft: boolean; headSha?: string; mergeFails?: boolean; refuse?: string };
+
+function setHostState(s: HostState) {
   fs.writeFileSync(statePath, JSON.stringify(s));
 }
-function hostState() {
+function hostState(): HostState {
   return JSON.parse(fs.readFileSync(statePath, 'utf8'));
 }
 
-const PLAN = (extra = {}) => `# Approve me
+/** The `## Status` fields a test sets on the plan; every one is optional. */
+type PlanFields = { phase?: string; story?: string; sprint?: string; review?: string; impl?: string; approved?: string };
+
+const PLAN = (extra: PlanFields = {}) => `# Approve me
 
 ## Status
 
@@ -172,9 +183,9 @@ after(() => {
 });
 
 /** A fresh sandbox with a real bare origin — the script pushes for real. */
-function makeRepo(planBody = PLAN(), files = {}) {
+function makeRepo(planBody = PLAN(), files: Record<string, string> = {}) {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
-  ({ tmp, origin, repo } = makeApproveSandbox({
+  ({ tmp, repo } = makeApproveSandbox({
     prefix: 'plot-approve-',
     claudeMd: '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n- **Sprint directory:** docs/sprints/\n- **People:** jwloka = Jan Wloka; eins78 = Max Albrecht\n',
     planRel: 'docs/plans/2026-08-17-approve-me.md',
@@ -213,7 +224,7 @@ beforeEach(() => {
 // refusals and zero callers. These tests drive the script.
 
 /** A plan naming its branches under NO `###` heading — the historical shape. */
-const UNNAMED_PLAN = (extra = {}) => `# Approve me
+const UNNAMED_PLAN = (extra: { phase?: string; review?: string; approved?: string; deferred?: boolean } = {}) => `# Approve me
 
 ## Status
 
@@ -733,7 +744,7 @@ test('approve: the phase gate lets its commit through while the plan is still Dr
       });
       return 0;
     } catch (e) {
-      return e.status;
+      return execFailure(e).status;
     }
   };
 
@@ -811,7 +822,8 @@ function runScript(script: string, args: string[]) {
     });
     return { code: 0, out, err: '' };
   } catch (e) {
-    return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
+    const f = execFailure(e);
+    return { code: f.status, out: f.stdout || '', err: f.stderr || '' };
   }
 }
 
@@ -842,10 +854,11 @@ test('approve: a rate-limited host stops the approval with its own reason, and p
   assertNothingWritten(shaBefore);
 });
 
-for (const [code, reason] of [
+const throttledExits: [number, string][] = [
   [3, 'plot-host: HTTP 429 — rate limit for this resource has been exceeded'],
   [5, 'plot-host: host throttled — the window\'s quota is spent'],
-]) {
+];
+for (const [code, reason] of throttledExits) {
   test(`approve: pr-state exit ${code} stops the approval as unasked, not as absent`, () => {
     makeRepo();
     const shaBefore = git(repo, 'rev-parse', 'origin/main').trim();

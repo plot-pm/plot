@@ -14,7 +14,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const accessor = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-config.sh');
 
-let tmp: fs.PathLike;
+let tmp: string;
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-config-'));
   fs.writeFileSync(path.join(tmp, 'CLAUDE.md'), `# Some project

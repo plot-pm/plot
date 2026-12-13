@@ -125,7 +125,7 @@ test('desk: the reaper reaps nothing here, and says so', () => {
 });
 
 test('desk: the count joins the summary footer', () => {
-  const footer = report.trim().split('\n').at(-1);
+  const footer = report.trim().split('\n').at(-1) ?? '';
   assert.match(footer, /^summary: /);
   assert.match(footer, /desks=\d+/, `the footer must be machine-countable:\n${footer}`);
 });

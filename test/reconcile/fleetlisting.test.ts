@@ -43,15 +43,17 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 // EVERY TEMP PATH REMOVED BY THE EXACT NAME `mkdtempSync` RETURNED, never a
 // glob over the shared temp directory.
-function trackTemp(dir: string) {
-  (trackTemp.paths ??= []).push(dir);
+const tracked: string[] = [];
+const trackTemp = (dir: string) => {
+  tracked.push(dir);
   return dir;
-}
+};
 process.on('exit', () => {
-  for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of tracked) fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -141,7 +143,9 @@ ${branches.map((b) => `- \`${b}\` — do the thing`).join('\n')}
 }
 
 /** Run the scan, returning stdout, the tagged stderr notes, and the host calls. */
-function runScan({ repo, scripts, log }, env = {}) {
+type ListingFixture = ReturnType<typeof makeRepo>;
+
+function runScan({ repo, scripts, log }: ListingFixture, env: NodeJS.ProcessEnv = {}) {
   fs.rmSync(log, { force: true });
   const scan = path.join(scripts, 'plot-fleet-scan.sh');
   let stdout = '';
@@ -155,8 +159,9 @@ function runScan({ repo, scripts, log }, env = {}) {
     });
     stdout = proc;
   } catch (e) {
-    stdout = e.stdout ?? '';
-    stderr = e.stderr ?? '';
+    const failure = execFailure(e);
+    stdout = failure.stdout ?? '';
+    stderr = failure.stderr ?? '';
   }
   // execFileSync only gives stderr on failure, so re-run capturing both when the
   // first call succeeded. One extra run is acceptable in a fixture and keeps the
@@ -248,7 +253,7 @@ test('the arrival marker is the last listing line, so a cut listing carries none
 
   // A scan killed while it prints the rows has printed no `.list-arrived`, and
   // `scanOnce` adopts a killed scan's listing only where that line came last.
-  assert.match(lines.at(-1), /^\.list-arrived\t1\t-\t-$/, 'the arrival marker ends the listing');
+  assert.match(lines.at(-1) ?? '', /^\.list-arrived\t1\t-\t-$/, 'the arrival marker ends the listing');
   const { calls } = runScan(fx, { PLOT_PR_LISTING: lines.slice(0, -1).join('\n') });
   assert.ok(prListCalls(calls) > 0, 'a listing cut before its last line is not carried');
 });

@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-skill-script-paths.sh');
 
-const run = (root: string|undefined) => spawnSync('bash', root ? [gate, root] : [gate], { encoding: 'utf8' });
+const run = (root?: string) => spawnSync('bash', root ? [gate, root] : [gate], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one spoke SKILL.md with the given lines and both

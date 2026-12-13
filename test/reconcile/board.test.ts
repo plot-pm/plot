@@ -46,7 +46,10 @@ const ARGS = ['https://example.test/pr/1', 'Ready', 'acme', '7'];
 // subcommands that should exit non-zero; everything else answers with canned
 // JSON good enough for the step that consumes it. Each invocation appends its
 // argv to a log, so tests can assert which steps were reached.
-function sandbox({ fail = [], statusOptions = [{ name: 'Ready', id: 'opt-ready' }] } = {}) {
+type StatusOption = { name: string; id: string };
+type SandboxOptions = { fail?: string[]; statusOptions?: StatusOption[] };
+
+function sandbox({ fail = [], statusOptions = [{ name: 'Ready', id: 'opt-ready' }] }: SandboxOptions = {}) {
   const dir = scratch('plot-board-');
   const bin = path.join(dir, 'bin');
   const repo = path.join(dir, 'repo');
@@ -325,7 +328,7 @@ test('update-board: the caller scan actually finds invocations', () => {
 
 test('update-board: uses no bash-4-only constructs (macOS ships bash 3.2)', () => {
   const src = readFileSync(updater, 'utf8');
-  const banned = [
+  const banned: [RegExp, string][] = [
     [/\bdeclare\s+-A\b/, 'declare -A (associative arrays)'],
     [/\blocal\s+-A\b/, 'local -A (associative arrays)'],
     [/\bmapfile\b/, 'mapfile'],

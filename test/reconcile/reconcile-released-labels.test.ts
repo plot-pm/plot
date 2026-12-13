@@ -29,13 +29,16 @@ after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true 
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
+/** A stub `gh`: the directory holding it, and the calls it recorded. */
+type GhStub = { dir: string; calls: () => string[] };
+
 /** A `gh` that lists issue #7 as closed with `labels`, and records every call. */
-const stubGh = (labels: any[]) => {
+const stubGh = (labels: string[]): GhStub => {
   const dir = tmp('relabels-gh');
   const log = path.join(dir, 'calls.log');
   const issue = JSON.stringify([{
     number: 7, title: 'Seven', url: '', createdAt: '', assignees: [],
-    closedAt: '2026-01-02T00:00:00Z', labels: labels.map((name: any) => ({ name })),
+    closedAt: '2026-01-02T00:00:00Z', labels: labels.map((name) => ({ name })),
   }]);
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(log)}
@@ -83,10 +86,10 @@ before(() => {
   git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
 });
 
-let scanTmpdir;
-const runScan = (stub: { dir: any; calls?: () => string[]; }, extraEnv = {}) => {
+let scanTmpdir: string | undefined;
+const runScan = (stub: GhStub, extraEnv: NodeJS.ProcessEnv = {}) => {
   scanTmpdir ??= tmp('relabels-tmpdir');
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     TMPDIR: scanTmpdir,
     PLOT_BUDGET_HOME: scanTmpdir,
@@ -104,14 +107,14 @@ const sectionOf = (out: string) => {
   return at < 0 ? null : lines.slice(at, at + 3);
 };
 
-const writes = (stub: { dir?: string; calls: any; }) => stub.calls().filter((l: string) => /issue (edit|comment|close)|label create|api -X (POST|PATCH|DELETE)/.test(l));
+const writes = (stub: GhStub) => stub.calls().filter((l: string) => /issue (edit|comment|close)|label create|api -X (POST|PATCH|DELETE)/.test(l));
 
 test('one drifted issue prints 1 and the --yes command, and nothing is written', () => {
   const stub = stubGh(['bug']);
   const out = runScan(stub);
   const section = sectionOf(out);
   assert.notEqual(section, null, `the section is missing from:\n${out}`);
-  assert.match(section[1], /^ {2}1 issue\(s\) — run: node .*plot-released-labels\.mjs --yes$/);
+  assert.match(section?.[1] ?? '', /^ {2}1 issue\(s\) — run: node .*plot-released-labels\.mjs --yes$/);
   assert.deepEqual(writes(stub), [], `the dry run wrote:\n${stub.calls().join('\n')}`);
 });
 

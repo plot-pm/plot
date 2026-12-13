@@ -14,12 +14,13 @@ import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, readFileSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+const tempDirs: string[] = [];
 const trackTemp = (dir: string) => {
-  (trackTemp.paths ??= []).push(dir);
+  tempDirs.push(dir);
   return dir;
 };
 process.on('exit', () => {
-  for (const dir of trackTemp.paths ?? []) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
 });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,18 +30,29 @@ const API = 'https://api.bitbucket.org/2.0';
 
 const sq = (s: string) => s.replace(/'/g, `'\\''`);
 
+/** One Bitbucket commit status, as `GET .../commit/<sha>/statuses` lists it. */
+type BbStatus = { key: string; state: string; created_on: string };
+
+/** A head's statuses, a read that fails on its first page, or a first page whose `next` page fails. */
+type StatusAnswer = BbStatus[] | { fail: true } | { failPage2: BbStatus[] };
+
+/** A Bitbucket pull request, as `pr` builds it for the stub to answer. */
+type BbPr = ReturnType<typeof pr>;
+
+type BbStubSpec = { prs: BbPr[]; statuses?: Record<string, StatusAnswer> };
+
 // `statuses` maps a head sha to its statuses (an array), to `{ fail: true }`
 // for a read that fails on its first page, or to `{ failPage2: [...] }` for a
 // first page that names a `next` page whose read fails.
-const makeBbStub = ({ prs, statuses = {} }) => {
+const makeBbStub = ({ prs, statuses = {} }: BbStubSpec) => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-bs-stub-')));
   const calls = path.join(dir, 'bb.calls');
   writeFileSync(calls, '');
   const sdir = path.join(dir, 'statuses');
   mkdirSync(sdir);
   for (const [sha, answer] of Object.entries(statuses)) {
-    if (answer.fail) writeFileSync(path.join(sdir, `${sha}.fail`), '');
-    else if (answer.failPage2) {
+    if ('fail' in answer) writeFileSync(path.join(sdir, `${sha}.fail`), '');
+    else if ('failPage2' in answer) {
       writeFileSync(path.join(sdir, `${sha}.json`), JSON.stringify({
         values: answer.failPage2, next: `${API}/repositories/{ws}/{repo}/commit/${sha}/statuses?page=2`,
       }));
@@ -83,8 +95,13 @@ const makeRepo = (config = '') => {
   return repo;
 };
 
-const run = (args: string[], { repo, stub }: { repo: any; stub: { dir: any; statusCalls: () => string[]; }; }) => {
-  const env = {
+type BbStub = ReturnType<typeof makeBbStub>;
+
+/** What one `plot-host.sh` run printed and how it exited. */
+type RunResult = { code: number | null; stdout: string; stderr: string };
+
+const run = (args: string[], { repo, stub }: { repo: string; stub: BbStub }): RunResult => {
+  const env: NodeJS.ProcessEnv = {
     ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: '',
     PLOT_BUDGET_HOME: path.join(stub.dir, 'budget-home'), PLOT_BUDGET_ACCOUNT: 'bitbucket-build-statuses-test',
     JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok',
@@ -94,7 +111,9 @@ const run = (args: string[], { repo, stub }: { repo: any; stub: { dir: any; stat
   return { code: res.status, stdout: res.stdout, stderr: res.stderr };
 };
 
-const pr = ({ id, sha, state = 'OPEN', updated = `2026-12-01T10:${String(id % 60).padStart(2, '0')}:00Z` }) => ({
+type PrSpec = { id: number; sha: string; state?: string; updated?: string };
+
+const pr = ({ id, sha, state = 'OPEN', updated = `2026-12-01T10:${String(id % 60).padStart(2, '0')}:00Z` }: PrSpec) => ({
   id, title: `b${id}`, state, draft: false,
   source: { branch: { name: `b${id}` }, commit: { hash: sha } },
   destination: { branch: { name: 'main' } },
@@ -104,9 +123,29 @@ const pr = ({ id, sha, state = 'OPEN', updated = `2026-12-01T10:${String(id % 60
 
 const status = (key: string, state: string, created_on = '2026-12-01T10:00:00Z') => ({ key, state, created_on });
 
-const listRows = (out: { code: any; stdout: any; stderr: any; }) => {
+/** One row `pr-list --rich` prints, in the fields these tests read. */
+type ListRow = {
+  head: string;
+  checks: string;
+  checksSha?: string;
+  failing_checks?: string[];
+  checksLookup?: string;
+  ciChecks?: string;
+  plotReview?: string;
+  plotReviewSha?: string;
+  plotReviewAt?: string;
+};
+
+const listRows = (out: RunResult) => {
   assert.equal(out.code, 0, out.stderr);
-  return new Map(out.stdout.trim().split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).map((r: { head: any; }) => [r.head, r]));
+  return new Map(out.stdout.trim().split('\n').filter(Boolean).map((l: string): ListRow => JSON.parse(l)).map((r) => [r.head, r]));
+};
+
+/** The row for `head`; a missing row throws, as reading a field of it would. */
+const rowAt = (rows: Map<string, ListRow>, head: string): ListRow => {
+  const row = rows.get(head);
+  if (row === undefined) throw new Error(`no row for ${head}`);
+  return row;
 };
 
 test('bitbucket build statuses: each state folds into the row on pr-list', () => {
@@ -120,11 +159,11 @@ test('bitbucket build statuses: each state folds into the row on pr-list', () =>
     },
   });
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
-  const pick = (r: unknown) => ({ checks: r.checks, checksSha: r.checksSha, failing_checks: r.failing_checks });
-  assert.deepEqual(pick(rows.get('b1')), { checks: 'green', checksSha: 'aaa111', failing_checks: [] });
-  assert.deepEqual(pick(rows.get('b2')), { checks: 'failing', checksSha: 'bbb222', failing_checks: ['ci/lint'] });
-  assert.deepEqual(pick(rows.get('b3')), { checks: 'pending', checksSha: 'ccc333', failing_checks: [] });
-  assert.deepEqual(pick(rows.get('b4')), { checks: 'unknown', checksSha: 'ddd444', failing_checks: [] });
+  const pick = (r: ListRow) => ({ checks: r.checks, checksSha: r.checksSha, failing_checks: r.failing_checks });
+  assert.deepEqual(pick(rowAt(rows, 'b1')), { checks: 'green', checksSha: 'aaa111', failing_checks: [] });
+  assert.deepEqual(pick(rowAt(rows, 'b2')), { checks: 'failing', checksSha: 'bbb222', failing_checks: ['ci/lint'] });
+  assert.deepEqual(pick(rowAt(rows, 'b3')), { checks: 'pending', checksSha: 'ccc333', failing_checks: [] });
+  assert.deepEqual(pick(rowAt(rows, 'b4')), { checks: 'unknown', checksSha: 'ddd444', failing_checks: [] });
   for (const r of rows.values()) assert.equal(r.checksLookup, undefined);
 });
 
@@ -146,7 +185,7 @@ test('bitbucket build statuses: pr-list answers while its own stdin stays open',
 
 test('bitbucket build statuses: a head with no status reads unknown, never none or green', () => {
   const stub = makeBbStub({ prs: [pr({ id: 1, sha: 'aaa111' })] });
-  const row = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })).get('b1');
+  const row = rowAt(listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })), 'b1');
   assert.equal(row.checks, 'unknown');
   assert.equal(row.checksSha, '');
   assert.deepEqual(row.failing_checks, []);
@@ -158,7 +197,7 @@ test('bitbucket build statuses: a newer SUCCESSFUL after an older FAILED of the 
     prs: [pr({ id: 1, sha: 'aaa111' })],
     statuses: { aaa111: [status('ci/build', 'SUCCESSFUL', '2026-12-01T11:00:00Z'), status('ci/build', 'FAILED', '2026-12-01T10:00:00Z')] },
   });
-  assert.equal(listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })).get('b1').checks, 'green');
+  assert.equal(rowAt(listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })), 'b1').checks, 'green');
 });
 
 test('bitbucket build statuses: plot/review is not a check', () => {
@@ -170,9 +209,9 @@ test('bitbucket build statuses: plot/review is not a check', () => {
     },
   });
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
-  assert.equal(rows.get('b1').checks, 'unknown', 'a head whose only status is the review has no build');
-  assert.equal(rows.get('b2').checks, 'failing');
-  assert.deepEqual(rows.get('b2').failing_checks, ['ci/build']);
+  assert.equal(rowAt(rows, 'b1').checks, 'unknown', 'a head whose only status is the review has no build');
+  assert.equal(rowAt(rows, 'b2').checks, 'failing');
+  assert.deepEqual(rowAt(rows, 'b2').failing_checks, ['ci/build']);
 });
 
 test('bitbucket build statuses: the cap holds over 50 open rows', () => {
@@ -206,7 +245,7 @@ test('bitbucket build statuses: a read that fails mid-walk reads broken and the 
     prs: [pr({ id: 1, sha: 'aaa111' })],
     statuses: { aaa111: { failPage2: [status('ci/build', 'SUCCESSFUL')] } },
   });
-  const row = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })).get('b1');
+  const row = rowAt(listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })), 'b1');
   assert.equal(row.checks, 'unknown', 'a partial walk is never green');
   assert.equal(row.checksLookup, 'broken');
   assert.equal(row.checksSha, '');
@@ -217,7 +256,7 @@ test('bitbucket build statuses: CI jenkins with an unreadable Jenkins reads stat
   makeUnreachableJen(stub.dir);
   const repo = makeRepo('- **CI:** jenkins\n- **Jenkins instance:** ci.test/webbloqs/continuous-build-multi\n');
   const out = run(['pr-list', '--rich'], { repo, stub });
-  const row = listRows(out).get('b1');
+  const row = rowAt(listRows(out), 'b1');
   assert.match(out.stderr, /jenkins unreachable/);
   assert.equal(row.checks, 'failing');
   assert.deepEqual(row.failing_checks, ['ci/build']);
@@ -277,12 +316,12 @@ test('bitbucket build statuses: pr-list reads plot/review in GitHub\'s words, bo
     },
   });
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
-  const pick = (r: unknown) => ({ plotReview: r.plotReview, plotReviewSha: r.plotReviewSha, plotReviewAt: r.plotReviewAt });
-  assert.deepEqual(pick(rows.get('b1')), { plotReview: 'absent', plotReviewSha: undefined, plotReviewAt: undefined });
-  assert.deepEqual(pick(rows.get('b2')), { plotReview: 'success', plotReviewSha: 'bbb222', plotReviewAt: '2026-12-01T10:30:00Z' });
-  assert.equal(rows.get('b3').plotReview, 'failure');
-  assert.equal(rows.get('b3').plotReviewSha, 'ccc333');
-  assert.equal(rows.get('b4').plotReview, 'pending');
+  const pick = (r: ListRow) => ({ plotReview: r.plotReview, plotReviewSha: r.plotReviewSha, plotReviewAt: r.plotReviewAt });
+  assert.deepEqual(pick(rowAt(rows, 'b1')), { plotReview: 'absent', plotReviewSha: undefined, plotReviewAt: undefined });
+  assert.deepEqual(pick(rowAt(rows, 'b2')), { plotReview: 'success', plotReviewSha: 'bbb222', plotReviewAt: '2026-12-01T10:30:00Z' });
+  assert.equal(rowAt(rows, 'b3').plotReview, 'failure');
+  assert.equal(rowAt(rows, 'b3').plotReviewSha, 'ccc333');
+  assert.equal(rowAt(rows, 'b4').plotReview, 'pending');
   assert.equal(stub.statusCalls().length, 4, 'one status read per open head, the review included');
 });
 
@@ -294,7 +333,7 @@ test('bitbucket build statuses: a plot/review on an older commit is not the head
       newhead: [status('ci/build', 'SUCCESSFUL')],
     },
   });
-  const row = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })).get('b1');
+  const row = rowAt(listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub })), 'b1');
   assert.equal(row.plotReview, 'absent');
   assert.equal(row.plotReviewSha, undefined);
   assert.ok(stub.statusCalls().every((l) => l.includes('/commit/newhead/')), stub.statusCalls().join('\n'));
@@ -310,15 +349,15 @@ test('bitbucket build statuses: plot/review leaves the CI colour alone', () => {
   });
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
   for (const head of ['b1', 'b2']) {
-    assert.equal(rows.get(head).checks, 'green', `${head}: a review is not a check`);
-    assert.equal(rows.get(head).ciChecks, 'green', `${head}: ciChecks leaves plot/review out`);
-    assert.deepEqual(rows.get(head).failing_checks, []);
+    assert.equal(rowAt(rows, head).checks, 'green', `${head}: a review is not a check`);
+    assert.equal(rowAt(rows, head).ciChecks, 'green', `${head}: ciChecks leaves plot/review out`);
+    assert.deepEqual(rowAt(rows, head).failing_checks, []);
   }
 });
 
 test('bitbucket build statuses: a row whose read failed or was skipped carries no plotReview', () => {
   const prs = [pr({ id: 1, sha: 'aaa111' }), ...Array.from({ length: SHA_LOOKUPS_PER_PASS }, (_, i) => pr({ id: i + 10, sha: `sha${i + 10}` }))];
-  const statuses = { aaa111: { fail: true }, ...Object.fromEntries(prs.slice(1).map((p) => [p.source.commit.hash, [status('ci/build', 'SUCCESSFUL')]])) };
+  const statuses: Record<string, StatusAnswer> = { aaa111: { fail: true }, ...Object.fromEntries(prs.slice(1).map((p) => [p.source.commit.hash, [status('ci/build', 'SUCCESSFUL')]])) };
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub: makeBbStub({ prs, statuses }) }));
   const notAsked = [...rows.values()].filter((r) => r.checksLookup !== undefined);
   assert.ok(notAsked.length >= 1);

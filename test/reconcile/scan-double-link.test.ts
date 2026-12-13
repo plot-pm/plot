@@ -35,8 +35,8 @@ const write = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLi
 };
 // Split the report by its `== N. … ==` headings, as scan.test.ts does.
 const splitSections = (text: string) => {
-  const out = {};
-  let cur = null;
+  const out: Record<string, string> = {};
+  let cur: string | null = null;
   for (const line of text.split('\n')) {
     const m = /^== (\d+)\. /.exec(line);
     if (m) { cur = m[1]; out[cur] = ''; continue; }
@@ -142,14 +142,14 @@ test('a design-phase plan double-linked names its own reason for having no fix c
     sections['1'],
     /2026-01-03-design-both\.md — phase 'Design' but linked in both plans\/active\/ and plans\/delivered\/ \(no unambiguous fix — Design names neither index\)/,
   );
-  const planLine = sections['1'].split('\n').findIndex((l: string|string[]) => l.includes('2026-01-03-design-both.md'));
+  const planLine = sections['1'].split('\n').findIndex((l: string) => l.includes('2026-01-03-design-both.md'));
   assert.ok(!sections['1'].split('\n')[planLine + 1]?.includes('fix:'),
     'a phase outside both lists still prints no fix: line — picking one would guess');
 });
 
 test('the double-link case appears once per plan, not twice', () => {
   const sections = splitSections(report);
-  const hits = (name: string) => sections['1'].split('\n').filter((l: string|any[]) => l.includes(name)).length;
+  const hits = (name: string) => sections['1'].split('\n').filter((l: string) => l.includes(name)).length;
   assert.equal(hits('2026-01-01-released-both.md'), 1);
   assert.equal(hits('2026-01-02-draft-both.md'), 1);
   assert.equal(hits('2026-01-03-design-both.md'), 1);
