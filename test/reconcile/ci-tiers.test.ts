@@ -3,7 +3,7 @@
 //
 // `ci.yml` has `select` (tier 0), `gates` (tier 1: the static steps), the
 // tier-2 jobs (`checks`, `corpus`, `helper-contracts-1`, `helper-contracts-2`,
-// `board-integration`, `macos-shell-contract`) and the process census (tier 3: `census-head` and
+// `board-integration`, `macos-shell-contract`, `node-floor`) and the process census (tier 3: `census-head` and
 // `census-base` in parallel, `census-compare` after both). A failed `gates`
 // skips every job still waiting only when each of them says
 // `needs: [..., gates]` and tests `needs.gates.result == 'success'`; a job
@@ -24,7 +24,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CI = fs.readFileSync(path.join(here, '..', '..', '.github', 'workflows', 'ci.yml'), 'utf8');
 
-const TIER_2 = ['checks', 'corpus', 'helper-contracts-1', 'helper-contracts-2', 'board-integration', 'macos-shell-contract'];
+const TIER_2 = ['checks', 'corpus', 'helper-contracts-1', 'helper-contracts-2', 'board-integration', 'macos-shell-contract', 'node-floor'];
 const TIER_3 = ['census-head', 'census-base', 'census-compare'];
 const GATES_CAP_MINUTES = 4;
 
@@ -408,6 +408,8 @@ test('validate passes a skipped checks job only where the selection named it fal
     HELPER_CONTRACTS_SELECTED: 'false',
     BOARD_INTEGRATION: 'skipped',
     BOARD_INTEGRATION_SELECTED: 'false',
+    NODE_FLOOR: 'skipped',
+    NODE_FLOOR_SELECTED: 'false',
   };
   assert.equal(requireRun(plan), 0, 'a plan-only selection');
   assert.equal(requireRun({ ...plan, CHECKS_SELECTED: 'true' }), 1, 'checks skipped while selected');
@@ -428,6 +430,8 @@ test('validate passes a plan-only selection whose contract readers ran, and fail
     HELPER_CONTRACTS_SELECTED: 'true',
     BOARD_INTEGRATION: 'skipped',
     BOARD_INTEGRATION_SELECTED: 'false',
+    NODE_FLOOR: 'skipped',
+    NODE_FLOOR_SELECTED: 'false',
   };
   assert.equal(requireRun(readers), 0, 'the readers ran and checks was skipped');
   assert.equal(requireRun({ ...readers, HELPER_CONTRACTS_1: 'failure' }), 1, 'a reader half failed');

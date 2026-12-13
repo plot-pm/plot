@@ -115,7 +115,7 @@ git rev-parse --git-dir >/dev/null 2>&1 || { echo "plot-push-main: not a git rep
 # the holder named by the env var is the one that released it, same as any
 # other caller whose pid does not match the owner file.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/plot-tmp.sh"
-node "$here/plot-push-lock.ts" take "${PLOT_PUSH_LOCK_HOLDER:-$$}" "push $branch" || exit $?
+plot_ts "$here/plot-push-lock.ts" take "${PLOT_PUSH_LOCK_HOLDER:-$$}" "push $branch" || exit $?
 plot_on_exit "[ -n \"\${PLOT_PUSH_LOCK_HOLDER:-}\" ] || node '$here/plot-push-lock.ts' release '$$'"
 
 # stderr is captured rather than passed through, because it carries the ONLY
@@ -128,7 +128,7 @@ plot_on_exit "[ -n \"\${PLOT_PUSH_LOCK_HOLDER:-}\" ] || node '$here/plot-push-lo
 # answers 5 with its one-line notice where no `Writer app` key is declared.
 # Exit 5 and every other origin take the plain push as the ambient identity.
 origin_url=$(git config --get remote.origin.url 2>/dev/null || true); code=5
-case "$origin_url" in *github.com*) err=$(node "$here/plot-push-writer-app.ts" "$branch" "$default" 2>&1 >/dev/null); code=$?; [ "$code" = 5 ] && printf '%s\n' "$err" >&2 ;; esac
+case "$origin_url" in *github.com*) err=$(plot_ts "$here/plot-push-writer-app.ts" "$branch" "$default" 2>&1 >/dev/null); code=$?; [ "$code" = 5 ] && printf '%s\n' "$err" >&2 ;; esac
 [ "$code" = 5 ] && { err=$(git push origin "$branch:$default" 2>&1 >/dev/null); code=$?; }
 
 status=$(classify "$code" "$err")

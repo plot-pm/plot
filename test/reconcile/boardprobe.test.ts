@@ -489,9 +489,13 @@ test('probe: a declared Board artifact does not ask the registry', () => {
 
 const CLIS = ['gh', 'bb', 'jen'];
 
-/** Everything the probe and plot-config.sh shell out to. */
+/**
+ * Everything the probe, plot-config.sh and plot-tmp.sh shell out to. Without
+ * `rm`, plot-tmp.sh's exit cleanup cannot remove its `plot-reg.<pid>` registry,
+ * and every isolated run leaves one in TMPDIR; `sort` is plot_node_floor's.
+ */
 const NEEDED = ['bash', 'git', 'find', 'grep', 'sed', 'awk', 'stat', 'wc',
-  'tr', 'head', 'cat', 'node', 'uname', 'dirname', 'basename', 'env'];
+  'tr', 'head', 'cat', 'node', 'uname', 'dirname', 'basename', 'env', 'rm', 'sort'];
 
 /**
  * PATH-stub the three CLIs. `specs` maps a CLI name to {stdout, exit}; a name

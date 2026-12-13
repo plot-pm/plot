@@ -9,6 +9,6 @@ Your last turn ended while work it started in the background was still running, 
 `;if(e.answer==="end-limited"){let n=e.reset?String(e.reset.epoch):"unknown",s=e.reset?e.reset.iso:"-";return`end-limited	${n}	${s}	${e.cause}	${e.line}
 `}return e.answer==="dropped"?`dropped	${w(e.line)}
 `:`${e.answer}
-`},j=(e,n,s=o=>process.stdout.write(o),r=o=>process.stderr.write(o))=>{let[o,t,a,i,d,f,m]=e;if(e.length<7)return r(`plot-prompt-exit: usage: <status> <harness> <now> <bound-seconds> <ran-seconds> <after-wait> <commits-since-wait>
+`},H=(e,n,s=o=>process.stdout.write(o),r=o=>process.stderr.write(o))=>{let[o,t,a,i,d,f,m]=e;if(e.length<7)return r(`plot-prompt-exit: usage: <status> <harness> <now> <bound-seconds> <ran-seconds> <after-wait> <commits-since-wait>
 `),p.unreadable;let u=[o,a,i,d,f,m].map(Number);if(u.some(k=>!Number.isFinite(k)))return r(`plot-prompt-exit: every argument but the harness must be a number
-`),p.unreadable;let[l,c,R,I,L,N]=u;return s(M(E({status:l,output:n,now:c,boundSeconds:R,ranSeconds:I,afterWait:L!==0,commitsSinceWait:N},g[t]))),p.ok};if(process.argv[1]&&import.meta.url===F(U(process.argv[1])).href){let e=[];for await(let n of process.stdin)e.push(n);x(j(process.argv.slice(2),Buffer.concat(e).toString("utf8")))}export{p as EXIT,M as line,j as run};
+`),p.unreadable;let[l,c,R,I,L,N]=u;return s(M(E({status:l,output:n,now:c,boundSeconds:R,ranSeconds:I,afterWait:L!==0,commitsSinceWait:N},g[t]))),p.ok};if(process.argv[1]&&import.meta.url===F(U(process.argv[1])).href){let e=[];for await(let n of process.stdin)e.push(n);x(H(process.argv.slice(2),Buffer.concat(e).toString("utf8")))}export{p as EXIT,M as line,H as run};
