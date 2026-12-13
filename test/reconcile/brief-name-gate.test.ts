@@ -34,13 +34,13 @@ const brief = '# Implementation brief\n';
 
 // A repo with `committed` in HEAD, then `files` written and staged on top
 // (unless `stage` is false).
-const repo = ({ committed = {}, files = {}, stage = true, config } = {}) => {
+const repo = ({ committed = {}, files = {}, stage = true, config }: { committed?: Record<string, string>; files?: Record<string, string>; stage?: boolean; config?: string } = {}) => {
   const tmp = scratch('plot-brief-name-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
   const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
-  const write = (rel: string, body: unknown) => {
+  const write = (rel: string, body: string) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -53,7 +53,7 @@ const repo = ({ committed = {}, files = {}, stage = true, config } = {}) => {
   return { dir, sh };
 };
 
-const run = (dir: string, command = 'git commit -m x', input: string|undefined) =>
+const run = (dir: string, command = 'git commit -m x', input?: string) =>
   spawnSync('bash', [gate], {
     cwd: dir,
     input: input ?? JSON.stringify({ tool_input: { command } }),

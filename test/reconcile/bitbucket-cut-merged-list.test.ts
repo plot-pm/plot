@@ -51,7 +51,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+  const w = (rel: string, content: string) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -88,9 +88,18 @@ before(() => {
 // site in plot-host.sh pipes its output through `jq -c '.values // []'`, so a
 // bare array here would make that filter throw "Cannot index array with
 // string" rather than silently read as empty.
-const envelope = (rows: { state: string; source: { branch: { name: string; }; }; }[]|{ id: number; state: string; source: { branch: { name: string; }; }; destination: { branch: { name: string; }; }; merge_commit: { hash: string; }; updated_on: string; }[]) => JSON.stringify({ values: rows });
+type BbRow = {
+  id?: number;
+  state: string;
+  source: { branch: { name: string } };
+  destination?: { branch: { name: string } };
+  merge_commit?: { hash: string };
+  updated_on?: string;
+};
 
-const stubBb = ({ rows, branchAnswer = 'merged' } = {}) => {
+const envelope = (rows: BbRow[]) => JSON.stringify({ values: rows });
+
+const stubBb = ({ rows, branchAnswer = 'merged' }: { rows: number; branchAnswer?: string }) => {
   const dir = tmp('bbcut-bb');
   const callsFile = path.join(dir, 'calls.log');
   const page = envelope(
@@ -130,7 +139,7 @@ const stubBb = ({ rows, branchAnswer = 'merged' } = {}) => {
         // Giving every row a non-MERGED state is what makes bb_full_page_lacks's
         // predicate (`any(.[]; .state == "MERGED")`) find nothing on a full page.
         const full = envelope(
-          Array.from({ length: 50 }, (_, i) => ({
+          Array.from({ length: 50 }, () => ({
             state: 'DECLINED',
             source: { branch: { name: 'feature/old-merge' } },
           })),
@@ -170,11 +179,11 @@ esac
   };
 };
 
-const branchQueryCalls = (stub: { dir?: string; calls: any; }) =>
-  stub.calls().filter((l: string|string[]) => l.includes('q=') && l.includes('old-merge'));
+const branchQueryCalls = (stub: { calls: () => string[] }) =>
+  stub.calls().filter((l) => l.includes('q=') && l.includes('old-merge'));
 
-let scanTmpdir;
-const runScan = (stub: { dir: any; calls?: () => string[]; }, extraEnv = {}) => {
+let scanTmpdir: string | undefined;
+const runScan = (stub: { dir: string }, extraEnv: NodeJS.ProcessEnv = {}) => {
   scanTmpdir ??= tmp('bbcut-tmpdir');
   const env = {
     ...process.env,

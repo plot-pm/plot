@@ -32,7 +32,9 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { enco
  * none. CI is never modelled: a PR whose CI is green and whose `plot/review`
  * is missing must still be reported, which is the shape of #1687.
  */
-const stubGh = ({ prs = {} } = {}) => {
+type StubPr = { head: string; state?: string; comments?: string[]; unreadable?: boolean };
+
+const stubGh = ({ prs = {} }: { prs?: Record<string, StubPr> } = {}) => {
   const dir = tmp('bypass-gh');
   const log = path.join(dir, 'calls.log');
   const mergedPage = JSON.stringify(Object.entries(prs).map(([number, p]) => ({
@@ -44,7 +46,7 @@ const stubGh = ({ prs = {} } = {}) => {
     ${p.unreadable ? 'echo "HTTP 502" >&2; exit 1' : `printf '%s' ${JSON.stringify(JSON.stringify({ head: { sha: `sha${num}` } }))}`}
     ;;
   "api --paginate repos/{owner}/{repo}/issues/${num}/comments?per_page=100")
-    printf '%s' ${JSON.stringify(JSON.stringify((p.comments ?? []).map((body: any) => ({ body }))))}
+    printf '%s' ${JSON.stringify(JSON.stringify((p.comments ?? []).map((body) => ({ body }))))}
     ;;
   "api --paginate repos/{owner}/{repo}/commits/sha${num}/statuses?per_page=100")
     printf '%s' ${JSON.stringify(JSON.stringify(p.state === undefined ? [
@@ -73,7 +75,7 @@ exit 0
 };
 
 let repo: string;
-let scanTmpdir;
+let scanTmpdir: string | undefined;
 before(() => {
   const t = tmp('bypass-repo');
   const origin = path.join(t, 'origin.git');
@@ -124,7 +126,7 @@ before(() => {
   git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
 });
 
-const runScan = (stub: { dir: any; calls?: () => string[]; }, since = '2026-09-01T00:00:00Z') => {
+const runScan = (stub: { dir: string }, since = '2026-09-01T00:00:00Z') => {
   const claude = path.join(repo, 'CLAUDE.md');
   const base = fs.readFileSync(claude, 'utf8').split('\n').filter((l) => !l.includes('Review required since'));
   fs.writeFileSync(claude, [...base.filter((l, i, a) => i < a.length - 1 || l !== ''),
@@ -154,7 +156,7 @@ test('with no Review required since key the section says so and asks the host no
   const out = runScan(stub, '');
   assert.match(section(out), /\(not evaluated — no `Review required since` key is set/);
   assert.equal(stub.calls().filter((l) => l.includes('/pulls/')).length, 0);
-  assert.match(out.trim().split('\n').at(-1), / review_bypass=0 /);
+  assert.match(out.trim().split('\n').at(-1)!, / review_bypass=0 /);
 });
 
 test('green CI, no plot/review status and no comment, merged after the cutoff, is reported (the #1687 shape)', () => {
@@ -162,7 +164,7 @@ test('green CI, no plot/review status and no comment, merged after the cutoff, i
   const out = runScan(stub);
   assert.deepEqual(reported(section(out)),
     ['  PR #101 merged with no passing plot/review and no review-bypass: comment']);
-  assert.match(out.trim().split('\n').at(-1), / review_bypass=1 /);
+  assert.match(out.trim().split('\n').at(-1)!, / review_bypass=1 /);
 });
 
 test('a failing plot/review with no bypass comment is reported', () => {

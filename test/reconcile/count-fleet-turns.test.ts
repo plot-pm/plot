@@ -37,7 +37,26 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const line = (obj: { type: string; entrypoint: string; sessionId: string; message: { role: string; model: string; content: never[]; usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; }; }|{ role: string; content: { type: string; id: string; name: string; input: { command: any; }; }[]; }|{ role: string; content: { type: string; tool_use_id: string; content: any; }[]; }|{ role: string; content: { type: string; id: string; name: any; input: {}; }[]; }|{ role: string; content: { type: string; tool_use_id: string; content: any; }[]; }|{ id: any; role: string; model: string; content: never[]; usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; }; }; gitBranch?: string; timestamp?: string; }) => JSON.stringify(obj) + '\n';
+/** One content block of a transcript message, as `classifyPoll` reads it. */
+type Block = Parameters<typeof classifyPoll>[0];
+
+/** One transcript line as these fixtures write it. */
+type FixtureLine = {
+  type: string;
+  entrypoint: string;
+  sessionId: string;
+  gitBranch?: string;
+  timestamp?: string;
+  message: {
+    id?: string;
+    role: string;
+    model?: string;
+    content: Block[];
+    usage?: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number };
+  };
+};
+
+const line = (obj: FixtureLine) => JSON.stringify(obj) + '\n';
 
 /** One assistant turn's usage line. */
 const usageLine = ({ entrypoint = 'sdk-cli', sessionId = 'sess-1', input = 100, cacheRead = 100, model = 'claude-sonnet-5' } = {}) =>
@@ -56,11 +75,6 @@ const usageLine = ({ entrypoint = 'sdk-cli', sessionId = 'sess-1', input = 100, 
 /** One tool_use + tool_result pair, as a Bash call. */
 const bashTurn = (command: string, resultText: string, { entrypoint = 'sdk-cli', sessionId = 'sess-1', id = 'toolu_1' } = {}) =>
   line({ type: 'assistant', entrypoint, sessionId, message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } }) +
-  line({ type: 'user', entrypoint, sessionId, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: resultText }] } });
-
-/** One tool_use + tool_result pair for a non-Bash tool (e.g. ListAgents, ScheduleWakeup). */
-const toolTurn = (toolName: any, resultText: any, { entrypoint = 'sdk-cli', sessionId = 'sess-1', id = 'toolu_1', input = {} } = {}) =>
-  line({ type: 'assistant', entrypoint, sessionId, message: { role: 'assistant', content: [{ type: 'tool_use', id, name: toolName, input }] } }) +
   line({ type: 'user', entrypoint, sessionId, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: resultText }] } });
 
 test('classifyPoll: distinguishes every named polling shape', () => {
@@ -169,9 +183,9 @@ test('sealedSlices: a seal-only branch is sealed under command', () => {
     }),
   ];
   const { sealed, straddling } = sealedSlices(lines);
-  assert.equal(sealed.get('command/x').runner, 'command');
+  assert.equal(sealed.get('command/x')!.runner, 'command');
   // 10 + 10 + 0 + 100/10 = 30
-  assert.equal(sealed.get('command/x').weightedTokens, 30);
+  assert.equal(sealed.get('command/x')!.weightedTokens, 30);
   assert.deepEqual(straddling, []);
 });
 
@@ -189,9 +203,9 @@ test('sealedSlices: a run-only branch is sealed under sdk', () => {
     }),
   ];
   const { sealed, straddling } = sealedSlices(lines);
-  assert.equal(sealed.get('sdk/y').runner, 'sdk');
+  assert.equal(sealed.get('sdk/y')!.runner, 'sdk');
   // 20 + 5 + 0 + 50/10 = 30
-  assert.equal(sealed.get('sdk/y').weightedTokens, 30);
+  assert.equal(sealed.get('sdk/y')!.weightedTokens, 30);
   assert.deepEqual(straddling, []);
 });
 
@@ -218,7 +232,7 @@ test('sealedSlices: a branch with both a seal and a run line straddles, named ra
   const { sealed, straddling } = sealedSlices(lines);
   assert.deepEqual(straddling, ['infra/both']);
   // attributed to the NEWEST contribution — the run line, so runner = sdk.
-  assert.equal(sealed.get('infra/both').runner, 'sdk');
+  assert.equal(sealed.get('infra/both')!.runner, 'sdk');
   assert.equal(sealed.size, 1);
 });
 
@@ -269,7 +283,7 @@ test('compareBar: the bar holds only when every group passes, polls are zero, an
 });
 
 /** One response's line: Claude Code writes one per content block, each repeating `message.id` and `usage`. */
-const responseLine = ({ id, entrypoint = 'sdk-cli', sessionId = 'sess-1', at = '2026-10-07T10:00:00Z', branch = 'main', content = [] } = {}) =>
+const responseLine = ({ id, entrypoint = 'sdk-cli', sessionId = 'sess-1', at = '2026-10-07T10:00:00Z', branch = 'main', content = [] }: { id?: string; entrypoint?: string; sessionId?: string; at?: string; branch?: string; content?: Block[] } = {}) =>
   line({
     type: 'assistant',
     entrypoint,
@@ -286,7 +300,7 @@ const responseLine = ({ id, entrypoint = 'sdk-cli', sessionId = 'sess-1', at = '
   });
 
 /** Writes one transcript into `dir` and returns its path. */
-const writeSession = (dir: fs.PathLike, name: string, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const writeSession = (dir: string, name: string, text: string) => {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${name}.jsonl`);
   fs.writeFileSync(file, text);
@@ -295,7 +309,7 @@ const writeSession = (dir: fs.PathLike, name: string, text: string|NodeJS.ArrayB
 
 test('one response written as two block lines with one message.id is one turn, and its tokens count once', () => {
   const text = responseLine({ id: 'msg_1', content: [{ type: 'thinking' }] }) + responseLine({ id: 'msg_1', content: [{ type: 'text' }] });
-  const session = readFleetSession(text);
+  const session = readFleetSession(text)!;
   assert.equal(session.turns.length, 1);
 
   const dir = scratch('plot-fleetturns-dedupe-');
@@ -325,7 +339,7 @@ test('countWindow: sessions on two days give one row per day, each on its runner
   const dir = scratch('plot-fleetturns-days-');
   writeSession(dir, 'a', responseLine({ id: 'm1', at: '2026-10-07T10:00:00Z' }));
   writeSession(dir, 'b', responseLine({ id: 'm2', at: '2026-10-08T10:00:00Z', entrypoint: 'sdk-ts', sessionId: 'sess-2' }));
-  const ids = new Set();
+  const ids = new Set<string>();
   const report = countWindow(dir, new Date('2026-10-07T00:00:00Z'), new Date('2026-10-09T00:00:00Z'), (s) => sessionRunner(s, ids));
   assert.deepEqual(Object.keys(report.byDay).sort(), ['2026-10-07', '2026-10-08']);
   assert.equal(report.byDay['2026-10-07'].command.sessions, 1);
@@ -352,8 +366,8 @@ test('readSpendRecord: a linked worktree finds the record under the common git d
   fs.mkdirSync(path.join(repo, '.git', '.plot', 'state'), { recursive: true });
   fs.writeFileSync(path.join(repo, '.git', '.plot', 'state', 'slice-spend.jsonl'), '{"branch":"infra/x"}\n');
   const record = readSpendRecord(desk, {});
-  assert.equal(fs.realpathSync(record.path), fs.realpathSync(path.join(repo, '.git', '.plot', 'state', 'slice-spend.jsonl')));
-  assert.equal(record.lines[0], '{"branch":"infra/x"}');
+  assert.equal(fs.realpathSync(record.path!), fs.realpathSync(path.join(repo, '.git', '.plot', 'state', 'slice-spend.jsonl')));
+  assert.equal(record.lines![0], '{"branch":"infra/x"}');
 });
 
 test('sealedSlices: a sealed slice carries its turns, and an sdk slice its run count', () => {
@@ -362,10 +376,10 @@ test('sealedSlices: a sealed slice carries its turns, and an sdk slice its run c
     JSON.stringify({ kind: 'run', branch: 'infra/sdk', at: '2026-10-07T10:00:00Z', sessionId: 's1', role: 'worker', models: { m: { inputTokens: 1, outputTokens: 1, cacheCreationTokens: 0, cacheReadTokens: 0, costUsd: 1 } }, costUsd: 1, turns: 30 }),
     JSON.stringify({ kind: 'run', branch: 'infra/sdk', at: '2026-10-07T11:00:00Z', sessionId: 's2', role: 'worker', models: { m: { inputTokens: 1, outputTokens: 1, cacheCreationTokens: 0, cacheReadTokens: 0, costUsd: 1 } }, costUsd: 1, turns: 20 }),
   ]);
-  assert.equal(sealed.get('infra/cmd').turns, 42);
-  assert.equal(sealed.get('infra/cmd').runs, null);
-  assert.equal(sealed.get('infra/sdk').turns, 50);
-  assert.equal(sealed.get('infra/sdk').runs, 2);
+  assert.equal(sealed.get('infra/cmd')!.turns, 42);
+  assert.equal(sealed.get('infra/cmd')!.runs, null);
+  assert.equal(sealed.get('infra/sdk')!.turns, 50);
+  assert.equal(sealed.get('infra/sdk')!.runs, 2);
 });
 
 test('compareBar: every group met still fails the bar when a window holds fewer than 20 slices', () => {
@@ -381,15 +395,15 @@ test('compareBar: every group met still fails the bar when a window holds fewer 
 });
 
 test('sideSlices: a slice whose session wrote PLOT-BLOCKED.md ends at a person; an unsized slice is named, not grouped', () => {
-  const sealed = new Map([
-    ['infra/a', { runner: 'command', weightedTokens: 10, at: '2026-10-07T10:00:00Z' }],
-    ['infra/b', { runner: 'command', weightedTokens: 10, at: '2026-10-07T10:00:00Z' }],
-    ['infra/c', { runner: 'sdk', weightedTokens: 10, at: '2026-10-07T10:00:00Z' }],
+  const sealed: Parameters<typeof sideSlices>[0] = new Map([
+    ['infra/a', { runner: 'command', weightedTokens: 10, turns: null, runs: null, at: '2026-10-07T10:00:00Z' }],
+    ['infra/b', { runner: 'command', weightedTokens: 10, turns: null, runs: null, at: '2026-10-07T10:00:00Z' }],
+    ['infra/c', { runner: 'sdk', weightedTokens: 10, turns: null, runs: null, at: '2026-10-07T10:00:00Z' }],
   ]);
   const text = responseLine({ id: 'm1', branch: 'infra/a', content: [{ type: 'tool_use', id: 't1', name: 'Write', input: { file_path: '/desk/PLOT-BLOCKED.md' } }] });
-  const session = readFleetSession(text);
+  const session = readFleetSession(text)!;
   const side = sideSlices(sealed, 'command', new Date('2026-10-07T00:00:00Z'), new Date('2026-10-08T00:00:00Z'), new Map([['infra/a', 30]]), [
-    { branch: session.gitBranch, blocked: session.blocked },
+    { runner: 'command', branch: session.gitBranch, turns: session.turns.length, blocked: session.blocked },
   ]);
   assert.deepEqual(side.slices, [{ branch: 'infra/a', weightedTokens: 10, changedLines: 30, endedAtPerson: true }]);
   assert.deepEqual(side.unsized, ['infra/b']);

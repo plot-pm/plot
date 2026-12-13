@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 import { registryWatcher } from './registry-watcher.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -78,7 +79,7 @@ const sandbox = (leave: boolean) => {
   return { root, work };
 };
 
-const claim = (sb: { root: string; work: any; }, branch: string) => {
+const claim = (sb: { root: string; work: string }, branch: string) => {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -94,7 +95,7 @@ const claim = (sb: { root: string; work: any; }, branch: string) => {
  * the desk and makes the loop cut a new one. It stages only its own file, so
  * the pid records never enter a commit.
  */
-const prompt = (work: string, leave: any) => `set -e
+const prompt = (work: string, leave: boolean) => `set -e
 echo "$PLOT_BRANCH" > "$PLOT_WORKTREE/work-\${PLOT_BRANCH##*/}.txt"
 git -C "$PLOT_WORKTREE" add "work-\${PLOT_BRANCH##*/}.txt"
 git -C "$PLOT_WORKTREE" commit -qm "work on $PLOT_BRANCH"
@@ -109,7 +110,7 @@ ${leave ? 'if [ "$PLOT_BRANCH" = feature/seam ]; then echo "PLOT-BLOCKED: a ques
  * Drive one loop through two slices, the desk's records naming `agentPid`.
  * Returns the paths and the manifest directory the state reader needs.
  */
-const runHop = (sb: { root?: string; work: any; }, agentPid: number|undefined) => {
+const runHop = (sb: { root: string; work: string }, agentPid: number | undefined) => {
   const { wt, wtRoot } = claim(sb, 'feature/seam');
   fs.writeFileSync(path.join(wt, '.plot-worker.pid'), String(agentPid));
   fs.writeFileSync(path.join(wt, '.plot-worker.wrapper.pid'), String(agentPid));
@@ -151,7 +152,8 @@ const runHop = (sb: { root?: string; work: any; }, agentPid: number|undefined) =
         PLOT_WAIT_BUDGET_SECONDS: '6',
       },
     });
-  } catch (err) {
+  } catch (caught) {
+    const err = execFailure(caught);
     assert.equal(err.status, 124,
       `the loop may only end on its own bound here: ${err.stderr}`);
   } finally {
@@ -167,7 +169,7 @@ const stateOf = (wt: string, manifestDir: string) => execFileSync('bash', ['-c',
   env: { ...process.env, PLOT_MANIFEST_DIR: manifestDir, PLOT_AGENT_GRACE_SECONDS: '100000' },
 }).split('\t')[0];
 
-const read = (file: fs.PathOrFileDescriptor) => fs.readFileSync(file, 'utf8');
+const read = (file: string) => fs.readFileSync(file, 'utf8');
 
 const sleeper = () => spawn('sleep', ['300'], { stdio: 'ignore' });
 

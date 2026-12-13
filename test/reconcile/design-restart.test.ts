@@ -6,7 +6,7 @@
 // writes a mark file under `.plot/state/design/restart/` for fleetd's next
 // spec pass to fold. Every test below asserts that split: the mark file's
 // shape, and that the in-flight store is untouched.
-import { after, before, test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ const SLUG = 'alpha';
 const PLAN_REL = `docs/plans/2026-10-12-${SLUG}.md`;
 const BRANCH = `idea/${SLUG}-spec`;
 
-const made: any[] = [];
+const made: string[] = [];
 const track = (dir: string) => {
   made.push(dir);
   return dir;
@@ -46,7 +46,7 @@ ${designLine}
 `;
 
 /** A sandbox clone of a bare origin with the plan on main and `origin/HEAD` set; `planCommit` is the sha `recordCommit('Design')` must resolve to. */
-const makeRepo = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const makeRepo = (planBody: string) => {
   const tmp = track(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-design-restart-')));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -85,11 +85,13 @@ const pushSpecBranch = (repo: string, { written = false } = {}) => {
 };
 
 /** A `gh` stub answering `pr view`/`pr list` and the REST `POST pulls` create for one fixed PR state. */
+type PrView = { number: number; state: string; isDraft?: boolean; url?: string; mergeCommit?: { oid: string } | null };
+
 const makeGhStub = ({
   prView = null, // null | { number, state, isDraft, url, mergeCommit }
   mergedAt = null, // null | an ISO string, for the REST `pulls?head=` read `pr-merged` makes
   createUrl = 'https://example.invalid/pr/99',
-} = {}) => {
+}: { prView?: PrView | null; mergedAt?: string | null; createUrl?: string } = {}) => {
   const stubDir = track(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-design-restart-stub-')));
   const viewBody = prView === null
     ? 'echo "no pull requests found for branch" >&2; exit 1'
@@ -122,8 +124,8 @@ fi
   return stubDir;
 };
 
-const childEnv = (stubDir: any) => {
-  const env = {
+const childEnv = (stubDir: string) => {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${stubDir}:${process.env.PATH}`,
     PLOT_HOST: 'github',
@@ -135,7 +137,7 @@ const childEnv = (stubDir: any) => {
   return env;
 };
 
-const design = (repo: string, stubDir: any, args: string[]) =>
+const design = (repo: string, stubDir: string, args: string[]) =>
   spawnSync(process.execPath, [BUNDLE, ...args], { cwd: repo, encoding: 'utf8', env: childEnv(stubDir) });
 
 const marksIn = (repo: string, slug: string) => {

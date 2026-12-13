@@ -12,11 +12,11 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-let tmp: fs.PathLike, repo: string, report: string;
+let tmp: string, repo: string, report: string;
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const plan = (title: string, phase: string, lines: any[]) => `# ${title}\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n## Branches\n\n${lines.join('\n')}\n`;
+const plan = (title: string, phase: string, lines: string[]) => `# ${title}\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n## Branches\n\n${lines.join('\n')}\n`;
 
 const pushBranch = (b: string, withWork: boolean) => {
   git(repo, 'checkout', '-q', '-b', b);
@@ -88,7 +88,7 @@ test('a kept branch prints no orphan line and no delete command', () => {
 
 test('a kept branch does not count toward stale=', () => {
   // Of the three unmerged branches only feature/live is an orphan.
-  assert.match(report.trim().split('\n').at(-1), /stale=1\b/);
+  assert.match(report.trim().split('\n').at(-1)!, /stale=1\b/);
 });
 
 test('a branch an Active-index plan schedules stays an orphan', () => {

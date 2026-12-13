@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-prose-says-slice.sh');
 
-const run = (root: string|undefined) => spawnSync('bash', root ? [gate, root] : [gate], { encoding: 'utf8' });
+const run = (root?: string) => spawnSync('bash', root ? [gate, root] : [gate], { encoding: 'utf8' });
 
 const SKILL = 'skills/plot-demo/SKILL.md';
 const HUB_TEMPLATE = 'skills/plot/templates/plan.md';
@@ -27,9 +27,11 @@ const REPO_TEMPLATE = '.plot/templates/plan.md';
  * A throwaway tree holding one spoke SKILL.md and both plan templates, each
  * clean unless `files` overrides it. A `null` value leaves that file out.
  */
-const treeWith = (files = {}) => {
+type TreeFiles = Record<string, string[] | null>;
+
+const treeWith = (files: TreeFiles = {}) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-prose-slice-'));
-  const all = {
+  const all: TreeFiles = {
     [SKILL]: ['---', 'name: plot-demo', 'description: Demo skill.', '---', '# Demo'],
     [HUB_TEMPLATE]: ['# Plan', '## Slices'],
     [REPO_TEMPLATE]: ['# Plan', '## Slices'],
@@ -43,7 +45,7 @@ const treeWith = (files = {}) => {
   return dir;
 };
 
-const withTree = (files: {}|undefined, check: { (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (got: any): void; (arg0: SpawnSyncReturns<string>): void; }) => {
+const withTree = (files: TreeFiles, check: (got: SpawnSyncReturns<string>) => void) => {
   const dir = treeWith(files);
   try {
     check(run(dir));
@@ -54,7 +56,7 @@ const withTree = (files: {}|undefined, check: { (got: any): void; (got: any): vo
 
 test('prose says slice gate: refuses an unmarked wave and names file and line', () => {
   for (const rel of [SKILL, HUB_TEMPLATE, REPO_TEMPLATE]) {
-    withTree({ [rel]: ['# Title', '', 'Add a wave for the next branch.'] }, (got: { status: unknown; stdout: string|string[]; }) => {
+    withTree({ [rel]: ['# Title', '', 'Add a wave for the next branch.'] }, (got) => {
       assert.equal(got.status, 1, `${rel} must fail:\n${got.stdout}`);
       assert.match(got.stdout, /::error::/);
       assert.ok(got.stdout.includes(`${rel}:3:`), `the failure must name ${rel}:3:\n${got.stdout}`);
@@ -64,7 +66,7 @@ test('prose says slice gate: refuses an unmarked wave and names file and line', 
 
 test('prose says slice gate: matches waves, Wave 3, wave-name and WAVE', () => {
   for (const line of ['Two waves ship.', '### Wave 3', 'Name the wave-name.', 'THE WAVE.']) {
-    withTree({ [SKILL]: [line] }, (got: { status: unknown; stdout: string; }) => {
+    withTree({ [SKILL]: [line] }, (got) => {
       assert.equal(got.status, 1, `must refuse "${line}":\n${got.stdout}`);
       assert.match(got.stdout, /SKILL\.md:1:/);
     });
@@ -72,46 +74,46 @@ test('prose says slice gate: matches waves, Wave 3, wave-name and WAVE', () => {
 });
 
 test('prose says slice gate: passes a cohort-marked line', () => {
-  withTree({ [SKILL]: ['A wave spans plans. <!-- cohort -->'] }, (got: { status: unknown; stdout: any; stderr: any; }) => {
+  withTree({ [SKILL]: ['A wave spans plans. <!-- cohort -->'] }, (got) => {
     assert.equal(got.status, 0, `a cohort line must pass:\n${got.stdout}${got.stderr}`);
   });
 });
 
 test('prose says slice gate: passes an inline code span', () => {
-  withTree({ [SKILL]: ['The scan emits `waves[]` and `long_wave_names`.'] }, (got: { status: unknown; stdout: any; stderr: any; }) => {
+  withTree({ [SKILL]: ['The scan emits `waves[]` and `long_wave_names`.'] }, (got) => {
     assert.equal(got.status, 0, `a code span must pass:\n${got.stdout}${got.stderr}`);
   });
 });
 
 test('prose says slice gate: passes a fenced block, backtick or tilde', () => {
-  withTree({ [SKILL]: ['```bash', 'echo wave', '```', '~~~', 'Wave 2', '~~~', 'Done.'] }, (got: { status: unknown; stdout: any; stderr: any; }) => {
+  withTree({ [SKILL]: ['```bash', 'echo wave', '```', '~~~', 'Wave 2', '~~~', 'Done.'] }, (got) => {
     assert.equal(got.status, 0, `a fenced block must pass:\n${got.stdout}${got.stderr}`);
   });
 });
 
 test('prose says slice gate: scans after a fence closes', () => {
-  withTree({ [SKILL]: ['```', 'wave', '```', 'One wave.'] }, (got: { status: unknown; stdout: string; }) => {
+  withTree({ [SKILL]: ['```', 'wave', '```', 'One wave.'] }, (got) => {
     assert.equal(got.status, 1, `prose after a fence must be scanned:\n${got.stdout}`);
     assert.match(got.stdout, /SKILL\.md:4:/);
   });
 });
 
 test('prose says slice gate: an unclosed fence names the file', () => {
-  withTree({ [SKILL]: ['```', 'wave'] }, (got: { status: unknown; stdout: string; }) => {
+  withTree({ [SKILL]: ['```', 'wave'] }, (got) => {
     assert.equal(got.status, 0, `the rest of the file is fenced:\n${got.stdout}`);
     assert.match(got.stdout, /note:.*\n.*skills\/plot-demo\/SKILL\.md/);
   });
 });
 
 test('prose says slice gate: refuses a blockquoted wave', () => {
-  withTree({ [SKILL]: ['> A wave is quoted here.'] }, (got: { status: unknown; stdout: string; }) => {
+  withTree({ [SKILL]: ['> A wave is quoted here.'] }, (got) => {
     assert.equal(got.status, 1, `a blockquote is not a fence:\n${got.stdout}`);
     assert.match(got.stdout, /SKILL\.md:1:/);
   });
 });
 
 test('prose says slice gate: refuses a wave in the frontmatter description', () => {
-  withTree({ [SKILL]: ['---', 'name: plot-demo', 'description: Runs one wave.', '---', '# Demo'] }, (got: { status: unknown; stdout: string; }) => {
+  withTree({ [SKILL]: ['---', 'name: plot-demo', 'description: Runs one wave.', '---', '# Demo'] }, (got) => {
     assert.equal(got.status, 1, `the frontmatter is prose:\n${got.stdout}`);
     assert.match(got.stdout, /SKILL\.md:3:/);
   });
@@ -121,14 +123,14 @@ test('prose says slice gate: ignores README.md and docs/plans/', () => {
   withTree({
     'skills/plot-demo/README.md': ['A wave.'],
     'docs/plans/2026-01-01-x.md': ['### Wave 1'],
-  }, (got: { status: unknown; stdout: any; stderr: any; }) => {
+  }, (got) => {
     assert.equal(got.status, 0, `ignored files must not fail:\n${got.stdout}${got.stderr}`);
   });
 });
 
 test('prose says slice gate: a missing scanned file fails and names the path', () => {
   for (const rel of [HUB_TEMPLATE, REPO_TEMPLATE]) {
-    withTree({ [rel]: null }, (got: { status: unknown; stdout: string|string[]; }) => {
+    withTree({ [rel]: null }, (got) => {
       assert.equal(got.status, 1, `a missing ${rel} must fail:\n${got.stdout}`);
       assert.ok(got.stdout.includes(rel), `the failure must name ${rel}:\n${got.stdout}`);
     });
@@ -136,7 +138,7 @@ test('prose says slice gate: a missing scanned file fails and names the path', (
 });
 
 test('prose says slice gate: an empty skill set fails', () => {
-  withTree({ [SKILL]: null }, (got: { status: unknown; stdout: any; }) => {
+  withTree({ [SKILL]: null }, (got) => {
     assert.equal(got.status, 1, `no SKILL.md must fail:\n${got.stdout}`);
   });
 });

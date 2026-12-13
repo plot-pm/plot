@@ -40,7 +40,7 @@ const jobBlock = (yaml: string, name: string) => {
 };
 
 /** Everything above `jobs:`, comments dropped. */
-const preamble = (yaml: string|string[]) => stripComments(yaml.slice(0, yaml.indexOf('\njobs:')));
+const preamble = (yaml: string) => stripComments(yaml.slice(0, yaml.indexOf('\njobs:')));
 
 const JOB = jobBlock(RELEASE, 'relay-validate');
 const permissionsOf = (job: string) => {
@@ -77,7 +77,7 @@ test('the relay job needs release and dispatch-ci and is gated on the PR number'
 });
 
 /** The longest `needs` path to `name`, in minutes, summed over `timeout-minutes`. */
-const longestPath = (yaml: string, name: unknown, seen = new Set()) => {
+const longestPath = (yaml: string, name: string, seen = new Set<string>()): number => {
   assert.ok(!seen.has(name), `needs cycle at ${name}`);
   const job = jobBlock(yaml, name);
   const t = job.match(/^ {4}timeout-minutes: (\d+)$/m);
@@ -85,7 +85,7 @@ const longestPath = (yaml: string, name: unknown, seen = new Set()) => {
   const n = job.match(/^ {4}needs: (.+)$/m);
   const needs = n ? n[1].replace(/[[\]]/g, '').split(',').map((x: string) => x.trim()).filter(Boolean) : [];
   const next = new Set([...seen, name]);
-  return Number(t[1]) + Math.max(0, ...needs.map((d: any) => longestPath(yaml, d, next)));
+  return Number(t[1]) + Math.max(0, ...needs.map((d) => longestPath(yaml, d, next)));
 };
 
 test('the relay wait covers the longest needs path to validate in ci.yml', () => {

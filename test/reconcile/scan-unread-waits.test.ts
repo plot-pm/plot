@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -19,7 +18,7 @@ const scan = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-reconcile-sc
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-let tmp: fs.PathLike, report: string|Error|AssertMessageFunction|undefined;
+let tmp: string, report: string;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-waits-'));
@@ -31,7 +30,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+  const w = (rel: string, content: string) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -93,6 +92,6 @@ test('scan: section 24a is silent for a plan with no unreadable wait', () => {
 
 test('scan: section 24a sits below the blocking marker and gates nothing', () => {
   assert.ok(report.indexOf('== blocking sections end ==') < report.indexOf('== 24a. '), 'below the marker');
-  const footer = report.trim().split('\n').at(-1);
+  const footer = report.trim().split('\n').at(-1)!;
   assert.match(footer, /\bunread_waits=1\b/, footer);
 });
