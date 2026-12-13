@@ -13,6 +13,9 @@ import {
 } from '@plot-pm/domain/rules/issue-status';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+
+// SCRATCH, NOT FOR MERGE: URLPattern is a global on Node 24 and not on 22.18, so the node-floor smoke must fail here.
+new URLPattern({ pathname: '/node-floor-scratch' });
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
