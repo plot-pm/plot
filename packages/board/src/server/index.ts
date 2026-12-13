@@ -141,7 +141,7 @@ if (!objectsInstall.installed && objectsInstall.why === 'git-version') {
 // added later logs through the rotating writer without knowing it exists.
 //
 // THE STARTUP BANNER STILL GOES TO STDOUT, AND IT IS A PROTOCOL RATHER THAN A
-// LOG LINE. `packages/board/test/helpers.mjs:88` waits for
+// LOG LINE. `packages/board/test/helpers.ts:88` waits for
 // `Plot board: http://localhost:<port>` on the child's stdout to know the server
 // is up, and `plot-boardctl.sh` reads the same line. Measured: redirecting it
 // into `board.log` timed out 40 browser and integration tests at *"server did
@@ -181,10 +181,10 @@ const render = (parts: readonly unknown[]): string =>
  * Whether a line reports the board's own status to whoever launched it.
  *
  * EVERY `Plot board…` LINE, NOT ONLY THE READY ONE. Two callers read this
- * process's stdout and act on what they find: `packages/board/test/helpers.mjs`
+ * process's stdout and act on what they find: `packages/board/test/helpers.ts`
  * waits for `Plot board: http://localhost:<port>` to know the server is up, and
  * a second board prints `Plot board already running at …` and exits 0, which
- * `port.test.mjs` asserts by regex. Measured: a predicate matching only
+ * `port.test.ts` asserts by regex. Measured: a predicate matching only
  * `Plot board:` sent the already-running line to `board.log` and that test failed
  * in CI. The `tailscale:` line is the same announcement's second address.
  */
@@ -1189,7 +1189,7 @@ exitWhenIdle({ lastRequestAt: () => lastRequestAt });
  * a fix whose own failure mode is silent would reintroduce it one level up.
  *
  * No `net` probe, deliberately: the failed bind is the check here too, and
- * `port.test.mjs` greps this source to hold that shut.
+ * `port.test.ts` greps this source to hold that shut.
  *
  * Passed into {@link bindNext} as its `listen`, which stays in `bind-chain.ts`
  * so a unit test can drive the chain with a fake one — no real sockets, no

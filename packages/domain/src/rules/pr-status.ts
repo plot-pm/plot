@@ -22,7 +22,7 @@ export type PrStatusLevel = 'info' | 'warning' | 'error';
  * <source>` credential-source lines — the JIRA_EMAIL/JIRA_API_TOKEN pair from
  * `skills/plot/scripts/plot-host.sh`, and the
  * BITBUCKET_REVIEW_USER/BITBUCKET_REVIEW_APP_PASSWORD pair from
- * `skills/plot/scripts/plot-bitbucket-commit-status.mjs`, and that script's
+ * `skills/plot/scripts/plot-bitbucket-commit-status.ts`, and that script's
  * line naming a write as the operator account. Each reports
  * something true about the read and never a failure. A failure carries the
  * same `plot-host: ` prefix, so the prefix alone does not make a line a
@@ -45,12 +45,12 @@ const NOTICE_PATTERNS = [
   /\S+ pr-list state=\S+ window complete \([^)\n]*\) — this window holds every pull request the host has in this state since the stamp/,
   // `read from the environment`, `read from .env`, or `read from the main
   // checkout's .env` — the three source labels `plot-host.sh`'s
-  // `plot_env_file` and `plot-bitbucket-commit-status.mjs`'s
+  // `plot_env_file` and `plot-bitbucket-commit-status.ts`'s
   // `envFileCandidate` print. Matched to the end of the sentence rather than
   // `\S+`, which stopped after "the" and left "environment" in the remainder
   // as a false outage cause.
   /(?:JIRA_EMAIL and JIRA_API_TOKEN|BITBUCKET_REVIEW_USER and BITBUCKET_REVIEW_APP_PASSWORD) read from (?:the environment|\.env|the main checkout's \.env)/,
-  // The operator fallback of `plot-bitbucket-commit-status.mjs`: the status is
+  // The operator fallback of `plot-bitbucket-commit-status.ts`: the status is
   // written with the credential Plot's host calls use, named with its source.
   /commit-status writes as the operator account \((?:BB_ACCESS_TOKEN|BB_EMAIL and BB_TOKEN) read from (?:the environment|\.env|the main checkout's \.env)\); set BITBUCKET_REVIEW_USER and BITBUCKET_REVIEW_APP_PASSWORD for a separate review account, or declare 'Review identity: separate'/,
 ] as const;

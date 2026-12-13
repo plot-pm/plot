@@ -29,7 +29,7 @@ beforeAll(() => {
   fs.writeFileSync(path.join(repo, 'skills/plot/scripts/plot-x.sh'), 'echo\n');
   // The real build declaration, from which the desk-dirt filter reads the generated bundle paths.
   fs.mkdirSync(path.join(repo, 'packages/board'), { recursive: true });
-  fs.copyFileSync(path.join(SCRIPT_DIR, '..', '..', '..', 'packages', 'board', 'build.mjs'), path.join(repo, 'packages/board/build.mjs'));
+  fs.copyFileSync(path.join(SCRIPT_DIR, '..', '..', '..', 'packages', 'board', 'build.ts'), path.join(repo, 'packages/board/build.ts'));
   git(repo, 'add', '-A');
   git(repo, 'commit', '--quiet', '-m', 'bundle');
   fs.writeFileSync(path.join(repo, 'README.md'), 'r\n');

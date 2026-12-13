@@ -12,7 +12,7 @@ import { fleetPrs, type PrLock } from '../../src/shared/fleet-clock.ts';
 import { createSnapshotHolder } from '../../src/shared/snapshot-fill.ts';
 import { freshPrState, memoryOverlay, type PrWorld } from '../../src/shared/pr-refresh.ts';
 import { recordedPrWorld } from '../../src/shared/recorded-pr-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { withSaidListing } from './listing-over-said.ts';
 
 const freshLock = (lock: ReaderLock = readerLockFixture()): PrLock => ({ lock });

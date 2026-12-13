@@ -1,6 +1,6 @@
 node_modules/
 dist/
 
-# Vendored by build.mjs from skills/plot/scripts/ so the published npm package
-# is standalone (see build.mjs). Build output — not source; shipped via `files`.
+# Vendored by build.ts from skills/plot/scripts/ so the published npm package
+# is standalone (see build.ts). Build output — not source; shipped via `files`.
 /plot-*.sh

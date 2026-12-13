@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, afterEach } from 'vitest';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 import type { RegisteredTreeReadings } from '@plot-pm/domain/rules/unclaimed';
 import type { PortResult } from '@plot-pm/domain';

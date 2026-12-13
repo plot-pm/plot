@@ -13,7 +13,7 @@ import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-bran
 import type { Host } from '@plot-pm/domain/ports/host';
 
 import { runAutoMergePass } from '../../src/shared/auto-merge.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 // The open row's branch is in the sprint scope, so the tick walks it to the merge arm.
 vi.mock('@plot-pm/domain/adapters/sprint-scope-ref', () => ({

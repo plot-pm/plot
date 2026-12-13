@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const STANDIN = path.join(HERE, 'fixtures/bounded-run-group-standin.mjs');
+const STANDIN = path.join(HERE, 'fixtures/bounded-run-group-standin.ts');
 
 /** How long the stand-in may take to report `READY`. */
 const READINESS_BOUND_MS = 10_000;

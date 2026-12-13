@@ -29,7 +29,7 @@ import { BRIEF_WRITER_STATES, type BriefWriterState } from '@plot-pm/domain';
 import {
   type AgentRow, AgentRowSchema, BriefWriterStateSchema, type BriefWriterStateValue, type FleetReading,
 } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const QUIET = 30;
 const BRANCH = 'bug/a-brief-the-fleet-writes-shows-as-asked';

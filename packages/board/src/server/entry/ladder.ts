@@ -149,14 +149,14 @@ export class Refused extends Error {}
  * The board runs as one Node process handling several `/api/*` requests at
  * once — the measured incident (53 parallel `/api/release` calls) is exactly
  * that. `process.pid` alone would make every in-process call look like the
- * SAME holder to `plot-push-lock.mjs`'s `PLOT_PUSH_LOCK_HOLDER` check, so two
+ * SAME holder to `plot-push-lock.ts`'s `PLOT_PUSH_LOCK_HOLDER` check, so two
  * unrelated pushes would each think the other had already taken the lock.
  */
 let holderSeq = 0;
 
 /**
  * A lock-holder id unique to one `commitAndPush` call, even across concurrent
- * calls in this process: `<pid>.<seq>`. `plot-push-lock.mjs` reads the part
+ * calls in this process: `<pid>.<seq>`. `plot-push-lock.ts` reads the part
  * before the dot as the OS pid that keeps the lock alive.
  */
 const nextHolderId = (): string => `${process.pid}.${++holderSeq}`;
@@ -178,10 +178,10 @@ export const pushUnderLock = (
 ) => ctx.scripts.awaited('plot-push-main.sh', [source, target], { env });
 
 /** The default-branch lock helper `plot-push-main.sh` also takes. */
-const LOCK = 'plot-push-lock.mjs';
+const LOCK = 'plot-push-lock.ts';
 
 /**
- * The outer bound on one `plot-push-lock.mjs take`: its no-progress bound
+ * The outer bound on one `plot-push-lock.ts take`: its no-progress bound
  * (`PLOT_PUSH_LOCK_WAIT`, 120 s) plus its stale bound (`PLOT_PUSH_LOCK_STALE_S`,
  * 600 s) plus 60 s, so the helper's own exit 6 or stale break always comes
  * first. The `Scripts` port's 120 s default would end the take before either.
@@ -198,7 +198,7 @@ export const lockTakeTimeoutMs = (env: NodeJS.ProcessEnv = process.env): number 
 };
 
 /**
- * The real {@link PushLock}: `plot-push-lock.mjs`, run through the `Scripts`
+ * The real {@link PushLock}: `plot-push-lock.ts`, run through the `Scripts`
  * port's `awaited`, which runs a `.mjs` helper under Node in `repoRoot`.
  *
  * `take` makes one attempt per call; a 6 (`locked`, the wait outlived

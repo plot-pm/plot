@@ -17,7 +17,7 @@ import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from '
  * `plot-host.sh pr-list` with `CI: jenkins` answer the same rows from one
  * recorded Bitbucket and one recorded Jenkins?
  *
- * `corpus/record-bitbucket-pr-listing.mjs` ran `plot-host.sh pr-list` with a
+ * `corpus/record-bitbucket-pr-listing.ts` ran `plot-host.sh pr-list` with a
  * stub `bb` and the real `jen` against a stub Jenkins. This test serves the
  * recorded `bb` and `jen` answers to the shell side through stubs on `PATH`,
  * and the recorded pages and Jenkins routes to `bitbucketPrListing` built with

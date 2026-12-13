@@ -16,5 +16,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "test/catalogue", "vite.config.ts", "build.mjs"]
+  "include": ["src", "test/catalogue", "vite.config.ts", "build.ts"],
+  "exclude": ["build.ts", "vendored-helpers.ts"]
 }

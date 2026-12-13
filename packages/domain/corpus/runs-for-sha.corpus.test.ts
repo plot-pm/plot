@@ -16,7 +16,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * Do the in-process `runsForSha` and `plot-host.sh runs-for-sha` pick the
  * same runs from one recorded GitHub Actions answer?
  *
- * `corpus/record-github-issues-runs.mjs` ran `plot-host.sh runs-for-sha` with
+ * `corpus/record-github-issues-runs.ts` ran `plot-host.sh runs-for-sha` with
  * the real `gh`, pointed at a stub GitHub through `gh`'s `http_unix_socket`,
  * and recorded every REST exchange and the `gh run list` stdout. This test
  * serves the exchanges to `buildActions(context, api)` over a stub HTTP

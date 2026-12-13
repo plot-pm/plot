@@ -17,7 +17,7 @@ import {
   type IssueWorld,
   type PrBackoffReading,
 } from '../../src/shared/issue-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // The issue gate's pass (D28): the spike's Acceptance items 2, 5 and 6, and
 // review findings H2, H3, M1, M2 and M3 of PR #1647.

@@ -158,9 +158,9 @@ const routeHandlers = (code: string): string[] =>
  * ## The arm that is absent, and the measurement that removed it
  *
  * *Asserts on process behaviour* was the plan's second arm, drawn from
- * `lifetime.test.mjs`'s 71 process-shaped references against 0 write-shaped.
- * **It has no population in this gate's scope.** `lifetime.test.mjs` and
- * `port.test.mjs` are node:test files at `test/*.test.mjs`; they launch no
+ * `lifetime.test.ts`'s 71 process-shaped references against 0 write-shaped.
+ * **It has no population in this gate's scope.** `lifetime.test.ts` and
+ * `port.test.ts` are node:test files at `test/*.test.mjs`; they launch no
  * Chromium, and the gate's population is the files that drive a page.
  *
  * Inside the browser suite the process-shaped signals do not separate, measured

@@ -141,6 +141,9 @@ jobs:
   #                       `packages/fleet` check (the census rows live in
   #                       `packages/fleet/test/census/`), or a changed path
   #                       under `skills/plot/scripts/`
+  #   node-floor          a changed path under `skills/plot/scripts/`,
+  #                       `packages/board/build.ts`, `packages/fleet/build.ts`
+  #                       or this workflow
   #   checks              every change, except a plan-only one
   # The board and the fleet import the domain, so a domain change selects both.
   #
@@ -149,7 +152,7 @@ jobs:
   # sprint, story or panel directories), the map reads that first and sets
   # every job above and `checks` to `false`, except the two that
   # `planOnlyReaders` names: `helper-contracts-*` runs its `contracts` list
-  # (`test/reconcile/parser.test.mjs`) and `corpus` runs its `corpus` list
+  # (`test/reconcile/parser.test.ts`) and `corpus` runs its `corpus` list
   # (the eight `ESTATE_CORPUS_READERS`). Both lists are empty, and so every
   # job above is `false`, for a change limited to `docs/stories/` and
   # `.plot/panels/`. A push drops `planOnly` and maps as described above.
@@ -181,6 +184,8 @@ jobs:
       e2e: ${{ steps.map.outputs.e2e }}
       macos: ${{ steps.map.outputs.macos }}
       census: ${{ steps.map.outputs.census }}
+      # A shipped script, a bundle build file or this workflow changed.
+      node22: ${{ steps.map.outputs.node22 }}
       # `false` only for a pull request whose answer reads `planOnly: true`.
       checks: ${{ steps.map.outputs.checks }}
       # EMPTY UNLESS THE DECISION STEP SUCCEEDED, so a failed read, fetch or
@@ -293,7 +298,7 @@ jobs:
           set -uo pipefail
           every() {
             echo "Every job runs: $1"
-            for key in corpus contracts board delivery domain fleet e2e macos census checks; do echo "$key=true"; done >> "$GITHUB_OUTPUT"
+            for key in corpus contracts board delivery domain fleet e2e macos census node22 checks; do echo "$key=true"; done >> "$GITHUB_OUTPUT"
             printf 'corpus_tests=\ncontracts_tests=\n' >> "$GITHUB_OUTPUT"
             echo "Every job runs: $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -700,17 +705,17 @@ jobs:
   # is a judgement call for review — see the plan's Open Questions
   # (`docs/plans/2026-10-25-ci-does-not-run-shipped-shell.md`).
   #
-  # THE TEST SUBSET IS BOUNDED, DELIBERATELY. `test/reconcile/*.test.mjs` is
+  # THE TEST SUBSET IS BOUNDED, DELIBERATELY. `test/reconcile/*.test.ts` is
   # 176 files and `CLAUDE.md` already measures that glob at "more than ten
   # minutes" on Linux — macOS bills slower per minute and is not faster in
   # wall time for the same work, so the full glob risks this job's own
   # `timeout-minutes` for no proportional gain: most of those 176 files never
   # start a shipped `.sh` script, and a file that starts none cannot catch a
   # bash-3.2 regression no matter what shell `bash` resolves to. The subset
-  # run here is every `test/reconcile/*gate*.test.mjs` file that spawns a
+  # run here is every `test/reconcile/*gate*.test.ts` file that spawns a
   # real `.sh` gate — under `scripts/` or `skills/` — against this
-  # repository's own tree; `main-checkout-gate.test.mjs` and
-  # `state-declaration-gate.test.mjs` spawn `git`/`node` directly and are the
+  # repository's own tree; `main-checkout-gate.test.ts` and
+  # `state-declaration-gate.test.ts` spawn `git`/`node` directly and are the
   # two files the glob excludes. That is the same pair of roots
   # `check-bash32-syntax.sh` scans (`ROOTS='skills scripts'` in that script),
   # so a file the static scan checks and this job's tests exercise stay in
@@ -718,7 +723,7 @@ jobs:
   # 28 s locally on Linux-equivalent hardware — comfortably inside this job's
   # bound even at several times that on a slower macOS runner. Most of
   # `skills/**/*.sh` is scanned by the same static gate but is NOT exercised
-  # by this subset — only `bundle-commit-gate.test.mjs` reaches one
+  # by this subset — only `bundle-commit-gate.test.ts` reaches one
   # (`skills/plot/scripts/plot-bundle-commit-gate.sh`); `test:contracts`' full
   # `skills/`-touching suite is the only thing that runs the rest, and running
   # it here would reopen the 25-minute-plus cost this job exists to avoid.
@@ -828,29 +833,134 @@ jobs:
 
       # THE BOUNDED SUBSET: every gate test that spawns a real `scripts/*.sh`
       # file against this repository's own tree. See the job header for why
-      # this subset and not the full `test/reconcile/*.test.mjs` glob.
+      # this subset and not the full `test/reconcile/*.test.ts` glob.
       - name: Shell contract tests under /bin/bash 3.2.57
         timeout-minutes: 10
         run: |
           node --test --test-reporter=tap --test-timeout=120000 \
-            test/reconcile/ancestry-gate.test.mjs \
-            test/reconcile/bash32-gate.test.mjs \
-            test/reconcile/brief-name-gate.test.mjs \
-            test/reconcile/bundle-attribute-gate.test.mjs \
-            test/reconcile/bundle-commit-gate.test.mjs \
-            test/reconcile/bundle-resolution-gate.test.mjs \
-            test/reconcile/ci-suite-gate.test.mjs \
-            test/reconcile/claim-prefix-gate.test.mjs \
-            test/reconcile/controller-gate.test.mjs \
-            test/reconcile/desk-marker-gate.test.mjs \
-            test/reconcile/gate.test.mjs \
-            test/reconcile/gates-launcher.test.mjs \
-            test/reconcile/host-cli-gate.test.mjs \
-            test/reconcile/no-bundle-diff-gate.test.mjs \
-            test/reconcile/repo-root-gate.test.mjs \
-            test/reconcile/script-name-gate.test.mjs \
-            test/reconcile/state-gate.test.mjs \
-            test/reconcile/temp-paths-gate.test.mjs
+            test/reconcile/ancestry-gate.test.ts \
+            test/reconcile/bash32-gate.test.ts \
+            test/reconcile/brief-name-gate.test.ts \
+            test/reconcile/bundle-attribute-gate.test.ts \
+            test/reconcile/bundle-commit-gate.test.ts \
+            test/reconcile/bundle-resolution-gate.test.ts \
+            test/reconcile/ci-suite-gate.test.ts \
+            test/reconcile/claim-prefix-gate.test.ts \
+            test/reconcile/controller-gate.test.ts \
+            test/reconcile/desk-marker-gate.test.ts \
+            test/reconcile/gate.test.ts \
+            test/reconcile/gates-launcher.test.ts \
+            test/reconcile/host-cli-gate.test.ts \
+            test/reconcile/no-bundle-diff-gate.test.ts \
+            test/reconcile/repo-root-gate.test.ts \
+            test/reconcile/script-name-gate.test.ts \
+            test/reconcile/state-gate.test.ts \
+            test/reconcile/temp-paths-gate.test.ts
+
+  # ── The adopter floor: the shipped scripts and bundles on Node 22.18. ──────
+  #
+  # Node 22.18 is the lowest Node that runs a `.ts` file without a flag, and
+  # the floor `plot-tmp.sh` checks. Every other job runs `.nvmrc`'s
+  # Node 26, so only this job proves the floor. It installs and builds on
+  # Node 26, then switches to 22.18.0 and runs two steps:
+  #
+  #   - the contract tests of the shipped `.ts` scripts under
+  #     `skills/plot/scripts/`, listed below. `host.test.ts` also names
+  #     them, and it stays in `helper-contracts-*` only: it took 182 s
+  #     locally on 2026-12-13, and it tests the host CLI rather than the
+  #     Node floor.
+  #   - `test/reconcile/node-floor-smoke.ts`, which starts every bundle under
+  #     `skills/plot/scripts/board/` with no input. It excludes
+  #     `plot-worker-start.mjs`, `plot-fleetctl-start.mjs`, `plot-fleetd.mjs`
+  #     and the `plot-fleetctl.sh` path, because each refuses every major but
+  #     `.nvmrc`'s (`rules/node-pin.ts`). `node-floor.test.ts` holds the list.
+  #
+  # Selected by a change under `skills/plot/scripts/`, a bundle build file or
+  # this workflow (`node22` in `scripts/ci-job-map.jq`). Required through
+  # `validate`.
+  node-floor:
+    runs-on: ubuntu-latest
+    needs: [select, gates]
+    if: ${{ !cancelled() && needs.gates.result == 'success' && needs.select.outputs.node22 != 'false' }}
+    # 10 minutes, NOT MEASURED ON A RUNNER YET. Measured locally 2026-12-13
+    # on Node 22.18.0: about 90 s of tests and 6 s of smoke; the install and
+    # the board build add what `select` takes, 24 to 30 s.
+    timeout-minutes: 10
+    steps:
+      - name: Guard the dispatched run
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/changeset-release/main" ]; then
+            echo "::error::a dispatched run is only valid on refs/heads/changeset-release/main, got $GITHUB_REF"
+            exit 1
+          fi
+          if [ -z "${EXPECTED_SHA:-}" ]; then
+            echo "::error::expected_sha is empty, so this run is unpinned"
+            exit 1
+          fi
+          if [ "$GITHUB_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::head moved: expected $EXPECTED_SHA, testing $GITHUB_SHA"
+            exit 1
+          fi
+          echo "Dispatched run pinned to $GITHUB_SHA on $GITHUB_REF"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the board bundles
+        run: pnpm run build:board
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.18.0
+
+      - name: Confirm node is 22.18.0
+        run: |
+          set -euo pipefail
+          node --version
+          if [ "$(node --version)" != "v22.18.0" ]; then
+            echo "::error::node on PATH is $(node --version), not v22.18.0"
+            exit 1
+          fi
+
+      - name: The shipped .ts scripts' tests on Node 22.18
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          files="
+            test/reconcile/node-floor.test.ts
+            test/reconcile/adoption-guide.test.ts
+            test/reconcile/app-key-path.test.ts
+            test/reconcile/github-app-absent.test.ts
+            test/reconcile/host-commit-status.test.ts
+            test/reconcile/host-commit-status-corpus.test.ts
+            test/reconcile/host-https-gate.test.ts
+            test/reconcile/marketplace-refusal.test.ts
+            test/reconcile/merger-token-check.test.ts
+            test/reconcile/pushmain.test.ts
+            test/reconcile/review-writer.test.ts
+            test/reconcile/verify-pinned-run.test.ts
+          "
+          echo "Running on $(node --version):"
+          printf '  %s\n' $files | tee -a "$GITHUB_STEP_SUMMARY"
+          node --test --test-reporter=spec --test-timeout=120000 $files
+
+      - name: Smoke every bundle on Node 22.18
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node test/reconcile/node-floor-smoke.ts | tee -a "$GITHUB_STEP_SUMMARY"
 
   # ── The process census: does this change start more processes? ───────────
   #
@@ -861,7 +971,7 @@ jobs:
   # The runner-minutes trade (a red HEAD no longer saves the merge-base half)
   # is Open Question 2 of `docs/plans/2026-11-09-quality-gates-fail-fast.md`.
   # The rows always come from HEAD; only the shipped scripts and built bundles
-  # differ. `census-gate.mjs` compares the two reports and fails a count that
+  # differ. `census-gate.ts` compares the two reports and fails a count that
   # grew past the tolerance its row states, or any growth on a strict row.
   # It stores no number. Contract and procedure: `docs/process-census.md`;
   # plan: `docs/plans/2026-11-08-process-census-gate.md`.
@@ -998,7 +1108,7 @@ jobs:
       # reader on stop, which removes up to 60 s of waiting per board scenario.
       - name: Count the processes at HEAD
         timeout-minutes: 20
-        run: node packages/fleet/test/census/census-gate.mjs --only head --report "$RUNNER_TEMP/census-head.jsonl"
+        run: node packages/fleet/test/census/census-gate.ts --only head --report "$RUNNER_TEMP/census-head.jsonl"
 
       # ONLY A PASSING CENSUS UPLOADS THE REPORT `census-compare` READS. A
       # re-run adds a second `census-report-head` to the run, and
@@ -1154,11 +1264,11 @@ jobs:
           set -euo pipefail
           report="$RUNNER_TEMP/census-before.jsonl"
           if [ "$EVENT" = "push" ]; then
-            node packages/fleet/test/census/census-gate.mjs --only before --before "$BEFORE" --report "$report"
+            node packages/fleet/test/census/census-gate.ts --only before --before "$BEFORE" --report "$report"
           else
             base="${BASE_REF:-main}"
             git fetch --no-tags origin "$base:refs/remotes/origin/$base"
-            node packages/fleet/test/census/census-gate.mjs --only before --base "origin/$base" --report "$report"
+            node packages/fleet/test/census/census-gate.ts --only before --base "origin/$base" --report "$report"
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1217,7 +1327,7 @@ jobs:
       - name: Compare the census reports
         run: |
           set -euo pipefail
-          node packages/fleet/test/census/census-gate.mjs --compare \
+          node packages/fleet/test/census/census-gate.ts --compare \
             census-reports/census-report-head/census-head.jsonl \
             census-reports/census-report-before/census-before.jsonl
 
@@ -1300,7 +1410,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # THE CHECKOUT HOLDS main'S BUILD, NOT A PR'S OWN: `test/reconcile/*.test.mjs`
+      # THE CHECKOUT HOLDS main'S BUILD, NOT A PR'S OWN: `test/reconcile/*.test.ts`
       # loads the generated board bundles, so this step runs before them.
       - name: Build the board bundles
         run: pnpm run build:board
@@ -1310,8 +1420,8 @@ jobs:
       # running; node's default reporter buffers, and its output dies with the
       # job. Measured 2026-08-30/31: 10 of 16 runs cancelled with no step
       # marked `failure` and `--log-failed` empty, because the suite outgrew
-      # its limit and was killed mid-stream. `dispatch.test.mjs` (219.4 s on
-      # run 46273318566) and `fleet.test.mjs` (93.0 s) turn over
+      # its limit and was killed mid-stream. `dispatch.test.ts` (219.4 s on
+      # run 46273318566) and `fleet.test.ts` (93.0 s) turn over
       # `plot-dispatch.sh` and `plot-fleet-scan.sh` subprocesses throughout, so
       # a slow runner shows as a long quiet step rather than a hang. A
       # `spawnSync bash ETIMEDOUT` under load is contention, and the repair is
@@ -1400,7 +1510,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # THE CHECKOUT HOLDS main'S BUILD, NOT A PR'S OWN: `test/reconcile/*.test.mjs`
+      # THE CHECKOUT HOLDS main'S BUILD, NOT A PR'S OWN: `test/reconcile/*.test.ts`
       # loads the generated board bundles, so this step runs before them.
       - name: Build the board bundles
         run: pnpm run build:board
@@ -1410,8 +1520,8 @@ jobs:
       # running; node's default reporter buffers, and its output dies with the
       # job. Measured 2026-08-30/31: 10 of 16 runs cancelled with no step
       # marked `failure` and `--log-failed` empty, because the suite outgrew
-      # its limit and was killed mid-stream. `dispatch.test.mjs` (219.4 s on
-      # run 46273318566) and `fleet.test.mjs` (93.0 s) turn over
+      # its limit and was killed mid-stream. `dispatch.test.ts` (219.4 s on
+      # run 46273318566) and `fleet.test.ts` (93.0 s) turn over
       # `plot-dispatch.sh` and `plot-fleet-scan.sh` subprocesses throughout, so
       # a slow runner shows as a long quiet step rather than a hang. A
       # `spawnSync bash ETIMEDOUT` under load is contention, and the repair is
@@ -1718,7 +1828,7 @@ jobs:
   #
   # Plan: `docs/plans/2026-11-09-quality-gates-fail-fast.md`. Every tier-2 job
   # (`checks`, `corpus`, `helper-contracts-1`, `helper-contracts-2`,
-  # `board-integration`, `macos-shell-contract`) and the process census
+  # `board-integration`, `macos-shell-contract`, `node-floor`) and the process census
   # `needs:` this job and runs only when it ended `success`, so a red static
   # gate ends the run here and skips every job still waiting. A job already
   # running in the same tier runs to its end; nothing cancels the run,
@@ -1989,7 +2099,7 @@ jobs:
       # answers rather than inventing a seam the reader cannot reach.
       #
       # `check-script-names.sh` holds the argument, and
-      # `test/reconcile/script-name-gate.test.mjs` holds its refusal — including
+      # `test/reconcile/script-name-gate.test.ts` holds its refusal — including
       # the allowance test, which fails when the literal sits above the real
       # count, because a ratchet with slack is a budget.
       - name: A script is named in an adapter
@@ -1997,7 +2107,7 @@ jobs:
 
       # THE SHELL UNDER skills/ MAY SHRINK AND MAY NOT GROW. The count and the
       # "before" per mode live in `scripts/check-shell-lines.sh`, so a fixture
-      # test (`test/reconcile/shell-lines.test.mjs`) runs the same decision.
+      # test (`test/reconcile/shell-lines.test.ts`) runs the same decision.
       # A pull request, or a dispatched run, compares with its merge base. A push
       # to `main` compares with the event's `before` SHA, as one range, and
       # reports rather than refuses: the commit has landed already.
@@ -2218,7 +2328,7 @@ jobs:
       # pushable, and the file is one nobody is meant to read a diff of.
       #
       # THE DEFECT WAS BORN THE WAY A PROSE REMINDER FAILS: `.gitattributes`
-      # named one file while `build.mjs` grew eight more outputs, and none of
+      # named one file while `build.ts` grew eight more outputs, and none of
       # them touched it. So the gate DERIVES the set from the build's own
       # `shippedX = path.join(…)` declarations rather than carrying a list,
       # which would be a second place to forget.
@@ -2302,7 +2412,7 @@ jobs:
       # throw as the LAST TEST FAILING. Measured across three failures, the
       # named test had passed and the failing site was one teardown.
       #
-      # `rmTree` (test/helpers.mjs, through `removeTree` in test/rm-tree.mjs)
+      # `rmTree` (test/helpers.ts, through `removeTree` in test/rm-tree.ts)
       # retries that specific, transient class and nothing else. 157 sites were
       # converted to it across #578 and #616; one raw site landed afterwards,
       # which is exactly the drift a gate exists to catch — a conversion nothing
@@ -2321,8 +2431,8 @@ jobs:
       # fixture would make grep report "binary file matches" and hide the whole
       # file from the count.
       #
-      # `allowed=2` is `removeTree` in `packages/board/test/rm-tree.mjs` and in
-      # `packages/fleet/test/rm-tree.mjs`, the one call per package that must
+      # `allowed=2` is `removeTree` in `packages/board/test/rm-tree.ts` and in
+      # `packages/fleet/test/rm-tree.ts`, the one call per package that must
       # stay raw. The fleet holds a declared copy, because a fleet test that
       # imports the board's test tree makes the fleet depend on the board. Same
       # ratchet shape as above: `::error::` when the count rises, `::notice::`
@@ -2337,7 +2447,7 @@ jobs:
       #
       # A NON-recursive `fs.rmSync` is deliberately NOT in the population. It
       # removes one file, so it cannot race a child writing into a tree — 13
-      # such calls stand in these tests and none is this bug. `git-retry.test.mjs`
+      # such calls stand in these tests and none is this bug. `git-retry.test.ts`
       # also assigns to `fs.rmSync` to inject failures, which is the fixture
       # proving the retry works and must keep working.
       - name: A teardown does not race a child
@@ -2349,8 +2459,8 @@ jobs:
           echo "raw recursive fs.rmSync under packages/{board,fleet}/test: $count (allowed $allowed)"
           if [ "$count" -gt "$allowed" ]; then
             echo "::error::a raw recursive fs.rmSync reappeared in a test — $count sites, allowed $allowed."
-            echo "Use rmTree() from test/helpers.mjs (board) or removeTree() from"
-            echo "test/rm-tree.mjs (fleet): it retries ENOTEMPTY/EBUSY/EPERM, which is"
+            echo "Use rmTree() from test/helpers.ts (board) or removeTree() from"
+            echo "test/rm-tree.ts (fleet): it retries ENOTEMPTY/EBUSY/EPERM, which is"
             echo "what a teardown racing a still-running child throws."
             printf '%s\n' "$hits"
             exit 1
@@ -2783,7 +2893,7 @@ jobs:
         run: pnpm run build:board
 
       # THE GATE TESTS RUN ON EVERY CHANGE. They are an `always` entry of
-      # `Local checks` (`** = node --test test/reconcile/*gate*.test.mjs
+      # `Local checks` (`** = node --test test/reconcile/*gate*.test.ts
       # 'test/reconcile/*gate*.test.ts'`),
       # and the helper contract jobs now run only the contract tests a change
       # names, so this step keeps them on every pull request. They read the
@@ -2808,7 +2918,7 @@ jobs:
       # --start` that CI can actually exercise.
       #
       # This runner is `ubuntu-latest`, so the launchd path can NEVER run here,
-      # and that is the path a macOS operator uses. `fleetctl.test.mjs` asserts
+      # and that is the path a macOS operator uses. `fleetctl.test.ts` asserts
       # both units fill and parse, which is a real failing check on Linux; what
       # it cannot assert is that systemd ACCEPTS the filled unit. `systemd-analyze
       # verify` does, and it needs no session bus and starts nothing.
@@ -2822,7 +2932,7 @@ jobs:
         run: |
           mkdir -p ~/.config/systemd/user
           # THE PLACEHOLDER SET IS THE TEMPLATE'S, and this step is a third
-          # copy of it after `plot-fleetctl.sh` and `fleetctl.test.mjs`. The
+          # copy of it after `plot-fleetctl.sh` and `fleetctl.test.ts`. The
           # gate below is what keeps the three honest: a placeholder added to
           # the template and not here fails this step by name, which is how
           # `__HARNESS_DIR__` was caught. `dirname` of this runner's node is a
@@ -3076,7 +3186,7 @@ jobs:
 
       # ── Fleet: `@plot-pm/fleet` holds the supervisor tick, the agent loop and
       #    their shared modules. The board build above builds its bundles. ──
-      # Runs after the board build: `worker-loop-bundle.test.mjs` reads the
+      # Runs after the board build: `worker-loop-bundle.test.ts` reads the
       # shipped bundles and `packages/fleet/dist/`, which that build writes.
       - name: Fleet bundle tests
         if: ${{ needs.select.outputs.fleet != 'false' }}
@@ -3102,7 +3212,7 @@ jobs:
   # THE BRANCH RULESET REQUIRES `validate` AND `plot/review` (measured
   # 2026-10-20, ruleset 24412719). A split job is not a required check by
   # itself, so this job reports `checks`, `helper-contracts-1`,
-  # `helper-contracts-2` and `board-integration` under the one required name. `corpus` and
+  # `helper-contracts-2`, `board-integration` and `node-floor` under the one required name. `corpus` and
   # `macos-shell-contract` report on their own and are not required, as before.
   #
   # `needs:` ALONE DOES NOT FAIL THIS JOB. When a needed job fails, GitHub
@@ -3117,7 +3227,7 @@ jobs:
   # the run before any job's `if:` is evaluated.
   validate:
     runs-on: ubuntu-latest
-    needs: [select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration]
+    needs: [select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor]
     if: ${{ !cancelled() }}
     # 5 minutes. Measured 2026-11-09 on runs 42543760580 and 42542438425: 4 s
     # and 3 s. The job checks nothing out; the cap bounds a hung runner.
@@ -3162,6 +3272,8 @@ jobs:
           BOARD_INTEGRATION: ${{ needs.board-integration.result }}
           BOARD_INTEGRATION_SELECTED: ${{ needs.select.outputs.board }}
           BOARD_INTEGRATION_REUSED: ${{ needs.select.outputs.reuse_board }}
+          NODE_FLOOR: ${{ needs.node-floor.result }}
+          NODE_FLOOR_SELECTED: ${{ needs.select.outputs.node22 }}
         run: |
           set -euo pipefail
           failed=0
@@ -3189,6 +3301,7 @@ jobs:
           require helper-contracts-1 "$HELPER_CONTRACTS_1" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require helper-contracts-2 "$HELPER_CONTRACTS_2" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require board-integration "$BOARD_INTEGRATION" "$BOARD_INTEGRATION_SELECTED" "${BOARD_INTEGRATION_REUSED:-}"
+          require node-floor "${NODE_FLOOR:-}" "${NODE_FLOOR_SELECTED:-}"
           if [ "$failed" -ne 0 ]; then
             exit 1
           fi

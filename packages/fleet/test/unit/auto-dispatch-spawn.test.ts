@@ -19,7 +19,7 @@ import { maybeAutoDispatch, findMissingBriefs, runAutoDispatch } from '../../src
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';
 import type { AgentEntry } from '../../src/shared/registry.ts';
 import type { FleetSettings } from '../../src/shared/fleet-settings-store.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { runLogFixture } from '@plot-pm/domain/adapters';
 import { planAutoDispatch } from '@plot-pm/domain';
 

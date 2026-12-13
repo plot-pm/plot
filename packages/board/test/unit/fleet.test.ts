@@ -17,7 +17,7 @@ import {
   minutesSince,
 } from '../../src/server/fleet.ts';
 import { workerQuestions } from '@plot-pm/fleet/shared/worker-question';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import {
   AgentRowSchema, DRAFT_PLAN_NOTE, ELIGIBLE_NOTE, PR_UNKNOWN_NOTE, unknownPhaseNote,
   type AgentRow, type FleetReading,

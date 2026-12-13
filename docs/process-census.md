@@ -11,7 +11,7 @@ All files are test infrastructure under `packages/fleet/test/census/`, and none 
 | `strace-execs.ts` | `parseStraceExecs(text)`: one record per started image, with pid, parent pid, path and argv |
 | `strace-run.ts` | `traceExecs(command, args)`: runs a command tree under `strace -f` and returns the records; `censusGate` and `findStrace` |
 | `census-report.ts` | The report contract below: `recordCensus`, `productRoot`, `readCensusReport`, `compareCensus` |
-| `census-gate.mjs` | The comparison CLI that CI runs |
+| `census-gate.ts` | The comparison CLI that CI runs |
 | `vitest.census.config.ts` | Runs `*.census.test.ts` only; `pnpm --filter @plot-pm/fleet run test:census` |
 | `census-setup.ts` | Fails the run by name on Linux without `strace`; prints one skip line on macOS |
 
@@ -52,13 +52,13 @@ A row must resolve every script, bundle and product source module from `productR
 | P6 | an idle desk with a live agent starts no monitor process | Added by the same slice, in `dispatch.census.test.ts`: over D1's launch, with the agent live and idle for 2 s before it ends, no image is a `*-monitor.sh` script. |
 | P7 | an idle fleetd pass starts no `git rev-parse --git-dir` | Added by `triggers-replace-the-tick`, slice *Fleet size*, in `fleetd.census.test.ts`: over the two idle passes of each fixture, no image in fleetd's tree is `git rev-parse --git-dir`. The machine probe (`machine-system.ts`) runs only on a relaunch verdict, a startable slice, an eligible slice for auto-dispatch, or a fixer, verify or spec start that every other gate admits (`auto-writes.ts`). |
 | P8 | an idle fleetd pass starts no `git fetch` | Added by `triggers-replace-the-tick`, slice *Scan on trigger*, in `fleetd.census.test.ts`: over the two idle passes of each fixture, no image in fleetd's tree is `git fetch`. A beat with an empty pending set, an intact watch and no due safety net starts no scan. A scan fetches only where a `remote` change is pending, on a degraded watch, or on the safety net. |
-| P9 | an idle fleetd pass starts no `plot-host.sh spend-rate`, `plot-state-sync.mjs` or `plot-merger-token.mjs` | Added by `triggers-replace-the-tick`, slice *Quiet beats*, in `fleetd.census.test.ts`: over the two idle passes of each GitHub fixture, no image in fleetd's tree runs `plot-host.sh spend-rate`, `plot-state-sync.mjs` or `plot-merger-token.mjs`. fleetd reads the spend through the `Budget` port (`readSpendRate`, held to the shell by `corpus/spend-rate.corpus.test.ts`) and the spender's account in process (`budgetAccount`), runs state sync only when the state or default branch tips moved (`stateSyncDue`), and holds the Merger App reading for the process, reading it again after the key directory or the config changed and before a merge as the App (`mergerAppHeld`). |
+| P9 | an idle fleetd pass starts no `plot-host.sh spend-rate`, `plot-state-sync.mjs` or `plot-merger-token.ts` | Added by `triggers-replace-the-tick`, slice *Quiet beats*, in `fleetd.census.test.ts`: over the two idle passes of each GitHub fixture, no image in fleetd's tree runs `plot-host.sh spend-rate`, `plot-state-sync.mjs` or `plot-merger-token.ts`. fleetd reads the spend through the `Budget` port (`readSpendRate`, held to the shell by `corpus/spend-rate.corpus.test.ts`) and the spender's account in process (`budgetAccount`), runs state sync only when the state or default branch tips moved (`stateSyncDue`), and holds the Merger App reading for the process, reading it again after the key directory or the config changed and before a merge as the App (`mergerAppHeld`). |
 | S8 | a safety-net pass | Added by `triggers-replace-the-tick`, slice *Safety net*, in `fleetd.census.test.ts`: the last three passes of each fixture are the census entry's `safety-net` command, which moves the clock by at least `SAFETY_NET_MS` (600 s), so the full read each holds is a safety-net read. The row records the mean count of images in fleetd's tree per safety-net pass, as S4 records the mean of its two idle passes, held within 10 % + 2 of the merge base. It checks that each pass started at least one image and that `lastSafetyNetAt` in `fleetd.json` moved by more than two safety-net intervals, so each of the three passes landed its own full read. A census pass ends only once fleetd's bridge (`last-pulse.json`) marks no scan `running`, so a scan in flight holds the pass open and its children count in the pass that started it. |
 | T1 | an idle census pass runs no supervision tick | Added by `triggers-replace-the-tick`, slice *Tick waits*, in the census entry (`fleetd-census-entry.ts`): fleetd waits between ticks on a trigger, a deadline and a stop, not on `--interval`, so the entry no longer drives a sleep. Pass 1 starts when fleetd prints `plot-fleetd: supervising`; each later pass advances the manual clock by 120 s and ends when the loops are quiet. A scan that drained a non-empty pending set, a full read that finds a change no trigger named, and a clock jump start a tick. A registry, desk-files or worker-gone change enters the pending set, so it starts one tick, after the next beat's scan drains it; a `PLOT-BLOCKED*` write is a desk-files change. The wait also ends at the earliest deadline a tick-owned rule holds: a desk question's next escalation rung, a slice going idle, an agent's `Worker bound` from its start, an unheld claim passing `ORPHANED_CLAIM_AGE_MS`, a launch leaving its grace or its pid bound, and a red default-branch hold ending `Checks wait` after the last answer. A strict rule's deadline lies 1 ms past its bound. `--interval` ends the wait while a watch is degraded, read again on every scan beat, after a tick that threw or did not complete, and in place of the deadline where the clock does not answer. Unit tests: `tick-wake.test.ts`, `tick-wait.test.ts`, `registryd-tick.test.ts`, `queue-reading.test.ts`, `safety-net.test.ts`, `next-deadline.test.ts`. |
 
 ## The comparison
 
-`census-gate.mjs` runs the census twice and compares the two reports:
+`census-gate.ts` runs the census twice and compares the two reports:
 
 1. It runs the rows from HEAD against HEAD's product, with `PLOT_CENSUS_REPORT` set to a temporary `head.jsonl`. HEAD's product must already be built.
 2. It adds a detached worktree at the "before" commit, runs `pnpm install --frozen-lockfile && pnpm run build:board` there, and runs the rows from HEAD again with `PLOT_CENSUS_PRODUCT` set to that worktree. The exit code of this run does not count.
@@ -82,12 +82,12 @@ Run it locally, from the repository root, on Linux with `strace`:
 
 ```bash
 pnpm run build:board
-node packages/fleet/test/census/census-gate.mjs --base origin/main
+node packages/fleet/test/census/census-gate.ts --base origin/main
 ```
 
 ## CI
 
-The census jobs in `.github/workflows/ci.yml` run on `ubuntu-latest`. `census-head` and `census-base` run in parallel after `gates` and `checks` and each upload a report as an artifact; `census-compare` downloads both and runs `census-gate.mjs --compare`:
+The census jobs in `.github/workflows/ci.yml` run on `ubuntu-latest`. `census-head` and `census-base` run in parallel after `gates` and `checks` and each upload a report as an artifact; `census-compare` downloads both and runs `census-gate.ts --compare`:
 
 - The `select` job sets `census` to `true` for a `packages/board`, `packages/domain` or `packages/fleet` check (the rows live under `packages/fleet/test/census/`), for a changed path under `skills/plot/scripts/`, and for every change that selects every job. A push to `main` and a dispatched run select it always.
 - One step installs `strace` with `apt-get` when the image lacks it and logs that. A second step reads `kernel.yama.ptrace_scope`, lowers 2 to 1 with a log line, fails by name on 3, and traces a two-level tree once.
@@ -103,7 +103,7 @@ The census jobs in `.github/workflows/ci.yml` run on `ubuntu-latest`. `census-he
 - The sandbox drops the systemd unit variables (`INVOCATION_ID`, `JOURNAL_STREAM`, `SYSTEMD_EXEC_PID`, `MANAGERPID`, `NOTIFY_SOCKET`). The CI runner's own unit sets them for every step, and a fleetd started by hand would inherit them and read as supervised.
 - S3 starts fleetd as a transient service of the user's systemd manager (`systemd-run --user --pipe`), as an operator runs it (jwloka, 2026-11-09). Its heartbeat reads `supervised: systemd`, and a row of S3's suite asserts it. fleetd stays untraced: it is not a descendant of the traced board host.
 - The board counts P3 over S3's window, where an attached page runs its pulse. With no page attached the board runs no pass after its first read, so S1's window cannot show P3.
-- `board-host.mjs` stops the board's process group and every descendant it lists by pid, and waits until each has exited. The PR reader that the board starts runs in its own process group.
+- `board-host.ts` stops the board's process group and every descendant it lists by pid, and waits until each has exited. The PR reader that the board starts runs in its own process group.
 
 ## macOS: the manual measurement
 

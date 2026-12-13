@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { issueIndexFile, readerLockFixture } from '@plot-pm/domain/adapters';
 import { ISSUE_INDEX_VERSION, type Detached, type IssueIndex } from '@plot-pm/domain';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const rates = vi.hoisted(() => ({ calls: [] as Array<{ gate: unknown; result: unknown }> }));
 vi.mock('@plot-pm/domain', async (importOriginal) => {

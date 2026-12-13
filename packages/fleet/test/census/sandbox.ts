@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { productRoot, type CensusFixture, type CensusHost } from './census-report.ts';
 import {
   BITBUCKET_ROUTE, CENSUS_BB_EMAIL, CENSUS_JENKINS_REFRESH, CENSUS_JENKINS_STALE, CENSUS_JIRA_EMAIL, CENSUS_JIRA_TOKEN, JENKINS_ROUTE, REALM_ROUTE,

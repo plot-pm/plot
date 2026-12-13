@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answerLine, run } from '../../src/server/entry/desk-loop.ts';
 import { readDeskLoop } from '../../src/shared/desk-loop.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 // A pid above every platform's pid limit: `kill -0` answers ESRCH for it.
 const DEAD = '99999999';

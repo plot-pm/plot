@@ -16,7 +16,7 @@ import path from 'node:path';
 import { readResumeAvailability } from '../../src/server/resume.ts';
 import { parseManifest } from '@plot-pm/fleet/shared/registry';
 import { projectSlug } from '@plot-pm/fleet/shared/transcript';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SESSION = '3f7a1c88-2b4e-4d61-9a03-5e7c8f1b2d64';
 

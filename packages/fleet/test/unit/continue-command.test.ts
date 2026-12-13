@@ -11,7 +11,7 @@ import { isAnswered, type FleetReading } from '@plot-pm/domain';
 import { run } from '../../src/server/entry/continue-command.ts';
 import { branchFromPulse, lookupBranch } from '@plot-pm/domain';
 import { continueBranch } from '../../src/shared/continue-command.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { runLogFile } from '@plot-pm/domain/adapters/run-log/run-log-file';
 import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';

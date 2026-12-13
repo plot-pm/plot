@@ -9,7 +9,7 @@ import { foreignPrIndexFile, hostFixture, prIndexFile } from '@plot-pm/domain/ad
 
 import type { BuildBoardOptions } from '../../src/server/board.ts';
 import { boardScanWalk } from '../../src/server/fleet.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /**
  * THE BOARD'S DISPLAY SCAN READS THE PR INDEX AND THE FOREIGN PR STORE (#3769).

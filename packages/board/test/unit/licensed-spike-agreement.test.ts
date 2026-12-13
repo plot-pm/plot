@@ -13,7 +13,7 @@ import { spikeCardState } from '@plot-pm/domain/rules/spike-confirm';
 import { approvedSpikeKey, planEstate } from '../../src/server/board.ts';
 import { spikeBranchOfRecord } from '../../src/server/entry/gate.ts';
 import { planGateAnswer } from '../../src/server/entry/plangate.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * Every reader of a `Spike approved:` record names the same licensed branch,

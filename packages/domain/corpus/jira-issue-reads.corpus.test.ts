@@ -21,7 +21,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * same JQL, the same issues, the same completeness and the same outcome from
  * one recorded Jira answer?
  *
- * `corpus/record-jira-issue-reads.mjs` ran `plot-host.sh issue-list` with a
+ * `corpus/record-jira-issue-reads.ts` ran `plot-host.sh issue-list` with a
  * recording `curl` stub on `PATH` and wrote, per case, each request the script
  * sent and the page it was answered with. This test serves those pages to
  * `trackerJira(context, base, { api })` over a stub HTTP server on 127.0.0.1,

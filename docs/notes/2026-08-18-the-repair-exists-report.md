@@ -15,7 +15,7 @@ written. `packages/board/src/server/fleet.ts:806` calls `startRepair`.
 
 | DoD item | Where it lives on main | Evidence |
 |---|---|---|
-| artifact-only conflict is detected | `plot-fleet-scan.sh:822 conflicts_of()` + `stuck.ts:115 isArtifactOnly()` | `conflicts.test.mjs` "an artifact-only set is distinguishable from a mixed one" |
+| artifact-only conflict is detected | `plot-fleet-scan.sh:822 conflicts_of()` + `stuck.ts:115 isArtifactOnly()` | `conflicts.test.ts` "an artifact-only set is distinguishable from a mixed one" |
 | artifact + source file reports manual, naming both | `stuck.ts:164` → `'conflict'` with the sorted set attached | same test: asserts `[ARTIFACT, 'src/app.ts']` |
 | a clean branch reports neither | `conflicts: []` + `conflicts_known: true` | "a branch that merges cleanly reports an empty, KNOWN set" |
 | the scan writes nothing | `git merge-tree --write-tree` (in-memory) | "the scan writes NOTHING" — repo snapshotted byte-for-byte before/after |

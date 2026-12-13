@@ -8,7 +8,7 @@ import type { AgentRun, AgentRunRequest } from '@plot-pm/domain/ports/agent-run'
 import type { PortResult } from '@plot-pm/domain';
 
 import { repairRoleOf, type RepairRoleDeps } from '../../src/shared/repair-role.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 const failed = <T>(): PortResult<T> => ({ ok: false, why: 'failed' });

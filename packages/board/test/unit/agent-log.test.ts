@@ -20,7 +20,7 @@ import { approveLogPath } from '../../src/server/approve.ts';
 import { ideaLogPath, ideaPromptPath } from '../../src/server/idea.ts';
 import { storyLogPath, storyPromptPath } from '../../src/server/story.ts';
 import { resliceLogPath } from '../../src/server/reslice.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * ONE PLACE DECIDES WHERE AN AGENT LOG LIVES, AND NOW IT DECIDES DIFFERENTLY.

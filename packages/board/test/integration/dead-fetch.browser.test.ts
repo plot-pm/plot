@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
 import { launchBrowser } from '../catalogue/index.ts';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 import { DOC_FETCH_TIMEOUT_MS } from '../../src/app/lib/bounded-fetch.ts';
 
 /**

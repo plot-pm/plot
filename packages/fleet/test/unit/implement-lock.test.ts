@@ -16,7 +16,7 @@ import {
   startImplement,
   takeImplementLock,
 } from '../../src/shared/implement-run.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // The implement lock is a file beside the plan's state file, holding one record:
 // the holder's pid, start time and group, when it was taken, and the agent the

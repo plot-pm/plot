@@ -17,7 +17,7 @@ import { deskFilesIo, processReadingOf, readWorkerReadings } from '@plot-pm/doma
 import { livenessTokenFifo } from '@plot-pm/domain/adapters/liveness-token/liveness-token-fifo';
 import { RELEASED_WITH_NO_EXIT, TOKEN_FILENAME } from '@plot-pm/domain/rules/worker-liveness';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 const SCRIPTS = path.join(ROOT, 'skills', 'plot', 'scripts');

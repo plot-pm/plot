@@ -1,7 +1,7 @@
 /**
- * THE BUNDLES `build.mjs` EMITS — GENERATED, NEVER EDITED BY HAND.
+ * THE BUNDLES `build.ts` EMITS — GENERATED, NEVER EDITED BY HAND.
  *
- * Written by `packages/board/build.mjs` from its own shipped-bundle
+ * Written by `packages/board/build.ts` from its own shipped-bundle
  * declarations, which are what an author writes when adding a bundle. Edit the
  * build; run `pnpm build:board`; this file follows.
  *
@@ -18,7 +18,7 @@
  * The contract is bundled INTO the artifacts it describes, and a bundle must not
  * read the repository to load. `src/server/stuck.ts` and `src/server/resolver.ts`
  * both consume this inside the served bundle, so the value has to be a
- * compile-time constant. Making the contract `import('../../build.mjs')` would
+ * compile-time constant. Making the contract `import('../../build.ts')` would
  * drag esbuild's config into the served bundle, which is the one thing this
  * change may not do.
  *
@@ -27,8 +27,8 @@
  * `pnpm run typecheck` runs `tsc --noEmit` with no build, and CI runs it BEFORE
  * `build:board`. An ignored file would fail typecheck on a fresh clone. Being
  * committed, its freshness is asserted by
- * `test/reconcile/bundle-attribute-gate.test.mjs`, which compares this file
- * and `build.mjs` as SETS.
+ * `test/reconcile/bundle-attribute-gate.test.ts`, which compares this file
+ * and `build.ts` as SETS.
  *
  * ## It is a bundle INPUT, not a bundle output
  *
@@ -142,7 +142,7 @@ export interface BoardBundleEntry {
 }
 
 /**
- * The entry source of each shipped bundle that `build.mjs` builds, sorted by
+ * The entry source of each shipped bundle that `build.ts` builds, sorted by
  * the shipped path. A bundle the build only copies has no pair. The CI and
  * local test selection reads it: a changed entry source selects the tests that
  * name its bundle's basename.

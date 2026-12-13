@@ -99,7 +99,7 @@ export const TICK_INTERVAL_MS = 60_000;
  *
  * **The first number recorded here was 976 ms and it was wrong, which is why
  * this one comes from the daemon rather than from a simulation of it.**
- * `scripts/measure-tick.mjs` timed the host call, the git calls and the disk
+ * `scripts/measure-tick.ts` timed the host call, the git calls and the disk
  * reads — every reading the plan named — and omitted the plan-store walk the
  * annotation gate needs. Run for real, that walk made a tick cost **10.0-11.5 s**,
  * because `readPlans` reads 172 files and the first daemon asked it once per
