@@ -32,7 +32,7 @@
 // `pr_merged` gates on `command -v gh` before calling it.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -70,7 +70,7 @@ function makeRepo() {
 // ancestry — the squash-merge shape, and the only shape that reaches
 // `pr_merged`. Nothing is merged into main, so `origin/main..branch` is
 // non-empty and the host is the sole authority on whether it landed.
-function squashedWorktree(repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
+function squashedWorktree(repo: string, branch: string) {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -110,7 +110,7 @@ process.stdout.write(JSON.stringify(all.slice(0, limit)));
  * `--yes` with no record acts on nothing.
  */
 function run(repo: string, bin: string, ...args: string[]) {
-  const opts = {
+  const opts: ExecFileSyncOptionsWithStringEncoding = {
     encoding: 'utf8',
     cwd: repo,
     env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },

@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const dispatch = path.join(scripts, 'plot-dispatch.sh');
 
-let repo: fs.PathLike;
+let repo: string;
 const controls = () => path.join(repo, '.plot', 'state', 'fleet-controls.json');
 const log = () => path.join(repo, '.plot', 'state', 'fleet-controls.jsonl');
 

@@ -42,6 +42,10 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+// The state `trackTemp` holds, named for the type checker; it emits nothing.
+declare namespace trackTemp {
+  let paths: string[] | undefined;
+}
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -49,7 +53,7 @@ process.on('exit', () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp: fs.PathLike, origin: string, A: string, B;
+let tmp: string, origin: string, A: string, B: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
@@ -84,11 +88,11 @@ function addPlan(repo: string, name: string, title: string, branch: string, { ab
   );
 }
 
-function runScan(cwd: string, ...args: (string|undefined)[]) {
+function runScan(cwd: string, ...args: string[]) {
   return execFileSync('bash', [scan, ...args], { encoding: 'utf8', cwd });
 }
 
-function scanJson(cwd: string, ...args: (string|undefined)[]) {
+function scanJson(cwd: string, ...args: string[]) {
   return JSON.parse(runScan(cwd, '--json', ...args));
 }
 
@@ -140,7 +144,7 @@ test('a plan pushed by another clone is seen without a local pull', () => {
   const out = scanJson(A);
   assert.equal(out.summary.plans, 3, 'the scan must report the ref, not the tree');
   assert.deepEqual(
-    out.plans.map((p: { file: any; }) => p.file).sort(),
+    out.plans.map((p: { file: string; }) => p.file).sort(),
     ['2026-08-18-one.md', '2026-08-18-three.md', '2026-08-18-two.md'],
     'and must name the third plan specifically',
   );
@@ -200,7 +204,7 @@ test('an absolute symlink in the index still resolves', () => {
   // the link but not its target would report a plan with no branches.
   const four = out.plans.find((p: { file: string; }) => p.file === '2026-08-18-four.md');
   assert.deepEqual(
-    four.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)),
+    four.waves.flatMap((w: { branches: { branch: string }[]; }) => w.branches.map((b: { branch: string; }) => b.branch)),
     ['bug/four-work'],
   );
 });
@@ -340,7 +344,7 @@ test('two exit traps in one shell: the second replaces the first, one registry k
   // through plot-tmp.sh. Before: `unnamed dir: … survives=YES`.
   const priv = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-fleet-twotraps-')));
   const helper = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-tmp.sh');
-  const runIn = (lines: any[]) => {
+  const runIn = (lines: string[]) => {
     const tmpHome = trackTemp(fs.mkdtempSync(path.join(priv, 'case-')));
     execFileSync('bash', ['-c', lines.join('\n')], { encoding: 'utf8', env: { ...process.env, TMPDIR: tmpHome } });
     return fs.readdirSync(tmpHome);
@@ -374,7 +378,7 @@ test('two exit traps in one shell: the second replaces the first, one registry k
 // fails for reasons unrelated to the code it tests.
 
 /** A repo whose default branch carries `mainPlans`, cloned and pushed. */
-function makeBranchRepo(name: string, mainPlans = {}) {
+function makeBranchRepo(name: string, mainPlans: Record<string, string> = {}) {
   const bare = path.join(tmp, `${name}-origin.git`);
   const repo = path.join(tmp, name);
   git(tmp, 'init', '--bare', '-q', '-b', 'main', bare);
@@ -403,7 +407,7 @@ function makeBranchRepo(name: string, mainPlans = {}) {
  * `from` is what makes the twin case expressible: two branches cut from the
  * SAME commit are the shape that carries one plan file twice.
  */
-function pushBranch(repo: string, branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>, { from = 'main' } = {}) {
+function pushBranch(repo: string, branch: string, files: Record<string, string>, { from = 'main' } = {}) {
   git(repo, 'checkout', '-q', from);
   git(repo, 'checkout', '-qb', branch);
   for (const [rel, body] of Object.entries(files)) {
@@ -443,7 +447,7 @@ test('a plan living only on its own branch is seen, and names its branch', () =>
   // branches would report a plan with no work under it, which is the anonymous
   // row wearing a name.
   assert.deepEqual(
-    own.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)),
+    own.waves.flatMap((w: { branches: { branch: string }[]; }) => w.branches.map((b: { branch: string; }) => b.branch)),
     ['bug/lives-on-its-branch'],
   );
 });
@@ -525,7 +529,7 @@ test("a branch's active/ symlink is not a second plan", () => {
 
   const out = scanJson(repo);
   assert.equal(out.summary.plans, 1, 'a symlink is not a plan');
-  assert.deepEqual(out.plans.map((p: { file: any; }) => p.file), ['2026-09-24-indexed.md']);
+  assert.deepEqual(out.plans.map((p: { file: string; }) => p.file), ['2026-09-24-indexed.md']);
 });
 
 test('a branch with no plan anywhere still reports plan: ""', () => {
@@ -539,7 +543,7 @@ test('a branch with no plan anywhere still reports plan: ""', () => {
 
   const out = scanJson(repo);
   assert.equal(out.summary.plans, 1, 'a branch with no plan file adds no plan');
-  const named = out.plans.flatMap((p: { waves: any[]; }) => p.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)));
+  const named = out.plans.flatMap((p: { waves: { branches: { branch: string }[] }[]; }) => p.waves.flatMap((w: { branches: { branch: string }[]; }) => w.branches.map((b: { branch: string; }) => b.branch)));
   assert.ok(
     !named.includes('bug/nothing-names-me'),
     'and must not be adopted by the plan that happens to be nearby',

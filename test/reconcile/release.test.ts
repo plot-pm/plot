@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { record, signalOwn } from './own-process.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -103,7 +104,9 @@ const remoteRef = (repo: string) => {
 // A `gh` shim on PATH, as in `restart.test.ts`: `plot-host.sh` calls `gh` by
 // bare name, so this controls the PR fact while the scripts under test stay
 // the real ones. `fail` makes every `pr` call fail the way an outage does.
-const ghShim = ({ state = null, fail = false } = {}) => {
+type GhShimOptions = { state?: string | null; fail?: boolean };
+
+const ghShim = ({ state = null, fail = false }: GhShimOptions = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-release-gh-'));
   ctx.push(dir);
   const body = state
@@ -128,7 +131,7 @@ const ghShim = ({ state = null, fail = false } = {}) => {
 // Run the dispatcher with output captured through files, not pipes: a
 // detached worker would otherwise hold the pipe open (see `restart.test.ts`).
 const run = (repo: string, args: string[], { gh = ghShim(), expectFail = false } = {}) => {
-  const env = { ...process.env, PLOT_AGENT_PROCESS: 'sleep', PATH: `${gh}:${process.env.PATH}` };
+  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_AGENT_PROCESS: 'sleep', PATH: `${gh}:${process.env.PATH}` };
   delete env.PLOT_REPO_ROOT;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-release-out-'));
   ctx.push(dir);
@@ -138,7 +141,7 @@ const run = (repo: string, args: string[], { gh = ghShim(), expectFail = false }
   try {
     execFileSync('bash', [dispatch, ...args], { cwd: repo, env, stdio: ['ignore', outFd, errFd] });
   } catch (e) {
-    status = e.status ?? 1;
+    status = execFailure(e).status ?? 1;
   } finally {
     fs.closeSync(outFd);
     fs.closeSync(errFd);

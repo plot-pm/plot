@@ -118,7 +118,7 @@ const approveAndRead = (planBody: string) => {
   // sandbox's. This test happens to use the same `Plan directory` as the repo
   // it lives in, so it would pass either way today — and would start reading
   // the wrong config the moment either changed. The env must not decide it.
-  const env = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
   delete env.PLOT_REPO_ROOT;
   execFileSync('bash', [approve, '--who', 'Probe', 'approve-me'], {
     cwd: repo,

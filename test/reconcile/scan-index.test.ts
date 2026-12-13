@@ -45,7 +45,9 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { enco
  * `merged` is the host's merged page as `"<number> <head>"` lines. `reachable:
  * false` makes every call fail the way a 503 does, without a network.
  */
-const stubGh = ({ merged = [], reachable = true } = {}) => {
+type GhStubSpec = { merged?: string[]; reachable?: boolean };
+
+const stubGh = ({ merged = [], reachable = true }: GhStubSpec = {}) => {
   const dir = tmp('scanidx-gh');
   const log = path.join(dir, 'calls.log');
   const page = JSON.stringify(merged.map((l) => {
@@ -71,7 +73,9 @@ exit 0
   };
 };
 
-const mergedCalls = (stub: { dir?: string; calls: any; }) => stub.calls().filter((l: string|string[]) => l.includes('--state merged'));
+type GhStub = ReturnType<typeof stubGh>;
+
+const mergedCalls = (stub: GhStub) => stub.calls().filter((l) => l.includes('--state merged'));
 
 /** A merged row, with only the fields the store holds. */
 const row = (number: number, head: string, state = 'MERGED') => ({
@@ -87,7 +91,12 @@ const row = (number: number, head: string, state = 'MERGED') => ({
 // reports the right answer. The call counts below are the only assertion that
 // catches it; they did, on the bump to 3, 4, and again to 5. Written `v = 3` rather than `v: 3`,
 // so a grep for the entity's literal form does not find it.
-const storeWith = (rows: { number: any; head: any; state: string; draft: boolean; checks: string; review: string; url: string; }[], { complete = true, v = 10, raw = null } = {}) => {
+type IndexRow = ReturnType<typeof row>;
+
+/** How `storeWith` writes the store: its `complete` and `v` fields, or `raw` text in place of JSON. */
+type StoreOpts = { complete?: boolean; v?: number; raw?: string | null };
+
+const storeWith = (rows: IndexRow[], { complete = true, v = 10, raw = null }: StoreOpts = {}) => {
   const dir = tmp('scanidx-store');
   fs.writeFileSync(path.join(dir, 'github.json'), raw !== null ? raw : JSON.stringify({
     v, connector: 'github', watermark: '2026-09-26T12:00:00Z', complete,
@@ -150,10 +159,14 @@ before(() => {
 // A PRIVATE TMPDIR AND BUDGET HOME, shared by every run in this file: tests
 // here compare two reports byte for byte, and section 25 counts what the temp
 // directory holds, which other processes on the machine change between runs.
-let scanTmpdir;
-const runScan = (stub: { dir: any; calls?: () => string[]; }, { storeHome, cwd = repo, extraEnv = {} } = {}) => {
+let scanTmpdir: string | undefined;
+
+/** Where `runScan` reads the store, which directory it runs in, and what it adds to or removes from the environment. */
+type ScanOpts = { storeHome?: string; cwd?: string; extraEnv?: NodeJS.ProcessEnv };
+
+const runScan = (stub: GhStub, { storeHome, cwd = repo, extraEnv = {} }: ScanOpts = {}) => {
   scanTmpdir ??= tmp('scanidx-tmpdir');
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     TMPDIR: scanTmpdir,
     PLOT_BUDGET_HOME: scanTmpdir,
@@ -165,7 +178,7 @@ const runScan = (stub: { dir: any; calls?: () => string[]; }, { storeHome, cwd =
   return execFileSync('bash', [scan, '--no-fetch'], { encoding: 'utf8', cwd, env });
 };
 
-const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l: any) => re.test(l));
+const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l) => re.test(l));
 
 // THE CASE THE SLICE EXISTS FOR. Both asked branches have a MERGED row, so the
 // scan must not ask the host for the merged list at all — and must still find
@@ -220,7 +233,8 @@ test('an unreachable host gives today\'s report, with or without a store', () =>
   const none = stubGh({ reachable: false });
   const out = runScan(none);
   assert.match(out, /^PR state: FAILED — .*HTTP 503/m);
-  assert.match(out.trim().split('\n').at(-1), /\bpr_source=failed\b/);
+  const lines = out.trim().split('\n');
+  assert.match(lines[lines.length - 1], /\bpr_source=failed\b/);
   assert.deepEqual(mergedCalls(none), [], 'a failed open list never reaches the merged list');
   assert.equal(lineMatching(out, /merged PR head:/).length, 0,
     'no merged PR may be reported from a host that did not answer');
@@ -232,12 +246,13 @@ test('an unreachable host gives today\'s report, with or without a store', () =>
 
 // A STORE THAT CANNOT BE READ AS ONE is no store: the report is byte-identical
 // to the run with none, and the host is asked exactly as before.
-for (const [name, opts] of [
+const unreadableStores: [string, StoreOpts | null][] = [
   ['a missing store', null],
   ['an unparseable store', { raw: '{ not json' }],
   ['an empty store file', { raw: '' }],
   ['a wrong-version store', { v: 1 }],
-]) {
+];
+for (const [name, opts] of unreadableStores) {
   test(`${name} gives exactly the report a run with no store gives`, () => {
     const baseline = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
     const expected = runScan(baseline);

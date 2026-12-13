@@ -63,7 +63,8 @@ before(() => {
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'plans');
   git(repo, 'push', '-q', 'origin', 'main');
-  [['feature/design-spike', 1], ['feature/approved-spike', 2]].forEach(([branch, pr]) => {
+  const spikes: [string, number][] = [['feature/design-spike', 1], ['feature/approved-spike', 2]];
+  spikes.forEach(([branch, pr]) => {
     git(repo, 'checkout', '-q', '-b', branch);
     w(`src/${pr}.txt`, `${branch}\n`);
     git(repo, 'add', '-A');
@@ -83,7 +84,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const section = (n: number) => report.split(`== ${n}. `)[1].split('\n== ')[0];
 
 test('scan: a merged spike of a Design plan is neither drift nor merged-but-not-delivered', () => {
-  const footer = report.trim().split('\n').at(-1);
+  const footer = report.trim().split('\n').at(-1) ?? '';
   assert.match(footer, /\bdrift=0\b/, footer);
   assert.match(footer, /\bmerged_not_delivered=1\b/, footer);
   assert.doesNotMatch(section(1), /design-plan/, section(1));

@@ -167,6 +167,6 @@ test('a free-named desk holding a branch is judged by the branch', () => {
 test('a detached desk is labelled by its directory, not a blank column', () => {
   // The verdict was right and the column was empty, which names none of
   // thirteen for an operator reading the report.
-  const line = report.split('\n').find((l: string|string[]) => l.includes('free-idle'));
+  const line = report.split('\n').find((l: string) => l.includes('free-idle')) ?? '';
   assert.match(line, /\(detached\)\s+free-idle/, `a detached desk needs a readable label: ${line}`);
 });

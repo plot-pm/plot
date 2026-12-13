@@ -27,7 +27,7 @@ const BRANCH = 'feature/wrapper-parity';
 const C_LSTART = /^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4} *$/;
 
 const temps: string[] = [];
-const groups: (number|undefined)[] = [];
+const groups: number[] = [];
 
 test.after(() => {
   for (const pgid of groups) {
@@ -61,8 +61,11 @@ const makeDesk = () => {
   return { root, desk, manifest };
 };
 
+/** A desk `makeDesk` made: its temp root, the desk itself, and the manifest beside it. */
+type Desk = ReturnType<typeof makeDesk>;
+
 /** The environment `start_worker` exports for one desk. */
-const wrapperEnv = ({ desk, manifest }, extra = {}) => ({
+const wrapperEnv = ({ desk, manifest }: Desk, extra: NodeJS.ProcessEnv = {}) => ({
   ...process.env,
   PLOT_BRANCH: BRANCH,
   PLOT_WORKTREE: desk,
@@ -77,20 +80,25 @@ const wrapperEnv = ({ desk, manifest }, extra = {}) => ({
 });
 
 /** Starts the wrapper detached on a fresh desk. */
-const launch = (command: string, extra = {}) => {
+const launch = (command: string, extra: NodeJS.ProcessEnv = {}) => {
   const d = makeDesk();
   const log = fs.openSync(path.join(d.root, 'wrapper.log'), 'a');
   const child = spawn(process.execPath, [bundle, command], { cwd: d.desk, env: wrapperEnv(d, extra), detached: true, stdio: ['ignore', log, log] });
   fs.closeSync(log);
   child.unref();
-  groups.push(child.pid);
-  return { ...d, wrapper: child.pid };
+  const wrapper = child.pid;
+  if (wrapper === undefined) throw new Error('the wrapper did not start');
+  groups.push(wrapper);
+  return { ...d, wrapper };
 };
 
-const sleep = (ms: number|undefined) => new Promise((r) => setTimeout(r, ms));
+/** A launched wrapper: its desk and the pid of its process group. */
+type Launched = ReturnType<typeof launch>;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Waits until `read()` answers something other than `undefined`. */
-const until = async (what: string, read: { (): number|undefined; (): string|undefined; (): 0|undefined; (): any; }, ms = 15_000) => {
+const until = async <T>(what: string, read: () => T | undefined, ms = 15_000): Promise<T> => {
   const deadline = Date.now() + ms;
   for (;;) {
     const value = read();
@@ -100,7 +108,7 @@ const until = async (what: string, read: { (): number|undefined; (): string|unde
   }
 };
 
-const readOr = (file: fs.PathOrFileDescriptor) => {
+const readOr = (file: string) => {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {
@@ -109,14 +117,14 @@ const readOr = (file: fs.PathOrFileDescriptor) => {
 };
 
 /** The agent pid, once the wrapper has written it. */
-const agentPid = (run: { wrapper?: number|undefined; root?: string; desk: any; manifest?: string; }) =>
+const agentPid = (run: Launched) =>
   until('the agent pid', () => {
     const text = readOr(path.join(run.desk, '.plot-worker.pid'));
     return text !== undefined && /^\d+$/.test(text) ? Number(text) : undefined;
   });
 
 /** Waits for the exit record, then reads the desk's records with pids, times and paths masked. */
-const records = async (run: { wrapper: any; root?: string; desk: any; manifest: any; }) => {
+const records = async (run: Launched) => {
   await until('the exit record', () => readOr(path.join(run.desk, '.plot-worker.exit')));
   const agent = readOr(path.join(run.desk, '.plot-worker.pid'));
   const mask = (text: string|undefined) => {
@@ -124,7 +132,7 @@ const records = async (run: { wrapper: any; root?: string; desk: any; manifest: 
     let out = text
       .replaceAll(run.desk, '<desk>')
       .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, '<time>')
-      .replace(/"(pidStartedAt|wrapperPidStartedAt)": "[^"]*"/g, (_m: any, key: any) => `"${key}": "<lstart>"`);
+      .replace(/"(pidStartedAt|wrapperPidStartedAt)": "[^"]*"/g, (_m: string, key: string) => `"${key}": "<lstart>"`);
     out = out.replace(new RegExp(`\\b${run.wrapper}\\b`, 'g'), '<wrapper>');
     if (agent !== undefined && agent !== '') out = out.replace(new RegExp(`\\b${agent}\\b`, 'g'), '<agent>');
     return out;
@@ -140,7 +148,7 @@ const records = async (run: { wrapper: any; root?: string; desk: any; manifest: 
 };
 
 /** Runs one scenario and returns its record set. */
-const one = async (command: string, act = async () => undefined) => {
+const one = async (command: string, act: (run: Launched) => Promise<void> = async () => undefined) => {
   const run = launch(command);
   await act(run);
   return records(run);
@@ -191,7 +199,7 @@ test('exit 3: the wrapper leaves the sh wrapper\'s records, and a gone line', as
 });
 
 test('SIGKILL to the agent: the wrapper writes 137', async () => {
-  const node = await one('sleep 300', async (run: any) => {
+  const node = await one('sleep 300', async (run) => {
     process.kill(await agentPid(run), 'SIGKILL');
   });
 
@@ -199,7 +207,7 @@ test('SIGKILL to the agent: the wrapper writes 137', async () => {
 });
 
 test('SIGTERM to the agent: the wrapper writes 143', async () => {
-  const node = await one('sleep 300', async (run: any) => {
+  const node = await one('sleep 300', async (run) => {
     process.kill(await agentPid(run), 'SIGTERM');
   });
 
@@ -207,7 +215,7 @@ test('SIGTERM to the agent: the wrapper writes 143', async () => {
 });
 
 test("SIGTERM to the wrapper's group: the agent ends, and the wrapper writes 143 and the gone line", async () => {
-  const node = await one('sleep 300', async (run: { wrapper: number; }) => {
+  const node = await one('sleep 300', async (run) => {
     await agentPid(run);
     process.kill(-run.wrapper, 'SIGTERM');
   });
@@ -227,7 +235,7 @@ test("a launch under a German locale writes both start times in the C locale's l
 });
 
 /** `plot_worker_agent_alive` for a pid, looking for an agent named `sleep`, with no grace. */
-const agentAlive = (pid: any) =>
+const agentAlive = (pid: number) =>
   Number(execFileSync('bash', ['-c',
     `source ${JSON.stringify(workerState)}; PLOT_AGENT_PROCESS=sleep PLOT_AGENT_GRACE_SECONDS=0 `
     + `plot_worker_agent_alive ${JSON.stringify(String(pid))}; echo $?`],

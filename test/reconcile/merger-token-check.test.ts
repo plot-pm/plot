@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptsDir = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -39,7 +40,8 @@ const check = (repoRoot: string) => {
     });
     return { code: 0, stdout: out, stderr: '' };
   } catch (err) {
-    return { code: err.status, stdout: err.stdout ?? '', stderr: err.stderr ?? '' };
+    const failure = execFailure(err);
+    return { code: failure.status, stdout: failure.stdout ?? '', stderr: failure.stderr ?? '' };
   }
 };
 

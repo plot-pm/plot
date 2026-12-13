@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -18,7 +17,7 @@ const scan = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-reconcile-sc
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-let tmp: fs.PathLike, report: string|Error|AssertMessageFunction|undefined;
+let tmp: string, report: string;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-heading-items-'));
@@ -97,6 +96,6 @@ test('scan: section 24b is silent for a list item the parser attributed', () => 
 
 test('scan: section 24b sits below the blocking marker and gates nothing', () => {
   assert.ok(report.indexOf('== blocking sections end ==') < report.indexOf('== 24b. '), 'below the marker');
-  const footer = report.trim().split('\n').at(-1);
+  const footer = report.trim().split('\n').at(-1) ?? '';
   assert.match(footer, /\bunread_heading_items=1\b/, footer);
 });

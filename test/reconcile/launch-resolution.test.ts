@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -94,7 +95,9 @@ const sandbox = () => {
  * Everything above `start_worker()` is definitions, so the slice is safe to
  * source: it defines functions and runs none of them.
  */
-const resolve = (root: string, agent: string, { scriptDir = null, pathPrefix = null } = {}) => {
+type ResolveOptions = { scriptDir?: string | null; pathPrefix?: string | null };
+
+const resolve = (root: string, agent: string, { scriptDir = null, pathPrefix = null }: ResolveOptions = {}) => {
   // `script_dir` is reassigned AFTER sourcing, for the missing-bundle case:
   // the script derives it from `BASH_SOURCE` and a test cannot pass it in.
   const override = scriptDir === null ? '' : `script_dir="${scriptDir}"`;
@@ -126,7 +129,7 @@ const resolve = (root: string, agent: string, { scriptDir = null, pathPrefix = n
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (e) {
-    stdout = e.stdout ?? '';
+    stdout = execFailure(e).stdout ?? '';
   }
   try {
     stderr = fs.readFileSync(err, 'utf8');
@@ -316,7 +319,7 @@ const startWorker = (root: string, agent: string, wt: string) => {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (e) {
-    stdout = e.stdout ?? '';
+    stdout = execFailure(e).stdout ?? '';
   }
   let stderr = '';
   try {

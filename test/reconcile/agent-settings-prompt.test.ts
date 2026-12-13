@@ -32,7 +32,9 @@ const installer = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-install
  * dispatched agent's environment carries it — so a test inheriting it reads the
  * real repository's CLAUDE.md and the fixture's key is never seen.
  */
-function repoWith({ settingsKey, prompt }) {
+type RepoFixture = { settingsKey?: string; prompt: string };
+
+function repoWith({ settingsKey, prompt }: RepoFixture) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-install-prompt-'));
   spawnSync('git', ['init', '-q', '.'], { cwd: dir });
   const lines = ['# Fixture', '', '## Plot Config', '', '- **Plan directory:** docs/plans/'];

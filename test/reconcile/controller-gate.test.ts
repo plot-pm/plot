@@ -14,7 +14,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync, writeFileSync, type PathLike } from 'node:fs';
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, rmSync, copyFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -513,7 +513,7 @@ test('controller gate: a git -C read passes, and a git run option in a loop body
 test('controller gate: a submodule is not a desk (H4)', () => {
   const tmp = scratch('plot-controller-gate-submodule-');
   const sh = (cwd: string, c: string) => execSync(c, { cwd, stdio: 'pipe' });
-  const init = (dir: PathLike) => {
+  const init = (dir: string) => {
     mkdirSync(dir, { recursive: true });
     sh(dir, 'git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
     sh(dir, 'git commit -qm init --allow-empty');
@@ -967,7 +967,7 @@ test('controller gate: the printed escape runs, from a path with a space, and is
   assert.equal(ran.status, 0, `the copied command runs: ${filled}\n${ran.stderr}`);
   const after = readFileSync(log, 'utf8').split('\n').filter(Boolean);
   assert.equal(after.length, before + 1, 'the escape is counted');
-  assert.match(after.at(-1), /the board is not running/);
+  assert.match(after.at(-1) ?? '', /the board is not running/);
 });
 
 const REVIEW_WRITES = [
@@ -1004,13 +1004,15 @@ test('controller gate: a POST to /api/loose-delete is refused, names the bundle,
 
 // --- needs-design and supersede: a person's moves; the HTTP route refuses an agent, the bundle refuses unattended ---
 
-for (const [route, bundle, body] of [
+const PERSON_ROUTES: [string, RegExp, string][] = [
   ['needs-design', /plot-needs-design\.mjs <slug>/, '{"slug":"p"}'],
   ['supersede', /plot-supersede\.mjs --by <successor> <slug>/, '{"slug":"p","by":"q"}'],
   ['story-status', /plot-story-status\.mjs <slug> <status>/, '{"slug":"p","status":"active"}'],
   ['route-decide', /plot-ask\.mjs['"]? route-decide <pr> <sha> accept\|fixer/, '{"pr":7,"sha":"abc","decision":"accept"}'],
   ['ticket-plan-retry', /plot-ask\.mjs['"]? ticket-plan-retry <key>/, '{"key":"PROJ-12"}'],
-]) {
+];
+
+for (const [route, bundle, body] of PERSON_ROUTES) {
   test(`controller gate: a POST to /api/${route} is refused, names the bundle, and offers no receipt escape`, () => {
     const r = run(repo(), `curl -X POST http://localhost:4000/api/${route} -d '${body}'`);
     assert.equal(r.status, 2, `must block (stderr: ${r.stderr})`);
