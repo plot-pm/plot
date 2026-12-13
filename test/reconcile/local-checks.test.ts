@@ -332,7 +332,7 @@ test('a plan-only change prints the plan-only line and no test command, and --ci
   const repo = sandbox();
   const list = path.join(repo, '.git', 'changed.txt');
   try {
-    fs.writeFileSync(path.join(repo, 'test', 'parser.test.ts'), '// plot-reads: docs/plans\n// runs panel.md\n');
+    fs.writeFileSync(path.join(repo, 'test', 'parser.test.mjs'), '// plot-reads: docs/plans\n// runs panel.md\n');
     fs.writeFileSync(list, 'docs/plans/x.md\n.plot/panels/y/panel.md\ndocs/stories/s/DESIGN.md\n');
     const res = runIn(repo, '--files', list);
     assert.equal(res.status, 0, res.stderr);
@@ -355,7 +355,7 @@ test('a plan-only change under the plan directory prints the estate reader comma
   const list = path.join(repo, '.git', 'changed.txt');
   const readers = ['branch-claims', 'plan-shape-blind', 'plan-store', 'plan-walk-estate', 'sprint-item', 'sprint-score', 'slice-chain', 'slice-pr-annotation'];
   try {
-    fs.writeFileSync(path.join(repo, 'test', 'parser.test.ts'), '// plot-reads: docs/plans\n');
+    fs.writeFileSync(path.join(repo, 'test', 'parser.test.mjs'), '// plot-reads: docs/plans\n');
     fs.mkdirSync(path.join(repo, 'packages', 'domain', 'corpus'), { recursive: true });
     for (const name of readers) fs.writeFileSync(path.join(repo, 'packages', 'domain', 'corpus', `${name}.corpus.test.ts`), '// reads\n');
     execFileSync('git', ['-C', repo, 'add', '-A'], { stdio: 'ignore' });
@@ -365,13 +365,13 @@ test('a plan-only change under the plan directory prints the estate reader comma
     const res = runIn(repo, '--files', list);
     assert.equal(res.status, 0, res.stderr);
     assert.match(res.stdout, /^# plan-only change: CI runs gates and the estate readers$/m, res.stdout);
-    assert.ok(res.stdout.split('\n').includes(`node --test ${real}/test/parser.test.ts`), res.stdout);
+    assert.ok(res.stdout.split('\n').includes(`node --test ${real}/test/parser.test.mjs`), res.stdout);
     const corpus = `pnpm --filter @plot-pm/domain exec vitest run --config vitest.corpus.config.ts ${readers.map((name) => `corpus/${name}.corpus.test.ts`).join(' ')}`;
     assert.ok(res.stdout.split('\n').includes(corpus), res.stdout);
     const ci = runCi(repo, '--corpus', 'packages/domain/corpus/**', '--files', list);
     assert.equal(ci.status, 0, ci.stderr);
     assert.deepEqual(JSON.parse(ci.stdout).planOnlyReaders, {
-      contracts: ['test/parser.test.ts'],
+      contracts: ['test/parser.test.mjs'],
       corpus: readers.map((name) => `packages/domain/corpus/${name}.corpus.test.ts`),
     });
 
@@ -674,7 +674,7 @@ for (const [reason, damage] of [
     const list = path.join(repo, '.git', 'changed.txt');
     try {
       const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-      fs.writeFileSync(path.join(repo, 'test', 'approve.test.ts'), "// runs plot-approve.mjs\n");
+      fs.writeFileSync(path.join(repo, 'test', 'approve.test.mjs'), "// runs plot-approve.mjs\n");
       git('add', '-A');
       git('commit', '-q', '-m', 'approve test');
       damage(path.join(repo, MAP));
@@ -691,7 +691,7 @@ for (const [reason, damage] of [
       assert.equal(ci.status, 0, ci.stderr);
       assert.equal(ci.stderr.split('\n')[0], line);
       const selection = JSON.parse(ci.stdout);
-      assert.deepEqual(selection.tests, ['test/approve.test.ts']);
+      assert.deepEqual(selection.tests, ['test/approve.test.mjs']);
 
       fs.writeFileSync(list, 'packages/domain/src/workflows/approve.ts\n');
       assert.deepEqual(JSON.parse(runCi(repo, '--files', list).stdout).tests, []);

@@ -231,7 +231,7 @@ for (const h of [1, 2]) {
     const other = lines(half(h === 1 ? 2 : 1).stdout).slice(0, 2);
     const { status, ran } = stepRun([...other, ...mine].join(' '));
     assert.equal(status, 0);
-    assert.deepEqual(ran.filter((a: string) => a.endsWith('.test.mjs')), mine);
+    assert.deepEqual(ran.filter((a: string) => a.endsWith('.test.mjs') || a.endsWith('.test.ts')), mine);
   });
 
   test(`${job}'s step fails, and starts nothing, when contract-half.sh exits non-zero`, () => {
