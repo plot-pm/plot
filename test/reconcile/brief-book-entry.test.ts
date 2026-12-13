@@ -88,7 +88,7 @@ const advanceOriginPast = (tmp: string, origin: string, planPath: string) => {
 
 /** Sets `PLOT_UNATTENDED=1`, clears `PLOT_REPO_ROOT` and `PLOT_MAIN_CHECKOUT_WRITER` — the brief's exact fixture env. */
 const childEnv = () => {
-  const env = { ...process.env, PLOT_UNATTENDED: '1' };
+  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_UNATTENDED: '1' };
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_MAIN_CHECKOUT_WRITER;
   return env;
@@ -229,7 +229,9 @@ const makeNamedEstate = (label: any, branch: string) => {
   return estate;
 };
 
-const bookWithLeftover = (label: string, { named = false, pid = deadPid(), lock = false, env = {} } = {}) => {
+type BookOptions = { named?: boolean; pid?: number; lock?: boolean; env?: NodeJS.ProcessEnv };
+
+const bookWithLeftover = (label: string, { named = false, pid = deadPid(), lock = false, env = {} }: BookOptions = {}) => {
   const slug = `leftover-${label}`;
   const branch = `bug/${slug}`;
   const estate = named ? makeNamedEstate(label, branch) : makeEstate(label, branch);
@@ -239,7 +241,7 @@ const bookWithLeftover = (label: string, { named = false, pid = deadPid(), lock 
   const briefFile = path.join(estate.tmp, 'brief.md');
   fs.writeFileSync(briefFile, 'the hand-off brief');
   const argv = [briefBook, ...(named ? ['--branch', 'sprint/leftover'] : []), slug, branch, briefFile];
-  const run = runBoth('node', argv, { cwd: estate.desk, env: { ...withOwnPins(childEnv()), ...env } });
+  const run = runBoth('node', argv, { cwd: estate.desk, encoding: 'utf8', env: { ...withOwnPins(childEnv()), ...env } });
   if (lock) git(estate.main, 'worktree', 'unlock', planted.leftover);
   return { ...estate, ...run, slug, bookbr, planted };
 };

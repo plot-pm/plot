@@ -103,7 +103,7 @@ const pushPlanPrBranch = (repo: string) => {
 };
 
 const childEnv = (prHead = '') => {
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     PLOT_TEST_PR_HEAD_OID: prHead,
     PATH: `${stubDir}:${process.env.PATH}`,

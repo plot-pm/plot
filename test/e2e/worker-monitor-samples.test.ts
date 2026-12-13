@@ -30,7 +30,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makeSandbox, sh, SCRIPTS, staffDesk } from './helpers.ts';
-import type { URL } from 'node:url';
 
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
@@ -71,7 +70,16 @@ function dispatchablePlan(work: string, { slug = 'monitor-sampling', date = '202
  * overridable precisely so that a test need not wait half a minute to observe
  * two passes.
  */
-function dispatchOne(name: string, { workerCommand, prompt, monitorInterval = '1', env = {} } = {}) {
+type Sandbox = ReturnType<typeof makeSandbox>;
+
+type DispatchOptions = {
+  workerCommand?: string | ((sb: Sandbox) => string);
+  prompt?: (sb: Sandbox) => string;
+  monitorInterval?: string;
+  env?: Record<string, string> | ((sb: Sandbox) => Record<string, string>);
+};
+
+function dispatchOne(name: string, { workerCommand, prompt, monitorInterval = '1', env = {} }: DispatchOptions = {}) {
   const sb = makeSandbox({ name, config: '' });
   const command = typeof workerCommand === 'function' ? workerCommand(sb) : workerCommand;
   fs.writeFileSync(
@@ -97,7 +105,7 @@ function dispatchOne(name: string, { workerCommand, prompt, monitorInterval = '1
 }
 
 /** Poll until a predicate over the published findings holds, or time runs out. */
-function waitFor(file: string|number|Buffer<ArrayBufferLike>|URL, predicate: { (r: any): boolean; (r: any): any; (arg0: any[]): any; }, ms = 30_000) {
+function waitFor(file: fs.PathLike, predicate: (records: any[]) => boolean, ms = 30_000) {
   const deadline = Date.now() + ms;
   for (;;) {
     if (fs.existsSync(file)) {

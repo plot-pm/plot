@@ -36,13 +36,15 @@ const desk = () => {
 
 /** The stand-in's environment: the fake `claude` first on PATH, and nothing of a worker's own. */
 const standinEnv = (dir: string, extra: { FAKE_CLAUDE_LOG?: string; FAKE_CLAUDE_NEXT?: string; FAKE_CLAUDE_MODE?: string; FAKE_CLAUDE_PIDS?: string; }) => {
-  const env = { ...process.env, PATH: `${FAKE_BIN}${path.delimiter}${process.env.PATH}`, HOME: dir, ...extra };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${FAKE_BIN}${path.delimiter}${process.env.PATH}`, HOME: dir, ...extra };
   for (const key of ['PLOT_REPO_ROOT', 'PLOT_UNATTENDED', 'PLOT_MANIFEST_FILE', 'PLOT_WRAPPER_PID_FILE']) delete env[key];
   return env;
 };
 
 const alive = (pid: number|undefined) => {
   try {
+    // process.kill throws on an undefined pid, which read as not alive
+    if (pid === undefined) return false;
     process.kill(pid, 0);
     return true;
   } catch {
@@ -50,7 +52,7 @@ const alive = (pid: number|undefined) => {
   }
 };
 
-const until = async (check: { (): boolean; (): boolean; (): boolean; (): boolean; (): any; }, ms: number) => {
+const until = async (check: () => boolean, ms: number) => {
   const stop = Date.now() + ms;
   while (Date.now() < stop) {
     if (check()) return true;
@@ -69,7 +71,7 @@ describe('the built plot-worker-loop.mjs runs one turn through its SDK path', ()
       encoding: 'utf8',
       timeout: 60_000,
     });
-    const run = JSON.parse(out.trim().split('\n').at(-1));
+    const run = JSON.parse(out.trim().split('\n').at(-1) ?? '');
     assert.equal(run.ok, true);
     assert.deepEqual(run.value.end, { answer: 'ran', handBack: { next: 'checks', summary: 'fixture run' } });
     assert.equal(run.value.sessionId, '11111111-1111-4111-8111-111111111111');
@@ -105,13 +107,15 @@ describe('a group stop ends the loop and claude', () => {
       const [claude, grandchild] = fs.readFileSync(pidFile, 'utf8').trim().split(' ').map(Number);
       const pgid = (pid: number) => execFileSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8' }).trim();
       assert.equal(pgid(claude), String(loop.pid), 'claude must stay in the loop\'s process group');
+      assert.ok(loop.pid !== undefined, 'the loop must have a pid');
       process.kill(-loop.pid, 'SIGTERM');
       assert.ok(await until(() => !alive(loop.pid), 10_000), 'the loop must end');
       assert.ok(await until(() => !alive(claude), 10_000), 'claude must end');
       assert.ok(await until(() => !alive(grandchild), 10_000), "claude's child must end");
     } finally {
       try {
-        process.kill(-loop.pid, 'SIGKILL');
+        // process.kill threw on an undefined pid, and this catch took it
+        if (loop.pid !== undefined) process.kill(-loop.pid, 'SIGKILL');
       } catch {
         /* the group is gone */
       }

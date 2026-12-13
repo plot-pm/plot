@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR, ownTheScan } from './helpers.ts';
+import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR, ownTheScan, type RunningServer } from './helpers.ts';
 
 const PLAN = `# Serve the log
 ## Status
@@ -141,7 +141,7 @@ async function settle(port: any) {
 }
 
 describe('GET /api/worker-log: derived server-side, bounded, three answers', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wtWithLog: string, wtNoLog: string, wtEmptyLog: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wtWithLog: string, wtNoLog: string, wtEmptyLog: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-serve-the-log.md', content: PLAN }] });
@@ -245,7 +245,7 @@ describe('GET /api/worker-log: derived server-side, bounded, three answers', () 
 });
 
 describe('GET /api/worker-log: the bound, and saying so', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wt: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-serve-the-log.md', content: PLAN }] });
@@ -288,7 +288,7 @@ describe('GET /api/worker-log: the bound, and saying so', () => {
 // 4 s pulse carrying every agent's console output is a different product — and
 // that argument is kept only by the pulse staying as it was.
 describe('the pulse carries no log', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wt: string;
   const SECRET = 'SENTINEL-LOG-CONTENT-THAT-MUST-NOT-TRAVEL';
 
   before(async () => {

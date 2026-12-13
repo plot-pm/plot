@@ -21,6 +21,7 @@ import {
   writeImplementCommand,
   request,
   rmTree,
+  type RunningServer,
 } from './helpers.ts';
 
 const APPROVED = `# Ship the widget
@@ -34,8 +35,10 @@ const APPROVED = `# Ship the widget
  * Deliberately NOT `startServer`: these tests are about what the bootstrap
  * prints and whether it stays alive, which the readiness helper hides.
  */
+type ServerRun = { stdout: string; stderr: string; code: number | null; timedOut: boolean };
+
 function runServer(cwd: any, env = {}) {
-  return new Promise((resolve, reject) => {
+  return new Promise<ServerRun>((resolve, reject) => {
     const proc = spawn('node', [ARTIFACT], {
       cwd,
       env: {
@@ -66,7 +69,7 @@ function runServer(cwd: any, env = {}) {
 }
 
 describe('PORT=0 binds zero and reports what the OS gave', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -95,7 +98,7 @@ describe('PORT=0 binds zero and reports what the OS gave', () => {
 });
 
 describe('the BOUND port reaches the same-origin check', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -193,7 +196,7 @@ describe('the default port is unchanged', () => {
 });
 
 describe('the board answers on both loopback families', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -306,7 +309,7 @@ describe('the board answers on both loopback families', () => {
 });
 
 describe('a second board names the first and exits', () => {
-  let tmp: string, first: unknown;
+  let tmp: string, first: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -362,7 +365,8 @@ describe('no port is chosen before it is bound', () => {
     // convenience. Bind-read-close-hand-over is the defect, not a detail of
     // one test file.
     const helpers = await import('./helpers.ts');
-    assert.equal(helpers.findFreePort, undefined);
+    const exported: Record<string, unknown> = helpers;
+    assert.equal(exported.findFreePort, undefined);
     const src = fs.readFileSync(new URL('./helpers.ts', import.meta.url), 'utf8');
     assert.doesNotMatch(src, /findFreePort/);
   });
@@ -372,7 +376,7 @@ describe('no port is chosen before it is bound', () => {
     // file would leave the same race in seven that have merely not failed yet.
     const testDir = path.dirname(new URL(import.meta.url).pathname);
     const files: string[] = [];
-    const walk = (dir: fs.PathLike) => {
+    const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {

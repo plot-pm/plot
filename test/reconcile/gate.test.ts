@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -33,10 +34,22 @@ const gate = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-phas
 // `localPhase` overwrites the plan in the working tree AFTER the push, without
 // pushing — the local-only edit that must not change the gate's answer.
 // `noRemote` drops the remote entirely, for the offline/fail-open tests.
+/** What `repoWith` builds: a branch, its plan's shared and local phase, and the paths it stages. */
+type GateRepo = {
+  branch: string;
+  planPhase?: string | null;
+  stage: string[];
+  unstaged?: string[];
+  extraPlans?: Record<string, string>;
+  localPhase?: string | null;
+  noRemote?: boolean;
+  planText?: string | null;
+};
+
 function repoWith({
   branch, planPhase, stage, unstaged = [], extraPlans = {},
   localPhase = null, noRemote = false, planText = null,
-}) {
+}: GateRepo) {
   const tmp = scratch('plot-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
@@ -46,7 +59,7 @@ function repoWith({
 
   const slug = branch.includes('/') ? branch.split('/')[1] : branch;
   const planPath = path.join(dir, 'docs', 'plans', `2026-01-01-${slug}.md`);
-  const planBody = (phase: unknown) => `# P\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n`;
+  const planBody = (phase: string) => `# P\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n`;
   if (planPhase) {
     mkdirSync(path.join(dir, 'docs', 'plans'), { recursive: true });
     writeFileSync(planPath, planText ?? planBody(planPhase));
@@ -248,7 +261,7 @@ test('gate: fails open on malformed input', () => {
     try {
       execFileSync('bash', [gate], { cwd: dir, input: 'not json', encoding: 'utf8' });
       return { code: 0 };
-    } catch (e) { return { code: e.status }; }
+    } catch (e) { return { code: execFailure(e).status }; }
   })();
   assert.equal(r.code, 0);
 });
@@ -309,13 +322,16 @@ test('gate: offline — allows the commit AND says the phase went unverified', (
 // origin/<main>, by design. The plan for this fix assumed plans live on the
 // shared default branch; this flow is the case it did not anticipate. For it,
 // "approved where everyone can see it" means the shared copy of THIS branch.
-function repoSameBranch({ branch, sharedPhase, localPhase = null, push = true }) {
+/** What `repoSameBranch` builds: the plan's phase on the pushed work branch, and a local-only one. */
+type SameBranchRepo = { branch: string; sharedPhase: string; localPhase?: string | null; push?: boolean };
+
+function repoSameBranch({ branch, sharedPhase, localPhase = null, push = true }: SameBranchRepo) {
   const tmp = scratch('plot-gate-sb-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
   const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   const slug = branch.split('/')[1];
-  const planBody = (phase: never) => `# P\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n- **Impl:** here, same branch\n`;
+  const planBody = (phase: string) => `# P\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n- **Impl:** here, same branch\n`;
 
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
   writeFileSync(path.join(dir, 'README.md'), 'x');

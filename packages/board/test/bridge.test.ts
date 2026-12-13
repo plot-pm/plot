@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, fetchRaw, SCRIPTS_DIR, git, rmTree } from './helpers.ts';
+import { startServer, fetchRaw, SCRIPTS_DIR, git, rmTree, type RunningServer } from './helpers.ts';
 
 const BRIDGE = '.plot/state/last-pulse.json';
 
@@ -234,7 +234,7 @@ async function waitForBridge(repo: string, port: any, { rows = 1 } = {}) {
 }
 
 describe('bridge: the last good pulse outlives the process', () => {
-  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, nofleet: { dir: any; cleanup: any; }, first: unknown, second: unknown, beforeRestart: { ready: unknown; rows: any[]; summary: { branches: any; }; ageSeconds: number; }, firstRequest: { ready: unknown; rows: string|any[]; }, afterRestart: { error: any; ready: unknown; rows: any[]; summary: { branches: unknown; }; ageSeconds: number; };
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, nofleet: { dir: any; cleanup: any; }, first: RunningServer | null, second: RunningServer, beforeRestart: { ready: unknown; rows: any[]; summary: { branches: any; }; ageSeconds: number; }, firstRequest: { ready: unknown; rows: string|any[]; }, afterRestart: { error: any; ready: unknown; rows: any[]; summary: { branches: unknown; }; ageSeconds: number; };
 
   before(async () => {
     fixture = makeRepo();
@@ -345,7 +345,7 @@ describe('bridge: the last good pulse outlives the process', () => {
 });
 
 describe('bridge: a real scan wins immediately over the file', () => {
-  let fixture: { repo: any; cleanup: any; tmp?: string; }, nofleet: { dir: any; cleanup: any; }, server: unknown, fleet: { rows: any[]; ready: unknown; error: unknown; };
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, nofleet: { dir: any; cleanup: any; }, server: RunningServer, fleet: { rows: any[]; ready: unknown; error: unknown; };
 
   before(async () => {
     fixture = makeRepo();
@@ -430,7 +430,7 @@ describe('bridge: a real scan wins immediately over the file', () => {
 });
 
 describe('bridge: a repository with no origin still gets a pulse', () => {
-  let fixture: { repo: any; cleanup: any; tmp?: string; }, nofleet: { dir: any; cleanup: any; }, server: unknown, fleet: { error: unknown; rows: any[]; };
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, nofleet: { dir: any; cleanup: any; }, server: RunningServer, fleet: { error: unknown; rows: any[]; };
 
   before(async () => {
     fixture = makeRepo();
@@ -463,7 +463,7 @@ describe('bridge: a repository with no origin still gets a pulse', () => {
 });
 
 describe('bridge: a stale-enough file is not served', () => {
-  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, server: unknown, fleet: { error: unknown; ready: unknown; rows: unknown; summary: { branches: unknown; }; };
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, server: RunningServer, fleet: { error: unknown; ready: unknown; rows: unknown; summary: { branches: unknown; }; };
 
   before(async () => {
     fixture = makeRepo();

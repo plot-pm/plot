@@ -7,10 +7,10 @@ import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, makeRepo, rmTree, type RunningServer } from './helpers.ts';
 
 /** A git estate whose own config is the only one git can read. */
-const estate = (email: string|undefined) => {
+const estate = (email?: string) => {
   const tmp = makeRepo();
   execFileSync('git', ['init', '-q', tmp]);
   if (email) execFileSync('git', ['-C', tmp, 'config', 'user.email', email]);
@@ -18,7 +18,7 @@ const estate = (email: string|undefined) => {
 };
 
 /** Keeps the machine's own identity out of the answer. */
-const isolated = (tmp: string, extra: { PLOT_BUDGET_ACCOUNT: string; }|undefined) => ({
+const isolated = (tmp: string, extra?: { PLOT_BUDGET_ACCOUNT: string; }) => ({
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GH_CONFIG_DIR: path.join(tmp, 'no-gh-config'),
@@ -30,7 +30,7 @@ const isolated = (tmp: string, extra: { PLOT_BUDGET_ACCOUNT: string; }|undefined
 
 describe('/api/board names who is reading', () => {
   const dirs: string[] = [];
-  const servers: unknown[] = [];
+  const servers: RunningServer[] = [];
   after(async () => {
     for (const s of servers) await s.stop();
     for (const d of dirs) rmTree(d);

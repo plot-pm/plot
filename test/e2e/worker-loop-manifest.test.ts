@@ -28,7 +28,7 @@ const SCRIPTS = path.join(REPO_ROOT, 'skills', 'plot', 'scripts');
 /**
  * Create a test environment for the worker loop manifest cleanup tests.
  */
-function makeTestEnv({ name }) {
+function makeTestEnv({ name }: { name: string }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `plot-manifest-test-${name}-`));
 
   // Create a mock registry directory and manifest file
@@ -92,7 +92,7 @@ function makeTestEnv({ name }) {
  * Run the worker loop in a controlled environment.
  * Returns the exit code.
  */
-function runWorkerLoop(env: { tmp?: string; manifestFile: any; worktreeDir: any; plotDir: any; stubBin: any; cleanup?: () => void; }, { promptContent, boundSeconds = 3600, timeout = 5000, extraEnv = {} }: { promptContent: string; timeout: number; extraEnv?: { PLOT_WAIT_BUDGET_SECONDS: string; PLOT_WAIT_POLL_SECONDS: string; }; boundSeconds?: number; }) {
+function runWorkerLoop(env: { tmp?: string; manifestFile: any; worktreeDir: any; plotDir: any; stubBin: any; cleanup?: () => void; }, { promptContent, boundSeconds = 3600, timeout = 5000, extraEnv = {} }: { promptContent: string; timeout: number; extraEnv?: Record<string, string>; boundSeconds?: number; }) {
   const loopScript = path.join(SCRIPTS, 'plot-worker-loop.sh');
 
   // Write the prompt file
@@ -142,7 +142,11 @@ test('signalRecorded refuses a pid file whose pid was reused — raw process.kil
     // `try { process.kill(promptPid, 'SIGKILL'); } catch {}` — unconditional.
     const sent = signalRecorded(pidFile, 'SIGKILL', { command: 'sleep' });
     assert.equal(sent, false, 'signalRecorded must not signal a pid whose file mtime disagrees');
-    assert.doesNotThrow(() => process.kill(impostor.pid, 0), 'the impostor must still be alive');
+    assert.doesNotThrow(() => {
+      // process.kill threw on an undefined pid, which failed this assertion
+      if (impostor.pid === undefined) throw new Error('the impostor has no pid');
+      process.kill(impostor.pid, 0);
+    }, 'the impostor must still be alive');
   } finally {
     impostor.kill('SIGKILL');
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -228,7 +232,7 @@ test('manifest survives SIGKILL (no handler can run), and the reconcile sweep is
       },
       stdio: 'ignore',
     });
-    const exited = new Promise((resolve) => loop.once('exit', (code, signal) => resolve(signal)));
+    const exited = new Promise((resolve) => loop.once('exit', (_code, signal) => resolve(signal)));
 
     for (const deadline = Date.now() + 20_000; !fs.existsSync(started) && Date.now() < deadline;) {
       await new Promise((resolve) => setTimeout(resolve, 100));

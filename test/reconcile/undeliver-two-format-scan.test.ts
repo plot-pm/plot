@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const undeliver = path.resolve(here, '../../skills/plot/scripts/plot-undeliver.sh');
@@ -33,7 +34,8 @@ const run = (args: readonly string[], cwd: string) => {
   try {
     return { code: 0, out: execFileSync('bash', args, { cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
-    return { code: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
+    const failure = execFailure(e);
+    return { code: failure.status ?? 1, out: `${failure.stdout ?? ''}${failure.stderr ?? ''}` };
   }
 };
 

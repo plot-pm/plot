@@ -56,7 +56,9 @@ const run = (cwd: string) =>
  * real CLAUDE.md rather than stubbing the reader — a stub would prove the
  * resolver calls something, not that it reads the key a project writes.
  */
-function repoWith({ key, settings }) {
+type RepoFixture = { key?: string; settings?: string };
+
+function repoWith({ key, settings }: RepoFixture) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-agent-settings-'));
   git(dir, 'init', '-q', '.');
   git(dir, 'config', 'user.email', 't@t.t');
@@ -222,11 +224,19 @@ test('agent settings: an unparseable file answers 3', () => {
 // THE REFUSAL THROUGH THE BUNDLE. The script must not re-implement the rule, and
 // what proves it asks the rule is that each of the rule's three refusals comes
 // back as exit 3 with the key named.
-for (const [name, settings, key] of [
+type RefusedSettings = {
+  enabledPlugins?: Record<string, boolean>;
+  disableAllHooks?: boolean;
+  env?: Record<string, string>;
+};
+
+const refusals: Array<[name: string, settings: RefusedSettings, key: string]> = [
   ['a disabled plot plugin', { enabledPlugins: { 'plot@plot-marketplace': false } }, 'plot@'],
   ['disableAllHooks', { disableAllHooks: true }, 'disableAllHooks'],
   ['an env key', { env: { PATH: '/nowhere' } }, 'env.PATH'],
-]) {
+];
+
+for (const [name, settings, key] of refusals) {
   test(`agent settings: ${name} answers 3 through the bundle, naming the key`, () => {
     const dir = repoWith({
       key: '.plot/agent-settings.json',

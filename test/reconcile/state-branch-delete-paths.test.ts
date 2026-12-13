@@ -77,7 +77,7 @@ process.stdout.write(JSON.stringify(state === 'open' ? [] : [row]));
 };
 
 const envWith = (bin: string) => {
-  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_UNATTENDED;
   return env;

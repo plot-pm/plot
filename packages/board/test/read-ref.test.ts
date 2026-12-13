@@ -163,7 +163,7 @@ const fetchFleet = async (port: any) => JSON.parse((await fetchRaw(port, '/api/f
  * including OMITTING them, which is the whole old-scan case. A default that
  * filled them in would make the absent shape untestable.
  */
-function plantBridge(repo: string, pulse: { head: string; read_ref: string; local_head: string; fetch_failed?: boolean; }) {
+function plantBridge(repo: string, pulse: { head: string; read_ref?: string; local_head?: string; fetch_failed?: boolean; }) {
   const file = path.join(repo, BRIDGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({
@@ -229,7 +229,7 @@ describe('/api/fleet names the ref it read', () => {
   });
 
   describe('a scan that reports read_ref (the sibling branch has landed)', () => {
-    let fleet: { readRef: unknown; localHead: unknown; readRefAge: unknown; ageSeconds: any; };
+    let fleet: { readRef: unknown; localHead: unknown; readRefAge: number; ageSeconds: any; };
 
     before(async () => {
       // The divergence is CONSTRUCTED, not hoped for: the read ref and the

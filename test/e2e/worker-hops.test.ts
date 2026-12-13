@@ -35,7 +35,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { makeSandbox, runScript, SCRIPTS, sh } from './helpers.ts';
+import { makeSandbox, runScript, SCRIPTS, sh, isExecFailure } from './helpers.ts';
 import { registryWatcher } from '../reconcile/registry-watcher.ts';
 
 const CONFIG = [
@@ -53,7 +53,7 @@ const CONFIG = [
  * The gating is the point. `feature/api` is BLOCKED until the tracer merges,
  * so the worker's second `--next` can only answer once its first slice landed.
  */
-function twoWavePlan(work: string, { slug, date = '2026-08-31' }: { slug: string; }) {
+function twoWavePlan(work: string, { slug, date = '2026-08-31' }: { slug: string; date?: string; }) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -128,7 +128,8 @@ function claimAsDispatcher(sb: { root: any; origin?: string; work: any; cleanup?
  * `land: false` writes an agent that finishes WITHOUT landing anything — the
  * shape that leaves the next wave blocked.
  */
-function fixturePrompt({ ranFile, snapshotDir, work, manifest, land = true }) {
+function fixturePrompt({ ranFile, snapshotDir, work, manifest, land = true }:
+  { ranFile: string; snapshotDir: string; work: string; manifest: string; land?: boolean }) {
   return `# Fixture agent — see worker-hops.test.ts
 set -e
 printf '%s\\n' "$PLOT_BRANCH" >> ${ranFile}
@@ -163,7 +164,8 @@ git -C ${work} push -q origin main` : '# This agent lands nothing: the next wave
  *
  * @returns `{ stdout, stderr, code }` — `code` 0 or 124 on any healthy path
  */
-function runLoop({ wt, manifest, branch, slug, scripts = SCRIPTS, timeout = 120000 }) {
+function runLoop({ wt, manifest, branch, slug, scripts = SCRIPTS, timeout = 120000 }:
+  { wt: string; manifest: string; branch: string; slug: string; scripts?: string; timeout?: number }) {
   try {
     const stdout = execFileSync('bash', [path.join(scripts, 'plot-worker-loop.sh')], {
       cwd: wt,
@@ -181,7 +183,7 @@ function runLoop({ wt, manifest, branch, slug, scripts = SCRIPTS, timeout = 1200
     });
     return { stdout, stderr: '', code: 0 };
   } catch (err) {
-    if (err.status !== 124) throw err;
+    if (!isExecFailure(err) || err.status !== 124) throw err;
     return {
       stdout: err.stdout ? String(err.stdout) : '',
       stderr: err.stderr ? String(err.stderr) : '',

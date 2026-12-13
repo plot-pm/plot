@@ -24,7 +24,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { makeSandbox, runScript, sh, REPO_ROOT, SCRIPTS, staffDesk } from './helpers.ts';
+import { makeSandbox, runScript, sh, REPO_ROOT, SCRIPTS, staffDesk, isExecFailure } from './helpers.ts';
 
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
@@ -244,6 +244,7 @@ test('PLOT_UNATTENDED does not convert a refusal into a pass', () => {
         });
         return 'allowed';
       } catch (e) {
+        if (!isExecFailure(e)) throw e;
         return e.status === 2 ? 'refused' : `error(${e.status})`;
       }
     };

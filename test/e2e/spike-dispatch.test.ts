@@ -20,15 +20,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { makeSandbox, sh, SCRIPTS, instantiatePlan, flipState } from './helpers.ts';
-import type { URL } from 'node:url';
+import { makeSandbox, sh, SCRIPTS, instantiatePlan, flipState, isExecFailure } from './helpers.ts';
 
 const SPIKE = 'feature/the-spike';
 const REST = 'feature/the-rest';
 const SHARED_SPIKE = 'feature/shared-spike';
 const SHARED_SIBLING = 'feature/shared-sibling';
 
-let sb: { work: any; cleanup: any; root?: string; origin?: string; }, asked: string|number|URL|Buffer<ArrayBufferLike>, briefStub;
+let sb: ReturnType<typeof makeSandbox>, asked: string, briefStub: string;
 
 /** The environment every script runs under: no worker's leftovers. */
 const env = () => {
@@ -45,6 +44,7 @@ const run = (file: string, args: any[]) => {
     const stdout = execFileSync(cmd, argv, { cwd: sb.work, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     return { code: 0, stdout, stderr: '' };
   } catch (e) {
+    if (!isExecFailure(e)) throw e;
     return { code: e.status, stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? '') };
   }
 };
@@ -178,6 +178,7 @@ test('phase gate: a commit passes on the approved spike branch and refuses on a 
       execFileSync('bash', [path.join(SCRIPTS, 'plot-phase-gate.sh')], { cwd: sb.work, env: env(), input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
       return { code: 0, stderr: '' };
     } catch (e) {
+      if (!isExecFailure(e)) throw e;
       return { code: e.status, stderr: String(e.stderr) + String(e.stdout) };
     }
   };

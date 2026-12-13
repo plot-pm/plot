@@ -9,7 +9,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,7 +21,7 @@ const FIRST = 'docs/plans/2026-10-12-first-plan.md';
 const SECOND = 'docs/plans/2026-10-12-second-plan.md';
 const OLD = 'docs/plans/2026-09-01-old-plan.md';
 
-const made: any[] = [];
+const made: string[] = [];
 const track = (dir: string) => {
   made.push(dir);
   return dir;
@@ -31,8 +31,8 @@ after(() => {
 });
 
 let stubDir: string;
-let statePath: fs.PathOrFileDescriptor;
-let callsPath: string|number|URL|Buffer<ArrayBufferLike>;
+let statePath: string;
+let callsPath: string;
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -196,7 +196,7 @@ const addPr = (pr: { number: number; head: string; state: string; draft: boolean
 };
 
 const childEnv = () => {
-  const env = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_BRANCH;
