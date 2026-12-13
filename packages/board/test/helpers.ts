@@ -9,6 +9,7 @@ import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { removeTree } from './rm-tree.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /**
@@ -90,6 +91,7 @@ const ledGroups = (tree: any[], table: any[]) =>
 
 /** Send `signal` to `pid`, or to a group as `-pgid`; one already gone is the wanted state. */
 const signalPid = (pid: number|undefined, signal: string|number|undefined) => {
+  if (pid === undefined) return;
   try { process.kill(pid, signal); } catch { /* already gone */ }
 };
 
@@ -129,7 +131,7 @@ const STRAGGLER_ROUNDS = 5;
  * environment after its command, on macOS and on Linux procps alike, for the
  * processes this user owns. A zombie is left out, and so is `except`.
  */
-const carryingServerId = (id: any, except: number) => {
+const carryingServerId = (id: string, except: number|undefined) => {
   const mark = `${SERVER_ID_VAR}=${id}`;
   let listing = '';
   try {
@@ -213,9 +215,9 @@ const endStragglers = (id: string, serverPid: number|undefined) => {
  * `/api/fleet` with 200, from a run eighteen seconds apart that never finished.
  * Cleanup-by-convention is a rule; this is the gate behind it.
  */
-export function startServer(cwd: string, env = {}) {
+export function startServer(cwd: string, env: NodeJS.ProcessEnv = {}) {
   const serverId = `${process.pid}.${++serversStarted}`;
-  return new Promise((resolve, reject) => {
+  return new Promise<RunningServer>((resolve, reject) => {
     const proc = spawn('node', [ARTIFACT], {
       cwd,
       env: {
@@ -321,7 +323,7 @@ export function startServer(cwd: string, env = {}) {
          * A server that already exited skips `kill()`, but the scripts it
          * started can still run, so `endStragglers` ends them first.
          */
-        stop: () => new Promise((done) => {
+        stop: () => new Promise<void>((done) => {
           if (proc.exitCode !== null || proc.signalCode !== null) {
             endStragglers(serverId, proc.pid);
             return done();
@@ -343,9 +345,24 @@ export function startServer(cwd: string, env = {}) {
   });
 }
 
+/** A server {@link startServer} started, with the two ways to end it. */
+export type RunningServer = {
+  port: number;
+  pid: number | undefined;
+  kill: () => void;
+  stop: () => Promise<void>;
+};
+
+/** What {@link fetchRaw} and {@link request} resolve: the response, unparsed. */
+export type RawResponse = {
+  status: number | undefined;
+  body: string;
+  headers: http.IncomingHttpHeaders;
+};
+
 /** GET an arbitrary path; resolve { status, body, headers } without parsing. */
-export function fetchRaw(port: any, pathname: string) {
-  return new Promise((resolve, reject) => {
+export function fetchRaw(port: number, pathname: string) {
+  return new Promise<RawResponse>((resolve, reject) => {
     http
       .get(`http://localhost:${port}${pathname}`, (res) => {
         let data = '';
@@ -361,8 +378,17 @@ export function fetchRaw(port: any, pathname: string) {
  * { status, body, headers } without parsing. The 405 guard and the same-origin
  * check are both things only a non-GET, header-bearing request can exercise.
  */
-export function request(port: any, { method = 'GET', path: pathname = '/', headers = {}, body, host = 'localhost' } = {}) {
-  return new Promise((resolve, reject) => {
+export function request(
+  port: number,
+  { method = 'GET', path: pathname = '/', headers = {}, body, host = 'localhost' }: {
+    method?: string;
+    path?: string;
+    headers?: http.OutgoingHttpHeaders;
+    body?: string;
+    host?: string;
+  } = {},
+) {
+  return new Promise<RawResponse>((resolve, reject) => {
     const payload = body === undefined ? null : Buffer.from(body);
     const req = http.request(
       {
@@ -555,7 +581,7 @@ export function writeImplementCommand(repo: string, { bin }: { bin: any; }) {
  * Re-callable: a repo can be given a different command mid-test, which is how
  * the slow-command case gets a stub that sleeps without a second repo.
  */
-export function writeApproveCommand(repo: string, { script } = {}) {
+export function writeApproveCommand(repo: string, { script }: { script?: string } = {}) {
   const bin = path.join(repo, 'approve-stub.sh');
   const marker = path.join(repo, 'approve-ran.txt');
   fs.writeFileSync(
@@ -584,8 +610,8 @@ export function writeApproveCommand(repo: string, { script } = {}) {
 }
 
 /** GET /api/board and parse the JSON body. */
-export function fetchBoard(port: any) {
-  return new Promise((resolve, reject) => {
+export function fetchBoard(port: number) {
+  return new Promise<Board>((resolve, reject) => {
     http
       .get(`http://localhost:${port}/api/board`, (res) => {
         let data = '';
@@ -654,7 +680,13 @@ export const boxedDir = (prefix: string) => {
  *   stories?: Array<{ dir: string, file: string, content: string }>,
  * }} spec
  */
-export function makeRepo(spec = {}) {
+export function makeRepo(spec: {
+  plans?: Array<{ name: string; content: string }>;
+  active?: string[];
+  brokenActive?: string[];
+  sprints?: Array<{ name: string; content: string }>;
+  stories?: Array<{ dir: string; file: string; content: string }>;
+} = {}) {
   const tmp = boxedDir('plot-board-test-');
   fs.mkdirSync(tmp);
   const plansDir = path.join(tmp, 'docs/plans');
@@ -737,7 +769,8 @@ export function git(cwd: string, { retries = 10, delayMs = 25 } = {}) {
         // it under the stdio this helper passes today, and message is what
         // survives if a future caller changes that. Matching one field would
         // make the guard silently conditional on a detail two lines above it.
-        const text = `${err?.stderr ?? ''}${err?.message ?? ''}`;
+        const failed: { stderr?: unknown; message?: unknown } = typeof err === 'object' && err !== null ? err : {};
+        const text = `${failed.stderr ?? ''}${failed.message ?? ''}`;
         if (attempt >= retries || !HELD_BY_ANOTHER_GIT.test(text)) throw err;
         // Synchronous by necessity — every caller uses this helper
         // synchronously during fixture setup, so there is no `await` to reach
@@ -751,7 +784,7 @@ export function git(cwd: string, { retries = 10, delayMs = 25 } = {}) {
 }
 
 /** Delete a fixture tree with `removeTree`; a `boxedDir` path goes with its box. */
-export const rmTree = (target: string, options: { retries?: number|undefined; delayMs?: number|undefined; }|undefined) => removeTree(repoBoxes.get(target) ?? target, options);
+export const rmTree = (target: string, options?: { retries?: number; delayMs?: number }) => removeTree(repoBoxes.get(target) ?? target, options);
 
 /**
  * The attribute a Slice row carries, and the two folds that hide it.

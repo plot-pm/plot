@@ -42,18 +42,22 @@ import path from 'node:path';
 // this point call it: a function declaration is hoisted whole, while a `const`
 // it closed over would stay in the temporal dead zone until the module reached
 // it.
+type TrackTemp = { (dir: string): string; paths?: string[] };
 function trackTemp(dir: string) {
-  (trackTemp.paths ??= []).push(dir);
+  ((trackTemp as TrackTemp).paths ??= []).push(dir);
   return dir;
 }
 process.on('exit', () => {
-  for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of (trackTemp as TrackTemp).paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp: fs.PathLike, repo: string, empty: string, report: string, json: { plans: any[]; };
+type ScanWave = { name: string; verdict: string };
+type ScanPlan = { file: string; waves: ScanWave[] };
+
+let tmp: string, repo: string, empty: string, report: string, json: { plans: ScanPlan[] };
 
 // PLOT_REPO_ROOT IS SCRUBBED, and the sandbox is the point. Since
 // `config-takes-the-callers-root`, `plot-config.sh` prefers an exported
@@ -75,7 +79,7 @@ const sandboxEnv = () => {
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
+function write(rel: string, content: string) {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -194,8 +198,8 @@ before(() => {
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const waveOf = (slug: string, name: string) =>
-  json.plans.find((p: { file: string|any[]; }) => p.file.includes(slug)).waves.find((w: { name: any; }) => w.name === name);
-const footer = () => report.trim().split('\n').at(-1);
+  json.plans.find((p) => p.file.includes(slug))!.waves.find((w) => w.name === name)!;
+const footer = () => report.trim().split('\n').at(-1)!;
 
 // Done-when 2 — the wave line agrees with its branch lines. A reader comparing
 // the two no longer has to resolve a contradiction to learn which is true.

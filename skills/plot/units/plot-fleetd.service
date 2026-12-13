@@ -2,7 +2,7 @@
 #
 # Replace the three placeholders before installing:
 #   __REPO_ROOT__   absolute path to the repository this daemon supervises
-#   __NODE__        absolute path to node 24 (`which node` under `nvm use`)
+#   __NODE__        absolute path to node 26, the major `.nvmrc` pins (`which node` under `nvm use`)
 #   __FLEETD__      absolute path to plot-fleetd.mjs
 #
 # Install: skills/plot/units/README.md

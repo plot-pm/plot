@@ -12,7 +12,7 @@
 // PLOT_MAIN_CHECKOUT_WRITER=1 (the brief and implement runs).
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, execFile } from 'node:child_process';
+import { execFileSync, execFile, type ExecFileException } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,8 +59,8 @@ const makeEstate = (label: string) => {
  * The environment with PLOT_UNATTENDED set to `value`, or removed where `value`
  * is undefined, and PLOT_MAIN_CHECKOUT_WRITER set to `writer` or removed.
  */
-const envWith = (value: string|undefined, writer: string|undefined) => {
-  const env = { ...process.env };
+const envWith = (value: string|undefined, writer?: string) => {
+  const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_MAIN_CHECKOUT_WRITER;
   if (value !== undefined) env.PLOT_UNATTENDED = value;
@@ -77,11 +77,18 @@ const MAIN_WRITER = envWith('1', '1');
  * hangs this bundle indefinitely (reproduced standalone outside this test, on
  * Node 24) — writing to `child.stdin` directly does not.
  */
-const runGateBundle = (cwd: string, command: string, env: { [x: string]: string|undefined; }) =>
-  new Promise((resolvePromise) => {
+/**
+ * How the gate bundle exited and what it printed to stderr: `code` is the exit
+ * status, 0 on success, or the spawn error's code where none started.
+ */
+type GateAnswer = { code: ExecFileException['code'] | 0; stderr: string };
+
+const runGateBundle = (cwd: string, command: string, env: NodeJS.ProcessEnv) =>
+  new Promise<GateAnswer>((resolvePromise) => {
     const child = execFile('node', [bundle, '--all'], { cwd, encoding: 'utf8', env }, (error, _stdout, stderr) => {
       resolvePromise({ code: error ? error.code : 0, stderr: stderr ?? '' });
     });
+    if (child.stdin === null) throw new Error('the gate bundle has no stdin pipe');
     child.stdin.end(JSON.stringify({ tool_input: { command } }));
   });
 

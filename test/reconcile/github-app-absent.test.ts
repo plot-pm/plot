@@ -25,7 +25,7 @@ after(() => {
 });
 
 /** A scratch directory holding `plot-github-app.ts` beside a `plot-config.sh` that prints `output` and exits `exitCode`. */
-const sandbox = ({ exitCode, output }) => {
+const sandbox = ({ exitCode, output }: { exitCode: number; output: string }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-github-app-absent-'));
   made.push(dir);
   fs.copyFileSync(source, path.join(dir, 'plot-github-app.ts'));

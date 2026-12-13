@@ -22,7 +22,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, chmodSync, copyFileSync, readdirSync, rmSync, realpathSync, type PathLike } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, chmodSync, copyFileSync, readdirSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -46,20 +46,32 @@ const deskRootHelper = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-de
 const installBundle = path.join(repoRoot, 'skills', 'plot', 'scripts', 'board', 'plot-plugin-install.mjs');
 const shippedHooks = path.join(repoRoot, 'hooks', 'hooks.json');
 
+/** One hook command of a `PreToolUse` entry. */
+type HookCommand = { type: string; command: string };
+
+/** One `PreToolUse` entry of a hooks or settings file. */
+type HookEntry = { matcher: string; hooks?: HookCommand[] };
+
+/** The settings a fixture starts from: the fields these cases write. */
+type Settings = { hooks?: { PreToolUse: HookEntry[] }; permissions?: { allow: string[] }; model?: string };
+
+/** One record `installed_plugins.json` holds, in the fixture's shorthand. */
+type InstalledRecord = string | { scope: string; installPath: string; projectPath?: string };
+
 // The gates the shipped file actually registers — read, never named here, for
 // the same reason the script reads them.
-const shippedGates = (() => {
+const shippedGates: string[] = (() => {
   const parsed = JSON.parse(readFileSync(shippedHooks, 'utf8'));
   return (parsed.hooks?.PreToolUse ?? [])
-    .filter((e: { matcher: string; }) => e.matcher === 'Bash')
-    .flatMap((e: { hooks: any; }) => e.hooks ?? [])
-    .map((h: { command: string; }) => h.command.replace(/.*\//, '').replace(/"$/, ''))
+    .filter((e: HookEntry) => e.matcher === 'Bash')
+    .flatMap((e: HookEntry) => e.hooks ?? [])
+    .map((h: HookCommand) => h.command.replace(/.*\//, '').replace(/"$/, ''))
     .sort();
 })();
 
 // A throwaway repository carrying the shipped hooks.json and the installer,
 // plus whatever settings the case starts from.
-function repo({ settings, vendored = true } = {}) {
+function repo({ settings, vendored = true }: { settings?: string | Settings; vendored?: boolean } = {}) {
   const tmp = scratch('plot-install-hooks-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(path.join(dir, 'hooks'), { recursive: true });
@@ -92,7 +104,7 @@ function repo({ settings, vendored = true } = {}) {
   return dir;
 }
 
-const run = (dir: string, args = []) => {
+const run = (dir: string, args: string[] = []) => {
   const r = spawnSync('bash', [path.join(dir, 'skills', 'plot', 'scripts', 'plot-install-hooks.sh'), ...args], {
     cwd: dir,
     encoding: 'utf8',
@@ -105,9 +117,9 @@ const readSettings = (dir: string) => JSON.parse(readFileSync(settingsPath(dir),
 
 const registeredGates = (dir: string) =>
   (readSettings(dir).hooks?.PreToolUse ?? [])
-    .filter((e: { matcher: string; }) => e.matcher === 'Bash')
-    .flatMap((e: { hooks: any; }) => e.hooks ?? [])
-    .map((h: { command: string; }) => h.command.replace(/.*\//, '').replace(/"$/, ''))
+    .filter((e: HookEntry) => e.matcher === 'Bash')
+    .flatMap((e: HookEntry) => e.hooks ?? [])
+    .map((h: HookCommand) => h.command.replace(/.*\//, '').replace(/"$/, ''))
     .sort();
 
 test('a repository with no settings gets every gate the shipped file registers', () => {
@@ -166,7 +178,7 @@ test('a plugin-registered gate reports current and adds no duplicate', () => {
   // This is correctness, not tidiness: plot-state-receipt.sh spends the receipt
   // when it clears, so two registrations of the state gate mean the second
   // reader finds it spent and refuses a properly owned write.
-  const pluginEntries = shippedGates.map((g: any) => ({
+  const pluginEntries = shippedGates.map((g: string) => ({
     type: 'command',
     command: `"\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}"`,
   }));
@@ -212,7 +224,7 @@ test('a non-Bash PreToolUse matcher is left alone and ours is added beside it', 
   const { code } = run(dir);
   assert.equal(code, 0);
   const entries = readSettings(dir).hooks.PreToolUse;
-  const write = entries.find((e: { matcher: string; }) => e.matcher === 'Write');
+  const write = entries.find((e: HookEntry) => e.matcher === 'Write');
   assert.equal(write.hooks[0].command, './their-write-hook.sh');
   assert.deepEqual(registeredGates(dir), shippedGates);
 });
@@ -250,7 +262,7 @@ test('the registered command resolves from the project root', () => {
   // hook invoked from anywhere else, so the entry is rooted explicitly.
   const dir = repo();
   run(dir);
-  for (const entry of readSettings(dir).hooks.PreToolUse.filter((e: { matcher: string; }) => e.matcher === 'Bash').flatMap((e: { hooks: any; }) => e.hooks)) {
+  for (const entry of readSettings(dir).hooks.PreToolUse.filter((e: HookEntry) => e.matcher === 'Bash').flatMap((e: HookEntry) => e.hooks)) {
     assert.match(entry.command, /^"\$CLAUDE_PROJECT_DIR"\/skills\/plot\/scripts\//);
     assert.equal(entry.type, 'command');
   }
@@ -303,7 +315,7 @@ process.exit(2);
   );
 };
 
-function repoWithGates(opts: { vendored?: boolean|undefined; }|undefined) {
+function repoWithGates(opts?: { vendored?: boolean }) {
   const dir = repo(opts);
   for (const g of gateScripts) {
     const src = path.join(repoRoot, 'skills', 'plot', 'scripts', g);
@@ -441,7 +453,7 @@ test('/plot-init reports an unproved gate and continues rather than failing adop
 // the shape `repoWithGates()` cannot express. `vendorGates` puts the gates where
 // the registered command points; `siblingGates` puts them beside the installer.
 // The two are independent, which is exactly the point.
-function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle = false, entries = 'project', installed = null, pluginRootEnv = false } = {}) {
+function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle = false, entries = 'project', installed = null, pluginRootEnv = false }: { vendorGates?: boolean; siblingGates?: boolean; siblingBundle?: boolean; entries?: string; installed?: InstalledRecord[] | null; pluginRootEnv?: boolean } = {}) {
   const tmp = scratch('plot-install-hooks-split-');
   const consumer = path.join(tmp, 'consumer');
   // Three below `plugin/` so the installer's own `../../../hooks/hooks.json`
@@ -462,7 +474,7 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
   mkdirSync(path.join(plugin, 'board'), { recursive: true });
   copyFileSync(installBundle, path.join(plugin, 'board', 'plot-plugin-install.mjs'));
 
-  const place = (dest: PathLike) => {
+  const place = (dest: string) => {
     mkdirSync(dest, { recursive: true });
     for (const g of gateScripts) {
       const src = path.join(repoRoot, 'skills', 'plot', 'scripts', g);
@@ -479,12 +491,13 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
 
   // `project`: the entries exactly as gate_command() writes them. `plugin`: the
   // plugin's own `${CLAUDE_PLUGIN_ROOT}` spelling. `none`: no settings file.
-  const spell = { project: (g: any) => `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${g}`, plugin: (g: any) => `"\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}"` }[entries];
+  const spellings: Record<string, (g: string) => string> = { project: (g) => `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${g}`, plugin: (g) => `"\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}"` };
+  const spell = spellings[entries];
   if (spell) {
     mkdirSync(path.join(consumer, '.claude'), { recursive: true });
     writeFileSync(
       path.join(consumer, '.claude', 'settings.json'),
-      JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: shippedGates.map((g: any) => ({ type: 'command', command: spell(g) })) }] } }, null, 2),
+      JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: shippedGates.map((g: string) => ({ type: 'command', command: spell(g) })) }] } }, null, 2),
     );
   }
 
@@ -502,7 +515,7 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
   if (installed) {
     const pluginRoot = path.join(tmp, 'plugin');
     const self = (p: string) => (p === 'self' ? pluginRoot : p);
-    const records = installed.map((p: string, i: any) =>
+    const records = installed.map((p, i) =>
       typeof p === 'string'
         ? [p === 'self' ? 'plot@m' : `p${i}@m`, [{ scope: 'user', installPath: self(p), version: '1.0.0' }]]
         : [`plot@m${i}`, [{ ...p, installPath: self(p.installPath), version: '1.0.0', ...(p.projectPath === 'consumer' ? { projectPath: realpathSync(consumer) } : {}) }]],
@@ -510,14 +523,14 @@ function splitInstall({ vendorGates = false, siblingGates = false, siblingBundle
     mkdirSync(registryRoot, { recursive: true });
     writeFileSync(path.join(registryRoot, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: Object.fromEntries(records) }));
   }
-  const env = { ...process.env, HOME: home };
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home };
   delete env.CLAUDE_CONFIG_DIR;
   delete env.PLOT_PLUGIN_ROOT;
   if (pluginRootEnv) env.PLOT_PLUGIN_ROOT = registryRoot;
   return { consumer, installer: installerPath, env };
 }
 
-const runAt = (cwd: string, script: string, args = [], env = process.env) => {
+const runAt = (cwd: string, script: string, args: string[] = [], env = process.env) => {
   const r = spawnSync('bash', [script, ...args], { cwd, encoding: 'utf8', env });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
@@ -706,7 +719,7 @@ const vendoredInstall = () => {
 // `signal` on the runs `diesOn` lists (1-based), and refuses (exit 2) on every
 // other run. The brief-name gate is reached through `plot-gates.sh`, so the
 // stub replaces the bundle `plot-gates.sh` launches.
-const signalStub = (inst: string, signal: string, diesOn: number[], permitsOn = []) => {
+const signalStub = (inst: string, signal: string, diesOn: number[], permitsOn: number[] = []) => {
   const log = path.join(path.dirname(inst), 'brief-name-gate.runs');
   writeFileSync(
     path.join(path.dirname(inst), 'board', 'plot-gate.mjs'),
@@ -776,7 +789,7 @@ process.exit(255);
   assert.doesNotMatch(out, /a signal ended/);
 });
 
-for (const [signal, rc] of [['SEGV', 139], ['ABRT', 134], ['KILL', 137]]) {
+for (const [signal, rc] of [['SEGV', 139], ['ABRT', 134], ['KILL', 137]] satisfies [string, number][]) {
   test(`--verify reads a gate SIG${signal} ends twice (exit ${rc}) as unverified and exits 3`, () => {
     // A gate that crashes on every run permits every write: Claude Code reads
     // any exit but 2 as non-blocking. Two signal exits in a row are a crash.

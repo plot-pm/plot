@@ -21,6 +21,7 @@ import {
   writeImplementCommand,
   request,
   rmTree,
+  type RunningServer,
 } from './helpers.ts';
 
 const APPROVED = `# Ship the widget
@@ -155,7 +156,7 @@ async function settle(ms = 400) {
 }
 
 describe('the write gate: bound off loopback, the write endpoints refuse', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -240,7 +241,7 @@ describe('the write gate: bound off loopback, the write endpoints refuse', () =>
 });
 
 describe('the write gate: the removed opt-in opens nothing', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; runs: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; runs: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -279,7 +280,7 @@ describe('the write gate: the removed opt-in opens nothing', () => {
 
 describe('the write gate: a loopback board admits the origin PLOT_BOARD_ORIGINS declares', () => {
   const SERVED = 'https://machine.tailnet.ts.net';
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -319,7 +320,7 @@ describe('the write gate: a loopback board admits the origin PLOT_BOARD_ORIGINS 
 });
 
 describe('the write gate: loopback serves, as it always did', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });

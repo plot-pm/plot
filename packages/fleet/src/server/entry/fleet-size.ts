@@ -14,7 +14,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  *
  * **A BUNDLE BECAUSE A SOURCE IMPORT CANNOT REACH A PLUGIN INSTALL.** `--start`
  * imported `rules/fleet-size.ts` and `entities/machine.ts` as `file://` sources.
- * Node 24 strips the types, so the TypeScript was never the obstacle — the
+ * Node 22.18 and newer strip the types, so the TypeScript was never the obstacle — the
  * second import is. `machine.ts` opens with `import { z } from 'zod'`, and an
  * install carrying no `node_modules` cannot resolve it:
  *

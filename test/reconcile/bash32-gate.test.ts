@@ -30,7 +30,7 @@ const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8'
  * — a root the gate actually walks. Returns the directory `mkdtempSync`
  * returned, so the caller can remove exactly that and nothing else.
  */
-function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'scripts/demo.sh') {
+function treeWith(body: string, rel = 'scripts/demo.sh') {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-bash32-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });
@@ -431,14 +431,14 @@ test('bash32 gate: the repo\'s own tree is clean', () => {
 // fails (issue #2681).
 // ---------------------------------------------------------------------------
 
-const verdict = (lines: string|string[], rel: string|undefined) => {
+const verdict = (lines: string[], rel?: string) => {
   const dir = treeWith([...lines, ''].join('\n'), rel);
   const got = run(dir);
   rmSync(dir, { recursive: true, force: true });
   return got;
 };
 
-const refused = [
+const refused: Array<[string, string[]]> = [
   ['the cut at $# hides mapfile', ['#!/usr/bin/env bash', '[ $# -gt 0 ] && mapfile -t a < f']],
   ['the cut at ${#…} hides declare -A', ['#!/usr/bin/env bash', 'n=${#a[@]}; declare -A m']],
   ['local -A', ['#!/usr/bin/env bash', 'f() { local -A m; }']],
@@ -455,7 +455,7 @@ for (const [name, lines] of refused) {
   });
 }
 
-const clean = [
+const clean: Array<[string, string[]]> = [
   ['a trailing real comment naming mapfile', ['#!/usr/bin/env bash', 'x=1 # mapfile']],
   ['a full-line comment naming mapfile', ['#!/usr/bin/env bash', '# mapfile -t a < f']],
   ['${x#pre} with no construct', ['#!/usr/bin/env bash', 'y=${x#pre}']],

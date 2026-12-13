@@ -91,7 +91,7 @@ const makeRepo = ({ registry = 'shared-registry', worktreeRoot = '' } = {}) => {
  * will touch. `merged: true` merges the branch into main and pushes, so the
  * ancestry gate clears it with no host.
  */
-const worktree = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { merged = true } = {}) => {
+const worktree = (repo: string, branch: string, { merged = true } = {}) => {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -114,7 +114,7 @@ const worktree = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBuffe
  * would leave half of it behind, which is a smaller version of the accumulation
  * rather than a fix for it.
  */
-const runFiles = (logDir: fs.PathLike, branch: string) => {
+const runFiles = (logDir: string, branch: string) => {
   const flat = branch.replace(/\//g, '-');
   const files = {
     log: path.join(logDir, `plot-resolve-${flat}.log`),
@@ -142,7 +142,7 @@ const manifest = (registryDir: string, session: string, wt: string) => {
  * here that passes `--yes` runs a `--dry-run` pass first to produce that
  * record — a bare `--yes` with no record acts on nothing.
  */
-const run = (repo: string, ...args: (string|undefined)[]) => {
+const run = (repo: string, ...args: string[]) => {
   if (args.includes('--yes')) execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo });
   return execFileSync('bash', [reap, ...args], { encoding: 'utf8', cwd: repo });
 };
@@ -227,7 +227,7 @@ test('item 2: a reap whose log is already gone still succeeds', () => {
   assert.match(out, /reaped\s+feature\/nolog/, `a missing log must not refuse the reap:\n${out}`);
   assert.ok(!fs.existsSync(wt), 'the worktree still goes');
   assert.ok(!fs.existsSync(file), 'the manifest still goes');
-  assert.match(out.trim().split('\n').at(-1), /removed=1/, 'and it counts as a removal');
+  assert.match(out.trim().split('\n').at(-1)!, /removed=1/, 'and it counts as a removal');
 });
 
 test('item 2: a missing log is silent — the line does not claim one was removed', () => {
@@ -302,7 +302,7 @@ test('item 4: --dry-run names the log it would remove and removes nothing', () =
   assert.match(out, /plot-resolve-feature-preview\.log/, `the preview NAMES the log:\n${out}`);
   assert.ok(fs.existsSync(wt), 'dry run removes no worktree');
   assert.ok(fs.existsSync(files.log), 'dry run removes no log');
-  assert.match(out.trim().split('\n').at(-1), /dry_run=1/);
+  assert.match(out.trim().split('\n').at(-1)!, /dry_run=1/);
 });
 
 test('item 4: a dry run over a branch with no log names none', () => {

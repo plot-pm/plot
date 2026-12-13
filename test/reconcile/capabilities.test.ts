@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -47,7 +48,7 @@ const template = path.join(repoRoot, 'skills', 'plot', 'templates', 'worker-prom
 const sandbox = () => {
   const root = scratch('plot-caps-');
   fs.mkdirSync(path.join(root, '.plot', 'charters'), { recursive: true });
-  const charter = (name: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) =>
+  const charter = (name: string, body: string | Record<string, string | string[]>) =>
     fs.writeFileSync(path.join(root, '.plot', 'charters', `${name}.json`),
       typeof body === 'string' ? body : JSON.stringify(body));
   charter('reviewer', { name: 'reviewer', prompt: 'p.sh', capabilities: ['read-only'] });
@@ -60,13 +61,14 @@ const sandbox = () => {
 };
 
 /** Ask the bundle what an agent may do; never throws, so the code is readable. */
-const ask = (root: string, agent: string|RegExp) => {
+const ask = (root: string, agent: string) => {
   try {
     const out = execFileSync('node', [bundle, '--capabilities', root, agent],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     return { code: 0, out, err: '' };
   } catch (e) {
-    return { code: e.status, out: e.stdout ?? '', err: e.stderr ?? '' };
+    const f = execFailure(e);
+    return { code: f.status, out: f.stdout ?? '', err: f.stderr ?? '' };
   }
 };
 
@@ -112,7 +114,7 @@ for (const [agent, why] of [
   ['broken', /not JSON/],
   ['typo', /modle|Unrecognized|unknown/i],
   ['runfact', /run facts/],
-]) {
+] satisfies [string, RegExp][]) {
   test(`capabilities: an unreadable charter (${agent}) refuses rather than answering empty`, () => {
     const r = sandbox();
     const got = ask(r, agent);
@@ -206,7 +208,8 @@ const launched = (agent: string|null|undefined, charterBody: { name: string; pro
     out = execFileSync('bash', [dispatch, '--offline', '--restart', 'feature/caps'],
       { encoding: 'utf8', cwd: r, timeout: 60_000, env });
   } catch (e) {
-    out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
+    const f = execFailure(e);
+    out = `${f.stdout ?? ''}${f.stderr ?? ''}`;
   }
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline && !fs.existsSync(seen)) execFileSync('sleep', ['0.2']);
@@ -282,7 +285,7 @@ const argv = (capabilities: string|null) => {
     fs.writeFileSync(path.join(dir, 'claude'),
       `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(seen)}\n`);
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x',

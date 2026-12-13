@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, fetchBoard, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, rmTree, type RunningServer } from './helpers.ts';
 
 const HOW_MANY_PLANS = 40;
 
@@ -58,7 +58,7 @@ function realBinary(name: string) {
  * cannot tell the difference, which is what makes the count a measurement of
  * the shipped code rather than of a test double.
  */
-function makeShims(dir: fs.PathLike, log: string) {
+function makeShims(dir: string, log: string) {
   fs.mkdirSync(dir, { recursive: true });
   for (const name of ['git', 'bash']) {
     const real = realBinary(name);
@@ -82,7 +82,7 @@ describe('the read shape', () => {
   let tmp: string;
   let boardDir;
   let log: fs.PathOrFileDescriptor;
-  let server: unknown;
+  let server: RunningServer;
 
   before(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-read-shape-'));

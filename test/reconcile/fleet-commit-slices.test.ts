@@ -94,15 +94,23 @@ function addPlan(repo: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLi
   run(repo, 'push', '-q', 'origin', 'main');
 }
 
-const scanArgs = (fx: { repo: any; bin: any; }, ...args: undefined[]) => ({
-  encoding: 'utf8',
+/** The sandbox `makeRepo` returns: the clone and the stub host's directory. */
+type ScanFixture = ReturnType<typeof makeRepo>;
+
+/** The part of `plot-fleet-scan.sh --json` these tests read. */
+type ScanDoc = {
+  plans: Array<{ waves?: Array<{ branches?: Array<{ branch: string; state: string }> }> }>;
+};
+
+const scanArgs = (fx: ScanFixture) => ({
+  encoding: 'utf8' as const,
   cwd: fx.repo,
   env: { ...process.env, PATH: `${fx.bin}:${process.env.PATH}`, PLOT_HOST: 'github' },
 });
 
-function states(fx: { repo: string; bin: string; }) {
-  const doc = JSON.parse(execFileSync('bash', [scan, '--json'], scanArgs(fx)));
-  const out = {};
+function states(fx: ScanFixture) {
+  const doc: ScanDoc = JSON.parse(execFileSync('bash', [scan, '--json'], scanArgs(fx)));
+  const out: Record<string, string> = {};
   for (const plan of doc.plans) {
     for (const wave of plan.waves ?? []) for (const b of wave.branches ?? []) out[b.branch] = b.state;
   }

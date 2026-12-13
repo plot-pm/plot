@@ -92,7 +92,7 @@ const sandbox = (config = CONFIG, repo = fs.mkdtempSync(path.join(os.tmpdir(), '
   return repo;
 };
 
-const runIn = (cwd: string, ...args: (string|undefined)[]) => {
+const runIn = (cwd: string, ...args: string[]) => {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   return spawnSync('node', [bundle, ...args], { cwd, encoding: 'utf8', timeout: 60_000, env });
@@ -187,7 +187,9 @@ const vitestSandbox = () => {
   return { target, link };
 };
 
-const removeVitestSandbox = ({ target, link }) => {
+type VitestSandbox = { target: string; link: string };
+
+const removeVitestSandbox = ({ target, link }: VitestSandbox) => {
   fs.rmSync(link, { force: true });
   fs.rmSync(target, { recursive: true, force: true });
 };
@@ -238,7 +240,7 @@ test('a root reported through a symlink is printed as its real path, and the com
   const pair = vitestSandbox();
   const shim = gitReporting(pair.link);
   try {
-    const env = { ...process.env, PATH: `${shim}${path.delimiter}${process.env.PATH}` };
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${shim}${path.delimiter}${process.env.PATH}` };
     delete env.PLOT_REPO_ROOT;
     const res = spawnSync('node', [bundle], { cwd: pair.link, encoding: 'utf8', timeout: 60_000, env });
     assert.equal(res.status, 0, res.stderr);
@@ -279,7 +281,7 @@ test('a deleted file still appears in the report though it has no real path of i
   }
 });
 
-const runCi = (cwd: string, ...args: (string|undefined)[]) => {
+const runCi = (cwd: string, ...args: string[]) => {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   return spawnSync('node', [bundle, '--ci', ...args], { cwd, encoding: 'utf8', timeout: 60_000, env });
@@ -665,10 +667,12 @@ test('a path two bundles hold selects the tests naming either bundle', () => {
   }
 });
 
-for (const [reason, damage] of [
-  ['missing', (file: fs.PathLike) => fs.rmSync(file)],
-  ['unparseable', (file: fs.PathOrFileDescriptor) => fs.writeFileSync(file, '[{"shipped":')],
-]) {
+const DAMAGES: [string, (file: string) => void][] = [
+  ['missing', (file) => fs.rmSync(file)],
+  ['unparseable', (file) => fs.writeFileSync(file, '[{"shipped":')],
+];
+
+for (const [reason, damage] of DAMAGES) {
   test(`a ${reason} bundle input map falls back to the entry pairs, and the first line names the fallback`, () => {
     const repo = sandbox();
     const list = path.join(repo, '.git', 'changed.txt');
@@ -779,7 +783,7 @@ test('git ignores the bundle input map, so no pull request carries it', () => {
 
 test('this repository declares its Local checks cheapest first', () => {
   const text = fs.readFileSync(path.join(repoRoot, 'CLAUDE.md'), 'utf8');
-  const key = /^- \*\*Local checks:\*\* (.+)$/m.exec(text)[1];
+  const key = /^- \*\*Local checks:\*\* (.+)$/m.exec(text)?.[1] ?? '';
   const commands = key.split(';').map((pair) => pair.slice(pair.indexOf('=') + 1).trim());
   const at = (needle: string) => commands.findIndex((command) => command.includes(needle));
   const tiers = [at('check-script-names.sh'), at('tsc --noEmit'), at('*gate*.test.mjs'), at('node --test {tests}'), at('vitest related')];

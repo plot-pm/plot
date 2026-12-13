@@ -11,13 +11,14 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const probeScript = path.join(
   here, '..', '..', 'skills', 'plot', 'scripts', 'plot-board-probe.sh',
 );
 
-let tmp: fs.PathLike;
+let tmp: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
@@ -33,7 +34,10 @@ function git(cwd: string, ...args: string[]) {
  * plugin, because the key was never seen. Inherited environment that silently
  * redirects a read must not reach a test that exists to measure that read.
  */
-function probe(cwd: string, { stubDir, env = {} } = {}) {
+/** A PATH stub directory to prepend, and variables added to the probe's environment. */
+type ProbeOpts = { stubDir?: string; env?: NodeJS.ProcessEnv };
+
+function probe(cwd: string, { stubDir, env = {} }: ProbeOpts = {}) {
   const { PLOT_REPO_ROOT: _drop, ...clean } = process.env;
   const out = execFileSync('bash', [probeScript], {
     encoding: 'utf8',
@@ -48,7 +52,7 @@ function probe(cwd: string, { stubDir, env = {} } = {}) {
 }
 
 /** A git repo containing `files`, committed. */
-function repoWith(files = {}, { config } = {}) {
+function repoWith(files: Record<string, string> = {}, { config }: { config?: string } = {}) {
   const r = fs.mkdtempSync(path.join(tmp, 'repo-'));
   git(r, 'init', '-q', '-b', 'main');
   git(r, 'config', 'user.email', 'test@example.invalid');
@@ -144,13 +148,14 @@ test('probe: is strictly read-only', () => {
 
 test('probe: reports not-a-git-repository as an error object, exit 1', () => {
   const bare = fs.mkdtempSync(path.join(tmp, 'nogit-'));
-  let status = 0;
+  let status: number | null | undefined = 0;
   let out = '';
   try {
     out = execFileSync('bash', [probeScript], { encoding: 'utf8', cwd: bare });
   } catch (e) {
-    status = e.status;
-    out = e.stdout;
+    const f = execFailure(e);
+    status = f.status;
+    out = f.stdout ?? '';
   }
   assert.equal(status, 1);
   assert.equal(JSON.parse(out).error, 'not a git repository');
@@ -161,7 +166,7 @@ test('probe: reports not-a-git-repository as an error object, exit 1', () => {
  * the probe at it. The real location is under ~/.claude/plugins/, which a test
  * must never depend on — so the probe accepts PLOT_PLUGIN_ROOT as an override.
  */
-function fakePlugin({ withArtifact = true, cacheVersions = [] } = {}) {
+function fakePlugin({ withArtifact = true, cacheVersions = [] }: { withArtifact?: boolean; cacheVersions?: string[] } = {}) {
   const root = fs.mkdtempSync(path.join(tmp, 'plugins-'));
   const dir = path.join(root, 'marketplaces', 'plot-marketplace',
     'skills', 'plot', 'scripts', 'board');
@@ -374,7 +379,10 @@ function cachedInstall(plugins: string, version: string, { withArtifact = true }
 }
 
 /** Write `installed_plugins.json` with these plot@plot-marketplace entries. */
-function writeRegistry(plugins: string, entries: ({ scope: string; installPath: string; version: string; projectPath?: undefined; }|{ scope: string; installPath: string; version: string; projectPath: string; })[]) {
+/** One `installed_plugins.json` install record; `projectPath` only on a project-scoped install. */
+type RegistryEntry = { scope: string; installPath: string; version: string; projectPath?: string };
+
+function writeRegistry(plugins: string, entries: RegistryEntry[]) {
   fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({
     version: 2,
     plugins: {
@@ -481,9 +489,13 @@ test('probe: a declared Board artifact does not ask the registry', () => {
 
 const CLIS = ['gh', 'bb', 'jen'];
 
-/** Everything the probe and plot-config.sh shell out to. */
+/**
+ * Everything the probe, plot-config.sh and plot-tmp.sh shell out to. Without
+ * `rm`, plot-tmp.sh's exit cleanup cannot remove its `plot-reg.<pid>` registry,
+ * and every isolated run leaves one in TMPDIR; `sort` is plot_node_floor's.
+ */
 const NEEDED = ['bash', 'git', 'find', 'grep', 'sed', 'awk', 'stat', 'wc',
-  'tr', 'head', 'cat', 'node', 'uname', 'dirname', 'basename', 'env'];
+  'tr', 'head', 'cat', 'node', 'uname', 'dirname', 'basename', 'env', 'rm', 'sort'];
 
 /**
  * PATH-stub the three CLIs. `specs` maps a CLI name to {stdout, exit}; a name
@@ -491,7 +503,10 @@ const NEEDED = ['bash', 'git', 'find', 'grep', 'sed', 'awk', 'stat', 'wc',
  * to be the WHOLE of PATH (see isolatedPath), so omission means unfindable.
  * Mirrors stubHost() in test/e2e/helpers.ts.
  */
-function stubClis(specs: { [s: string]: unknown; }|ArrayLike<unknown>) {
+/** What a stubbed CLI prints and how it exits. */
+type CliStub = { stdout?: string; exit?: number };
+
+function stubClis(specs: Record<string, CliStub>) {
   const dir = fs.mkdtempSync(path.join(tmp, 'stub-'));
   for (const [name, { stdout = '', exit = 0 }] of Object.entries(specs)) {
     fs.writeFileSync(
@@ -799,7 +814,7 @@ test('probe: the job-path reading invokes jen ZERO times', () => {
  * This stub reproduces that discrimination, so the test can tell a correct
  * argument from a wrong one, and records every call for the argument assertion.
  */
-function slugAwareJen(stubDir: string, expectedSlug: any, logPath: string) {
+function slugAwareJen(stubDir: string, expectedSlug: string, logPath: string) {
   fs.writeFileSync(
     path.join(stubDir, 'jen'),
     `#!/usr/bin/env bash
@@ -839,7 +854,7 @@ function authFor(instance: string, expectedSlug: string) {
 }
 
 /** What the probe handed `jen -I`, read back from the recorded invocation. */
-function dashI(calls: any[]) {
+function dashI(calls: string[]) {
   const m = / -I (\S+)/.exec(` ${calls[0] ?? ''}`);
   return m ? m[1] : undefined;
 }
@@ -935,7 +950,7 @@ test('probe: no fixture asserts the success word the CLI never printed', () => {
   const self = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
   const dead = self
     .split('\n')
-    .map((line, i) => [i + 1, line])
+    .map((line, i): [number, string] => [i + 1, line])
     .filter(([, line]) => /(['"])Jenkins auth:[ \t]*reachable\1/i.test(line));
   assert.deepEqual(
     dead.map(([n, line]) => `${n}: ${line.trim()}`),

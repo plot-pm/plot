@@ -298,7 +298,10 @@ test('init: a nested Jenkinsfile is a signal', () => {
 // THE PROBE COLLECTS AND THE DOMAIN DECIDES. These run the script against a
 // stub `bb` and a stub `brew` on PATH and assert the three readings
 // `proposeBbCli` takes; which state they make is asserted in `stack.test.ts`.
-const bbProbe = (remote: string, setup: { (dir: any,stub: any): string[]; (): never[]; (dir: any,stub: any): string[]; (arg0: string,arg1: (where: any,name: any,body: any) => void): any; }) => {
+type Stub = (where: string, name: string, body: string) => void;
+type ProbeSetup = (dir: string, stub: Stub) => string[];
+
+const bbProbe = (remote: string, setup: ProbeSetup) => {
   const probe = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-detect-repo.sh');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-bb-probe-'));
   try {
@@ -306,7 +309,7 @@ const bbProbe = (remote: string, setup: { (dir: any,stub: any): string[]; (): ne
     fs.mkdirSync(repo);
     execFileSync('git', ['init', '-q'], { cwd: repo });
     execFileSync('git', ['remote', 'add', 'origin', remote], { cwd: repo });
-    const stub = (where: fs.PathLike, name: string, body: string) => {
+    const stub: Stub = (where, name, body) => {
       fs.mkdirSync(where, { recursive: true });
       fs.writeFileSync(path.join(where, name), `#!/bin/sh\n${body}\n`);
       fs.chmodSync(path.join(where, name), 0o755);
@@ -323,8 +326,8 @@ const bbProbe = (remote: string, setup: { (dir: any,stub: any): string[]; (): ne
 };
 
 test('init: on Bitbucket the probe reports the bb line, every bb path and the brew prefix', () => {
-  let local, brewBin, prefix;
-  const { report } = bbProbe('git@bitbucket.org:acme/web.git', (dir: string, stub: (arg0: string,arg1: string,arg2: string) => void) => {
+  let local = '', brewBin = '', prefix = '';
+  const { report } = bbProbe('git@bitbucket.org:acme/web.git', (dir: string, stub: Stub) => {
     local = path.join(dir, 'local');
     prefix = path.join(dir, 'brew');
     brewBin = path.join(prefix, 'bin');
@@ -348,7 +351,7 @@ test('init: on Bitbucket with no bb and no brew every reading is empty', () => {
 });
 
 test('init: on GitHub the probe does not ask bb', () => {
-  const { report } = bbProbe('git@github.com:acme/web.git', (dir: string, stub: (arg0: string,arg1: string,arg2: string) => void) => {
+  const { report } = bbProbe('git@github.com:acme/web.git', (dir: string, stub: Stub) => {
     stub(path.join(dir, 'local'), 'bb', "echo 'bb 1.15.1'");
     return [path.join(dir, 'local')];
   });

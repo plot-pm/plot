@@ -45,7 +45,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { enco
 //   pr view <n> --json …   → a MERGED PR carrying that number
 //   pr list --state merged → the merged heads, for un-annotated branches
 // Everything else exits 0 with `{}` so an unexpected call cannot hang a test.
-function stubGh(mergedHeads = []) {
+function stubGh(mergedHeads: string[] = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ghstub-'));
   ctx.push(dir);
   const rows = JSON.stringify(mergedHeads.map((h, i) => ({
@@ -94,7 +94,7 @@ function repoWithPlan(sectionBody: string) {
   return repo;
 }
 
-function statusOf(repo: string, { mergedHeads = [] } = {}) {
+function statusOf(repo: string, { mergedHeads = [] }: { mergedHeads?: string[] } = {}) {
   const stub = stubGh(mergedHeads);
   const out = execFileSync('bash', [implStatus, 'a-plan'], {
     encoding: 'utf8', cwd: repo,

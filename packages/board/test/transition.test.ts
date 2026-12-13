@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { startServer, makeRepo, makeStubScripts, request, rmTree, SCRIPTS_DIR } from './helpers.ts';
+import { startServer, makeRepo, makeStubScripts, request, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
 
 /**
  * `plot-approve.sh` refuses a non-repository before it reads any plan, so the
@@ -161,7 +161,7 @@ describe('the spoke refuses, and this is what it says', () => {
 });
 
 describe('POST /api/transition: the spoke\'s refusal reaches the caller intact', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-needs-a-human.md', content: DRAFT_IN_SESSION }] });
@@ -209,7 +209,7 @@ describe('POST /api/transition: the spoke\'s refusal reaches the caller intact',
 });
 
 describe('POST /api/transition: what it will not pretend to do', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-already-approved.md', content: APPROVED }] });

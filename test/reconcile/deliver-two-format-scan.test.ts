@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const deliver = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
@@ -40,7 +41,7 @@ after(() => {
  * @param planBody the whole plan file.
  * @returns the delivery's output and exit code, and the scan's output and exit code.
  */
-const deliverThenScan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const deliverThenScan = (planBody: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-scan-'));
   const remote = `${dir}-remote.git`;
   made.push(dir, remote);
@@ -66,7 +67,8 @@ const deliverThenScan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike
   try {
     deliverOut = execFileSync('bash', [deliver, 'twoformat'],
       { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     deliverOut = `${e.stdout ?? ''}${e.stderr ?? ''}`;
     deliverCode = e.status ?? 1;
   }
@@ -81,7 +83,8 @@ const deliverThenScan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike
   let scanCode = 0;
   try {
     scanOut = execFileSync('bash', [scan], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     scanOut = `${e.stdout ?? ''}${e.stderr ?? ''}`;
     scanCode = e.status ?? 1;
   }
@@ -183,7 +186,8 @@ test('front matter already Delivered: a re-run is a no-op, not a refusal', () =>
   try {
     out = execFileSync('bash', [deliver, 'already'],
       { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
     code = e.status ?? 1;
   }

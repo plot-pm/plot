@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -43,7 +44,16 @@ function git(cwd: string, ...args: string[]) {
 // annotation. `Worker command: none` so nothing is ever launched: this file
 // tests a REFUSAL, and a test that starts a detached agent to prove one did not
 // happen is a test that leaks processes.
-function makeRepo({ waitsOn = null, deferred = null, branch = 'feature/dependent', sibling = null, siblingNote = '', otherPlan = null } = {}) {
+type RepoSpec = {
+  waitsOn?: string | string[] | null;
+  deferred?: string | null;
+  branch?: string;
+  sibling?: string | null;
+  siblingNote?: string;
+  otherPlan?: { phase: string; slice: string } | null;
+};
+
+function makeRepo({ waitsOn = null, deferred = null, branch = 'feature/dependent', sibling = null, siblingNote = '', otherPlan = null }: RepoSpec = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-waits-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -60,7 +70,7 @@ function makeRepo({ waitsOn = null, deferred = null, branch = 'feature/dependent
     + '- **Worker command:** none\n');
   fs.mkdirSync(path.join(repo, 'plans'), { recursive: true });
   const notes = [
-    ...[].concat(waitsOn ?? []).map((w) => `<!-- waits: ${w} -->`),
+    ...([] as string[]).concat(waitsOn ?? []).map((w) => `<!-- waits: ${w} -->`),
     deferred ? `<!-- deferred: ${deferred} -->` : '',
   ].filter(Boolean).join(' ');
   fs.writeFileSync(path.join(repo, 'plans', '2026-09-02-dependent.md'),
@@ -98,7 +108,7 @@ function makeRepo({ waitsOn = null, deferred = null, branch = 'feature/dependent
 // A shim answering MERGED to everything makes `feature/dependent` itself read
 // merged, its slice `complete`, and the fan-out empty for a reason that has
 // nothing to do with the gate — measured while writing this file.
-function ghShim({ prereq = 'bug/the-prerequisite', state = null, unreachable = false } = {}) {
+function ghShim({ prereq = 'bug/the-prerequisite', state = null, unreachable = false }: { prereq?: string; state?: string | null; unreachable?: boolean } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-waits-gh-'));
   ctx.push(dir);
   const answer = unreachable
@@ -132,7 +142,7 @@ function ghShim({ prereq = 'bug/the-prerequisite', state = null, unreachable = f
 // `unreachable` offline — a flag promising no network must not put a question —
 // so an offline run could never distinguish a merged prerequisite from a
 // missing one, which is the whole of what these tests measure.
-function run(repo: string, args: string[], { gh = null } = {}) {
+function run(repo: string, args: string[], { gh = null }: { gh?: string | null } = {}) {
   const env = { ...process.env };
   if (gh) env.PATH = `${gh}:${env.PATH}`;
   // `PLOT_HOST_FORCE_REST` unset: the default `gh pr view` route is the one the
@@ -143,8 +153,9 @@ function run(repo: string, args: string[], { gh = null } = {}) {
     stdout = execFileSync('bash', [dispatch, ...args],
       { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
-    status = e.status ?? 1;
-    stdout = (e.stdout ?? '') + (e.stderr ?? '');
+    const failure = execFailure(e);
+    status = failure.status ?? 1;
+    stdout = (failure.stdout ?? '') + (failure.stderr ?? '');
   }
   return { stdout, status };
 }
@@ -302,7 +313,8 @@ test('waits: a slice set that cannot be read HOLDS the slice at waiting, and doe
     stdout = execFileSync('bash', [path.join(copy, 'plot-dispatch.sh'), '--dry-run', 'dependent'],
       { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
-    stdout = (e.stdout ?? '') + (e.stderr ?? '');
+    const failure = execFailure(e);
+    stdout = (failure.stdout ?? '') + (failure.stderr ?? '');
   }
 
   assert.match(stdout, /skipped feature\/dependent \(waiting on feature\/other-slice\)/,
@@ -388,7 +400,7 @@ test('waits: a branch declaring nothing is asked nothing', () => {
 
 // A `gh` shim answering per prerequisite: `answers` maps a branch to `MERGED`
 // or `OPEN`. Every other branch reports no PR, for the reason `ghShim` gives.
-const ghShimMany = (answers: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+const ghShimMany = (answers: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-waits-gh-'));
   ctx.push(dir);
   const arms = Object.entries(answers).map(([prereq, state]) =>

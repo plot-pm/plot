@@ -42,18 +42,19 @@ const budget = path.join(scripts, 'plot-budget.sh');
 // Never a glob and never a prefix sweep over the shared temp directory — on
 // 2026-09-30 a probe's `rm -rf "$(getconf DARWIN_USER_TEMP_DIR)"tmp.*` removed
 // every `tmp.*` entry an operator had.
-// A FUNCTION DECLARATION HOLDING ITS OWN STATE, because `before()` hooks and
-// helpers ABOVE this point call it. A function declaration is hoisted whole,
-// but a `const` it closes over stays in the temporal dead zone until the
-// module reaches it — measured here as `ReferenceError: Cannot access
-// 'tempPaths' before initialization`. The list hangs off the function object,
-// which exists from the first line of the module.
+// A FUNCTION DECLARATION AND A `var`, because `before()` hooks and helpers
+// ABOVE this point call it. A function declaration is hoisted whole, but a
+// `const` it closes over stays in the temporal dead zone until the module
+// reaches it — measured here as `ReferenceError: Cannot access 'tempPaths'
+// before initialization`. A `var` is hoisted too and reads `undefined` until
+// the first call creates the list.
+var tempPaths: string[] | undefined;
 function trackTemp(dir: string) {
-  (trackTemp.paths ??= []).push(dir);
+  (tempPaths ??= []).push(dir);
   return dir;
 }
 process.on('exit', () => {
-  for (const dir of trackTemp.paths ?? []) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempPaths ?? []) rmSync(dir, { recursive: true, force: true });
 });
 
 // The format's own constant, mirrored from
@@ -75,7 +76,10 @@ function makeHome() {
 }
 
 /** A `gh` stub that records its argv and can be made to fail with chosen stderr. */
-function makeGh({ json = '{}', fail = null, stderr = '' } = {}) {
+/** What the `gh` stub prints on success, whether it fails, and the stderr it fails with. */
+type GhStubSpec = { json?: string; fail?: boolean | null; stderr?: string };
+
+function makeGh({ json = '{}', fail = null, stderr = '' }: GhStubSpec = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-budget-stub-')));
   const calls = path.join(dir, 'gh.calls');
   const body = fail
@@ -89,7 +93,12 @@ function makeGh({ json = '{}', fail = null, stderr = '' } = {}) {
 }
 
 /** Runs the adapter with a stubbed host and a private record. */
-function runHost(args: string[], { home, stub, env = {} } = {}) {
+type GhStub = ReturnType<typeof makeGh>;
+
+/** The record home, the `gh` stub, and variables added to the adapter's environment. */
+type HostRunOpts = { home: string; stub: GhStub; env?: NodeJS.ProcessEnv };
+
+function runHost(args: string[], { home, stub, env = {} }: HostRunOpts) {
   const res = spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: {
@@ -112,7 +121,7 @@ function recordLines(home: string) {
 }
 
 /** How many host calls the stub actually saw. */
-function callCount(stub: { dir?: any; calls: any; }) {
+function callCount(stub: GhStub) {
   if (!existsSync(stub.calls)) return 0;
   return readFileSync(stub.calls, 'utf8').split('\n').filter((line) => line !== '').length;
 }
@@ -123,7 +132,7 @@ function callCount(stub: { dir?: any; calls: any; }) {
  * Sourced rather than executed, which is the file's own contract: it defines
  * functions and does nothing else on load.
  */
-function inBudget(home: any, snippet: string, env = {}) {
+function inBudget(home: string, snippet: string, env: NodeJS.ProcessEnv = {}) {
   const res = spawnSync('bash', ['-c', `. "${budget}"\n${snippet}`], {
     encoding: 'utf8',
     env: { ...process.env, PLOT_BUDGET_HOME: home, ...env },
@@ -218,7 +227,7 @@ test('budget: with no PLOT_CALLER the line names the script that started the wri
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-budget-caller-')));
   const parent = path.join(dir, 'plot-some-caller.sh');
   writeFileSync(parent, `bash -c '. "${budget}"; budget_append github jwloka graphql 1 - - - unknown'\n`);
-  const env = { ...process.env, PLOT_BUDGET_HOME: home };
+  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_BUDGET_HOME: home };
   delete env.PLOT_CALLER;
   const res = spawnSync('bash', [parent], { encoding: 'utf8', env });
   assert.equal(res.status, 0, res.stderr);
@@ -726,7 +735,7 @@ test('budget: an account nobody could resolve is recorded, not dropped', () => {
 //    ceiling, so a different limit gives a different bound.
 
 /** Sources `plot-budget.sh` and runs one expression against a record home. */
-function budgetShell(home: any, script: string) {
+function budgetShell(home: string, script: string) {
   return spawnSync('bash', ['-c', `. "${budget}"\n${script}`], {
     encoding: 'utf8',
     env: { ...process.env, PLOT_BUDGET_HOME: home },
@@ -904,7 +913,7 @@ test('the bound is a quotient of the record ceiling, with no seven compiled in',
  * sourcing: `budget_rate` calls `budget_rate_read` by name, so replacing the
  * name at source time is what puts the counter on the path the memo guards.
  */
-function countingReads(home: string, snippet: string, env = {}) {
+function countingReads(home: string, snippet: string, env: NodeJS.ProcessEnv = {}) {
   const counter = path.join(home, 'reads.count');
   writeFileSync(counter, '');
   const res = spawnSync('bash', ['-c', `
@@ -999,7 +1008,9 @@ test('budget: the zero object is memoised too, and still exits 0', () => {
   assert.equal(res.reads, 1, `the zero object was scanned for ${res.reads} times`);
   const rcs = res.stdout.split('\n').filter((l) => l.startsWith('rc='));
   assert.deepEqual(rcs, ['rc=0', 'rc=0'], `the memo changed an exit code: ${res.stdout}`);
-  const zero = JSON.parse(res.stdout.split('\n').find((l) => l.startsWith('{')));
+  const zeroLine = res.stdout.split('\n').find((l) => l.startsWith('{'));
+  if (zeroLine === undefined) throw new Error(`no JSON line in: ${res.stdout}`);
+  const zero = JSON.parse(zeroLine);
   // ABSENT IS NOT ZERO. The memo returns the reader's own object unchanged.
   assert.equal(zero.basis, 'unknown');
   assert.equal(zero.limit, null);
@@ -1132,7 +1143,9 @@ test('budget: the zero object is memoised across a substitution too', () => {
     `the memo changed an exit code: ${res.stdout}`,
   );
   assert.ok(res.stdout.includes('same'), `the zero object was not served: ${res.stdout}`);
-  const zero = JSON.parse(res.stdout.split('\n').find((l) => l.startsWith('{')));
+  const zeroLine = res.stdout.split('\n').find((l) => l.startsWith('{'));
+  if (zeroLine === undefined) throw new Error(`no JSON line in: ${res.stdout}`);
+  const zero = JSON.parse(zeroLine);
   // ABSENT IS NOT ZERO, through the cache as through the reader.
   assert.equal(zero.basis, 'unknown');
   assert.equal(zero.limit, null);

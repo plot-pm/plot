@@ -48,7 +48,7 @@ const write = (repo: string, rel: string, content: string|NodeJS.ArrayBufferView
   fs.writeFileSync(p, content);
 };
 
-const plan = (title: string, phase: string, type: string, extra = []) =>
+const plan = (title: string, phase: string, type: string, extra: string[] = []) =>
   [`# ${title}`, '', '## Status', '', `- **Phase:** ${phase}`, `- **Type:** ${type}`, ...extra, ''].join('\n');
 
 const changeset = (planPath: string) =>
@@ -118,10 +118,10 @@ before(() => {
   gh = stubGh();
 });
 
-let scanTmpdir;
-const runScan = (cwd: any, ...flags: (string|undefined)[]) => {
+let scanTmpdir: string | undefined;
+const runScan = (cwd: string, ...flags: string[]) => {
   scanTmpdir ??= tmp('unbooked-tmpdir');
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     TMPDIR: scanTmpdir,
     PLOT_BUDGET_HOME: scanTmpdir,
@@ -175,9 +175,9 @@ test('--offline still reports the docs plan', () => {
 test('unreleased_delivered= counts the new finding and attention= is unchanged', () => {
   const out = runScan(repo);
   // The loop reports feature-owed (no PR annotation); the new arm reports docs-owed.
-  assert.equal(footer(out, 'unreleased_delivered'), 2, out.split('\n').at(-2));
+  assert.equal(footer(out, 'unreleased_delivered'), 2, out.split('\n').at(-2) ?? '');
   // Section 6 sits below the blocking marker: its findings never reach attention=.
-  assert.equal(footer(out, 'attention'), 0, out.split('\n').at(-2));
+  assert.equal(footer(out, 'attention'), 0, out.split('\n').at(-2) ?? '');
 });
 
 test('an unaskable reading prints a not-evaluated line and not (none)', () => {

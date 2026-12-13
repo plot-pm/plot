@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, fetchBoard, makeRepo, rmTree, SCRIPTS_DIR } from './helpers.ts';
+import { startServer, fetchBoard, makeRepo, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
 
 const PLAN = `# Ship the widget
 
@@ -25,7 +25,7 @@ const PLAN = `# Ship the widget
 `;
 
 /** One `pr-list --rich` line, as `plot-host.sh` emits it. */
-const line = (number: number, head: string, author: string|undefined) => JSON.stringify({
+const line = (number: number, head: string, author?: string) => JSON.stringify({
   number, title: head, state: 'OPEN', head, draft: false, checks: 'green', mergeable: 'mergeable',
   review: '', url: `https://example.invalid/pull/${number}`, updatedAt: '2026-09-25T10:00:00Z',
   failing_checks: [], ...(author === undefined ? {} : { author }),
@@ -56,7 +56,7 @@ const scriptsWithHost = () => {
 
 // A board reads PRs only while a page is attached (no-tab-no-pulse), so the
 // test holds one SSE stream open as a visible page does.
-const attachClient = (port: any) => new Promise((resolve, reject) => {
+const attachClient = (port: any) => new Promise<() => void>((resolve, reject) => {
   const req = http.get({ host: '127.0.0.1', port, path: '/api/events' }, (res) => {
     res.resume();
     resolve(() => req.destroy());
@@ -67,8 +67,8 @@ const attachClient = (port: any) => new Promise((resolve, reject) => {
 describe('/api/board carries whose a card\'s PR is', () => {
   let tmp: string;
   let scripts: string;
-  let server: unknown;
-  let detach: unknown;
+  let server: RunningServer;
+  let detach: () => void;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-09-25-ship-the-widget.md', content: PLAN }] });
     scripts = scriptsWithHost();

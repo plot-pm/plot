@@ -161,7 +161,7 @@ test('MUTATION: an executable plot-agent-monitor.sh in the scripts directory is 
   // `plot-agent-monitor.sh` that records its own start, and the dispatch from
   // that copy must leave no record.
   const mutantDir = fs.mkdtempSync(path.join(REPO_ROOT, '.plot-mutant-'));
-  const run = { sb: null };
+  const run: { sb: ReturnType<typeof makeSandbox> | null } = { sb: null };
   try {
     execFileSync('cp', ['-R', `${SCRIPTS}/.`, mutantDir]);
     const marker = path.join(mutantDir, 'agent-monitor-started');

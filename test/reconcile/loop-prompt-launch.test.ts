@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { signalRecorded } from './own-process.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const loop = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-worker-loop.sh');
@@ -165,7 +166,7 @@ test('a turn that drops its background work is resumed once, then handed to a pe
     try {
       execFileSync('bash', [loop], { cwd: sb.wt, env: loopEnv(sb), timeout: 120_000, stdio: 'ignore' });
     } catch (err) {
-      status = err.status ?? -1;
+      status = execFailure(err).status ?? -1;
     }
     const runs = fs.readFileSync(path.join(sb.root, 'runs'), 'utf8').trim().split('\n');
     assert.equal(runs.length, 2, 'the prompt ran, was resumed once, and was not run a third time');

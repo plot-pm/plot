@@ -12,7 +12,7 @@
 // It reads the repository and writes nothing, so it creates no temp entry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync, type PathLike } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -22,7 +22,7 @@ const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
 const PAGE = 'docs/automation-spectrum.md';
 const page = read(PAGE);
 
-const walk = (dir: PathLike, out = []) => {
+const walk = (dir: string, out: string[] = []): string[] => {
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === 'dist') continue;
     const p = path.join(dir, name);
@@ -51,7 +51,7 @@ const shellSources = sourceFiles('skills/plot/scripts', /\.sh$/).map((file) => (
 
 const h2 = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
 
-const section = (title: string|any[]) => {
+const section = (title: string) => {
   const start = page.indexOf(`\n## ${title}\n`);
   assert.notEqual(start, -1, `${PAGE} has no section "## ${title}"`);
   const rest = page.slice(start + title.length + 5);
@@ -158,10 +158,10 @@ test('the page names no renamed file and cites no changelog line', () => {
 // not keys.
 const KEY_SHAPE = /^(?:[A-Z][A-Za-z]*(?:-[a-z]+)?(?: [a-z]+)*|CI|--[a-z][a-z-]+)$/;
 
-const keysInCells = (names: any[]) =>
+const keysInCells = (names: string[]) =>
   [...new Set(
     stationRows
-      .flatMap((r) => names.map((name: any) => r[column(name)]))
+      .flatMap((r) => names.map((name) => r[column(name)]))
       .flatMap((text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/:.*$/, '').trim()))
       .filter((token) => KEY_SHAPE.test(token)),
   )];
@@ -181,9 +181,9 @@ test('every key in the Switch and spend-cap columns occurs in the code', () => {
 // ---------------------------------------------------------------------------
 
 const resolveConstants = () => {
-  const strings = new Map();
-  const arrays = new Map();
-  const maps = new Map();
+  const strings = new Map<string, string>();
+  const arrays = new Map<string, string[]>();
+  const maps = new Map<string, string[]>();
   for (const { text } of tsSources) {
     for (const m of text.matchAll(/const ([A-Z][A-Z0-9_]*)\s*(?::[^=]+)?=\s*\{([^{}]*)\}/g)) {
       maps.set(m[1], [...m[2].matchAll(/:\s*([A-Z][A-Z0-9_]*)\b/g)].map((x) => x[1]));
@@ -193,7 +193,7 @@ const resolveConstants = () => {
       arrays.set(m[1], [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]));
     }
   }
-  for (const [name, members] of maps) maps.set(name, members.map((c: any) => strings.get(c)).filter(Boolean));
+  for (const [name, members] of maps) maps.set(name, members.map((c) => strings.get(c)).filter((v): v is string => Boolean(v)));
   return { strings, arrays, maps };
 };
 
@@ -204,15 +204,15 @@ const resolveConstants = () => {
 // directly or through a one-line wrapper such as `cfg()`.
 const keysReadByCode = () => {
   const { strings, arrays, maps } = resolveConstants();
-  const keys = new Set();
-  const unresolved = [];
+  const keys = new Set<string>();
+  const unresolved: string[] = [];
   for (const { file, text } of tsSources) {
     const calls = /\b(?:readConfig|readConfigAsync|configKey|boundSecondsOfKey)\(\s*(?:\{[^{}]*\}|[\w.]+)\s*,\s*('[^']+'|[A-Z][A-Z0-9_]*(?:\[\w+\])?|\w+)/g;
     for (const m of text.matchAll(calls)) {
       const arg = m[1];
       if (arg.startsWith("'")) keys.add(arg.slice(1, -1));
-      else if (strings.has(arg)) keys.add(strings.get(arg));
-      else if (maps.get(arg.replace(/\[\w+\]$/, ''))?.length) for (const key of maps.get(arg.replace(/\[\w+\]$/, ''))) keys.add(key);
+      else if (strings.has(arg)) keys.add(strings.get(arg)!);
+      else if (maps.get(arg.replace(/\[\w+\]$/, ''))?.length) for (const key of maps.get(arg.replace(/\[\w+\]$/, ''))!) keys.add(key);
       else if (arg !== 'key') unresolved.push(`${path.relative(repoRoot, file)}: ${arg}`);
     }
     const loops = /for \(const key of (\[[^\]]*\]|[A-Z][A-Z0-9_]*)(?: as const)?\)[^]{0,200}?\b(?:readConfig|readConfigAsync|configKey)\([^)]*\bkey\b/g;
@@ -235,7 +235,7 @@ const PAGE_REASON_BOARD = 'a setting of the board or its hosting; it moves no st
 
 // A key the code reads that the page or the plot-config.sh header does not
 // name. `page` and `header` each carry the one-line reason for that half.
-const EXCLUDED_KEYS = {
+const EXCLUDED_KEYS: Record<string, { page?: string; header?: string }> = {
   'Active index': { page: PAGE_REASON_LAYOUT },
   'Board artifact': { page: PAGE_REASON_BOARD },
   'Board command': { page: PAGE_REASON_BOARD },
@@ -302,7 +302,7 @@ test('every entry of EXCLUDED_KEYS is a key the code reads, with a reason for a 
 // Defaults against their source constants
 // ---------------------------------------------------------------------------
 
-const source = (rel: any) => read(rel);
+const source = (rel: string) => read(rel);
 const sourceValue = (rel: string, pattern: RegExp) => {
   const m = source(rel).match(pattern);
   assert.ok(m, `${rel} no longer matches ${pattern}`);
@@ -317,7 +317,10 @@ const offOf = (value: string) => (value === 'false' || value === '' ? 'off' : va
 
 // Each default: the source value, the value the page documents, and the cell
 // that documents it.
-const DEFAULTS = [
+type DocumentedDefault = { what: string; value: () => string; doc: string; text: string }
+  & ({ row: number; section?: undefined } | { section: string; row?: undefined });
+
+const DEFAULTS: DocumentedDefault[] = [
   { what: 'Auto-dispatch', value: () => offOf(sourceValue(SETTINGS, /const AUTO_DISPATCH_DEFAULT = (\w+);/)), doc: 'off', row: 3, text: '`Auto-dispatch` off' },
   { what: 'Parallel agents', value: () => sourceValue(SETTINGS, /const PARALLEL_AGENTS_DEFAULT = (\d+);/), doc: '3', row: 3, text: '`Parallel agents` 3' },
   { what: 'Machine override', value: () => offOf(sourceValue(SETTINGS, /const MACHINE_OVERRIDE_DEFAULT = (\w+);/)), doc: 'off', row: 3, text: '`Machine override` off' },

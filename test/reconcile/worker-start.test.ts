@@ -19,7 +19,7 @@ const dispatch = path.join(scripts, 'plot-dispatch.sh');
 const pinned = fs.readFileSync(path.join(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '').split('.')[0];
 
 const temps: string[] = [];
-const groups: any[] = [];
+const groups: number[] = [];
 
 after(() => {
   for (const pgid of groups) {
@@ -36,7 +36,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd,
 
 const sleep = (ms: number|undefined) => new Promise((r) => setTimeout(r, ms));
 
-const until = async (what: string, read: { (): number|undefined; (): string|undefined; (): string|undefined; (): any; }, ms = 15_000) => {
+const until = async <T>(what: string, read: () => T | undefined, ms = 15_000) => {
   const deadline = Date.now() + ms;
   for (;;) {
     const value = read();
@@ -46,7 +46,7 @@ const until = async (what: string, read: { (): number|undefined; (): string|unde
   }
 };
 
-const readOr = (file: fs.PathOrFileDescriptor) => {
+const readOr = (file: string) => {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {
@@ -55,7 +55,7 @@ const readOr = (file: fs.PathOrFileDescriptor) => {
 };
 
 /** A repository whose `Worker command` is `command`, with one desk per branch. */
-const repoWith = (command: string, branches: any[]) => {
+const repoWith = (command: string, branches: string[]) => {
   const t = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-worker-start-')));
   temps.push(t);
   const repo = path.join(t, 'repo');
@@ -68,7 +68,7 @@ const repoWith = (command: string, branches: any[]) => {
     `## Plot Config\n\n- **Plan directory:** plans/\n- **Agent registry:** ${path.join(t, 'agents')}\n- **Worker command:** ${command}\n`);
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'init');
-  const desks = branches.map((branch: string) => {
+  const desks = branches.map((branch) => {
     const wt = path.join(t, branch.replaceAll('/', '-'));
     git(repo, 'worktree', 'add', '-q', '-b', branch, wt, 'main');
     return wt;
@@ -77,7 +77,7 @@ const repoWith = (command: string, branches: any[]) => {
 };
 
 /** Calls `start_worker` for one desk and returns its status and what it printed. */
-const startWorker = (repo: string, branch: string, wt: any, env = {}) => {
+const startWorker = (repo: string, branch: string, wt: string, env: NodeJS.ProcessEnv = {}) => {
   const childEnv = { ...process.env, ...env };
   delete childEnv.PLOT_REPO_ROOT;
   delete childEnv.PLOT_AGENT;
@@ -96,7 +96,7 @@ const pidIn = (file: string) =>
     return text !== undefined && /^\d+$/.test(text) ? Number(text) : undefined;
   });
 
-const ps = (field: string, pid: any) => {
+const ps = (field: string, pid: number) => {
   const run = spawnSync('ps', ['-o', `${field}=`, '-p', String(pid)], { encoding: 'utf8' });
   return run.status === 0 ? run.stdout.trim() : '';
 };

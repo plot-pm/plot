@@ -51,7 +51,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+  const w = (rel: string, content: string) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -73,7 +73,16 @@ before(() => {
   git(repo, 'remote', 'set-url', 'origin', 'https://bitbucket.org/quatico/fixture.git');
 });
 
-const envelope = (rows: { state: string; source: { branch: { name: string; }; }; }[]|{ id: number; state: string; source: { branch: { name: string; }; }; destination: { branch: { name: string; }; }; merge_commit: { hash: string; }; updated_on: string; }[]) => JSON.stringify({ values: rows });
+type BbRow = {
+  id?: number;
+  state: string;
+  source: { branch: { name: string } };
+  destination?: { branch: { name: string } };
+  merge_commit?: { hash: string };
+  updated_on?: string;
+};
+
+const envelope = (rows: BbRow[]) => JSON.stringify({ values: rows });
 
 // A `bb` stub serving the merged-list PAGE (`state=MERGED`, no `q=`) and the
 // per-branch ASK (`q=...source.branch.name="feature/old-merge"`). The
@@ -81,7 +90,7 @@ const envelope = (rows: { state: string; source: { branch: { name: string; }; };
 // the fields `pr-merge-dest` reads — rather than `pr-merged`'s plain `state`,
 // because section 3's ask now needs the PR NUMBER, not just a merged/unmerged
 // word. Bitbucket's real envelope is `{"values": [...]}`.
-const stubBb = ({ rows }) => {
+const stubBb = ({ rows }: { rows: number }) => {
   const dir = tmp('s20read-bb');
   const callsFile = path.join(dir, 'calls.log');
   const page = envelope(
@@ -127,11 +136,11 @@ esac
   };
 };
 
-const branchQueryCalls = (stub: { dir?: string; calls: any; }) =>
-  stub.calls().filter((l: string|string[]) => l.includes('q=') && l.includes('old-merge'));
+const branchQueryCalls = (stub: { calls: () => string[] }) =>
+  stub.calls().filter((l) => l.includes('q=') && l.includes('old-merge'));
 
-let scanTmpdir;
-const runScan = (stub: { dir: any; calls?: () => string[]; }, extraEnv = {}) => {
+let scanTmpdir: string | undefined;
+const runScan = (stub: { dir: string }, extraEnv: NodeJS.ProcessEnv = {}) => {
   scanTmpdir ??= tmp('s20read-tmpdir');
   const env = {
     ...process.env,

@@ -40,11 +40,12 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isOwn, record, signalOwn, signalRecorded } from './own-process.ts';
+import { execFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -63,7 +64,7 @@ const repo = path.join(here, '..', '..');
 const scripts = path.join(repo, 'skills', 'plot', 'scripts');
 const units = path.join(repo, 'skills', 'plot', 'units');
 
-const git = (cwd: string, ...args: (string|boolean)[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * `ps`, `lsof` and `id` stubs that answer from fixture files, for the second
@@ -256,6 +257,12 @@ function sandbox(
   return { root, box, fleetLabel, guardBin, harnessBin, ctl: path.join(dst, 'plot-fleetctl.sh') };
 }
 
+/** What `sandbox()` returns. */
+type Sandbox = ReturnType<typeof sandbox>;
+
+/** A held label's working directory: a path, `null` for none, or one derived from the sandbox. */
+type WorkdirFor = string | null | ((s: Sandbox) => string);
+
 // THE GUARD IS THE FIRST ARGUMENT AFTER THE CWD, AND IT IS REFUSED WHEN ABSENT.
 //
 // See `sandbox()`'s `guardBin` for what this closes and why the PATH rather
@@ -275,7 +282,7 @@ function sandbox(
 // the default goes last, where a case's own stub always outranks it.
 const withHarness = (box: string, ...dirs: (string|undefined)[]) => [...dirs, path.join(box, 'harness-default-bin')].join(':');
 
-function run(ctl: string|undefined, args: string[], cwd: string|undefined, guardBin: string|undefined, env = {}) {
+function run(ctl: string, args: string[], cwd: string|undefined, guardBin: string|undefined, env: Record<string, string|undefined> = {}) {
   if (typeof guardBin !== 'string' || guardBin === '') {
     throw new Error(
       'fleetctl.test: run() needs the sandbox guard bin — an unguarded run '
@@ -302,7 +309,8 @@ function run(ctl: string|undefined, args: string[], cwd: string|undefined, guard
       }),
     };
   } catch (e) {
-    return { status: e.status ?? 1, out: (e.stdout ?? '') + (e.stderr ?? '') };
+    const f = execFailure(e);
+    return { status: f.status ?? 1, out: (f.stdout ?? '') + (f.stderr ?? '') };
   }
 }
 
@@ -378,7 +386,7 @@ test('refusal: the wrong node leaves no unit behind', () => {
 // ── The pin is read from .nvmrc, not from `engines` ───────────────────────────
 
 test('the pin is .nvmrc — engines says >=26, which is a floor', () => {
-  const { root, ctl, guardBin } = sandbox('pin', { nvmrc: '24' });
+  const { root, ctl } = sandbox('pin', { nvmrc: '24' });
   const probe = `PLOT_FLEETCTL_SOURCED=1 . '${ctl}'; printf '%s' "$(pinned_major)"`;
   const out = execFileSync('bash', ['-c', probe], { encoding: 'utf8', cwd: root });
   assert.equal(out, '24');
@@ -484,14 +492,14 @@ test('--status prints merged (PR #N) for a dead worker whose branch the PR index
 
 test('--status names a usage-limit wait only for a numeric reset that lies ahead', () => {
   const { root, ctl, guardBin } = sandbox('status-limited');
-  const shapes = [
+  const shapes: [string, string, boolean][] = [
     ['desk-ahead', `${Math.floor(Date.now() / 1000) + 3600}\t2099-01-01T00:00:00Z\n`, true],
     ['desk-past', `${Math.floor(Date.now() / 1000) - 3600}\t2000-01-01T00:00:00Z\n`, false],
     ['desk-junk', 'soon\t2099-01-01T00:00:00Z\n', false],
     ['desk-empty', '\t2099-01-01T00:00:00Z\n', false],
   ];
-  const sleepers = [];
-  const desks = [];
+  const sleepers: string[] = [];
+  const desks: string[] = [];
   try {
     for (const [name, limited] of shapes) {
       const desk = path.join(root, '.worktrees', name);
@@ -512,7 +520,7 @@ test('--status names a usage-limit wait only for a numeric reset that lies ahead
     for (const desk of desks) fs.rmSync(desk, { recursive: true, force: true });
   }
   // Only the pids this case recorded are read, never the whole process list.
-  const alive = (pid: any) => isOwn(pid, { command: 'sleep 30' });
+  const alive = (pid: string) => isOwn(pid, { command: 'sleep 30' });
   const until = Date.now() + 2_000;
   while (sleepers.some(alive) && Date.now() < until) execFileSync('sleep', ['0.1']);
   assert.deepEqual(sleepers.filter(alive), [], 'a sleeper this case started is still alive');
@@ -606,7 +614,7 @@ test('--stop with nothing running still reports, and does not invent an agent', 
 });
 
 test('--stop calls plot-dispatch --stop once per branch, and the supervisor last', () => {
-  const { root, box, ctl, guardBin } = sandbox('stoporder');
+  const { root, ctl, guardBin } = sandbox('stoporder');
   // A desk with a live worker, and a `plot-dispatch.sh` that records the call
   // rather than signalling anything. THE ORDER IS THE ASSERTION: an agent
   // stopped after the supervisor was unloaded would have been unwatched for the
@@ -651,7 +659,7 @@ test('--stop calls plot-dispatch --stop once per branch, and the supervisor last
 // dispatch stop never runs through it.
 
 test('--stop records a confirmed-stopped branch, and --start restarts it through the restart controller', () => {
-  const { root, box, ctl, guardBin } = sandbox('record-restart');
+  const { root, ctl, guardBin } = sandbox('record-restart');
   // A Worker command, so the controller's refusal comes from the restart rule
   // and not from a missing config key. `unattended` refuses before it runs.
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# t\n\n## Plot Config\n\n- **Worker command:** false\n');
@@ -745,7 +753,7 @@ test('a second --stop with nothing running keeps the first stop\'s record, and -
 });
 
 test('a branch stopped directly via plot-dispatch.sh --stop, bypassing plot-fleetctl.sh --stop, never reaches the record', () => {
-  const { root, ctl, guardBin } = sandbox('bypass-stop');
+  const { root } = sandbox('bypass-stop');
   const desk = path.join(root, '.worktrees', 'feature-b');
   git(root, 'worktree', 'add', '-q', '-b', 'feature/b', desk);
 
@@ -1359,7 +1367,7 @@ const unitPath = (body: string) => {
 const defaultUnitPath = () =>
   unitPath(fs.readFileSync(unitTemplate(), 'utf8')).replace('__NODE_DIR__:__HARNESS_DIR__:', '');
 
-const resolvedBy = (searchPath: any, name: string) =>
+const resolvedBy = (searchPath: string, name: string) =>
   execFileSync('/usr/bin/env', ['-i', `PATH=${searchPath}`, '/bin/sh', '-c', `command -v ${name}`],
     { encoding: 'utf8' }).trim();
 
@@ -1374,7 +1382,13 @@ const stubHarness = (box: string, name: string) => {
 
 // ONLY THE DIRECTORIES THE CASE NAMES, plus node's own, so a `claude` this
 // machine has installed cannot answer in the stub's place.
-const startWith = (label: string, { searchDirs = [], harness, systemd = !onLaunchd, editTemplate, writeProbe } = {}) => {
+const startWith = (label: string, { searchDirs = [], harness, systemd = !onLaunchd, editTemplate, writeProbe }: {
+  searchDirs?: string[];
+  harness?: string;
+  systemd?: boolean;
+  editTemplate?: (template: string) => string;
+  writeProbe?: string;
+} = {}) => {
   const { root, box, ctl, fleetLabel, guardBin } = sandbox(label, writeProbe ? { writeProbe } : {});
   if (editTemplate) {
     const tpl = path.join(root, 'skills', 'plot', 'units', onLaunchd && !systemd ? 'com.plot-pm.fleetd.plist' : 'plot-fleetd.service');
@@ -1663,7 +1677,7 @@ test('a systemd fill quotes ExecStart and PLOT_REPO_ROOT and doubles % in a path
     const doubled = (p: string) => p.replaceAll('%', '%%');
     assert.match(body, new RegExp(`^ExecStart="${doubled(pinned.bin).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" "[^"]+" --start-agents`, 'm'));
     assert.match(body, /^Environment="PLOT_REPO_ROOT=[^"]+"$/m);
-    assert.equal(body.match(/^Environment="PATH=([^"]*)"$/m)[1].split(':')[0], doubled(pinned.dir));
+    assert.equal(body.match(/^Environment="PATH=([^"]*)"$/m)![1].split(':')[0], doubled(pinned.dir));
   } finally {
     fs.rmSync(stubBox, { recursive: true, force: true });
   }
@@ -1715,7 +1729,7 @@ test('the filled plist is valid XML', () => {
     // `plutil` is macOS-only, so on Linux this asserts well-formedness the way
     // CI can: every open tag closes, and the document has one root.
     const tags = [...filled.matchAll(/<(\/?)([a-z]+)(?:\s[^<>]*?)?(\/?)>/g)];
-    const stack: unknown = [];
+    const stack: string[] = [];
     for (const [, close, name, self] of tags) {
       if (self) continue;
       if (close) assert.equal(stack.pop(), name, `${name} closes a tag that was not open`);
@@ -1857,7 +1871,7 @@ test('the systemd unit stops only its daemon', () => {
  * @param opts.loaded - whether the init system holds the label
  * @param opts.pid - the process behind it; defaults to one when loaded, none otherwise
  */
-function installState(root: string, ctl: string, home: string, { loaded = false, plat = 'launchd', pid } = {}) {
+function installState(root: string, ctl: string, home: string, { loaded = false, plat = 'launchd', pid }: { loaded?: boolean; plat?: string; pid?: string } = {}) {
   const pinnedPid = pid ?? (loaded ? '4242' : '');
   const probe = `PLOT_FLEETCTL_SOURCED=1 . '${ctl}'
 platform() { echo ${plat}; }
@@ -1898,17 +1912,17 @@ test('marker: no unit and no marker is NOT INSTALLED, not interrupted', () => {
   // THE FRESH-CLONE CASE. `.plot/state/` is gitignored, so a machine that never
   // ran `--start` has no marker — reading the marker alone would send every new
   // checkout to a `launchctl bootstrap` for a unit that does not exist.
-  const { root, box, ctl, guardBin } = sandbox('state-fresh');
+  const { root, box, ctl } = sandbox('state-fresh');
   assert.equal(installState(root, ctl, fakeHome(box)), 'not-installed');
 });
 
 test('marker: a unit with no marker is INTERRUPTED — the state that read as absent', () => {
-  const { root, box, ctl, guardBin } = sandbox('state-interrupted');
+  const { root, box, ctl } = sandbox('state-interrupted');
   assert.equal(installState(root, ctl, fakeHome(box, { unit: true })), 'interrupted');
 });
 
 test('marker: a unit with a marker is INSTALLED', () => {
-  const { root, box, ctl, guardBin } = sandbox('state-installed');
+  const { root, box, ctl } = sandbox('state-installed');
   fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
   fs.writeFileSync(path.join(root, '.plot', 'state', 'fleet-start.done'), '2026-09-09T00:00:00Z\n');
   assert.equal(installState(root, ctl, fakeHome(box, { unit: true })), 'installed');
@@ -1931,7 +1945,7 @@ test('marker: a LOADED supervisor is running whatever the marker says', () => {
   // machine 2026-09-09: a supervisor loaded at pid 81406 with no marker beside
   // it, because the marker post-dates the run that started it. A reading that
   // took the marker as authoritative would call a healthy fleet interrupted.
-  const { root, box, ctl, guardBin } = sandbox('state-running');
+  const { root, box, ctl } = sandbox('state-running');
   assert.equal(installState(root, ctl, fakeHome(box, { unit: true }), { loaded: true }), 'running');
 });
 
@@ -1940,7 +1954,7 @@ test('marker: a loaded label with no process behind it is not running', () => {
   // A held label with nothing behind it is the state measured twice in ninety
   // minutes on 2026-09-22, and `fleet_install_state` must name it rather than
   // answering `running` for any held label.
-  const { root, box, ctl, guardBin } = sandbox('state-loaded-no-pid');
+  const { root, box, ctl } = sandbox('state-loaded-no-pid');
   fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
   fs.writeFileSync(path.join(root, '.plot', 'state', 'fleet-start.done'), '2026-09-22T00:00:00Z\n');
   assert.equal(
@@ -1965,7 +1979,7 @@ test('supervisor_loaded answers 1 for an absent label, never the init system cod
   // with no launchd at all. The default label masked the defect — launchctl
   // answers 1 for some absences and 113 for others — so a case pinned to the
   // real label could never have found it.
-  const { root, ctl, guardBin } = sandbox('loaded-rc');
+  const { root, ctl } = sandbox('loaded-rc');
   const probe = `PLOT_FLEETCTL_SOURCED=1 . '${ctl}'
 platform() { echo launchd; }
 launchctl() { return 113; }
@@ -2040,11 +2054,12 @@ test('--status reports its install state ON the summary line, in every state', (
   //
   // So the assertion is anchored: the state must appear on the same line as
   // `agents_running=`, matched in one regex that cannot span a newline.
-  for (const [name, marker, unit] of [
+  const summaryCases: [string, boolean, boolean][] = [
     ['fresh', false, false],
     ['interrupted', false, true],
     ['died', true, true],
-  ]) {
+  ];
+  for (const [name, marker, unit] of summaryCases) {
     const { root, box, ctl, fleetLabel, guardBin } = sandbox(`summary-${name}`);
     if (marker) {
       fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
@@ -2107,7 +2122,10 @@ test('--status reports its install state ON the summary line, in every state', (
  *   nothing, so an unload never lands.
  * @returns the directory to prepend to `PATH`
  */
-function stubPlatform(box: string, { kernel = 'Darwin', loaded = false, unloadOnBootout = false } = {}) {
+/** What `stubPlatform`'s init system holds: nothing, a live pid, a label with no pid, or one label only. */
+type StubLoaded = boolean | 'no-pid' | { label: string; workdir?: string | null };
+
+function stubPlatform(box: string, { kernel = 'Darwin', loaded = false, unloadOnBootout = false }: { kernel?: string; loaded?: StubLoaded; unloadOnBootout?: boolean } = {}) {
   const bin = path.join(box, 'stub-bin');
   fs.mkdirSync(bin, { recursive: true });
   const write = (name: string, body: string) => {
@@ -2192,7 +2210,7 @@ function stubPlatform(box: string, { kernel = 'Darwin', loaded = false, unloadOn
  *   reading itself.
  * @returns the directory to prepend to `PATH`
  */
-function stubUnload(box: string, { sticky = 1, workdir } = {}) {
+function stubUnload(box: string, { sticky = 1, workdir }: { sticky?: number | 'forever'; workdir?: string } = {}) {
   const bin = path.join(box, 'stub-bin');
   fs.mkdirSync(bin, { recursive: true });
   const ticks = path.join(box, 'unload-ticks');
@@ -2335,7 +2353,7 @@ test('--status carries the tick age on the running summary line, and only with a
   assert.equal(r.status, 0, 'a stale tick changed the exit code');
   assert.match(r.out, /^summary:.*supervisor=up install=running tick_age=\d+$/m,
     'the running summary line does not carry tick_age=');
-  const age = Number(/^summary:.* tick_age=(\d+)$/m.exec(r.out)[1]);
+  const age = Number(/^summary:.* tick_age=(\d+)$/m.exec(r.out)![1]);
   assert.ok(age >= 90_000, `tick_age=${age} does not reflect the backdated log`);
   // The person reads the same number the machine does, on its own line.
   const line = /^\s+last tick: (\d+)s ago/m.exec(r.out);
@@ -2684,7 +2702,16 @@ test('--dry-run reports the state it would act on, and writes nothing', () => {
  *   under, when it differs from `PLOT_FLEET_LABEL` (e.g. resolved from a
  *   `Fleet label` config key instead of the variable).
  */
-const startAndReadLabel = (label: string, env: { PLOT_FLEET_LABEL?: any; }, opts = {}) => {
+/** What `startAndReadLabel` sets up besides the label override. */
+type StartLabelOpts = {
+  plotConfig?: string;
+  defaultLoaded?: { workdir: string | null | ((root: string) => string) };
+  unloadOnBootout?: boolean;
+  expectRefusal?: boolean;
+  writtenLabel?: string;
+};
+
+const startAndReadLabel = (label: string, env: { PLOT_FLEET_LABEL?: string; }, opts: StartLabelOpts = {}) => {
   const { root, box, ctl, guardBin } = sandbox(label);
   if (opts.plotConfig) fs.writeFileSync(path.join(root, 'CLAUDE.md'), opts.plotConfig);
   const home = fakeHome(box);
@@ -2781,12 +2808,14 @@ test('label: --dry-run names the label that --start then writes', () => {
 const CONFIGURED_LABEL = '# t\n\n## Plot Config\n\n- **Fleet label:** com.example.configured\n';
 
 test('label: a default-label supervisor serving this checkout refuses --start under a configured label, and its printed stop unloads it', () => {
-  const { r, root, box, ctl, guardBin, home, runEnv } = startAndReadLabel('label-default-this', {}, {
+  const refused = startAndReadLabel('label-default-this', {}, {
     plotConfig: CONFIGURED_LABEL,
-    defaultLoaded: { workdir: (root: any) => root },
+    defaultLoaded: { workdir: (root: string) => root },
     unloadOnBootout: true,
     expectRefusal: true,
   });
+  if (refused.runEnv === undefined) throw new Error('startAndReadLabel: expectRefusal returns the sandbox');
+  const { r, root, box, ctl, guardBin, home, runEnv } = refused;
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
   const printed = r.out.match(/PLOT_FLEET_LABEL=(\S+) plot-fleetctl\.sh --stop/)?.[1];
@@ -2796,7 +2825,7 @@ test('label: a default-label supervisor serving this checkout refuses --start un
   // unloads the job; this run does.
   const stop = run(ctl, ['--stop', '--wait', '1'], root, guardBin, { ...runEnv, PLOT_FLEET_LABEL: printed });
   const calls = launchctlCalls(path.join(box, 'launchctl.calls'));
-  assert.ok(calls.includes(`bootout gui/${process.getuid()}/com.plot-pm.fleetd`),
+  assert.ok(calls.includes(`bootout gui/${process.getuid!()}/com.plot-pm.fleetd`),
     `the printed stop booted out nothing:\n${calls.join('\n')}\n${stop.out}`);
 
   // The guarded `launchctl bootstrap` exits 1 after the fill; only the refusal's absence is asserted.
@@ -2830,7 +2859,7 @@ test('label: with no configured Fleet label, a default-label supervisor elsewher
   // default-label check never runs (its `[ "$LABEL" != com.plot-pm.fleetd ]`
   // guard) — the refusal below comes from refusal 4 asking about `$LABEL`.
   const { r } = startAndReadLabel('label-default-no-key', {}, {
-    defaultLoaded: { workdir: (root: any) => root },
+    defaultLoaded: { workdir: (root: string) => root },
     expectRefusal: true,
   });
   assert.equal(r.status, 1, r.out);
@@ -2995,10 +3024,10 @@ function holdLabel(box: string, guardBin: string, workdir: string|null) {
   return calls;
 }
 
-const launchctlCalls = (f: string|number|URL|Buffer<ArrayBufferLike>) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : []);
+const launchctlCalls = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : []);
 
 /** Run `--start` against a held label and return the run plus what it touched. */
-function startAgainst(label: string, workdir: string|null) {
+function startAgainst(label: string, workdir: WorkdirFor) {
   const s = sandbox(label);
   const calls = holdLabel(s.box, s.guardBin, typeof workdir === 'function' ? workdir(s) : workdir);
   const home = fakeHome(s.box);
@@ -3018,7 +3047,7 @@ test('refusal 4: a label held by another checkout names that checkout', () => {
 });
 
 test('refusal 4: a label held by THIS checkout says so, and still refuses', () => {
-  const { r, calls, units } = startAgainst('held-this', (s: { root: any; }) => s.root);
+  const { r, calls, units } = startAgainst('held-this', (s: Sandbox) => s.root);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /serving THIS repository/);
   assert.deepEqual(calls, []);
@@ -3026,7 +3055,7 @@ test('refusal 4: a label held by THIS checkout says so, and still refuses', () =
 });
 
 test('refusal 4: this checkout through a symlink is still this checkout', () => {
-  const { r } = startAgainst('held-link', (s: { box: string; root: fs.PathLike; }) => {
+  const { r } = startAgainst('held-link', (s: Sandbox) => {
     const link = path.join(s.box, 'linked-repo');
     fs.symlinkSync(s.root, link);
     return link;
@@ -3151,7 +3180,7 @@ function holdOldLabelOnly(box: string, guardBin: string, oldWorkdir: string|null
  * @param opts.rule - `missing` moves the old-label rule's bundle away; `silent`
  *   replaces it with one that exits 3 and prints nothing
  */
-function underNewDefault(label: string, oldWorkdir: string, args = ['--start'], { unloads = false, rule } = {}) {
+function underNewDefault(label: string, oldWorkdir: WorkdirFor, args = ['--start'], { unloads = false, rule }: { unloads?: boolean; rule?: 'missing' | 'silent' } = {}) {
   const s = sandbox(label);
   const bundle = path.join(path.dirname(s.ctl), 'board', 'plot-old-label.mjs');
   if (rule === 'missing') fs.renameSync(bundle, path.join(s.box, 'moved-plot-old-label.mjs'));
@@ -3165,13 +3194,13 @@ function underNewDefault(label: string, oldWorkdir: string, args = ['--start'], 
 // The stub unloads on the first `bootout`, so `--wait` is never spent when
 // `unloads` is set: a runner-load-proof bound costs nothing there. Only a stub
 // that never unloads needs the short bound, to keep the refusal case fast.
-const UNLOAD_WAIT = (opts: { unloads: any; }) => (opts?.unloads ? '60' : '1');
-const startUnderNewDefault = (label: string, oldWorkdir: string|null, opts: { unloads?: boolean|undefined; }|undefined) =>
+const UNLOAD_WAIT = (opts: { unloads?: boolean } | undefined) => (opts?.unloads ? '60' : '1');
+const startUnderNewDefault = (label: string, oldWorkdir: WorkdirFor, opts?: { unloads?: boolean; rule?: 'missing' | 'silent' }) =>
   underNewDefault(label, oldWorkdir, ['--start', '--wait', UNLOAD_WAIT(opts)], opts);
-const OLD_BOOTOUT = `bootout gui/${process.getuid()}/com.plot-pm.registryd`;
+const OLD_BOOTOUT = `bootout gui/${process.getuid!()}/com.plot-pm.registryd`;
 
 test('migration: an old-label unit serving this checkout is booted out and removed', () => {
-  const armed = (s: { root: any; }) => { armedStopMarker(s.root); return s.root; };
+  const armed = (s: Sandbox) => { armedStopMarker(s.root); return s.root; };
   const { r, calls, oldPlist, root } = startUnderNewDefault('migrate-this', armed, { unloads: true });
   assert.equal(fs.existsSync(stopMarkerOf(root)), false, 'a stop marker outlived the migrating --start');
   assert.match(r.out, /unloading the old label 'com.plot-pm.registryd' — it serves this repository/, r.out);
@@ -3186,7 +3215,7 @@ test('migration: an old-label unit serving this checkout is booted out and remov
 test('migration: an old-label unit that does not unload refuses, keeps its plist and installs nothing', () => {
   // `bootout` exits 113 and the label stays loaded past the `--wait` bound.
   // Installing beside it would run two supervisors over one estate.
-  const { r, calls, oldPlist } = startUnderNewDefault('migrate-stuck', (s: { root: any; }) => s.root);
+  const { r, calls, oldPlist } = startUnderNewDefault('migrate-stuck', (s: Sandbox) => s.root);
   assert.equal(r.status, 1, r.out);
   assert.ok(calls.includes(OLD_BOOTOUT), calls.join('\n'));
   assert.match(r.out, /did NOT unload within 1s/, r.out);
@@ -3196,7 +3225,7 @@ test('migration: an old-label unit that does not unload refuses, keeps its plist
 });
 
 test('migration: --dry-run names the migration and boots out nothing', () => {
-  const dry = underNewDefault('migrate-dry', (s: { root: any; }) => s.root, ['--start', '--dry-run'], { unloads: true });
+  const dry = underNewDefault('migrate-dry', (s: Sandbox) => s.root, ['--start', '--dry-run'], { unloads: true });
   assert.equal(dry.r.status, 0, dry.r.out);
   assert.match(dry.r.out, /would migrate the old label 'com.plot-pm.registryd'/, dry.r.out);
   assert.deepEqual(dry.calls, [], 'a dry run called launchctl beyond print');
@@ -3213,7 +3242,7 @@ test('migration: an old-label unit naming no working directory refuses rather th
 });
 
 test('old label: --status names a supervisor still running under it', () => {
-  const { r, calls } = underNewDefault('old-status', (s: { root: any; }) => s.root, ['--status']);
+  const { r, calls } = underNewDefault('old-status', (s: Sandbox) => s.root, ['--status']);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /supervisor: running \(pid 4242\) — com\.plot-pm\.registryd/, r.out);
   assert.match(r.out, /^  under the old label; \/plot-fleet --start migrates it$/m, r.out);
@@ -3229,7 +3258,7 @@ test('old label: --status leaves an old-label supervisor of another checkout out
 });
 
 test('old label: --stop unloads it, confirmed, and removes its plist', () => {
-  const armed = (s: { root: any; }) => { armedStopMarker(s.root); return s.root; };
+  const armed = (s: Sandbox) => { armedStopMarker(s.root); return s.root; };
   const { r, calls, oldPlist, root } = underNewDefault('old-stop', armed, ['--stop', '--wait', '60'], { unloads: true });
   assert.equal(fs.existsSync(stopMarkerOf(root)), true, "the old label's retirement removed the stop marker");
   assert.equal(r.status, 0, r.out);
@@ -3240,7 +3269,7 @@ test('old label: --stop unloads it, confirmed, and removes its plist', () => {
 });
 
 test('old label: --stop exits 1 and keeps the plist when the unload is never confirmed', () => {
-  const { r, calls, oldPlist } = underNewDefault('old-stop-stuck', (s: { root: any; }) => s.root, ['--stop', '--wait', '1']);
+  const { r, calls, oldPlist } = underNewDefault('old-stop-stuck', (s: Sandbox) => s.root, ['--stop', '--wait', '1']);
   assert.equal(r.status, 1, r.out);
   assert.ok(calls.includes(OLD_BOOTOUT), calls.join('\n'));
   assert.match(r.out, /'com\.plot-pm\.registryd' did NOT unload within 1s/, r.out);
@@ -3259,7 +3288,7 @@ test('old label: --stop never touches an old-label supervisor of another checkou
 // the old-label unit below names this checkout as its working directory, so a
 // refusal saying *cannot be determined* would name a condition that holds.
 test('old label: a missing rule bundle refuses --start as a broken installation and names the bundle', () => {
-  const { r, calls, oldPlist, bundle } = startUnderNewDefault('old-rule-missing', (s: { root: any; }) => s.root, { unloads: true, rule: 'missing' });
+  const { r, calls, oldPlist, bundle } = startUnderNewDefault('old-rule-missing', (s: Sandbox) => s.root, { unloads: true, rule: 'missing' });
   assert.equal(r.status, 1, r.out);
   assert.ok(r.out.includes(`plot-fleetctl: no old-label rule at ${bundle}\n`), r.out);
   assert.match(r.out, /broken or partial installation of Plot/, r.out);
@@ -3270,7 +3299,7 @@ test('old label: a missing rule bundle refuses --start as a broken installation 
 });
 
 test('old label: a rule bundle that gives no answer refuses --stop and names the bundle and node', () => {
-  const { r, calls, oldPlist, bundle } = underNewDefault('old-rule-silent', (s: { root: any; }) => s.root, ['--stop', '--wait', '60'], { unloads: true, rule: 'silent' });
+  const { r, calls, oldPlist, bundle } = underNewDefault('old-rule-silent', (s: Sandbox) => s.root, ['--stop', '--wait', '60'], { unloads: true, rule: 'silent' });
   assert.equal(r.status, 1, r.out);
   assert.ok(r.out.includes(`plot-fleetctl: the old-label rule at ${bundle} gave no answer\n  node on PATH: `), r.out);
   assert.match(r.out, /broken or partial installation of Plot/, r.out);
@@ -3280,7 +3309,7 @@ test('old label: a rule bundle that gives no answer refuses --stop and names the
 });
 
 test('old label: --status with a missing rule bundle names the bundle and does not read the old label as this fleet', () => {
-  const { r, bundle } = underNewDefault('old-rule-status', (s: { root: any; }) => s.root, ['--status'], { rule: 'missing' });
+  const { r, bundle } = underNewDefault('old-rule-status', (s: Sandbox) => s.root, ['--status'], { rule: 'missing' });
   assert.ok(r.out.includes(`plot-fleetctl: no old-label rule at ${bundle}\n`), r.out);
   assert.doesNotMatch(r.out, /under the old label/, r.out);
 });
@@ -3322,7 +3351,7 @@ test('migration: a custom label never enters the migration branch', () => {
   // The run still bootstraps the CUSTOM label itself normally — this asserts
   // only that the bare OLD DEFAULT, distinct from this sandbox's own minted
   // label, is never named in a recorded call.
-  assert.ok(!launchctlCalls(calls).some((c) => c === `bootout gui/${process.getuid()}/com.plot-pm.registryd`),
+  assert.ok(!launchctlCalls(calls).some((c) => c === `bootout gui/${process.getuid!()}/com.plot-pm.registryd`),
     `the bare old default was booted out under a custom label: ${launchctlCalls(calls).join('\n')}`);
 });
 
@@ -3356,7 +3385,7 @@ const unitNameFor = (ctl: string, label: string|undefined, cwd = path.dirname(ct
 // `opts.workdir`, LIKE `stubUnload`'s, answers `-p WorkingDirectory` so
 // `supervisor_checkout` reads `this <workdir>` for an active unit rather than
 // `unknown` — omitted where a test is about the `unknown` reading itself.
-const stubSystemd = (box: string, { active = [], workdir } = {}) => {
+const stubSystemd = (box: string, { active = [], workdir }: { active?: string[]; workdir?: string } = {}) => {
   const bin = path.join(box, 'systemd-bin');
   const state = path.join(box, 'systemd-active');
   const log = path.join(box, 'systemctl.log');
@@ -3503,7 +3532,7 @@ test('gate: no systemctl call or systemd unit path in plot-fleetctl.sh hardcodes
   // plus the matching `rm -f .../plot-registryd.service` are exactly that.
   const lines = fs.readFileSync(path.join(scripts, 'plot-fleetctl.sh'), 'utf8').split('\n');
   const offenders = lines
-    .map((line, i) => [i + 1, line])
+    .map((line, i): [number, string] => [i + 1, line])
     .filter(([, line]) => !/^\s*#/.test(line))
     .filter(([, line]) => /systemctl|systemd\/user/.test(line))
     .filter(([, line]) => /plot-registryd(?![-\w]*\.mjs)/.test(line.replace(/\$UNIT_NAME/g, '')))
@@ -3544,10 +3573,21 @@ const FLEETD = 'skills/plot/scripts/board/plot-fleetd.mjs';
  * @param spec.list - rows of `[pid, label]` for `launchctl list`
  * @returns the directory, for `PLOT_TEST_PROCS`
  */
-const writeProcs = (dir: string, { ps = [], cwd = {}, users = {}, list = [] } = {}) => {
+/** One `ps` row: `[pid, ppid, uid, args]`; the pid is a spawned child's, which may be unset. */
+type ProcRow = [number | undefined, number, number, string];
+
+/** The process table `writeProcs` writes. */
+type ProcSpec = {
+  ps?: ProcRow[];
+  cwd?: Record<number, string>;
+  users?: Record<number, string>;
+  list?: [number, string][];
+};
+
+const writeProcs = (dir: string, { ps = [], cwd = {}, users = {}, list = [] }: ProcSpec = {}) => {
   fs.mkdirSync(path.join(dir, 'cwd'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'users'), { recursive: true });
-  const pad = (v: never) => String(v).padStart(5);
+  const pad = (v: number | undefined) => String(v).padStart(5);
   fs.writeFileSync(path.join(dir, 'ps'),
     ps.map(([pid, ppid, uid, args]) => `${pad(pid)} ${pad(ppid)} ${pad(uid)} ${args}\n`).join(''));
   for (const [pid, d] of Object.entries(cwd)) fs.writeFileSync(path.join(dir, 'cwd', pid), d);
@@ -3570,7 +3610,7 @@ const procSandbox = (label: string, { kernel = 'Darwin' } = {}) => {
   const { root, box, ctl, fleetLabel, guardBin } = sandbox(label);
   const home = fakeHome(box, { unit: true, label: fleetLabel });
   const bin = stubPlatform(box, { kernel, loaded: true });
-  const status = (spec = {}, env = {}) => {
+  const status = (spec: ProcSpec = {}, env: Record<string, string> = {}) => {
     const dir = writeProcs(fs.mkdtempSync(path.join(box, 'procs-')), spec);
     const r = run(ctl, ['--status'], root, guardBin, {
       HOME: home,
@@ -3587,10 +3627,10 @@ const procSandbox = (label: string, { kernel = 'Darwin' } = {}) => {
 
 // A board serving another checkout, so a case asserting what is NOT reported
 // reads a block that printed rather than one that stayed silent.
-const SENTINEL = [900, 1, 501, `node /inst/${BOARD}`];
-const SENTINEL_CWD = { 900: '/repos/other' };
+const SENTINEL: ProcRow = [900, 1, 501, `node /inst/${BOARD}`];
+const SENTINEL_CWD: Record<number, string> = { 900: '/repos/other' };
 
-const row = (kind: string, pid: number|undefined, lines: { label?: any; serves: any; installed: any; }) => `  ${kind.padEnd(10)}  pid ${pid}${lines.label ? `  ${lines.label}` : ''}\n`
+const row = (kind: string, pid: number|undefined, lines: { label?: string; serves: string; installed: string; }) => `  ${kind.padEnd(10)}  pid ${pid}${lines.label ? `  ${lines.label}` : ''}\n`
   + `    serves:     ${lines.serves}\n    installed:  ${lines.installed}\n`;
 
 test('processes: two supervisors, a --watch board and a plain board are all named', () => {
@@ -3667,7 +3707,7 @@ test('processes: a command string that names an artifact is not a Plot process',
     `node -pe 1 /x/${BOARD}`,
     `node --eval 1 /x/${BOARD}`,
   ];
-  const ps = [SENTINEL, ...decoys.map((args, i) => [700 + i, 40, 501, args])];
+  const ps: ProcRow[] = [SENTINEL, ...decoys.map((args, i): ProcRow => [700 + i, 40, 501, args])];
   decoys.forEach((_, i) => { cwd[700 + i] = '/repos/x'; });
   const r = status({ ps, cwd });
   assert.match(r.block, /pid 900/, 'the sentinel board is missing, so the block proves nothing');
@@ -3694,7 +3734,7 @@ test('processes: options are read as options, never as the artifact path', () =>
 test('processes: an interpreter path holding a space must name an executable file', () => {
   const { box, status } = procSandbox('procs-spaced-node');
   const interp = path.join(box, 'Library', 'Application Support', 'fnm', 'node-versions', 'v24', 'installation', 'bin', 'node');
-  const spec = () => ({
+  const spec = (): ProcSpec => ({
     ps: [SENTINEL, [810, 1, 501, `${interp} /x/${REGD} --start-agents`],
       [811, 40, 501, `/bin/zsh -c cd x; /bin/bash /x/${SCAN} --json`]],
     cwd: { ...SENTINEL_CWD, 810: '/repos/s', 811: '/repos/s' },
@@ -3804,7 +3844,7 @@ test('processes: an unreadable cwd prints cannot determine with the owner', () =
 test('processes: a second --status starts no lsof for a pid a stuck one still holds', () => {
   const { box, status } = procSandbox('procs-lsof-dedup');
   const procs = fs.mkdtempSync(path.join(box, 'dedup-'));
-  const procsArg = {
+  const procsArg: ProcSpec = {
     ps: [[920, 1, 501, `node /i/${BOARD}`]],
     cwd: { 920: '/repos/a' },
     users: { 501: 'op' },
@@ -3849,7 +3889,7 @@ test('processes: a hanging lsof ends --status within its bound, as cannot determ
   try {
     assert.ok(took < 8_000, `--status took ${took} ms with a hanging lsof`);
     assert.match(r.out, /^summary: .*supervisor=up/m, r.out);
-    for (const [pid, at] of [[910, '/i'], [911, '/j'], [912, '/k']]) {
+    for (const [pid, at] of [[910, '/i'], [911, '/j'], [912, '/k']] as const) {
       assert.ok(r.block.includes(row('board', pid, { serves: 'cannot determine (owner op)', installed: at })), r.out);
     }
   } finally {
@@ -3862,9 +3902,9 @@ test('processes: a hanging lsof ends --status within its bound, as cannot determ
 test('processes: nothing to report leaves the output byte-identical', () => {
   const { root, home, status } = procSandbox('procs-silent');
   const baseline = status();
-  const own = [4242, 1, 501, `node ${root}/${REGD}`];
+  const own: ProcRow = [4242, 1, 501, `node ${root}/${REGD}`];
   const market = `${home}/.claude/plugins/marketplaces/plot-marketplace`;
-  for (const [name, spec] of Object.entries({
+  for (const [name, spec] of Object.entries<ProcSpec>({
     'the supervisor alone': { ps: [own], cwd: { 4242: root } },
     'a board and one in-flight scan': {
       ps: [own, [860, 40, 501, `node --watch ${BOARD}`], [861, 860, 501, `node ${BOARD}`],
@@ -3908,7 +3948,7 @@ test('processes: the Linux arm reads a live process cwd through /proc', { skip: 
  * A `/proc`-shaped fixture for `PLOT_PROC_ROOT`: `<root>/<pid>/cwd` as a
  * symlink and `<root>/<pid>/cgroup` as a file.
  */
-const procRoot = (box: string, entries: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+const procRoot = (box: string, entries: Record<number, { cwd?: string; cgroup?: string }>) => {
   const root = fs.mkdtempSync(path.join(box, 'proc-'));
   for (const [pid, { cwd, cgroup }] of Object.entries(entries)) {
     fs.mkdirSync(path.join(root, pid));
@@ -3952,8 +3992,8 @@ test('processes: the arm follows uname, not platform(), so a host with no init s
   const uname = stubPlatform(box, { kernel: 'Linux' });
   for (const name of ['uname', 'ps', 'lsof', 'id']) fs.copyFileSync(path.join(uname, name), path.join(only, name));
   for (const name of ['uname', 'ps', 'lsof', 'id']) fs.chmodSync(path.join(only, name), 0o755);
-  for (const d of process.env.PATH.split(':')) {
-    let names = [];
+  for (const d of process.env.PATH!.split(':')) {
+    let names: string[] = [];
     try { names = fs.readdirSync(d); } catch { continue; }
     for (const n of names) {
       if (n === 'systemctl' || n === 'launchctl' || fs.existsSync(path.join(only, n))) continue;
@@ -3980,7 +4020,7 @@ test('processes: the arm follows uname, not platform(), so a host with no init s
 // `start`, `start-default`, `stop` and `serves` take four more arguments:
 // label, platform, read command, root.
 const LABEL_ARGS = ['com.plot-pm.fleetd', 'launchd', "launchctl print gui/501/com.plot-pm.fleetd", '/repos/a'];
-const askOldLabel = (line: string, verb: string|undefined, extra = []) => {
+const askOldLabel = (line: string, verb?: string, extra: string[] = []) => {
   const bundle = path.join(scripts, 'board', 'plot-old-label.mjs');
   return spawnSync(process.execPath, [bundle, ...(verb ? [verb] : []), ...extra], { input: line, encoding: 'utf8' });
 };
@@ -4155,7 +4195,7 @@ test('--status from a linked worktree outside a symlinked desk root is still ref
 // this checkout's, the way `--start` fills it — so the reported commit is read
 // from the bundle's checkout (#3367).
 
-const stubRestartLaunchctl = (box: string, root: string, fleetLabel: string, { loaded = true, stuck = false, kickExit = 0, bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs'), workdir = root } = {}) => {
+const stubRestartLaunchctl = (box: string, root: string, fleetLabel: string, { loaded = true, stuck = false, kickExit = 0, bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-fleetd.mjs'), workdir = root }: { loaded?: boolean; stuck?: boolean; kickExit?: number; bundle?: string; workdir?: string | null } = {}) => {
   const bin = path.join(box, 'restart-bin');
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(box, 'launchctl.log');
@@ -4168,7 +4208,7 @@ const stubRestartLaunchctl = (box: string, root: string, fleetLabel: string, { l
   write('uname', '[ "$1" = "-s" ] && echo Darwin || exec /usr/bin/uname "$@"');
   write('launchctl', [
     `echo "$*" >> '${log}'`,
-    loaded ? `[ "$1" = print ] && [ "$2" != "gui/${process.getuid()}/${fleetLabel}" ] && exit 113` : '[ "$1" = print ] && exit 113',
+    loaded ? `[ "$1" = print ] && [ "$2" != "gui/${process.getuid!()}/${fleetLabel}" ] && exit 113` : '[ "$1" = print ] && exit 113',
     `[ "$1" = kickstart ] && [ ${kickExit} != 0 ] && exit ${kickExit}`,
     `[ "$1" = kickstart ] && touch '${kicked}'`,
     'if [ "$1" = print ]; then',
@@ -4211,7 +4251,7 @@ test('--restart kickstarts the supervisor, reports both pids and the commit, and
     assert.equal(alive(freeLoop), true, 'the free loop was signalled');
     assert.equal(alive(busyAgent), true, 'the busy agent was signalled');
     const verbs = launchctl().filter((l) => !l.startsWith('print'));
-    assert.deepEqual(verbs, [`kickstart -k gui/${process.getuid()}/${fleetLabel}`]);
+    assert.deepEqual(verbs, [`kickstart -k gui/${process.getuid!()}/${fleetLabel}`]);
     assert.equal(fs.readFileSync(marker, 'utf8'), content, 'the start marker was rewritten');
     assert.equal(fs.statSync(marker).mtimeMs, before.mtimeMs, 'the start marker was touched');
     assert.equal(fs.existsSync(calls), false, 'plot-dispatch.sh ran');
@@ -4233,7 +4273,7 @@ test('--restart names a failed reload and its exit code, and polls no pid', () =
   const { bin } = stubRestartLaunchctl(box, root, fleetLabel, { kickExit: 37 });
   const r = run(ctl, ['--restart', '--wait', '10'], root, guardBin, restartEnv(box, bin, fleetLabel));
   assert.equal(r.status, 1, r.out);
-  assert.ok(r.out.includes(`the reload of '${fleetLabel}' failed with exit 37: launchctl kickstart -k gui/${process.getuid()}/${fleetLabel}`), r.out);
+  assert.ok(r.out.includes(`the reload of '${fleetLabel}' failed with exit 37: launchctl kickstart -k gui/${process.getuid!()}/${fleetLabel}`), r.out);
   assert.doesNotMatch(r.out, /reported no new pid/);
 });
 
@@ -4301,7 +4341,7 @@ const restartConsumer = (label: string, { pluginGit = false, parentGit = false }
   const pluginHead = pluginGit ? commitOnce(c.plugin) : '';
   if (parentGit) commitOnce(path.dirname(c.plugin));
   const consumerHead = git(c.consumer, 'rev-parse', '--short', 'HEAD').trim();
-  const restart = (args: any) => {
+  const restart = (args: string[]) => {
     const { bin } = stubRestartLaunchctl(c.box, c.consumer, c.fleetLabel, { bundle: c.bundle });
     return run(c.ctl, args, c.consumer, c.guardBin, restartEnv(c.box, bin, c.fleetLabel));
   };
@@ -4396,7 +4436,7 @@ test('--restart succeeds under PLOT_UNATTENDED=1', () => {
 // file per branch (no file = the call fails), and dispatch's `--stop` kills the
 // pid the desk records, which is all the real one does that these tests see.
 
-const agentsDesk = (root: string, name: string, { branch = '', pid, start = 'current', dirty = false, blocked = false } = {}) => {
+const agentsDesk = (root: string, name: string, { branch = '', pid, start = 'current', dirty = false, blocked = false }: { branch?: string; pid?: number; start?: string; dirty?: boolean; blocked?: boolean } = {}) => {
   const desk = path.join(root, '.worktrees', name);
   if (branch) git(root, 'worktree', 'add', '-q', '-b', branch, desk);
   else git(root, 'worktree', 'add', '-q', '--detach', desk);
@@ -4410,7 +4450,7 @@ const agentsDesk = (root: string, name: string, { branch = '', pid, start = 'cur
   return desk;
 };
 
-const agentsStubs = (root: string, prs = {}) => {
+const agentsStubs = (root: string, prs: Record<string, string> = {}) => {
   const scripts = path.join(root, 'skills', 'plot', 'scripts');
   const answers = path.join(root, 'pr-answers');
   fs.mkdirSync(answers, { recursive: true });
@@ -4448,7 +4488,7 @@ test('--restart --agents stops free loops through the right door and keeps every
     settle();
     assert.equal(alive(pids.detached), false, `the free detached loop survived:\n${r.out}`);
     assert.equal(alive(pids.merged), false, `the free branch loop survived:\n${r.out}`);
-    for (const k of ['open', 'holds', 'blocked', 'dirty', 'noPr']) assert.equal(alive(pids[k]), true, `${k} was signalled:\n${r.out}`);
+    for (const k of ['open', 'holds', 'blocked', 'dirty', 'noPr'] as const) assert.equal(alive(pids[k]), true, `${k} was signalled:\n${r.out}`);
     assert.deepEqual(calls(), ['dispatch --stop feature/merged'], 'only the branch desk goes through the dispatcher');
     assert.match(r.out, /feature\/open .*kept — .*open PR/);
     assert.match(r.out, /feature\/holds .*kept — holds feature\/holds/);
@@ -4583,7 +4623,7 @@ test('--agents refuses every mode but --restart', () => {
 // ── --start and --status print the controls in force (#3838) ─────────────────
 
 /** A sandbox whose config says Auto-dispatch false and Auto-review true, with an optional controls file. */
-const controlsSandbox = (label: string, file: { autoDispatch?: boolean; parallelAgents?: number; machineOverride?: boolean; autoReview: boolean; autoVerify: boolean; autoDesign?: boolean; autoAdmit?: boolean; }|undefined) => {
+const controlsSandbox = (label: string, file?: { autoDispatch?: boolean; parallelAgents?: number; machineOverride?: boolean; autoReview: boolean; autoVerify: boolean; autoDesign?: boolean; autoAdmit?: boolean; }) => {
   const s = sandbox(label);
   fs.writeFileSync(
     path.join(s.root, 'CLAUDE.md'),
@@ -4708,8 +4748,10 @@ function boardEstate(label: string) {
   return { ...s, board, stray, desk, foreign, foreignWt, gone: path.join(s.box, 'gone') };
 }
 
+type Estate = ReturnType<typeof boardEstate>;
+
 /** Run one verb from `cwd` against a job that serves `workdir` (null: the job names none). */
-function against(e: { board?: string; stray?: string; desk?: string; foreign?: string; foreignWt?: string; gone?: string; root: any; box: any; fleetLabel: any; guardBin: any; harnessBin?: string; ctl: any; }, workdir: string|null, cwd: string, args: string[]) {
+function against(e: Estate, workdir: string|null, cwd: string, args: string[]) {
   const { bin, calls } = stubRestartLaunchctl(e.box, e.root, e.fleetLabel, { workdir });
   const r = run(e.ctl, args, cwd, e.guardBin, {
     ...restartEnv(e.box, bin, e.fleetLabel),
@@ -4833,13 +4875,13 @@ test('--start under a configured label refuses beside a default-label supervisor
 // `--restart --dry-run` come from one reading: restart proceeds exactly when
 // the line says THIS repository.
 const SERVES = {
-  'the linked worktree': { at: (e: { board: any; }) => e.board, word: 'THIS repository' },
-  'the main checkout': { at: (e: { root: any; }) => e.root, word: 'THIS repository' },
-  'a desk': { at: (e: { desk: any; }) => e.desk, word: 'THIS repository' },
-  'a directory inside the main checkout': { at: (e: { root: string; }) => path.join(e.root, 'skills'), word: 'THIS repository' },
-  'another repository': { at: (e: { foreign: any; }) => e.foreign, word: 'ANOTHER checkout' },
-  'a worktree of another repository': { at: (e: { foreignWt: any; }) => e.foreignWt, word: 'ANOTHER checkout' },
-  'a directory that is gone': { at: (e: { gone: any; }) => e.gone, word: 'ANOTHER checkout' },
+  'the linked worktree': { at: (e: Estate) => e.board, word: 'THIS repository' },
+  'the main checkout': { at: (e: Estate) => e.root, word: 'THIS repository' },
+  'a desk': { at: (e: Estate) => e.desk, word: 'THIS repository' },
+  'a directory inside the main checkout': { at: (e: Estate) => path.join(e.root, 'skills'), word: 'THIS repository' },
+  'another repository': { at: (e: Estate) => e.foreign, word: 'ANOTHER checkout' },
+  'a worktree of another repository': { at: (e: Estate) => e.foreignWt, word: 'ANOTHER checkout' },
+  'a directory that is gone': { at: (e: Estate) => e.gone, word: 'ANOTHER checkout' },
   'no working directory': { at: () => null, word: 'cannot determine' },
 };
 
@@ -4860,7 +4902,8 @@ test('--status and --restart agree on which jobs serve this repository, from eve
 });
 
 test('--restart and --stop still refuse a supervisor of another repository, and touch nothing', () => {
-  for (const [name, workdir] of [['another repository', (e: { foreign: any; }) => e.foreign], ['a worktree of another repository', (e: { foreignWt: any; }) => e.foreignWt]]) {
+  const others: [string, (e: Estate) => string][] = [['another repository', (e) => e.foreign], ['a worktree of another repository', (e) => e.foreignWt]];
+  for (const [name, workdir] of others) {
     const e = boardEstate(`wt-other-${name.replace(/\W+/g, '-')}`);
     for (const cwd of [e.root, e.desk]) {
       const restart = against(e, workdir(e), cwd, ['--restart', '--wait', '10']);

@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
@@ -89,7 +90,8 @@ ${slices}
     const out = execFileSync('bash', [script, '--dry-run', 'direct'],
       { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     return { code: 0, out };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     return { code: e.status, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
   }
 }

@@ -9,7 +9,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const PLAN_REL = 'docs/plans/2026-08-17-approve-me.md';
 
-const made: any[] = [];
+const made: string[] = [];
 const track = (dir: string) => {
   made.push(dir);
   return dir;
@@ -30,8 +30,8 @@ after(() => {
 });
 
 let stubDir: string;
-let statePath: fs.PathOrFileDescriptor;
-let callsPath: string|number|URL|Buffer<ArrayBufferLike>;
+let statePath: string;
+let callsPath: string;
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -103,7 +103,9 @@ beforeEach(() => {
   fs.rmSync(callsPath, { force: true });
 });
 
-const setHost = (s: { number: number; state: string; draft: boolean; headRefOid: string; }) => fs.writeFileSync(statePath, JSON.stringify(s));
+type HostState = { number: number; state: string; draft: boolean; spike?: string };
+
+const setHost = (s: HostState & { headRefOid: string }) => fs.writeFileSync(statePath, JSON.stringify(s));
 const hostCalls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, 'utf8') : '');
 
 /**
@@ -113,7 +115,7 @@ const hostCalls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, '
  * approval reads the plan at that head; `headBranch` names the branch it is
  * pushed to.
  */
-const makeRepo = (planBody: string, host = { number: 42, state: 'OPEN', draft: false }, { headBranch = 'idea/approve-me' } = {}) => {
+const makeRepo = (planBody: string, host: HostState = { number: 42, state: 'OPEN', draft: false }, { headBranch = 'idea/approve-me' } = {}) => {
   const { tmp, repo, origin } = makeApproveSandbox({
     prefix: 'plot-approve-entry-',
     claudeMd: '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n- **Sprint directory:** docs/sprints/\n- **People:** jwloka = Jan Wloka\n',
@@ -131,7 +133,7 @@ const makeRepo = (planBody: string, host = { number: 42, state: 'OPEN', draft: f
 };
 
 const childEnv = () => {
-  const env = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;
   return env;
@@ -193,7 +195,7 @@ test('approve entry: an unknown flag exits 1 and a missing slug names the usage'
 
 // --- refusals leave the host untouched ---------------------------------------
 
-const REFUSALS = [
+const REFUSALS: Array<[string, () => ReturnType<typeof makeRepo>]> = [
   ['a plan already delivered', () => makeRepo(PLAN({ phase: 'Delivered' }), { number: 42, state: 'OPEN', draft: true })],
   ['a review channel that is not a PR', () => makeRepo(PLAN({ review: 'none' }), { number: 42, state: 'OPEN', draft: true })],
   ['a PR that was closed unmerged', () => makeRepo(PLAN(), { number: 42, state: 'CLOSED', draft: false })],
@@ -326,7 +328,7 @@ test('approve entry: --spike over a three-field record rewrites the one line to 
   const r = approve(repo, ['--spike', '--who', 'jwloka', 'approve-me']);
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
   const plan = planOnMain(repo);
-  assert.equal(plan.match(/Spike approved:/g).length, 1, plan);
+  assert.equal(plan.match(/Spike approved:/g)!.length, 1, plan);
   assert.match(plan, /^- \*\*Spike approved:\*\* \d{4}-\d{2}-\d{2}, jwloka, in-session, feature\/spike$/m, plan);
   assert.match(plan, /\*\*Phase:\*\* Design/, plan);
   const dir = path.join(repo, '.plot', 'state', 'state-receipts');

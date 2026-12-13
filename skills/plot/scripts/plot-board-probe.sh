@@ -103,37 +103,37 @@ git rev-parse --git-dir >/dev/null 2>&1 || {
 
 # --- runtime ------------------------------------------------------------
 # The version found, and the floor the repository states. Both raw: parsing the
-# one and comparing it against the other are the rule's, not this file's.
-node_ver=""
-if command -v node >/dev/null 2>&1; then
-  node_ver=$(node --version 2>/dev/null || true)
-fi
+# one and comparing it against the other are the rule's, not this file's. The
+# version is read where the launchers read it, `plot-tmp.sh`; its 22.18
+# verdict is the shipped scripts' floor and is not this probe's answer.
+. "$here/plot-tmp.sh"
+plot_node_floor plot-board-probe 2>/dev/null
+node_ver=$plot_node_ver
 
 # `.nvmrc` is the one place a repository pins its major. `plot-fleetctl.sh`
 # reads the same file for the same reason — the two `engines` blocks say
 # `>=26`, which is a floor rather than a pin — and `null` is what a repository
 # pinning nothing reports, never a number invented here.
 #
-# READ BEFORE `git_root` IS RESOLVED, so it uses the repo root the same way:
-# the file sits at the top of the checkout, not in whatever directory the
-# probe was started from.
+# READ FROM `git_root`, the repo root the repo-shape section below uses: the
+# file sits at the top of the checkout, not in whatever directory the probe
+# was started from.
+git_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
 node_floor=null
-_nvmrc_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
-if [ -n "$_nvmrc_root" ] && [ -f "$_nvmrc_root/.nvmrc" ]; then
-  _pin=$(tr -d ' \tv\n\r' < "$_nvmrc_root/.nvmrc" 2>/dev/null)
+if [ -n "$git_root" ] && [ -f "$git_root/.nvmrc" ]; then
+  _pin=$(tr -d ' \tv\n\r' < "$git_root/.nvmrc" 2>/dev/null)
   _pin=${_pin%%.*}
   # A digits-only major, or nothing. `lts/iron` is a valid `.nvmrc` and names
   # no number this can compare — reporting `null` there says the floor could
   # not be read, which the rule answers *cannot verify* for rather than
   # inventing a major from an alias table that would go stale.
   case "$_pin" in
-    ''|*[!0-9]*) node_floor=null ;;
+    ''|*[!0-9]*) ;;
     *) node_floor=$_pin ;;
   esac
 fi
 
 # --- repo shape ---------------------------------------------------------
-git_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
 cwd_is_root=false
 if [ -n "$git_root" ]; then
   # realpath both sides: the board compares resolved paths, so a symlinked

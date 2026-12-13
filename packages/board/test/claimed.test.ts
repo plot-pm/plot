@@ -17,7 +17,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, fetchBoard, git, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, git, rmTree, type RunningServer } from './helpers.ts';
+import type { Card } from '../src/contract/schema.ts';
 
 // Two branches in one wave: one claimed, one free. The plan file annotates
 // NEITHER — exactly as real plans have it, since `/plot-dispatch` claims by
@@ -85,7 +86,7 @@ function makeClaimedRepo() {
 }
 
 describe('board: a claimed branch is claimed on the card', () => {
-  let fixture: { repo: any; cleanup: any; planName: any; tmp?: string; }, server: unknown, card: unknown;
+  let fixture: { repo: any; cleanup: any; planName: any; tmp?: string; }, server: RunningServer, card: Card | undefined;
 
   before(async () => {
     fixture = makeClaimedRepo();
@@ -119,18 +120,21 @@ describe('board: a claimed branch is claimed on the card', () => {
     // annotation nobody writes, so it was 0 here — permanently, not merely
     // stale — while the Agents tab showed the same claim correctly.
     assert.ok(card, 'the plan should render as a card');
+    assert.ok(card.sliceSummary);
     assert.equal(card.sliceSummary.claimed, 1);
   });
 
   it('reports the unclaimed branch of an eligible wave as ready to start', () => {
     // A number WaveSummary could not carry at all before, which is why the
     // previous plan had to leave "should Start work be disabled?" unanswered.
+    assert.ok(card?.sliceSummary);
     assert.equal(card.sliceSummary.eligible, 1);
   });
 
   it('carries the counts on a SINGLE-wave plan', () => {
     // The old `meta.waves.length > 1` guard would have withheld everything
     // above from this plan — and from most plans in this repo.
+    assert.ok(card?.sliceSummary);
     assert.equal(card.sliceSummary.slices, 1);
     assert.equal(card.sliceSummary.branches, 2);
   });
@@ -142,12 +146,13 @@ describe('board: a claimed branch is claimed on the card', () => {
       path.join(fixture.repo, 'docs/plans', fixture.planName), 'utf8',
     );
     assert.ok(!/claimed:/i.test(raw), 'fixture plan must carry no claim annotation');
+    assert.ok(card?.sliceSummary);
     assert.equal(card.sliceSummary.claimed, 1);
   });
 });
 
 describe('board: no pulse means no counts, never zero counts', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     // A plans directory with no git repo at all: the scan can say nothing. This

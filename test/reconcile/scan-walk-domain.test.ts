@@ -11,7 +11,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,18 +31,21 @@ const tmpDir = (tag: string) => {
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 const MASKED = new Set(['changed_ago_seconds', 'changed_at']);
-const normalise = (value: unknown) => {
+/** A value `JSON.parse` returns. */
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
+const normalise = (value: Json): Json => {
   if (Array.isArray(value)) return value.map(normalise);
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).filter(([k]) => !MASKED.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, normalise(v)]));
 };
 
 let repo: string;
-let ghLog: string|number|URL|Buffer<ArrayBufferLike>;
-let binDir: fs.PathLike;
+let ghLog: string;
+let binDir: string;
 
 const env = () => {
-  const e = { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
+  const e: NodeJS.ProcessEnv = { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
   for (const k of ['PLOT_REPO_ROOT', 'PLOT_UNATTENDED', 'PLOT_PR_LISTING', 'PLOT_TERMINAL_CACHE', 'GH_TOKEN', 'GITHUB_TOKEN']) delete e[k];
   return e;
 };
@@ -147,7 +150,7 @@ test('scan-walk: --stream writes the bridge before it prints the reading', () =>
   const r = run('--offline', '--stream');
   assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(bridge), 'the bridge exists');
-  assert.deepEqual(JSON.parse(fs.readFileSync(bridge, 'utf8')).pulse, JSON.parse(r.stdout.trim().split('\n').at(-1)).reading);
+  assert.deepEqual(JSON.parse(fs.readFileSync(bridge, 'utf8')).pulse, JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '').reading);
 });
 
 test('scan-walk: --stream prints the first plan before the walk has read the later plans', async () => {

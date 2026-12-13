@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
@@ -73,7 +74,7 @@ printf '{}'
 
 // Runs fn with PLOT_HOST=github and PLOT_HOST_FORCE_REST=1 in this process's
 // environment, which runScript inherits, and restores both afterwards.
-const withGithubInherited = (fn: { (): string; (): string; (): any; }) => {
+const withGithubInherited = <T>(fn: () => T): T => {
   const saved = { PLOT_HOST: process.env.PLOT_HOST, PLOT_HOST_FORCE_REST: process.env.PLOT_HOST_FORCE_REST };
   process.env.PLOT_HOST = 'github';
   process.env.PLOT_HOST_FORCE_REST = '1';
@@ -135,18 +136,21 @@ function makeRepo() {
 }
 
 function runScript(script: string, args: string[], { cwd, path: binPath }: { cwd: string; path: string; }) {
-  const env = { ...process.env, PATH: `${binPath}:${process.env.PATH}` };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${binPath}:${process.env.PATH}` };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_HOST;
   delete env.PLOT_HOST_FORCE_REST;
-  env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-tmp-'));
-  env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-home-'));
-  env.PLOT_PR_INDEX_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-prindex-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-tmp-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-home-'));
+  const prIndexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-xhost-prindex-'));
+  env.TMPDIR = tmp;
+  env.HOME = home;
+  env.PLOT_PR_INDEX_HOME = prIndexHome;
   // Skips `bb pr list --help --json` capability probing against the stub —
   // the probe is about a REAL bb's flag support, not this test's reference
   // resolution, and host.test.ts's own bitbucket fixtures skip it the same way.
-  ctx.push(env.TMPDIR, env.HOME, env.PLOT_PR_INDEX_HOME);
+  ctx.push(tmp, home, prIndexHome);
   return execFileSync('bash', [script, ...args], { encoding: 'utf8', cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
@@ -186,7 +190,8 @@ test(
       output = withGithubInherited(() => runScript(deliver, ['--dry-run', 'a-split-home-plan'], { cwd: repo, path: binPath }));
     } catch (e) {
       failed = true;
-      output = `${e.stdout || ''}${e.stderr || ''}`;
+      const failure = execFailure(e);
+      output = `${failure.stdout || ''}${failure.stderr || ''}`;
     }
 
     assert.equal(

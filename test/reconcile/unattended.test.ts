@@ -154,7 +154,7 @@ test('the gates still refuse unattended', () => {
   // a phase guardrail; the unattended clause beside it must say "refused" and
   // must not say "default". A clause that let a gate through would be using
   // the variable for the opposite of its purpose.
-  const gates = [
+  const gates: Array<[string, RegExp]> = [
     ['plot-deliver', /open PRs.*?refused|refused.*?gate/is],
     ['plot-sprint', /false-positive completions.*?refused|refused.*?gate/is],
     ['plot-idea', /refused — gate/i],

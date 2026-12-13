@@ -34,7 +34,7 @@ const SHARED_OPTIONS: BuildOptions = {
   bundle: true,
   platform: 'node',
   format: 'esm',
-  target: 'node20',
+  target: 'node22',
   minify: true,
   legalComments: 'none',
   banner: { js: '#!/usr/bin/env node' },
@@ -78,7 +78,7 @@ export const buildFleetBundles = async () => {
 
   // A BUNDLE BECAUSE A SOURCE IMPORT CANNOT REACH A PLUGIN INSTALL. --start
   // imported rules/fleet-size.ts and entities/machine.ts as file:// sources.
-  // Node 24 strips types, so the TypeScript was never the obstacle — the
+  // Node 22.18 and newer strip types, so the TypeScript was never the obstacle — the
   // SECOND import is: machine.ts opens with `import { z } from 'zod'`, which
   // an install with no node_modules cannot resolve. So this carries both
   // rules, zod bundled in; a bundle of fleetSize alone would import cleanly
