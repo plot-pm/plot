@@ -14,7 +14,7 @@ import { ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
 import { answerRecordFile, ANSWER_RECORD_HOME_ENV, transcriptDirFor, TRANSCRIPT_HOME_ENV } from '@plot-pm/domain/adapters';
 import { isAnswered } from '@plot-pm/domain';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { raiseSliceRuns, readManifestFields } from '../../src/server/entry/worker-loop.ts';
 
 /**

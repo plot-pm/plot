@@ -18,7 +18,7 @@ import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../d
 import { notifierFixture, runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { takeContinueLock, releaseContinueLock } from '../../src/shared/continue-lock.ts';
 import {
   fixerTick,

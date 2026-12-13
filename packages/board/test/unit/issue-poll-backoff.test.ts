@@ -5,7 +5,7 @@ import path from 'node:path';
 import {
   refreshIssues, freshCacheEntry, prNextDueAt, prRefreshMsFor,
 } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 // The defect this file exists for, measured on this repo 2026-08-20: GraphQL
 // 0/5000. The PR refresh recognised the rate limit and backed off; the issue

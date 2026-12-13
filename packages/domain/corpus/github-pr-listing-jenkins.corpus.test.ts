@@ -17,7 +17,7 @@ import { serveJenkins, stubJenReplay, stubReader, type JenkinsRecording } from '
  * `plot-host.sh pr-list` with `CI: jenkins` answer the same rows from one
  * recorded GitHub and one recorded Jenkins?
  *
- * `corpus/record-github-pr-listing.mjs` ran `plot-host.sh pr-list` with the
+ * `corpus/record-github-pr-listing.ts` ran `plot-host.sh pr-list` with the
  * real `gh` and the real `jen` against stub servers. This test serves the
  * recorded `gh` and `jen` answers to the shell side through stubs on `PATH`,
  * and the recorded GraphQL exchanges and Jenkins routes to `githubPrListing`

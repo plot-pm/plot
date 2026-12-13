@@ -8,7 +8,7 @@ import { killedWorkerEnding } from '@plot-pm/domain/rules/ending-action';
 import { readEnding } from '@plot-pm/domain/entities/ending';
 import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 import { openCatalogue, scenario, row as buildRow, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
 import { withEndedDesks } from '../../src/server/ended-desks.ts';
 import { type AgentEntry, type Fleet } from '../../src/contract/schema.ts';

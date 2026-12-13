@@ -31,7 +31,7 @@ import {
   type ImplementDeps,
   type ImplementRefusal,
 } from '../../src/server/implement.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { boardRunsSettled } from '../../src/server/board-run.ts';
 import { implementRunning } from '@plot-pm/fleet/shared/implement-run';
 import { startReadingFromPulses } from '@plot-pm/fleet/shared/dispatch-command';

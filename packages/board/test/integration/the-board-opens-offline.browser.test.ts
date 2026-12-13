@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Browser, type BrowserContext, type Page } from 'playwright';
-import { rmTree, startServer } from '../helpers.mjs';
+import { rmTree, startServer } from '../helpers.ts';
 import { launchBrowser } from '../catalogue/index.ts';
 import { OFFLINE_REASON } from '../../src/app/lib/offline-copy.ts';
 

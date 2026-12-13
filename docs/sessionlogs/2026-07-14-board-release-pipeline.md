@@ -111,7 +111,7 @@ Max's team ran `pnpm dlx @plot-pm/board@rc` (the `0.2.0-rc.0` debut) in another 
 **Root cause:** `board-server.mjs` shells out (`bash`) to `plot-config.sh` + `plot-plan-meta.sh`, resolved at `scriptsDir = resolve(dirname(artifact), '..')`. Those scripts live in `skills/plot/scripts/` and were never in the board tarball. It worked only from a plot checkout — where the artifact sits at `skills/plot/scripts/board/board-server.mjs`, so `../` *is* `skills/plot/scripts/`. In the npm layout the artifact is `<pkg>/dist/board-server.mjs`, so `../` is the package root, which shipped nothing. The `files: ["dist/board-server.mjs"]` trim didn't cause it (the scripts were always outside `packages/board/`), but the package was never self-contained.
 
 **Fix (option (a) — copy to package root, matches existing resolution → no `index.ts` / artifact change):**
-- `build.mjs` vendors `plot-config.sh` + `plot-plan-meta.sh` from `skills/plot/scripts/` (canonical source) into the package root on every build (re-copied each build → can't drift), `chmod 755`.
+- `build.ts` vendors `plot-config.sh` + `plot-plan-meta.sh` from `skills/plot/scripts/` (canonical source) into the package root on every build (re-copied each build → can't drift), `chmod 755`.
 - `packages/board/package.json` `files` adds the two `.sh`.
 - `packages/board/.gitignore` ignores the vendored copies (build output, like `dist/`; shipped via `files` regardless of gitignore).
 - **`board-server.mjs` unchanged** → committed skills artifact byte-identical → CI freshness gate stays green. Both scripts are self-contained (no sibling `source`), so copying just the two is sufficient.
@@ -155,5 +155,5 @@ Max approved the design and asked for three chained changes so that _merge to ma
 
 - Branch: `infra/board-release-pipeline` — PR #44 (design approved; not self-merged).
 - `release.yml` (`release` on push; `board-rc` on push+dispatch, changeset-gated, changeset-predicted base), `create-release.sh` (CHANGELOG-gated OIDC stable publish), `.changeset/config.json` (no `snapshot`); `board-rc.yml` deleted.
-- `build.mjs` + `packages/board/{package.json,.gitignore}` vendor the two scripts (standalone fix); `zod` in `devDependencies` → zero runtime deps (bundled), `pnpm-lock.yaml` updated.
+- `build.ts` + `packages/board/{package.json,.gitignore}` vendor the two scripts (standalone fix); `zod` in `devDependencies` → zero runtime deps (bundled), `pnpm-lock.yaml` updated.
 - **New:** `.changeset/board-standalone-package.md` (`@plot-pm/board` patch → 0.2.1). Committed artifact fresh, tree clean.

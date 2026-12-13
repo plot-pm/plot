@@ -10,7 +10,7 @@ import { answered } from '@plot-pm/domain';
 import { defaultBranchFile } from '@plot-pm/domain/adapters';
 
 import type { MergePorts } from '../../src/server/entry/merge.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**

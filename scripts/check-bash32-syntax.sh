@@ -60,7 +60,7 @@ set -uo pipefail
 
 # The tree to check. Defaults to this script's repo, which is what CI runs.
 # An explicit root exists so the gate can be pointed at a fixture and its own
-# refusal proven. See test/reconcile/bash32-gate.test.mjs.
+# refusal proven. See test/reconcile/bash32-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # Shipped shell only: what the plan's helper scripts and skill scripts run on

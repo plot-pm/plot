@@ -14,7 +14,7 @@ import { dispatchCallerOf, runHandOver, runRefusal } from '../../src/server/entr
 import { DISPATCH_CALLER_ENV } from '../../src/shared/action-log.ts';
 import { runAutoDispatch } from '../../src/shared/auto-dispatch.ts';
 import { refusalDryRunLine, refusalReleaseHint, refusalReleaseReport, releaseRefusedSlice } from '../../src/shared/dispatch-command.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 const BRANCH = 'bug/a';
 const NEIGHBOUR = 'bug/ab';

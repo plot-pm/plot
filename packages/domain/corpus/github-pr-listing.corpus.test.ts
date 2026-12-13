@@ -15,7 +15,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * Do the in-process GitHub PR listing and `plot-host.sh pr-list` answer the
  * same rows and the same completeness words from one recorded GitHub answer?
  *
- * `corpus/record-github-pr-listing.mjs` ran `plot-host.sh pr-list` with the
+ * `corpus/record-github-pr-listing.ts` ran `plot-host.sh pr-list` with the
  * real `gh`, pointed at a stub GitHub through `gh`'s `http_unix_socket`, and
  * recorded every GraphQL exchange and every `gh` stdout. This test serves the
  * exchanges to `githubPrListing` over a stub HTTP server, and the stdouts to

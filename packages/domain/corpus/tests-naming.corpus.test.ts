@@ -52,7 +52,7 @@ describe('testsNaming agrees with git grep over the estate', () => {
 
   it('maps plot-host.sh to the contract test that runs it', () => {
     const map = testsNaming(['skills/plot/scripts/plot-host.sh'], tests);
-    expect(map.get('skills/plot/scripts/plot-host.sh')).toContain('test/reconcile/host.test.mjs');
+    expect(map.get('skills/plot/scripts/plot-host.sh')).toContain('test/reconcile/host.test.ts');
   });
 
   it('names the same test files as git grep for every script and bundle', async () => {

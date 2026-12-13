@@ -19,7 +19,7 @@
  * {@link SPAWN_CONTRACT_SHAPE} holds are `PLOT_BRIEF_BRANCH`,
  * `PLOT_BRIEF_ONLY`, `PLOT_MAIN_CHECKOUT_WRITER`, `PLOT_ROLE_BRANCH` and
  * `PLOT_UNATTENDED`. `PLOT_SPAWN_CONTRACT` is not among them: it carries the
- * number the shape is keyed to, so its setters are not part of the shape. `test/reconcile/spawn-contract-gate.test.mjs` enforces this: it
+ * number the shape is keyed to, so its setters are not part of the shape. `test/reconcile/spawn-contract-gate.test.ts` enforces this: it
  * reads the gate-read variable names and their setter files fresh from the
  * tree and compares that against {@link SPAWN_CONTRACT_SHAPE}, which is keyed
  * to the *current* `SPAWN_CONTRACT` number. A mismatch fails the test, naming
@@ -90,7 +90,7 @@ export const spawnContractReading = (
 
 /**
  * One gate-read variable's setters, as of {@link SPAWN_CONTRACT}'s current
- * number — the fixture `test/reconcile/spawn-contract-gate.test.mjs` compares
+ * number — the fixture `test/reconcile/spawn-contract-gate.test.ts` compares
  * a fresh read of the tree against.
  */
 export interface SpawnContractVariableShape {

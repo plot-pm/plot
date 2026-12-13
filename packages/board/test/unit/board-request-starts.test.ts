@@ -47,7 +47,7 @@ import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
 import { mockEstate, realEstate } from '../../src/server/estate.ts';
 import { pauseFleetRefresh, pulseFor, stopFleetRefresh } from '../../src/server/fleet.ts';
 import { serverInfo } from '../../src/server/server-info.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /**
  * A WARM `/api/board` REQUEST STARTS ONLY THE PROCESSES LISTED HERE.

@@ -19,7 +19,7 @@ import {
   treesGit,
 } from '@plot-pm/domain/adapters';
 import type { Pr, Refs, Trees } from '@plot-pm/domain';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { PASS_INTERVAL_MS, readPass, type WorkerLoopPorts } from '../../src/server/entry/worker-loop.ts';
 
 const BRANCH = 'bug/x';

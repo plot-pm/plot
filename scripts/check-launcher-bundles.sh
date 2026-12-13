@@ -20,7 +20,7 @@ set -uo pipefail
 
 # The tree to check. Defaults to this script's repo, which is what CI runs.
 # An explicit root lets a test point the gate at a fixture and prove its own
-# refusal. See test/reconcile/launcher-bundles-gate.test.mjs.
+# refusal. See test/reconcile/launcher-bundles-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # A line that execs node on a literal bundle path.

@@ -20,7 +20,7 @@ import {
   type CacheEntry,
 } from '../../src/server/fleet.ts';
 import { discoveryLanes } from '../../src/server/discovery-lanes.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { writeFleetdHeartbeat } from './live-fleetd.ts';
 
 // Issue #1670 H2 and H3: `GET /api/issues/closed` keeps its answer for one

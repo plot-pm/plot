@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { Scripts } from '@plot-pm/domain';
 import { run } from '../../src/server/entry/dispatch-command.ts';
 import { IMPLEMENT_COMMAND_KEY } from '../../src/shared/implement-run.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // `plot-dispatch-command.mjs` for a plan whose file only
 // `origin/sprint/two-weeks` holds: the implement run's prompt names that sprint

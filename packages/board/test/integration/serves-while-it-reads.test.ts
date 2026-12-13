@@ -7,7 +7,7 @@ import fs from 'node:fs';
 // property under test is about the EVENT LOOP, so a stubbed server would
 // measure nothing: what is asserted is that a process which is busy reading an
 // estate can still answer.
-import { startServer, fetchRaw, fetchBoard, makeRepo, rmTree } from '../helpers.mjs';
+import { startServer, fetchRaw, fetchBoard, makeRepo, rmTree } from '../helpers.ts';
 
 /**
  * THE BOARD ANSWERS WHILE IT READS — the runtime half of the Proving slice.

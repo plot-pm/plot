@@ -40,7 +40,7 @@ beforeAll(() => {
   git(desk, ['config', 'user.name', 'Test']);
   fs.mkdirSync(path.join(desk, 'packages', 'board'), { recursive: true });
   fs.writeFileSync(
-    path.join(desk, 'packages', 'board', 'build.mjs'),
+    path.join(desk, 'packages', 'board', 'build.ts'),
     "const shippedOwn = path.join(here, '../../out/own-bundle.mjs');\n",
   );
   fs.mkdirSync(path.join(desk, 'out'));
@@ -67,7 +67,7 @@ const started = (): string[] =>
 const trees = () => treesGit({ repoRoot: desk, scriptDir });
 
 describe('the desk dirt reads start no bash', () => {
-  it('dirtyPaths starts one git and excuses the bundle the desk own build.mjs names', async () => {
+  it('dirtyPaths starts one git and excuses the bundle the desk own build.ts names', async () => {
     fs.writeFileSync(path.join(desk, 'out', 'own-bundle.mjs'), 'two\n');
     fs.writeFileSync(path.join(desk, 'a.ts'), 'two\n');
     fs.writeFileSync(path.join(desk, '.plot-worker.log'), 'log\n');

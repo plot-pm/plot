@@ -143,7 +143,7 @@ export const CENSUS_ROWS = {
   },
   P9: {
     id: 'P9',
-    claim: 'an idle fleetd pass starts no plot-host.sh spend-rate, plot-state-sync.mjs or plot-merger-token.mjs',
+    claim: 'an idle fleetd pass starts no plot-host.sh spend-rate, plot-state-sync.mjs or plot-merger-token.ts',
     unit: 'execve per pass',
     target: 'zero',
     greenBy: { plan: 'triggers-replace-the-tick', slice: 'Quiet beats' },

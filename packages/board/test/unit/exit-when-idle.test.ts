@@ -22,7 +22,7 @@ import {
  *
  * These are unit tests with an injected clock, so the five-minute bound is
  * asserted at its boundaries rather than waited out. The end-to-end proof that
- * a real server exits lives in `test/lifetime.test.mjs` beside the parent gate's.
+ * a real server exits lives in `test/lifetime.test.ts` beside the parent gate's.
  */
 
 /** A controllable scheduler: captures the tick so a test can drive it by hand. */

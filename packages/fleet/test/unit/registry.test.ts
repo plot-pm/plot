@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { AgentStateSchema as DomainAgentStateSchema, LIVE_STATES, type AgentState as DomainAgentState } from '@plot-pm/domain';
 import { PR_INDEX_VERSION, type PrIndex } from '@plot-pm/domain/entities/pr-index';
 import { projectSlug } from '../../src/shared/transcript.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 /** The real helper scripts, so the integration block can source the shell. */
 const SCRIPTS_DIR = path.resolve(
@@ -1414,7 +1414,7 @@ describe('deskCleanliness — a rebuilt bundle is excused, a source change besid
   // #1249), so a desk that locally rebuilt one to test holds nothing an agent
   // put there — the board's drop rule must not keep that desk visible on a
   // rebuilt bundle alone. Against a REAL git worktree and a REAL
-  // `packages/board/build.mjs`, not a stubbed status string: the set is
+  // `packages/board/build.ts`, not a stubbed status string: the set is
   // derived from the build's own `shipped*` declarations, the same reading
   // `check-bundle-attributes.sh` and `scripts/check-no-bundle-diff.sh` share.
   let repo = '';
@@ -1423,7 +1423,7 @@ describe('deskCleanliness — a rebuilt bundle is excused, a source change besid
     repo = '';
   });
 
-  /** A real repo with a build.mjs declaring one bundle, committed. */
+  /** A real repo with a build.ts declaring one bundle, committed. */
   function buildTree(): string {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-bashclean-'));
     const g = (...a: string[]) =>
@@ -1431,7 +1431,7 @@ describe('deskCleanliness — a rebuilt bundle is excused, a source change besid
     fs.mkdirSync(path.join(repo, 'packages', 'board'), { recursive: true });
     fs.mkdirSync(path.join(repo, 'skills', 'plot', 'scripts', 'board'), { recursive: true });
     fs.writeFileSync(
-      path.join(repo, 'packages', 'board', 'build.mjs'),
+      path.join(repo, 'packages', 'board', 'build.ts'),
       "const shippedArtifact = path.join(here, '../../skills/plot/scripts/board/board-server.mjs');\n",
     );
     fs.writeFileSync(

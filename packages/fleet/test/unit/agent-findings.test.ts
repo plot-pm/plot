@@ -20,7 +20,7 @@ import type { BranchStageReadings } from '@plot-pm/domain/workflows/plan-walk-br
 import { readDeskReadings, type DeskStageReadings } from '@plot-pm/domain/workflows/plan-walk-desks';
 
 import { agentFindingsOver, wrapperFinalPass, wrapperFinalPassDeps } from '../../src/shared/agent-findings.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { buildAgentDesks, DESK_NAMES, HOST_PRS, masked, type AgentDesks, type DeskName } from './agent-desks.ts';
 
 const SCRIPTS = resolve(__dirname, '../../../../skills/plot/scripts');

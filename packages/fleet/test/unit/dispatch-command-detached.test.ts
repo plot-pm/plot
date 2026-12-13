@@ -6,7 +6,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import { parseRunMarker } from '../../src/shared/board-run.ts';
 import { implementStatePath } from '../../src/shared/implement-run.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // The real detached path: the entry is bundled from source and run as a
 // process, so `launchSelf` and the `--foreground` switch execute. Every other

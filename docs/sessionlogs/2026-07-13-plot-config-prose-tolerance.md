@@ -63,7 +63,7 @@ Results on `cpq-cds`'s real config:
 
 ## Tests
 
-`test/reconcile/config.test.mjs` gains a real-world case built from `cpq-cds`'s
+`test/reconcile/config.test.ts` gains a real-world case built from `cpq-cds`'s
 actual lines, asserting both hard shapes:
 
 - backtick-quoted value **+ prose containing a nested backtick** → clean value
@@ -72,12 +72,12 @@ actual lines, asserting both hard shapes:
 
 All existing config assertions (plain path, plain list, indented backtick value,
 case-insensitivity, section boundaries, HTML-comment exclusion, defaults) still
-pass unchanged — the transform is a superset. `config.test.mjs` 8 → **9**; full
+pass unchanged — the transform is a superset. `config.test.ts` 8 → **9**; full
 reconcile suite **33/33**.
 
 ## Verification
 
-- **Independent correctness:** `config.test.mjs` shells out to `plot-config.sh`
+- **Independent correctness:** `config.test.ts` shells out to `plot-config.sh`
   directly (no board/parser dependency) — 9/9.
 - **End-to-end board render:** the `cpq-cds` preview server was restarted with a
   scripts dir combining PR #40's `plot-plan-meta.sh` (frontmatter title support)

@@ -9,7 +9,7 @@
 #                                    on the build commit itself, where it fails
 #   main-bundles.sh release [root]   build; a stale bundle refuses the tag
 #
-# THE GENERATED SET IS `build.mjs`'s `shipped*` DECLARATIONS, read by
+# THE GENERATED SET IS `build.ts`'s `shipped*` DECLARATIONS, read by
 # `read_shipped_bundles` in `lib-declared-bundles.sh`, the reader
 # `check-bundle-attributes.sh` uses. Paths are staged one by one: the board
 # directory also holds `README.md` and `plot-monitor.mjs`, written by hand, and
@@ -53,7 +53,7 @@ esac
 
 cd "${2:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
-BUILD='packages/board/build.mjs'
+BUILD='packages/board/build.ts'
 BUILD_CMD="${BUILD_CMD:-pnpm run build:board}"
 SUBJECT='plot: build the board artifact'
 

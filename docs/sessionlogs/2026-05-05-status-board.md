@@ -19,7 +19,7 @@ Files added:
 - `skills/plot/scripts/board/tsconfig.json` — board-local `tsc --noEmit` config
 - `skills/plot/scripts/board/vendor/lit-html.js` — vendored ESM (v3.2.1, `// @ts-nocheck`)
 - `skills/plot/scripts/board/vendor/open-props.min.css` — vendored design tokens (v1.7.23)
-- `test/board/parser.test.mjs` — 6 unit tests via `node --test`
+- `test/board/parser.test.ts` — 6 unit tests via `node --test`
 - `test/board/walker.test.mjs` — 4 integration tests (symlinks, missing dirs, broken symlinks, sprint discovery)
 - `test/board/fixtures/` — sample plan + sprint markdown files
 

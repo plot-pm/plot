@@ -3,7 +3,7 @@ import { accessSync, constants, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { parseStraceExecs, type StraceCensus } from './strace-execs.ts';
 
 /** The syscalls the census traces: every new image, and every fork that could precede one. */

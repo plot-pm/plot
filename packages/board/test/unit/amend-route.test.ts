@@ -8,7 +8,7 @@ import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { FleetReadingSchema } from '@plot-pm/domain/entities/fleet';
 import { ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
 import { editHoldAt } from '@plot-pm/domain/adapters/edit-hold/edit-hold-file';

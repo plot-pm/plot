@@ -32,8 +32,8 @@ import {
   stopAndAwaitExit,
 } from '@plot-pm/fleet/shared/continuation';
 import { isAnswered, type ContinueRefusal, type FleetReading } from '@plot-pm/domain';
-import { rmTree } from '../helpers.mjs';
-import { record, signalOwn } from '../../../../test/reconcile/own-process.mjs';
+import { rmTree } from '../helpers.ts';
+import { record, signalOwn } from '../../../../test/reconcile/own-process.ts';
 import {
   agentsFs,
   freshAgentRecordFile,
@@ -943,7 +943,7 @@ describe('the spawning guards are the ones /api/dispatch already has', () => {
     // different routes.
     //
     // So the DECISION is asserted here, where it is now made, and the WIRING is
-    // asserted end-to-end over all five routes in `test/write-gate.test.mjs` —
+    // asserted end-to-end over all five routes in `test/write-gate.test.ts` —
     // including that a refused request spawned nothing, which is the assertion
     // that actually matters and which calling a handler directly cannot make.
     const verdict = writeGate('0.0.0.0', {});
@@ -2842,7 +2842,7 @@ describe('the continued loop escapes the board\'s process tree — #1307', () =>
    * pid* from one `ps -eo pid=,ppid=` snapshot — reimplemented here rather than
    * shelling to the script, which is out of this branch's scope (see the
    * brief's Scope guard). The walk itself is the fixture under test in
-   * `boardctl.test.mjs`; here it is the measuring stick applied to a stand-in
+   * `boardctl.test.ts`; here it is the measuring stick applied to a stand-in
    * board, so a loop that is alive only because the TERM missed it by timing
    * cannot pass — it would still be IN the tree, just not yet signalled.
    */

@@ -6,7 +6,7 @@
 # package.json; every other entry (the `plot-follow` mod under `mods/`) keeps
 # the version its own `.claude-plugin/plugin.json` declares, because at install
 # time plugin.json wins and `claude plugin validate --strict` refuses an entry
-# that disagrees with it. test/reconcile/sync-versions.test.mjs holds that pair.
+# that disagrees with it. test/reconcile/sync-versions.test.ts holds that pair.
 #
 # The `plot` entry installs from this repository at `ref` `v<version>`, the tag
 # create-release.sh pushes after the release PR merges, so the sync writes the

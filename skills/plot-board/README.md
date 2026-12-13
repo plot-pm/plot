@@ -215,7 +215,7 @@ failure `.gitignore` already records for `.plot-worker.log`.
 
 ## Testing
 
-`test/reconcile/boardctl.test.mjs` drives the script against fabricated
+`test/reconcile/boardctl.test.ts` drives the script against fabricated
 repositories: each of the four `--stop` disagreements, the ancestry rule against
 a real two-process tree, the artifact refusal, and `--status`'s exit code.
 

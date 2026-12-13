@@ -43,8 +43,8 @@
 #   artifact came from, and a checkout is one place an artifact lives.
 #
 # `plot-desk-dirt.sh` and `plot-bundle-commit-gate.sh` — NOT A SHIPPED BUNDLE
-#   AT ALL. `$wt/packages/board/build.mjs` and `$root/packages/board/build.mjs`
-#   read `build.mjs`, the SOURCE the generated bundles are derived from — never
+#   AT ALL. `$wt/packages/board/build.ts` and `$root/packages/board/build.ts`
+#   read `build.ts`, the SOURCE the generated bundles are derived from — never
 #   one of the bundles under `skills/plot/scripts/board/` this gate exists to
 #   protect. It matches the pattern only because the path happens to end in
 #   `board/<name>.mjs`. `$wt` and `$root` are the worktree BEING ASKED ABOUT,
@@ -55,7 +55,7 @@
 #   resolve wrongly, because there is no bundle involved in the read.
 #
 # `plot-install-hooks.sh` — A SCRATCH TEST FIXTURE, NOT A RESOLUTION. `--verify`
-#   builds a throwaway repo per gate and writes `$d/packages/board/build.mjs`
+#   builds a throwaway repo per gate and writes `$d/packages/board/build.ts`
 #   into it to drive `plot-bundle-commit-gate.sh`'s own prober — `$d` is that
 #   fixture's root, never this repository or a consumer's. The same shape as
 #   the two exemptions above: a path ending in `board/<name>.mjs` with nothing
@@ -65,7 +65,7 @@ set -uo pipefail
 
 # The tree to check. Defaults to this script's repo, which is what CI runs.
 # An explicit root lets a test point the gate at a fixture and prove its own
-# refusal. See test/reconcile/bundle-resolution-gate.test.mjs.
+# refusal. See test/reconcile/bundle-resolution-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # Where SHIPPED shell lives — what a consumer runs. `skills/plot/scripts/board/`

@@ -5,7 +5,7 @@ import path from 'node:path';
 // The same framework-agnostic harness the read-path arm uses: spawn the built
 // artifact, a real server. The property under test is about the EVENT LOOP, so
 // a stubbed server would measure nothing.
-import { startServer, fetchRaw, fetchBoard, makeRepo, request, rmTree } from '../helpers.mjs';
+import { startServer, fetchRaw, fetchBoard, makeRepo, request, rmTree } from '../helpers.ts';
 
 /**
  * THE BOARD ANSWERS WHILE IT DISPATCHES — the write-path twin of
@@ -195,7 +195,7 @@ describe('the board serves while a dispatch runs the implement', () => {
     // exited. `implementRunning` refuses an overlapping implement — measured
     // here as a 409 when this test ran straight after the first — so the wait is
     // for the LOCK to clear, read through the status route rather than slept
-    // through. That refusal is itself asserted in `dispatch.test.mjs`; here it
+    // through. That refusal is itself asserted in `dispatch.test.ts`; here it
     // would only measure the refusal path instead of the loop.
     await until(async () => {
       const res = await request(server.port, {

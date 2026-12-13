@@ -28,7 +28,7 @@ export interface BitbucketCall {
   readonly stdout: string;
 }
 
-/** One fixture `corpus/record-bitbucket-pr-listing.mjs` wrote. */
+/** One fixture `corpus/record-bitbucket-pr-listing.ts` wrote. */
 export interface BitbucketListingFixture {
   readonly name: string;
   readonly query: PrListingQuery;

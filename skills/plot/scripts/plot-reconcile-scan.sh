@@ -903,7 +903,7 @@ contained_in_open_pr() { # $1=branch → PR number, or empty
 #
 # NO ASSOCIATIVE ARRAY. `declare -A` is bash 4 and macOS ships bash 3.2, so a
 # script using one does not run for an operator on a stock Mac — it fails to
-# parse, rather than misbehaving. `test/reconcile/mergequeue.test.mjs` gates
+# parse, rather than misbehaving. `test/reconcile/mergequeue.test.ts` gates
 # this and its own comment names the trap: CI runs bash 5, so no fixture
 # catches it. The index is therefore one newline-delimited string per
 # directory, "\n<target>\t<link>" per entry, read with parameter expansion.
@@ -3335,7 +3335,7 @@ echo
 echo "== 24b. Unread heading items (a list item under a heading names a branch no heading claims) =="
 # TWO CAUSES, TWO REPAIRS, told apart by `waves[].branches` — the roster the
 # heading handler already attributed per wave — rather than a third field on
-# `unread_heading_items[]`, which `branch-heading.test.mjs` asserts whole and
+# `unread_heading_items[]`, which `branch-heading.test.ts` asserts whole and
 # this slice does not own. Zero entries: the wave's heading never read a
 # `Branch:`. One or more: it already claims a different branch than this item.
 # The third jq key computes the repair note from the first wave of that name.

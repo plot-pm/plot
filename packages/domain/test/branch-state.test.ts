@@ -478,7 +478,7 @@ describe('a ref behind main is decided by the host', () => {
     'answers merged where the host was never asked (pr %s)',
     (pr) => {
       // No host and every `--offline` scan: ancestry is the only merge signal.
-      // `fleet.test.mjs` pins this with a branch behind main read offline.
+      // `fleet.test.ts` pins this with a branch behind main read offline.
       expect(branchState(at({ hostReach: 'unasked', pr, prListComplete: false }))).toBe('merged');
     },
   );

@@ -25,7 +25,7 @@ import { readAgentRegistry, AGENT_MANIFEST_DIR, type AgentEntry } from '@plot-pm
 import { agentAvailability, agentStateStatus } from '../../src/app/lib/tuple-row.ts';
 import { freeAgentCount, freeAgentLabels } from '@plot-pm/domain';
 import type { FleetReading } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 let root = '';
 

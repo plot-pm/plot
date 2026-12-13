@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { gatherReadingsAndRelease } from '../../src/server/release-claim.ts';
 
 const temps: string[] = [];

@@ -7,7 +7,7 @@
 #     // plot-reads: <dir>
 #
 # for that directory (`estateReaders` in `packages/domain/src/rules/local-checks.ts`).
-# This gate fails on a `test/reconcile/*.test.mjs` file that calls
+# This gate fails on a `test/reconcile/*.test.ts` file that calls
 # `readdirSync` and builds the `Plan directory` or `Sprint directory` from the
 # repository root, with no marker for that directory.
 #
@@ -44,7 +44,7 @@ segments() {
 }
 
 bad=""
-for f in "$root"/test/reconcile/*.test.mjs; do
+for f in "$root"/test/reconcile/*.test.ts; do
   [ -e "$f" ] || continue
   grep -q 'readdirSync' "$f" || continue
   anchors=$(sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?(const|let)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=[[:space:]]*path\.(join|resolve)\([^)]*'\.\.',[[:space:]]*'\.\.'\);?[[:space:]]*$/\3/p" "$f" | tr '\n' '|')

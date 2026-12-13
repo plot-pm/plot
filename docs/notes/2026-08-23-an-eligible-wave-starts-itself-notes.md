@@ -17,7 +17,7 @@ after `maybeRepair`. It is the SECOND "one automatic write" of the same kind:
 - On the scan's clock, inside its success path — a dispatch may only start from
   a pulse that actually landed (stale refs otherwise).
 - Off the request path entirely: it never becomes an `/api/*` route, so it does
-  not join `write-gate.test.mjs`'s `WRITE_ROUTES`. The brief flagged that list
+  not join `write-gate.test.ts`'s `WRITE_ROUTES`. The brief flagged that list
   as a trap "when a new write route" is added; this deliberately adds none, the
   same reasoning `maybeRepair` records ("there is nothing to reach").
 

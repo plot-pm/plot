@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { fleetStateIn, bridgePath, readerLockFixture } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import type { BridgedPulse } from '@plot-pm/domain/ports/fleet-state';

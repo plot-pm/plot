@@ -17,7 +17,7 @@ import { defaultBranchAgeMs } from '@plot-pm/domain/rules/default-branch';
 import { refreshOnChange, type DefaultBranchOutcome, type DefaultBranchWorld } from '../../src/shared/default-branch-refresh.ts';
 import { readerMainPass } from '../../src/shared/default-branch-world.ts';
 import { run } from '../../src/server/entry/pr-reader.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const WAIT = 3_600_000;
 const T0 = Date.parse('2026-11-24T10:00:00.000Z');
