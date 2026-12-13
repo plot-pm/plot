@@ -15,6 +15,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `infra/typed-js-config`
 - **Started:** 2026-12-12, Jan Wloka, `infra/ts-specifiers-direct`
 - **Started:** 2026-12-12, Jan Wloka, `infra/js-renamed-and-autotyped`
+- **Started:** 2026-12-13, Jan Wloka, `infra/bundles-target-node-22`
 
 ## Changelog
 
