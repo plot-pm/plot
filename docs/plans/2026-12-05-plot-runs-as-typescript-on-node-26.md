@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-12, jwloka, plan-PR #3935 merged
 - **Started:** 2026-12-12, Jan Wloka, `infra/typed-js-config`
 - **Started:** 2026-12-12, Jan Wloka, `infra/ts-specifiers-direct`
+- **Started:** 2026-12-13, Jan Wloka, `infra/type-package-and-e2e-tests`
 
 ## Changelog
 
