@@ -38,6 +38,14 @@ export const makeApproveSandbox = ({
   activeLinkName,
   gitUserName = 'Plot Test',
   extraFiles = {},
+}: {
+  prefix: string;
+  claudeMd: string;
+  planRel: string;
+  planBody: string;
+  activeLinkName: string | null;
+  gitUserName?: string;
+  extraFiles?: Record<string, string>;
 }) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const origin = path.join(tmp, 'origin.git');
@@ -87,7 +95,19 @@ export const makeApproveSandbox = ({
  * @param label text of the marker comment.
  * @returns the full sha of the pushed head.
  */
-export const pushPlanHead = ({ tmp, repo, planRel, branch, label = 'plan head' }) => {
+export const pushPlanHead = ({
+  tmp,
+  repo,
+  planRel,
+  branch,
+  label = 'plan head',
+}: {
+  tmp: string;
+  repo: string;
+  planRel: string;
+  branch: string;
+  label?: string;
+}) => {
   const parent = git(repo, 'rev-parse', 'main').trim();
   const marked = `${fs.readFileSync(path.join(repo, planRel), 'utf8')}<!-- ${label} -->\n`;
 
