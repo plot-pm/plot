@@ -20,7 +20,7 @@ const gate = path.join(repoRoot, 'scripts', 'check-temp-paths.sh');
 
 const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
-const treeWith = (files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+const treeWith = (files: Record<string, string>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-tempgate-'));
   for (const [rel, body] of Object.entries(files)) {
     const full = path.join(dir, rel);

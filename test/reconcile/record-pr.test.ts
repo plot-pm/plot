@@ -39,7 +39,7 @@ after(() => {
 });
 
 const PLAN_NAME = '2099-01-01-smoke-test.md';
-const PLAN_BODY = (branch: any) => `# Smoke Test\n\nStatus: Approved\n\n## Slices\n\n### Fix\n\n- \`${branch}\` — do the thing\n`;
+const PLAN_BODY = (branch: string) => `# Smoke Test\n\nStatus: Approved\n\n## Slices\n\n### Fix\n\n- \`${branch}\` — do the thing\n`;
 
 /** A bare origin plus a `main` checkout clone carrying one plan, and a desk worktree for the branch the plan names. */
 const makeEstate = (label: string, branch: string, body = PLAN_BODY(branch)) => {
@@ -235,7 +235,7 @@ test('plot-record-pr.sh: a dead record\'s leftover worktree is pinned, removed, 
   const bookbr = 'plot/record-pr-record-pr-leftover';
   const planted = plantLeftover(main, '.plot-record-pr-record-pr-leftover', deadPid(), bookbr);
 
-  const r = runBoth('bash', [recordPr, branch, '91'], { cwd: desk, env: withOwnPins(childEnv()) });
+  const r = runBoth('bash', [recordPr, branch, '91'], { cwd: desk, env: withOwnPins(childEnv()), encoding: 'utf8' });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /push: clean/);
   assertCleared(main, bookbr, planted, r.out);
@@ -249,7 +249,7 @@ test('plot-record-pr.sh: --branch clears a dead record\'s leftover worktree and 
   const bookbr = 'plot/record-pr-record-pr-leftover-named';
   const planted = plantLeftover(main, '.plot-record-pr-record-pr-leftover-named', deadPid(), bookbr, `origin/${sprintBranch}`);
 
-  const r = runBoth('bash', [recordPr, '--branch', sprintBranch, branch, '92'], { cwd: main, env: withOwnPins(childEnv()) });
+  const r = runBoth('bash', [recordPr, '--branch', sprintBranch, branch, '92'], { cwd: main, env: withOwnPins(childEnv()), encoding: 'utf8' });
   assert.equal(r.code, 0, r.out);
   assertCleared(main, bookbr, planted, r.out);
   git(main, 'fetch', '-q', 'origin');

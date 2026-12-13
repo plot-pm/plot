@@ -22,7 +22,7 @@ const explainsCheckout = (sentence: string) => /marketplace's git checkout/.test
 for (const doc of DOCS) {
   test(`${doc} names no marketplaces/ path outside the sentence that explains the checkout`, () => {
     const text = fs.readFileSync(path.join(root, doc), 'utf8');
-    const offending = sentencesOf(text).filter((s: string|string[]) => s.includes('marketplaces/') && !explainsCheckout(s));
+    const offending = sentencesOf(text).filter((s) => s.includes('marketplaces/') && !explainsCheckout(s));
     assert.deepEqual(offending, []);
   });
 }

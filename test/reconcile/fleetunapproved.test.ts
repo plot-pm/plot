@@ -26,7 +26,12 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp: fs.PathLike, repo: string, report: string, json: { plans: any[]; };
+/** The part of the scan's `--json` output these tests read. */
+interface ScanJson {
+  plans: { file: string; waves: { name: string; verdict: string }[] }[];
+}
+
+let tmp: string, repo: string, report: string, json: ScanJson;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
@@ -99,8 +104,13 @@ before(() => {
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const waveOf = (slug: string, name: string) =>
-  json.plans.find((p: { file: string|any[]; }) => p.file.includes(slug)).waves.find((w: { name: any; }) => w.name === name);
+const waveOf = (slug: string, name: string) => {
+  const plan = json.plans.find((p) => p.file.includes(slug));
+  assert.ok(plan, `the scan names no plan ${slug}`);
+  const wave = plan.waves.find((w) => w.name === name);
+  assert.ok(wave, `${slug} has no wave ${name}`);
+  return wave;
+};
 
 // Done-when 1 — the defect itself, on the measured shape.
 test('fleet: a wave of a Draft plan does not read eligible', () => {
@@ -149,6 +159,7 @@ test('fleet: --list-eligible omits every branch of an unapproved plan', () => {
 // branch as eligible work waiting for an agent.
 test('fleet: the summary footer does not count an unapproved branch as eligible', () => {
   const footer = report.trim().split('\n').at(-1);
+  assert.ok(footer, 'the report has a last line');
   assert.match(footer, /^summary: /);
   assert.match(footer, /eligible=1/);
 });

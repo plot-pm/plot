@@ -95,7 +95,7 @@ const makeRepo = () => {
  * both pid files, and no exit record. `pruned` deletes the remote branch and
  * prunes the tracking ref, as the host does on merge.
  */
-const desk = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, wrapperPid: string, { pruned = true } = {}) => {
+const desk = (repo: string, branch: string, wrapperPid: string, { pruned = true } = {}) => {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'worktree', 'add', '-q', '-b', branch, wt);
   fs.writeFileSync(path.join(wt, 'work.txt'), branch);
@@ -112,12 +112,15 @@ const desk = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLik
   return { wt, head };
 };
 
+/** The PRs the stub `gh` answers, keyed by head branch name. */
+type PrTable = Record<string, { mergedAt: string; number: number; headRefOid: string }[]>;
+
 /**
  * A `gh` answering `pr list` and REST `pulls?head=` from a table. `failHeads` fails
  * the read `pr-merged-heads` makes: `pr-merged` makes the same REST read, so the
  * stub tells them apart by the `plot-host.sh` op in its parent's argv.
  */
-const stubGh = (tmp: string, prs: { [x: number]: { mergedAt: string; number: number; headRefOid: string; }[]|{ mergedAt: string; number: number; headRefOid: any; }[]; }, { failHeads = false, log = '' } = {}) => {
+const stubGh = (tmp: string, prs: PrTable, { failHeads = false, log = '' } = {}) => {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
@@ -153,7 +156,7 @@ const squashed = (branch: string) => ({ [branch]: [{ mergedAt: '2026-09-27T10:00
   headRefOid: '0'.repeat(40) }] });
 
 /** Commits one file at a desk under fixed author and committer dates; returns the short sha. */
-const commitDated = (wt: string, file: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { author, committer }: { author: string; committer: string; }) => {
+const commitDated = (wt: string, file: string, { author, committer }: { author: string; committer: string; }) => {
   fs.writeFileSync(path.join(wt, file), file);
   git(wt, 'add', file);
   execFileSync('git', ['commit', '-qm', `add ${file}`], { cwd: wt,
@@ -400,7 +403,7 @@ test('the patch-id reading asks the host nothing the merged-head reading does no
   const viaHead = 'feature/counted-head';
   const held = desk(repo, viaHead, deadAgentWrapper());
 
-  const count = (branch: string, prs: { [x: number]: { mergedAt: string; number: number; headRefOid: string; }[]|{ mergedAt: string; number: number; headRefOid: any; }[]; }) => {
+  const count = (branch: string, prs: PrTable) => {
     const log = path.join(tmp, `gh-${branch.replace(/\//g, '-')}.log`);
     const bin = stubGh(tmp, prs, { log });
     runReap(repo, bin, '--dry-run');

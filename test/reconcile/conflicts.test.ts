@@ -27,12 +27,12 @@ const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-flee
 // shared constant would let the two drift into agreeing by accident.
 const ARTIFACT = 'skills/plot/scripts/board/board-server.mjs';
 
-let tmp: fs.PathLike, repo: string;
+let tmp: string, repo: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function write(rel: string, content: unknown) {
+function write(rel: string, content: string) {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -42,8 +42,13 @@ function scanJson() {
     { encoding: 'utf8', cwd: repo });
   return JSON.parse(out);
 }
+/** The part of the scan's JSON pulse these tests walk. */
+interface Pulse {
+  plans: { waves: { branches: { branch: string }[] }[] }[];
+}
+
 /** Every branch in the pulse, keyed by name. */
-function branches(doc: { plans: any; }) {
+function branches(doc: Pulse) {
   const map = new Map();
   for (const plan of doc.plans) {
     for (const wave of plan.waves) {
@@ -57,7 +62,7 @@ function branches(doc: { plans: any; }) {
  * A branch that changes `files` off main, pushed. `main` is then moved on so the
  * two diverge — which is what makes a conflict possible at all.
  */
-function branchChanging(name: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
+function branchChanging(name: string, files: Record<string, string>) {
   git(repo, 'checkout', '-q', 'main');
   git(repo, 'checkout', '-qb', name);
   for (const [rel, content] of Object.entries(files)) write(rel, content);

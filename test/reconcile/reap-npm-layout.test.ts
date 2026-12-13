@@ -33,7 +33,7 @@ after(() => {
   for (const t of ctx) fs.rmSync(t, { recursive: true, force: true });
 });
 
-let npmLayout, repo, reapOut: string|string[];
+let npmLayout: string, repo: string, reapOut: string;
 
 before(() => {
   // A copy of the shipped scripts directory under a tmp root that holds

@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -23,7 +22,7 @@ const scan = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-reconcile-sc
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-let tmp: fs.PathLike, report: string|Error|AssertMessageFunction|undefined;
+let tmp: string, report: string;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-branch-items-'));
@@ -112,7 +111,8 @@ test('scan: section 24c sits ABOVE the blocking marker and gates delivery', () =
     report.indexOf('== 24c. ') < report.indexOf('== blocking sections end =='),
     'above the marker',
   );
-  const footer = report.trim().split('\n').at(-1);
+  const lines = report.trim().split('\n');
+  const footer = lines[lines.length - 1];
   assert.match(footer, /\bunread_branch_items=1\b/, footer);
 });
 
@@ -127,7 +127,7 @@ const PREFIXES_CONFIG = `# Fixture project
 - **Active index:** plans/active/
 - **Delivered index:** plans/delivered/
 `;
-const scanOver = (plans: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+const scanOver = (plans: Record<string, string>) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-branch-items-'));
   try {
     const repo = path.join(root, 'repo');
@@ -151,7 +151,10 @@ const scanOver = (plans: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   }
 };
 const planWith = (slices: string) => `# A plan\n\n## Status\n\n- **State:** Approved\n- **Type:** bug\n\n## Slices\n\n${slices}\n`;
-const footerOf = (report: string) => report.trim().split('\n').at(-1);
+const footerOf = (report: string) => {
+  const lines = report.trim().split('\n');
+  return lines[lines.length - 1];
+};
 
 test('scan: section 24c reports a bold branch token and counts it', () => {
   const report = scanOver({ '2026-12-10-bold.md': planWith('- `bug/claimed` — the claim → #1\n- **bug/foo** in repo') });
@@ -202,7 +205,7 @@ const EMPTY_FALLBACKS = {
   '19': '(none — every branch with changes is named by a plan or carried by a PR)',
   '24': '(none — every heading that names a branch was read)',
 };
-let emptyReport;
+let emptyReport: string | undefined;
 const sectionBody = (number: string) => {
   emptyReport ??= scanOver({});
   const at = emptyReport.indexOf(`\n== ${number}. `);

@@ -95,10 +95,10 @@ test('scratch writer: no plot-*.sh under skills/plot/scripts/ writes a .tmp/.new
   // scratch-file write under e.g. skills/plot/scripts/board/*.sh is not
   // invisible to this test.
   const files = fs
-    .readdirSync(scripts, { recursive: true })
+    .readdirSync(scripts, { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.sh'));
   const scratchSuffixes = /\.(tmp\d*|new|final|after|orig)(["'`\s)]|$)/;
-  const offenders: unknown = [];
+  const offenders: string[] = [];
   for (const f of files) {
     const lines = fs.readFileSync(path.join(scripts, f), 'utf8').split('\n');
     lines.forEach((line, i) => {

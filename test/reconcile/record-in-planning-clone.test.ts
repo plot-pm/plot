@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -34,7 +35,7 @@ const planBody = (state: string) =>
   `# Sourced\n\n## Status\n\n- **State:** ${state}\n- **Started:**\n\n## Slices\n\n### Fix\n\n- \`${BRANCH}\` — acme/code: do the thing\n`;
 
 /** Runs git with the estate's fake ssh transport. */
-const gitIn = (env: { GIT_SSH_COMMAND: string; }) => (cwd: any, ...args: readonly string[]) => execFileSync('git', args, { encoding: 'utf8', cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const gitIn = (env: NodeJS.ProcessEnv) => (cwd: string, ...args: readonly string[]) => execFileSync('git', args, { encoding: 'utf8', cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
 
 const refuseAll = (bare: string, ref: string) => {
   const hook = path.join(bare, 'hooks', 'pre-receive');
@@ -48,7 +49,7 @@ const refuseAll = (bare: string, ref: string) => {
  * plan that names the same branch. The planning clone sits at `plans`, the
  * code repository at `code`, and the desk is a worktree of `code` on the branch.
  */
-const makeEstate = (label: string, { stateBranch = '', source } = {}) => {
+const makeEstate = (label: string, { stateBranch = '', source }: { stateBranch?: string; source?: string } = {}) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-planclone-${label}-`)));
   temps.push(tmp);
   const srv = path.join(tmp, 'srv');
@@ -56,7 +57,7 @@ const makeEstate = (label: string, { stateBranch = '', source } = {}) => {
   const ssh = path.join(tmp, 'ssh.sh');
   fs.writeFileSync(ssh, `#!/bin/sh\nfor a; do last=$a; done\ncd "${srv}" && exec sh -c "$last"\n`);
   fs.chmodSync(ssh, 0o755);
-  const env = { ...process.env, GIT_SSH_COMMAND: ssh };
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_SSH_COMMAND: ssh };
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_MAIN_CHECKOUT_WRITER;
@@ -67,7 +68,7 @@ const makeEstate = (label: string, { stateBranch = '', source } = {}) => {
   git(tmp, 'init', '--bare', '-q', '-b', 'main', plansBare);
   git(tmp, 'init', '--bare', '-q', '-b', 'main', codeBare);
 
-  const seed = (dir: string, url: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+  const seed = (dir: string, url: string, files: Record<string, string>) => {
     git(tmp, 'clone', '-q', url, dir);
     git(dir, 'config', 'user.email', 'test@example.invalid');
     git(dir, 'config', 'user.name', 'Plot Test');
@@ -98,7 +99,7 @@ const makeEstate = (label: string, { stateBranch = '', source } = {}) => {
   git(code, 'worktree', 'add', '-q', '-b', BRANCH, desk, 'origin/main');
 
   /** The file at `ref:file` in a fresh read of a bare repository, or null. */
-  const show = (bare: any, ref: any, file: any) => {
+  const show = (bare: string, ref: string, file: string) => {
     try {
       return git(tmp, '--git-dir', bare, 'show', `${ref}:${file}`);
     } catch {
@@ -108,7 +109,10 @@ const makeEstate = (label: string, { stateBranch = '', source } = {}) => {
   return { tmp, env, git, plans, plansBare, code, codeBare, desk, show };
 };
 
-const runBook = (estate: { tmp: any; env: any; git?: (cwd: any,...args: any[]) => string; plans?: string; plansBare?: string; code?: string; codeBare?: string; desk: any; show?: (bare: any,ref: any,file: any) => string|null; }, label = SLUG) => {
+/** What `makeEstate` returns. */
+type Estate = ReturnType<typeof makeEstate>;
+
+const runBook = (estate: Estate, label = SLUG) => {
   const brief = path.join(estate.tmp, 'brief.md');
   fs.writeFileSync(brief, 'the hand-off brief\n');
   return execFileSync('node', [briefBook, label, BRANCH, brief], {
@@ -127,7 +131,9 @@ test('plot-brief-book.mjs: the Started line and the brief land in the planning r
   const out = runBook(e);
   assert.match(out, /push: clean/);
 
-  assert.match(e.show(e.plansBare, 'main', `docs/plans/${PLAN_NAME}`), STARTED);
+  const booked = e.show(e.plansBare, 'main', `docs/plans/${PLAN_NAME}`);
+  assert.ok(booked !== null, 'the plan reads on the planning repository’s main');
+  assert.match(booked, STARTED);
   assert.equal(e.show(e.plansBare, 'main', `.plot/briefs/sourced-slice.md`), 'the hand-off brief\n');
 
   assert.equal(e.git(e.tmp, '--git-dir', e.codeBare, 'rev-parse', 'main').trim(), codeBefore, 'the code repository must take no push');
@@ -156,6 +162,7 @@ test('plot-brief-book.mjs: a dirty, stale planning clone checkout is left as it 
   assert.equal(e.git(e.plans, 'rev-parse', 'HEAD').trim(), head, 'the clone HEAD must not move');
   assert.equal(e.git(e.plans, 'status', '--porcelain'), porcelain, 'the clone working tree must be unchanged');
   const plan = e.show(e.plansBare, 'main', `docs/plans/${PLAN_NAME}`);
+  assert.ok(plan !== null, 'the plan reads on the planning repository’s main');
   assert.match(plan, STARTED);
   assert.equal(e.show(e.plansBare, 'main', 'README.md'), 'unrelated\n', 'the booking must build on the moved origin');
 });
@@ -166,7 +173,9 @@ test('plot-brief-book.mjs: the planning repository’s State branch takes the re
   const mainBefore = e.git(e.tmp, '--git-dir', e.plansBare, 'rev-parse', 'main').trim();
   runBook(e);
 
-  assert.match(e.show(e.plansBare, 'plot/state', `docs/plans/${PLAN_NAME}`), STARTED);
+  const booked = e.show(e.plansBare, 'plot/state', `docs/plans/${PLAN_NAME}`);
+  assert.ok(booked !== null, 'the plan reads on the State branch');
+  assert.match(booked, STARTED);
   assert.equal(e.git(e.tmp, '--git-dir', e.plansBare, 'rev-parse', 'main').trim(), mainBefore);
 });
 
@@ -177,7 +186,7 @@ test('plot-brief-book.mjs: a refused push names the planning repository and writ
   const codeBefore = e.git(e.tmp, '--git-dir', e.codeBare, 'rev-parse', 'main').trim();
 
   assert.throws(() => runBook(e), (err) => {
-    assert.match(String(err.stderr), /acme\/plans/);
+    assert.match(String(execFailure(err).stderr), /acme\/plans/);
     return true;
   });
   assert.equal(e.git(e.tmp, '--git-dir', e.plansBare, 'rev-parse', 'main').trim(), plansBefore);
@@ -190,7 +199,7 @@ test('plot-brief-book.mjs: a Plan source that names no clone refuses and writes 
   const codeBefore = e.git(e.tmp, '--git-dir', e.codeBare, 'rev-parse', 'main').trim();
 
   assert.throws(() => runBook(e), (err) => {
-    assert.match(String(err.stderr), /plot-brief-book: /);
+    assert.match(String(execFailure(err).stderr), /plot-brief-book: /);
     return true;
   });
   assert.equal(e.git(e.tmp, '--git-dir', e.plansBare, 'rev-parse', 'main').trim(), plansBefore);
@@ -204,6 +213,7 @@ test('plot-record-pr.sh: a source plan records the long reference in the plannin
   assert.match(out, /push: clean/);
 
   const plan = e.show(e.plansBare, 'main', `docs/plans/${PLAN_NAME}`);
+  assert.ok(plan !== null, 'the plan reads on the planning repository’s main');
   assert.match(plan, /do the thing → acme\/code#4242/);
   assert.doesNotMatch(plan, /→ #4242/);
   assert.match(e.git(e.tmp, '--git-dir', e.plansBare, 'log', '-1', '--format=%s', 'main'), /record PR acme\/code#4242/);
@@ -211,6 +221,6 @@ test('plot-record-pr.sh: a source plan records the long reference in the plannin
 
   assert.throws(
     () => execFileSync('bash', [recordPr, BRANCH, '4243'], { cwd: e.desk, encoding: 'utf8', env: e.env, stdio: ['ignore', 'pipe', 'pipe'] }),
-    (err) => /already/.test(String(err.stderr) + String(err.stdout)),
+    (err) => /already/.test(String(execFailure(err).stderr) + String(execFailure(err).stdout)),
   );
 });

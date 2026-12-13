@@ -95,12 +95,15 @@ const fixture = (text = readme(...BASE)) => {
   return { root, work, start: git(work, 'rev-parse', 'HEAD') };
 };
 
-const run = (work: any, args: any[]) => {
+/** What `fixture` returns. */
+type Fixture = ReturnType<typeof fixture>;
+
+const run = (work: string, args: string[]) => {
   const r = spawnSync('bash', [script, ...args], { cwd: work, encoding: 'utf8' });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 
-const withFixture = (fn: { ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work }: { work: any; }): void; ({ work,root }: { work: any; root: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; (arg0: { root: string; work: string; start: string; }): void; }, text: string|undefined) => () => {
+const withFixture = (fn: (f: Fixture) => void, text?: string) => () => {
   const f = fixture(text);
   try {
     fn(f);
@@ -310,7 +313,7 @@ test('an unbuilt bundle with a build.ts that declares nothing parseable fails cl
 }));
 
 /** Replaces build.ts with `lines` and flips a.sh to a launcher naming board/plot-new.mjs. */
-const flipWithBuild = (work: string, lines: any[]) => {
+const flipWithBuild = (work: string, lines: string[]) => {
   writeFileSync(path.join(work, BUILD), lines.join('\n') + '\n');
   change(work, row('a.sh', 'launcher', 'execs', 'board/plot-new.mjs'), ...BASE.slice(1));
   return run(work, ['pr']);
@@ -494,7 +497,7 @@ test('an unknown mode fails with usage', withFixture(({ work }) => {
 }));
 
 /** `feature` cut from `sprint`, which added decision row e.sh over main; origin/sprint holds that tip. */
-const cutFromSprint = (work: any) => {
+const cutFromSprint = (work: string) => {
   git(work, 'checkout', '-q', '-b', 'sprint');
   change(work, ...BASE, row('e.sh', 'decision'));
   git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/sprint');

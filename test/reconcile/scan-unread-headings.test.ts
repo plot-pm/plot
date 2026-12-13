@@ -25,8 +25,8 @@ const NARRATIVE = '2026-08-20-a-wave-is-a-thing-not-a-label.md';
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 const splitSections = (text: string) => {
-  const out = {};
-  let cur = null;
+  const out: Record<string, string> = {};
+  let cur: string | null = null;
   for (const line of text.split('\n')) {
     const m = /^== (\d+)\. /.exec(line);
     if (m) { cur = m[1]; out[cur] = ''; continue; }
@@ -35,7 +35,7 @@ const splitSections = (text: string) => {
   return out;
 };
 
-let tmp: fs.PathLike, report: string, sections: { [x: string]: string; };
+let tmp: string, report: string, sections: { [x: string]: string; };
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-'));
@@ -128,6 +128,7 @@ test('scan: section 24 is silent for a plan whose empty waves are narrative', ()
 test('scan: section 24 sits below the blocking marker and gates nothing', () => {
   assert.ok(report.indexOf('== blocking sections end ==') < report.indexOf('== 24. '), 'below the marker');
   const footer = report.trim().split('\n').at(-1);
+  assert.ok(footer, 'the report has a last line');
   // ONE, not six: #1042 removed the five latched findings and left the one
   // heading whose value no configured prefix matches, which is a real finding
   // and the only shape this section still has to report.

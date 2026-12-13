@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,7 +16,7 @@ delete process.env.PLOT_PINNED_TIPS_HOME;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptsSrc = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-let tmp: fs.PathLike, scripts: string|URL, scriptsNoPin: string|URL;
+let tmp: string, scripts: string, scriptsNoPin: string;
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -60,7 +60,7 @@ const claimedRepo = (label: string, { withWork = false } = {}) => {
   return repo;
 };
 
-const release = (repo: string, ...extra: (string|undefined)[]) => releaseWith(scripts, process.env, repo, ...extra);
+const release = (repo: string, ...extra: string[]) => releaseWith(scripts, process.env, repo, ...extra);
 
 const releaseWith = (dir: string, env: NodeJS.ProcessEnv, repo: string, ...extra: string[]) =>
   spawnSync('bash', [path.join(dir, 'plot-dispatch.sh'), '--release', 'bug/claim-only', ...extra], {
@@ -157,7 +157,7 @@ test('--release refuses to delete without the pin bundle, and keeps origin/<bran
 
 // A copy of the scripts dir whose pin bundle is `body`, a stand-in for a
 // crash or a failure the real bundle would report.
-const scriptsWithPinStub = (label: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
+const scriptsWithPinStub = (label: string, body: string) => {
   const dir = path.join(tmp, `scripts-${label}`);
   fs.cpSync(scripts, dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'board', 'plot-pinned-delete.mjs'), body);

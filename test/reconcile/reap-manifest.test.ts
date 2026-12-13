@@ -62,7 +62,7 @@ function makeRepo({ registry = 'shared-registry' } = {}) {
 // A dispatch worktree — named `plot-wt-*`, which is the only shape the reaper
 // will touch. `merged: true` merges the branch into main and pushes, so the
 // ancestry gate clears it.
-function worktree(repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { merged = true } = {}) {
+function worktree(repo: string, branch: string, { merged = true } = {}) {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -95,7 +95,7 @@ function manifest(registryDir: string, session: string, wt: string, extra = {}) 
  * passes `--yes` runs a `--dry-run` pass first to produce that record — a bare
  * `--yes` with no record acts on nothing.
  */
-function run(repo: string, ...args: (string|undefined)[]) {
+function run(repo: string, ...args: string[]) {
   if (args.includes('--yes')) execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo });
   return execFileSync('bash', [reap, ...args], { encoding: 'utf8', cwd: repo });
 }
@@ -151,7 +151,7 @@ test('item 2: a manifest whose worktree is already gone is cleared', () => {
 
   assert.ok(!fs.existsSync(orphan), `the orphaned manifest is cleared:\n${out}`);
   assert.match(out, /cleared/, 'the run says so');
-  assert.match(out.trim().split('\n').at(-1), /cleared=1/, 'and counts it in the footer');
+  assert.match(out.trim().split('\n').at(-1) ?? '', /cleared=1/, 'and counts it in the footer');
 });
 
 test('item 2: the sweep needs no worktree of its own to run', () => {
@@ -346,7 +346,7 @@ test('a dry run removes nothing and says what it would do', () => {
   assert.ok(fs.existsSync(wt), 'dry run removes no worktree');
   assert.ok(fs.existsSync(file), 'dry run removes no manifest');
   assert.ok(fs.existsSync(orphan), 'dry run clears no orphan');
-  assert.match(out.trim().split('\n').at(-1), /dry_run=1/);
+  assert.match(out.trim().split('\n').at(-1) ?? '', /dry_run=1/);
 });
 
 test('a repo with no Agent registry key still reaps, from .plot/agents', () => {

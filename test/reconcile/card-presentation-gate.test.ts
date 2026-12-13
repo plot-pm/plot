@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const gate = path.join(here, '..', '..', 'scripts', 'check-card-presentation.sh');
@@ -17,7 +16,7 @@ const FILE = 'packages/board/src/app/lib/card-presentation.ts';
 
 const run = (dir: string) => spawnSync('bash', [gate, dir], { encoding: 'utf8' });
 
-const withFixture = (text: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null, check: { (r: any): void; (r: any): void; (r: any): void; (r: any): void; (r: any): void; (r: any): void; (arg0: SpawnSyncReturns<string>): void; }) => {
+const withFixture = (text: string | null, check: (r: SpawnSyncReturns<string>) => void) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-card-presentation-'));
   try {
     mkdirSync(path.dirname(path.join(dir, FILE)), { recursive: true });
@@ -33,32 +32,32 @@ const ALLOWED =
   "import { cn } from '../components/ui/cn.js';\n";
 
 test('an import of a reading exits 1 and names the file, line and specifier', () => {
-  withFixture(ALLOWED + "import { checksVerdict } from '@plot-pm/domain';\n", (r: { status: unknown; stdout: string; }) => {
+  withFixture(ALLOWED + "import { checksVerdict } from '@plot-pm/domain';\n", (r) => {
     assert.equal(r.status, 1);
     assert.match(r.stdout, /card-presentation\.ts:3: @plot-pm\/domain/);
   });
 });
 
 test('a relative import outside the UI helpers exits 1', () => {
-  withFixture(ALLOWED + "import { planHref } from './plan.js';\n", (r: { status: unknown; stdout: string; }) => {
+  withFixture(ALLOWED + "import { planHref } from './plan.js';\n", (r) => {
     assert.equal(r.status, 1);
     assert.match(r.stdout, /\.\/plan\.js/);
   });
 });
 
 test('a dynamic import and a require are read too', () => {
-  withFixture(ALLOWED + "const m = await import('../../contract/schema.js');\n", (r: { status: unknown; }) => assert.equal(r.status, 1));
-  withFixture(ALLOWED + "const m = require('node:fs');\n", (r: { status: unknown; }) => assert.equal(r.status, 1));
+  withFixture(ALLOWED + "const m = await import('../../contract/schema.js');\n", (r) => assert.equal(r.status, 1));
+  withFixture(ALLOWED + "const m = require('node:fs');\n", (r) => assert.equal(r.status, 1));
 });
 
 test('the CardFacts types, the UI helpers and a commented import pass', () => {
-  withFixture(ALLOWED + "// import { x } from '@plot-pm/domain';\n/* import { y } from './z.js'; */\n", (r: { status: unknown; stdout: Error|AssertMessageFunction|undefined; }) => {
+  withFixture(ALLOWED + "// import { x } from '@plot-pm/domain';\n/* import { y } from './z.js'; */\n", (r) => {
     assert.equal(r.status, 0, r.stdout);
   });
 });
 
 test('a missing file fails rather than passing vacuously', () => {
-  withFixture(null, (r: { status: unknown; }) => assert.equal(r.status, 1));
+  withFixture(null, (r) => assert.equal(r.status, 1));
 });
 
 test('the checked-in tree passes', () => {

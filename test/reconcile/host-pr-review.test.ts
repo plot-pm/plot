@@ -28,7 +28,27 @@ after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true 
  * `gh api --paginate` prints them. A call to `pr view` or `api graphql` exits 9,
  * so a GraphQL read fails the test.
  */
-const ghStub = ({ view, statuses, pages = [statuses], commentPages = [view.comments], failOn = null }) => {
+/** One commit status as GitHub's statuses route answers it. */
+interface GhStatus {
+  context: string;
+  state: string;
+  description?: string;
+  updated_at?: string;
+  creator?: { login: string; type?: string };
+}
+
+/** One issue comment as GitHub's comments route answers it. */
+interface GhComment {
+  body?: string;
+}
+
+const ghStub = ({ view, statuses, pages = [statuses], commentPages = [view.comments], failOn = null }: {
+  view: { headRefOid: string; comments: GhComment[] };
+  statuses?: GhStatus[];
+  pages?: (GhStatus[] | undefined)[];
+  commentPages?: GhComment[][];
+  failOn?: string | null;
+}) => {
   const dir = tmp('pr-review');
   const body = `#!/usr/bin/env bash
 case "$*" in
@@ -95,7 +115,7 @@ test('pr-review reads every page of statuses', () => {
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.equal(out.state, 'failure');
-  assert.deepEqual(out.statuses.map((x: { writer: any; }) => x.writer), ['plot-review[bot]']);
+  assert.deepEqual(out.statuses.map((x: { writer: string }) => x.writer), ['plot-review[bot]']);
 });
 
 test('pr-review answers absent for a PR with green CI and no plot/review status', () => {
@@ -146,14 +166,32 @@ test('pr-review makes no GraphQL call', () => {
  * synthetic second-page path this same stub recognises, so a test can prove a
  * `review-bypass:` comment on page 2 is read rather than missed.
  */
-const bbStub = ({ pr = { source: { commit: { hash: 'abc123' } } }, statuses = { values: [] }, comments = { values: [] }, failOn = null }) => {
+/** One commit status as Bitbucket's statuses route answers it. */
+interface BbStatus {
+  key: string;
+  state: string;
+  description?: string;
+  updated_on?: string;
+}
+
+/** One PR comment as Bitbucket's comments route answers it. */
+interface BbComment {
+  content: { raw: string };
+}
+
+const bbStub = ({ pr = { source: { commit: { hash: 'abc123' } } }, statuses = { values: [] }, comments = { values: [] }, failOn = null }: {
+  pr?: { source: { commit: { hash: string } } };
+  statuses?: { values: BbStatus[] };
+  comments?: { values?: BbComment[]; pages?: BbComment[][] };
+  failOn?: string | null;
+}) => {
   const dir = tmp('pr-review-bb');
   const commentPages = comments.pages ?? [comments.values ?? []];
   const nextPath = '/repositories/{ws}/{repo}/pullrequests/7/comments-page-2';
   // THE SECOND PAGE'S ARM COMES FIRST: its synthetic path contains the
   // substring "/comments" too, so a case statement checking page 1's pattern
   // first would match every page as page 1 forever and loop on the page cap.
-  const commentArms = commentPages.map((values: any, i: number) => {
+  const commentArms = commentPages.map((values, i) => {
     const page = i + 1;
     const isLast = page === commentPages.length;
     const next = isLast ? '' : `,"next":"https://api.bitbucket.org/2.0${nextPath}"`;

@@ -34,11 +34,46 @@ const scriptsDir = path.join(repoRoot, 'skills', 'plot', 'scripts');
 const script = path.join(scriptsDir, 'plot-sprint-candidates.sh');
 const SKILL = path.join(repoRoot, 'skills', 'plot-sprint', 'SKILL.md');
 
-let tmp: fs.PathLike;
+// One candidate as the script reports it.
+interface Candidate {
+  slug: string;
+  file: string;
+  phase: string;
+  type: string;
+  title: string;
+  story: string;
+  changelog: string[];
+}
+
+// The script's whole answer.
+interface Candidates {
+  plans: Candidate[];
+  count: number;
+  changelog_available: boolean;
+}
+
+// A plan as `repo` writes it.
+interface PlanSpec {
+  slug: string;
+  phase: string;
+  title: string;
+  file?: string;
+  story?: string;
+  type?: string;
+  changelog?: string[];
+}
+
+// A file in docs/plans/ that is not a plan.
+interface NotAPlan {
+  file: string;
+  body: string;
+}
+
+let tmp: string;
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function run(cwd: string) {
+function run(cwd: string): Candidates {
   return JSON.parse(execFileSync('bash', [script], { encoding: 'utf8', cwd }));
 }
 
@@ -47,7 +82,7 @@ function run(cwd: string) {
  * `notAPlan` entries are files in docs/plans/ with no Status block at all — the
  * decision logs and worker reports the real repo carries.
  */
-function repo({ plans = [], notAPlan = [] } = {}) {
+function repo({ plans = [], notAPlan = [] }: { plans?: PlanSpec[]; notAPlan?: NotAPlan[] } = {}) {
   const w = fs.mkdtempSync(path.join(tmp, 'r-'));
   git(w, 'init', '-q', '-b', 'main');
   git(w, 'config', 'user.email', 'test@example.invalid');
@@ -72,7 +107,7 @@ function repo({ plans = [], notAPlan = [] } = {}) {
       `# ${p.title}\n\n> A one-line summary.\n\n## Status\n\n` +
       `- **Phase:** ${p.phase}\n- **Type:** ${p.type || 'feature'}\n` +
       (p.story ? `- **Story:** ${p.story}\n` : '') +
-      '\n## Changelog\n\n' + (cl.length ? cl.map((e: any) => `- ${e}`).join('\n') + '\n' : '') +
+      '\n## Changelog\n\n' + (cl.length ? cl.map((e) => `- ${e}`).join('\n') + '\n' : '') +
       '\n## Motivation\n\nBecause.\n';
     fs.writeFileSync(path.join(w, 'docs/plans', `${p.file || `2026-08-18-${p.slug}`}.md`), body);
   }
@@ -84,7 +119,7 @@ function repo({ plans = [], notAPlan = [] } = {}) {
   return w;
 }
 
-const bySlug = (r: { plans: { map: (arg0: (p: any) => any[]) => Iterable<readonly [PropertyKey,any]>; }; }) => Object.fromEntries(r.plans.map((p: { slug: any; }) => [p.slug, p]));
+const bySlug = (r: Candidates) => Object.fromEntries(r.plans.map((p) => [p.slug, p]));
 
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-sc-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));

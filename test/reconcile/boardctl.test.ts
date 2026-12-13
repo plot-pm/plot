@@ -27,6 +27,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { signalRecorded } from './own-process.ts';
+import { execFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -86,7 +87,8 @@ function run(ctl: string, args: string[], cwd: string, env = {}) {
       }),
     };
   } catch (e) {
-    return { status: e.status ?? 1, out: (e.stdout ?? '') + (e.stderr ?? '') };
+    const f = execFailure(e);
+    return { status: f.status ?? 1, out: (f.stdout ?? '') + (f.stderr ?? '') };
   }
 }
 
@@ -96,11 +98,16 @@ const writePid = (root: string, pid: number|undefined) => {
 };
 
 /** An OS-assigned free port, released before it is handed back. */
-const freePort = () => new Promise((resolve, reject) => {
+const freePort = () => new Promise<number>((resolve, reject) => {
   const s = net.createServer();
   s.on('error', reject);
   s.listen(0, '127.0.0.1', () => {
-    const { port } = s.address();
+    const address = s.address();
+    if (address === null || typeof address === 'string') {
+      reject(new Error(`the server bound no TCP port: ${address}`));
+      return;
+    }
+    const { port } = address;
     s.close(() => resolve(port));
   });
 });
@@ -112,7 +119,7 @@ const freePort = () => new Promise((resolve, reject) => {
  * fetches, and a test that started a real board would be a test that can leave
  * one running.
  */
-async function listener(port: unknown) {
+async function listener(port: number) {
   const child = spawn(process.execPath, [
     '-e',
     `require("net").createServer().listen(${port}, "127.0.0.1", () => {}); setTimeout(() => process.exit(0), 60000);`,
@@ -130,6 +137,12 @@ async function listener(port: unknown) {
   }
   throw new Error(`listener never bound port ${port}`);
 }
+
+/** The pid of a spawned child, which exists once `spawn` returned without an error. */
+const pidOf = (child: ChildProcess): number => {
+  if (child.pid === undefined) throw new Error('the child has no pid');
+  return child.pid;
+};
 
 const stop = (child: ChildProcess) => { try { child.kill('SIGKILL'); } catch { /* already gone */ } };
 
@@ -166,7 +179,7 @@ test('boardctl: --start --stop refuses, naming both, and leaves running the boar
     const r = run(ctl, ['--start', '--stop', '--port', String(port)], root);
     assert.equal(r.status, 1, r.out);
     assert.match(r.out, /--start and --stop are different modes; give one; nothing was done/);
-    assert.doesNotThrow(() => process.kill(child.pid, 0));
+    assert.doesNotThrow(() => process.kill(pidOf(child), 0));
     assert.equal(fs.readFileSync(path.join(root, '.plot', 'state', 'board.pid'), 'utf8'), `${child.pid}\n`);
   } finally {
     stop(child);
@@ -254,7 +267,7 @@ test('stop: a held port with no record of it refuses — it may be another check
     // AND IT IS STILL RUNNING. The refusal is the feature: a stop that killed
     // whoever answered is the 2026-09-04 failure with extra steps.
     assert.equal(child.killed, false);
-    assert.doesNotThrow(() => process.kill(child.pid, 0));
+    assert.doesNotThrow(() => process.kill(pidOf(child), 0));
   } finally {
     stop(child);
   }
@@ -280,7 +293,7 @@ test('stop: a live pid serving no port refuses — its identity is unproven', as
     assert.equal(r.status, 1);
     assert.match(r.out, /nothing is listening/);
     assert.match(r.out, /identity is unproven/);
-    assert.doesNotThrow(() => process.kill(child.pid, 0));
+    assert.doesNotThrow(() => process.kill(pidOf(child), 0));
   } finally {
     stop(child);
   }
@@ -299,8 +312,8 @@ test('stop: a live pid and an unrelated port-holder refuses, naming both', async
     assert.match(r.out, new RegExp(`does not descend from ${recorded.pid}`));
     // NEITHER IS SIGNALLED. Two boards are involved or a pid was recycled, and
     // stopping either on this evidence would be a guess.
-    assert.doesNotThrow(() => process.kill(recorded.pid, 0));
-    assert.doesNotThrow(() => process.kill(holder.pid, 0));
+    assert.doesNotThrow(() => process.kill(pidOf(recorded), 0));
+    assert.doesNotThrow(() => process.kill(pidOf(holder), 0));
   } finally {
     stop(recorded);
     stop(holder);
@@ -522,8 +535,18 @@ test('port: a key that is not a number is refused, and --port still runs', () =>
 // sets the body in a subshell and prints no line at all, for a stale board and
 // a current one alike, so both are asserted.
 
+/** The `spawnContract` field a stand-in board's `/api/board` body carries. */
+interface SpawnContract {
+  spawnContract: number;
+  bundlePath: string;
+  bundleHash: string;
+  runningBundleHash: string;
+  gateNumber: number;
+  gatePath: string;
+}
+
 /** A stand-in board whose `/api/board` body also carries `spawnContract`. */
-const contractBoard = (root: string, spawnContract: any) => {
+const contractBoard = (root: string, spawnContract: SpawnContract) => {
   const dir = path.join(root, 'skills', 'plot', 'scripts', 'board');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(scripts, 'board', 'plot-ask.mjs'), path.join(dir, 'plot-ask.mjs'));
@@ -539,7 +562,7 @@ const contractBoard = (root: string, spawnContract: any) => {
   ].join('\n'));
 };
 
-const contractStatus = async (label: string, spawnContract: { spawnContract: number; bundlePath: string; bundleHash: string; runningBundleHash: string; gateNumber: number; gatePath: string; }) => {
+const contractStatus = async (label: string, spawnContract: SpawnContract) => {
   const { root, ctl } = sandbox(label);
   const port = await freePort();
   contractBoard(root, spawnContract);

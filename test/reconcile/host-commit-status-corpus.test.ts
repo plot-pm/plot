@@ -23,14 +23,21 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { createServer, ServerResponse, Server, IncomingMessage } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 const made: string[] = [];
-const servers: Server<IncomingMessage,ServerResponse>[] = [];
+const servers: Server[] = [];
+
+/** The TCP port a listening server bound. */
+const portOf = (server: Server): number => {
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error(`the server bound no TCP port: ${address}`);
+  return address.port;
+};
 const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
@@ -59,13 +66,13 @@ const fakeGitHub = async () => {
       if (req.method === 'POST' && req.url === '/app/installations/999/access_tokens') {
         return reply(201, { token: 'installation-token' });
       }
-      if (req.method === 'POST' && req.url.startsWith('/repos/octo/repo/statuses/')) return reply(201, {});
+      if (req.method === 'POST' && req.url?.startsWith('/repos/octo/repo/statuses/')) return reply(201, {});
       return reply(404, { message: 'unexpected route' });
     });
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
-  return `http://127.0.0.1:${server.address().port}`;
+  return `http://127.0.0.1:${portOf(server)}`;
 };
 
 const fakeBitbucket = async () => {
@@ -76,9 +83,9 @@ const fakeBitbucket = async () => {
       res.end('{}');
     });
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
-  return `http://127.0.0.1:${server.address().port}`;
+  return `http://127.0.0.1:${portOf(server)}`;
 };
 
 const ghSandbox = () => {
@@ -108,8 +115,8 @@ const bbSandbox = () => {
   return { root };
 };
 
-const run = (box: { root: any; bin?: any; }, args: any[], api: string, extra: NodeJS.ProcessEnv|undefined) =>
-  new Promise((resolve) => {
+const run = (box: { root: string; bin?: string; }, args: string[], api: string, extra: NodeJS.ProcessEnv) =>
+  new Promise<{ code: number | null; out: string; err: string }>((resolve) => {
     const child = spawn('bash', [adapter, 'commit-status', ...args], {
       cwd: box.root,
       env: { ...process.env, PATH: `${box.bin || ''}:${process.env.PATH}`, ...extra, GITHUB_API_URL: api, BITBUCKET_API_BASE: api },
