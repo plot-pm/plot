@@ -49,6 +49,10 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+/** The list of temporary directories this file made, hanging off `trackTemp`. */
+declare namespace trackTemp {
+  let paths: string[] | undefined;
+}
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -73,7 +77,10 @@ function stampHoursAgo(hoursAgo: number) {
  * `delivered` writes a `Delivered:` record — a terminal plan needs one to fall
  * inside the rolling 24 h window at all ("no date, no row").
  */
-function planBody({ title, phase, branch, delivered }) {
+/** The fields of one fixture plan. */
+type PlanFields = { title: string; phase: string; branch: string; delivered?: string };
+
+function planBody({ title, phase, branch, delivered }: PlanFields) {
   const record = delivered ? `- **Delivered:** ${delivered}\n` : '';
   return `# ${title}
 
@@ -101,7 +108,7 @@ ${record}
  *   'delivered'  — a symlink in `docs/plans/delivered/`
  *   'none'       — no symlink anywhere
  */
-function makeRepo(plans: ({ name: string; title: string; phase: string; branch: string; link: string; delivered?: undefined; }|{ name: string; title: string; phase: string; branch: string; link: string; delivered: string; })[]) {
+function makeRepo(plans: (PlanFields & { name: string; link: string })[]) {
   const tmp = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-fleet-derived-')));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -151,7 +158,7 @@ function makeRepo(plans: ({ name: string; title: string; phase: string; branch: 
   return { tmp, repo };
 }
 
-function scanJson(cwd: string, ...args: (string|undefined)[]) {
+function scanJson(cwd: string, ...args: string[]) {
   return JSON.parse(
     execFileSync('bash', [scan, '--json', '--offline', ...args], { encoding: 'utf8', cwd }),
   );

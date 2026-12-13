@@ -55,7 +55,7 @@ const jobBlock = (yaml: string, name: string) => {
 };
 
 /** Everything above `jobs:` — the triggers, permissions and concurrency block. */
-const preamble = (yaml: string|string[]) => yaml.slice(0, yaml.indexOf('\njobs:'));
+const preamble = (yaml: string) => yaml.slice(0, yaml.indexOf('\njobs:'));
 
 /**
  * The text of one trigger under `on:`, from its own `  <name>:` line to the next
@@ -155,7 +155,7 @@ test('ci.yml carries a top-level permissions: contents: read', () => {
  * `preamble(CI)` and a regex finds `github.run_id` there as readily as in the
  * expression.
  */
-const concurrencyValue = (yaml: any, key: string, ctx: any) => {
+const concurrencyValue = (yaml: string, key: string, ctx: any) => {
   const head = preamble(yaml);
   assert.notEqual(head.indexOf('\nconcurrency:'), -1, 'ci.yml must declare a top-level concurrency block');
   const pattern = new RegExp(`^\\s*${key}:`);
@@ -289,7 +289,7 @@ for (const [job, skip] of [
   ['board-integration', 0],
   ['checks', 0],
   ['validate', 0],
-]) {
+] satisfies [string, number][]) {
   test(`ci.yml's ${job} job runs the dispatch guard before any checkout`, () => {
     const steps = jobSteps(CI, job);
     assert.ok(steps.length > skip, `${job} must have steps`);

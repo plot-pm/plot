@@ -29,6 +29,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { record, signalOwn } from './own-process.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -62,7 +63,7 @@ after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }
 // `sleep` keeps the process alive long enough for the fleet to see it running
 // (item 1), and every fd is detached: a child inheriting node's test-runner
 // pipe keeps it open and the runner then never exits.
-function makeRepo({ workerCommand } = {}) {
+function makeRepo({ workerCommand }: { workerCommand?: string } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-restart-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -104,7 +105,7 @@ function claimedWorktree(repo: string, branch = 'feature/stopped') {
 // PR fact without copying any Plot script — the scripts under test stay the real
 // ones. `pr` decides whether a PR exists; anything else answers "no PR", which
 // is what an unrelated branch reports.
-function ghShim({ state = null } = {}) {
+function ghShim({ state = null }: { state?: string | null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-restart-gh-'));
   ctx.push(dir);
   const body = state
@@ -132,7 +133,7 @@ function ghShim({ state = null } = {}) {
 // timeout with no output at all). Redirecting to files lets this return as soon
 // as the dispatcher itself exits, while the detached worker keeps running —
 // which is exactly the behaviour under test.
-function run(repo: string, args: string[], { gh = null, expectFail = false } = {}) {
+function run(repo: string, args: string[], { gh = null, expectFail = false }: { gh?: string | null; expectFail?: boolean } = {}) {
   const env = { ...process.env };
   // PLOT_REPO_ROOT IS SCRUBBED, and the sandbox is the point. `plot-config.sh`
   // prefers an exported `PLOT_REPO_ROOT` over `git rev-parse`, so a run
@@ -162,7 +163,7 @@ function run(repo: string, args: string[], { gh = null, expectFail = false } = {
     execFileSync('bash', [dispatch, ...args],
       { cwd: repo, env, stdio: ['ignore', outFd, errFd] });
   } catch (e) {
-    status = e.status ?? 1;
+    status = execFailure(e).status ?? 1;
   } finally {
     fs.closeSync(outFd);
     fs.closeSync(errFd);
@@ -183,7 +184,7 @@ function status(repo: string) {
 // Record a worker exactly as dispatch does: a pid file plus a manifest whose
 // `startedAt` is in the past, so plot_worker_state can validate the pid rather
 // than mistake a reused one for the original.
-function recordWorker(repo: string, wt: fs.PathLike, pid: string|number|undefined, { session = 'sess-old', branch = 'feature/stopped' } = {}) {
+function recordWorker(repo: string, wt: string, pid: string|number|undefined, { session = 'sess-old', branch = 'feature/stopped' } = {}) {
   fs.writeFileSync(path.join(wt, '.plot-worker.pid'), String(pid));
   const dir = path.join(repo, '.plot', 'agents');
   fs.mkdirSync(dir, { recursive: true });
